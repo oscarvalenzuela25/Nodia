@@ -1108,8 +1108,8 @@ la plantilla elegidas en el flujo de PDF existente.
 En perfiles académicos se pueden incluir publicaciones y sus DOI como
 texto, liderazgo, membresías e intereses de investigación mediante
 **Secciones adicionales**. El detalle de Formación admite tesis y
-distinciones. Como ampliación opcional, evaluar enlaces clicables a DOI
-y a la verificación de certificaciones aportados por la persona.
+distinciones. La sección 28 recoge la ampliación para abrir referencias
+y credenciales desde el PDF.
 
 La evidencia de importación externa de Profesional queda pendiente por
 importador e idioma. [Guía UI](../features/nodia-cv/ui-design.md#42-plantilla-profesional) ·
@@ -1140,3 +1140,41 @@ la reversión del esquema mientras existan registros de Profesional.
   y otra excedió el tiempo de prueba. Las comprobaciones afectadas
   pasaron al repetirlas con el esquema generado y al aislar el caso
   que había excedido el tiempo.
+
+## 28. Enlaces a publicaciones y certificaciones — 2026-11-28
+
+- En **Certificaciones**, la URL de verificación del perfil se vincula
+  al nombre de la certificación incluida en el CV. Solo se admiten
+  destinos HTTP(S) sin credenciales embebidas.
+- En **Secciones adicionales**, una línea incluida puede contener una
+  publicación y su DOI como identificador o URL de `doi.org`. El PDF
+  conserva el texto de la referencia y vincula el DOI a su destino
+  canónico en `https://doi.org/`. También reconoce un DOI en la línea
+  inmediatamente posterior a la cita incluida.
+  [Formato de enlaces de Crossref](https://www.crossref.org/display-guidelines/).
+
+Los enlaces se generan en las cinco plantillas a partir de datos
+seleccionados y aportados por la persona. El renderizador comprueba la
+anotación del PDF sin consultar los sitios de destino ni enviar las URLs
+al proveedor de IA. La presencia del enlace indica que se puede abrir el
+destino en un lector compatible. La autenticidad o vigencia de la
+publicación o certificación depende de su fuente.
+
+El contenido archivado conserva los destinos incluidos en la versión.
+Una copia editable los recupera de esa versión, con independencia de
+cambios posteriores del perfil. Los PDF históricos se sirven con sus
+bytes originales.
+
+[Guía UI](../features/nodia-cv/ui-design.md#43-enlaces-del-pdf) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).
+
+El renderizador `/4` pasó la matriz de 20 PDF cortos y largos en ES/EN.
+La integración HTTP con PostgreSQL 16 comprobó los destinos exactos en
+las cinco plantillas en español, la exclusión de entradas omitidas y
+la conservación de los enlaces en una copia editable tras borrar el
+perfil de origen. Se inspeccionó un PDF sintético con ambos enlaces
+visibles. Las 184 pruebas de CV, build y lint de Server pasaron. La
+suite global de Server registró 6.758 pruebas aprobadas, una omisión
+y un timeout en la comprobación de contratos de Finanzas y Negocios.
+Ese caso pasó al ejecutarlo por separado con el límite habitual.
+La validación corresponde al candidato local.

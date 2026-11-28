@@ -3,6 +3,10 @@
 Consultar las [suites de QA por producto](../QA/README.md) para ejecutar y
 documentar las verificaciones funcionales de este MVP.
 
+**Nodia CV — enlaces de publicaciones y certificaciones, 2026-11-28.**
+El formato PDF admite abrir DOI y URLs de verificación aportadas en
+el perfil. [Plan113 §28](113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28).
+
 **Nodia CV — plantilla Profesional, 2026-11-28.** Formato inicial de
 una columna para nuevos CV, con **Habilidades técnicas** inmediatamente
 después del **Resumen profesional** en el orden inicial.

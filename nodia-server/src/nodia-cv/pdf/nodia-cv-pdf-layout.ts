@@ -443,6 +443,7 @@ function renderText(
     baseline,
     lineBreak: false,
     link: line.url,
+    underline: !!line.url,
   });
 }
 

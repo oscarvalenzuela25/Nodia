@@ -275,6 +275,16 @@ el selector muestra la plantilla de la versión de origen. El archivo
 guardado conserva la plantilla y los bytes de la revisión original.
 [Plan113 §27](../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
 
+### 4.3 Enlaces del PDF
+
+En **Perfiles**, la URL de verificación se guarda en la certificación
+correspondiente. Una referencia en **Secciones adicionales** admite un
+DOI escrito como identificador o enlace de `doi.org`. Si se incluye
+ese contenido en el CV, un lector de PDF compatible permite abrir la
+fuente al pulsar el nombre de la certificación o el DOI. Preparar el
+PDF conserva la selección de contenido y plantilla.
+[Plan113 §28](../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28).
+
 ## 5. CV guardados y confirmaciones
 
 - Reutilizar [MobileRecordCard](../../../nodia-client/src/components/MobileRecordCard/MobileRecordCard.tsx)

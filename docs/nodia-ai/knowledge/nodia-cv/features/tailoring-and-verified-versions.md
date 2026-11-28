@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 14,
+  "revision": 15,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -71,6 +71,14 @@ inicial. La extracción interna y la importación ATS externa tienen
 comprobaciones distintas.
 [Plan113 §27](../../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
 
+Un PDF nuevo vincula el nombre de una certificación incluida a la URL
+de verificación aportada en el perfil. Los DOI de las referencias
+incluidas desde **Secciones adicionales** enlazan con `doi.org`.
+Preparar el PDF comprueba los enlaces como parte del archivo exacto.
+La fuente externa es la que permite consultar la publicación o acreditar
+la certificación.
+[Plan113 §28](../../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28).
+
 El editor dispone de cartas separadas para la postulación. La de
 presentación se puede editar a partir de la oferta y hechos seleccionados.
 La de recomendación puede provenir de un PDF recibido o de un
@@ -107,6 +115,7 @@ mediante la inferencia y el cierre del transporte.
 | Solicitud ilustrativa | Intención | Datos faltantes/ambigüedad | Aclaración esperada |
 | --- | --- | --- | --- |
 | «Adapta un CV a esta oferta» | Preparar un borrador | Perfil guardado, oferta, idioma y selección válida | Remitir a **Generar CV**. Allí se eligen y revisan los insumos |
+| «Haz clicable la referencia de mi publicación» | Vincular la referencia en el PDF | DOI aportado por la persona y referencia incluida en la revisión | Añadir el DOI a esa línea de **Secciones adicionales** en Perfiles, incluir el contenido y preparar el PDF |
 | «Incluye esta habilidad que olvidé» | Revisar un requisito | Habilidad y respaldo que la persona confirma | Usar **Revisar** o actualizar el perfil conforme al flujo. Mantener el requisito pendiente si falta respaldo |
 | «¿El CV pasa los filtros ATS?» | Consultar comprobaciones de lectura o importación | Versión exacta y qué importador interesa | Dirigir a las comprobaciones. Explicar el alcance concreto de la evidencia disponible |
 | «Abre o borra el CV para Ingeniería» | Abrir una versión o pedir su baja | Identidad de la versión cuando hay varios CV del mismo cargo | Elegir en **CV guardados** por perfil y número de versión. La baja pide confirmación |
@@ -252,6 +261,7 @@ requeriría contrato, registro y verificación según el
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 15 | DOI y certificaciones enlazados desde el PDF cuando sus datos están presentes en el contenido seleccionado. [Plan113 §28](../../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | Forma parte de la preparación de PDF existente | Las copias recuperan los enlaces de la versión guardada. Los PDF históricos conservan los bytes de origen |
 | 14 | Profesional como plantilla inicial de un nuevo CV y habilidades técnicas después del resumen. [Plan113 §27](../../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | Cambia la presentación y elección inicial de PDF. Catálogo y autoridad de CV conservan su alcance | Los PDF guardados conservan sus bytes. Importación externa de Profesional pendiente |
 | 12 | Copia editable de una versión guardada, limpieza explícita y cambio de modelo ante resultado incierto. [Plan113 §23](../../../../mvp/113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26) | Sin herramientas registradas o fragmentos publicados | Una versión histórica puede carecer del análisis estructurado |
 | 10 | Primera generación con selección compatible, limpieza al cambiar de pestaña y análisis por versión. [Plan113 §20](../../../../mvp/113-nodia-cv-implementation-plan.md#20-primera-generación-y-recuperación-por-versión--2026-11-26) | Sin herramientas registradas o fragmentos publicados | PDF histórico disponible cuando falta el análisis |
