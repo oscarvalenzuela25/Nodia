@@ -83,18 +83,18 @@ test('compiled CV PDF assets require exact paths and bytes from the source archi
 
   const assets = 'nodia-cv/pdf/assets';
   const font = Buffer.from([0, 1, 2, 255]);
-  for (const name of ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf', 'DejaVuSerif-Bold.ttf', 'LICENSE', 'PROVENANCE.txt']) {
+  for (const name of ['DejaVuSans.ttf', 'DejaVuSans-Bold.ttf', 'DejaVuSerif.ttf', 'DejaVuSerif-Bold.ttf', 'LICENSE', 'PROVENANCE.txt']) {
     write(`nodia-server/src/${assets}/${name}`, font);
     compiled(`${assets}/${name}`, font);
   }
   assert.equal(validateCompiledAssets(server, root).knowledge_release_id, release);
 
-  compiled(`${assets}/DejaVuSans-Bold.ttf`, Buffer.from([0, 1, 3, 255]));
+  compiled(`${assets}/DejaVuSerif.ttf`, Buffer.from([0, 1, 3, 255]));
   assert.throws(() => validateCompiledAssets(server, root), /compiled_cv_pdf_asset_mismatch/);
-  const filename = compiled(`${assets}/DejaVuSans-Bold.ttf`, font);
+  const filename = compiled(`${assets}/DejaVuSerif.ttf`, font);
   fs.unlinkSync(filename);
   assert.throws(() => validateCompiledAssets(server, root), /compiled_cv_pdf_asset_missing/);
-  compiled(`${assets}/DejaVuSans-Bold.ttf`, font);
+  compiled(`${assets}/DejaVuSerif.ttf`, font);
 
   compiled(`${assets}/unexpected.ttf`, font);
   assert.throws(() => validateCompiledAssets(server, root), /unrecognized_compiled_asset/);
