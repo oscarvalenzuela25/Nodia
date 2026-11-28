@@ -22,6 +22,7 @@ import { AllExceptionsFilter } from '../dist/common/filters/all-exceptions.filte
 import { RedisService } from '../dist/common/redis/redis.service.js';
 import { SaveNodiaCvVersionAnalysis1794060000000 } from '../dist/migrations/1794060000000-SaveNodiaCvVersionAnalysis.js';
 import { ExpandNodiaCvPdfTemplates1794110000000 } from '../dist/migrations/1794110000000-ExpandNodiaCvPdfTemplates.js';
+import { AddNodiaCvProfessionalTemplate1794150000000 } from '../dist/migrations/1794150000000-AddNodiaCvProfessionalTemplate.js';
 import {
   buildCvDraft,
   prepareCvTailoring,
@@ -62,6 +63,14 @@ const offer = 'Required: C++. Preferred: Kubernetes.';
 const vacancy = 'Ingeniería de plataformas';
 const github =
   'https://example.invalid/portafolio/candidatura-sintetica/compilacion-portable-y-despliegues';
+const verificationUrl = 'https://example.invalid/certificaciones/compilacion';
+const omittedVerificationUrl = 'https://example.invalid/certificaciones/excluida';
+const publicationUrl = 'https://doi.org/10.99999/nodia.cv.compilacion';
+const omittedPublicationUrl = 'https://doi.org/10.99999/nodia.cv.excluida';
+const includedCertification = 'Certificación sintética de compilación';
+const omittedCertification = 'Certificación excluida';
+const includedPublication = 'Estudio de compilación reproducible';
+const omittedPublication = 'Estudio excluido';
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const normalized = (value) =>
   value.normalize('NFC').replace(/\s+/gu, ' ').trim();
@@ -232,6 +241,10 @@ async function readyDraft(language, multiPage) {
         profile_name: multiPage ? 'Perfil largo QA' : 'Perfil corto QA',
         full_name: 'Inés Ñúñez',
         professional_title: 'Ingeniería de software',
+        summary:
+          language === 'es'
+            ? 'Experiencia en compilación de software.'
+            : 'Experience in software builds.',
         main_stack: ['C++', 'C#'],
         contact: multiPage
           ? {
@@ -241,6 +254,30 @@ async function readyDraft(language, multiPage) {
             }
           : { email: 'cv-lab@example.invalid' },
         experiences,
+        ...(!multiPage && {
+          certifications: [
+            {
+              name: includedCertification,
+              issuer: 'Institución QA',
+              year: '2026',
+              verification_url: verificationUrl,
+            },
+            {
+              name: omittedCertification,
+              issuer: 'Institución QA',
+              verification_url: omittedVerificationUrl,
+            },
+          ],
+          additional_sections: [
+            {
+              title: 'Publicaciones',
+              lines: [
+                `${includedPublication}. ${publicationUrl}`,
+                `${omittedPublication}. ${omittedPublicationUrl}`,
+              ],
+            },
+          ],
+        }),
       },
     }),
     201,
@@ -248,6 +285,13 @@ async function readyDraft(language, multiPage) {
   const prepared = prepareCvTailoring({ profile, offer, locale: language });
   const cpp = prepared.evidence.find((fact) => fact.text === 'C++');
   assert.ok(cpp);
+  const omittedCertificationGroup = prepared.evidence.find(
+    (fact) =>
+      fact.section === 'certification' && fact.text === omittedCertification,
+  )?.groupId;
+  assert.ok(multiPage || omittedCertificationGroup);
+  for (const privateTarget of [verificationUrl, publicationUrl])
+    assert.ok(!prepared.userPrompt.includes(privateTarget));
   const draft = buildCvDraft(
     prepared,
     JSON.stringify({
@@ -265,7 +309,13 @@ async function readyDraft(language, multiPage) {
           evidenceIds: [],
         },
       ],
-      selectedEvidenceIds: prepared.evidence.map((fact) => fact.id),
+      selectedEvidenceIds: prepared.evidence
+        .filter(
+          (fact) =>
+            fact.groupId !== omittedCertificationGroup &&
+            !fact.text.startsWith(omittedPublication),
+        )
+        .map((fact) => fact.id),
     }),
   );
   const review = {
@@ -303,6 +353,19 @@ async function readyDraft(language, multiPage) {
     ],
   );
   return { generationId, profile, draft, review, language };
+}
+
+function assertSelectedPdfLinks({ text, links }) {
+  assert.deepEqual(
+    [...new Set(links)].sort(),
+    [publicationUrl, verificationUrl].sort(),
+  );
+  assert.ok(text.includes(includedCertification));
+  assert.ok(text.includes(includedPublication));
+  assert.ok(text.includes(publicationUrl));
+  assert.ok(!text.includes(omittedCertification));
+  assert.ok(!text.includes(omittedPublication));
+  assert.ok(!text.includes('⟦…⟧'));
 }
 
 const draftPdf = (generationId) => '/drafts/' + generationId + '/pdf';
@@ -428,6 +491,9 @@ try {
   assert.ok(
     migrations.some((migration) => migration.timestamp === 1794090000000),
   );
+  assert.ok(
+    migrations.some((migration) => migration.timestamp === 1794150000000),
+  );
   const cvModule = await seedAuthority();
   await openHttp();
   await json(request('GET', '/versions', null), 401);
@@ -536,7 +602,7 @@ try {
     assert.equal(artifact.revision, 1);
     assert.equal(artifact.format, 'a4');
     assert.match(artifact.sha256, /^[a-f0-9]{64}$/);
-    assert.match(artifact.renderer, /\/2$/);
+    assert.match(artifact.renderer, /\/4$/);
     assert.ok(Date.parse(artifact.expires_at) > Date.now());
     const bytes = await readPdf(
       draftPdf(source.generationId) + '/' + artifact.id,
@@ -564,11 +630,14 @@ try {
       assert.ok(parsed.text.includes(fact), fact);
     const section =
       source === es ? 'Experiencia profesional' : 'Professional experience';
-    const index = parsed.text.indexOf(section);
-    assert.ok(index > parsed.text.indexOf('cv-lab@example.invalid'));
-    const skills = source === es ? 'Competencias' : 'Skills';
+    const experienceIndex = parsed.text.indexOf(section);
+    const summary =
+      source === es ? 'Resumen profesional' : 'Professional summary';
+    const summaryIndex = parsed.text.indexOf(summary);
+    const skills = source === es ? 'Habilidades técnicas' : 'Technical skills';
     const skillIndex = parsed.text.indexOf(skills);
-    assert.ok(skillIndex > index);
+    assert.ok(summaryIndex > parsed.text.indexOf('cv-lab@example.invalid'));
+    assert.ok(summaryIndex < skillIndex && skillIndex < experienceIndex);
     const chronology =
       source === es
         ? ['Equipo Ñandú Ingeniería de software 01/2023 - 12/2024']
@@ -586,7 +655,7 @@ try {
       parsed.text,
       /\b(?:Finished|Finalizado)\b|2021-01|2022-12|2023-01|2024-12/,
     );
-    assert.match(parsed.text.slice(skillIndex), /C\+\+\s+C#/);
+    assert.match(parsed.text.slice(skillIndex, experienceIndex), /C\+\+.*C#/);
     assert.equal(typeof artifact.missing_contact, 'boolean');
     if (source === en) {
       assert.ok(
@@ -594,6 +663,8 @@ try {
           parsed.text.includes('8.4 Diseñé'),
       );
       assert.ok(parsed.links.includes(github));
+    } else {
+      assertSelectedPdfLinks(parsed);
     }
     if (process.env.NODIA_CV_RECORD_PDF_FIXTURES === '1') {
       const output = new URL(
@@ -982,7 +1053,10 @@ try {
   }), 200);
   assert.deepEqual(withOrdinaryReview.review.technologies, technologyReview);
   const technologyArtifact = await prepare(copy.id, 'editorial', withOrdinaryReview.review.revision);
-  assert.match(technologyArtifact.extracted_text, /Tecnologías\s+Dagger/);
+  assert.match(
+    technologyArtifact.extracted_text,
+    /Habilidades técnicas\s+Dagger/,
+  );
   assert.match(technologyArtifact.extracted_text, /Configuré un pipeline de pruebas\./);
   assert.doesNotMatch(technologyArtifact.extracted_text, /Flux CD/);
   const technologyVersion = await save(bodyFor(technologyArtifact));
@@ -1003,6 +1077,78 @@ try {
     await rollbackTemplates.rollbackTransaction();
     await rollbackTemplates.release();
   }
+
+  const professionalMigration = new AddNodiaCvProfessionalTemplate1794150000000();
+  await db.transaction(async ({ queryRunner }) => {
+    await professionalMigration.down(queryRunner);
+    await professionalMigration.up(queryRunner);
+  });
+  assert.deepEqual(
+    await readPdf(versionPath(first) + '/pdf', first.sha256),
+    artifacts.get(esClassic.id),
+  );
+
+  const professional = await prepare(
+    copy.id,
+    'professional',
+    withOrdinaryReview.review.revision,
+  );
+  const professionalBytes = await readPdf(
+    draftPdf(copy.id) + '/' + professional.id,
+    professional.sha256,
+  );
+  const parsedProfessional = await readPdfWithPdfJs(professionalBytes);
+  assertSelectedPdfLinks(parsedProfessional);
+  assert.match(
+    parsedProfessional.text,
+    /Resumen profesional.*Habilidades técnicas.*Dagger.*Experiencia profesional/iu,
+  );
+  const professionalVersion = await save(bodyFor(professional));
+  assert.equal(professionalVersion.template, 'professional');
+  assert.equal(professionalVersion.extracted_text, professional.extracted_text);
+  const listedVersions = await json(request('GET', '/versions'), 200);
+  assert.ok(
+    listedVersions.items.some(
+      ({ id, template }) =>
+        id === professionalVersion.id && template === 'professional',
+    ),
+  );
+  assert.deepEqual(
+    await json(request('GET', versionPath(professionalVersion)), 200),
+    professionalVersion,
+  );
+  assert.deepEqual(
+    await readPdf(versionPath(professionalVersion) + '/pdf', professional.sha256),
+    professionalBytes,
+  );
+  const professionalCopy = await json(
+    request('POST', versionPath(professionalVersion) + '/draft-copy', owner, {
+      request_key: randomUUID(),
+    }),
+    200,
+  );
+  assert.deepEqual(professionalCopy.source_version, {
+    id: professionalVersion.id,
+    template: 'professional',
+  });
+  assert.equal(professionalCopy.state, 'ready');
+  assert.deepEqual(professionalCopy.review.technologies, technologyReview);
+  assert.ok(!Object.hasOwn(professionalCopy.recovery.profile, 'pdf_links'));
+  const copiedArtifact = await prepare(
+    professionalCopy.id,
+    'professional',
+    professionalCopy.review.revision,
+  );
+  assert.equal(copiedArtifact.extracted_text, professional.extracted_text);
+  const copiedBytes = await readPdf(
+    draftPdf(professionalCopy.id) + '/' + copiedArtifact.id,
+    copiedArtifact.sha256,
+  );
+  assertSelectedPdfLinks(await readPdfWithPdfJs(copiedBytes));
+  await assert.rejects(
+    db.transaction(({ queryRunner }) => professionalMigration.down(queryRunner)),
+    /Preserve Professional Nodia CV versions and drafts before reverting/,
+  );
 
   await db.query(
     'UPDATE user_modules SET is_active=false WHERE user_id=$1 AND module_id=$2',
@@ -1027,16 +1173,19 @@ try {
     JSON.stringify({
       suite: 'Nodia CV PDF and versions integration',
       migrations: migrations.length,
-      variants: matrix.map(({ language, template, page_count, sha256 }) => ({
-        language,
-        template,
-        page_count,
-        sha256,
-      })),
+      variants: [...matrix, professional].map(
+        ({ language, template, page_count, sha256 }) => ({
+          language,
+          template,
+          page_count,
+          sha256,
+        }),
+      ),
       verifiedVersions: [
         first.version_number,
         second.version_number,
         third.version_number,
+        professionalVersion.version_number,
       ],
       providerCalls,
     }),

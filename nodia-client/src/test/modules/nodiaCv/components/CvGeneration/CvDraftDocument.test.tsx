@@ -62,18 +62,18 @@ const view: CvGenerationView = {
   },
 };
 
-function documentFor(view: CvGenerationView) {
+function documentFor(view: CvGenerationView, activeRequirement: Parameters<typeof CvDraftDocument>[0]["activeRequirement"] = null) {
   const presentation = cvPreviewPresentation(view, i18n.getFixedT(view.receipt.language, "nodiaCv"));
   if (!presentation) throw new Error("Expected fixture draft");
-  return <CvDraftDocument view={view} presentation={presentation} activeRequirement={null} />;
+  return <CvDraftDocument view={view} presentation={presentation} activeRequirement={activeRequirement} />;
 }
 
 const headings = () => screen.getAllByRole("heading", { level: 4 }).map(({ textContent }) => textContent);
 
 describe("CV draft document", () => {
-  it("shows the proposed order in the DOM and appends other visible sections in canonical order", () => {
+  it("puts technical skills after the summary and preserves explicitly proposed section order", () => {
     const { rerender } = render(documentFor(view));
-    expect(headings()).toEqual(["Professional experience", "Skills", "Education"]);
+    expect(headings()).toEqual(["Professional summary", "Technical skills", "Professional experience", "Education"]);
     const experience = screen.getByRole("heading", { name: "Professional experience" });
 
     rerender(documentFor({
@@ -84,11 +84,34 @@ describe("CV draft document", () => {
       },
     }));
 
-    expect(headings()).toEqual(["Skills", "Profile", "Professional experience", "Education"]);
+    expect(headings()).toEqual(["Technical skills", "Professional summary", "Professional experience", "Education"]);
     expect(screen.getByRole("heading", { name: "Professional experience" })).toBe(experience);
-    expect(screen.getByText("TypeScript").closest("section")).toHaveTextContent("Skills");
-    expect(screen.getByText("Reviewed summary").closest("section")).toHaveTextContent("Profile");
+    expect(screen.getByText("TypeScript").closest("section")).toHaveTextContent("Technical skills");
+    expect(screen.getByText("Reviewed summary").closest("section")).toHaveTextContent("Professional summary");
     expect(screen.getByText("qa@example.invalid").closest("header")).toHaveTextContent("Test applicant");
     expect(screen.queryByText("Excluded certificate")).not.toBeInTheDocument();
+  });
+
+  it("links historical stack facts and selected technologies to their evidence without showing unselected entries", () => {
+    const requirement = { id: "r1", quote: "Technical experience", kind: "required", coverage: "supported", evidenceIds: ["e2"] } as const;
+    const activeRequirement = { ...requirement, evidenceIds: [...requirement.evidenceIds] };
+    const { rerender } = render(documentFor(view, activeRequirement));
+    expect(screen.getByText("TypeScript").closest("li")).toHaveAttribute("data-cv-evidence-highlighted", "true");
+
+    rerender(documentFor({
+      ...view,
+      receipt: {
+        ...view.receipt,
+        language: "es",
+        technology_options: [
+          { name: "PostgreSQL", kind: "required", in_profile: true, requirement_ids: ["r1"] },
+        ],
+        review: { ...review, section_order: ["profile", "education"], technologies: { included: ["PostgreSQL"], additions: [] } },
+      },
+    }, activeRequirement));
+
+    expect(headings()).toEqual(["Resumen profesional", "Habilidades técnicas", "Formación", "Experiencia profesional"]);
+    expect(screen.queryByText("TypeScript")).not.toBeInTheDocument();
+    expect(screen.getByText("PostgreSQL").closest("li")).toHaveAttribute("data-cv-evidence-highlighted", "true");
   });
 });

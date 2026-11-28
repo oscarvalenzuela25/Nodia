@@ -1883,3 +1883,55 @@ NodiaAI clasifica estos cambios como presentación y foco de Client.
 - Client, API, PostgreSQL y Redis quedaron activos para revisión con un
   negocio y una cuenta sintéticos. La aceptación por entorno queda
   pendiente.
+
+## 50. Edición y vinculación de productos del OCR — 2026-11-28
+
+En **Detalle de la factura detectada**, Categoría de egreso comparte
+altura y alineación con el folio, el monto, la fecha y el adjunto. Las
+acciones de ayuda y alta rápida se sitúan junto al selector y cada una
+conserva su propio control de 44 px. Todas las secciones de Negocios
+usan la cabecera compacta que inició Punto de venta. El nombre se
+mantiene como encabezado accesible y la navegación conserva el acceso
+a la información del negocio.
+
+**Editar producto extraído** organiza identificación, costos, precios
+y controles de estado. Permite editar código de barras, unidad de
+medida, proveedor y precio alternativo con su activación. El código de
+factura o proveedor sigue siendo un campo independiente. La elección de
+proveedor del producto es independiente del proveedor de la factura.
+
+**Vincular con un producto existente** compara los valores del producto
+observado con los del borrador y permite incluir los campos anteriores y
+el estado activo. El importe alternativo y su activación se eligen
+juntos. Un campo sin propuesta queda sin selección. Preparar la
+actualización conserva el ID y la revisión que la persona revisó.
+Guardar la factura confirma el conjunto por la vía nativa.
+
+Los campos opcionales omitidos conservan sus valores en las
+actualizaciones. Un alta sin proveedor conserva la herencia del
+proveedor de la factura. El borrador distingue entre omitir y quitar
+un valor permitido. Cambiar la unidad de medida de un producto cuyo
+stock seguirá controlado requiere confirmar el saldo de reemplazo
+desde la tabla. La cantidad facturada sigue separada de ese saldo.
+Este corte amplía la confirmación nativa y mantiene las capacidades
+publicadas de NodiaAI. [Ficha candidata](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md).
+
+### Verificación local
+
+- Chromium con respuestas sintéticas recorrió Productos, simuló una
+  extracción, editó sus campos y preparó una vinculación. A 1480 px,
+  los cinco controles del resumen tuvieron la misma coordenada vertical
+  y altura de 44 px. El diálogo reabrió a 390 px con el código de barras
+  ingresado y sin desbordamiento del documento. Se capturaron el resumen,
+  los dos diálogos, la cabecera y los estados de acceso y sesión.
+- Nest compilado y PostgreSQL 16 aislado comprobaron alcance por
+  negocio, unicidad de código de barras, proveedor omitido y explícito,
+  precio alternativo, cambio de unidad con saldo de reemplazo,
+  idempotencia y reversión atómica del conjunto. Pasaron 545 pruebas
+  de Productos, Facturas y Caja.
+- Pasaron 145 pruebas focalizadas de OCR y 52 de navegación, sesión y
+  cabecera. Dos casos de la corrida amplia de Client se repitieron
+  individualmente y pasaron. Tipado, lint y compilación local pasaron.
+- Se actualizaron seis huellas técnicas de `product.service.ts`.
+  El registro conserva los demás valores, esquemas, cuerpos aprobados y
+  capacidades. El compilador valida 48 documentos y 50 fragmentos.

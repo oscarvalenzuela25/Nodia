@@ -35,6 +35,7 @@ import {
 const SelectSingleInput: FC<SelectSingleInputProps> = ({
   label,
   labelAdornment,
+  controlAdornment,
   options,
   value = null,
   onChange,
@@ -147,6 +148,63 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
 
   const searchLabel = searchPlaceholder ?? t("search", "Buscar...");
 
+  const trigger = (
+    <SelectTrigger
+      id={inputId}
+      ref={triggerRef}
+      role="button"
+      aria-label={label}
+      tabIndex={disabled || loadingOptions ? -1 : 0}
+      aria-haspopup="listbox"
+      aria-expanded={isOpen}
+      aria-disabled={disabled || loadingOptions}
+      onClick={handleOpen}
+      onKeyDown={handleKeyDown}
+      isOpen={isOpen}
+      isError={error}
+      isDisabled={disabled || loadingOptions}
+    >
+      <ValueContainer>
+        {selectedOption ? (
+          <SelectedText>{selectedOption.label}</SelectedText>
+        ) : (
+          <PlaceholderText>
+            {placeholder ?? t("select_placeholder", "Seleccionar...")}
+          </PlaceholderText>
+        )}
+      </ValueContainer>
+
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
+        {clearable && selectedOption && !disabled && (
+          <ClearSelectionSlot fullSize={fullSizeClear}>
+            <IconButton
+              size="small"
+              aria-label={t("clear_selection")}
+              onClick={handleClear}
+              disabled={fullSizeClear && loadingOptions}
+            >
+              <CloseIcon fontSize="small" sx={{ fontSize: "1rem" }} />
+            </IconButton>
+          </ClearSelectionSlot>
+        )}
+        <KeyboardArrowDownIcon
+          fontSize="small"
+          sx={(theme) => ({
+            color: error
+              ? theme.palette.error.main
+              : isOpen
+              ? theme.palette.primary.main
+              : theme.palette.text.secondary,
+            transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+            transition: theme.transitions.create("transform", {
+              duration: theme.transitions.duration.shorter,
+            }),
+          })}
+        />
+      </Box>
+    </SelectTrigger>
+  );
+
   return (
     <SelectContainer fullWidth={fullWidth} data-testid={testId}>
       {label && (
@@ -159,60 +217,12 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
         </Box>
       )}
 
-      <SelectTrigger
-        id={inputId}
-        ref={triggerRef}
-        role="button"
-        aria-label={label}
-        tabIndex={disabled || loadingOptions ? -1 : 0}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        aria-disabled={disabled || loadingOptions}
-        onClick={handleOpen}
-        onKeyDown={handleKeyDown}
-        isOpen={isOpen}
-        isError={error}
-        isDisabled={disabled || loadingOptions}
-      >
-        <ValueContainer>
-          {selectedOption ? (
-            <SelectedText>{selectedOption.label}</SelectedText>
-          ) : (
-            <PlaceholderText>
-              {placeholder ?? t("select_placeholder", "Seleccionar...")}
-            </PlaceholderText>
-          )}
-        </ValueContainer>
-
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexShrink: 0 }}>
-          {clearable && selectedOption && !disabled && (
-            <ClearSelectionSlot fullSize={fullSizeClear}>
-              <IconButton
-                size="small"
-                aria-label={t("clear_selection")}
-                onClick={handleClear}
-                disabled={fullSizeClear && loadingOptions}
-              >
-                <CloseIcon fontSize="small" sx={{ fontSize: "1rem" }} />
-              </IconButton>
-            </ClearSelectionSlot>
-          )}
-          <KeyboardArrowDownIcon
-            fontSize="small"
-            sx={(theme) => ({
-              color: error
-                ? theme.palette.error.main
-                : isOpen
-                ? theme.palette.primary.main
-                : theme.palette.text.secondary,
-              transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
-              transition: theme.transitions.create("transform", {
-                duration: theme.transitions.duration.shorter,
-              }),
-            })}
-          />
+      {controlAdornment ? (
+        <Box sx={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "start", gap: 1 }}>
+          {trigger}
+          {controlAdornment}
         </Box>
-      </SelectTrigger>
+      ) : trigger}
 
       <StyledPopover
         open={isOpen}

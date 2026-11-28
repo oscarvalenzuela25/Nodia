@@ -11,7 +11,7 @@ import type {
   CvDraftReviewContent,
   CvSourceVersion,
 } from '../types/nodia-cv-generation.types.js';
-import type { NodiaCvProfileDetail } from '../types/nodia-cv-profile.types.js';
+import type { NodiaCvGenerationProfileSnapshot } from '../types/nodia-cv-profile.types.js';
 
 export const CV_VERSION_COPY_PURPOSE = 'cv_saved_version_copy';
 
@@ -48,7 +48,7 @@ export function prepareCvVersionDraft(version: CvSavedDraftSource) {
       ? { section_order: snapshot.section_order }
       : {}),
   };
-  const profile: NodiaCvProfileDetail = {
+  const profile: NodiaCvGenerationProfileSnapshot = {
     ...snapshot.profile,
     id: snapshot.profile_id,
     revision: snapshot.profile_revision,
@@ -64,6 +64,7 @@ export function prepareCvVersionDraft(version: CvSavedDraftSource) {
     certifications: [],
     languages: [],
     additional_sections: [],
+    ...(snapshot.links ? { pdf_links: snapshot.links } : {}),
   };
   const source: CvSourceVersion = {
     id: version.id,

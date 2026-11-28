@@ -49,3 +49,14 @@ export interface NodiaCvProfileSummary {
 }
 
 export type NodiaCvProfileDetail = NodiaCvProfileSummary & NodiaCvProfileData;
+
+export type CvPdfFactLinks = Record<
+  string,
+  | { kind: 'verification'; url: string }
+  | { kind: 'publication'; text: string; urls: string[] }
+>;
+
+export type NodiaCvGenerationProfileSnapshot = NodiaCvProfileDetail & {
+  // Private render metadata restored from a saved CV, keyed by its evidence IDs.
+  pdf_links?: CvPdfFactLinks;
+};

@@ -1,5 +1,20 @@
 # Progreso del MVP — Nodia
 
+**Negocios — edición y vinculación OCR, 2026-11-28.** El candidato local
+incorpora código de barras, unidad, proveedor y precio alternativo a la
+revisión del borrador. La cabecera de Negocios libera el espacio del
+título y los estados iniciales de acceso comparten presentación.
+[Plan94 §50](94-business-point-of-sale-and-product-refactor.md#50-edición-y-vinculación-de-productos-del-ocr--2026-11-28).
+
+**Nodia CV — enlaces en PDF, 2026-11-28.** El candidato local enlaza los
+DOI y las URL de verificación de las certificaciones seleccionadas.
+La integración comprobó sus destinos en las cinco plantillas y en
+copias editables. [Plan113 §28](113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28).
+
+**Nodia CV — plantilla Profesional, 2026-11-28.** El candidato local
+elige Profesional para los CV nuevos y sitúa Habilidades técnicas tras
+el resumen en el orden inicial. [Plan113 §27](113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
+
 **Biblioteca e importación de Sets grandes — 2026-11-28.** La rama
 admite mazos independientes, restaura su asignación posterior a un
 Set y añade selección por superficie en la biblioteca. El JSON v1

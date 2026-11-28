@@ -1,4 +1,22 @@
-import type { CvRequirement, CvReviewSave } from "./generationSchema";
+import type { CvDraftFact, CvRequirement, CvReviewSave } from "./generationSchema";
+
+type DocumentSection = CvDraftFact["section"];
+const defaultDocumentSections: readonly DocumentSection[] = [
+  "profile", "skills", "experience", "project", "education", "certification", "language", "additional",
+];
+
+export function cvDocumentSectionOrder(explicit: readonly DocumentSection[] = []) {
+  const order = [...new Set([...explicit, ...defaultDocumentSections])];
+  if (!explicit.includes("skills")) {
+    order.splice(order.indexOf("skills"), 1);
+    order.splice(order.indexOf("profile") + 1, 0, "skills");
+  }
+  return order;
+}
+
+export function cvIsMainStack(fact: CvDraftFact) {
+  return fact.section === "profile" && fact.field === "main_stack";
+}
 
 export type CvReviewFields = { source: string; detail: string; included: string[] };
 

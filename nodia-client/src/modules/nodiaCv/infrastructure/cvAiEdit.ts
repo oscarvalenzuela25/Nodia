@@ -2,6 +2,7 @@ import { z } from "zod";
 import { mainInstance } from "../../../config/api";
 import { apiPath } from "../../../config/apiPath";
 import type { NodiaAiSelection } from "../../nodiaAi/infrastructure/types";
+import { cvDocumentSectionOrder, cvIsMainStack } from "./draftReview";
 import {
   cvGenerationSchema,
   receivedCvIntent,
@@ -50,16 +51,21 @@ export async function requestCvAiEdit(
   return receipt;
 }
 
-const sections = [
-  "profile", "experience", "project", "skills", "education", "certification", "language", "additional",
-] as const satisfies readonly CvDraftFact["section"][];
-
 function sameSequence<T>(first: readonly T[], second: readonly T[]) {
   return first.length === second.length && first.every((item, index) => item === second[index]);
 }
 
-function documentSection(fact: CvDraftFact) {
-  return fact.section === "profile" && fact.field === "main_stack" ? "skills" : fact.section;
+function visibleSectionOrder(items: CvDraftFact[], review: NonNullable<CvGeneration["review"]>) {
+  const visible = new Set<CvDraftFact["section"]>();
+  for (const fact of items) {
+    if (cvIsMainStack(fact)) {
+      if (!review.technologies) visible.add("skills");
+    } else {
+      visible.add(fact.section);
+    }
+  }
+  if (review.technologies?.included.length) visible.add("skills");
+  return cvDocumentSectionOrder(review.section_order).filter(section => visible.has(section));
 }
 
 export function cvAiEditChanges(base: CvGeneration, child: CvGeneration) {
@@ -98,12 +104,10 @@ export function cvAiEditChanges(base: CvGeneration, child: CvGeneration) {
   const nextCommon = nextIds.filter(id => before.has(id));
   const reordered = sameSequence(priorCommon, nextCommon) ? [] : newItems.filter(fact => before.has(fact.id));
 
-  const oldSections = new Set(oldItems.map(documentSection));
-  const newSections = new Set(newItems.map(documentSection));
-  const oldOrder = [...new Set([...(base.review.section_order ?? []), ...sections])]
-    .filter(section => oldSections.has(section));
-  const newOrder = [...new Set([...(child.review.section_order ?? []), ...sections])]
-    .filter(section => newSections.has(section));
+  const oldOrder = visibleSectionOrder(oldItems, base.review);
+  const newOrder = visibleSectionOrder(newItems, child.review);
+  const oldSections = new Set(oldOrder);
+  const newSections = new Set(newOrder);
   const sectionsChanged = !sameSequence(
     oldOrder.filter(section => newSections.has(section)),
     newOrder.filter(section => oldSections.has(section)),

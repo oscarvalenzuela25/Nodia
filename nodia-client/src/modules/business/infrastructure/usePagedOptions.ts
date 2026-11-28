@@ -26,7 +26,7 @@ export const usePagedProviderOptions = (businessId: string, enabled = true, opti
     enabled: isSessionActive && enabled && !!businessId,
   });
   const providers = (query.data?.pages.flatMap((page) => page.data) ?? []).filter(provider => !useOcrOnly || provider.use_ocr === true);
-  return { isFetching: query.isFetching, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch, fetchNextPage: query.fetchNextPage, hasNextPage: query.hasNextPage, providers, setSearch, options: providers.map((provider) => ({ value: provider.id, label: provider.name })) };
+  return { isFetching: query.isFetching, isLoading: query.isLoading, isError: query.isError, error: query.error, refetch: query.refetch, fetchNextPage: query.fetchNextPage, hasNextPage: query.hasNextPage, providers, setSearch, options: providers.map((provider) => ({ value: provider.id, label: provider.name })) };
 };
 
 export const usePagedInvoiceCodeOptions = (businessId: string, enabled = true) => {

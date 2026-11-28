@@ -1,9 +1,10 @@
 import type { PropsWithChildren, ReactNode } from "react";
-import { Alert, Box, Button, LinearProgress, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Stack } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import { restoreSession } from "../config/api";
 import { useSignOut } from "../modules/auth/infrastructure/useServices";
+import RouteLoader from "../components/RouteLoader";
 import useSessionLifecycle from "./hooks/useSessionLifecycle";
 import useRetainedSessionView from "./hooks/useRetainedSessionView";
 
@@ -22,10 +23,7 @@ export default function AuthSessionProvider({ children, recoveryNotice }: Props)
       <Box sx={{ maxWidth: 480, mx: "auto", p: 3, mt: 8 }}>
         {!showOutlet && recoveryNotice}
         {sessionStatus !== "unavailable" ? (
-          <Stack spacing={2} role="status">
-            <Typography>{t("auth:session_restoring")}</Typography>
-            <LinearProgress aria-label={t("auth:session_restoring")} />
-          </Stack>
+          <RouteLoader appearance="access" messageKey="auth:session_restoring" />
         ) : (
           <Stack spacing={2}>
             <Alert severity="error">{t("auth:session_unavailable")}</Alert>

@@ -296,7 +296,7 @@ describe("GuardStrict", () => {
     const adapter = vi.fn(); mainInstance.defaults.adapter = adapter;
     renderRoute();
     expect(screen.queryByText("Private control")).not.toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAccessibleName("Validando tu sesión…");
+    expect(screen.getByRole("status", { name: "Validando tu sesión…" })).toBeVisible();
     expect(adapter).not.toHaveBeenCalled();
   });
 

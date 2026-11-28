@@ -1,10 +1,9 @@
 import type { CvDraftReviewContent } from '../types/nodia-cv-generation.types.js';
 import type { NodiaCvProfileDetail } from '../types/nodia-cv-profile.types.js';
-import { minimizeCvText } from './evidence.js';
+import { cvPresentationSectionOrder, minimizeCvText } from './evidence.js';
 import {
   CV_EDIT_MAX_INSTRUCTIONS_BYTES,
   CV_EDIT_PROMPT_VERSION,
-  CV_EVIDENCE_SECTIONS,
   CV_TAILORING_MAX_PROMPT_BYTES,
   CV_TAILORING_PROMPT_VERSION,
   CV_TAILORING_SCHEMA_VERSION,
@@ -38,9 +37,7 @@ export function prepareCvEdit(input: {
   const evidence = [...draft.selectedFacts, ...draft.remainingFacts];
   if (!evidence.length) throw new CvTailoringError('no_profile_evidence');
   const byId = new Map(evidence.map((fact) => [fact.id, fact]));
-  const sectionOrder = [
-    ...new Set([...(review.section_order ?? []), ...CV_EVIDENCE_SECTIONS]),
-  ];
+  const sectionOrder = cvPresentationSectionOrder(review.section_order);
   const includedEvidenceIds = review.included_fact_ids
     .map((id) => {
       const fact = byId.get(id);

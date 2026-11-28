@@ -1,5 +1,5 @@
 import { useState, type PropsWithChildren } from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -36,6 +36,27 @@ beforeEach(() => {
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.clear(); });
 
 describe("invoice product match dialog", () => {
+  it("offers explicit catalog proposals and keeps the alternate price and switch paired", async () => {
+    const onApply = vi.fn().mockReturnValue(true);
+    const row = invoiceRow({ provider_id: null, offer_price: 0, is_offer_enabled: true, is_active: false });
+    render(<InvoiceProductMatch businessId="business-a" row={row} disabled={false} onClose={vi.fn()} onApply={onApply} />, { wrapper: Wrapper });
+    await choose();
+    await screen.findAllByText("Synthetic snapshot 17");
+    const user = userEvent.setup();
+    const band = (name: string) => screen.getByRole("checkbox", { name });
+    const barcode = band("Código de barras");
+    expect(barcode).toBeDisabled();
+    expect(within(barcode.closest(".field") as HTMLElement).getByText("Sin propuesta")).toBeVisible();
+    const offer = band("Precio alternativo");
+    expect(offer).not.toBeChecked();
+    await user.click(offer);
+    await user.click(band("Activo"));
+    await user.click(band("Proveedor"));
+    await user.click(applyButton());
+    expect(onApply).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "17" }),
+      ["code", "cost_price", "cost_price_tax", "offer_price", "is_offer_enabled", "is_active", "provider_id"]);
+  });
+
   it("previews a fresh snapshot, applies only checked fields and preserves the modal when the parent rejects the draft", async () => {
     const onClose = vi.fn();
     const onApply = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
@@ -66,16 +87,18 @@ describe("invoice product match dialog", () => {
   });
 
   it("shows a no-code product by its commercial alias while server search still matches its original name", async () => {
-    read.mockImplementation(async () => page([{ ...product(), code: null, alias: "Commercial visible", name: "Technical original" }]));
+    const match = { ...product(), code: null, alias: "Commercial visible", name: "Technical original" };
+    read.mockImplementation(async params => page(params?.q?.search === "Technical" || params?.q?.id_in ? [match] : []));
     const onApply = vi.fn().mockReturnValue(true);
     render(<InvoiceProductMatch businessId="business-a" row={invoiceRow()} disabled={false} onClose={vi.fn()} onApply={onApply} />, { wrapper: Wrapper });
     const user = userEvent.setup();
     const select = await screen.findByRole("button", { name: "Producto existente" });
     await waitFor(() => expect(select).toBeEnabled());
     await user.click(select);
-    await user.type(screen.getByRole("textbox"), "Technical");
-    await waitFor(() => expect(read.mock.calls.some(([params]) => params?.q?.search === "Technical")).toBe(true));
-    const option = await screen.findByRole("option", { name: "Commercial visible (Sin código)" });
+    await user.click(screen.getByRole("textbox"));
+    await user.paste("Technical");
+    const option = await screen.findByRole("option", { name: "Commercial visible (Sin código)" }, { timeout: 3000 });
+    expect(read.mock.calls.some(([params]) => params?.q?.search === "Technical")).toBe(true);
     await user.click(option);
     await waitFor(() => expect(applyButton()).toBeEnabled());
     await user.click(applyButton());
