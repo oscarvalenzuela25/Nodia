@@ -472,6 +472,10 @@ el ajuste en la ruta real y pasaron 28 pruebas focales de Client.
 
 ## Mazos y Sets — 2026-11-28
 
+Este corte documenta la pertenencia requerida de su entrega. La regla
+vigente para nuevas altas y edición se describe en
+[Biblioteca e importación de Sets grandes](#biblioteca-e-importación-de-sets-grandes--2026-11-28).
+
 La biblioteca muestra **General** en la raíz. Las tarjetas guardadas sin
 mazo aparecen allí. Los Sets se muestran como carpetas con sus mazos
 conectados debajo. Cada Set tiene hasta 30 mazos por página en el árbol y
@@ -518,3 +522,44 @@ Chromium con API sintética verificó el árbol y los formularios a 390 y
 la conservación del borrador ante errores y la baja confirmada. El
 mockup recorrió General, un Set de 30 mazos, un mazo y sus tarjetas
 a 320 y 1024 px.
+
+## Biblioteca e importación de Sets grandes — 2026-11-28
+
+**General** reúne las tarjetas sin mazo. Una alta desde **Nueva tarjeta**
+puede quedarse en General o elegir un mazo. **Sin set** permite crear,
+importar o reasignar un mazo con nombre sin pertenencia. Los mazos
+independientes aparecen en la biblioteca y se pueden asignar después
+desde su edición. La migración a pertenencia opcional conserva las
+asignaciones existentes. La baja confirmada de un Set retira los mazos
+que todavía contiene.
+
+Las filas y tarjetas usan toda su superficie como selección. El foco
+visible y el resaltado corresponden a esa superficie. Expandir, editar
+y eliminar son acciones independientes. La lista y la cuadrícula
+comparten la selección y el tema de la aplicación. El árbol muestra
+cuatro mazos por Set y mantiene visible el seleccionado. **Ver los mazos**
+abre el detalle completo, paginado de 30 en 30.
+
+En **Importar tarjetas → Un set**, **Copiar formato para IA** y
+**Cargar ejemplo** conservan el JSON v1. El arreglo `decks` admite
+de 1 a 30 mazos con 1 a 20 tarjetas por mazo (hasta 600 en total).
+La vista previa filtra por mazo y conserva la selección de tarjetas al
+cambiar de filtro. Solo se guardan los mazos con tarjetas seleccionadas.
+
+Client envía una confirmación a
+`POST /api/v1/teacher/flashcards/imports/sets/bulk` con
+`application/vnd.nodia.teacher-set+json`. Server valida después de
+los guards y antes de escribir. El límite de transporte es 16 MiB.
+Los mazos se insertan en conjunto y las tarjetas por mazo, dentro de
+la misma transacción. Un fallo revierte mazos, tarjetas y recibos,
+incluido un Set creado durante la importación. Se puede confirmar de
+nuevo el mismo lote con la misma clave si se pierde la respuesta.
+El POST anterior admite sus lotes históricos y conserva el mismo
+espacio de recibos. [ADR-123](../architecture/decisions/ADR-123-teacher-standalone-decks-and-bulk-import.md).
+
+En Nest con PostgreSQL 16 aislado se guardaron 30 mazos de 20 tarjetas.
+Un error inducido en el último mazo revirtió todas las filas del lote.
+El reintento con la misma clave guardó una sola copia. Chromium, con
+respuestas HTTP sintéticas, comprobó la interacción de las filas, el
+foco de teclado, el filtro de vista previa en el mazo 30 y la recuperación
+con el mismo cuerpo de importación después de un fallo.

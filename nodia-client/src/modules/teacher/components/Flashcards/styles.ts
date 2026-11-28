@@ -71,11 +71,10 @@ export const DeckButton = styled(Button)(({ theme }) => ({
   textTransform: "none",
   borderColor: "transparent",
   color: theme.palette.text.primary,
-  "&:hover": { backgroundColor: theme.palette.action.hover, borderColor: theme.palette.divider },
+  "&:hover": { backgroundColor: theme.palette.action.hover },
   "&[aria-pressed='true']": {
-    backgroundColor: alpha(theme.palette.primary.main, 0.1),
-    color: theme.palette.text.primary,
-    borderColor: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.14),
+    borderColor: alpha(theme.palette.primary.main, 0.24),
   },
   "&.Mui-focusVisible": { outline: "2px solid", outlineOffset: -2, outlineColor: theme.palette.primary.main },
 }));
@@ -83,12 +82,9 @@ export const DeckButton = styled(Button)(({ theme }) => ({
 export const DeckCount = styled("span")(({ theme }) => ({
   marginInlineStart: "auto",
   flexShrink: 0,
-  backgroundColor: theme.palette.action.selected,
-  color: theme.palette.text.primary,
-  padding: theme.spacing(0.25, 0.85),
-  borderRadius: 999,
+  color: theme.palette.text.secondary,
   fontVariantNumeric: "tabular-nums",
-  fontSize: theme.typography.body2.fontSize,
+  fontSize: theme.typography.caption.fontSize,
 }));
 
 export const FlashcardMediaFields = styled("div")(({ theme }) => ({

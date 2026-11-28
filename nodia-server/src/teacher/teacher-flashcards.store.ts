@@ -105,7 +105,7 @@ export class TeacherFlashcardsStore {
   async createDeck(
     { manager, owner }: FlashcardScope,
     { title, normalizedTitle, category }: FlashcardDeckDefinition,
-    setId: string,
+    setId: string | null,
   ): Promise<FlashcardDeck | undefined> {
     const [deck]: FlashcardDeck[] = await manager.query(
       `INSERT INTO teacher_flashcard_decks (owner_user_id, title, normalized_title, category, set_id)

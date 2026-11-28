@@ -2,6 +2,10 @@
 
 > Estado: propuesto
 > Fecha: 2026-11-28
+>
+> La pertenencia obligatoria quedó reemplazada por la regla de mazos
+> independientes del [ADR-123](ADR-123-teacher-standalone-decks-and-bulk-import.md).
+> La baja transaccional y la evidencia de la migración original siguen vigentes.
 
 ## Contexto
 

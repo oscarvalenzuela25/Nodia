@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
-import type { ImportFlashcardSetDto } from '../dto/teacher-flashcards.dto.js';
 import { readFlashcardSetImport } from '../policies/teacher-flashcard-import.js';
 import { hash, teacherError } from '../policies/teacher-validation.js';
 import { TeacherFlashcardSetImportStore } from '../teacher-flashcard-set-import.store.js';
@@ -15,8 +14,15 @@ export class TeacherFlashcardSetImportUseCase {
     private readonly imports: TeacherFlashcardSetImportStore,
   ) {}
 
-  execute(actor: ActorReference, input: ImportFlashcardSetDto) {
-    const { requestKey, set, decks, cardCount } = readFlashcardSetImport(input);
+  execute(
+    actor: ActorReference,
+    input: unknown,
+    format: 'legacy' | 'bulk' = 'legacy',
+  ) {
+    const { requestKey, set, decks, cardCount } = readFlashcardSetImport(
+      input,
+      format,
+    );
     const digest = hash({ set, decks });
     return this.teacher.scope(actor, null, async ({ manager, actor }) => {
       const scope = { manager, owner: actor.actorId };
@@ -36,19 +42,20 @@ export class TeacherFlashcardSetImportUseCase {
         };
       }
       const target = await this.flashcards.findOrCreateSet(scope, set);
+      const deckIds = await this.imports.createDecks(
+        scope,
+        target.id,
+        decks.map((deck) => deck.definition),
+      );
       for (const { definition, cards } of decks) {
-        const deck = await this.flashcards.createDeck(
-          scope,
-          definition,
-          target.id,
-        );
-        if (!deck) teacherError('flashcard_deck_duplicate');
+        const deckId = deckIds.get(definition.normalizedTitle);
+        if (!deckId) teacherError('flashcard_deck_duplicate');
         await this.flashcards.importCards(
           scope,
-          deck.id,
+          deckId,
           cards.map((card) => ({
             ...card,
-            request_hash: hash({ ...card, deckId: deck.id, image: null }),
+            request_hash: hash({ ...card, deckId, image: null }),
           })),
         );
       }
