@@ -1,6 +1,6 @@
 import { mainInstance } from "../../../config/api";
 import { fileToBase64 } from "./enrichmentSchemas";
-import { flashcardCollectionTitleKey, flashcardImportReceiptSchema, flashcardSetImportReceiptSchema, type FlashcardImportBatch } from "./flashcardImport";
+import { flashcardCollectionTitleKey, flashcardImportReceiptSchema, flashcardSetImportMediaType, flashcardSetImportReceiptSchema, type FlashcardImportBatch } from "./flashcardImport";
 import {
   flashcardDeckSchema, flashcardImageByteLimit, flashcardSchema, flashcardSetSchema,
   type FlashcardDeckFields, type FlashcardDraft, type FlashcardUpdate,
@@ -37,7 +37,10 @@ export async function deleteFlashcardCollection(kind: "decks" | "sets", id: stri
 
 export async function importFlashcards(batch: FlashcardImportBatch, requestKey: string) {
   if ("set" in batch) {
-    const response = await mainInstance.post<unknown>(api + "/imports/sets", { ...batch, request_key: requestKey });
+    const response = await mainInstance.post<unknown>(api + "/imports/sets/bulk", { ...batch, request_key: requestKey }, {
+      timeout: 180_000,
+      headers: { "Content-Type": flashcardSetImportMediaType },
+    });
     const receipt = flashcardSetImportReceiptSchema.parse(response.data);
     const count = batch.decks.reduce((total, deck) => total + deck.cards.length, 0);
     if (response.status !== 201 ||

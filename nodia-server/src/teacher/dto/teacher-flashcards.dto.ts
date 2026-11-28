@@ -61,9 +61,9 @@ export class PatchFlashcardDeckDto {
   @IsString()
   category?: string | null;
 
-  @ValidateIf((_object, value) => value !== undefined)
+  @ValidateIf((_object, value) => value !== undefined && value !== null)
   @IsUUID()
-  set_id?: string;
+  set_id?: string | null;
 }
 
 export class ImportFlashcardsDto {

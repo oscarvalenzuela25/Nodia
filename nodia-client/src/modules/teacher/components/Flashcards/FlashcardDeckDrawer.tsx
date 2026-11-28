@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import TextInput from "../../../../components/inputs/TextInput";
+import { unassignedDeckGroup } from "../../infrastructure/flashcardLibrary";
 import { flashcardCategoryLimit, flashcardDeckTitleLimit, type FlashcardDeckFields, type FlashcardSet } from "../../infrastructure/flashcards";
 import CalendarDrawer from "../StudyCalendar/CalendarDrawer";
 import { FlashcardActions } from "./styles";
@@ -37,7 +38,7 @@ export default function FlashcardDeckDrawer({ kind, initial, sets, setsUnavailab
   const creatingSet = kind === "new-set";
   const setId = useWatch({ control, name: "set_id" });
   const chosenSet = sets.find(set => set.id === setId);
-  const setUnavailable = Boolean(setId && !chosenSet) || setsUnavailable;
+  const selectedSetUnavailable = Boolean(setId && !chosenSet);
   const title = creatingSet ? t("teacher:flashcard_sets.new_set")
     : kind === "edit-deck" ? t("teacher:flashcard_sets.edit_deck") : t("teacher:flashcards.new_deck");
   const saveLabel = creatingSet ? t("teacher:flashcard_sets.create_set")
@@ -45,11 +46,12 @@ export default function FlashcardDeckDrawer({ kind, initial, sets, setsUnavailab
 
   return <CalendarDrawer title={title} busy={locked} onClose={onClose}>
     <Stack component="form" noValidate spacing={2} onSubmit={handleSubmit(async draft => {
-      if (locked || (!creatingSet && (setUnavailable || !chosenSet))) return;
-      await onSave({ title: draft.title, category: draft.category || null, ...(chosenSet && { set_id: chosenSet.id }) });
+      if (locked || (!creatingSet && selectedSetUnavailable)) return;
+      await onSave(creatingSet ? { title: draft.title }
+        : { title: draft.title, category: draft.category || null, set_id: draft.set_id });
     })}>
       {kind === "new-deck" && onImportJson && <FlashcardActions>
-        <Button variant="outlined" type="button" startIcon={<ContentPasteOutlined />} disabled={locked}
+        <Button variant="outlined" type="button" startIcon={<ContentPasteOutlined />} disabled={locked || selectedSetUnavailable}
           onClick={() => onImportJson(chosenSet?.id)}>{t("teacher:flashcard_sets.create_from_json")}</Button>
       </FlashcardActions>}
       <Controller name="title" control={control} render={({ field }) => (
@@ -62,16 +64,20 @@ export default function FlashcardDeckDrawer({ kind, initial, sets, setsUnavailab
             error={Boolean(errors.category)} helperText={errors.category?.message && t(errors.category.message, { limit: flashcardCategoryLimit })} />
         )} />
         <Controller name="set_id" control={control} render={({ field }) => (
-          <SelectSingleInput label={t("teacher:flashcard_sets.set_required")} value={field.value} onChange={field.onChange}
-            placeholder={t("teacher:flashcard_sets.set_placeholder")} required clearable={false} disabled={locked || setsUnavailable}
-            error={setUnavailable} helperText={setUnavailable ? t("teacher:flashcard_sets.set_unavailable")
-              : !sets.length ? t("teacher:flashcard_sets.set_needed") : undefined}
-            options={sets.map(set => ({ value: set.id, label: set.title }))} />
+          <SelectSingleInput label={t("teacher:flashcard_sets.set_optional")} value={field.value ?? unassignedDeckGroup}
+            onChange={value => field.onChange(value === unassignedDeckGroup ? null : value)} clearable={false}
+            disabled={locked || setsUnavailable} error={selectedSetUnavailable}
+            helperText={setsUnavailable ? t("teacher:flashcard_sets.catalog_unavailable")
+              : selectedSetUnavailable ? t("teacher:flashcard_sets.set_unavailable") : undefined}
+            options={[
+              { value: unassignedDeckGroup, label: t("teacher:flashcard_sets.without_set") },
+              ...sets.map(set => ({ value: set.id, label: set.title })),
+            ]} />
         )} />
       </>}
       <FlashcardActions sx={{ justifyContent: "flex-end" }}>
         <Button variant="outlined" disabled={locked} onClick={onClose}>{t("core:cancel")}</Button>
-        <Button variant="contained" type="submit" disabled={locked || (!creatingSet && (setUnavailable || !chosenSet))}>{saveLabel}</Button>
+        <Button variant="contained" type="submit" disabled={locked || (!creatingSet && selectedSetUnavailable)}>{saveLabel}</Button>
       </FlashcardActions>
     </Stack>
   </CalendarDrawer>;

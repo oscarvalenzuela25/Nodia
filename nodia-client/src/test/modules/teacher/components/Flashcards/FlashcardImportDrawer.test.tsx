@@ -131,6 +131,9 @@ it("copies and loads the same set example and reviews its deck assignments befor
     await user.click(screen.getByRole("button", { name: "Revisar tarjetas" }));
     expect(screen.getByText("Nuevo Set · Inglés práctico")).toBeVisible();
     expect(save).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Mazo en vista previa" }));
+    await user.click(screen.getByRole("option", { name: "Inglés para viajar" }));
+    expect(screen.queryByRole("checkbox", { name: /Mazo · Orientación y transporte/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("checkbox", { name: /Mazo · Inglés para viajar/ }));
     await user.click(screen.getByRole("button", { name: "Guardar 1 tarjeta" }));
     expect(save).toHaveBeenCalledWith({
@@ -146,7 +149,7 @@ it("copies and loads the same set example and reviews its deck assignments befor
   }
 });
 
-it("requires a Set for a new deck and preserves the preview if its chosen Set disappears", async () => {
+it("offers standalone import and preserves the preview if a chosen Set disappears", async () => {
   const user = userEvent.setup();
   const save = vi.fn().mockResolvedValue(imported);
   const props = { decks: [general], busy: false, save, onClose: vi.fn(), onImported: vi.fn(), newDeckOnly: true };
@@ -156,9 +159,9 @@ it("requires a Set for a new deck and preserves the preview if its chosen Set di
     target: { value: JSON.stringify({ version: 1, deck, cards: [card] }) },
   });
   await user.click(screen.getByRole("button", { name: "Revisar tarjetas" }));
-  expect(screen.getByRole("button", { name: "Guardar 1 tarjeta" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Guardar 1 tarjeta" })).toBeEnabled();
   const choose = async (title: string) => {
-    await user.click(screen.getByRole("button", { name: "Set" }));
+    await user.click(screen.getByRole("button", { name: "Set (opcional)" }));
     await user.click(screen.getByRole("option", { name: title }));
   };
   await choose(studySet.title);
@@ -169,10 +172,10 @@ it("requires a Set for a new deck and preserves the preview if its chosen Set di
   expect(screen.getByRole("checkbox", { name: card.question })).toBeChecked();
   expect(screen.getByRole("button", { name: "Guardar 1 tarjeta" })).toBeDisabled();
   expect(save).not.toHaveBeenCalled();
-  await choose(travelSet.title);
+  await choose("Sin set");
   await user.click(screen.getByRole("button", { name: "Guardar 1 tarjeta" }));
   expect(save).toHaveBeenCalledWith({
-    destination: { kind: "new", ...deck, set_id: travelSet.id }, cards: [card],
+    destination: { kind: "new", ...deck }, cards: [card],
   }, expect.any(String));
 });
 
@@ -197,7 +200,7 @@ it("uses a wrapped deck's named Set by default and keeps an explicit Set authori
   rerender(<FlashcardImportDrawer key="selected" {...props} initialSetId={travelSet.id} />);
   await preview();
   const { cards, ...definition } = deck;
-  expect(screen.getByRole("button", { name: "Set" })).toHaveTextContent(travelSet.title);
+  expect(screen.getByRole("button", { name: "Set (opcional)" })).toHaveTextContent(travelSet.title);
   expect(screen.queryByText("Set existente · Inglés")).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Guardar 1 tarjeta" }));
   expect(save).toHaveBeenLastCalledWith({

@@ -35,28 +35,16 @@ export const TreeList = styled("ul")(({ theme }) => ({
   listStyle: "none",
 }));
 
-export const SetGroup = styled("li")(({ theme }) => ({
-  minWidth: 0,
-  padding: theme.spacing(0.25, 0.5),
-  border: "1px solid " + theme.palette.divider,
-  borderRadius: theme.spacing(1.25),
-  backgroundColor: theme.palette.background.paper,
-  "&[data-expanded='true']": {
-    backgroundColor: alpha(theme.palette.secondary.main, 0.055),
-  },
-}));
+export const SetGroup = styled("li")({ minWidth: 0 });
 
 export const SetBranch = styled(TreeList)(({ theme }) => ({
-  "--branch-indent": theme.spacing(2),
-  gap: 0,
+  "--branch-indent": theme.spacing(1.5),
+  gap: theme.spacing(0.25),
   marginInlineStart: theme.spacing(2),
-  marginInlineEnd: theme.spacing(0.25),
-  paddingBlockEnd: theme.spacing(0.5),
   "& > li": {
     position: "relative",
     minWidth: 0,
     paddingInlineStart: "var(--branch-indent)",
-    paddingBlock: theme.spacing(0.125),
   },
   "& > li::before, & > li::after": {
     content: '""',
@@ -79,16 +67,39 @@ export const SetBranch = styled(TreeList)(({ theme }) => ({
   },
 }));
 
+export const OpenDeckCollection = styled(Button)(({ theme }) => ({
+  minHeight: 44,
+  marginInlineStart: theme.spacing(2),
+  paddingInline: theme.spacing(1.5),
+  textTransform: "none",
+  borderColor: "transparent",
+}));
+
 export const TreeRow = styled("div")(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
+  "--tree-action-size": theme.spacing(4),
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   minWidth: 0,
-  gap: theme.spacing(0.25),
+  "& > *": { gridArea: "1 / 1" },
   "& > .MuiButton-root": {
-    flex: "1 1 0",
-    paddingInline: theme.spacing(0.5),
-    gap: theme.spacing(0.75),
+    minHeight: 44,
+    gap: theme.spacing(1),
+    padding: theme.spacing(0.75, 1),
   },
+  "&[data-parent-row] > .MuiButton-root": {
+    paddingInlineStart: "calc(var(--tree-action-size) + " + theme.spacing(0.5) + ")",
+  },
+  "&[data-remove-row] > .MuiButton-root": {
+    paddingInlineEnd: "calc(var(--tree-action-size) + " + theme.spacing(0.5) + ")",
+  },
+  "& > .MuiIconButton-root": {
+    inlineSize: "var(--tree-action-size)",
+    alignSelf: "center",
+    justifySelf: "end",
+    zIndex: 1,
+  },
+  "& > [data-tree-expand]": { justifySelf: "start" },
+  "@media (any-pointer: coarse)": { "--tree-action-size": theme.spacing(5.5) },
 }));
 
 export const TreeName = styled("span")({
@@ -123,20 +134,20 @@ export const TreeTrash = styled(TreeIconButton)(({ theme }) => ({
 export const LibraryMark = styled("span")(({ theme }) => ({
   display: "inline-grid",
   placeItems: "center",
-  inlineSize: 26,
-  blockSize: 26,
-  flex: "0 0 26px",
+  inlineSize: 28,
+  blockSize: 28,
+  flex: "0 0 28px",
   borderRadius: theme.spacing(0.875),
-  color: theme.palette.primary.main,
-  backgroundColor: alpha(theme.palette.primary.main, 0.15),
+  color: theme.palette.success.main,
+  backgroundColor: alpha(theme.palette.success.main, 0.13),
   fontSize: theme.typography.pxToRem(16),
   "&[data-kind='set']": {
-    color: theme.palette.secondary.main,
-    backgroundColor: alpha(theme.palette.secondary.main, 0.16),
+    color: theme.palette.warning.main,
+    backgroundColor: alpha(theme.palette.warning.main, 0.14),
   },
   "&[data-kind='deck']": {
-    color: theme.palette.success.main,
-    backgroundColor: alpha(theme.palette.success.main, 0.15),
+    color: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.15),
   },
 }));
 
