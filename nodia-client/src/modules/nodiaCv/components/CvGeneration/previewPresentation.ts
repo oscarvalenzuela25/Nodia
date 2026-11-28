@@ -1,13 +1,12 @@
 import type { TFunction } from "i18next";
+import { cvDocumentSectionOrder, cvIsMainStack } from "../../infrastructure/draftReview";
 import { cvExperiencePresentation } from "../../infrastructure/experiencePresentation";
 import type { CvDraftFact, CvRequirement } from "../../infrastructure/generationSchema";
 import type { CvGenerationView } from "../../infrastructure/useCvGenerationWorkflow";
 
 type Line = { id: string; text: string; evidenceFactIds?: string[] };
 type FactGroup = { section: CvDraftFact["section"]; facts: CvDraftFact[] };
-const sections: CvDraftFact["section"][] = [
-  "profile", "experience", "project", "skills", "education", "certification", "language", "additional",
-];
+type Technology = { key: string; name: string; factIds: string[]; requirementIds: string[] };
 const primaryFields = ["title", "name", "language"];
 
 export const cvLineFactIds = (line: Line) => line.evidenceFactIds ?? [line.id];
@@ -23,21 +22,29 @@ export function cvPreviewPresentation(view: CvGenerationView, t: TFunction<"nodi
     fact.section === "profile" && fact.field === "professional_title" && fact.text === view.profile.professional_title,
   ).map(({ id }) => id);
   const fixedTitleFacts = new Set(titleFactIds);
+  const renderedFactIds = new Set(titleFactIds);
+  const technologyLinks = new Map(options?.map(({ name, requirement_ids }) => [name, requirement_ids]));
+  const technologies: Technology[] = review?.technologies?.included.map((name) => ({
+    key: name, name, factIds: [], requirementIds: technologyLinks.get(name) ?? [],
+  })) ?? [];
   for (const id of included) {
     const fact = indexed.get(id);
     if (!fact || fixedTitleFacts.has(id)) continue;
-    const mainStack = fact.section === "profile" && fact.field === "main_stack";
-    if (mainStack && review?.technologies) continue;
-    const section = mainStack ? "skills" : fact.section;
+    if (cvIsMainStack(fact)) {
+      if (!review?.technologies) {
+        technologies.push({ key: id, name: fact.text, factIds: [id], requirementIds: [] });
+        renderedFactIds.add(id);
+      }
+      continue;
+    }
+    const section = fact.section;
     const key = `${section}:${fact.groupId}`;
     const group = groups.get(key) ?? { section, facts: [] };
     group.facts.push(fact);
     groups.set(key, group);
   }
 
-  const renderedFactIds = new Set(titleFactIds);
-  const orderedSections = new Set([...(review?.section_order ?? []), ...sections]);
-  const bySection = Array.from(orderedSections, (section) => {
+  const bySection = cvDocumentSectionOrder(review?.section_order).map((section) => {
     const presentedGroups = [...groups].filter(([, group]) => group.section === section).map(([id, group]) => {
       const { heading, lines } = section === "experience"
         ? cvExperiencePresentation(group.facts, t)
@@ -48,12 +55,8 @@ export function cvPreviewPresentation(view: CvGenerationView, t: TFunction<"nodi
       return { id, heading, lines: body };
     });
     return { section, groups: presentedGroups };
-  }).filter(({ section, groups }) => groups.length > 0 || (section === "skills" && Boolean(review?.technologies?.included.length)));
+  }).filter(({ section, groups }) => groups.length > 0 || (section === "skills" && technologies.length > 0));
 
-  const technologyLinks = new Map(options?.map(({ name, requirement_ids }) => [name, requirement_ids]));
-  const technologies = review?.technologies?.included.map((name) => ({
-    name, requirementIds: technologyLinks.get(name) ?? [],
-  })) ?? [];
   const includedTechnologyNames = new Set(technologies.map(({ name }) => name));
   const confirmed = [
     ...(review?.evidence ?? []).map((item) => ({

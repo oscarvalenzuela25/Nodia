@@ -13,7 +13,8 @@ export const cvSelectionSchema = z.object({
   model_id: z.string().min(1).max(1024),
   effort_id: z.string().min(1).max(256).nullable(),
 });
-export const cvPdfTemplateSchema = z.enum(["classic", "compact", "editorial", "contemporary"]);
+export const cvDefaultPdfTemplate = "professional";
+export const cvPdfTemplateSchema = z.enum([cvDefaultPdfTemplate, "classic", "compact", "editorial", "contemporary"]);
 const savedSource = z.object({ id: z.uuidv4(), template: cvPdfTemplateSchema });
 
 const catalogMode = z.object({

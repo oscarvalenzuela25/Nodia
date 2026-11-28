@@ -138,8 +138,12 @@ export async function verifyCvPdf(
 
     for (const [lineIndex, line] of page.lines.entries()) {
       const expected = planned[lineIndex];
+      const { trailing } = expected;
       const text = normalizeCvPdfText(line.text);
-      if (text !== expected.text) throw new CvPdfError('pdf_text_mismatch');
+      const expectedText = trailing
+        ? `${expected.text} ${trailing.text}`
+        : expected.text;
+      if (text !== expectedText) throw new CvPdfError('pdf_text_mismatch');
       if (
         !Number.isFinite(line.baseline) ||
         line.baseline < expected.top - coordinateTolerance ||
@@ -147,7 +151,12 @@ export async function verifyCvPdf(
           expected.top + expected.style.height + coordinateTolerance
       )
         throw new CvPdfError('pdf_layout_invalid');
-      fields[expected.block] += expected.separator + text;
+      fields[expected.block] +=
+        expected.separator + text.slice(0, expected.text.length);
+      if (trailing) {
+        fields[trailing.block] +=
+          trailing.separator + text.slice(expected.text.length + 1);
+      }
     }
   }
 

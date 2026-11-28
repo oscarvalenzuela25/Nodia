@@ -76,7 +76,7 @@ const source: CvPdfSource = {
 };
 
 describe('CV PDF section order', () => {
-  it('keeps historical reviews in canonical order and leaves the leading profile unlabelled', () => {
+  it('places the selected technical skills just below the summary by default', () => {
     const snapshot = snapshotCvPdfSource(source);
     expect(snapshot).not.toHaveProperty('section_order');
     const document = composeCvPdfDocument(snapshot);
@@ -84,11 +84,12 @@ describe('CV PDF section order', () => {
       'Candidata de prueba',
       'Ingeniera de software',
       'qa@example.invalid',
+      'Resumen profesional',
       'Resumen autorizado',
+      'Habilidades técnicas',
+      'TypeScript',
       'Experiencia profesional',
       'Empresa de prueba',
-      'Competencias',
-      'TypeScript',
       'Formación',
       'Centro de prueba',
     ]);
@@ -116,9 +117,9 @@ describe('CV PDF section order', () => {
       'Candidata de prueba',
       'Ingeniera de software',
       'qa@example.invalid',
-      'Competencias',
+      'Habilidades técnicas',
       'TypeScript',
-      'Perfil',
+      'Resumen profesional',
       'Resumen autorizado',
       'Experiencia profesional',
       'Empresa de prueba',
@@ -127,8 +128,28 @@ describe('CV PDF section order', () => {
     ]);
   });
 
+  it('keeps structured technologies near the summary when a partial edit omits skills', () => {
+    const snapshot = snapshotCvPdfSource({
+      ...source,
+      review: {
+        ...source.review,
+        section_order: ['profile', 'education', 'experience'],
+        technologies: { included: ['PostgreSQL'], additions: [] },
+      },
+    });
+    const sections = composeCvPdfDocument(snapshot, 'professional').blocks
+      .filter(({ kind }) => kind === 'section')
+      .map(({ text }) => text);
+    expect(sections).toEqual([
+      'RESUMEN PROFESIONAL',
+      'HABILIDADES TÉCNICAS',
+      'FORMACIÓN',
+      'EXPERIENCIA PROFESIONAL',
+    ]);
+  });
+
   it.each([
-    ['es', 'Tecnologías', 'Aportes confirmados'],
+    ['es', 'Habilidades técnicas', 'Aportes confirmados'],
     ['en', 'Technical skills', 'Confirmed additions'],
   ] as const)(
     'renders only the explicit technology selection in %s',

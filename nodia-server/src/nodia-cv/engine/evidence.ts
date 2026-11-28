@@ -1,5 +1,9 @@
 import type { NodiaCvProfileDetail } from '../types/nodia-cv-profile.types.js';
-import type { CvEvidenceFact, CvEvidenceSection } from './types.js';
+import {
+  CV_EVIDENCE_SECTIONS,
+  type CvEvidenceFact,
+  type CvEvidenceSection,
+} from './types.js';
 
 export const REDACTED_CV_DATA = '⟦…⟧';
 
@@ -84,6 +88,15 @@ const structuralFields: Record<CvEvidenceSection, readonly string[]> = {
 
 export function isStructuralCvFact(fact: CvEvidenceFact): boolean {
   return structuralFields[fact.section].includes(fact.field);
+}
+
+export function cvPresentationSectionOrder(explicit?: CvEvidenceSection[]) {
+  const order = [...new Set([...(explicit ?? []), ...CV_EVIDENCE_SECTIONS])];
+  if (!explicit?.includes('skills')) {
+    order.splice(order.indexOf('skills'), 1);
+    order.splice(order.indexOf('profile') + 1, 0, 'skills');
+  }
+  return order;
 }
 
 export function indexCvEvidence(

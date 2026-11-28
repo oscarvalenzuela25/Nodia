@@ -61,17 +61,17 @@ export default function CvDraftDocument({ view, presentation, activeRequirement 
         )}
       </Box>
       <Divider />
-      {presentation.bySection.map(({ section, groups }, index) => (
+      {presentation.bySection.map(({ section, groups }) => (
         <Fragment key={section}>
           {section === "skills" && showTechnologies && (
             <Stack component="section" spacing={1}>
               <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
-                {t("analysis_technologies")}
+                {t("document_technical_skills")}
               </Typography>
               <Stack component="ul" sx={{ flexDirection: "row", flexWrap: "wrap", gap: 1, listStyle: "none", m: 0, p: 0 }}>
-                {presentation.technologies.map(({ name, requirementIds }) => (
-                  <Chip key={name} component="li" label={name} size="small" variant="outlined"
-                    data-cv-evidence-highlighted={requirementHighlight(requirementIds)}
+                {presentation.technologies.map(({ key, name, factIds, requirementIds }) => (
+                  <Chip key={key} component="li" label={name} size="small" variant="outlined"
+                    data-cv-evidence-highlighted={factHighlight(factIds) || requirementHighlight(requirementIds)}
                     sx={[{
                       maxWidth: "100%", height: "auto", minHeight: 24,
                       "& .MuiChip-label": { whiteSpace: "normal", overflowWrap: "anywhere", py: 0.25 },
@@ -82,11 +82,9 @@ export default function CvDraftDocument({ view, presentation, activeRequirement 
           )}
           {groups.length > 0 && (
             <Stack component="section" spacing={1}>
-              {(section !== "profile" || index > 0) && (
-                <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
-                  {t("document_sections." + section)}
-                </Typography>
-              )}
+              <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
+                {t("document_sections." + section)}
+              </Typography>
               {groups.map(({ id, heading, lines }) => (
                 <Stack key={id} spacing={0.25}>
                   {heading && (

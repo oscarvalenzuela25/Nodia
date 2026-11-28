@@ -60,6 +60,7 @@
   "pdf_panel_title": "Preparar y revisar PDF",
   "pdf_template": "Plantilla del PDF",
   "pdf_templates": {
+    "professional": "Profesional",
     "classic": "Clásica",
     "compact": "Compacta",
     "editorial": "Editorial",
@@ -415,8 +416,9 @@
     "current_status": "Estado: Actualidad",
     "finished_status": "Estado: Finalizado"
   },
+  "document_technical_skills": "Habilidades técnicas",
   "document_sections": {
-    "profile": "Perfil",
+    "profile": "Resumen profesional",
     "experience": "Experiencia profesional",
     "project": "Proyectos",
     "skills": "Competencias",

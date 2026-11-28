@@ -12,9 +12,9 @@ export type CvTailoringLocale = 'es' | 'en';
 
 export const CV_EVIDENCE_SECTIONS = [
   'profile',
+  'skills',
   'experience',
   'project',
-  'skills',
   'education',
   'certification',
   'language',

@@ -1,4 +1,4 @@
-export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/2';
+export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/3';
 
 export const CV_PDF_LIMITS = {
   blocks: 128,
@@ -9,6 +9,7 @@ export const CV_PDF_LIMITS = {
 } as const;
 
 export const CV_PDF_TEMPLATES = [
+  'professional',
   'classic',
   'compact',
   'editorial',
@@ -46,6 +47,8 @@ export interface CvPdfBlock {
   text: string;
   url?: string;
   keepWithNext?: boolean;
+  bullet?: boolean;
+  trailingDate?: boolean;
 }
 
 export interface CvPdfDocument {
