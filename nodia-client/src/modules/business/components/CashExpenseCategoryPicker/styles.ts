@@ -1,11 +1,9 @@
 import { styled } from "@mui/material/styles";
 
-export const PickerRow = styled("div")(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) 44px",
-  alignItems: "start",
-  gap: theme.spacing(1),
-  minWidth: 0,
+export const PickerActions = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  gap: theme.spacing(0.5),
 }));
 
 export const QuickCategoryFields = styled("form")(({ theme }) => ({

@@ -1,11 +1,11 @@
 import { useEffect, type PropsWithChildren } from "react";
-import { Box, Button, LinearProgress, Typography } from "@mui/material";
-import { Skeleton } from "boneyard-js/react";
+import { Box, Button, LinearProgress } from "@mui/material";
 import { Navigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import useRetainedSessionView from "../providers/hooks/useRetainedSessionView";
 import { useAuthorizationContext } from "../services/authorizationService";
 import { canAccessModule } from "../store/generalSettings/helpers";
+import RouteLoader from "../components/RouteLoader";
 import { GuardNotice } from "./styles";
 import { isBusinessReturnPath } from "./businessReturnPath";
 import { NODIA_TEACHER_ROUTE } from "../modules/teacher/constants/routes";
@@ -17,7 +17,7 @@ type Props = PropsWithChildren<{ modulePath: string }>;
 export default function GuardStrict({ children, modulePath }: Props) {
   const { pathname } = useLocation();
   const { isDemo, canMount, actorScope, isSessionActive, isRefreshing } = useRetainedSessionView();
-  const { t } = useTranslation(["auth", "core"]);
+  const { t } = useTranslation("core");
   const context = useAuthorizationContext({ enabled: isSessionActive && Boolean(actorScope) });
   const isBusy = !isSessionActive || context.isFetching;
   const denied = Boolean(context.data && !canAccessModule(context.data, modulePath));
@@ -38,7 +38,7 @@ export default function GuardStrict({ children, modulePath }: Props) {
     return <Navigate to="/login" state={state} replace />;
   }
   if (!canMount)
-    return <LinearProgress aria-label={t("auth:session_restoring")} />;
+    return <RouteLoader appearance="access" messageKey="auth:session_restoring" />;
 
   const error = hasContextError && (
     <GuardNotice
@@ -61,14 +61,7 @@ export default function GuardStrict({ children, modulePath }: Props) {
 
   if (!context.data) {
     if (hasContextError) return error;
-    return (
-      <Box role="status" aria-label={t("auth:checking_module")}>
-        <Typography sx={{ mb: 2 }}>{t("auth:checking_module")}</Typography>
-        <Skeleton loading={context.isLoading}>
-          <Box sx={{ height: 96, bgcolor: "action.hover", borderRadius: 1 }} />
-        </Skeleton>
-      </Box>
-    );
+    return <RouteLoader appearance="access" messageKey="auth:checking_module" />;
   }
 
   if (denied)

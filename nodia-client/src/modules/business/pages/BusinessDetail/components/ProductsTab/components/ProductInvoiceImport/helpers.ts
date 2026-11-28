@@ -1,7 +1,10 @@
 import { roundSalePrice } from "../../../../../../../../utils/salePrice";
 import i18n from "../../../../../../../../translate";
 import { cashCatalogIdSchema, cashVersionSchema } from "../../../../../../infrastructure/cashSchemas";
+import type { OcrProductOptions } from "../../../../../../infrastructure/cashTypes";
+import { isMeasurementUnit } from "../../../../../../infrastructure/measurementUnits";
 import { normalizeProductAlias, productAliasFits } from "../../../../../../infrastructure/productAliases";
+import { barcodeValue } from "../../../../../../infrastructure/salesPolicies";
 import { PRODUCT_PRICE_MAX, suggestedProductPrice } from "../ProductModal/productPricing";
 import { observeInvoiceStock, reviewLatestInvoiceStock, type InvoiceStockReview } from "./invoiceStock";
 import type {
@@ -39,7 +42,8 @@ export interface PriceDiffData {
   isIncrease: boolean;
 }
 
-export const INVOICE_UPDATE_FIELDS = ["code", "name", "alias", "cost_price", "cost_price_tax", "sale_price"] as const;
+export const INVOICE_OFFER_FIELDS = ["offer_price", "is_offer_enabled"] as const;
+export const INVOICE_UPDATE_FIELDS = ["code", "name", "alias", "barcode", "measurement_unit", "provider_id", "cost_price", "cost_price_tax", "sale_price", ...INVOICE_OFFER_FIELDS, "is_active"] as const;
 export type InvoiceUpdateField = typeof INVOICE_UPDATE_FIELDS[number];
 export interface ManualInvoiceMatch {
   product_id: string;
@@ -48,7 +52,7 @@ export interface ManualInvoiceMatch {
   fields: InvoiceUpdateField[];
 }
 
-export interface InvoiceProvisionalRow {
+export interface InvoiceProvisionalRow extends OcrProductOptions {
   id?: string;
   code: string;
   invoice_code?: string;
@@ -63,6 +67,8 @@ export interface InvoiceProvisionalRow {
   version?: number;
   stockReview?: InvoiceStockReview;
   is_active: boolean;
+  catalogOptions?: OcrProductOptions & { providerName?: string };
+  providerName?: string;
   isUpdate: boolean;
   isLocked?: boolean;
   historicalProduct?: HistoricalProductData;
@@ -123,13 +129,64 @@ export function reviewInvoiceSalePrice(row: InvoiceProvisionalRow, salePrice: nu
 /** Keep unselected catalog prices intact; only selected or explicitly edited sale fields round. */
 export function invoiceRowEditPrice(row: InvoiceProvisionalRow, edited: Partial<InvoiceProvisionalRow>): Pick<InvoiceProvisionalRow, "sale_price" | "manual_match"> {
   const match = row.manual_match;
-  const fields = match ? [...new Set([...match.fields, ...INVOICE_UPDATE_FIELDS.filter(field =>
-    Object.hasOwn(edited, field) && edited[field] !== row[field])])] : [];
-  const writesSale = !match || fields.includes("sale_price");
+  const fields = match ? new Set([...match.fields, ...INVOICE_UPDATE_FIELDS.filter(field =>
+    edited[field] !== undefined && edited[field] !== row[field])]) : new Set<InvoiceUpdateField>();
+  if (match && INVOICE_OFFER_FIELDS.some(field => fields.has(field))) {
+    INVOICE_OFFER_FIELDS.forEach(field => fields.add(field));
+  }
+  const writesSale = !match || fields.has("sale_price");
   return {
     sale_price: writesSale ? roundSalePrice(edited.sale_price ?? Number.NaN) ?? Number.NaN : row.sale_price,
-    manual_match: match ? { ...match, fields } : undefined,
+    manual_match: match ? { ...match, fields: [...fields] } : undefined,
   };
+}
+
+const minMoney = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= PRODUCT_PRICE_MAX;
+
+function invoiceBarcodeValid(value: string | null | undefined): boolean {
+  if (value == null) return true;
+  try { return barcodeValue(value) === value && !/[\p{Cc}\p{Cs}]/u.test(value); } catch { return false; }
+}
+
+export function invoiceOptionError(row: OcrProductOptions, field: keyof OcrProductOptions): string | undefined {
+  switch (field) {
+    case "barcode": return invoiceBarcodeValid(row.barcode) ? undefined : "business:invoice_validation_barcode";
+    case "measurement_unit": return row.measurement_unit === undefined || isMeasurementUnit(row.measurement_unit) ? undefined : "product:invalid_measurement_unit";
+    case "provider_id": return row.provider_id == null || cashCatalogIdSchema.safeParse(row.provider_id).success ? undefined : "business:invoice_validation_provider";
+    default:
+      return (row.offer_price != null && !minMoney(row.offer_price)) ||
+        (row.is_offer_enabled && row.offer_price == null) ? "business:invoice_validation_offer" : undefined;
+  }
+}
+
+export function invoiceFieldCanBeSelected(row: InvoiceProvisionalRow, field: InvoiceUpdateField): boolean {
+  switch (field) {
+    case "alias": return !invoiceAliasNeedsReview(row);
+    case "code":
+    case "name": return row[field].trim() !== "";
+    case "cost_price":
+    case "cost_price_tax":
+    case "sale_price": return minMoney(row[field]);
+    case "is_active": return typeof row.is_active === "boolean";
+    case "offer_price":
+    case "is_offer_enabled": return row.offer_price !== undefined && row.is_offer_enabled !== undefined && !invoiceOptionError(row, field);
+    default: return row[field] !== undefined && !invoiceOptionError(row, field);
+  }
+}
+
+export function catalogInvoiceOptions(product: ProductEntity): InvoiceProvisionalRow["catalogOptions"] {
+  return {
+    barcode: product.barcode, measurement_unit: product.measurement_unit,
+    provider_id: product.provider_id, providerName: product.provider?.name,
+    offer_price: product.offer_price, is_offer_enabled: product.is_offer_enabled,
+  };
+}
+
+export function invoiceStockUnitChanged(row: InvoiceProvisionalRow): boolean {
+  return row.id !== undefined && row.measurement_unit !== undefined &&
+    (!row.manual_match || row.manual_match.fields.includes("measurement_unit")) &&
+    row.measurement_unit !== (row.catalogOptions?.measurement_unit ?? "unit");
 }
 
 export const validateInvoiceRow = (
@@ -159,6 +216,10 @@ export const validateInvoiceRow = (
   }
   if (row.quantity === undefined || !Number.isFinite(row.quantity) || row.quantity < 0) {
     errors.push(i18n.t("business:invoice_validation_quantity"));
+  }
+  for (const field of ["barcode", "measurement_unit", "provider_id", "offer_price"] as const) {
+    const key = invoiceOptionError(row, field);
+    if (key) errors.push(i18n.t(key));
   }
 
   return { errors, isValid: errors.length === 0 };
@@ -300,6 +361,7 @@ export const mapExtractedItemsToRows = (
       sale_price: rowData.sale_price ?? 0,
       quantity: rowData.quantity ?? Number.NaN,
       stockReview: rowData.stockReview,
+      catalogOptions: existing && catalogInvoiceOptions(existing),
       version: rowData.version,
       is_active: rowData.is_active ?? true,
       isUpdate: Boolean(rowData.isUpdate),
@@ -334,6 +396,7 @@ export function updateInvoiceProductRevision(row: InvoiceProvisionalRow, product
     ...row,
     version: product.version,
     stockReview,
+    catalogOptions: catalogInvoiceOptions(product),
     historicalProduct: {
       id: product.id,
       code: product.code,
@@ -351,7 +414,8 @@ export function updateInvoiceProductRevision(row: InvoiceProvisionalRow, product
 
 export function bindInvoiceRow(row: InvoiceProvisionalRow, product: ProductEntity, fields: readonly InvoiceUpdateField[], businessId: string): InvoiceProvisionalRow {
   if (!canBindInvoiceProduct(product, businessId) || fields.some(field => !INVOICE_UPDATE_FIELDS.includes(field)) ||
-    fields.includes('code') && !row.code.trim()) {
+    fields.some(field => !invoiceFieldCanBeSelected(row, field)) ||
+    fields.includes("offer_price") !== fields.includes("is_offer_enabled")) {
     throw new Error(i18n.t('business:invoice_match_invalid_product'));
   }
   const selected = [...new Set(fields)];
@@ -361,14 +425,16 @@ export function bindInvoiceRow(row: InvoiceProvisionalRow, product: ProductEntit
     alias_reviewed: typeof product.alias === 'string' && !!product.alias.trim() && productAliasFits(product.alias),
     cost_price: Number(product.cost_price), cost_price_tax: Number(product.cost_price_tax), sale_price: Number(product.sale_price),
     version: product.version, stockReview: observeInvoiceStock(product), is_active: product.is_active, isUpdate: true,
+    barcode: undefined, measurement_unit: undefined, provider_id: undefined, providerName: undefined, offer_price: undefined, is_offer_enabled: undefined,
+    catalogOptions: catalogInvoiceOptions(product),
     manual_match: { product_id: product.id, business_id: businessId, expected_version: Number(product.version), fields: selected },
     historicalProduct: { id: product.id, code: product.code, name: product.name, alias: product.alias ?? null, cost_price: Number(product.cost_price), cost_price_tax: Number(product.cost_price_tax), sale_price: Number(product.sale_price), controlledStock: product.track_stock === true ? product.stock : undefined, created_at: product.updated_at },
   };
   for (const field of selected) {
     if (field === 'alias') { next.alias = row.alias; next.alias_reviewed = row.alias_reviewed; }
-    else if (field === 'code' || field === 'name') next[field] = row[field];
-    else next[field] = row[field];
+    else Object.assign(next, { [field]: row[field] });
   }
+  if (selected.includes("provider_id")) next.providerName = row.providerName;
   const fieldValidation = validateInvoiceRow(next, false);
   if (!fieldValidation.isValid) throw new Error(fieldValidation.errors.join(', '));
   return { ...next, ...validateInvoiceRow(next), priceDiff: calculatePriceDiff(next.sale_price, Number(product.sale_price)) };

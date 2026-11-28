@@ -10,6 +10,7 @@ export type SelectSingleInputProps = {
   id?: string;
   label?: string;
   labelAdornment?: ReactNode;
+  controlAdornment?: ReactNode;
   options: (SelectSingleOption | string)[];
   value: string | null;
   onChange: (value: string | null) => void;

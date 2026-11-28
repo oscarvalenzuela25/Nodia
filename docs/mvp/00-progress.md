@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Negocios — edición y vinculación OCR, 2026-11-28.** El candidato local
+incorpora código de barras, unidad, proveedor y precio alternativo a la
+revisión del borrador. La cabecera de Negocios libera el espacio del
+título y los estados iniciales de acceso comparten presentación.
+[Plan94 §50](94-business-point-of-sale-and-product-refactor.md#50-edición-y-vinculación-de-productos-del-ocr--2026-11-28).
+
 **Nodia CV — enlaces en PDF, 2026-11-28.** El candidato local enlaza los
 DOI y las URL de verificación de las certificaciones seleccionadas.
 La integración comprobó sus destinos en las cinco plantillas y en
