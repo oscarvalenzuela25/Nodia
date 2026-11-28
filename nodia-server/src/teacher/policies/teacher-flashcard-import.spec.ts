@@ -114,18 +114,47 @@ describe('flashcard set import policy', () => {
     decks: [{ title: ' Uno ', cards: [validCard] }],
   };
 
+  it('keeps legacy limits and normalizes shared payloads identically for receipt recovery', () => {
+    expect(readFlashcardSetImport(input, 'bulk')).toEqual(
+      readFlashcardSetImport(input),
+    );
+    const legacy = {
+      ...input,
+      decks: [
+        { title: 'Uno', cards: Array.from({ length: 30 }, () => validCard) },
+      ],
+    };
+    expect(readFlashcardSetImport(legacy).cardCount).toBe(30);
+    expect(() => readFlashcardSetImport(legacy, 'bulk')).toThrow(
+      'invalid_input',
+    );
+  });
+
   it('rejects ambiguous and oversized batches across decks', () => {
-    const read = (decks: unknown[]) => readFlashcardSetImport({ ...input, decks });
-    expect(() => read([input.decks[0], { title: 'ＵＮＯ', cards: [validCard] }]))
-      .toThrow('flashcard_deck_duplicate');
-    expect(() => read([
-      { title: 'Uno', cards: Array.from({ length: 30 }, () => validCard) },
-      { title: 'Dos', cards: [validCard] },
-    ])).toThrow('invalid_input');
-    expect(() => read([{ title: 'Dos', cards: [{ ...validCard, source: { label: 'Invalid' } }] }]))
-      .toThrow('invalid_input');
+    const read = (decks: unknown[]) =>
+      readFlashcardSetImport({ ...input, decks });
+    expect(() =>
+      read([input.decks[0], { title: 'ＵＮＯ', cards: [validCard] }]),
+    ).toThrow('flashcard_deck_duplicate');
+    expect(() =>
+      read([
+        { title: 'Uno', cards: Array.from({ length: 30 }, () => validCard) },
+        { title: 'Dos', cards: [validCard] },
+      ]),
+    ).toThrow('invalid_input');
+    expect(() =>
+      read([
+        {
+          title: 'Dos',
+          cards: [{ ...validCard, source: { label: 'Invalid' } }],
+        },
+      ]),
+    ).toThrow('invalid_input');
     const longCard = { question: '学'.repeat(2000), answer: '学'.repeat(2000) };
-    expect(() => read([{ title: 'Uno', cards: Array.from({ length: 18 }, () => longCard) }]))
-      .toThrow('flashcard_import_too_large');
+    expect(() =>
+      read([
+        { title: 'Uno', cards: Array.from({ length: 18 }, () => longCard) },
+      ]),
+    ).toThrow('flashcard_import_too_large');
   });
 });

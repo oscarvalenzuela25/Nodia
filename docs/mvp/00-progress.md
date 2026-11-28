@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Biblioteca e importación de Sets grandes — 2026-11-28.** La rama
+admite mazos independientes, restaura su asignación posterior a un
+Set y añade selección por superficie en la biblioteca. El JSON v1
+de Sets admite hasta 30 mazos de 20 tarjetas con revisión por mazo
+y guardado transaccional. [Plan112](112-teacher-flashcards-plan.md#biblioteca-e-importación-de-sets-grandes--2026-11-28).
+
 **Mazos y Sets de Teacher — 2026-11-28.** La rama local integra el árbol
 con 30 mazos por página, creación manual y JSON con destino revisable.
 La migración conserva los mazos históricos y la baja de un Set retira

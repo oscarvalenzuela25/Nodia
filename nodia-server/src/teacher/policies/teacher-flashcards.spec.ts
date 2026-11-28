@@ -81,14 +81,14 @@ describe('flashcard field policy', () => {
     );
   });
 
-  it('accepts changing a named deck to a valid Set and rejects detaching it', () => {
+  it('distinguishes assigning, detaching, and preserving a named deck Set', () => {
     const setId = '71fb7529-575a-431e-a47c-eb46f417083c';
     expect(readFlashcardDeckPatch({ set_id: setId.toUpperCase() })).toEqual({
       setId,
     });
-    expect(() => readFlashcardDeckPatch({ set_id: null })).toThrow(
-      'invalid_input',
-    );
+    expect(readFlashcardDeckPatch({ set_id: null })).toEqual({ setId: null });
+    expect(readFlashcardDeckPatch({ category: null })).toEqual({ category: null });
+    expect(() => readFlashcardDeckPatch({ set_id: false })).toThrow('invalid_input');
   });
 
   it('distinguishes explicit removal, face-only changes, and invalid combined image intent', () => {

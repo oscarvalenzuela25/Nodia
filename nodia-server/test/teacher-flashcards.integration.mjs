@@ -11,6 +11,7 @@ import {
   flashcardWriteCandidates,
 } from '../dist/nodia-ai-teacher-operations/flashcard-operations.js';
 import { teacherBodyParser } from '../dist/teacher/teacher-body-parser.js';
+import { flashcardBulkImportMediaType } from '../dist/teacher/teacher-flashcard-bulk-import.contract.js';
 import { TeacherFlashcardSetImportController } from '../dist/teacher/teacher-flashcard-set-import.controller.js';
 import { TeacherFlashcardSetImportStore } from '../dist/teacher/teacher-flashcard-set-import.store.js';
 import { TeacherFlashcardsController } from '../dist/teacher/teacher-flashcards.controller.js';
@@ -57,6 +58,7 @@ const importMigration = '1793910000000-ImportTeacherFlashcards';
 const setsMigration = '1793950000000-CreateTeacherFlashcardSets';
 const setImportMigration = '1794120000000-ImportTeacherFlashcardSets';
 const requireSetMigration = '1794130000000-RequireTeacherFlashcardDeckSet';
+const standaloneMigration = '1794140000000-AllowStandaloneTeacherFlashcardDeck';
 const checks = [];
 const check = async (name, run) => {
   await run();
@@ -164,7 +166,7 @@ try {
   );
 
   await check(
-    'requiring membership backfills historical decks without moving assigned decks or cards',
+    'membership migrations preserve historical decks, cards and prior Set assignments',
     async () => {
       const prior = await lab.db.query(`
       WITH deck AS (
@@ -224,6 +226,19 @@ try {
         ),
         { code: '23502' },
       );
+      const membershipSnapshot = () =>
+        lab.db.query('SELECT id, set_id FROM teacher_flashcard_decks ORDER BY id');
+      const beforeStandalone = await membershipSnapshot();
+      await lab.migrate(standaloneMigration);
+      await lab.migrate(standaloneMigration, 'down');
+      await lab.migrate(standaloneMigration);
+      assert.deepEqual(await membershipSnapshot(), beforeStandalone);
+      await lab.db.query(
+        "UPDATE teacher_flashcard_decks SET set_id = NULL WHERE title = 'Pre-set deck'",
+      );
+      await assert.rejects(lab.migrate(standaloneMigration, 'down'), {
+        code: '23502',
+      });
       await assert.rejects(
         lab.db.query(
           "UPDATE teacher_flashcard_decks SET set_id = $1 WHERE title = 'Pre-set deck'",
@@ -259,7 +274,6 @@ try {
   })(FlashcardLabModule);
   app = await NestFactory.create(FlashcardLabModule, {
     logger: false,
-    bodyParser: false,
   });
   app.setGlobalPrefix('api/v1');
   app.use('/api/v1/teacher', teacherBodyParser);
@@ -284,11 +298,11 @@ try {
   await app.listen(0, '127.0.0.1');
   const url = (await app.getUrl()) + '/api/v1/teacher/flashcards/';
 
-  async function request(path, { method = 'GET', body, actor } = {}) {
+  async function request(path, { method = 'GET', body, actor, mediaType = 'application/json' } = {}) {
     const response = await fetch(url + path, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': mediaType,
         ...(actor ? { 'x-qa-actor': actor } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -338,12 +352,7 @@ try {
       const createDeck = (title, actor) =>
         request('decks', { method: 'POST', body: { title }, actor });
       personalDeck = expectStatus(await createDeck('English'), 201);
-      assert.equal(
-        expectStatus(await request('sets'), 200).find(
-          ({ id }) => id === personalDeck.set_id,
-        ).title,
-        'Mazos sin clasificar',
-      );
+      assert.equal(personalDeck.set_id, null);
       expectStatus(await createDeck('  ENGLISH  '), 409);
       expectStatus(await createDeck('General'), 409);
       const foreign = expectStatus(await createDeck('English', 'other'), 201);
@@ -369,7 +378,7 @@ try {
   );
 
   await check(
-    'required owner-only Set membership and deletion cascade with replay protection',
+    'standalone decks can join and leave own Sets with cascade and replay protection',
     async () => {
       const makeSet = (title, actor) =>
         request('sets', {
@@ -405,10 +414,18 @@ try {
         await add({
           title: 'Day 01',
           category: 'Practice',
-          set_id: set.id,
+          set_id: null,
         }),
         201,
       );
+      assert.equal(deck.set_id, null);
+      const input = {
+        ...manual,
+        request_key: randomUUID(),
+        deck_id: deck.id,
+        image: { side: 'question', data: webp },
+      };
+      const created = expectStatus(await createCard(input), 201);
       const path = 'decks/' + deck.id;
       const patch = (body, actor) =>
         request(path, {
@@ -423,17 +440,18 @@ try {
         expectStatus(await patch({ title: personalDeck.title }), 409).code,
         'flashcard_deck_duplicate',
       );
-      expectStatus(await patch({ set_id: null }), 400);
+      const assigned = { ...deck, set_id: set.id, card_count: 1 };
+      assert.deepEqual(expectStatus(await patch({ set_id: set.id }), 200), assigned);
       assert.deepEqual(expectStatus(await patch({ category: null }), 200), {
-        ...deck,
+        ...assigned,
         category: null,
       });
       assert.equal(
-        expectStatus(await patch({ set_id: personalDeck.set_id }), 200).set_id,
-        personalDeck.set_id,
+        expectStatus(await patch({ set_id: null }), 200).set_id,
+        null,
       );
       assert.deepEqual(expectStatus(await patch({ set_id: set.id }), 200), {
-        ...deck,
+        ...assigned,
         category: null,
       });
       assert.deepEqual(
@@ -457,19 +475,12 @@ try {
           method: 'PATCH',
           body: { set_id: id },
         });
-      expectStatus(await moveImported(personalDeck.set_id), 200);
+      expectStatus(await moveImported(null), 200);
       assert.deepEqual(
         expectStatus(await importInto(importDeck), 201),
         imported,
       );
       expectStatus(await moveImported(set.id), 200);
-      const input = {
-        ...manual,
-        request_key: randomUUID(),
-        deck_id: deck.id,
-        image: { side: 'question', data: webp },
-      };
-      const created = expectStatus(await createCard(input), 201);
       expectStatus(
         await request('cards/' + created.id + '/reviews', {
           method: 'POST',
@@ -1104,6 +1115,69 @@ try {
   );
 
   await check(
+    'bulk set imports accept 30 decks and 600 cards, roll back late batch failures and recover by request key',
+    async () => {
+      const failureQuestion = 'Synthetic failure on the last bulk deck';
+      const decks = Array.from({ length: 30 }, (_, index) => ({
+        title: 'Bulk study ' + String(index + 1).padStart(2, '0'),
+        cards: Array.from({ length: 20 }, (_, cardIndex) => ({
+          question: index === 29 && cardIndex === 19 ? failureQuestion : ('Q' + cardIndex + ' · ').repeat(95),
+          answer: 'Synthetic explanatory text. '.repeat(19),
+        })),
+      }));
+      const body = { request_key: randomUUID(), set: { title: 'Bulk review set' }, decks };
+      const bulk = (input, actor) =>
+        request('imports/sets/bulk', { method: 'POST', mediaType: flashcardBulkImportMediaType, body: input, actor });
+      const totals = () => lab.db.query(`
+        SELECT (SELECT count(*)::int FROM teacher_flashcard_sets) AS sets,
+               (SELECT count(*)::int FROM teacher_flashcard_decks) AS decks,
+               (SELECT count(*)::int FROM teacher_flashcards) AS cards,
+               (SELECT count(*)::int FROM teacher_flashcard_create_requests) AS card_keys,
+               (SELECT count(*)::int FROM teacher_flashcard_set_import_requests) AS set_keys
+      `);
+      assert.ok(Buffer.byteLength(JSON.stringify(body)) > 256 * 1024);
+      expectStatus(await bulk(body, 'no-module'), 403);
+      expectStatus(await bulk({ ...body, decks: [...decks, { ...decks[0], title: 'Deck 31' }] }), 400);
+      expectStatus(await bulk({
+        ...body, decks: [{ ...decks[0], cards: [...decks[0].cards, decks[0].cards[0]] }],
+      }), 400);
+      expectStatus(await request('imports/sets/bulk', {
+        method: 'POST', body: { ...body, decks: [decks[0]] },
+      }), 415);
+      const before = await totals();
+      await lab.db.query(`
+        CREATE FUNCTION fail_bulk_test_card() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.question = 'Synthetic failure on the last bulk deck' THEN
+            RAISE EXCEPTION 'synthetic_late_bulk_write';
+          END IF;
+          RETURN NEW;
+        END $$;
+        CREATE TRIGGER fail_bulk_test_card BEFORE INSERT ON teacher_flashcards
+          FOR EACH ROW EXECUTE PROCEDURE fail_bulk_test_card();
+      `);
+      try {
+        expectStatus(await bulk(body), 500);
+        assert.deepEqual(await totals(), before);
+      } finally {
+        await lab.db.query('DROP TRIGGER fail_bulk_test_card ON teacher_flashcards; DROP FUNCTION fail_bulk_test_card();');
+      }
+      const first = expectStatus(await bulk(body), 201);
+      assert.deepEqual(expectStatus(await bulk(body), 201), first);
+      assert.equal(first.set.deck_count, 30);
+      assert.equal(first.imported_count, 600);
+      const [baseline] = before;
+      assert.deepEqual(await totals(), [{
+        sets: baseline.sets + 1, decks: baseline.decks + 30, cards: baseline.cards + 600,
+        card_keys: baseline.card_keys + 600, set_keys: baseline.set_keys + 1,
+      }]);
+      const persisted = expectStatus(await request('decks'), 200).filter(deck => deck.set_id === first.set.id);
+      assert.equal(persisted.length, 30);
+      assert.ok(persisted.every(deck => deck.card_count === 20));
+    },
+  );
+
+  await check(
     'imports categorized decks and single cards atomically, with owner isolation and stable replay',
     async () => {
       const importCards = (body, actor) =>
@@ -1137,7 +1211,7 @@ try {
           id: deck.id,
           title: 'Pronunciation',
           category: 'Idiomas y sonido',
-          set_id: personalDeck.set_id,
+          set_id: null,
           card_count: 2,
         },
         imported_count: 2,
@@ -1323,10 +1397,9 @@ try {
     'NodiaAI deck pages keep ordering and counts scoped to the owner',
     async () => {
       await lab.db.query(
-        `INSERT INTO teacher_flashcard_decks (owner_user_id, title, normalized_title, set_id)
-         SELECT 1, 'Flashcard catalog ' || s, 'flashcard catalog ' || s, $1
+        `INSERT INTO teacher_flashcard_decks (owner_user_id, title, normalized_title)
+         SELECT 1, 'Flashcard catalog ' || s, 'flashcard catalog ' || s
          FROM generate_series(1, 51) AS p(s)`,
-        [personalDeck.set_id],
       );
       const list = reads.get('nodia_teacher_flashcard_decks_list');
       const [first, second] = await checkpoint(lab.actor, async (context) => [

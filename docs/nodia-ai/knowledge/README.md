@@ -13,11 +13,10 @@ corresponden a los flujos nativos de Negocios. La revisión 4 de las lecturas
 de catálogo e historial admite los saldos decimales. [Plan94 §47](../../mvp/94-business-point-of-sale-and-product-refactor.md#47-stock-opcional-por-producto).
 
 El [contexto candidato de Sets](studies/features/flashcard-sets.md)
-describe la pertenencia obligatoria, la baja completa y la importación
-de mazos a Sets nuevos o existentes. La presentación del árbol y el
-listado de 30 mazos son cambios de Client. La pertenencia y la baja
-afectan el flujo nativo y la compatibilidad de datos. Esta revisión
-candidata no añade operaciones al catálogo de NodiaAI.
+describe los mazos independientes, la baja completa y la importación
+revisable de hasta 30 mazos de 20 tarjetas a Sets nuevos o existentes.
+La ficha candidata orienta al flujo nativo de Teacher. El catálogo
+de NodiaAI conserva su contrato de importación por mazo.
 
 ## Calendarios y tarjetas de Teacher en NodiaAI
 
