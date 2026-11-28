@@ -26,6 +26,7 @@ import {
   CircularProgress,
   Grid,
   IconButton,
+  InputAdornment,
   Paper,
   Table,
   TableBody,
@@ -59,6 +60,7 @@ import { getProductLogs } from "../../../../../../infrastructure/services";
 import type { CashMutationOutcome, CashScope } from "../../../../../../infrastructure/cashTypes";
 import { useCashMutation } from "../../../../../../infrastructure/useCashServices";
 import { formatCashAmount, isCashCivilDate } from "../../../../../../infrastructure/cashValues";
+import { MEASUREMENT_UNITS, isMeasurementUnit } from "../../../../../../infrastructure/measurementUnits";
 import { CashMutationFeedback } from "../../../CashTab/CashEditors/CashMutationFeedback";
 import {
   useProducts,
@@ -85,6 +87,8 @@ import {
   type InvoiceProvisionalRow,
   type InvoiceUpdateField,
   invoiceRowEditPrice,
+  invoiceOptionError,
+  invoiceStockUnitChanged,
   bindInvoiceRow,
   invoiceAliasNeedsReview,
   reviewInvoiceAlias,
@@ -135,7 +139,7 @@ function ScopedProductInvoiceImport({
   cashScope,
   active,
 }: Props & { cashScope: CashScope; active: boolean }) {
-  const { t, i18n } = useTranslation(["business", "core", "ai_providers"]);
+  const { t, i18n } = useTranslation(["business", "core", "ai_providers", "product"]);
   const cashMutation = useCashMutation(cashScope);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
@@ -145,7 +149,7 @@ function ScopedProductInvoiceImport({
   const availabilityCheckPending = useRef(false);
   const [isCheckingAiAvailability, setIsCheckingAiAvailability] = useState(false);
 
-  const [selectedProvider, setSelectedProvider] = useState<{ businessId: string; id: string; tax: number | null }>();
+  const [selectedProvider, setSelectedProvider] = useState<{ businessId: string; id: string; name?: string; tax: number | null }>();
   const selectedProviderId = selectedProvider?.businessId === businessId ? selectedProvider.id : "";
   const selectedProviderTax = selectedProvider?.businessId === businessId ? selectedProvider.tax : null;
   const [file, setFile] = useState<File | null>(null);
@@ -162,9 +166,12 @@ function ScopedProductInvoiceImport({
   const [matchingRow, setMatchingRow] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [aliasReview, setAliasReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [priceReview, setPriceReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editingTarget, setEditingTarget] = useState<{ businessId: string; index: number; row: InvoiceProvisionalRow } | null>(null);
+  const editingIndex = editingTarget?.businessId === businessId && rows[editingTarget.index] === editingTarget.row
+    ? editingTarget.index : null;
   const [editFormData, setEditFormData] = useState<Partial<InvoiceProvisionalRow>>({});
   const [editTaxRate, setEditTaxRate] = useState<number>(19);
+  const [editValidationShown, setEditValidationShown] = useState(false);
 
   const [modeSelection, setModeSelection] = useState<{ providerId: string; mode: InvoiceAiMode } | null>(null);
   const { data: iaProvidersData, isLoading: isVerifyingProviders, isFetching: isFetchingAiProviders, isError: aiProvidersError, refetch: refetchAiProviders } = useVerifyIaProviders({ mode: modeSelection?.mode });
@@ -251,6 +258,25 @@ function ScopedProductInvoiceImport({
   // Queries
   const providerQuery = usePagedProviderOptions(businessId, true, { useOcrOnly: true });
   const providerOptions = providerQuery.options;
+  const productProviderQuery = usePagedProviderOptions(businessId, editingIndex !== null, { actorScope: [cashScope.actorId, cashScope.sessionVersion] });
+  const invoiceProvider = selectedProvider?.businessId === businessId ? selectedProvider : undefined;
+  const inheritedProviderId = editFormData.id ? editFormData.catalogOptions?.provider_id : invoiceProvider?.id;
+  const inheritedProviderName = editFormData.id ? editFormData.catalogOptions?.providerName : invoiceProvider?.name;
+  const editProviderId = editFormData.provider_id === undefined ? inheritedProviderId ?? null : editFormData.provider_id;
+  const editProviderName = editFormData.provider_id === undefined ? inheritedProviderName : editFormData.providerName;
+  const editProviderOptions = editProviderId && editProviderName && !productProviderQuery.options.some(option => option.value === editProviderId)
+    ? [{ value: editProviderId, label: editProviderName }, ...productProviderQuery.options] : productProviderQuery.options;
+  const editBarcode = editFormData.barcode === undefined ? editFormData.catalogOptions?.barcode : editFormData.barcode;
+  const editUnit = editFormData.measurement_unit ?? editFormData.catalogOptions?.measurement_unit ?? "unit";
+  const editOfferPrice = editFormData.offer_price === undefined ? editFormData.catalogOptions?.offer_price : editFormData.offer_price;
+  const editOfferEnabled = editFormData.is_offer_enabled ?? editFormData.catalogOptions?.is_offer_enabled ?? false;
+  const editOptionFeedback = (field: "barcode" | "provider_id" | "offer_price") => {
+    const key = editValidationShown ? invoiceOptionError(editFormData, field) : undefined;
+    return { error: Boolean(key), helperText: key ? t(key) : undefined };
+  };
+  useEffect(() => {
+    if (productProviderQuery.isError) notifyHttpError(productProviderQuery.error);
+  }, [productProviderQuery.error, productProviderQuery.isError]);
 
   const { data: productsData, isFetching: isFetchingProducts, isError: productsError, isPlaceholderData, refetch: refetchProducts } = useProducts({
     q: { business_id_eq: businessId },
@@ -295,7 +321,8 @@ function ScopedProductInvoiceImport({
     };
   }, []);
 
-  const stockResults = useMemo(() => rows.map((row) => evaluateInvoiceStock(row.stockReview, row.quantity)), [rows]);
+  const stockResults = useMemo(() => rows.map((row) =>
+    evaluateInvoiceStock(row.stockReview, row.quantity, invoiceStockUnitChanged(row))), [rows]);
   const stockErrors = rows.map((row, index) => {
     const result = stockResults[index];
     return result.error ?? (row.manual_match?.fields.length === 0 && !result.action &&
@@ -475,8 +502,11 @@ function ScopedProductInvoiceImport({
   const handleOpenEdit = (index: number) => {
     if (isBusy || analysisIntent.current) return;
     const row = rows[index];
-    setEditingIndex(index);
+    if (!row) return;
+    setEditingTarget({ businessId, index, row });
     setEditFormData({ ...row });
+    setEditValidationShown(false);
+    productProviderQuery.setSearch("");
     if (row.cost_price > 0 && row.cost_price_tax >= row.cost_price) {
       const derivedTax = Math.round(
         ((row.cost_price_tax - row.cost_price) / row.cost_price) * 100
@@ -503,6 +533,28 @@ function ScopedProductInvoiceImport({
   const handleSalePriceChange = (sale: number) => {
     if (isBusy || analysisIntent.current) return;
     setEditFormData(prev => ({ ...prev, sale_price: sale }));
+  };
+
+  const updateDraftField = <Field extends keyof InvoiceProvisionalRow>(field: Field, value: InvoiceProvisionalRow[Field]) => {
+    if (!isBusy && !analysisIntent.current) setEditFormData(previous => ({ ...previous, [field]: value }));
+  };
+
+  const editOffer = (offer_price: number | null, is_offer_enabled: boolean) => {
+    if (!isBusy && !analysisIntent.current) setEditFormData(previous => ({ ...previous, offer_price, is_offer_enabled }));
+  };
+
+  const priceActions = (mode: "net" | "sale") => {
+    const field = mode === "net" ? "cost_price" : "sale_price";
+    const label = t(mode === "net" ? "business:invoice_edit_net_cost" : "business:product_sale_price");
+    const help = t(mode === "net" ? "business:pos.field_help.cost_price" : "business:product_field_help_sale_price");
+    return <InputAdornment position="end" sx={{ gap: 0, mr: -1 }}>
+      <Tooltip title={help}>
+        <span><IconButton type="button" disabled={isBusy} aria-label={t("business:pos.field_help_label", { field: label })}
+          sx={{ width: 44, height: 44 }}><HelpOutlineOutlinedIcon fontSize="small" /></IconButton></span>
+      </Tooltip>
+      <PriceDivisionAction value={editFormData[field] ?? null} mode={mode} label={label} disabled={isBusy}
+        contextKey={`${businessId}:${editingIndex}`} onApply={mode === "net" ? handleCostPriceChange : handleSalePriceChange} />
+    </InputAdornment>;
   };
 
   const handleBindProduct = (product: ProductEntity, fields: InvoiceUpdateField[]) => {
@@ -543,7 +595,11 @@ function ScopedProductInvoiceImport({
     const reviewedPrice = invoiceRowEditPrice(currentRow, editFormData);
     const edited = { ...editFormData, ...reviewedPrice };
     const { errors, isValid } = validateInvoiceRow(edited);
-    if (!isValid) { sileo.error({ title: t("business:invoice_validation_sale"), description: errors.join("; ") }); return; }
+    if (!isValid) {
+      setEditValidationShown(true);
+      sileo.error({ title: t("business:invoice_validation_item"), description: errors.join("; ") });
+      return;
+    }
 
     const newCode = (editFormData.code ?? "").trim();
     const newSalePrice = reviewedPrice.sale_price;
@@ -582,7 +638,8 @@ function ScopedProductInvoiceImport({
       return validateInvoiceRows(copy).sort((a, b) => (a.isValid === b.isValid ? 0 : a.isValid ? 1 : -1));
     });
 
-    setEditingIndex(null);
+    setEditingTarget(null);
+    sileo.success({ title: t("business:invoice_item_draft_saved") });
   };
 
   const applyConfirmation = (outcome: CashMutationOutcome | undefined) => {
@@ -663,7 +720,8 @@ function ScopedProductInvoiceImport({
                 value={selectedProviderId || null}
                 onChange={(val) => {
                   if (isBusy || analysisIntent.current) return;
-                  setSelectedProvider({ businessId, id: val ?? "", tax: providerQuery.providers.find((provider) => provider.id === val)?.tax ?? null });
+                  const selected = providerQuery.providers.find(provider => provider.id === val);
+                  setSelectedProvider({ businessId, id: val ?? "", name: selected?.name, tax: selected?.tax ?? null });
                 }}
                 placeholder={t("business:select_provider_placeholder", "Seleccionar proveedor...")}
                 searchPlaceholder={t("business:search_provider_placeholder", "Buscar proveedor...")}
@@ -1234,7 +1292,7 @@ function ScopedProductInvoiceImport({
                   <TableCell sx={{ minWidth: 112 }}>{t("business:product_code")}</TableCell>
                   <TableCell>{t("business:product_name")}</TableCell>
                   <TableCell>{t("business:product_alias")}</TableCell>
-                  <TableCell align="right">{t("business:product_stock")}</TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>{t("business:product_stock")}</TableCell>
                   <TableCell align="right" sx={{ minWidth: 90, px: 1 }}>{t("business:product_cost_price")}</TableCell>
                   <TableCell align="right" sx={{ minWidth: 90, px: 1 }}>{t("business:product_cost_tax")}</TableCell>
                   <TableCell align="right" sx={{ minWidth: 156 }}>{t("business:invoice_sale_price_default")}</TableCell>
@@ -1468,15 +1526,14 @@ function ScopedProductInvoiceImport({
       {/* Row Edit Modal */}
       <BaseModal
         open={editingIndex !== null}
-        onClose={() => { if (!isBusy && !analysisIntent.current) setEditingIndex(null); }}
+        onClose={() => { if (!isBusy && !analysisIntent.current) setEditingTarget(null); }}
         title={t("business:edit_invoice_item_title")}
-        size="md"
+        size="lg"
         actions={
           <ModalActionsContainer>
             <Button
-              variant="contained"
-              color="error"
-              disabled={isBusy} onClick={() => { if (!isBusy && !analysisIntent.current) setEditingIndex(null); }}
+              variant="outlined"
+              disabled={isBusy} onClick={() => { if (!isBusy && !analysisIntent.current) setEditingTarget(null); }}
               data-testid="cancel-row-edit"
               sx={{ borderRadius: 2, px: 2.5 }}
             >
@@ -1495,148 +1552,131 @@ function ScopedProductInvoiceImport({
           </ModalActionsContainer>
         }
       >
-        <FormContainer
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleSaveEdit();
-          }}
-        >
-          {/* is_active Switch at top, matching Core pattern */}
-          <SwitchWrapper>
-            <StyledFormControlLabel
-              control={
-                  <StyledSwitch
-                    disabled={isBusy || Boolean(editFormData.manual_match)}
-                  checked={editFormData.is_active ?? true}
-                  onChange={(e) => { if (!isBusy && !analysisIntent.current) setEditFormData((prev) => ({ ...prev, is_active: e.target.checked })); }}
-                  name="is_active"
-                  data-testid="edit-field-active-switch"
-                />
-              }
-              label={t("business:active_label")}
-              labelPlacement="start"
-            />
-          </SwitchWrapper>
+        <FormContainer onSubmit={(event) => { event.preventDefault(); handleSaveEdit(); }}>
+          <Box component="section" aria-labelledby="invoice-edit-product">
+            <Typography id="invoice-edit-product" component="h3" variant="subtitle2" sx={{ mb: 1.5 }}>
+              {t("business:invoice_edit_product")}
+            </Typography>
+            <Grid container spacing={2}>
+              <Grid size={12}>
+                <TextInput id="edit-field-name" name="name" label={t("business:product_name")} disabled={isBusy}
+                  value={editFormData.name ?? ""} onChange={event => updateDraftField("name", event.target.value)}
+                  required data-testid="edit-field-name" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput id="edit-field-code" name="code" label={t("business:product_code")} disabled={isBusy}
+                  value={editFormData.code ?? ""} onChange={event => updateDraftField("code", event.target.value)}
+                  required={!editFormData.id} data-testid="edit-field-code" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput id="edit-field-barcode" name="barcode" label={t("business:pos.barcode")} disabled={isBusy}
+                  value={editBarcode ?? ""} onChange={event => updateDraftField("barcode", event.target.value || null)}
+                  onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
+                  {...editOptionFeedback("barcode")} data-testid="edit-field-barcode" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 3 }}>
+                <TextInput id="edit-field-stock" name="quantity" label={t("business:pos.invoice_quantity")} disabled={isBusy}
+                  type="number" value={numericInputValue(editFormData.quantity)}
+                  onChange={event => updateDraftField("quantity", parseNumericInput(event.target.value))}
+                  required data-testid="edit-field-stock" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 3 }}>
+                <SelectSingleInput id="edit-field-unit" label={t("product:measurement_unit")} value={editUnit}
+                  options={MEASUREMENT_UNITS.map(value => ({ value, label: t(`product:units.${value}`) }))}
+                  clearable={false} searchable={false} disabled={isBusy} onChange={value => {
+                    if (isMeasurementUnit(value)) updateDraftField("measurement_unit", value);
+                  }} data-testid="edit-field-unit" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <SelectSingleInput id="edit-field-provider" label={t("business:product_provider")} value={editProviderId}
+                  placeholder={t("business:invoice_match_no_value")} options={editProviderOptions}
+                  disabled={isBusy || productProviderQuery.isError} loadingOptions={productProviderQuery.isFetching}
+                  onSearchChange={productProviderQuery.setSearch} hasMore={productProviderQuery.hasNextPage}
+                  onLoadMore={() => { if (!isBusy && !productProviderQuery.isFetching) void productProviderQuery.fetchNextPage(); }}
+                  onChange={id => {
+                    if (isBusy || analysisIntent.current) return;
+                    const name = editProviderOptions.find(option => option.value === id)?.label;
+                    setEditFormData(previous => ({ ...previous, provider_id: id, providerName: name }));
+                  }} {...editOptionFeedback("provider_id")} data-testid="edit-field-provider" />
+              </Grid>
+            </Grid>
+            <QueryErrorAlert isError={productProviderQuery.isError} isFetching={productProviderQuery.isFetching}
+              onRetry={() => { if (!isBusy && !productProviderQuery.isFetching) void productProviderQuery.refetch(); }} />
+          </Box>
 
-          <SwitchWrapper>
-            <StyledFormControlLabel
-              control={
-                <StyledSwitch
-                  disabled={isBusy || sourceChanged}
-                  checked={editFormData.stockReview?.tracking ?? false}
-                  onChange={(event) => {
-                    if (isBusy || analysisIntent.current || sourceChanged) return;
-                    const tracking = event.target.checked;
-                    setEditFormData((previous) => ({
-                      ...previous,
-                      stockReview: setInvoiceStockTracking(previous.stockReview ?? observeInvoiceStock(), tracking),
-                    }));
+          <Box component="section" aria-labelledby="invoice-edit-prices">
+            <Typography id="invoice-edit-prices" component="h3" variant="subtitle2" sx={{ mb: 1.5 }}>
+              {t("business:invoice_edit_pricing")}
+            </Typography>
+            <Grid container spacing={2}>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextInput id="edit-field-cost" name="cost_price" label={t("business:invoice_edit_net_cost")} disabled={isBusy}
+                  type="number" value={numericInputValue(editFormData.cost_price)}
+                  endAdornment={priceActions("net")}
+                  onChange={event => handleCostPriceChange(parseNumericInput(event.target.value))}
+                  required data-testid="edit-field-cost" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextInput id="edit-field-tax-rate" name="tax_rate" label={t("business:product_tax_rate")} disabled={isBusy}
+                  type="number" value={numericInputValue(editTaxRate)}
+                  onChange={event => handleTaxRateChange(parseNumericInput(event.target.value))}
+                  data-testid="edit-field-tax-rate" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 4 }}>
+                <TextInput id="edit-field-cost-tax" name="cost_price_tax" label={t("business:invoice_edit_gross_cost")} disabled={isBusy}
+                  type="number" value={numericInputValue(editFormData.cost_price_tax)}
+                  onChange={event => handleCostPriceTaxChange(parseNumericInput(event.target.value))}
+                  data-testid="edit-field-cost-tax" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput id="edit-field-sale" name="sale_price" label={t("business:product_sale_price")} disabled={isBusy}
+                  type="number" value={numericInputValue(editFormData.sale_price)}
+                  endAdornment={priceActions("sale")}
+                  onBlur={() => {
+                    if (editFormData.manual_match && !editFormData.manual_match.fields.includes("sale_price") &&
+                      editFormData.sale_price === editingTarget?.row.sale_price) return;
+                    const rounded = roundSalePrice(editFormData.sale_price ?? Number.NaN);
+                    if (rounded !== null) handleSalePriceChange(rounded);
                   }}
-                  name="track_stock"
-                />
-              }
-              label={t("business:stock_tracking.track")}
-              labelPlacement="start"
-            />
-          </SwitchWrapper>
+                  onChange={event => handleSalePriceChange(parseNumericInput(event.target.value))}
+                  required data-testid="edit-field-sale" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <PriceSuggestion key={editingIndex} costPriceTax={editFormData.cost_price_tax ?? null} disabled={isBusy} onApply={handleSalePriceChange} />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput id="edit-field-offer-price" name="offer_price" label={t("business:pos.alternate_price")}
+                  type="number" value={numericInputValue(editOfferPrice ?? undefined)} disabled={isBusy}
+                  onChange={event => editOffer(event.target.value.trim() ? parseNumericInput(event.target.value) : null, editOfferEnabled)}
+                  required={editOfferEnabled} {...editOptionFeedback("offer_price")} data-testid="edit-field-offer-price" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }} sx={{ alignSelf: "end" }}>
+                <SwitchWrapper sx={{ minHeight: 44, py: 0, boxSizing: "border-box" }}>
+                  <StyledFormControlLabel labelPlacement="start" label={t("business:pos.use_alternate")}
+                    control={<StyledSwitch name="is_offer_enabled" checked={editOfferEnabled}
+                      onChange={(_, enabled) => editOffer(editOfferPrice ?? null, enabled)} disabled={isBusy}
+                      data-testid="edit-field-offer-enabled" />} />
+                </SwitchWrapper>
+              </Grid>
+            </Grid>
+          </Box>
 
           <Grid container spacing={2}>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                id="edit-field-code" disabled={isBusy}
-                name="code"
-                label={t("business:product_code")}
-                value={editFormData.code ?? ""}
-                onChange={(e) => { if (!isBusy && !analysisIntent.current) setEditFormData((prev) => ({ ...prev, code: e.target.value })); }}
-                required
-                data-testid="edit-field-code"
-              />
+              <SwitchWrapper>
+                <StyledFormControlLabel labelPlacement="start" label={t("business:stock_tracking.track")}
+                  control={<StyledSwitch name="track_stock" checked={editFormData.stockReview?.tracking ?? false}
+                    disabled={isBusy || sourceChanged} onChange={(_, tracking) => {
+                      if (!sourceChanged) updateDraftField("stockReview", setInvoiceStockTracking(editFormData.stockReview ?? observeInvoiceStock(), tracking));
+                    }} />} />
+              </SwitchWrapper>
             </Grid>
-
             <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                id="edit-field-name" disabled={isBusy}
-                name="name"
-                label={t("business:product_name")}
-                value={editFormData.name ?? ""}
-                onChange={(e) => { if (!isBusy && !analysisIntent.current) setEditFormData((prev) => ({ ...prev, name: e.target.value })); }}
-                required
-                data-testid="edit-field-name"
-              />
-            </Grid>
-
-            {/* Row 2: Costo Base sin Impuesto, Impuesto % auxiliar, Costo Base con Impuestos */}
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <TextInput
-                id="edit-field-cost" disabled={isBusy}
-                name="cost_price"
-                type="number"
-                label={t("business:product_cost_price")}
-                labelAdornment={<><Tooltip title={t("business:pos.field_help.cost_price")}><IconButton type="button" disabled={isBusy} aria-label={t("business:pos.field_help_label", { field: t("business:product_cost_price") })} sx={{ width: 44, height: 44, flexShrink: 0 }}><HelpOutlineOutlinedIcon fontSize="small" /></IconButton></Tooltip><PriceDivisionAction value={editFormData.cost_price ?? null} mode="net" label={t("business:product_cost_price")} disabled={isBusy} contextKey={`${businessId}:${editingIndex}`} onApply={handleCostPriceChange} /></>}
-                value={numericInputValue(editFormData.cost_price)}
-                onChange={(e) => handleCostPriceChange(parseNumericInput(e.target.value))}
-                required
-                data-testid="edit-field-cost"
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <TextInput
-                id="edit-field-tax-rate" disabled={isBusy}
-                name="tax_rate"
-                type="number"
-                label={t("business:product_tax_rate")}
-                labelAdornment={<Box component="span" aria-hidden="true" sx={{ height: 44, width: 0 }} />}
-                value={numericInputValue(editTaxRate)}
-                onChange={(e) => handleTaxRateChange(parseNumericInput(e.target.value))}
-                data-testid="edit-field-tax-rate"
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 4 }}>
-              <TextInput
-                id="edit-field-cost-tax" disabled={isBusy}
-                name="cost_price_tax"
-                type="number"
-                label={t("business:product_cost_tax")}
-                labelAdornment={<Box component="span" aria-hidden="true" sx={{ height: 44, width: 0 }} />}
-                value={numericInputValue(editFormData.cost_price_tax)}
-                onChange={(e) => handleCostPriceTaxChange(parseNumericInput(e.target.value))}
-                data-testid="edit-field-cost-tax"
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                id="edit-field-sale" disabled={isBusy}
-                name="sale_price"
-                type="number"
-                label={t("business:product_sale_price")}
-                labelAdornment={<><Tooltip title={t("business:product_field_help_sale_price")}><IconButton type="button" disabled={isBusy} aria-label={t("business:pos.field_help_label", { field: t("business:product_sale_price") })} sx={{ width: 44, height: 44, flexShrink: 0 }}><HelpOutlineOutlinedIcon fontSize="small" /></IconButton></Tooltip><PriceDivisionAction value={editFormData.sale_price ?? null} mode="sale" label={t("business:product_sale_price")} disabled={isBusy} contextKey={`${businessId}:${editingIndex}`} onApply={handleSalePriceChange} /></>}
-                onBlur={() => { const rounded = roundSalePrice(editFormData.sale_price ?? Number.NaN); if (rounded !== null) handleSalePriceChange(rounded); }}
-                value={numericInputValue(editFormData.sale_price)}
-                onChange={(e) => handleSalePriceChange(parseNumericInput(e.target.value))}
-                required
-                data-testid="edit-field-sale"
-              />
-            </Grid>
-
-            <Grid size={{ xs: 12 }}>
-              <PriceSuggestion key={editingIndex} costPriceTax={editFormData.cost_price_tax ?? null} disabled={isBusy} onApply={handleSalePriceChange} />
-            </Grid>
-
-            {/* Invoice quantity remains separate from catalog stock. */}
-            <Grid size={{ xs: 12 }}>
-              <TextInput
-                id="edit-field-stock" disabled={isBusy}
-                name="quantity"
-                type="number"
-                label={t("business:pos.invoice_quantity")}
-                value={numericInputValue(editFormData.quantity)}
-                onChange={(e) => { if (!isBusy && !analysisIntent.current) setEditFormData((prev) => ({ ...prev, quantity: parseNumericInput(e.target.value) })); }}
-                required
-                data-testid="edit-field-stock"
-              />
+              <SwitchWrapper>
+                <StyledFormControlLabel labelPlacement="start" label={t("business:active_label")}
+                  control={<StyledSwitch name="is_active" checked={editFormData.is_active ?? true} disabled={isBusy}
+                    onChange={(_, active) => updateDraftField("is_active", active)} data-testid="edit-field-active-switch" />} />
+              </SwitchWrapper>
             </Grid>
           </Grid>
         </FormContainer>

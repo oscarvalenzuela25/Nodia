@@ -168,12 +168,11 @@ describe("BusinessDetail Page", () => {
     expect(await screen.findByRole("button", { name: "Abrir factura vinculada" })).toBeVisible();
   });
 
-  it("shows the business title and toggles its details from the main navigation row", async () => {
+  it("keeps the business title accessible without layout space and toggles its details from the main navigation row", async () => {
     renderWithClient(<BusinessDetail />);
 
     const title = await screen.findByRole("heading", { level: 1, name: "Panadería Central" });
-    expect(title).toBeVisible();
-    expect(title).not.toHaveStyle({ position: "absolute" });
+    expect(title).toHaveStyle({ position: "absolute", width: "1px", height: "1px" });
     expect(screen.queryByRole("link", { name: i18n.t("business:title") })).not.toBeInTheDocument();
 
     const expand = screen.getByRole("button", { name: i18n.t("business:detail_header_expand") });
@@ -184,7 +183,7 @@ describe("BusinessDetail Page", () => {
     expect(sectionTabs.compareDocumentPosition(expand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(expand).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(expand);
-    expect(title).toBeVisible();
+    expect(title).toHaveAccessibleName("Panadería Central");
 
     // Owner and badge
     expect(screen.getByText(/Oscar Valenzuela/i)).toBeInTheDocument();

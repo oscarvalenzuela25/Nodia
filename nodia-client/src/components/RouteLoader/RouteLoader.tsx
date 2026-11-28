@@ -1,8 +1,11 @@
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import CircularProgress from "@mui/material/CircularProgress";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import type { RouteLoaderProps } from "./types";
 import {
+  AccessIndicator,
+  AccessPanel,
   LoaderContainer,
   FullscreenBox,
   LoaderMessage,
@@ -10,6 +13,7 @@ import {
 
 const RouteLoader: FC<RouteLoaderProps> = ({
   variant = "page",
+  appearance = "default",
   messageKey,
   defaultMessage,
 }) => {
@@ -17,6 +21,18 @@ const RouteLoader: FC<RouteLoaderProps> = ({
   const displayMessage = messageKey
     ? t(messageKey)
     : defaultMessage || t("core:loading_route");
+
+  if (appearance === "access") {
+    return (
+      <AccessPanel role="status" aria-label={displayMessage} data-access-loader>
+        <AccessIndicator aria-hidden="true">
+          <CircularProgress size={36} thickness={2.5} disableShrink enableTrackSlot />
+          <LockOutlinedIcon sx={{ fontSize: 17 }} />
+        </AccessIndicator>
+        <LoaderMessage sx={{ color: "text.primary" }}>{displayMessage}</LoaderMessage>
+      </AccessPanel>
+    );
+  }
 
   return (
     <LoaderContainer

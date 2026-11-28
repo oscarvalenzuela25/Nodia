@@ -266,11 +266,7 @@ const BusinessDetail: FC = () => {
         />
       )}
 
-      <Typography
-        component="h1"
-        variant="h5"
-        sx={selectedSection === "pos" ? visuallyHidden : { textAlign: "start", fontWeight: 700, overflowWrap: "anywhere" }}
-      >
+      <Typography component="h1" variant="h5" sx={visuallyHidden}>
         {business?.name ?? t("business:detail_title")}
       </Typography>
 

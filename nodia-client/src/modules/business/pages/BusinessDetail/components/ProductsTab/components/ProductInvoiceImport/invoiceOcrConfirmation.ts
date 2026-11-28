@@ -3,7 +3,7 @@ import { cashCatalogIdSchema, cashVersionSchema } from "../../../../../../infras
 import type { OcrConfirmationFields, OcrConfirmationItem } from "../../../../../../infrastructure/cashTypes";
 import { isCashCivilDate } from "../../../../../../infrastructure/cashValues";
 import { PRODUCT_PRICE_MAX } from "../ProductModal/productPricing";
-import { INVOICE_UPDATE_FIELDS, invoiceAliasNeedsReview, type InvoiceProvisionalRow } from "./helpers";
+import { INVOICE_OFFER_FIELDS, INVOICE_UPDATE_FIELDS, invoiceAliasNeedsReview, invoiceOptionError, invoiceStockUnitChanged, type InvoiceProvisionalRow, type InvoiceUpdateField } from "./helpers";
 import { evaluateInvoiceStock, invoiceStockTrackingChange } from "./invoiceStock";
 
 export const MAX_OCR_CONFIRMATION_ROWS = 500;
@@ -47,7 +47,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
   const alias = productText(row.alias ?? "", "business:invoice_alias_required");
   if (!isInvoiceTotal(row.cost_price)) invalid("business:invoice_validation_cost");
   if (!Number.isFinite(row.quantity) || row.quantity < 0) invalid("business:invoice_validation_quantity");
-  const stock = evaluateInvoiceStock(row.stockReview, row.quantity);
+  const stock = evaluateInvoiceStock(row.stockReview, row.quantity, invoiceStockUnitChanged(row));
   if (stock.error) invalid(stock.error);
   const trackingChange = invoiceStockTrackingChange(row.stockReview);
   const stockFields = {
@@ -63,7 +63,18 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
     quantity: row.quantity,
   };
   const match = row.manual_match;
-  const submitted = (field: (typeof INVOICE_UPDATE_FIELDS)[number]) => !match || match.fields.includes(field);
+  const submitted = (field: InvoiceUpdateField) => !match || match.fields.includes(field);
+  const options = {
+    ...(submitted("barcode") && row.barcode !== undefined ? { barcode: row.barcode } : {}),
+    ...(submitted("measurement_unit") && row.measurement_unit !== undefined ? { measurement_unit: row.measurement_unit } : {}),
+    ...(submitted("provider_id") && row.provider_id !== undefined ? { provider_id: row.provider_id } : {}),
+    ...(submitted("offer_price") && row.offer_price !== undefined ? { offer_price: row.offer_price } : {}),
+    ...(submitted("is_offer_enabled") && row.is_offer_enabled !== undefined ? { is_offer_enabled: row.is_offer_enabled } : {}),
+  };
+  for (const field of ["barcode", "measurement_unit", "provider_id", "offer_price"] as const) {
+    const error = invoiceOptionError(options, field);
+    if (error) invalid(error);
+  }
   const code = submitted("code") ? productText(row.code, "business:invoice_validation_code") || null : null;
   if (submitted("cost_price_tax") && !isInvoiceTotal(row.cost_price_tax)) invalid("business:invoice_validation_tax");
   const salePrice = submitted("sale_price") && Number.isInteger(row.sale_price) ? roundSalePrice(row.sale_price) : null;
@@ -74,7 +85,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
     if (match || row.isUpdate) invalid("business:invoice_match_invalid_product");
     if (code === null) invalid("business:invoice_validation_code");
     return { kind: "create", line, ...stockFields, product: { code, name, alias, cost_price: row.cost_price,
-      cost_price_tax: row.cost_price_tax, sale_price: changedSale, is_active: row.is_active } };
+      cost_price_tax: row.cost_price_tax, sale_price: changedSale, ...options, is_active: row.is_active } };
   }
 
   const revision = cashVersionSchema.safeParse(row.version);
@@ -84,16 +95,20 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
   const target = { product_id: row.id, expected_version: revision.data };
   if (!match) {
     return { kind: "update", line, ...target, ...stockFields, product: { code, name, alias, cost_price: row.cost_price,
-      cost_price_tax: row.cost_price_tax, sale_price: changedSale, is_active: row.is_active } };
+      cost_price_tax: row.cost_price_tax, sale_price: changedSale, ...options, is_active: row.is_active } };
   }
   if (row.id !== match.product_id || businessId !== match.business_id || revision.data !== match.expected_version ||
-    match.fields.some((field) => !INVOICE_UPDATE_FIELDS.includes(field))) {
+    match.fields.some((field) => !INVOICE_UPDATE_FIELDS.includes(field)) ||
+    INVOICE_OFFER_FIELDS.some(field => submitted(field)) &&
+      (!INVOICE_OFFER_FIELDS.every(field => submitted(field)) || row.offer_price === undefined || row.is_offer_enabled === undefined)) {
     invalid("business:invoice_match_invalid_product");
   }
   if (!match.fields.length && trackingChange === undefined && !stock.action) {
     invalid("business:ocr_stock_manual_change_required");
   }
   const changes = {
+    ...options,
+    ...(submitted("is_active") ? { is_active: row.is_active } : {}),
     ...(submitted("code") ? { code } : {}),
     ...(submitted("name") ? { name } : {}),
     ...(submitted("alias") ? { alias } : {}),

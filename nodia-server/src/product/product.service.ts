@@ -65,6 +65,10 @@ import { CashWriteRejection } from '../business-cash/use-case/execute-cash-mutat
 type ProductReference = Pick<Product, 'id' | 'business_id' | 'provider_id'>;
 type ProductProvider = { business_id: string; provider_id?: string | null };
 type ProductUpdate = UpdateProductDto & { id: string };
+type OcrProductScope = {
+  businessId: string;
+  references: readonly ProductProvider[];
+};
 
 @Injectable()
 export class ProductService {
@@ -421,7 +425,7 @@ export class ProductService {
     manager: EntityManager,
     actor: ActorReference,
     items: readonly ProductUpdate[],
-    invoice?: { business_id: string; provider_id: string | null },
+    ocr?: OcrProductScope,
   ): Promise<Product[]> {
     await this.authorizeBusinesses(manager, actor, [], { lock: true });
     const ids = items.map((item) => this.referenceId(item.id));
@@ -432,7 +436,7 @@ export class ProductService {
     const before = await this.productReferences(manager, ids);
     for (const id of ids) {
       const product = before.get(id);
-      if (invoice && product?.business_id !== invoice.business_id)
+      if (ocr && product?.business_id !== ocr.businessId)
         throw new NotFoundException('business:resource_not_found');
       if (!product)
         throw new NotFoundException(`Product with ID "${id}" not found`);
@@ -446,7 +450,7 @@ export class ProductService {
       };
     });
     const current = [...before.values()];
-    const references = invoice ? [...destinations, invoice] : destinations;
+    const references = [...destinations, ...(ocr?.references ?? [])];
     await this.authorizeBusinesses(
       manager,
       actor,
@@ -457,7 +461,7 @@ export class ProductService {
       manager,
       references,
       current.map((item) => item.provider_id),
-      invoice !== undefined,
+      ocr !== undefined,
     );
     if (!ids.length) return [];
     const selected = await manager
@@ -477,7 +481,7 @@ export class ProductService {
       const product = locked.get(id);
       if (!product)
         throw new NotFoundException(
-          invoice
+          ocr
             ? 'business:resource_not_found'
             : `Product with ID "${id}" not found`,
         );
@@ -532,12 +536,19 @@ export class ProductService {
     checkProductVersion(product, expected_version, requiresVersion);
     if (product.version >= 2147483647)
       throw new ConflictException('product:version_conflict');
-    if (stockIntent)
+    if (stockIntent) {
+      if (
+        stockIntent.stock_action?.mode === 'add' &&
+        attributes.measurement_unit !== undefined &&
+        attributes.measurement_unit !== product.measurement_unit
+      )
+        throw new BadRequestException('product:stock_quantity_required');
       Object.assign(attributes, resolveOcrStockWrite(
         product,
         stockIntent.track_stock,
         stockIntent.stock_action,
       ));
+    }
     validateProductStockWrite(product, attributes);
     await this.assertMovable(
       manager,
@@ -568,16 +579,19 @@ export class ProductService {
           : [{
               id: item.product_id,
               expected_version: item.expected_version,
-              ...(item.kind === 'update'
-                ? { ...item.product, provider_id: providerId }
-                : item.changes),
+              ...(item.kind === 'update' ? item.product : item.changes),
             }],
+      );
+      const explicitCreateProviders = items.flatMap((item) =>
+        item.kind === 'create' && item.product.provider_id !== undefined
+          ? [{ business_id: businessId, provider_id: item.product.provider_id }]
+          : [],
       );
       const selected = await this.lockProductUpdates(
         manager,
         actor,
         updates,
-        invoice,
+        { businessId, references: [invoice, ...explicitCreateProviders] },
       );
       const locked = new Map(selected.map((product) => [product.id, product]));
       const updateById = new Map(

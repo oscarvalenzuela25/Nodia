@@ -4,7 +4,7 @@
   "document_id": "businesses.product-price-calculator-and-invoice-binding",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 17,
+  "revision": 18,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -415,3 +415,17 @@ El formulario consulta modelos por conexión y modo exactos dentro del módulo
 Negocios. El resultado público se limita a opciones del selector. Una lectura
 exitosa de modelos acredita descubrimiento, y la inferencia tiene su propia
 verificación. Ver [plan94 §44](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#44-modelos-ocr-con-acceso-de-negocios--2026-11-17).
+
+## Campos de catálogo en el borrador OCR — 2026-11-28
+
+En Negocios, el editor permite completar el código de barras, la unidad
+de medida, el proveedor del producto y el precio alternativo con su
+activación. Al vincular, se eligen los campos con valor propuesto y
+también puede seleccionarse el estado activo. La selección se conserva
+en el borrador hasta que la persona confirme la factura y sus productos.
+La unidad de un producto con seguimiento de stock exige revisar el saldo
+de reemplazo. [Plan94 §50](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#50-edición-y-vinculación-de-productos-del-ocr--2026-11-28).
+
+La capacidad publicada de comparación de facturas en NodiaAI conserva
+su alcance. La cabecera compacta, la alineación y los mensajes de acceso
+son cambios de presentación que conservan las reglas de autoridad.

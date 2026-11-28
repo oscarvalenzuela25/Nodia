@@ -4,7 +4,7 @@
   "document_id": "businesses",
   "product_id": "businesses",
   "kind": "product",
-  "revision": 75,
+  "revision": 76,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -864,3 +864,11 @@ firmada de Caja registra el valor inicial histórico del día.
 La [ficha candidata](features/combined-sale-payments.md) describe el
 checkout nativo, la presentación por medio y la compatibilidad de las
 consultas de solo lectura con las transacciones combinadas.
+
+## Edición y vinculación OCR — 2026-11-28
+
+El [editor y la comparación del OCR](features/product-price-calculator-and-invoice-binding.md#campos-de-catálogo-en-el-borrador-ocr--2026-11-28)
+admiten código de barras, unidad, proveedor y precio alternativo en la
+confirmación nativa. El stock conserva una revisión separada y el
+resumen de factura alinea la categoría de egreso con los demás
+controles. [Plan94 §50](../../../mvp/94-business-point-of-sale-and-product-refactor.md#50-edición-y-vinculación-de-productos-del-ocr--2026-11-28).
