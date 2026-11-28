@@ -85,8 +85,7 @@ export class TeacherFlashcardsUseCase {
     manager?: EntityManager,
   ) {
     const spec = flashcardDeckDefinition(input.title, input.category);
-    const setId =
-      input.set_id == null ? undefined : flashcardSetId(input.set_id);
+    const setId = input.set_id == null ? null : flashcardSetId(input.set_id);
     return this.scope(
       actor,
       (scope) => this.createNamedDeck(scope, spec, setId),
@@ -413,19 +412,9 @@ export class TeacherFlashcardsUseCase {
   private async createNamedDeck(
     scope: FlashcardScope,
     spec: FlashcardDeckDefinition,
-    setId?: string,
+    setId: string | null = null,
   ) {
-    if (setId) {
-      await this.requireSet(scope, setId);
-    } else {
-      // Compatibility for clients and existing assistant commands without a Set field.
-      setId = (
-        await this.store.findOrCreateSet(
-          scope,
-          flashcardCollectionTitle('Mazos sin clasificar'),
-        )
-      ).id;
-    }
+    if (setId) await this.requireSet(scope, setId);
     const deck = await this.store.createDeck(scope, spec, setId);
     if (!deck) teacherError('flashcard_deck_duplicate');
     return deck;

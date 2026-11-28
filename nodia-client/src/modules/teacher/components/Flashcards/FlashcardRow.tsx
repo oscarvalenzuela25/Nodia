@@ -18,14 +18,13 @@ type Props = {
   busy: boolean;
   active: boolean;
   mode: FlashcardCollectionView;
-  category?: string | null;
   onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
   onRegenerate: (parts: FlashcardProposalParts) => void;
 };
 
-export default function FlashcardRow({ card, busy, active, mode, category, onOpen, onEdit, onDelete, onRegenerate }: Props) {
+export default function FlashcardRow({ card, busy, active, mode, onOpen, onEdit, onDelete, onRegenerate }: Props) {
   const { t } = useTranslation();
   const triggerId = useId();
   const menuId = useId();
@@ -54,12 +53,12 @@ export default function FlashcardRow({ card, busy, active, mode, category, onOpe
     setAnchor(null);
   };
 
-  return <CollectionCell ref={row} mode={mode}>
-    <FlashcardCollectionFace identity={card.id} mode={mode} busy={busy} category={category}
+  return <CollectionCell ref={row}>
+    <FlashcardCollectionFace mode={mode} busy={busy}
       question={card.question} source={card.source?.label} hasImage={hasImage} imageSrc={image.src} onOpen={onOpen} />
     <Tooltip title={t("teacher:flashcards.actions")}>
       <CollectionActionSlot mode={mode}>
-        <CollectionAction id={triggerId} type="button" mode={mode} aria-label={t("teacher:flashcards.card_actions", { question: card.question })}
+        <CollectionAction id={triggerId} type="button" aria-label={t("teacher:flashcards.card_actions", { question: card.question })}
           aria-haspopup="menu" aria-controls={open ? menuId : undefined} aria-expanded={open} disabled={busy}
           onClick={event => setAnchor(event.currentTarget)}
           onKeyDown={event => {

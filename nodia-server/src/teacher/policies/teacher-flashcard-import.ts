@@ -5,6 +5,11 @@ import {
   type FlashcardImportCard,
 } from '../types/teacher-flashcards.types.js';
 import {
+  flashcardBulkImportMaxBytes,
+  flashcardBulkImportMaxCardsPerDeck,
+  flashcardBulkImportMaxDecks,
+} from '../teacher-flashcard-bulk-import.contract.js';
+import {
   flashcardCollectionTitle,
   flashcardDeckDefinition,
   flashcardDeckId,
@@ -87,18 +92,28 @@ export function readFlashcardImport(raw: unknown) {
   return { requestKey, destination, cards };
 }
 
-export function readFlashcardSetImport(raw: unknown) {
+export function readFlashcardSetImport(
+  raw: unknown,
+  format: 'legacy' | 'bulk' = 'legacy',
+) {
   const input = object(raw, ['request_key', 'set', 'decks']);
   const requestKey = requireUuid(input.request_key).toLowerCase();
-  if (Buffer.byteLength(JSON.stringify(input)) > FLASHCARD_IMPORT_MAX_BYTES)
+  const bulk = format === 'bulk';
+  if (
+    !bulk &&
+    Buffer.byteLength(JSON.stringify(input)) > FLASHCARD_IMPORT_MAX_BYTES
+  )
     teacherError('flashcard_import_too_large', 413);
   const set = flashcardCollectionTitle(object(input.set, ['title']).title);
   if (
     !Array.isArray(input.decks) ||
     !input.decks.length ||
-    input.decks.length > FLASHCARD_IMPORT_MAX_CARDS
+    input.decks.length > flashcardBulkImportMaxDecks
   )
     teacherError('invalid_input', 400);
+  const maxCards = bulk
+    ? flashcardBulkImportMaxCardsPerDeck
+    : FLASHCARD_IMPORT_MAX_CARDS;
   let cardCount = 0;
   const titles = new Set<string>();
   const decks = input.decks.map((rawDeck) => {
@@ -107,10 +122,14 @@ export function readFlashcardSetImport(raw: unknown) {
     if (titles.has(definition.normalizedTitle))
       teacherError('flashcard_deck_duplicate');
     titles.add(definition.normalizedTitle);
-    if (!Array.isArray(deck.cards) || !deck.cards.length)
+    if (
+      !Array.isArray(deck.cards) ||
+      !deck.cards.length ||
+      deck.cards.length > maxCards
+    )
       teacherError('invalid_input', 400);
     cardCount += deck.cards.length;
-    if (cardCount > FLASHCARD_IMPORT_MAX_CARDS)
+    if (!bulk && cardCount > FLASHCARD_IMPORT_MAX_CARDS)
       teacherError('invalid_input', 400);
     return { definition, cards: deck.cards.map(readCard) };
   });
@@ -118,5 +137,10 @@ export function readFlashcardSetImport(raw: unknown) {
   decks.sort((a, b) =>
     a.definition.normalizedTitle < b.definition.normalizedTitle ? -1 : 1,
   );
+  if (
+    bulk &&
+    Buffer.byteLength(JSON.stringify(input)) > flashcardBulkImportMaxBytes
+  )
+    teacherError('flashcard_import_too_large', 413);
   return { requestKey, set, decks, cardCount };
 }

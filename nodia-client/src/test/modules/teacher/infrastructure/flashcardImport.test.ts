@@ -49,16 +49,30 @@ describe("flashcard import format", () => {
     ]);
   });
 
-  it("rejects duplicate normalized deck names, a large total, and malformed nested cards", () => {
+  it("rejects duplicate normalized deck names, oversized decks and malformed nested cards", () => {
     const parse = (decks: unknown[]) => parseFlashcardImport(JSON.stringify({
       version: 1, set: { title: "Set" }, decks,
     })).issue;
     const deck = { title: "Uno", cards: [card] };
     expect(parse([deck, { ...deck, title: " ＵＮＯ " }])).toEqual({ code: "duplicate_decks" });
-    expect(parse([{ ...deck, cards: Array(30).fill(card) }, { ...deck, title: "Dos" }]))
-      .toEqual({ code: "set_count" });
+    expect(parse([{ ...deck, cards: Array(21).fill(card) }, { ...deck, title: "Dos" }]))
+      .toEqual({ code: "set_deck_count", index: 1 });
     expect(parse([deck, { title: "Dos", cards: [{ ...card, answer: "" }] }]))
       .toEqual({ code: "set_card", deckIndex: 2, index: 1 });
+  });
+
+  it("accepts and sizes a full 30 × 20 set beyond the single-deck transport cap", () => {
+    const long = { question: "学".repeat(2000), answer: "界".repeat(2000), source: "Vocabulario" };
+    const decks = Array.from({ length: 30 }, (_, index) => ({
+      title: "Tema " + index, cards: Array.from({ length: 20 }, () => long),
+    }));
+    const set = { title: "Estudio intensivo" };
+    const parse = (list: typeof decks) => parseFlashcardImport(JSON.stringify({ version: 1, set, decks: list }));
+    const { plan } = parse(decks);
+    if (!plan || !("decks" in plan)) throw new Error("Expected set");
+    expect(plan.decks.flatMap(deck => deck.cards)).toHaveLength(600);
+    expect(fitsFlashcardImportRequest({ set: plan.set, decks: plan.decks })).toBe(true);
+    expect(parse([...decks, { ...decks[0], title: "Tema 31" }]).issue).toEqual({ code: "set_decks" });
   });
 
   it("accepts a named deck or one wrapped deck in new-deck mode without changing global imports", () => {

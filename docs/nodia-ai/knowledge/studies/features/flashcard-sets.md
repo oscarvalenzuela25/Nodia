@@ -4,17 +4,17 @@
   "document_id": "studies.flashcard-sets",
   "product_id": "studies",
   "kind": "feature",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
-    "notes": "En la rama candidata, pertenencia obligatoria por cuenta, bajas transaccionales e importación revisable de mazos a Sets nuevos o existentes."
+    "notes": "Pertenencia opcional por cuenta, bajas transaccionales e importación revisable de hasta 30 mazos de 20 tarjetas."
   },
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento de Estudios y NodiaAI conforme AGENTS",
   "sources": [
     { "path": "docs/mvp/112-teacher-flashcards-plan.md", "kind": "specification" },
-    { "path": "docs/architecture/decisions/ADR-122-teacher-required-flashcard-sets.md", "kind": "specification" },
+    { "path": "docs/architecture/decisions/ADR-123-teacher-standalone-decks-and-bulk-import.md", "kind": "specification" },
     { "path": "nodia-server/src/teacher/teacher-flashcards.controller.ts", "kind": "implementation" },
     { "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts", "kind": "implementation" },
     { "path": "nodia-server/src/teacher/use-case/teacher-flashcard-set-import.use-case.ts", "kind": "implementation" },
@@ -24,7 +24,7 @@
   "verification": {
     "checked_on": "2026-11-28",
     "evidence_paths": ["docs/mvp/112-teacher-flashcards-plan.md"],
-    "notes": "Nest y PostgreSQL aislado verificaron pertenencia, baja y resolución por nombre. Chromium con API sintética verificó la creación y revisión de JSON."
+    "notes": "Nest y PostgreSQL aislado verificaron la pertenencia opcional, la baja y el rollback de un lote de 600 tarjetas. Chromium con API sintética verificó la revisión y el reintento con el mismo lote."
   },
   "approval": null
 }
@@ -32,23 +32,23 @@
 
 # Sets de mazos de Teacher
 
-[Estudios](../README.md) · [Plan112](../../../../mvp/112-teacher-flashcards-plan.md#mazos-y-sets--2026-11-28).
+[Estudios](../README.md) · [Plan112](../../../../mvp/112-teacher-flashcards-plan.md#biblioteca-e-importación-de-sets-grandes--2026-11-28).
 
 ## Qué resuelve
 
-Un Set agrupa mazos personales. Cada mazo con nombre pertenece a un Set
-del mismo propietario y conserva su categoría y sus tarjetas. **General**
-reúne las tarjetas sin mazo. **Mazos sin clasificar** contiene los mazos
-históricos sueltos y recibe las altas compatibles que no indican Set.
+Un Set agrupa mazos personales. Un mazo con nombre puede quedar sin Set
+o pertenecer a uno de la misma cuenta. Conserva su categoría y sus
+tarjetas cuando se reasigna. **General** reúne las tarjetas sin mazo.
 
 ## Operaciones y contratos
 
 | Solicitud | Resultado en Teacher |
 |---|---|
 | «Crea un mazo en mi Set de inglés» | Elegir el Set y crear el mazo a mano o **Crear desde JSON** con vista previa. La asociación por ID exige que ambos pertenezcan a la misma cuenta. |
-| «Importa estos mazos al Set que trae el JSON» | En **Importar tarjetas**, pegar el JSON v1 con `set` y `decks`, revisar hasta 30 tarjetas y confirmar. Teacher reutiliza el Set por nombre en esa cuenta o lo crea junto con los mazos seleccionados. |
+| «Crea un mazo y lo organizo después» | Elegir **Sin set** y guardar. Desde la edición se puede asignar a un Set propio o dejarlo independiente. |
+| «Importa estos mazos al Set que trae el JSON» | En **Importar tarjetas**, pegar el JSON v1 con `set` y `decks`, revisar hasta 30 mazos de 20 tarjetas y confirmar. Teacher reutiliza el Set por nombre en esa cuenta o lo crea junto con los mazos seleccionados. |
 | «Muéstrame los mazos de gramática del Set» | Combinar Set y categoría. El árbol muestra cada Set como carpeta y la pantalla ofrece lista y cuadrícula con páginas de 30 mazos. |
-| «Elimina este Set» | Confirmar la baja permanente de la carpeta y sus mazos, tarjetas, imágenes y marcas de repaso. Para conservar un mazo, moverlo primero a otro Set. |
+| «Elimina este Set» | Confirmar la baja permanente de la carpeta y sus mazos, tarjetas, imágenes y marcas de repaso. Para conservar un mazo, moverlo primero a otro Set o dejarlo independiente. |
 | «Elimina el mazo» | Identificar el mazo por nombre y confirmar su baja, que elimina sus tarjetas, imágenes y marcas de repaso. |
 
 El [controlador](../../../../../nodia-server/src/teacher/teacher-flashcards.controller.ts)
@@ -59,5 +59,5 @@ Sets, asignaciones y bajas de mazos. Las operaciones existentes del
 [catálogo de Tarjetas](flashcards.md#operaciones-desde-nodiaai) mantienen
 su revisión publicada.
 
-El [formato y contrato de importación](../../../../mvp/112-teacher-flashcards-plan.md#mazos-y-sets--2026-11-28)
+El [formato y contrato de importación](../../../../mvp/112-teacher-flashcards-plan.md#biblioteca-e-importación-de-sets-grandes--2026-11-28)
 documenta validación, conflictos y recuperación del recibo.

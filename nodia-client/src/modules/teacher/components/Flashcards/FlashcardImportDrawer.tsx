@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Checkbox, Chip, Pagination,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Checkbox, Chip, LinearProgress, Pagination,
   Stack, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
@@ -13,6 +13,7 @@ import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import TextInput from "../../../../components/inputs/TextInput";
 import {
   fitsFlashcardImportRequest, flashcardCollectionTitleKey, flashcardImportDestinationSchema, flashcardImportLimit, parseFlashcardImport, selectedFlashcardSetDecks,
+  flashcardSetImportCardLimit, flashcardSetImportCardsPerDeck, flashcardSetImportDeckLimit,
   type FlashcardImportBatch, type FlashcardImportIssue, type FlashcardImportPlan, type FlashcardImportReceipt,
 } from "../../infrastructure/flashcardImport";
 import {
@@ -45,6 +46,8 @@ type ReviewDraft = {
 type WriteIntent = { batch: FlashcardImportBatch; key: string };
 type ExampleMode = "one" | "deck" | "set";
 const previewPageSize = 6;
+const withoutSetChoice = "without-set";
+const allDecksChoice = "all-decks";
 
 export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, initialSetId, newDeckOnly = false, busy, save, onImported, onClose }: Props) {
   const { t } = useTranslation("teacher");
@@ -60,6 +63,7 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
   const [issue, setIssue] = useState<FlashcardImportIssue>();
   const [review, setReview] = useState<ReviewDraft>();
   const [setId, setSetId] = useState<string | null>(initialSetId ?? null);
+  const [previewDeck, setPreviewDeck] = useState(allDecksChoice);
   const [page, setPage] = useState(1);
   const [exampleMode, setExampleMode] = useState<ExampleMode>("deck");
   const [clipboardFallback, setClipboardFallback] = useState<string>();
@@ -122,6 +126,7 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
     }
     setIssue(undefined);
     setPage(1);
+    setPreviewDeck(allDecksChoice);
     const { plan } = result;
     const deck = "decks" in plan ? (newDeckOnly ? plan.decks[0] : undefined) : plan.deck;
     setReview({
@@ -139,6 +144,7 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
     const prompt = t("flashcard_import.prompt_" + exampleMode, {
       example, limit: flashcardImportLimit, titleLimit: flashcardDeckTitleLimit, categoryLimit: flashcardCategoryLimit,
       textLimit: flashcardTextLimit, sourceLimit: flashcardSourceLabelLimit,
+      deckLimit: flashcardSetImportDeckLimit, cardsPerDeck: flashcardSetImportCardsPerDeck, totalLimit: flashcardSetImportCardLimit,
     });
     setCopying(true);
     try {
@@ -156,25 +162,29 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
   const plan = review?.plan;
   const wrappedSetPlan = plan && "decks" in plan ? plan : undefined;
   const setPlan = newDeckOnly && setId ? undefined : wrappedSetPlan;
-  const previewCards = wrappedSetPlan
+  const cardsWithDecks = wrappedSetPlan
     ? wrappedSetPlan.decks.flatMap(deck => deck.cards.map(card => ({ card, deck: setPlan ? deck : undefined })))
     : (plan && "cards" in plan ? plan.cards : []).map(card => ({ card, deck: undefined }));
-  const selectedCards = previewCards.filter((_, index) => review?.selected[index]).map(({ card }) => card);
+  const previewCards = cardsWithDecks.map((entry, index) => ({ ...entry, index }))
+    .filter(({ deck }) => previewDeck === allDecksChoice || deck?.title === previewDeck);
+  const selectedCards = cardsWithDecks.filter((_, index) => review?.selected[index]).map(({ card }) => card);
   const previewStart = (page - 1) * previewPageSize;
   const previewPages = Math.ceil(previewCards.length / previewPageSize);
   const selectedDeck = decks.find(deck => deck.id === review?.deckId);
   const selectedSet = sets.find(set => set.id === setId);
-  const setUnavailable = Boolean(setId && !selectedSet) || setsUnavailable;
+  const setUnavailable = Boolean(setId && setId !== withoutSetChoice && (!selectedSet || setsUnavailable));
   const namedSet = setPlan && sets.find(set =>
     flashcardCollectionTitleKey(set.title) === flashcardCollectionTitleKey(setPlan.set.title));
   const destination = flashcardImportDestinationSchema.safeParse(review?.mode === "existing"
     ? { kind: "existing", deck_id: selectedDeck?.id }
     : { kind: "new", title: review?.title, category: review?.category.trim() || undefined, set_id: selectedSet?.id });
-  const validDestination = destination.success && (destination.data.kind === "existing" || (selectedSet && !setUnavailable));
+  const validDestination = destination.success && (destination.data.kind === "existing" || !setUnavailable);
   const batch: FlashcardImportBatch | null = !review || !selectedCards.length ? null
     : setPlan ? { set: setPlan.set, decks: selectedFlashcardSetDecks(setPlan.decks, review.selected) }
     : validDestination ? { destination: destination.data, cards: selectedCards } : null;
-  const tooLarge = batch !== null && !fitsFlashcardImportRequest(batch);
+  // A validated set fits the bulk envelope even with all 600 cards at their
+  // maximum escaped lengths. Avoid serializing it on every review interaction.
+  const tooLarge = batch !== null && !("set" in batch) && !fitsFlashcardImportRequest(batch);
   const category = review?.mode === "new" ? review.category.trim() : selectedDeck?.category;
   const updateReview = (changes: Partial<Omit<ReviewDraft, "plan">>) => {
     setReview(current => current && { ...current, ...changes });
@@ -216,12 +226,14 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
             {t("flashcard_import.preview")}
           </Typography>
           {review.mode === "new" && (newDeckOnly || !setPlan) &&
-            <SelectSingleInput label={t("flashcard_sets.set_required")} value={setId} onChange={setSetId}
-              placeholder={t(wrappedSetPlan ? "flashcard_import.set_from_json" : "flashcard_sets.set_placeholder")}
-              required={!wrappedSetPlan} clearable={Boolean(wrappedSetPlan)} disabled={locked || setsUnavailable}
-              error={setUnavailable} helperText={setUnavailable ? t("flashcard_sets.set_unavailable")
-                : !setId && !wrappedSetPlan ? t("flashcard_sets.set_needed") : undefined}
-              options={sets.map(set => ({ value: set.id, label: set.title }))} />}
+            <SelectSingleInput label={t("flashcard_sets.set_optional")} value={setId ?? (wrappedSetPlan ? null : withoutSetChoice)} onChange={setSetId}
+              placeholder={t(wrappedSetPlan ? "flashcard_import.set_from_json" : "flashcard_sets.without_set")}
+              clearable={Boolean(wrappedSetPlan)} disabled={locked}
+              error={setUnavailable} helperText={setUnavailable ? t("flashcard_sets.set_unavailable") : undefined}
+              options={[
+                { value: withoutSetChoice, label: t("flashcard_sets.without_set") },
+                ...(setsUnavailable ? [] : sets.map(set => ({ value: set.id, label: set.title }))),
+              ]} />}
           {setPlan ? <>
             <Typography variant="subtitle1" sx={{ overflowWrap: "anywhere" }}>
               {t(namedSet ? "flashcard_import.existing_set_destination"
@@ -229,6 +241,13 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
               { title: namedSet?.title ?? setPlan.set.title })}
             </Typography>
             <Typography variant="body2" color="text.secondary">{t("flashcard_import.set_selection")}</Typography>
+            {setPlan.decks.length > 1 && <SelectSingleInput label={t("flashcard_import.preview_deck")}
+              value={previewDeck} disabled={locked} clearable={false}
+              options={[
+                { value: allDecksChoice, label: t("flashcard_import.preview_all_decks") },
+                ...setPlan.decks.map(deck => ({ value: deck.title, label: deck.title })),
+              ]}
+              onChange={title => { setPreviewDeck(title ?? allDecksChoice); setPage(1); }} />}
           </> : <>
             {!newDeckOnly && <ToggleButtonGroup exclusive size="small" value={review.mode} disabled={locked}
               aria-label={t("flashcard_import.destination")} onChange={(_, mode: ReviewDraft["mode"] | null) => {
@@ -256,11 +275,10 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
           </>}
         </Stack>
         <Typography role="status" variant="body2" color="text.secondary">
-          {t("flashcard_import.selected_count", { count: selectedCards.length, total: previewCards.length })}
+          {t("flashcard_import.selected_count", { count: selectedCards.length, total: cardsWithDecks.length })}
         </Typography>
         <Stack component="ul" spacing={1} sx={{ m: 0, p: 0, listStyle: "none" }}>
-          {previewCards.slice(previewStart, previewStart + previewPageSize).map(({ card, deck }, localIndex) => {
-            const index = previewStart + localIndex;
+          {previewCards.slice(previewStart, previewStart + previewPageSize).map(({ card, deck, index }, localIndex) => {
             const cardId = previewId + "-" + index;
             return <Box component="li" key={index} sx={{ display: "flex", alignItems: "start", minWidth: 0, gap: 0.5 }}>
               <Checkbox checked={review.selected[index]} disabled={locked}
@@ -301,6 +319,10 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
           sx={{ "& .MuiPaginationItem-root": { minWidth: 44, minHeight: 44 } }} />}
         {tooLarge && <Alert severity="error">{t("flashcard_import.errors.request_size")}</Alert>}
         {uncertain && <Alert severity="warning">{t("flashcard_import.uncertain")}</Alert>}
+        {pending && setPlan && <Stack spacing={0.75} role="status">
+          <Typography variant="body2" color="text.secondary">{t("flashcard_import.saving_set")}</Typography>
+          <LinearProgress aria-label={t("flashcard_import.saving_set")} />
+        </Stack>}
         <FlashcardActions sx={{ justifyContent: "flex-end" }}>
           <Button variant="outlined" disabled={locked} onClick={() => {
             returnToInput.current = true;
@@ -323,6 +345,11 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
           <ToggleButton value="deck">{t("flashcard_import.deck_example")}</ToggleButton>
           <ToggleButton value="set">{t("flashcard_import.set_example")}</ToggleButton>
         </ToggleButtonGroup>}
+        {!newDeckOnly && exampleMode === "set" && <Typography variant="body2" color="text.secondary">
+          {t("flashcard_import.set_limits", {
+            deckLimit: flashcardSetImportDeckLimit, cardsPerDeck: flashcardSetImportCardsPerDeck, totalLimit: flashcardSetImportCardLimit,
+          })}
+        </Typography>}
         <FlashcardActions>
           <Button variant="outlined" startIcon={<ContentCopyOutlined />} disabled={requestInProgress} loading={copying}
             onClick={() => void copyFormat()}>{t("flashcard_import.copy_format")}</Button>
@@ -349,6 +376,7 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
         {issue && <Alert severity="error" id={pasteErrorId}>
           {t("flashcard_import.errors." + issue.code, {
             limit: flashcardImportLimit,
+            deckLimit: flashcardSetImportDeckLimit, cardsPerDeck: flashcardSetImportCardsPerDeck,
             index: "index" in issue ? issue.index : undefined,
             deckIndex: "deckIndex" in issue ? issue.deckIndex : undefined,
           })}
