@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { indexCvEvidence, minimizeCvText } from '../engine/evidence.js';
 import type { CvEvidenceSection } from '../engine/index.js';
 import {
   composeCvPdfDocument,
@@ -137,8 +138,8 @@ describe('CV PDF section order', () => {
         technologies: { included: ['PostgreSQL'], additions: [] },
       },
     });
-    const sections = composeCvPdfDocument(snapshot, 'professional').blocks
-      .filter(({ kind }) => kind === 'section')
+    const sections = composeCvPdfDocument(snapshot, 'professional')
+      .blocks.filter(({ kind }) => kind === 'section')
       .map(({ text }) => text);
     expect(sections).toEqual([
       'RESUMEN PROFESIONAL',
@@ -199,4 +200,108 @@ describe('CV PDF section order', () => {
       );
     },
   );
+});
+
+describe('CV PDF profile links', () => {
+  const profile = {
+    ...source.profile,
+    certifications: [
+      {
+        id: 'selected',
+        name: 'Curso compartido',
+        issuer: 'Emisor A',
+        verification_url: 'https://issuer.example.invalid/a?code=1&lang=es',
+      },
+      {
+        id: 'omitted',
+        name: 'Curso compartido',
+        issuer: 'Emisor B',
+        verification_url: 'https://issuer.example.invalid/b',
+      },
+      {
+        id: 'historical',
+        name: 'Curso histórico',
+        verification_url: 'https://user:secret@issuer.example.invalid/c',
+      },
+    ],
+    additional_sections: [
+      {
+        id: 'publications',
+        title: 'Publicaciones',
+        lines: [
+          'Revista alfa (https://doi.org/10.1234/dataset(2026)). Contacto: qa@example.invalid',
+          'Revista beta',
+          'http://dx.doi.org/10.54321/second?source=profile',
+          '10.54321/third',
+        '10.54321/standalone-omitted',
+          'Revista omitida https://doi.org/10.54321/omitted',
+          'Otro sitio https://example.invalid/10.54321/not-a-doi-link',
+        ],
+      },
+    ],
+  };
+
+  it('derives links from the exact selected profile evidence without restoring private text', () => {
+    const facts = indexCvEvidence(profile, minimizeCvText(profile));
+    const omittedCert = facts.find(({ text }) => text === 'Emisor B')!.groupId;
+    const selected = facts.filter(
+      ({ groupId, text }) =>
+        groupId !== omittedCert &&
+        text !== '10.54321/standalone-omitted' &&
+        !text.startsWith('Revista omitida'),
+    );
+    const snapshot = snapshotCvPdfSource({
+      ...source,
+      profile,
+      draft: {
+        ...source.draft,
+        selectedFacts: selected,
+        remainingFacts: facts,
+      },
+      review: { included_fact_ids: selected.map(({ id }) => id), evidence: [] },
+    });
+    const document = composeCvPdfDocument(snapshot, 'professional');
+    const linked = document.blocks.filter(({ url }) => url);
+    expect(linked.map(({ text, url }) => [text, url])).toEqual([
+      ['Curso compartido', 'https://issuer.example.invalid/a?code=1&lang=es'],
+      [
+        'https://doi.org/10.1234/dataset(2026)',
+        'https://doi.org/10.1234/dataset(2026)',
+      ],
+      ['https://doi.org/10.54321/second', 'https://doi.org/10.54321/second'],
+      ['https://doi.org/10.54321/third', 'https://doi.org/10.54321/third'],
+    ]);
+    expect(document.blocks.map(({ text }) => text)).toEqual(
+      expect.arrayContaining([
+        'Curso histórico',
+        'Revista alfa. Contacto: ⟦…⟧',
+        'Revista beta',
+        'Otro sitio ⟦…⟧',
+      ]),
+    );
+  });
+
+  it('retains only included archived links and yields the original snapshot shape for an old PDF', () => {
+    const archived: CvPdfSource['profile'] = {
+      ...source.profile,
+      pdf_links: {
+        e1: {
+          kind: 'publication',
+          text: 'Cita',
+          urls: ['https://doi.org/10.1234/paper'],
+        },
+        e5: {
+          kind: 'verification',
+          url: 'https://issuer.example.invalid/cert',
+        },
+      },
+    };
+    const archivedSource = { ...source, profile: archived };
+    expect(snapshotCvPdfSource(archivedSource).links).toEqual({
+      e1: archived.pdf_links!.e1,
+    });
+    expect(
+      snapshotCvPdfSource(archivedSource, { includeLinks: false }),
+    ).not.toHaveProperty('links');
+  });
 });

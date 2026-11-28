@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -134,6 +134,7 @@ para intentar reproducir el flujo en el chat.
 
 | Revisión | Cambio funcional | Fuentes/evidencia | Impacto en fichas y catálogo |
 | --- | --- | --- | --- |
+| 8 | Enlaces del PDF a DOI y páginas de verificación de certificaciones | [Plan113 §28](../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
 | 7 | Plantilla Profesional y habilidades técnicas después del resumen en el orden inicial | [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
 | 6 | Edición de una copia de una versión guardada y limpieza del formulario | [Plan113 §23](../../../mvp/113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
 | 5 | Primer intento con selección compatible y análisis recuperable por versión | [Plan113 §20](../../../mvp/113-nodia-cv-implementation-plan.md#20-primera-generación-y-recuperación-por-versión--2026-11-26) | Fichas candidatas, sin registro de herramientas |

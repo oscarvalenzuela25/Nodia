@@ -1,4 +1,4 @@
-export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/3';
+export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/4';
 
 export const CV_PDF_LIMITS = {
   blocks: 128,

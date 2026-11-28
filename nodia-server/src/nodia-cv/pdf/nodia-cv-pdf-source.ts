@@ -9,7 +9,10 @@ import type {
   CvDraftReviewContent,
   CvDraftReviewEvidence,
 } from '../types/nodia-cv-generation.types.js';
-import type { NodiaCvProfileDetail } from '../types/nodia-cv-profile.types.js';
+import type {
+  CvPdfFactLinks,
+  NodiaCvGenerationProfileSnapshot,
+} from '../types/nodia-cv-profile.types.js';
 import {
   CV_PDF_LIMITS,
   CvPdfError,
@@ -19,10 +22,11 @@ import {
   type CvPdfLanguage,
   type CvPdfTemplate,
 } from './nodia-cv-pdf-contract.js';
+import { cvPdfLinksForFacts, presentationUrl } from './nodia-cv-pdf-links.js';
 
 export interface CvPdfSource {
   language: CvPdfLanguage;
-  profile: NodiaCvProfileDetail;
+  profile: NodiaCvGenerationProfileSnapshot;
   draft: CvTailoringDraft;
   review: CvDraftReviewContent;
 }
@@ -30,10 +34,11 @@ export interface CvPdfSource {
 export interface CvPdfSourceSnapshot {
   language: CvPdfLanguage;
   profile: Pick<
-    NodiaCvProfileDetail,
+    NodiaCvGenerationProfileSnapshot,
     'full_name' | 'professional_title' | 'contact'
   >;
   facts: CvEvidenceFact[];
+  links?: CvPdfFactLinks;
   evidence: CvDraftReviewEvidence[];
   section_order?: CvEvidenceSection[];
   technologies?: NonNullable<CvDraftReviewContent['technologies']>;
@@ -103,7 +108,10 @@ function snapshotTechnologies(
   };
 }
 
-export function snapshotCvPdfSource(source: CvPdfSource): CvPdfSourceSnapshot {
+export function snapshotCvPdfSource(
+  source: CvPdfSource,
+  { includeLinks = true } = {},
+): CvPdfSourceSnapshot {
   const { profile, draft, review } = source;
   if (source.language !== draft.locale)
     throw new CvPdfError('pdf_render_failed');
@@ -136,6 +144,7 @@ export function snapshotCvPdfSource(source: CvPdfSource): CvPdfSourceSnapshot {
     },
   } = profile;
   const technologies = snapshotTechnologies(review.technologies);
+  const links = includeLinks ? cvPdfLinksForFacts(profile, facts) : {};
   return {
     language: source.language,
     profile: {
@@ -151,6 +160,7 @@ export function snapshotCvPdfSource(source: CvPdfSource): CvPdfSourceSnapshot {
       },
     },
     facts,
+    ...(Object.keys(links).length ? { links } : {}),
     evidence: review.evidence.map(({ requirement_id, source, detail }) => ({
       requirement_id,
       source,
@@ -161,20 +171,6 @@ export function snapshotCvPdfSource(source: CvPdfSource): CvPdfSourceSnapshot {
       : {}),
     ...(technologies ? { technologies } : {}),
   };
-}
-
-function presentationUrl(value: string): string | undefined {
-  try {
-    const url = new URL(value);
-    if (
-      (url.protocol === 'https:' || url.protocol === 'http:') &&
-      !url.username &&
-      !url.password
-    )
-      return url.href;
-  } catch {
-    // A historical value can still be shown as plain text.
-  }
 }
 
 function formatMonth(value: string | undefined) {
@@ -251,7 +247,9 @@ function datedGroup(
 ) {
   if (section !== 'education' && section !== 'certification') return undefined;
   const start = group.find(({ field }) => field === 'start_year');
-  const end = group.find(({ field }) => field === 'end_year' || field === 'year');
+  const end = group.find(
+    ({ field }) => field === 'end_year' || field === 'year',
+  );
   if (!start) return end ? { start, end, text: end.text } : undefined;
   const text = end
     ? `${start.text} - ${end.text}`
@@ -259,12 +257,36 @@ function datedGroup(
   return { start, end, text };
 }
 
+function linkedFactBlocks(
+  block: CvPdfBlock,
+  links: CvPdfFactLinks[string] | undefined,
+): CvPdfBlock[] {
+  if (!links) return [block];
+  if (links.kind === 'verification') return [{ ...block, url: links.url }];
+
+  const references = links.urls.map((url): CvPdfBlock => ({
+    kind: 'body',
+    text: url,
+    url,
+  }));
+  return links.text
+    ? [{ ...block, text: links.text, keepWithNext: true }, ...references]
+    : references;
+}
+
 export function composeCvPdfDocument(
   snapshot: CvPdfSourceSnapshot,
   template: CvPdfTemplate = 'classic',
 ): CvPdfDocument {
-  const { language, profile, facts, evidence, section_order, technologies } =
-    snapshot;
+  const {
+    language,
+    profile,
+    facts,
+    links,
+    evidence,
+    section_order,
+    technologies,
+  } = snapshot;
   const { email, phone, location, linkedin_url, github_url, portfolio_url } =
     profile.contact;
   const labels = headings[language];
@@ -314,10 +336,10 @@ export function composeCvPdfDocument(
 
   for (const section of cvPresentationSectionOrder(section_order)) {
     if (section === 'skills' && technicalSkills.length) {
-      blocks.push(
-        heading(labels.technologies),
-        { kind: 'body', text: technicalSkills.join(' · ') },
-      );
+      blocks.push(heading(labels.technologies), {
+        kind: 'body',
+        text: technicalSkills.join(' · '),
+      });
     }
     const groups = bySection.get(section);
     if (!groups) continue;
@@ -334,11 +356,16 @@ export function composeCvPdfDocument(
         (fact) => fact !== main && fact !== date?.start && fact !== date?.end,
       );
       if (main)
-        content.push({
-          kind: 'group',
-          text: main.text,
-          keepWithNext: !!date || details.length > 0,
-        });
+        content.push(
+          ...linkedFactBlocks(
+            {
+              kind: 'group',
+              text: main.text,
+              keepWithNext: !!date || details.length > 0,
+            },
+            links?.[main.id],
+          ),
+        );
       if (date)
         content.push({
           kind: 'body',
@@ -347,13 +374,18 @@ export function composeCvPdfDocument(
           keepWithNext: details.length > 0,
         });
       for (const fact of details) {
-        content.push({
-          kind: 'body',
-          text: fact.text,
-          ...(professional && fact.field === 'contributions'
-            ? { bullet: true }
-            : {}),
-        });
+        content.push(
+          ...linkedFactBlocks(
+            {
+              kind: 'body',
+              text: fact.text,
+              ...(professional && fact.field === 'contributions'
+                ? { bullet: true }
+                : {}),
+            },
+            links?.[fact.id],
+          ),
+        );
       }
     }
     if (!content.length) continue;

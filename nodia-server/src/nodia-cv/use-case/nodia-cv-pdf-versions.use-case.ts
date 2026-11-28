@@ -282,7 +282,9 @@ export class NodiaCvPdfVersionsUseCase {
             ...(draft.review.technologies ? { technologies: draft.review.technologies } : {}),
           },
           snapshot: {
-            ...snapshotCvPdfSource(sourceOf(draft)),
+            ...snapshotCvPdfSource(sourceOf(draft), {
+              includeLinks: pdf.renderer === CV_PDF_RENDERER,
+            }),
             profile_id: draft.profile_id,
             profile_revision: draft.profile_revision,
             review_revision: draft.review_revision,
