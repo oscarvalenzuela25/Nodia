@@ -11,7 +11,7 @@ import type {
   CvTailoringDraft,
   PreparedCvTailoring,
 } from '../engine/index.js';
-import type { NodiaCvProfileDetail } from './nodia-cv-profile.types.js';
+import type { NodiaCvGenerationProfileSnapshot } from './nodia-cv-profile.types.js';
 import type { CvPdfTemplate } from '../pdf/nodia-cv-pdf-contract.js';
 
 export type CvGenerationState =
@@ -69,7 +69,7 @@ export interface CvGenerationRow {
   language: 'es' | 'en';
   purpose_version: string;
   prompt_version: string;
-  profile_snapshot: NodiaCvProfileDetail | null;
+  profile_snapshot: NodiaCvGenerationProfileSnapshot | null;
   offer_text: string | null;
   vacancy_title: string | null;
   vacancy_company: string | null;

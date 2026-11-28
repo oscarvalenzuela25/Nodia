@@ -21,9 +21,9 @@ type Style = {
   after: number;
   bold?: true;
   before?: number;
-  font?: 'SerifBold' | 'Bold';
+  font?: 'SerifRegular' | 'SerifBold' | 'Regular' | 'Bold';
   centered?: true;
-  marker?: 'rule' | 'bar';
+  marker?: 'rule' | 'bar' | 'underline' | 'bullet';
 };
 
 interface TemplateLayout {
@@ -85,6 +85,59 @@ const compact: TemplateLayout = {
 };
 
 const layouts: Record<CvPdfTemplate, TemplateLayout> = {
+  professional: {
+    margin: 39,
+    styles: {
+      title: {
+        size: 20,
+        height: 26,
+        color: '#141414',
+        after: 2,
+        font: 'SerifBold',
+        centered: true,
+      },
+      subtitle: {
+        size: 11,
+        height: 15,
+        color: '#141414',
+        after: 2,
+        font: 'SerifRegular',
+        centered: true,
+      },
+      contact: {
+        size: 10,
+        height: 13,
+        color: '#141414',
+        after: 1,
+        font: 'SerifRegular',
+        centered: true,
+      },
+      section: {
+        size: 10.75,
+        height: 14,
+        color: '#141414',
+        before: 13,
+        after: 3,
+        font: 'SerifBold',
+        marker: 'underline',
+      },
+      group: {
+        size: 10.4,
+        height: 14,
+        color: '#141414',
+        before: 3,
+        after: 1,
+        font: 'SerifBold',
+      },
+      body: {
+        size: 10.4,
+        height: 14,
+        color: '#141414',
+        after: 2,
+        font: 'SerifRegular',
+      },
+    },
+  },
   classic,
   compact,
   editorial: {
@@ -179,13 +232,17 @@ interface WrappedLine {
   separator: ' ' | '';
 }
 
-export interface CvPdfPageLine extends WrappedLine {
+interface CvPdfPageText extends WrappedLine {
   block: number;
   left: number;
-  top: number;
   style: Style;
   url?: string;
+}
+
+export interface CvPdfPageLine extends CvPdfPageText {
+  top: number;
   marker?: Style['marker'];
+  trailing?: CvPdfPageText;
 }
 
 export interface CvPdfLayout {
@@ -261,23 +318,41 @@ function layoutPdf(
   const prepared = blocks.map((block, index) => {
     const style = styles[index];
     selectFont(doc, style);
+    const indent = block.bullet ? 10 : 0;
     const lines = wrapText(
       block.text,
       (value) => doc.widthOfString(value),
-      maximumWidth,
+      maximumWidth - indent,
       Math.floor(usableHeight / style.height),
     );
     return {
       height: (style.before ?? 0) + lines.length * style.height + style.after,
-      lines: lines.map((line) => ({
-        ...line,
-        left: style.centered
-          ? margin + (maximumWidth - doc.widthOfString(line.text)) / 2
-          : margin,
-      })),
+      lines: lines.map((line) => {
+        const width = doc.widthOfString(line.text);
+        let left = margin + indent;
+        if (style.centered) left += (maximumWidth - width) / 2;
+        if (block.trailingDate) left += maximumWidth - width;
+        return { ...line, left, width };
+      }),
       style,
+      inline: false,
     };
   });
+  for (const [index, current] of prepared.entries()) {
+    if (!blocks[index].trailingDate || current.lines.length !== 1) continue;
+    const previous = prepared[index - 1];
+    if (
+      blocks[index - 1]?.kind !== 'group' ||
+      !blocks[index - 1].keepWithNext ||
+      previous.lines.length !== 1
+    )
+      continue;
+    const title = previous.lines[0];
+    if (title.left + title.width + 14 <= current.lines[0].left) {
+      current.height = 0;
+      current.inline = true;
+    }
+  }
 
   const pages: CvPdfPageLine[][] = [[]];
   let page = pages[0];
@@ -298,17 +373,23 @@ function layoutPdf(
       pages.push(page);
       top = margin;
     }
-    for (const [offset, { lines, style }] of group.entries()) {
+    for (const [offset, { lines, style, inline }] of group.entries()) {
       const block = start + offset;
+      if (inline) {
+        page.at(-1)!.trailing = { ...lines[0], block, style };
+        continue;
+      }
       top += style.before ?? 0;
       for (const [index, line] of lines.entries()) {
+        const markerIndex = style.marker === 'underline' ? lines.length - 1 : 0;
+        const marker = index === markerIndex ? style.marker : undefined;
         page.push({
           ...line,
           block,
           top,
           style,
           url: blocks[block].url,
-          marker: index === 0 ? style.marker : undefined,
+          marker: blocks[block].bullet && index === 0 ? 'bullet' : marker,
         });
         top += style.height;
       }
@@ -325,13 +406,15 @@ function renderMarker(
   line: CvPdfPageLine,
   margin: number,
 ) {
-  if (line.marker === 'rule') {
+  if (line.marker === 'rule' || line.marker === 'underline') {
+    const underline = line.marker === 'underline';
+    const top = underline ? line.top + line.style.height : line.top - 5;
     doc
       .save()
-      .strokeColor('#8e8272')
-      .lineWidth(0.42)
-      .moveTo(margin, line.top - 5)
-      .lineTo(CV_A4_WIDTH - margin, line.top - 5)
+      .strokeColor(underline ? line.style.color : '#8e8272')
+      .lineWidth(underline ? 0.95 : 0.42)
+      .moveTo(margin, top)
+      .lineTo(CV_A4_WIDTH - margin, top)
       .stroke()
       .restore();
   } else if (line.marker === 'bar') {
@@ -340,7 +423,28 @@ function renderMarker(
       .rect(margin - 7, line.top + 2, 2, 13)
       .fill(line.style.color)
       .restore();
+  } else if (line.marker === 'bullet') {
+    doc
+      .save()
+      .circle(margin + 3, line.top + line.style.height / 2, 1.5)
+      .fill(line.style.color)
+      .restore();
   }
+}
+
+function renderText(
+  doc: PDFKit.PDFDocument,
+  line: CvPdfPageText,
+  top: number,
+  baseline?: 'alphabetic',
+) {
+  selectFont(doc, line.style).fillColor(line.url ? '#205b88' : line.style.color);
+  doc.text(line.text, line.left, top, {
+    baseline,
+    lineBreak: false,
+    link: line.url,
+    underline: !!line.url,
+  });
 }
 
 function readBytes(doc: PDFKit.PDFDocument): Promise<Buffer> {
@@ -369,8 +473,11 @@ export async function renderCvPdfBytes(
   const fonts = {
     Regular: fontAsset('DejaVuSans'),
     Bold: fontAsset('DejaVuSans-Bold'),
-    ...(template === 'editorial'
+    ...(template === 'editorial' || template === 'professional'
       ? { SerifBold: fontAsset('DejaVuSerif-Bold') }
+      : {}),
+    ...(template === 'professional'
+      ? { SerifRegular: fontAsset('DejaVuSerif') }
       : {}),
   };
   const styles = document.blocks.map((block) => {
@@ -386,6 +493,8 @@ export async function renderCvPdfBytes(
     };
     if (style.font === 'SerifBold' && !supports('SerifBold'))
       style = { ...style, font: 'Bold' };
+    if (style.font === 'SerifRegular' && !supports('SerifRegular'))
+      style = { ...style, font: 'Regular' };
     if (!supports(fontName(style))) throw new CvPdfError('pdf_text_mismatch');
     return style;
   });
@@ -422,13 +531,13 @@ export async function renderCvPdfBytes(
         }
         for (const line of page) {
           renderMarker(doc, line, layout.margin);
-          selectFont(doc, line.style).fillColor(
-            line.url ? '#205b88' : line.style.color,
-          );
-          doc.text(line.text, line.left, line.top, {
-            lineBreak: false,
-            link: line.url,
-          });
+          if (line.trailing) {
+            const baseline = line.top + line.style.size;
+            renderText(doc, line, baseline, 'alphabetic');
+            renderText(doc, line.trailing, baseline, 'alphabetic');
+          } else {
+            renderText(doc, line, line.top);
+          }
         }
       }
       doc.end();

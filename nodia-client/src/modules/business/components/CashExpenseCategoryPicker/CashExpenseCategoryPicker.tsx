@@ -9,7 +9,7 @@ import type { CashCategory, CashScope } from "../../infrastructure/cashTypes";
 import { useCashCategoryOptions } from "../../infrastructure/useCashServices";
 import { trimCashText } from "../../infrastructure/cashValues";
 import { validCashSearch } from "../../pages/BusinessDetail/components/CashTab/cashFilters";
-import { PickerRow } from "./styles";
+import { PickerActions } from "./styles";
 
 export type CashCategoryOption = Pick<CashCategory, "id" | "name" | "is_active">;
 
@@ -47,36 +47,36 @@ export function CashExpenseCategoryPicker({
 
   return (
     <Box sx={{ minWidth: 0 }}>
-      <PickerRow>
-        <SelectSingleInput
-          id={id}
-          label={t("business:cash.expense_category")}
-          value={selected?.id ?? null}
-          onChange={(value) => {
-            if (value === null) onChange(null);
-            else {
-              const category = options.get(value);
-              if (category?.is_active) onChange(category);
-            }
-          }}
-          placeholder={t("business:cash.expense_category_empty")}
-          options={[...options.values()].map((category) => ({
-            value: category.id,
-            label: category.is_active
-              ? category.name
-              : t("business:cash.category_inactive_option", { name: category.name }),
-          }))}
-          onSearchChange={setSearch}
-          onLoadMore={() => {
-            if (searchValid && !query.isFetching) void query.fetchNextPage();
-          }}
-          hasMore={searchValid && query.hasNextPage}
-          loadingOptions={query.isFetching}
-          disabled={disabled}
-          error={error || !searchValid}
-          helperText={!searchValid ? t("business:cash.search_invalid") : helperText}
-          fullSizeClear
-          labelAdornment={
+      <SelectSingleInput
+        id={id}
+        label={t("business:cash.expense_category")}
+        value={selected?.id ?? null}
+        onChange={(value) => {
+          if (value === null) onChange(null);
+          else {
+            const category = options.get(value);
+            if (category?.is_active) onChange(category);
+          }
+        }}
+        placeholder={t("business:cash.expense_category_empty")}
+        options={[...options.values()].map((category) => ({
+          value: category.id,
+          label: category.is_active
+            ? category.name
+            : t("business:cash.category_inactive_option", { name: category.name }),
+        }))}
+        onSearchChange={setSearch}
+        onLoadMore={() => {
+          if (searchValid && !query.isFetching) void query.fetchNextPage();
+        }}
+        hasMore={searchValid && query.hasNextPage}
+        loadingOptions={query.isFetching}
+        disabled={disabled}
+        error={error || !searchValid}
+        helperText={!searchValid ? t("business:cash.search_invalid") : helperText}
+        fullSizeClear
+        controlAdornment={
+          <PickerActions>
             <Tooltip title={t("business:cash.expense_category_help_label")}>
               <span>
                 <IconButton
@@ -92,22 +92,22 @@ export function CashExpenseCategoryPicker({
                 </IconButton>
               </span>
             </Tooltip>
-          }
-        />
-        <Tooltip title={t("business:cash.category_add")}>
-          <span>
-            <IconButton
-              aria-label={t("business:cash.category_add")}
-              color="primary"
-              onClick={onQuickCreate}
-              disabled={disabled || query.isFetching}
-              sx={{ mt: "50px", width: 44, height: 44, border: 1, borderColor: "divider", borderRadius: 2 }}
-            >
-              <AddOutlined />
-            </IconButton>
-          </span>
-        </Tooltip>
-      </PickerRow>
+            <Tooltip title={t("business:cash.category_add")}>
+              <span>
+                <IconButton
+                  aria-label={t("business:cash.category_add")}
+                  color="primary"
+                  onClick={onQuickCreate}
+                  disabled={disabled || query.isFetching}
+                  sx={{ width: 44, height: 44, border: 1, borderColor: "divider", borderRadius: 2 }}
+                >
+                  <AddOutlined />
+                </IconButton>
+              </span>
+            </Tooltip>
+          </PickerActions>
+        }
+      />
       <Typography id={descriptionId} hidden={!helpOpen} variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
         {t("business:cash.expense_category_help")}
       </Typography>

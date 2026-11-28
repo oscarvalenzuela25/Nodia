@@ -422,6 +422,52 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(option);
     await waitFor(() => expect(screen.getByTestId("invoice-file-input")).toBeEnabled());
   };
+  it("prepares catalog edits in the extracted row and includes them only on invoice confirmation", async () => {
+    const invoiceProvider = {
+      id: "8", name: "Distribuidora Central", business_id: cashBusinessId, tax: 19, use_ocr: true, is_active: true, created_at: "",
+    };
+    vi.mocked(businessServices.getProviders).mockImplementation(async params => ({
+      data: params?.q?.use_ocr_eq ? [invoiceProvider] : [invoiceProvider, { ...invoiceProvider, id: "9", name: "Proveedor alternativo", use_ocr: false }],
+      meta: cashPage,
+    }));
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("DRAFT-OPTIONS"));
+    mockConfirmation();
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+    await user.click(await screen.findByTestId("invoice-row-actions-0"));
+    await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
+
+    const form = within(screen.getByRole("dialog"));
+    await user.type(form.getByRole("textbox", { name: "Código de barras" }), "00042");
+    await user.click(form.getByRole("button", { name: "Unidad de medida" }));
+    await user.click(await screen.findByRole("option", { name: "Kilos" }));
+    const productProvider = form.getByRole("button", { name: "Proveedor" });
+    await waitFor(() => expect(productProvider).toHaveAttribute("aria-disabled", "false"));
+    expect(productProvider).toHaveTextContent("Distribuidora Central");
+    await user.click(productProvider);
+    await user.click(await screen.findByRole("option", { name: "Proveedor alternativo" }));
+    const alternateEnabled = form.getByRole("switch", { name: "Usar precio alternativo" });
+    await user.click(alternateEnabled);
+    await user.click(form.getByTestId("save-row-edit"));
+    expect(form.getByText(i18n.t("business:invoice_validation_offer"))).toBeVisible();
+    expect(form.getByRole("textbox", { name: "Código de barras" })).toHaveValue("00042");
+    fireEvent.change(form.getByRole("spinbutton", { name: /^Precio alternativo/ }), { target: { value: "0" } });
+    await user.click(form.getByRole("switch", { name: "Activo" }));
+    await user.click(form.getByTestId("save-row-edit"));
+    await waitForDraftReady();
+    expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId("submit-invoice-products"));
+    await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalled());
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).toMatchObject({
+      fields: { invoice: { provider_id: "8" }, items: [{
+        kind: "create", product: { barcode: "00042", measurement_unit: "kg", provider_id: "9", offer_price: 0, is_offer_enabled: true, is_active: false },
+      }] },
+    });
+  });
+
   it("edits a default sale price from its row pencil without writing until invoice confirmation", async () => {
     setupCashBusiness();
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PRICE-PENCIL"));

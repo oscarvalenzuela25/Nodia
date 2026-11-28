@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { MeasurementUnit } from "./measurementUnits";
 import type {
   cashCategoryListSchema,
   cashCategorySchema,
@@ -59,7 +60,7 @@ type OcrConfirmationLine = {
   cost_price: number;
   quantity: number;
 };
-type OcrProductChanges = {
+type OcrProductBase = {
   code?: string | null;
   name?: string;
   alias?: string;
@@ -67,7 +68,15 @@ type OcrProductChanges = {
   cost_price_tax?: number;
   sale_price?: number;
 };
-type OcrProductFields = Required<OcrProductChanges> & { is_active: boolean };
+export type OcrProductOptions = {
+  barcode?: string | null;
+  measurement_unit?: MeasurementUnit;
+  provider_id?: string | null;
+  offer_price?: number | null;
+  is_offer_enabled?: boolean;
+};
+type OcrProductChanges = OcrProductBase & OcrProductOptions & { is_active?: boolean };
+type OcrProductFields = Required<OcrProductBase> & OcrProductOptions & { is_active: boolean };
 type OcrProductTarget = CashRevision & { product_id: string };
 
 export type OcrStockAction = { mode: "add" | "replace"; quantity: number };

@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 6,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -65,7 +65,7 @@ el análisis de requisitos y su evidencia de esa misma revisión.
 | Copia de perfil | Formulario de un perfil nuevo con los datos de otro perfil autorizado | Existe como recurso independiente al guardar. [Guía UI](../../../features/nodia-cv/ui-design.md#21-duplicar-y-eliminar) |
 | Oferta | Texto pegado por el usuario que orienta el contenido y la revisión | Se procesa como datos externos. [Preparación y versiones](features/tailoring-and-verified-versions.md) |
 | Borrador de CV | Propuesta temporal derivada de la oferta y del perfil | La generación se inicia en Nodia CV y la versión se guarda con una acción posterior. [ADR119 propuesto](../../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) |
-| Plantilla | Presentación del mismo contenido con estructura de documento definida | La lectura ATS se comprueba para el archivo final de esa plantilla. [Plan113](../../../mvp/113-nodia-cv-implementation-plan.md) |
+| Plantilla | Presentación del mismo contenido con estructura de documento definida | Profesional es el formato inicial de los CV nuevos. Una copia abre con la plantilla del original. [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) |
 | Versión guardada | CV de una revisión concreta con su propio contenido y PDF | Se puede volver a abrir una vez guardada. El borrado de perfiles y el de versiones son operaciones independientes. [Guía UI](../../../features/nodia-cv/ui-design.md#5-cv-guardados-y-confirmaciones) |
 
 El usuario puede decir «currículo», «currículum» o «CV» para referirse al
@@ -134,6 +134,8 @@ para intentar reproducir el flujo en el chat.
 
 | Revisión | Cambio funcional | Fuentes/evidencia | Impacto en fichas y catálogo |
 | --- | --- | --- | --- |
+| 8 | Enlaces del PDF a DOI y páginas de verificación de certificaciones | [Plan113 §28](../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
+| 7 | Plantilla Profesional y habilidades técnicas después del resumen en el orden inicial | [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
 | 6 | Edición de una copia de una versión guardada y limpieza del formulario | [Plan113 §23](../../../mvp/113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
 | 5 | Primer intento con selección compatible y análisis recuperable por versión | [Plan113 §20](../../../mvp/113-nodia-cv-implementation-plan.md#20-primera-generación-y-recuperación-por-versión--2026-11-26) | Fichas candidatas, sin registro de herramientas |
 | 3 | Piloto VM, lectura pública OneATS y bajas de CV comprobadas en restore | [Plan113 §15](../../../mvp/113-nodia-cv-implementation-plan.md#15-piloto-en-vm-y-lectura-externa-cv-06--2026-11-24) | Fichas candidatas, sin registro de herramientas |

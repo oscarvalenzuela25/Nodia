@@ -48,6 +48,6 @@ describe("Guard", () => {
     render(<Guard><Page /></Guard>);
     expect(screen.queryByText("Demo content")).not.toBeInTheDocument();
     expect(screen.queryByText("Account content")).not.toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Validando tu sesión…" })).toBeVisible();
   });
 });
