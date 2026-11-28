@@ -46,6 +46,8 @@ const view: CvGenerationView = { intent, profile, receipt: {
 const t = (key: string) => i18n.t(`nodiaCv:${key}`);
 const presentation = cvPreviewPresentation(view, i18n.getFixedT("en", "nodiaCv"))!;
 const highlight = "[data-cv-evidence-highlighted]";
+const databaseEntry = (section: string) =>
+  within(screen.getByRole("heading", { name: section }).closest("section")!).getByText("PostgreSQL");
 
 function Workspace({ draftId = view.receipt.id, onReview }: {
   draftId?: string;
@@ -80,21 +82,22 @@ describe("offer requirements and their evidence", () => {
     );
     const row = screen.getByRole("button", { name: /^Database deployments/ });
     const document = screen.getByRole("article");
-    const duplicates = within(document).getAllByText("PostgreSQL");
+    const linked = databaseEntry("Projects");
 
     await user.hover(row);
-    expect(Array.from(document.querySelectorAll(highlight))).toEqual([duplicates[0]]);
+    expect(Array.from(document.querySelectorAll(highlight))).toEqual([linked]);
+    expect(databaseEntry("Skills")).not.toHaveAttribute("data-cv-evidence-highlighted");
     await user.unhover(row);
     expect(document.querySelector(highlight)).toBeNull();
 
     await user.tab();
     await user.tab();
     expect(row).toHaveFocus();
-    expect(duplicates[0]).toHaveAttribute("data-cv-evidence-highlighted");
+    expect(linked).toHaveAttribute("data-cv-evidence-highlighted");
     await user.keyboard("{Enter}");
     expect(row).toHaveAttribute("aria-pressed", "true");
     await user.tab();
-    expect(duplicates[0]).toHaveAttribute("data-cv-evidence-highlighted");
+    expect(linked).toHaveAttribute("data-cv-evidence-highlighted");
     await user.keyboard("{Enter}");
     expect(review).toHaveBeenCalledExactlyOnceWith(requirements[1]);
 
@@ -109,7 +112,7 @@ describe("offer requirements and their evidence", () => {
     const review = vi.fn();
     const workspace = render(<Workspace onReview={review} />);
     const row = screen.getByRole("button", { name: /^Database deployments/ });
-    const [linked] = within(screen.getByRole("article")).getAllByText("PostgreSQL");
+    const linked = databaseEntry("Projects");
     linked.scrollIntoView = vi.fn();
 
     await user.pointer([{ keys: "[TouchA>]", target: row }, { keys: "[/TouchA]", target: row }]);

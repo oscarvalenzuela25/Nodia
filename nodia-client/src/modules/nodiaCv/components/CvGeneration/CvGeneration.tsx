@@ -16,6 +16,7 @@ import { getHttpErrorMessage } from "../../../../config/httpFeedback";
 import type { NodiaAiSelection } from "../../../nodiaAi/infrastructure/types";
 import { cvEligibilityReasonKey } from "../../infrastructure/eligibilityPresentation";
 import {
+  cvDefaultPdfTemplate,
   cvInputIdentity,
   cvOfferSchema,
   sameCvSelection,
@@ -74,7 +75,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
   const [savedRevision, setSavedRevision] = useState<string | null>(null);
-  const [template, setTemplate] = useState<CvPdfTemplate>(initialCopy?.receipt.source_version?.template ?? "classic");
+  const [templateChoice, setTemplateChoice] = useState<{ draftId: string; template: CvPdfTemplate } | null>(null);
   const [writingVersion, setWritingVersion] = useState(false);
   const pdfRef = useRef<CvDraftPdfHandle>(null);
   const previewRef = useRef<HTMLDivElement>(null);
@@ -133,6 +134,10 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
       : null;
   const identity = draftInput ? cvInputIdentity(draftInput) : null;
   const visible = workflow.visible;
+  const template = templateChoice &&
+    [visible?.receipt.id, visible?.receipt.edit?.base_generation_id].includes(templateChoice.draftId)
+    ? templateChoice.template
+    : visible?.receipt.source_version?.template ?? cvDefaultPdfTemplate;
   const draftView = visible && !workflow.busy && !workflow.uncertain &&
     (initialCopy || (!selectionDirty && identity === cvInputIdentity(visible.intent))) ? visible : null;
   const draft = draftView?.receipt.draft;
@@ -166,7 +171,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
     setSavedRevision(null);
     setReviewTarget(null);
     setEditTarget(null);
-    setTemplate("classic");
+    setTemplateChoice(null);
   };
   useImperativeHandle(ref, () => ({
     leave: (action) => exit.request(() => {
@@ -661,7 +666,8 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
             <Box hidden={!forPreviewAvailable}>
               <CvDraftPdf key={revisionKey} ref={pdfRef} generationId={visible.receipt.id}
                 revision={visibleReview.revision} language={visible.receipt.language} active={active}
-                initialTemplate={template} onTemplateChange={setTemplate}
+                initialTemplate={template}
+                onTemplateChange={(next) => setTemplateChoice({ draftId: visible.receipt.id, template: next })}
                 disabled={!pdfReady || Boolean(reviewTarget)} onDenial={onDenial}
                 onSaved={() => setSavedRevision(revisionKey)} onSavingChange={setWritingVersion}
                 onRefresh={() => { void workflow.status.refetch(); }} onOpenVersions={onOpenVersions} />
@@ -700,7 +706,11 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
         <CvAiEditDialog base={editTarget.view} selection={editTarget.selection}
           connectionLabel={connections.find(item => item.connection_id === editTarget.selection.connection_id)?.label}
           onDenial={onDenial} onClose={() => setEditTarget(null)}
-          onApply={(next) => workflow.applyEdit(editTarget.view, next)}
+          onApply={async (next) => {
+            const applied = await workflow.applyEdit(editTarget.view, next);
+            if (applied === "applied") setTemplateChoice({ draftId: next.receipt.id, template });
+            return applied;
+          }}
         />
       )}
       {exit.open && (

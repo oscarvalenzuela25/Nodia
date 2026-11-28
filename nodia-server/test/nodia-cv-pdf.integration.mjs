@@ -285,30 +285,32 @@ try {
       assert.equal(page_count === 1, name.endsWith('corto'));
       assert.equal(result.missing_contact, name === 'en-corto');
       if (template === 'classic') classicText.set(name, extracted_text);
-      else assert.equal(extracted_text, classicText.get(name));
+      else if (template !== 'professional')
+        assert.equal(extracted_text, classicText.get(name));
       assert.ok(extracted_text.startsWith(fixture.profile.full_name));
-      const skills = fixture.language === 'es' ? 'Competencias' : 'Skills';
-      const experience =
-        fixture.language === 'es'
-          ? 'Experiencia profesional'
-          : 'Professional experience';
-      const [preceding, technical] = extracted_text.split(`\n${skills}\n`);
-      assert.ok(preceding.includes(`\n${experience}\n`));
-      assert.doesNotMatch(preceding, /^C(?:\+\+|#)$/m);
-      assert.ok(technical.startsWith('C++\nC#\n'));
+      const heading = (es, en) => {
+        const text = fixture.language === 'es' ? es : en;
+        return template === 'professional' ? text.toUpperCase() : text;
+      };
+      const summary = heading('Resumen profesional', 'Professional summary');
+      const skills = heading('Habilidades técnicas', 'Technical skills');
+      const experience = heading('Experiencia profesional', 'Professional experience');
+      const [beforeSkills, afterSkills] = extracted_text.split(`\n${skills}\n`);
+      assert.ok(beforeSkills.endsWith(`\n${summary}\nPráctica y revisión técnica de interfaces`));
+      assert.ok(afterSkills.startsWith('C++ · C#\n'));
+      assert.ok(afterSkills.includes(`\n${experience}\n`));
       assert.equal(
-        technical.includes('\nPostgreSQL\n'),
+        afterSkills.includes('\nPostgreSQL\n'),
         name.endsWith('largo'),
       );
       const position =
         fixture.language === 'es'
           ? 'Desarrollo de software'
           : 'Software development';
-      assert.ok(
-        extracted_text.includes(
-          `Equipo Ñ 1\n${position} 1\n02/2021 - 08/2024\n`,
-        ),
-      );
+      const jobHeading = template === 'professional'
+        ? `${position} 1 — Equipo Ñ 1`
+        : `Equipo Ñ 1\n${position} 1`;
+      assert.ok(extracted_text.includes(`${jobHeading}\n02/2021 - 08/2024\n`));
       assert.doesNotMatch(
         extracted_text,
         /2021-02|2024-08|Finished|Finalizado/,
@@ -344,23 +346,22 @@ try {
 
   for (const language of ['es', 'en']) {
     const periods = source(language, partialPeriods.length, {}, partialPeriods);
-    const document = composeCvPdfDocument(snapshotCvPdfSource(periods));
     const position =
       language === 'es' ? 'Desarrollo de software' : 'Software development';
     for (const template of CV_PDF_TEMPLATES) {
+      const document = composeCvPdfDocument(snapshotCvPdfSource(periods), template);
       const { bytes, layout } = await renderCvPdfBytes(document, template);
       const confirmed = await verifyCvPdf(bytes, document, layout);
       const lines = confirmed.extracted_text.split('\n');
       const pages = layout.pages.map((page) =>
-        page.map(({ text }) => text).join('\n'),
+        page.flatMap(({ text, trailing }) => trailing ? [text, trailing.text] : [text]).join('\n'),
       );
       for (const [index, dates] of expectedPeriods[language].entries()) {
         const role = index + 1;
-        const chronology = [
-          `Equipo Ñ ${role}`,
-          `${position} ${role}`,
-          ...dates,
-        ];
+        const headings = template === 'professional'
+          ? [`${position} ${role} — Equipo Ñ ${role}`]
+          : [`Equipo Ñ ${role}`, `${position} ${role}`];
+        const chronology = [...headings, ...dates];
         const start = lines.indexOf(chronology[0]);
         assert.ok(start >= 0);
         assert.deepEqual(
@@ -382,6 +383,42 @@ try {
   const layout = (await renderCvPdfBytes(document, 'classic')).layout;
   const editorial = (await renderCvPdfBytes(document, 'editorial')).layout;
   const modern = (await renderCvPdfBytes(document, 'contemporary')).layout;
+  const professionalDocument = composeCvPdfDocument(filtered, 'professional');
+  const professional = (await renderCvPdfBytes(professionalDocument, 'professional')).layout;
+  const firstPage = professional.pages[0];
+  assert.equal(firstPage[0].style.font, 'SerifBold');
+  assert.ok(firstPage[0].left > professional.margin);
+  assert.ok(firstPage.some(({ marker }) => marker === 'underline'));
+  assert.ok(firstPage.some(({ marker, left }) => marker === 'bullet' && left > professional.margin));
+  const aligned = firstPage.find(({ trailing }) => trailing);
+  assert.equal(aligned?.trailing.text, '02/2021 - 08/2024');
+  assert.ok(aligned.trailing.left > aligned.left + 100);
+
+  const wrappedJob = source('es', 1, {});
+  wrappedJob.draft.remainingFacts.find(({ field }) => field === 'position').text =
+    'Especialista en documentación de procesos de ingeniería e implementación de sistemas de operaciones '.repeat(2).trim();
+  const educationAndCertification = [
+    ['education', 'degree', 'title', 'Ingeniería en Informática'],
+    ['education', 'degree', 'institution', 'Instituto Técnico Horizonte'],
+    ['education', 'degree', 'start_year', '2017'],
+    ['education', 'degree', 'end_year', '2021'],
+    ['certification', 'course', 'name', 'Fundamentos de accesibilidad web'],
+    ['certification', 'course', 'year', '2024'],
+  ].map(([section, groupId, field, text], index) => ({
+    id: `e${80 + index}`, section, groupId, field, text,
+  }));
+  wrappedJob.draft.remainingFacts.push(...educationAndCertification);
+  wrappedJob.review.included_fact_ids.push(...educationAndCertification.map(({ id }) => id));
+  const wrappedDocument = composeCvPdfDocument(snapshotCvPdfSource(wrappedJob), 'professional');
+  const wrapped = await renderCvPdfBytes(wrappedDocument, 'professional');
+  const wrappedRead = await verifyCvPdf(wrapped.bytes, wrappedDocument, wrapped.layout);
+  assert.match(wrappedRead.extracted_text, /Ingeniería en Informática\n2017 - 2021\nInstituto Técnico Horizonte/);
+  assert.match(wrappedRead.extracted_text, /Fundamentos de accesibilidad web\n2024/);
+  const dateLine = wrapped.layout.pages.flat().find(({ text }) => text === '02/2021 - 08/2024');
+  assert.ok(dateLine && dateLine.left > wrapped.layout.margin + 100);
+  const datedHeadings = wrapped.layout.pages.flat().filter(({ trailing }) => trailing);
+  assert.deepEqual(datedHeadings.map(({ trailing }) => trailing.text), ['2017 - 2021', '2024']);
+
   assert.equal(editorial.pages[0][0].style.font, 'SerifBold');
   assert.ok(editorial.pages[0].some(({ marker }) => marker === 'rule'));
   assert.ok(modern.pages[0][0].left > modern.margin);

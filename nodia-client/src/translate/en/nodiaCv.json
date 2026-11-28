@@ -60,6 +60,7 @@
   "pdf_panel_title": "Prepare and review PDF",
   "pdf_template": "PDF template",
   "pdf_templates": {
+    "professional": "Professional",
     "classic": "Classic",
     "compact": "Compact",
     "editorial": "Editorial",
@@ -415,8 +416,9 @@
     "current_status": "Status: Present",
     "finished_status": "Status: Finished"
   },
+  "document_technical_skills": "Technical skills",
   "document_sections": {
-    "profile": "Profile",
+    "profile": "Professional summary",
     "experience": "Professional experience",
     "project": "Projects",
     "skills": "Skills",

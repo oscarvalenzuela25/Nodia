@@ -1086,3 +1086,62 @@ cierre con un solo envío siguen aplicando. El apagado operativo puede
 interrumpir una ejecución en curso y conserva su conciliación sin reenvío.
 Los fallos de validación registran una categoría técnica acotada y el UUID
 para diagnóstico.
+
+## 27. Plantilla Profesional predeterminada — 2026-11-28
+
+Un CV nuevo empieza con **Profesional** (`professional`). La persona puede
+elegir Clásica, Compacta, Editorial o Contemporánea antes de preparar el
+PDF. **Editar una copia** empieza con la plantilla de la versión de origen.
+Al abrir un CV archivado se recupera el PDF exacto de esa versión.
+
+En el orden inicial, **Habilidades técnicas** va justo después de
+**Resumen profesional** tanto en la vista de contenido como en el PDF.
+Si falta el resumen, las habilidades disponibles aparecen al comienzo
+del contenido. El orden aplicado de una edición con IA tiene prioridad.
+La sección incluye las tecnologías elegidas o el stack principal
+seleccionado de una revisión que todavía carece de selección estructurada.
+Las secciones sin contenido se omiten.
+
+La plantilla usa una columna A4, tipografía serif, nombre y contacto
+centrados y encabezados en mayúscula con una línea inferior. Los períodos
+de experiencia y formación y los años de certificación se alinean a la
+derecha. Los logros se presentan en viñetas. El CV conserva su idioma
+ES/EN y la precisión de los datos del perfil. La preparación genera y
+comprueba el archivo de la revisión y
+la plantilla elegidas en el flujo de PDF existente.
+
+En perfiles académicos se pueden incluir publicaciones y sus DOI como
+texto, liderazgo, membresías e intereses de investigación mediante
+**Secciones adicionales**. El detalle de Formación admite tesis y
+distinciones. Como ampliación opcional, evaluar enlaces clicables a DOI
+y a la verificación de certificaciones aportados por la persona.
+
+La evidencia de importación externa de Profesional queda pendiente por
+importador e idioma. [Guía UI](../features/nodia-cv/ui-design.md#42-plantilla-profesional) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).
+
+La adopción instala la migración `1794150000000`, Server y Client en ese
+orden. El renderizador `/3` identifica los artefactos nuevos con el orden
+actualizado. La migración conserva las plantillas anteriores y bloquea
+la reversión del esquema mientras existan registros de Profesional.
+
+### Verificación local
+
+- El worker renderizó y verificó 20 variantes con cinco plantillas,
+  ES/EN y perfiles sintéticos cortos y largos. Se inspeccionaron las
+  páginas rasterizadas de Profesional. La lectura comprobó fechas
+  parciales, cargos y enlaces largos, y la alineación de fechas de
+  formación y certificaciones.
+- Nest compilado y PostgreSQL 16.15 comprobaron preparación, guardado,
+  listado, descarga y copia editable de Profesional. El ensayo sobre
+  datos previos conservó los bytes y SHA-256 de siete PDF archivados.
+- Chromium comprobó la vista previa y la selección de plantilla en
+  componentes con datos sintéticos a 320 px en español y 1024 px en
+  inglés. Se verificaron dos y cinco columnas del selector, ausencia
+  de desbordamiento y cambio de opción por teclado.
+- Client pasó sus 3.646 pruebas, tipos, lint y build. Server pasó las
+  182 pruebas de CV, build y lint. En la primera corrida global de
+  Server cinco suites de NodiaAI requirieron generar el esquema local
+  y otra excedió el tiempo de prueba. Las comprobaciones afectadas
+  pasaron al repetirlas con el esquema generado y al aislar el caso
+  que había excedido el tiempo.

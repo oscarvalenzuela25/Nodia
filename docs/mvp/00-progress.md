@@ -1,5 +1,9 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV — plantilla Profesional, 2026-11-28.** El candidato local
+elige Profesional para los CV nuevos y sitúa Habilidades técnicas tras
+el resumen en el orden inicial. [Plan113 §27](113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
+
 **Biblioteca e importación de Sets grandes — 2026-11-28.** La rama
 admite mazos independientes, restaura su asignación posterior a un
 Set y añade selección por superficie en la biblioteca. El JSON v1

@@ -137,7 +137,7 @@ describe('Nodia CV AI edit', () => {
     expect(prepared.userPrompt).not.toContain('synthetic@example.test');
     expect(prepared.userPrompt).not.toContain('Evidencia confirmada');
     expect(JSON.parse(prepared.userPrompt)).toMatchObject({
-      includedEvidenceIds: [...review.included_fact_ids.slice(1), stack],
+      includedEvidenceIds: review.included_fact_ids,
       jobRequirements: [
         { quote: 'TypeScript', kind: 'required' },
         { quote: 'Kubernetes', kind: 'preferred' },

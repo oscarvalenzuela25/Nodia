@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 13,
+  "revision": 14,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -59,9 +59,17 @@ describen el flujo implementado y los pendientes de aceptación.
 Los requisitos enlazan su evidencia con la vista previa. En
 **Tecnologías** la persona elige qué conocimientos incluye en el CV,
 confirma fuente y uso para un aporte nuevo o marca un recordatorio de
-estudio. El PDF incorpora las tecnologías incluidas. Editorial y
-Contemporánea se suman a Clásica y Compacta. La extracción interna y
-la importación ATS externa tienen comprobaciones distintas.
+estudio. El PDF incorpora las tecnologías incluidas como
+**Habilidades técnicas**. En el orden inicial aparecen justo después
+del **Resumen profesional**. Una edición con orden explícito conserva
+ese orden al aplicarse.
+
+**Profesional** es la plantilla inicial para un CV nuevo. También se
+puede elegir Clásica, Compacta, Editorial y Contemporánea. Editar una
+copia conserva la plantilla de la versión de origen como selección
+inicial. La extracción interna y la importación ATS externa tienen
+comprobaciones distintas.
+[Plan113 §27](../../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
 
 El editor dispone de cartas separadas para la postulación. La de
 presentación se puede editar a partir de la oferta y hechos seleccionados.
@@ -242,6 +250,7 @@ requeriría contrato, registro y verificación según el
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 14 | Profesional como plantilla inicial de un nuevo CV y habilidades técnicas después del resumen. [Plan113 §27](../../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | Cambia la presentación y elección inicial de PDF. Catálogo y autoridad de CV conservan su alcance | Los PDF guardados conservan sus bytes. Importación externa de Profesional pendiente |
 | 12 | Copia editable de una versión guardada, limpieza explícita y cambio de modelo ante resultado incierto. [Plan113 §23](../../../../mvp/113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26) | Sin herramientas registradas o fragmentos publicados | Una versión histórica puede carecer del análisis estructurado |
 | 10 | Primera generación con selección compatible, limpieza al cambiar de pestaña y análisis por versión. [Plan113 §20](../../../../mvp/113-nodia-cv-implementation-plan.md#20-primera-generación-y-recuperación-por-versión--2026-11-26) | Sin herramientas registradas o fragmentos publicados | PDF histórico disponible cuando falta el análisis |
 | 3 | Piloto VM y lectura pública de las dos plantillas en OneATS. Restore con bajas preservadas | Sin herramientas registradas o fragmentos publicados | CI, Agentic y adopción en destino pendientes |

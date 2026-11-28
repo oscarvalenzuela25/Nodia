@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import useAuthStore from "../../../../store/authStore";
 import { cvPdfErrorMessage, notifyCvPdfError } from "../../infrastructure/pdfFeedback";
-import { cvPdfTemplateSchema } from "../../infrastructure/generationSchema";
+import { cvDefaultPdfTemplate, cvPdfTemplateSchema } from "../../infrastructure/generationSchema";
 import {
   fetchCvDraftPdf, prepareCvPdf, saveCvVersion, type CvPdfArtifact, type CvPdfTemplate, type CvVerifiedBytes,
 } from "../../infrastructure/pdfVersions";
@@ -37,7 +37,7 @@ type Props = {
 };
 
 export default function CvDraftPdf({
-  ref, generationId, revision, language, initialTemplate = "classic", active, disabled,
+  ref, generationId, revision, language, initialTemplate = cvDefaultPdfTemplate, active, disabled,
   onDenial, onRefresh, onOpenVersions, onSaved, onSavingChange, onTemplateChange,
 }: Props) {
   const { t } = useTranslation("nodiaCv");
@@ -201,7 +201,7 @@ export default function CvDraftPdf({
       <Stack spacing={1} sx={{ alignItems: { sm: "flex-start" } }}>
         <Box role="group" aria-label={t("pdf_template")} sx={{
           display: "grid", gap: 0.75, width: "100%", gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          "@container (min-width: 510px)": { gridTemplateColumns: "repeat(4, minmax(0, 1fr))" },
+          "@container (min-width: 510px)": { gridTemplateColumns: "repeat(5, minmax(0, 1fr))" },
         }}>
           {cvPdfTemplateSchema.options.map((option) => (
             <ToggleButton key={option} value={option} size="small" color="primary"

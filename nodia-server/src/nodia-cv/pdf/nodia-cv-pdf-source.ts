@@ -3,6 +3,7 @@ import type {
   CvEvidenceSection,
   CvTailoringDraft,
 } from '../engine/index.js';
+import { cvPresentationSectionOrder } from '../engine/evidence.js';
 import { normalizeCvTechnologyName } from '../engine/technologies.js';
 import type {
   CvDraftReviewContent,
@@ -16,6 +17,7 @@ import {
   type CvPdfBlock,
   type CvPdfDocument,
   type CvPdfLanguage,
+  type CvPdfTemplate,
 } from './nodia-cv-pdf-contract.js';
 
 export interface CvPdfSource {
@@ -39,11 +41,11 @@ export interface CvPdfSourceSnapshot {
 
 const headings = {
   es: {
-    profile: 'Perfil',
+    profile: 'Resumen profesional',
     experience: 'Experiencia profesional',
     project: 'Proyectos',
     skills: 'Competencias',
-    technologies: 'Tecnologías',
+    technologies: 'Habilidades técnicas',
     education: 'Formación',
     certification: 'Certificaciones',
     language: 'Idiomas',
@@ -51,7 +53,7 @@ const headings = {
     evidence: 'Aportes confirmados',
   },
   en: {
-    profile: 'Profile',
+    profile: 'Professional summary',
     experience: 'Professional experience',
     project: 'Projects',
     skills: 'Skills',
@@ -80,16 +82,6 @@ const chronology = {
   },
 } as const;
 
-const sections: readonly CvEvidenceSection[] = [
-  'profile',
-  'experience',
-  'project',
-  'skills',
-  'education',
-  'certification',
-  'language',
-  'additional',
-];
 const primaryFields = new Set(['position', 'title', 'name', 'language']);
 
 function snapshotTechnologies(
@@ -203,47 +195,85 @@ const experienceAnchorFields = new Set([
 function experienceBlocks(
   facts: CvEvidenceFact[],
   language: CvPdfLanguage,
+  professional: boolean,
 ): CvPdfBlock[] {
   const labels = chronology[language];
   const fields = new Map(facts.map(({ field, text }) => [field, text]));
   const start = formatMonth(fields.get('start_month'));
   const end = formatMonth(fields.get('end_month'));
   const status = fields.get('status');
-  const anchors = [fields.get('company'), fields.get('position')];
+  const company = fields.get('company');
+  const position = fields.get('position');
+  const identity = [company, position].filter(
+    (text): text is string => text !== undefined,
+  );
+  const dates: string[] = [];
   if (start && end) {
-    anchors.push(`${start} - ${end}`);
+    dates.push(`${start} - ${end}`);
   } else if (start && status === 'current') {
-    anchors.push(`${start} - ${labels.current}`);
+    dates.push(`${start} - ${labels.current}`);
   } else {
-    if (start) anchors.push(`${labels.start}: ${start}`);
-    if (end) anchors.push(`${labels.end}: ${end}`);
+    if (start) dates.push(`${labels.start}: ${start}`);
+    if (end) dates.push(`${labels.end}: ${end}`);
     if (!end && (status === 'finished' || status === 'current'))
-      anchors.push(`${labels.status}: ${labels[status]}`);
+      dates.push(`${labels.status}: ${labels[status]}`);
   }
-  const headings = anchors.filter((text): text is string => text !== undefined);
+  const anchors =
+    professional && identity.length
+      ? [identity.toReversed().join(' — '), ...dates]
+      : [...identity, ...dates];
   const remaining = facts.filter(
     ({ field }) => !experienceAnchorFields.has(field),
   );
   return [
-    ...headings.map((text, index): CvPdfBlock => ({
+    ...anchors.map((text, index): CvPdfBlock => ({
       kind: index === 0 ? 'group' : 'body',
       text,
       keepWithNext:
-        index < headings.length - 1 ||
-        (headings.length === 1 && remaining.length > 0),
+        index < anchors.length - 1 ||
+        ((professional || anchors.length === 1) && remaining.length > 0),
+      ...(professional && identity.length && index === 1
+        ? { trailingDate: true }
+        : {}),
     })),
-    ...remaining.map(({ text }): CvPdfBlock => ({ kind: 'body', text })),
+    ...remaining.map(({ field, text }): CvPdfBlock => ({
+      kind: 'body',
+      text,
+      ...(professional && field === 'highlights' ? { bullet: true } : {}),
+    })),
   ];
+}
+
+function datedGroup(
+  group: CvEvidenceFact[],
+  section: CvEvidenceSection,
+  language: CvPdfLanguage,
+) {
+  if (section !== 'education' && section !== 'certification') return undefined;
+  const start = group.find(({ field }) => field === 'start_year');
+  const end = group.find(({ field }) => field === 'end_year' || field === 'year');
+  if (!start) return end ? { start, end, text: end.text } : undefined;
+  const text = end
+    ? `${start.text} - ${end.text}`
+    : `${chronology[language].start}: ${start.text}`;
+  return { start, end, text };
 }
 
 export function composeCvPdfDocument(
   snapshot: CvPdfSourceSnapshot,
+  template: CvPdfTemplate = 'classic',
 ): CvPdfDocument {
   const { language, profile, facts, evidence, section_order, technologies } =
     snapshot;
   const { email, phone, location, linkedin_url, github_url, portfolio_url } =
     profile.contact;
   const labels = headings[language];
+  const professional = template === 'professional';
+  const heading = (text: string): CvPdfBlock => ({
+    kind: 'section',
+    text: professional ? text.toLocaleUpperCase(language) : text,
+    keepWithNext: true,
+  });
   const blocks: CvPdfBlock[] = [{ kind: 'title', text: profile.full_name }];
   if (profile.professional_title)
     blocks.push({ kind: 'subtitle', text: profile.professional_title });
@@ -257,6 +287,7 @@ export function composeCvPdfDocument(
       blocks.push({ kind: 'contact', text, url: presentationUrl(text) });
   }
   for (const block of blocks.slice(0, -1)) block.keepWithNext = true;
+  const technicalSkills = technologies ? [...technologies.included] : [];
 
   const bySection = new Map<CvEvidenceSection, Map<string, CvEvidenceFact[]>>();
   for (const fact of facts) {
@@ -268,8 +299,11 @@ export function composeCvPdfDocument(
       continue;
     const isMainStack =
       fact.section === 'profile' && fact.field === 'main_stack';
-    if (isMainStack && technologies) continue;
-    const section = isMainStack ? 'skills' : fact.section;
+    if (isMainStack) {
+      if (!technologies) technicalSkills.push(fact.text);
+      continue;
+    }
+    const section = fact.section;
     const groups =
       bySection.get(section) ?? new Map<string, CvEvidenceFact[]>();
     const group = groups.get(fact.groupId) ?? [];
@@ -278,44 +312,53 @@ export function composeCvPdfDocument(
     bySection.set(section, groups);
   }
 
-  const orderedSections = new Set([...(section_order ?? []), ...sections]);
-  let hasSectionContent = false;
-  for (const section of orderedSections) {
-    if (section === 'skills' && technologies?.included.length) {
+  for (const section of cvPresentationSectionOrder(section_order)) {
+    if (section === 'skills' && technicalSkills.length) {
       blocks.push(
-        { kind: 'section', text: labels.technologies, keepWithNext: true },
-        { kind: 'body', text: technologies.included.join(' · ') },
+        heading(labels.technologies),
+        { kind: 'body', text: technicalSkills.join(' · ') },
       );
-      hasSectionContent = true;
     }
     const groups = bySection.get(section);
     if (!groups) continue;
     const content: CvPdfBlock[] = [];
     for (const group of groups.values()) {
       if (section === 'experience') {
-        content.push(...experienceBlocks(group, language));
+        content.push(...experienceBlocks(group, language, professional));
         continue;
       }
       const main = group.find((fact) => primaryFields.has(fact.field));
+      const date =
+        main && professional ? datedGroup(group, section, language) : undefined;
+      const details = group.filter(
+        (fact) => fact !== main && fact !== date?.start && fact !== date?.end,
+      );
       if (main)
         content.push({
           kind: 'group',
           text: main.text,
-          keepWithNext: group.length > 1,
+          keepWithNext: !!date || details.length > 0,
         });
-      for (const fact of group) {
-        if (fact !== main) content.push({ kind: 'body', text: fact.text });
+      if (date)
+        content.push({
+          kind: 'body',
+          text: date.text,
+          trailingDate: true,
+          keepWithNext: details.length > 0,
+        });
+      for (const fact of details) {
+        content.push({
+          kind: 'body',
+          text: fact.text,
+          ...(professional && fact.field === 'contributions'
+            ? { bullet: true }
+            : {}),
+        });
       }
     }
     if (!content.length) continue;
-    if (section !== 'profile' || hasSectionContent)
-      blocks.push({
-        kind: 'section',
-        text: labels[section],
-        keepWithNext: true,
-      });
+    blocks.push(heading(labels[section]));
     blocks.push(...content);
-    hasSectionContent = true;
   }
 
   const technologyEvidence =
@@ -328,7 +371,7 @@ export function composeCvPdfDocument(
         : [],
     ) ?? [];
   if (evidence.length || technologyEvidence.length) {
-    blocks.push({ kind: 'section', text: labels.evidence, keepWithNext: true });
+    blocks.push(heading(labels.evidence));
     for (const entry of evidence) {
       blocks.push(
         { kind: 'group', text: entry.source, keepWithNext: true },

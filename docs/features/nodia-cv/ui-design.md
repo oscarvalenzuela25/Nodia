@@ -215,13 +215,14 @@ intención conserva su clave. **Consultar estado** actualiza su recibo y
 - Panel **Vista previa** con estado del borrador y selector de plantilla
   al comienzo. En móvil, preparar, leer y guardar quedan antes del
   contenido estructurado para evitar recorrer todo un CV largo.
-  Presentar las opciones Clásica y Compacta según la elegibilidad definida
-  por el plan. Mantener una sola columna documental, contacto dentro del
-  cuerpo y jerarquía legible. Agrupar empresa, cargo y período en la
-  vista de contenido y en el PDF. Cambiar plantilla conserva contenido y solicita
-  renderizar o comprobar esa plantilla para el mismo resultado.
+  Mostrar las opciones del selector según el plan. Mantener una columna
+  documental con el contacto dentro del cuerpo y jerarquía legible.
+  Agrupar empresa, cargo y período en la vista de contenido y en el PDF.
+  Cambiar de plantilla conserva el contenido y permite preparar y comprobar
+  otro PDF del mismo borrador.
 - La vista estructurada queda debajo de los controles con texto
   seleccionable. El **Resumen profesional** se edita en Perfiles.
+  En el orden inicial lo sigue **Habilidades técnicas** en la vista y en el PDF.
   La vista del PDF usa las plantillas a partir de la revisión.
 - **Ver PDF** carga y comprueba los bytes por intención. **Texto extraído**
   muestra la lectura devuelta por Server del PDF exacto. Vincularla a la misma identidad de documento y plantilla que
@@ -249,14 +250,30 @@ intención conserva su clave. **Consultar estado** actualiza su recibo y
 
 ### 4.1 Plantillas y documentos de postulación
 
-- El selector de PDF ofrece Clásica, Compacta, Editorial y Contemporánea.
-  La revisión, extracción y guardado identifican la plantilla elegida.
+- El selector de PDF empieza en Profesional para un CV nuevo y también
+  ofrece Clásica, Compacta, Editorial y Contemporánea. La revisión,
+  extracción y guardado identifican la plantilla elegida.
 - **Documentos de la postulación** distingue **Carta de presentación**
   y **Carta de recomendación**. La primera ofrece un borrador editable a
   partir de la oferta y el CV revisado. Para recomendación se puede
   seleccionar un PDF recibido y descargarlo aparte o escribir un
   borrador identificado para revisión y firma de la persona que recomienda.
   Cada PDF se descarga por separado desde el editor abierto.
+
+### 4.2 Plantilla Profesional
+
+Profesional usa página A4 de una columna, tipografía serif y nombre y
+contacto centrados. Los encabezados van en mayúscula con una línea
+inferior. En experiencia, el cargo y la organización identifican la
+entrada, las fechas se alinean a la derecha y los logros se leen en
+viñetas. El orden visual coincide con la lectura del PDF. Los títulos de
+sección mantienen el idioma del CV.
+
+El selector conserva el formato elegido en la revisión y muestra todas
+sus opciones al ajustar el ancho de pantalla. Al editar una copia,
+el selector muestra la plantilla de la versión de origen. El archivo
+guardado conserva la plantilla y los bytes de la revisión original.
+[Plan113 §27](../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
 
 ## 5. CV guardados y confirmaciones
 
