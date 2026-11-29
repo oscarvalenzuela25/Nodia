@@ -94,10 +94,13 @@ export default function ExecutionObservation({ conversationId, run, observed = t
   const results = events.filter(event => event.kind === "tool_completed" || event.kind === "proposal_ready");
   const working = ["queued", "running", "waiting_for_user", "cancel_requested"].includes(run.state);
   // A finished greeting has no secondary output. Its lifecycle is not a chat message.
-  if (!working && !results.length && !historical && !query.isError && !query.data?.reset) return null;
+  if (!working && !results.length && !historical && !query.isError && !query.rateLimited && !query.data?.reset) return null;
   return <Observation aria-label={t("observation.title")}>
     <RunActivity run={run} events={events}>{activityControls}</RunActivity>
-    {query.isError && <Alert severity="error" action={<Button variant="contained" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("retry")}</Button>}>{t("observation.events_error")}</Alert>}
+    {query.rateLimited && <Alert severity="info" role="status" action={query.isError && <Button variant="contained" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("retry")}</Button>}>
+      {t(query.isError ? "read_rate_limited" : "read_rate_limit_recovery")}
+    </Alert>}
+    {query.isError && !query.rateLimited && <Alert severity="error" action={<Button variant="contained" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("retry")}</Button>}>{t("observation.events_error")}</Alert>}
     {query.data?.reset && <Alert severity="info" action={<Button variant="contained" disabled={query.isFetching} onClick={() => void query.refetch()}>{t("retry")}</Button>}>{t("observation.reset")}</Alert>}
     <Skeleton loading={!working && query.isLoading}>
       {historical && !results.length && !query.isLoading && !query.isError && <Typography variant="body2" color="text.secondary">{t("observation.empty")}</Typography>}

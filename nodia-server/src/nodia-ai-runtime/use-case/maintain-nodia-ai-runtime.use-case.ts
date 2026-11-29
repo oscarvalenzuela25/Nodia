@@ -1,3 +1,4 @@
+import { ReconcileNodiaAiRuntimeUseCase } from './reconcile-nodia-ai-runtime.use-case.js';
 import { RecoverNodiaAiSecureFlowsUseCase } from '../../nodia-ai-secure-flow/use-case/recover-nodia-ai-secure-flows.use-case.js';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { CleanupNodiaAiAttachmentsUseCase } from './cleanup-nodia-ai-attachments.use-case.js';
@@ -17,6 +18,7 @@ export class MaintainNodiaAiRuntimeUseCase {
     @Inject(NODIA_AI_RUNTIME_POLICY)
     private readonly policy: NodiaAiRuntimePolicy,
     private readonly secureFlows: RecoverNodiaAiSecureFlowsUseCase,
+    private readonly reconciliation: ReconcileNodiaAiRuntimeUseCase,
     @Optional() private readonly attachments?: CleanupNodiaAiAttachmentsUseCase,
   ) {}
   async execute(): Promise<void> {
@@ -24,6 +26,7 @@ export class MaintainNodiaAiRuntimeUseCase {
     const tasks: Promise<unknown>[] = [
       this.cleanup.execute(),
       this.secureFlows.execute(),
+      this.reconciliation.observePending(),
       ...(this.attachments ? [this.attachments.execute()] : []),
     ];
     if (Date.now() >= this.nextSweep) {

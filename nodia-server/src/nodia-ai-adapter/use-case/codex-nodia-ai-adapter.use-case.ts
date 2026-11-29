@@ -21,7 +21,7 @@ import { CodexChatAudioAcceptanceStore } from '../../common/ai/codex/codex-chat-
 import { CodexChatRuntime } from '../../common/ai/codex/codex-chat-runtime.js';
 import { CodexOperationException } from '../../common/ai/codex/codex-contract.js';
 import {
-  CodexChatAcceptanceStore,
+  CodexChatMcpAcceptanceStore,
   sameCodexMcpScope,
   type CodexMcpAcceptanceScope,
 } from '../../common/ai/codex/codex-chat-acceptance.js';
@@ -161,7 +161,7 @@ export class CodexNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
     private readonly policy: NodiaAiRuntimePolicy,
     @Optional()
     @Inject('CODEX_CHAT_ACCEPTANCE')
-    private readonly acceptance = new CodexChatAcceptanceStore(runtime.journal),
+    private readonly acceptance = new CodexChatMcpAcceptanceStore(runtime.journal),
     @Optional()
     @Inject('CODEX_CHAT_IMAGE_ACCEPTANCES')
     private readonly imageAcceptances = new Map<
@@ -417,7 +417,11 @@ export class CodexNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
       observed.session.usageAllowed !== false;
     const available = sessionAvailable && modelAvailable;
     const accepted = available
-      ? await this.acceptance.read(selection.connection_id)
+      ? await this.acceptance.readForSelection(
+          selection.connection_id,
+          selection.model_id,
+          selection.effort_id,
+        )
       : null;
     const supportsMcp =
       accepted !== null &&
@@ -1222,11 +1226,7 @@ export class CodexNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
           error.outcome === 'not_dispatched'
         )
       ) {
-        const accepted = await this.acceptance.read(
-          request.selection.connection_id,
-        );
-        if (accepted && sameCodexMcpScope(accepted.scope, executionScope))
-          await this.acceptance.invalidate(accepted.scope);
+        await this.acceptance.invalidate(executionScope);
       }
       if (
         !request.imageGeneration &&

@@ -44,6 +44,20 @@ export class ReconcileCodexNodiaAiRuntimeUseCase extends NodiaAiRuntimeReconcili
       throw Error('nodia_ai:invalid_terminal_proof');
     return proof;
   }
+  async observeTerminal(
+    request: NodiaAiRuntimeProofRequest,
+    signal: AbortSignal,
+  ): Promise<NodiaAiRuntimeTerminalProof | null> {
+    const expected = identity(request);
+    const proof = await this.runtime.observeTerminal(expected, signal);
+    if (proof) {
+      assertRuntimeTerminalProof(expected, proof);
+      if (proof.observedAt.getTime() > Date.now() + 5000)
+        throw Error('nodia_ai:invalid_terminal_proof');
+    }
+    return proof;
+  }
+
   async acknowledge(
     proof: NodiaAiRuntimeTerminalProof,
     signal: AbortSignal,

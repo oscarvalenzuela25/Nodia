@@ -32,6 +32,11 @@ export class RouteNodiaAiReconciliationUseCase extends NodiaAiRuntimeReconciliat
   async reconcile(request: NodiaAiRuntimeProofRequest, signal: AbortSignal) {
     return this.adapter(request).reconcile(request, signal);
   }
+  async observeTerminal(request: NodiaAiRuntimeProofRequest, signal: AbortSignal) {
+    if (request.engine !== 'agentic') return null;
+    const adapter = this.adapter(request);
+    return (await adapter.observeTerminal?.(request, signal)) ?? null;
+  }
   async acknowledge(proof: NodiaAiRuntimeTerminalProof, signal: AbortSignal) {
     return this.adapter(proof).acknowledge(proof, signal);
   }
