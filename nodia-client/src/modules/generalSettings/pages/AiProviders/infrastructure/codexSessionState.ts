@@ -13,7 +13,8 @@ export function codexConnectionState(session?: CodexSession): CodexConnectionSta
   if (!session || session.reason === "codex_runtime_unverified") return "unknown";
   if (session.available && session.authenticated === true) return "connected";
   if (session.available && session.authenticated === false) return "disconnected";
-  return session.available === false ? "unavailable" : "unknown";
+  return session.available === false && session.reason === "codex_runtime_unavailable"
+    ? "unavailable" : "unknown";
 }
 
 /** A session check certifies auth only; it cannot make inference "healthy". */

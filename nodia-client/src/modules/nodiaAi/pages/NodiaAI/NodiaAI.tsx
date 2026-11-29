@@ -159,7 +159,7 @@ function ChatPage() {
   const accessRejected = detail.accessRejected || history.accessRejected;
   const chat = accessRejected ? undefined : detail.data?.conversation;
   const run = accessRejected ? undefined : detail.data?.current_run;
-  const runErrorKey = nodiaAiRunErrorKey(run?.error?.code);
+  const runErrorKey = nodiaAiRunErrorKey(run?.error?.code, run?.state === "failed" ? run.budget_used.provider_dispatches : undefined);
   const active =
     isNodiaAiRunActive(run?.state) ||
     run?.state === "unknown" ||
@@ -742,6 +742,11 @@ function ChatPage() {
                 {runErrorKey && (
                   <Typography variant="body2">
                     {t(runErrorKey)}
+                  </Typography>
+                )}
+                {run.state === "failed" && (
+                  <Typography component="p" variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+                    {t("run_errors.reference", { id: run.error?.correlation_id ?? run.run_id })}
                   </Typography>
                 )}
                 {run.state === "unknown" && (

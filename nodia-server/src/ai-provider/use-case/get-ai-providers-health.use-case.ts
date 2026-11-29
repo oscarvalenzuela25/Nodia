@@ -248,54 +248,58 @@ export class GetAiProvidersHealthUseCase {
         base.codexSession = await codexSnapshots.get(String(provider.id))!;
         if (agentic && defaultMode === 'agentic') {
           const session = base.codexSession;
+          const authenticated = session.available && session.authenticated === true;
+          const sessionRequired = session.available && session.authenticated === false;
+          const unavailable =
+            session.available === false && session.reason === 'codex_runtime_unavailable';
+          const usageRestricted = authenticated && session.usageAllowed === false;
+          const status = sessionRequired
+            ? 'expired'
+            : unavailable || usageRestricted || (authenticated && !selected)
+              ? 'degraded'
+              : 'unverified';
           health.push({
             ...base,
             hasConnection: true,
             engine: 'agentic',
-            status:
-              session.authenticated === true
-                ? selected
-                  ? 'unverified'
-                  : 'degraded'
-                : session.available
-                  ? 'expired'
-                  : 'unconfigured',
-            statusBadge: session.authenticated
-              ? 'SIN VERIFICAR'
-              : 'REQUIERE INICIAR SESIÓN',
-            serviceState: session.authenticated
-              ? session.lastInferenceAt
-                ? 'Codex conectado; extracción observada en este proceso'
-                : 'Codex conectado; inferencia sin verificar'
-              : session.available
-                ? 'Codex requiere inicio de sesión'
-                : 'Runtime Codex no disponible',
+            status,
+            statusBadge: sessionRequired
+              ? 'REQUIERE INICIAR SESIÓN'
+              : unavailable || usageRestricted
+                ? 'DEGRADADO'
+                : 'SIN VERIFICAR',
+            serviceState: sessionRequired
+              ? 'Codex requiere inicio de sesión'
+              : unavailable
+                ? 'Runtime Codex no disponible'
+                : usageRestricted
+                  ? 'Runtime Codex disponible; uso restringido'
+                  : session.available
+                    ? 'Runtime Codex disponible'
+                    : 'Estado de Codex sin verificar',
             lastCheck: session.checkedAt,
           });
-          if (!session.authenticated)
+          if (!authenticated)
             alerts.push({
               id: `alert-${provider.id}-codex`,
               provider: key,
               providerId: String(provider.id),
               providerName: name,
-              reason:
-                session.reason === 'codex_runtime_unverified'
-                  ? 'service_status_unknown'
-                  : session.available
-                    ? 'agentic_session_required'
-                    : 'agentic_adapter_unavailable',
+              reason: sessionRequired
+                ? 'agentic_session_required'
+                : unavailable
+                  ? 'agentic_adapter_unavailable'
+                  : 'service_status_unknown',
               type: 'warning',
               severity: 'warning',
               title: 'Codex requiere atención',
-              message: session.available
+              message: sessionRequired
                 ? 'Conecte la cuenta Codex de esta instancia.'
-                : 'Compruebe el runtime Codex local.',
-              actionType: session.available
-                ? 'authenticate_agentic'
-                : 'check_status',
-              actionLabel: session.available
-                ? 'Conectar Codex'
-                : 'Volver a comprobar',
+                : unavailable
+                  ? 'Compruebe el runtime Codex local.'
+                  : 'No se pudo comprobar el estado de Codex.',
+              actionType: sessionRequired ? 'authenticate_agentic' : 'check_status',
+              actionLabel: sessionRequired ? 'Conectar Codex' : 'Volver a comprobar',
             });
           continue;
         }

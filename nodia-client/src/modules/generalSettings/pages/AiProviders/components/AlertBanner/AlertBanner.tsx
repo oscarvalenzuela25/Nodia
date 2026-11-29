@@ -23,7 +23,7 @@ interface AlertBannerProps {
   alerts: AiProviderAlert[];
   disabled?: boolean;
   onAuthenticateAgentic?: (alert: AiProviderAlert) => void;
-  onCheckStatus?: () => void;
+  onCheckStatus?: (alert: AiProviderAlert) => void;
   onManageQuotas?: (provider: string) => void;
   onConfigure?: (provider: string) => void;
 }
@@ -45,9 +45,11 @@ const AlertBanner: FC<AlertBannerProps> = ({
         const isIncident = alert.type === "incident";
         const title = alert.reason && alert.providerName
           ? t(`ai_providers:alerts.${alert.reason}_title`, { provider: alert.providerName }) : alert.title;
-        const message = alert.reason ? t(`ai_providers:alerts.${alert.reason}_message`) : alert.message;
+        const message = alert.reason === "agentic_session_required" && alert.provider === "openai"
+          ? t("ai_providers:codex.session_required")
+          : alert.reason ? t(`ai_providers:alerts.${alert.reason}_message`) : alert.message;
         const action = alert.actionType === "authenticate_agentic" && onAuthenticateAgentic ? () => onAuthenticateAgentic(alert)
-          : alert.actionType === "check_status" ? onCheckStatus
+          : alert.actionType === "check_status" && onCheckStatus ? () => onCheckStatus(alert)
               : alert.actionType === "configure" && onConfigure ? () => onConfigure(alert.provider)
                 : alert.actionType === "manage_quotas" && onManageQuotas ? () => onManageQuotas(alert.provider) : undefined;
         const actionLabel = alert.actionType === "authenticate_agentic" ? t(alert.provider === "openai" ? "ai_providers:codex.manage" : "ai_providers:agentic_login.manage")

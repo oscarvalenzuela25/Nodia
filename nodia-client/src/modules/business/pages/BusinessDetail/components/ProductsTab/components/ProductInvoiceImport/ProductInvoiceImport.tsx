@@ -305,7 +305,17 @@ function ScopedProductInvoiceImport({
     isAnalyzing || isCheckingAiAvailability || isFetchingAiProviders || aiConfiguration.isFetching || isFetchingProducts || providerQuery.isFetching ||
     cashMutation.busy || cashMutation.pending || quickCategory;
 
-  const isUploadDisabled = !selectedProviderId || selectedProviderTax === null || !productsData || productsError || isPlaceholderData || isBusy;
+  const uploadBlockReason = !selectedProviderId
+    ? "business:select_provider_first_to_upload"
+    : selectedProviderTax === null
+      ? "business:invoice_upload_tax_unavailable"
+      : productsError
+        ? "business:invoice_upload_catalog_unavailable"
+        : !productsData || isPlaceholderData || isFetchingProducts
+          ? "business:pos.catalog_loading"
+          : isBusy ? "business:invoice_upload_busy" : null;
+  const isUploadDisabled = uploadBlockReason !== null;
+  const uploadInstruction = uploadBlockReason ? t(uploadBlockReason) : t("business:invoice_file_prompt");
   const [isDragging, setIsDragging] = useState(false);
 
   // Prevent browser default behavior of opening dropped files in tab
@@ -727,7 +737,7 @@ function ScopedProductInvoiceImport({
                 searchPlaceholder={t("business:search_provider_placeholder", "Buscar proveedor...")}
                 disabled={isBusy}
                 dataTestId="invoice-provider-select"
-                helperText={t("business:select_provider_helper")}
+                helperText={selectedProviderId ? undefined : t("business:select_provider_helper")}
                 clearable
               />
             </Box>
@@ -982,7 +992,7 @@ function ScopedProductInvoiceImport({
             data-testid="invoice-dropzone"
             role="button"
             tabIndex={isUploadDisabled ? -1 : 0}
-            aria-label={t("business:invoice_file_prompt")}
+            aria-label={uploadInstruction}
             onKeyDown={(event) => { if (!isUploadDisabled && !analysisIntent.current && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); fileInputRef.current?.click(); } }}
             aria-disabled={isUploadDisabled}
             sx={{
@@ -1060,7 +1070,7 @@ function ScopedProductInvoiceImport({
                     {t("business:invoice_file_selected", { filename: file.name })}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    {formatFileSize(file.size)} • {t("business:dropzone_replace_hint")}
+                    {formatFileSize(file.size)} • {isUploadDisabled ? uploadInstruction : t("business:dropzone_replace_hint")}
                   </Typography>
                 </Box>
               </Box>
@@ -1080,9 +1090,7 @@ function ScopedProductInvoiceImport({
                     color: isUploadDisabled ? "text.disabled" : "text.primary",
                   }}
                 >
-                  {!selectedProviderId
-                    ? t("business:select_provider_first_to_upload")
-                    : t("business:invoice_file_prompt")}
+                  {uploadInstruction}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
                   PDF, PNG, JPG, JPEG, WEBP

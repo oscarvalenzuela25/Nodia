@@ -67,6 +67,15 @@
   "routing_enabled": "Agentic switching enabled",
   "routing_unavailable": "The Agentic target is no longer available.",
   "unknown_detail": "This result needs reconciliation. Execution will not be repeated and another turn cannot be sent while it remains pending.",
+  "admission_reconciliation_pending": "Another turn on your account is pending reconciliation. Your message is still in the draft.",
+  "run_errors": {
+    "deadline_exceeded": "The turn exceeded its time limit.",
+    "deadline_before_dispatch": "The turn expired before its first inference request.",
+    "runtime_busy": "The AI connection was busy. Check its availability before starting another turn.",
+    "eligibility_changed": "The selection’s availability changed during the turn. Check the connection and model again.",
+    "stage_failed": "A step in processing the turn failed.",
+    "reference": "Turn reference: {{id}}"
+  },
   "context_errors": {
     "compaction_invalid": "We could not validate the conversation summary. The original history is preserved. The request will not be repeated automatically; send a new message if you want to try again.",
     "context_sources_changed": "The context changed during this turn. The original history is preserved. Review the data or permissions and send a new request if you want to continue; it will not be repeated automatically.",

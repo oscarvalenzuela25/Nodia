@@ -165,6 +165,95 @@ describe('GetAiProvidersHealthUseCase', () => {
     expect(dual).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    {
+      name: 'a cold snapshot',
+      session: { available: false, authenticated: null, reason: 'codex_runtime_unverified' },
+      status: 'unverified',
+      badge: 'SIN VERIFICAR',
+      message: 'Estado de Codex sin verificar',
+      alert: 'service_status_unknown',
+      action: 'check_status',
+    },
+    {
+      name: 'a profile lease held by another operation',
+      session: { available: false, authenticated: null, reason: 'codex_profile_busy' },
+      status: 'unverified',
+      badge: 'SIN VERIFICAR',
+      message: 'Estado de Codex sin verificar',
+      alert: 'service_status_unknown',
+      action: 'check_status',
+    },
+    {
+      name: 'an observed unavailable runtime',
+      session: { available: false, authenticated: null, reason: 'codex_runtime_unavailable' },
+      status: 'degraded',
+      badge: 'DEGRADADO',
+      message: 'Runtime Codex no disponible',
+      alert: 'agentic_adapter_unavailable',
+      action: 'check_status',
+    },
+    {
+      name: 'an observed missing login',
+      session: { available: true, authenticated: false, reason: 'codex_session_required' },
+      status: 'expired',
+      badge: 'REQUIERE INICIAR SESIÓN',
+      message: 'Codex requiere inicio de sesión',
+      alert: 'agentic_session_required',
+      action: 'authenticate_agentic',
+    },
+    {
+      name: 'an authenticated account',
+      session: { available: true, authenticated: true, reason: null },
+      status: 'unverified',
+      badge: 'SIN VERIFICAR',
+      message: 'Runtime Codex disponible',
+      alert: null,
+      action: null,
+    },
+  ])('projects $name without starting an observation', async ({
+    session, status, badge, message, alert, action,
+  }) => {
+    vi.mocked(aiProviderServiceMock.findAllProviders!).mockResolvedValue({
+      data: [{
+        id: '41',
+        key: 'openai',
+        is_active: true,
+        use_agentic: true,
+        default_mode: 'agentic',
+        fields: { agentic: { selected_model: 'qa-model' } },
+      }],
+    } as Awaited<ReturnType<AiProviderService['findAllProviders']>>);
+    const snapshot = vi.fn().mockResolvedValue({
+      ...session,
+      planType: null,
+      checkedAt: null,
+      quotas: null,
+      lastInferenceAt: null,
+      usageAllowed: null,
+    });
+    const observe = vi.fn();
+    const openAiHealth = new GetAiProvidersHealthUseCase(
+      aiProviderServiceMock as AiProviderService,
+      geminiServiceMock as GeminiService,
+      { snapshot, observe } as unknown as CodexRuntimeService,
+    );
+
+    const result = await openAiHealth.execute();
+
+    expect(result.providers[0]).toMatchObject({
+      status,
+      statusBadge: badge,
+      serviceState: message,
+      lastCheck: null,
+      codexSession: session,
+    });
+    if (alert) expect(result.alerts).toMatchObject([{ reason: alert, actionType: action }]);
+    else expect(result.alerts).toEqual([]);
+    expect(snapshot).toHaveBeenCalledExactlyOnceWith('41');
+    expect(observe).not.toHaveBeenCalled();
+  });
+
   it('does not claim API key availability, failover or latency from saved key health', async () => {
     const result = await useCase.execute();
 
