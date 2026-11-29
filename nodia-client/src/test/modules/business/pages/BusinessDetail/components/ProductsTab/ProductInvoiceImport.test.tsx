@@ -773,7 +773,11 @@ describe("ProductInvoiceImport Component", () => {
     expect(screen.getByText("Importadora Andes")).toBeInTheDocument();
   });
 
-  it("disables upload input and dropzone when no provider is selected", async () => {
+  it("updates the provider hint when selecting and clearing a provider, and preserves the file", async () => {
+    vi.mocked(businessServices.getProviders).mockResolvedValueOnce({
+      data: [{ id: "prov-1", name: "Distribuidora Central", business_id: "biz-123", tax: 0, use_ocr: true, is_active: true, created_at: "" }],
+      meta: cashPage,
+    });
     renderWithClient(
       <ProductInvoiceImport
         businessId="biz-123"
@@ -784,10 +788,12 @@ describe("ProductInvoiceImport Component", () => {
 
     const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
     const dropzone = screen.getByTestId("invoice-dropzone");
+    const providerHelper = "Debes seleccionar un proveedor para poder cargar y analizar la factura.";
 
     // Disabled initially
     expect(fileInput).toBeDisabled();
     expect(dropzone).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText(providerHelper)).toBeVisible();
     expect(
       screen.getByText(/Selecciona un proveedor para habilitar la carga de la factura/i)
     ).toBeInTheDocument();
@@ -803,9 +809,47 @@ describe("ProductInvoiceImport Component", () => {
     // Now enabled
     expect(fileInput).not.toBeDisabled();
     expect(dropzone).toHaveAttribute("aria-disabled", "false");
+    expect(screen.queryByText(providerHelper)).not.toBeInTheDocument();
     expect(
       screen.getByText(/Haz clic o arrastra tu factura aquí/i)
     ).toBeInTheDocument();
+
+    await user.upload(fileInput, new File(["synthetic"], "keep-invoice.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Limpiar selección" }));
+
+    expect(screen.getByRole("button", { name: "Proveedor vinculado" })).toHaveFocus();
+    expect(screen.getByText(providerHelper)).toBeVisible();
+    expect(screen.getByText("Factura cargada: keep-invoice.pdf")).toBeVisible();
+    expect(screen.queryByText(/Haz clic o arrastra otro archivo/i)).not.toBeInTheDocument();
+    expect(dropzone).toHaveAccessibleName(/Selecciona un proveedor para habilitar la carga de la factura/i);
+    expect(fileInput).toBeDisabled();
+    expect(businessServices.analyzeInvoice).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed catalog in English when the selected provider cannot enable uploads", async () => {
+    const language = i18n.language;
+    await i18n.changeLanguage("en");
+    try {
+      vi.mocked(businessServices.getProducts).mockRejectedValueOnce(new Error("Synthetic catalog failure"));
+      renderWithClient(<ProductInvoiceImport businessId="biz-123" onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+
+      const provider = screen.getByRole("button", { name: "Linked Provider" });
+      await waitFor(() => expect(provider).toHaveAttribute("aria-disabled", "false"));
+      await user.click(provider);
+      await user.click(await screen.findByRole("option", { name: "Distribuidora Central" }));
+
+      const dropzone = screen.getByTestId("invoice-dropzone");
+      expect(dropzone).toHaveAccessibleName("The product catalog could not be loaded. Retry to continue.");
+      expect(screen.getByTestId("invoice-file-input")).toBeDisabled();
+      expect(screen.queryByText("You must select a provider to upload and analyze the invoice.")).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(dropzone).toHaveAccessibleName(/Click or drag your invoice here/));
+      expect(screen.getByTestId("invoice-file-input")).toBeEnabled();
+      expect(businessServices.analyzeInvoice).not.toHaveBeenCalled();
+    } finally {
+      await act(() => i18n.changeLanguage(language));
+    }
   });
 
   it("renders upload area and triggers file selection", async () => {

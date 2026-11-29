@@ -451,7 +451,7 @@
       "implementation_sources": [
         {
           "path": "nodia-server/src/ai-provider/use-case/get-ai-providers-health.use-case.ts",
-          "sha256": "e5948a99c6e160700f97422771147c622ecbeedeecddfafd27bc24120853ca55"
+          "sha256": "cd1004e463bcd8f0f0b0b97fc2ced4ad514625adcdf3269d26c748ac41c6950f"
         },
         {
           "path": "nodia-server/src/common/ai/codex/codex-runtime.service.ts",
@@ -5835,7 +5835,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-conversation/use-case/admit-nodia-ai-message.use-case.ts",
-          "sha256": "b2ffc41e3e4a95cc9ba2d14f81a0a54f775b0ecc4ceb93b52ff1576a761ffc4a"
+          "sha256": "1261c8a331e65ff9f13fd80be60b89852bf3dadb95ef25f3f34280358b8b575a"
         },
         {
           "path": "nodia-server/src/nodia-ai-conversation/use-case/observe-nodia-ai-eligibility.use-case.ts",

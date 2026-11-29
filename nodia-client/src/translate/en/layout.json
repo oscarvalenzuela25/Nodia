@@ -69,6 +69,8 @@
     "configured": "API key configured",
     "healthy": "Verified healthy status",
     "needs_review": "Needs review",
+    "session_required": "Sign-in required",
+    "runtime_unavailable": "Codex runtime unavailable",
     "unverified": "Unverified; review status",
     "disabled": "Disabled",
     "status_label": "{{provider}} · {{mode}}: {{status}}"

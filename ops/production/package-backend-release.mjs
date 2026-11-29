@@ -112,6 +112,7 @@ export function verifySource(root, sourceSha, manifestFile, { afterBuild = false
 }
 
 const runtimeScripts = ['render-codex-pdf.mjs', 'seed-core.mjs', 'nodia-ai-journal.mjs',
+  'reconcile-nodia-ai-runtime.mjs',
   'nodia-ai-backups.mjs', 'nodia-ai-backup-database.mjs', 'prepare-nodia-ai-restore.mjs'];
 const cvPdfAssets = new Set([
   'nodia-cv/pdf/assets/DejaVuSans.ttf',

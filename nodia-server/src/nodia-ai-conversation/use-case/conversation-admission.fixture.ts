@@ -78,7 +78,7 @@ export function conversationFixture() {
       const eventResult = journal.query(sql, parameters);
       if (eventResult !== undefined) return eventResult;
       return sql.includes('global_waiting')
-        ? [{ global_waiting: '0', owner_waiting: '0' }]
+        ? [{ global_waiting: '0', owner_waiting: '0', owner_unknown: '0' }]
         : sql.includes('chat_bytes')
           ? [{ chat_bytes: '0', owner_bytes: '0' }]
           : [];

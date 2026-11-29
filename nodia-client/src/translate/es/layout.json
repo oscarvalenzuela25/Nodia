@@ -69,6 +69,8 @@
     "configured": "API key configurada",
     "healthy": "Estado saludable comprobado",
     "needs_review": "Necesita revisión",
+    "session_required": "Requiere iniciar sesión",
+    "runtime_unavailable": "Runtime Codex no disponible",
     "unverified": "Sin verificar; revisar estado",
     "disabled": "Deshabilitado",
     "status_label": "{{provider}} · {{mode}}: {{status}}"
