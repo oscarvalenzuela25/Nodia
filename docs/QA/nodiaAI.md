@@ -4,7 +4,7 @@
 
 ## Preparación
 
-- Abre `/nodia-ai` con una cuenta autenticada `super_admin`. Verifica el entorno y la versión desplegada. Para cada caso de IA elige explícitamente la conexión, el modo, el modelo y el razonamiento Medio que correspondan a la fila de la matriz.
+- Abre `/nodia-ai` con una cuenta autenticada `super_admin`. Verifica el entorno y la versión desplegada. Para cada caso de IA elige explícitamente la conexión, el modo, el modelo y el razonamiento Medio que correspondan a la fila de la matriz. AI-16 también cubre las variantes Agentic que sólo ofrecen otro esfuerzo publicado.
 - Separa los chats por caso y selección con un título QA identificable. En producción, usa mensajes sintéticos o lecturas autorizadas del alcance de la corrida. Archiva únicamente los chats creados para las pruebas y comprueba su presencia en Archivadas.
 - Para laboratorio, prepara un Market «Minimarket Prueba» con siete productos activos de nombres únicos y uno inactivo. Fija los precios, incluye un producto en oferta entre los cinco primeros y guarda el listado esperado ordenado por nombre. Prepara un segundo escenario con nombre ambiguo y otro sin coincidencias. Usa archivos sintéticos con marcadores reconocibles para adjuntos, imágenes y OCR.
 - Contrasta las herramientas con los recibos persistidos del turno. Registra la identidad de cada llamada, estado, recurso, ámbito, filtros y total cuando la evidencia los exponga. Si falta un recibo en la vista viva, vuelve a abrir el chat y comprueba los eventos guardados. La respuesta redactada por el modelo sirve para cotejar lo que vio la persona.
@@ -31,7 +31,12 @@
 
 ## Evidencia de ejecución y herramientas
 
-Para AI-02 a AI-07, AI-14 y AI-15, relaciona el turno con el transporte de la selección.
+**AI-16 · Consultas entre productos con `super_admin`.** Pedir los datos
+desde el chat por nombre o período, repetir las variantes con cada
+selección Agentic disponible y contrastar el recibo con el módulo de origen.
+[Casos, matriz y criterios de aceptación](nodiaAI-lecturas.md).
+
+Para AI-02 a AI-07 y AI-14 a AI-16, relaciona el turno con el transporte de la selección.
 Con Agentic, acredita MCP o el puente autorizado según el contrato, con
 la elegibilidad vigente y las llamadas completadas. API key acredita function
 calling con el mismo ToolGateway, `supports_tools` aplicable y

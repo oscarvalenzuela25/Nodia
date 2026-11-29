@@ -60,6 +60,43 @@ describe("NodiaAI data lifecycle", () => {
     expect(mocks.admitNodiaAiMessage).not.toHaveBeenCalled();
   });
 
+  it("keeps cached messages during a 429 and retries only the GET after the server delay", async () => {
+    const first = {conversation_id: chatId, items: [], next_cursor: "first-page"};
+    const latest = {...first, next_cursor: null};
+    const limited = Object.assign(new Error("Synthetic 429"), {
+      isAxiosError: true, response: {status: 429, headers: {"retry-after": "3"}},
+    });
+    mocks.getNodiaAiMessages.mockResolvedValueOnce(first).mockRejectedValueOnce(limited).mockResolvedValue(latest);
+    const {result} = renderHook(() => useNodiaAiMessages(chatId), {wrapper: Wrapper});
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    vi.useFakeTimers();
+    act(() => {void result.current.refetch();});
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    expect(result.current.rateLimited).toBe(true);
+    expect(result.current.data?.pages).toEqual([first]);
+    expect(mocks.getNodiaAiMessages).toHaveBeenCalledTimes(2);
+    await act(() => vi.advanceTimersByTimeAsync(1100));
+    expect(result.current.rateLimited).toBe(false);
+    expect(result.current.data?.pages).toEqual([latest]);
+    expect(mocks.getNodiaAiMessages).toHaveBeenCalledTimes(3);
+    expect(mocks.admitNodiaAiMessage).not.toHaveBeenCalled();
+  });
+
+  it("observes the worker release of an uncertain Agentic turn and stops reading after it is terminal", async () => {
+    vi.useFakeTimers();
+    const uncertain = {...detail, current_run: {...run, state: "unknown"}};
+    const resolved = {...detail, current_run: {...run, state: "failed"}};
+    mocks.getNodiaAiConversation.mockResolvedValueOnce(uncertain).mockResolvedValue(resolved);
+    const {result} = renderHook(() => useNodiaAiConversation(chatId), {wrapper: Wrapper});
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(result.current.data?.current_run?.state).toBe("unknown");
+    await act(() => vi.advanceTimersByTimeAsync(5100));
+    expect(result.current.data?.current_run?.state).toBe("failed");
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(mocks.getNodiaAiConversation).toHaveBeenCalledTimes(2);
+    expect(mocks.admitNodiaAiMessage).not.toHaveBeenCalled();
+  });
+
   it("does not authorize draft restoration from cached detail after a remount", async () => {
     mocks.getNodiaAiConversation.mockResolvedValueOnce(detail);
     const first = renderHook(() => useNodiaAiConversation(chatId), {wrapper: Wrapper});

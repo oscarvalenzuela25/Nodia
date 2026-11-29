@@ -48,8 +48,8 @@ const codexConnection: NodiaAiConnection = { connection_id: codexSelection.conne
   modes: [{ mode: codexSelection.mode, configured_selection: codexSelection, models: [{ model_id: codexSelection.model_id, label: "AI40 discovered Codex model", efforts: [{ effort_id: "new-observed-effort", label: "New observed effort" }] }], configuration: "configured", authentication: "unknown", inference: "unknown", tools: "unknown", observed_at: null, block_reason: null }],
 };
 function response(config: InternalAxiosRequestConfig, data: unknown) { return {config, data, status: 200, statusText: "OK", headers: new AxiosHeaders()}; }
-function rejected(config: InternalAxiosRequestConfig, status: number, message: string): never {
-  throw new AxiosError(message, "ERR_BAD_REQUEST", config, undefined, {...response(config, {message}), status});
+function rejected(config: InternalAxiosRequestConfig, status: number, message: string, headers = new AxiosHeaders()): never {
+  throw new AxiosError(message, "ERR_BAD_REQUEST", config, undefined, {...response(config, {message}), status, headers});
 }
 function accepted(config: InternalAxiosRequestConfig) {
   current = {...current, conversation: {...current.conversation, revision: current.conversation.revision + 1}, current_run: run};
@@ -376,10 +376,14 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     expect(writes).toEqual([]);
   });
 
-  it("keeps the failed selection editor and message draft recoverable without sending or applying another selection", async () => {
+  it.each([503, 429])("keeps both drafts through a %s selection failure and waits for a fresh read and an explicit apply", async status => {
     let rejectSelection = true;
+    const errorMessage = status === 429
+      ? i18n.t("nodiaAi:configuration.rate_limited")
+      : "Synthetic selection save unavailable";
     patchAction = config => {
-      if (rejectSelection) return rejected(config, 503, "Synthetic selection save unavailable");
+      if (rejectSelection) return rejected(config, status,
+        status === 429 ? "nodia_ai:request_failed" : errorMessage, new AxiosHeaders({"Retry-After": "1"}));
       const body = JSON.parse(config.data as string) as { selection: NodiaAiSelection };
       current.conversation = { ...current.conversation, selection: body.selection, revision: current.conversation.revision + 1 };
       return response(config, current.conversation);
@@ -391,7 +395,7 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     await user.click(await screen.findByRole("option", { name: "Second Agentic model" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Aplicar configuración" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Aplicar configuración" }));
-    expect(await screen.findByText("Synthetic selection save unavailable")).toBeInTheDocument();
+    expect(await screen.findByText(errorMessage)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: i18n.t("nodiaAi:configuration.selection_panel.title"), hidden: true })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "Modelo" })).toHaveTextContent("Second Agentic model");
     expect(composer).toHaveValue("Synthetic draft retained through selection failure");
@@ -399,22 +403,27 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     expect(writes).toHaveLength(1);
     expect(writes[0].url).toBe(`/nodia-ai/conversations/${chatId}/selection`);
     expect(current.conversation.selection).toEqual(selection);
+    await waitFor(() => expect(screen.getByRole("button", {name: i18n.t("nodiaAi:close")})).toBeEnabled(), {timeout: 2500});
     await closeSelectionEditor();
-    expect(screen.getByText("Synthetic selection save unavailable")).toBeInTheDocument();
+    expect(screen.getByText(errorMessage)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Enviar mensaje" })).toBeDisabled();
     await openSelectionEditor();
     expect(screen.getByRole("button", { name: "Modelo" })).toHaveTextContent("Second Agentic model");
     rejectSelection = false;
-    const saveError = screen.getAllByRole("alert").find(alert => within(alert).queryByText("Synthetic selection save unavailable"));
+    current.conversation = {...current.conversation, revision: current.conversation.revision + 1};
+    const confirmedRevision = current.conversation.revision;
+    const saveError = screen.getAllByRole("alert").find(alert => within(alert).queryByText(errorMessage));
     expect(saveError).toBeDefined();
     await user.click(within(saveError!).getByRole("button", { name: i18n.t("nodiaAi:retry") }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Aplicar configuración" })).toBeEnabled());
+    expect(writes).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Aplicar configuración" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Enviar mensaje" })).toBeEnabled());
     expect(composer).toHaveValue("Synthetic draft retained through selection failure");
     expect(writes).toHaveLength(2);
     expect(writes.every(entry => entry.url.endsWith("/selection"))).toBe(true);
     expect(writes[1].body.selection).toEqual({ ...selection, model_id: "synthetic-second-model" });
+    expect(writes[1].body.expected_conversation_revision).toBe(confirmedRevision);
     expect(current.conversation.selection).toEqual({ ...selection, model_id: "synthetic-second-model" });
   });
 

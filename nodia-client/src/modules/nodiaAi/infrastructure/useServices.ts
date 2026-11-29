@@ -7,6 +7,8 @@ import useAuth from "../../../hooks/useAuth";
 import useAuthStore, { hasActiveSession } from "../../../store/authStore";
 import { claimHttpErrorNotification, notifyHttpError } from "../../../config/httpFeedback";
 import i18n from "../../../translate";
+import { isNodiaAiRateLimited, nodiaAiReadRecovery, readNodiaAi, rememberNodiaAiRateLimit } from "./readRecovery";
+import type { NodiaAiSessionScope as Scope } from "./readRecovery";
 import {
   admitNodiaAiMessage, createNodiaAiConversation, getNodiaAiCatalog, getNodiaAiConversation,
   getNodiaAiConversations, getNodiaAiEligibility, getNodiaAiMessages, setNodiaAiRouting, setNodiaAiSelection, updateNodiaAiConversation,
@@ -22,7 +24,6 @@ export const isNodiaAiRunActive = (state: NodiaAiRunState | undefined): boolean 
 export const isNodiaAiExecutionActive = (state: NodiaAiExecutionStatus["state"] | undefined): boolean =>
   state === "queued" || state === "running" || state === "waiting_for_user" || state === "cancel_requested" || state === "unknown";
 
-type Scope = readonly [string | null, number];
 export const nodiaAiKeys = {
   all: (scope: Scope) => ["nodia-ai", ...scope] as const,
   lists: (scope: Scope) => [...nodiaAiKeys.all(scope), "conversations"] as const,
@@ -107,7 +108,7 @@ export function useNodiaAiConversation(id: string | null) {
     queryKey: nodiaAiKeys.detail(scope, id), queryFn: async ({ signal, queryKey, client }) => {
       const startedRead = ++detailReadSequence;
       try {
-        const result = await getNodiaAiConversation(id!, signal);
+        const result = await readNodiaAi(client, scope, signal, () => getNodiaAiConversation(id!, signal));
         const current = client.getQueryCache().find({ queryKey, exact: true });
         if (!signal.aborted && current) completedDetailReads.set(current, Math.max(completedDetailReads.get(current) ?? 0, startedRead));
         return result;
@@ -117,9 +118,14 @@ export function useNodiaAiConversation(id: string | null) {
         throw error;
       }
     },
-    enabled: enabled && id !== null, retry: false,
-    refetchInterval: (query) => !query.state.error && (isNodiaAiRunActive(query.state.data?.current_run?.state)
-      || isNodiaAiExecutionActive(query.state.data?.active_execution?.state)) ? 2000 : false,
+    enabled: enabled && id !== null, ...nodiaAiReadRecovery,
+    refetchInterval: ({ state }) => {
+      if (state.error) return false;
+      const run = state.data?.current_run;
+      if (isNodiaAiRunActive(run?.state) || isNodiaAiExecutionActive(state.data?.active_execution?.state)) return 2000;
+      // The Worker can release an Agentic unknown turn without an action in this tab.
+      return run?.state === "unknown" && run.selection.mode === "agentic" ? 5000 : false;
+    },
   });
   const completedRead = useSyncExternalStore(listener => client.getQueryCache().subscribe(listener), () => {
     const current = client.getQueryCache().get(scopeKey);
@@ -163,37 +169,38 @@ export function useNodiaAiConversation(id: string | null) {
   const draftAuthorized = enabled && !validation.suspended && !accessRejected && query.isFetchedAfterMount && !!query.data && !query.data.conversation.read_only
     && validation.scopeKey === scopeKey && completedRead >= validation.minimumRead;
   return { data: accessRejected ? undefined : query.data ?? undefined, draftAuthorized, accessRejected, error: query.error,
+    rateLimited: isNodiaAiRateLimited(query.failureReason),
     isLoading: query.isLoading, isFetching: query.isFetching, isError: query.isError, isSuccess: query.isSuccess, refetch: query.refetch };
 }
-export function useNodiaAiMessages(id: string | null, polling = false) {
+export function useNodiaAiMessages(id: string | null, activeTurn = false) {
   const { scope, enabled } = useScope();
   const client = useQueryClient();
-  const previous = useRef({ id, polling });
+  const previous = useRef({ id, activeTurn });
   const [userId, sessionVersion] = scope;
   useEffect(() => {
     const before = previous.current;
-    previous.current = { id, polling };
-    // The final assistant seal can happen after the last history poll. Read it
-    // once on transition; this never admits or replays a message.
-    if (enabled && id !== null && before.id === id && before.polling && !polling
+    previous.current = { id, activeTurn };
+    // Admission refreshes the transcript for the user message. The event feed
+    // shows progress until the final assistant seal, which only needs one GET.
+    if (enabled && id !== null && before.id === id && before.activeTurn && !activeTurn
       && client.getQueryData(nodiaAiKeys.detail([userId, sessionVersion], id)) !== null
       && !isNodiaAiAccessDenied(client.getQueryState(nodiaAiKeys.messages([userId, sessionVersion], id))?.error))
       void client.invalidateQueries({ queryKey: nodiaAiKeys.messages([userId, sessionVersion], id) });
-  }, [client, enabled, id, polling, userId, sessionVersion]);
+  }, [activeTurn, client, enabled, id, userId, sessionVersion]);
   const query = useInfiniteQuery({
     queryKey: nodiaAiKeys.messages(scope, id), initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal, queryKey, client }) => {
-      try { return await getNodiaAiMessages(id!, pageParam, signal); }
+      try { return await readNodiaAi(client, scope, signal, () => getNodiaAiMessages(id!, pageParam, signal)); }
       catch (error) {
         if (id !== null && isNodiaAiAccessDenied(error)) await discardRejectedContent(client, scope, queryKey, id);
         throw error;
       }
     },
-    getNextPageParam: (page) => page.next_cursor ?? undefined, enabled: enabled && id !== null, retry: false,
-    refetchInterval: (query) => !query.state.error && polling ? 2000 : false,
+    getNextPageParam: (page) => page.next_cursor ?? undefined, enabled: enabled && id !== null, ...nodiaAiReadRecovery,
   });
   const accessRejected = isNodiaAiAccessDenied(query.error);
   return { data: accessRejected ? undefined : query.data, accessRejected, error: query.error,
+    rateLimited: isNodiaAiRateLimited(query.failureReason),
     isLoading: query.isLoading, isFetching: query.isFetching, isError: query.isError, isSuccess: query.isSuccess,
     hasNextPage: query.hasNextPage, isFetchingNextPage: query.isFetchingNextPage, fetchNextPage: query.fetchNextPage, refetch: query.refetch };
 }
@@ -283,6 +290,7 @@ function useNodiaAiWrite<I, O>(
     }, retry: false,
     onError: (error, variables) => {
       if (!isCurrentScope(variables.scope)) return;
+      rememberNodiaAiRateLimit(client, variables.scope, error);
       if (isAxiosError<{ error?: { code?: unknown } }>(error)
         && error.response?.status === 409
         && error.response.data?.error?.code === "nodia_ai:reconciliation_pending") {

@@ -7,7 +7,7 @@ esperado.
 
 | Producto o módulo | Suite |
 | --- | --- |
-| NodiaAI | [Chat, consultas y herramientas](nodiaAI.md) |
+| NodiaAI | [Chat y herramientas](nodiaAI.md) · [Consultas entre productos con super_admin](nodiaAI-lecturas.md) |
 | Nodia Teacher | [Estudios, práctica y tarjetas](nodiaTeacher.md) |
 | Nodia CV | [Perfil, borradores, revisiones y PDF](nodiaCV.md) |
 | Negocios | [Catálogo, POS, caja, proveedores, facturas y reportes](Negocios.md) |
@@ -91,6 +91,10 @@ complementa los controles de incorporación de proveedores, incluidos los
 negativos de autorización y aislamiento que exigían otra cuenta.
 [Matriz de incorporación](../mvp/91-ai-provider-onboarding-verification.md) ·
 [Contrato de proveedores](../mvp/ai-provider-feature-contract.md).
+
+Para verificar datos de otros productos por conversación, cruzar AI-16
+con cada selección Agentic disponible desde NodiaAI y conservar las
+brechas de catálogo o de transporte en la matriz. [Suite de consultas](nodiaAI-lecturas.md).
 
 ## Registro y cierre
 
