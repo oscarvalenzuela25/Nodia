@@ -166,13 +166,20 @@ export class AdmitNodiaAiMessageUseCase {
       );
       if (admittedBytes > this.policy.admission.message_text_utf8_bytes)
         throw new BadRequestException('nodia_ai:invalid_input');
-      const [counts]: { global_waiting: string; owner_waiting: string }[] =
+      const [counts]: { global_waiting: string; owner_waiting: string; owner_unknown: string }[] =
         await manager.query(
           `SELECT count(*) FILTER (WHERE j.state IN ('ready','waiting'))::text AS global_waiting,
-        count(*) FILTER (WHERE j.state IN ('ready','waiting') AND c.owner_id=$1)::text AS owner_waiting
+        count(*) FILTER (WHERE j.state IN ('ready','waiting') AND c.owner_id=$1)::text AS owner_waiting,
+        (SELECT count(*)::text
+          FROM nodia_ai_jobs blocked JOIN nodia_ai_conversations owner ON owner.id=blocked.conversation_id
+          WHERE blocked.kind IN ('turn','execution') AND blocked.state='unknown' AND owner.owner_id=$1) AS owner_unknown
         FROM nodia_ai_jobs j JOIN nodia_ai_conversations c ON c.id=j.conversation_id WHERE j.kind='turn' AND c.lifecycle='active' AND c.expires_at>$2`,
           [actor.actorId, now],
         );
+      // The worker holds the owner's active capacity for these exact unknown jobs.
+      // Report it before persisting a new turn that cannot be claimed.
+      if (Number(counts.owner_unknown) >= this.policy.queue.active_per_owner)
+        throw new ConflictException('nodia_ai:reconciliation_pending');
       if (
         Number(counts.global_waiting) >= this.policy.queue.waiting_global ||
         Number(counts.owner_waiting) >= this.policy.queue.waiting_per_owner

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import useAuthStore from "../../../../../store/authStore";
@@ -10,6 +10,8 @@ import i18n from "../../../../../translate";
 import AiProviders from "../../../../../modules/generalSettings/pages/AiProviders/AiProviders";
 import * as aiServices from "../../../../../modules/generalSettings/pages/AiProviders/infrastructure/services";
 import { sileo } from "sileo";
+import { getCodexSession, type CodexSession } from "../../../../../modules/generalSettings/pages/AiProviders/infrastructure/codexSession";
+import { codexSessionObservationOptions } from "../../../../../modules/generalSettings/pages/AiProviders/infrastructure/useCodexSessionObservation";
 
 vi.mock(
   "../../../../../modules/generalSettings/pages/AiProviders/infrastructure/services",
@@ -33,6 +35,11 @@ vi.mock(
     getSupportedAiProviders: vi.fn(),
   })
 );
+
+vi.mock("../../../../../modules/generalSettings/pages/AiProviders/infrastructure/codexSession", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../../../../modules/generalSettings/pages/AiProviders/infrastructure/codexSession")>(),
+  getCodexSession: vi.fn(),
+}));
 
 vi.mock("sileo", () => ({
   sileo: {
@@ -246,6 +253,48 @@ describe("AiProviders Page", () => {
     expect(aiServices.getAiProvidersHealth).toHaveBeenCalledOnce();
     expect(aiServices.getGeminiEngines).not.toHaveBeenCalled();
   });
+  it("shares the latest Codex observation only with its matching card and rechecks the targeted connection", async () => {
+    const names = ["Codex principal", "Codex secundario"];
+    const cold: CodexSession = {
+      available: false, authenticated: null, checkedAt: null, reason: "codex_runtime_unverified",
+      planType: null, quotas: null, lastInferenceAt: null, usageAllowed: null,
+    };
+    const connected: CodexSession = {
+      ...cold, available: true, authenticated: true, checkedAt: "2026-11-28T15:30:00Z",
+      lastInferenceAt: "2026-11-28T15:00:00Z", reason: null,
+    };
+    vi.mocked(getCodexSession).mockResolvedValue(connected);
+    vi.mocked(aiServices.getAiProvidersHealth).mockResolvedValue({
+      ...mockHealthData,
+      providers: names.map((name, index) => ({
+        ...mockHealthData.providers[0], id: String(index + 41), key: "openai", name,
+        is_default: index === 0, codexSession: cold,
+      })),
+      alerts: names.map((providerName, index) => ({
+        id: `codex-${index}`, provider: "openai", providerId: String(index + 41), providerName,
+        reason: "service_status_unknown", type: "warning", severity: "warning",
+        title: "Sin verificar", message: "Observación pendiente",
+        actionType: "check_status", actionLabel: "Volver a comprobar",
+      })),
+    });
+    const { queryClient } = renderWithClient(<AiProviders />);
+    expect(await screen.findAllByText("Sesión sin verificar")).toHaveLength(2);
+    expect(getCodexSession).not.toHaveBeenCalled();
+
+    const version = useAuthStore.getState().sessionVersion;
+    await act(() => queryClient.setQueryData(codexSessionObservationOptions("41", version).queryKey, connected));
+    expect(await screen.findAllByText("Runtime Codex disponible")).toHaveLength(1);
+    expect(screen.getAllByText("Sesión sin verificar")).toHaveLength(1);
+    expect(screen.getByText(/Última inferencia observada/)).toBeInTheDocument();
+    expect(screen.queryByText(/Estado de Codex principal sin verificar/i)).not.toBeInTheDocument();
+    expect(getCodexSession).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Volver a comprobar" }));
+    await waitFor(() => expect(getCodexSession).toHaveBeenCalledExactlyOnceWith("42", expect.any(AbortSignal)));
+    expect(await screen.findAllByText("Runtime Codex disponible")).toHaveLength(2);
+    expect(screen.queryByText("Sesión sin verificar")).not.toBeInTheDocument();
+  });
+
   it("shows incidents while omitting removed API key controls and the audit table", async () => {
     renderWithClient(<AiProviders />);
     expect(await screen.findByText("INCIDENTE ACTIVO: GOOGLE GEMINI")).toBeInTheDocument();

@@ -57,8 +57,9 @@ export function useIndicatorHealth() {
   };
   return {
     data: health.data,
-    provider: observeSession && provider ? { ...provider, codexSession: session.data
-      ? selectCodexSession(session.data, provider.codexSession) : undefined } : provider,
+    provider: observeSession && provider
+      ? { ...provider, codexSession: selectCodexSession(session.data, provider.codexSession) }
+      : provider,
     isFetching,
     isError: health.isError || (observeSession && session.isError),
     refreshHealth,

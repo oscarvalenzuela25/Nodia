@@ -5,7 +5,7 @@ import { isAxiosError } from "axios";
 import { sileo } from "sileo";
 import useAuth from "../../../hooks/useAuth";
 import useAuthStore, { hasActiveSession } from "../../../store/authStore";
-import { notifyHttpError } from "../../../config/httpFeedback";
+import { claimHttpErrorNotification, notifyHttpError } from "../../../config/httpFeedback";
 import i18n from "../../../translate";
 import {
   admitNodiaAiMessage, createNodiaAiConversation, getNodiaAiCatalog, getNodiaAiConversation,
@@ -281,7 +281,18 @@ function useNodiaAiWrite<I, O>(
       requireScope(variables.scope);
       return execute(variables.conversationId, variables.input);
     }, retry: false,
-    onError: (error, variables) => { if (isCurrentScope(variables.scope)) notifyHttpError(error); },
+    onError: (error, variables) => {
+      if (!isCurrentScope(variables.scope)) return;
+      if (isAxiosError<{ error?: { code?: unknown } }>(error)
+        && error.response?.status === 409
+        && error.response.data?.error?.code === "nodia_ai:reconciliation_pending") {
+        if (claimHttpErrorNotification(error)) {
+          sileo.error({ title: i18n.t("nodiaAi:admission_reconciliation_pending") });
+        }
+        return;
+      }
+      notifyHttpError(error);
+    },
     onSuccess: async (_data, variables) => {
       if (isCurrentScope(variables.scope)) onAccepted?.(_data, variables);
       notifySuccess(successKey, variables.scope);

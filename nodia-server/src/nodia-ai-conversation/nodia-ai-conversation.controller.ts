@@ -112,6 +112,7 @@ export class NodiaAiConversationController {
   @ApiAcceptedResponse({
     description: 'Durably admitted message and run, not provider completion.',
   })
+  @ApiConflictResponse({ description: 'An unresolved turn can occupy the owner capacity: nodia_ai:reconciliation_pending.' })
   @ApiTooManyRequestsResponse({ description: 'nodia_ai:execution_limit' })
   message(
     @Req() request: AuthRequest,

@@ -685,9 +685,32 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     openPage();
     expect(await screen.findByText(language === "es" ? /El resultado requiere conciliación/ : /This result needs reconciliation/)).toBeInTheDocument();
     expect(screen.getByText(language === "es" ? /El contexto cambió durante el turno/ : /The context changed during this turn/)).toBeInTheDocument();
+    expect(screen.queryByText(/Referencia del turno|Turn reference/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: language === "es" ? "Enviar mensaje" : "Send message" })).toBeDisabled();
     expect(screen.getByRole("textbox", { name: language === "es" ? "Mensaje" : "Message" })).toHaveValue("");
     await userEvent.click(screen.getByRole("button", { name: language === "es" ? "Actualizar estado" : "Refresh status" }));
+    expect(writes).toEqual([]);
+  });
+  it("restores the public failure reason and reference in an archived conversation without resending", async () => {
+    await i18n.changeLanguage("es");
+    current.conversation.is_archived = true;
+    current.current_run = {
+      ...run,
+      state: "failed",
+      budget_used: { ...run.budget_used, provider_dispatches: 0 },
+      error: {
+        code: "nodia_ai:deadline_exceeded",
+        message_key: "Synthetic upstream text that must stay hidden",
+        field_errors: [],
+        retry_action: "none",
+        correlation_id: run.run_id,
+      },
+    };
+    openPage();
+    expect(await screen.findByText("El plazo del turno venció antes del primer envío a la IA.")).toBeVisible();
+    expect(screen.getByText(`Referencia del turno: ${run.run_id}`)).toBeVisible();
+    expect(screen.queryByText(/Synthetic upstream text/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reintentar" })).not.toBeInTheDocument();
     expect(writes).toEqual([]);
   });
   it("explains a pre-dispatch preference change without retrying or replacing a new draft", async () => {
@@ -968,6 +991,27 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     expect(writes[0].body.expected_conversation_revision).toBe(1);
     expect(writes[1].body.expected_conversation_revision).toBe(2);
     expect(writes[1].body.parts).toEqual(writes[0].body.parts);
+  });
+
+  it("explains an unresolved turn on the same account and retains the draft without resending", async () => {
+    admitAction = config => {
+      const code = "nodia_ai:reconciliation_pending";
+      const conflict = response(config, { error: {
+        code, message_key: code, field_errors: [], retry_action: "manual_after_review", correlation_id: run.run_id,
+      } });
+      throw new AxiosError("Conflict", "ERR_BAD_REQUEST", config, undefined, { ...conflict, status: 409 });
+    };
+    const user = userEvent.setup(); openPage();
+    const input = await readyComposer();
+    await user.type(input, "Conservar este borrador");
+    vi.mocked(sileo.error).mockClear();
+    await user.click(screen.getByRole("button", { name: "Enviar mensaje" }));
+    await waitFor(() => expect(sileo.error).toHaveBeenCalledWith({
+      title: "Otro turno de tu cuenta está pendiente de conciliación. Tu mensaje sigue en el borrador.",
+    }));
+    expect(sileo.error).toHaveBeenCalledTimes(1);
+    expect(input).toHaveValue("Conservar este borrador");
+    expect(writes).toHaveLength(1);
   });
 
   it("keeps a foreign owner chat read-only even when the selection is available", async () => {

@@ -29,6 +29,10 @@ export const nodiaAiEligibilityReasonKey = (reason: string | null | undefined): 
   (reason && Object.hasOwn(reasonKeys, reason) ? reasonKeys[reason] : undefined) ?? "selection_unavailable";
 
 const runErrorKeys: Readonly<Record<string, string>> = {
+  "nodia_ai:deadline_exceeded": "run_errors.deadline_exceeded",
+  "nodia_ai:runtime_busy": "run_errors.runtime_busy",
+  "nodia_ai:eligibility_changed": "run_errors.eligibility_changed",
+  "nodia_ai:stage_failed": "run_errors.stage_failed",
   "nodia_ai:compaction_invalid": "context_errors.compaction_invalid",
   "nodia_ai:context_sources_changed": "context_errors.context_sources_changed",
   "nodia_ai:context_snapshot_invalid": "context_errors.context_snapshot_invalid",
@@ -58,5 +62,7 @@ const runErrorKeys: Readonly<Record<string, string>> = {
 };
 
 /** Public categories only; arbitrary provider text and object prototype names stay hidden. */
-export const nodiaAiRunErrorKey = (code: string | null | undefined): string | null =>
-  code && Object.hasOwn(runErrorKeys, code) ? runErrorKeys[code] : null;
+export function nodiaAiRunErrorKey(code: string | null | undefined, providerDispatches?: number): string | null {
+  if (code === "nodia_ai:deadline_exceeded" && providerDispatches === 0) return "run_errors.deadline_before_dispatch";
+  return code && Object.hasOwn(runErrorKeys, code) ? runErrorKeys[code] : null;
+}
