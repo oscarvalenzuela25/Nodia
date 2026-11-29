@@ -163,6 +163,7 @@ export async function inspectPushDevice(
     readPushConfig(actor, signal),
     preparePushRegistration(),
   ]);
+  if (typeof config?.enabled !== "boolean") throw new Error("Invalid Web Push configuration");
   setPushWorkerLocale(registration, locale);
 
   return withInstallationLock(async () => {

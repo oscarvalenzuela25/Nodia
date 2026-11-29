@@ -67,6 +67,15 @@
   "routing_enabled": "Alternancia a Agentic activada",
   "routing_unavailable": "El destino Agentic ya no está disponible.",
   "unknown_detail": "El resultado requiere conciliación. No se repetirá la ejecución ni se enviará otro turno mientras siga pendiente.",
+  "admission_reconciliation_pending": "Otro turno de tu cuenta está pendiente de conciliación. Tu mensaje sigue en el borrador.",
+  "run_errors": {
+    "deadline_exceeded": "El turno agotó el plazo disponible para completarse.",
+    "deadline_before_dispatch": "El plazo del turno venció antes del primer envío a la IA.",
+    "runtime_busy": "La conexión de IA estaba ocupada. Comprueba su disponibilidad antes de iniciar otro turno.",
+    "eligibility_changed": "La disponibilidad de la selección cambió durante el turno. Vuelve a comprobar la conexión y el modelo.",
+    "stage_failed": "Falló una etapa del procesamiento del turno.",
+    "reference": "Referencia del turno: {{id}}"
+  },
   "context_errors": {
     "compaction_invalid": "No pudimos validar el resumen de la conversación. El historial original se conserva. La solicitud no se repetirá automáticamente; envía un nuevo mensaje si deseas volver a intentarlo.",
     "context_sources_changed": "El contexto cambió durante el turno. El historial original se conserva. Revisa los datos o permisos y envía una nueva petición si deseas continuar; no se repetirá automáticamente.",

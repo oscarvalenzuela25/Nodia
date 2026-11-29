@@ -17,6 +17,7 @@ node --test --test-concurrency=2 \
   test/nodia-ai-sales-readonly-publication.spec.mjs \
   test/published-canary-catalog.spec.mjs \
   test/retire-web-ai-modes-cli.spec.mjs \
+  test/reconcile-nodia-ai-runtime-cli.spec.mjs \
   test/teacher-qualification-cli.spec.mjs \
   test/nodia-ai-ai40-recovery-contract.spec.mjs \
   test/nodia-ai-ai40-audio-diagnostic.spec.mjs

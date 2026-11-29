@@ -111,8 +111,8 @@ describe('AdmitNodiaAiMessageUseCase', () => {
     expect(f.save).not.toHaveBeenCalled();
   });
   it.each([
-    { owner_waiting: '2', global_waiting: '2' },
-    { owner_waiting: '0', global_waiting: '32' },
+    { owner_waiting: '2', global_waiting: '2', owner_unknown: '0' },
+    { owner_waiting: '0', global_waiting: '32', owner_unknown: '0' },
   ])(
     'rejects queue saturation without durable effects (%j)',
     async (counts) => {
@@ -127,6 +127,26 @@ describe('AdmitNodiaAiMessageUseCase', () => {
       expect(f.preparer.prepare).not.toHaveBeenCalled();
     },
   );
+  it('reports the unresolved owner turn before inserting an unclaimable turn', async () => {
+    const f = setup();
+    f.query.mockImplementation(async (sql) =>
+      sql.includes('global_waiting')
+        ? [{ global_waiting: '0', owner_waiting: '0', owner_unknown: '1' }]
+        : [],
+    );
+    await expect(
+      f.subject.execute(testIdentity, testChatId, input),
+    ).rejects.toMatchObject({
+      status: 409,
+      response: {
+        message: 'nodia_ai:reconciliation_pending',
+      },
+    });
+    expect(f.save).not.toHaveBeenCalled();
+    expect(f.preparer.prepare).not.toHaveBeenCalled();
+    expect(f.chat.revision).toBe(1);
+  });
+
   it('rejects unavailable provider before durable message or activity changes', async () => {
     const f = setup();
     f.preparer.observe.mockRejectedValueOnce(new Error('unavailable'));
@@ -142,7 +162,7 @@ describe('AdmitNodiaAiMessageUseCase', () => {
       const f = setup();
       f.query.mockImplementation(async (sql) =>
         sql.includes('global_waiting')
-          ? [{ global_waiting: '0', owner_waiting: '0' }]
+          ? [{ global_waiting: '0', owner_waiting: '0', owner_unknown: '0' }]
           : sql.includes('chat_bytes')
             ? [
                 {

@@ -266,6 +266,17 @@ describe("AiProviderIndicators with two modes", () => {
     expectColor("Agentic", "Error");
     client.clear();
   });
+  it.each([
+    [{ available: true, authenticated: false, reason: "codex_session_required" }, "session_required"],
+    [{ available: false, authenticated: null, reason: "codex_runtime_unavailable" }, "runtime_unavailable"],
+  ] as const)("shows the diagnosed Codex state %j in the topbar", async (session, label) => {
+    vi.mocked(getAiProvidersHealth).mockResolvedValue(openAiFixture());
+    vi.mocked(getCodexSession).mockResolvedValue(sessionFixture(session));
+    const client = setup();
+    await waitFor(() => expect(button("Agentic")).toHaveAccessibleName(new RegExp(i18n.t(`layout:ai_indicators.${label}`))));
+    expectColor("Agentic", "Error");
+    client.clear();
+  });
   it("keeps missing or malformed observations unverified", async () => {
     const data = fixture(); data.engines = null;
     vi.mocked(getAiProvidersHealth).mockResolvedValue(data); const client = setup(); await screen.findByRole("group");

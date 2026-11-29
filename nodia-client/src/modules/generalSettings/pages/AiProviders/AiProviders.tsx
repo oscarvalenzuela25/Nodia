@@ -8,7 +8,7 @@ import { Button, Box, LinearProgress, Typography } from "@mui/material";
 import SmartToyOutlinedIcon from "@mui/icons-material/SmartToyOutlined";
 import SyncOutlinedIcon from "@mui/icons-material/SyncOutlined";
 import AddCircleOutlineOutlinedIcon from "@mui/icons-material/AddCircleOutlineOutlined";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { sileo } from "sileo";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import {
@@ -16,7 +16,10 @@ import {
   useAiProvidersHealth,
   useGeminiEngines,
 } from "./infrastructure/useServices";
-import type { AiProviderHealthItem } from "./infrastructure/types";
+import type { AiProviderAlert, AiProviderHealthItem } from "./infrastructure/types";
+import useAuthStore, { hasValidatedSession } from "../../../../store/authStore";
+import { codexConnectionState, selectCodexSession } from "./infrastructure/codexSessionState";
+import { codexSessionObservationOptions } from "./infrastructure/useCodexSessionObservation";
 import AlertBanner from "./components/AlertBanner";
 import ProviderCard from "./components/ProviderCard";
 import ProviderDetail from "./components/ProviderDetail";
@@ -36,9 +39,15 @@ import {
   CardsGrid,
 } from "./styles";
 
+const isActiveCodex = (provider: AiProviderHealthItem) =>
+  provider.key.toLowerCase() === "openai" && provider.isActive &&
+  (provider.use_agentic ?? provider.mode === "agentic");
+
 const AiProviders: FC = () => {
   const { t } = useTranslation(["ai_providers", "core"]);
   const queryClient = useQueryClient();
+  const validated = useAuthStore(hasValidatedSession);
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedView = searchParams.get("provider") || "overview";
@@ -146,20 +155,39 @@ const AiProviders: FC = () => {
     return merged.filter((p) => p.id === selectedView);
   }, [healthResponse?.providers, providersResponse?.data, selectedView]);
 
-  // Filtered alerts
-  const activeAlerts = useMemo(() => {
-    const allAlerts = [...(healthResponse?.alerts || [])];
-
-    if (selectedView === "overview") return allAlerts;
-    const selected = displayProviders.find((p) => p.id === selectedView);
-    return allAlerts.filter(
-      (a) => a.provider.toLowerCase() === selected?.key.toLowerCase(),
-    );
-  }, [
-    healthResponse?.alerts,
-    displayProviders,
-    selectedView,
-  ]);
+  const codexProviders = validated && selectedView === "overview"
+    ? displayProviders.filter(isActiveCodex)
+    : [];
+  // Passive observers share the exact observation from the topbar or a manual
+  // check. Listing connections must not start a native session read per card.
+  const codexQueries = useQueries({
+    queries: codexProviders.map(({ id }) => ({
+      ...codexSessionObservationOptions(id, sessionVersion),
+      enabled: false,
+    })),
+  });
+  const checkingCodex = codexQueries.some((query) => query.isFetching);
+  const codexById = new Map(codexProviders.map((provider, index) => [
+    provider.id,
+    {
+      session: selectCodexSession(codexQueries[index]?.data, provider.codexSession),
+      failed: healthError || codexQueries[index]?.isError === true,
+    },
+  ]));
+  const activeAlerts = (healthResponse?.alerts ?? []).flatMap((alert) => {
+    const observation = alert.provider === "openai" && alert.providerId
+      ? codexById.get(alert.providerId) : undefined;
+    if (!observation || !alert.reason) return [alert];
+    const state = codexConnectionState(observation.failed ? undefined : observation.session);
+    if (state === "connected") return [];
+    const reason = state === "disconnected" ? "agentic_session_required"
+      : state === "unavailable" ? "agentic_adapter_unavailable" : "service_status_unknown";
+    return [{
+      ...alert,
+      reason,
+      actionType: state === "disconnected" ? "authenticate_agentic" : "check_status",
+    } satisfies AiProviderAlert];
+  });
 
   const handleRefreshAllData = async () => {
     await Promise.all([
@@ -171,8 +199,16 @@ const AiProviders: FC = () => {
     ]);
   };
 
-  const handleVerifyAll = async () => {
+  const handleVerifyAll = async (alert?: AiProviderAlert) => {
+    if (isBusy || checkingCodex) return;
     try {
+      const connectionId = alert?.providerId;
+      if (connectionId && codexById.has(connectionId)) {
+        await queryClient.fetchQuery({
+          ...codexSessionObservationOptions(connectionId, sessionVersion),
+          staleTime: 0,
+        });
+      }
       await refetchHealth({ throwOnError: true });
       sileo.success({
         title: t(
@@ -240,8 +276,8 @@ const AiProviders: FC = () => {
               variant="outlined"
               color="primary"
               startIcon={<SyncOutlinedIcon />}
-              onClick={handleVerifyAll}
-              disabled={isBusy}
+              onClick={() => void handleVerifyAll()}
+              disabled={isBusy || checkingCodex}
               sx={{
                 borderRadius: 2,
                 px: 2,
@@ -290,7 +326,7 @@ const AiProviders: FC = () => {
           {/* ALERT BANNERS */}
           <AlertBanner
             alerts={activeAlerts}
-            disabled={isBusy}
+            disabled={isBusy || checkingCodex}
             onAuthenticateAgentic={(alert) => {
               if (alert.provider === "openai" && alert.providerId)
                 setSelectedView(alert.providerId);
@@ -339,7 +375,10 @@ const AiProviders: FC = () => {
               {displayProviders.map((prov) => (
                 <ProviderCard
                   key={prov.id}
-                  provider={prov}
+                  provider={codexById.has(prov.id)
+                    ? { ...prov, codexSession: codexById.get(prov.id)?.session }
+                    : prov}
+                  codexObservationFailed={codexById.get(prov.id)?.failed}
                   totalProviders={
                     providersResponse?.data?.length ||
                     healthResponse?.providers?.length ||

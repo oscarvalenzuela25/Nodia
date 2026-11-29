@@ -1,4 +1,5 @@
 import { getObservedSessionStatus } from "../../infrastructure/observations";
+import { codexConnectionState } from "../../infrastructure/codexSessionState";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Typography, Box, Chip } from "@mui/material";
@@ -45,6 +46,7 @@ import {
 
 interface ProviderCardProps {
   provider: AiProviderHealthItem;
+  codexObservationFailed?: boolean;
   totalProviders?: number;
   onViewModels?: (provider: AiProviderHealthItem) => void;
   onConfigure?: (provider: AiProviderHealthItem) => void;
@@ -53,6 +55,7 @@ interface ProviderCardProps {
 
 const ProviderCard: FC<ProviderCardProps> = ({
   provider,
+  codexObservationFailed = false,
   totalProviders,
   onViewModels,
   onConfigure,
@@ -66,10 +69,6 @@ const ProviderCard: FC<ProviderCardProps> = ({
   const { data: geminiEnginesData } = useGeminiEngines({
     enabled: isGemini,
   });
-
-  const isAgenticActive = isGemini && geminiEnginesData?.agentic?.available === true
-    && geminiEnginesData.agentic.authenticated === true;
-
 
   // Provider Icon
   const renderProviderIcon = () => {
@@ -122,18 +121,37 @@ const ProviderCard: FC<ProviderCardProps> = ({
   const hasAgenticChannel = Boolean(
     (provider.use_agentic ?? (provider.mode === "agentic"))
   );
-  const subscriptionStatuses = [
-    ...(provider.use_agentic ? [getObservedSessionStatus(isGemini ? geminiEnginesData?.agentic : provider.codexSession)] : []),
-  ];
-  const apiDefaultWithSubscription = provider.isActive && hasAgenticChannel
-    && (provider.default_mode ?? provider.mode) === "api_key";
-  const headerStatus = apiDefaultWithSubscription
-    ? subscriptionStatuses.length > 0 && subscriptionStatuses.every(status => status === "healthy") ? "healthy"
-      : subscriptionStatuses.some(status => status === "degraded" || status === "healthy") ? "degraded"
-        : subscriptionStatuses.includes("expired") ? "expired" : "unverified"
-    : provider.status;
-  const headerStatusLabel = apiDefaultWithSubscription
+  const isActiveCodex = provider.key.toLowerCase() === "openai" && provider.isActive && hasAgenticChannel;
+  const codexSession = codexObservationFailed ? undefined : provider.codexSession;
+  const codexState = isActiveCodex ? codexConnectionState(codexSession) : null;
+  const usageRestricted = codexState === "connected" && codexSession?.usageAllowed === false;
+  const codexStatus = codexState === "disconnected" ? "expired"
+    : codexState === "unavailable" || usageRestricted ? "degraded"
+      : codexState === "connected" ? "healthy" : "unverified";
+  const observedSession = getObservedSessionStatus(isGemini ? geminiEnginesData?.agentic : undefined);
+  const defaultMode = provider.default_mode ?? provider.mode;
+  const useSubscriptionStatus = provider.isActive && hasAgenticChannel && defaultMode === "api_key";
+  const headerStatus = isActiveCodex ? codexStatus : useSubscriptionStatus ? observedSession : provider.status;
+  const headerStatusLabel = isActiveCodex || useSubscriptionStatus
     ? t(`ai_providers:detail.status_${headerStatus}`) : provider.statusBadge;
+
+  const codexService = isActiveCodex && defaultMode === "agentic";
+  const runtimeKnown = codexSession?.available === true;
+  const serviceStatus = codexService
+    ? codexState === "unavailable" ? "degraded" : runtimeKnown ? "healthy" : "unverified"
+    : provider.status;
+  const serviceLabel = codexService
+    ? t(codexState === "unavailable" ? "ai_providers:cards.codex_runtime_unavailable"
+      : runtimeKnown ? "ai_providers:cards.codex_runtime_available"
+        : "ai_providers:cards.codex_runtime_unverified")
+    : provider.serviceState;
+  const sessionCheckedAt = isActiveCodex ? provider.codexSession?.checkedAt : null;
+  const lastCheck = codexService ? sessionCheckedAt : provider.lastCheck;
+  const lastInference = provider.codexSession?.lastInferenceAt;
+  const agenticActive = isActiveCodex ? codexState === "connected" : observedSession === "healthy";
+  const sessionLabel = agenticActive ? "panel_agentic_active"
+    : codexState === "busy" ? "panel_agentic_busy"
+      : isActiveCodex && codexState !== "disconnected" ? "panel_agentic_unverified" : "panel_agentic_inactive";
 
   if (!provider.hasConnection || !hasAnyConfiguredChannel) {
     return (
@@ -275,22 +293,22 @@ const ProviderCard: FC<ProviderCardProps> = ({
         <MetricBlock>
           <MetricLabel>{t("ai_providers:cards.service_state", "Estado de servicio")}</MetricLabel>
           <MetricValue>
-            {provider.status === "healthy" ? (
+            {serviceStatus === "healthy" ? (
               <CheckCircleOutlinedIcon color="success" sx={{ fontSize: 16 }} />
-            ) : provider.status === "expired" || provider.status === "degraded" ? (
+            ) : serviceStatus === "expired" || serviceStatus === "degraded" ? (
               <ErrorOutlineOutlinedIcon color="warning" sx={{ fontSize: 16 }} />
             ) : (
               <InfoOutlinedIcon color="action" sx={{ fontSize: 16 }} />
             )}
-            {provider.serviceState}
+            {serviceLabel}
           </MetricValue>
         </MetricBlock>
 
         {/* Last Check */}
         <MetricBlock>
           <MetricLabel>{t("ai_providers:cards.last_check", "Última comprobación")}</MetricLabel>
-          <MetricValue>{provider.lastCheck && Number.isFinite(Date.parse(provider.lastCheck))
-            ? new Date(provider.lastCheck).toLocaleString(i18n.language)
+          <MetricValue>{lastCheck && Number.isFinite(Date.parse(lastCheck))
+            ? new Date(lastCheck).toLocaleString(i18n.language)
             : t("ai_providers:cards.check_unverified")}</MetricValue>
         </MetricBlock>
       </MetricsGrid>
@@ -322,10 +340,10 @@ const ProviderCard: FC<ProviderCardProps> = ({
                         {t("ai_providers:cards.panel_agentic_title")}
                       </Typography>
                     </Box>
-                    <ModeStatus tone={isAgenticActive ? "success" : "error"}>
-                      {!isAgenticActive
-                        ? t("ai_providers:cards.panel_agentic_inactive", "No detectada")
-                        : t("ai_providers:cards.panel_agentic_active", "Conectada")}
+                    <ModeStatus tone={usageRestricted ? "warning"
+                      : agenticActive ? "success"
+                        : isActiveCodex && codexState !== "disconnected" ? "neutral" : "error"}>
+                      {t(`ai_providers:cards.${sessionLabel}`)}
                     </ModeStatus>
                   </ModePanelHeader>
                   <ModePanelBody>
@@ -340,6 +358,27 @@ const ProviderCard: FC<ProviderCardProps> = ({
                     <Typography variant="caption" color="text.secondary">
                       {t("ai_providers:cards.panel_agentic_desc")}
                     </Typography>
+                    {!codexService && sessionCheckedAt && Number.isFinite(Date.parse(sessionCheckedAt)) && (
+                      <Typography variant="caption" color="text.secondary">
+                        {t("ai_providers:codex.checked_at", {
+                          date: new Date(sessionCheckedAt).toLocaleString(i18n.language),
+                        })}
+                      </Typography>
+                    )}
+                    {usageRestricted && (
+                      <Typography variant="caption" color="text.secondary">
+                        {t("ai_providers:cards.codex_usage_restricted")}
+                      </Typography>
+                    )}
+                    {isActiveCodex && (
+                      <Typography variant="caption" color="text.secondary">
+                        {lastInference && Number.isFinite(Date.parse(lastInference))
+                          ? t("ai_providers:cards.codex_last_inference", {
+                              date: new Date(lastInference).toLocaleString(i18n.language),
+                            })
+                          : t("ai_providers:cards.codex_inference_unverified")}
+                      </Typography>
+                    )}
                   </ModePanelBody>
                 </ModePanelCard>
               )}
