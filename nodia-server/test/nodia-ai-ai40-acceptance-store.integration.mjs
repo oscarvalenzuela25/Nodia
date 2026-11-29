@@ -19,6 +19,7 @@ import { promisify } from 'node:util';
 import { CodexChatJournal } from '../dist/common/ai/codex/codex-chat-journal.js';
 import {
   CodexChatAcceptanceStore,
+  CodexChatMcpAcceptanceStore,
   sameCodexMcpScope,
   codexChatRuntimeFingerprint,
 } from '../dist/common/ai/codex/codex-chat-acceptance.js';
@@ -151,6 +152,43 @@ try {
   check(
     'matching uncertain operation removes only its acceptance',
     (await store.read('4')) === null,
+  );
+  const mcpStore = new CodexChatMcpAcceptanceStore(journal);
+  const readMcp = (scope) =>
+    mcpStore.readForSelection(scope.connectionId, scope.modelId, scope.effortId);
+  const historical = { ...acceptance, scope: newScope };
+  await store.write(historical);
+  check(
+    'historical MCP receipt is still available for its exact selection',
+    (await readMcp(newScope))?.terminalProofId === historical.terminalProofId,
+  );
+  const otherEffort = { ...newScope, effortId: 'second_effort' };
+  const otherModel = { ...newScope, modelId: 'second-fixture-model' };
+  const newer = { ...historical, terminalProofId: randomUUID() };
+  const otherEffortProof = { ...newer, scope: otherEffort, terminalProofId: randomUUID() };
+  const otherModelProof = { ...newer, scope: otherModel, terminalProofId: randomUUID() };
+  await Promise.all([newer, otherEffortProof, otherModelProof].map((proof) =>
+    mcpStore.write(proof),
+  ));
+  check(
+    'new receipts for different models and efforts coexist for one connection',
+    (await readMcp(newScope))?.terminalProofId === newer.terminalProofId &&
+      (await readMcp(otherEffort))?.terminalProofId === otherEffortProof.terminalProofId &&
+      (await readMcp(otherModel))?.terminalProofId === otherModelProof.terminalProofId &&
+      (await readMcp({ ...otherEffort, modelId: otherModel.modelId })) === null,
+  );
+  await mcpStore.invalidate(scope);
+  check(
+    'stale session invalidation preserves a newer MCP receipt for the same selection',
+    (await readMcp(newScope))?.terminalProofId === newer.terminalProofId,
+  );
+  await mcpStore.invalidate(newScope);
+  check(
+    'exact MCP invalidation retires its historical fallback and preserves other selections',
+    (await readMcp(newScope)) === null &&
+      (await readMcp(otherEffort))?.terminalProofId === otherEffortProof.terminalProofId &&
+      (await readMcp(otherModel))?.terminalProofId === otherModelProof.terminalProofId &&
+      (await store.read('4')) === null,
   );
   check(
     'acceptance does not create or mutate runtime proof records',
@@ -305,6 +343,10 @@ try {
       (await readFile(firstPath)).equals(onePixel) && (await readFile(secondPath)).equals(onePixel));
 
   const nextIdentity = await journal.identity('4', true);
+  check(
+    'rotation invalidates the previous session across all selected MCP receipts',
+    (await readMcp(otherEffort)) === null && (await readMcp(otherModel)) === null,
+  );
   imageCheck('session rotation invalidates every previous MIME proof independently',
     (await pngStore.read('4')) === null && (await jpegStore.read('4')) === null);
   await assert.rejects(stageCodexChatImages(journal, attempt(), decoded, signal));

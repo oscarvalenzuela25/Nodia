@@ -63,6 +63,11 @@ export abstract class NodiaAiRuntimeReconciliationPort {
     request: NodiaAiRuntimeProofRequest,
     signal: AbortSignal,
   ): Promise<NodiaAiRuntimeTerminalProof>;
+  /** Obtains the terminal receipt of the exact existing attempt without generation or cancellation. */
+  observeTerminal?(
+    request: NodiaAiRuntimeProofRequest,
+    signal: AbortSignal,
+  ): Promise<NodiaAiRuntimeTerminalProof | null>;
   abstract acknowledge(
     proof: NodiaAiRuntimeTerminalProof,
     signal: AbortSignal,

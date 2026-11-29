@@ -38,7 +38,7 @@ export function sameCodexMcpScope(
   );
 }
 
-/** One bounded technical acceptance per connection. No credentials, prompt or result. */
+/** Private technical acceptance files contain no credentials, prompts or results. */
 export class CodexChatAcceptanceStore {
   constructor(private readonly journal = new CodexChatJournal()) {}
   decode(value: unknown): CodexMcpAcceptance {
@@ -91,8 +91,16 @@ export class CodexChatAcceptanceStore {
       'nodia-chat-mcp',
     );
   }
+  protected async acceptancePaths(scope: CodexMcpAcceptanceScope) {
+    return [await this.path(scope.connectionId)];
+  }
   async read(connectionId: string): Promise<CodexMcpAcceptance | null> {
-    const file = await this.path(connectionId);
+    return this.readFile(await this.path(connectionId), connectionId);
+  }
+  protected async readFile(
+    file: string,
+    connectionId: string,
+  ): Promise<CodexMcpAcceptance | null> {
     let handle;
     try {
       handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
@@ -128,7 +136,7 @@ export class CodexChatAcceptanceStore {
   }
   async write(value: CodexMcpAcceptance) {
     this.decode(value);
-    const file = await this.path(value.scope.connectionId);
+    const [file] = await this.acceptancePaths(value.scope);
     const temporary = `${file}.${randomUUID()}.tmp`;
     const h = await open(temporary, 'wx', 0o600);
     try {
@@ -151,9 +159,20 @@ export class CodexChatAcceptanceStore {
   }
   async invalidate(scope: CodexMcpAcceptanceScope) {
     await this.journal.admission(async () => {
-      const value = await this.read(scope.connectionId);
-      if (value && sameCodexMcpScope(value.scope, scope)) {
-        const file = await this.path(scope.connectionId);
+      // Retire a matching historical receipt before the primary so an
+      // observer cannot recover the historical proof between removals.
+      const files = (await this.acceptancePaths(scope)).reverse();
+      const entries = await Promise.allSettled(
+        files.map((file) => this.readFile(file, scope.connectionId)),
+      );
+      for (const [index, entry] of entries.entries()) {
+        if (
+          entry.status !== 'fulfilled' ||
+          !entry.value ||
+          !sameCodexMcpScope(entry.value.scope, scope)
+        )
+          continue;
+        const file = files[index];
         await rm(file);
         const directory = await open(dirname(file), 'r');
         try {
@@ -162,7 +181,39 @@ export class CodexChatAcceptanceStore {
           await directory.close();
         }
       }
+      const unreadable = entries.find((entry) => entry.status === 'rejected');
+      if (unreadable) throw unreadable.reason;
     });
+  }
+}
+
+/** MCP transport receipts are independent for each model and effort. */
+export class CodexChatMcpAcceptanceStore extends CodexChatAcceptanceStore {
+  protected override async acceptancePaths(
+    scope: Pick<CodexMcpAcceptanceScope, 'connectionId' | 'modelId' | 'effortId'>,
+  ) {
+    const legacy = await this.path(scope.connectionId);
+    const selection = createHash('sha256')
+      .update(JSON.stringify([scope.modelId, scope.effortId]))
+      .digest('hex');
+    return [`${legacy}-selection-${selection}`, legacy];
+  }
+
+  async readForSelection(
+    connectionId: string,
+    modelId: string,
+    effortId: string | null,
+  ) {
+    for (const file of await this.acceptancePaths({ connectionId, modelId, effortId })) {
+      const receipt = await this.readFile(file, connectionId);
+      if (
+        receipt &&
+        receipt.scope.modelId === modelId &&
+        receipt.scope.effortId === effortId
+      )
+        return receipt;
+    }
+    return null;
   }
 }
 

@@ -39,3 +39,16 @@ La [matriz real de concurrencia anterior](../evidence/nodia-ai-ai11-ai12-live-co
 La [verificación final](../evidence/nodia-ai-ai11-ai12-live-validation.json) cerró los pendientes tras retomar la VM: [9 checks del proceso worker independiente](../evidence/nodia-ai-ai11-ai12-live-agentic-worker.json), [10 de delegación](../evidence/nodia-ai-ai11-ai12-live-routing.json) y [13 de cancelación/conciliación](../evidence/nodia-ai-ai11-ai12-live-unknown.json). El entrypoint real `dist/nodia-ai-worker.js` consumió el turno Agentic desde una BD desechable, llamó MCP técnico, selló respuesta y slot y terminó por SIGTERM con acuse limpio. La cancelación ocurrió en un callback real, después del checkpoint SQL y antes de entregar su resultado al CLI: run/job/slot quedaron `unknown`, sin respuesta fabricada ni replay; la prueba nativa `abandoned_unknown` permitió conciliar como super_admin, acusar recibo y liberar capacidad. El perfil pudo observarse disponible después.
 
 Se verificaron cero marcadores inciertos, recibos nativos y procesos/containers de prueba al finalizar. Los servicios habituales quedan levantados; el Server nuevo se ensayó en staging, sin migraciones/escrituras de negocio en la BD configurada. El harness conserva SQL y recovery mínimo también si falla el checkpoint y no llega a publicarse `unknown`. [Regresión final](../evidence/nodia-ai-ai11-ai12-final-regression.json):1240 pruebas/142 archivos, PostgreSQL33 routing y20 contexto; Python235/235 Linux y233+2 omisiones Windows, bridge55. La validación corresponde a esta selección/cuenta/VM, no a todos los modelos o despliegues. Observaciones transitorias de indisponibilidad no producen reenvío generativo. Legacy/crash sin prueba nativa verificable continúa bloqueado; despliegue, carga, backup/restore y gates productivos de50 conservan sus etapas. [Continuidad](../evidence/nodia-ai-ai11-ai12-resume.md).
+
+### Conciliación automática Agentic
+
+El Worker recorre en lotes acotados los slots inciertos con un turno
+Agentic asociado. Obtiene el recibo terminal privado del supervisor
+y valida la identidad del intento, perfil, generación de sesión y
+referencia. Antes de escribir vuelve a comprobar el job y el fence del
+slot bajo los locks de coordinación. El cambio publica el estado
+terminal y deja el ACK durable en la misma transacción. Un recibo
+ausente, inválido o de otro intento mantiene la cuarentena. La
+conciliación manual sigue disponible, incluida la ruta especial de
+restauración. No se generan turnos ni se detienen procesos desde esta
+tarea. [Decisión](../architecture/decisions/ADR-072-nodia-ai-provider-runtime-adapters.md#conciliación-automática-de-agentic--2026-11-29).

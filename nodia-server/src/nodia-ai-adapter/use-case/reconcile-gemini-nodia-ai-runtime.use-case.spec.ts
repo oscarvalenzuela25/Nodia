@@ -99,6 +99,32 @@ describe('ReconcileGeminiNodiaAiRuntimeUseCase', () => {
       f.usecase.reconcile(request, new AbortController().signal),
     ).rejects.toThrow('invalid_terminal_proof');
   });
+  it.each([
+    [404, 'native_proof_missing'],
+    [409, 'native_operation_active_or_unverified'],
+  ])('leaves pending native closure %s %s without claiming a receipt', async (status, code) => {
+    const f = setup();
+    f.transport.request.mockImplementationOnce(async (_path, _body, _signal, dispatch, rejected) => {
+      expect(dispatch).toBe(false);
+      rejected?.({ code }, status);
+      throw Error('native_rejected');
+    });
+    await expect(f.usecase.observeTerminal(request, new AbortController().signal)).resolves.toBeNull();
+    expect(f.transport.request.mock.calls[0]?.[0]).toBe(
+      `/nodia-ai/agentic/attempts/${request.attemptId}/reconcile`,
+    );
+  });
+
+  it('does not suppress a native identity mismatch as normal pending closure', async () => {
+    const f = setup();
+    f.transport.request.mockImplementationOnce(async (_path, _body, _signal, _dispatch, rejected) => {
+      rejected?.({ code: 'native_proof_mismatch' }, 409);
+      throw Error('native_rejected');
+    });
+    await expect(f.usecase.observeTerminal(request, new AbortController().signal))
+      .rejects.toThrow('native_rejected');
+  });
+
   it('never turns absent native proof into a successful reconciliation', async () => {
     const f = setup();
     f.transport.request.mockRejectedValueOnce(Error('proof_missing'));

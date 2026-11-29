@@ -87,3 +87,26 @@ La conciliación administrativa terminó a las 01:25 en Chile. La CLI informó r
 La API y el Worker carecen de las cinco variables operativas de Web Push. La base registró cero instalaciones. El aviso de disponibilidad refleja ese estado de configuración. La decisión de habilitar y comprobar una entrega real se mantiene separada de la corrección de presentación.
 
 [Correcciones y criterios de aceptación](../QA/plan-fix-produccion-20261128.md).
+
+## Retest en producción · 29 de noviembre de 2026
+
+Se verificó el commit `2f3bf38ec93e82638afe0d70a2837f60baa86003` con API y Worker activos en `backend-2f3bf38ec93e-da3b94349a90`. El cliente activo en la pestaña de QA tenía la versión `d7042eb9a46589235c153520`. La cuenta indicada se confirmó en el menú de sesión. [PR a development](https://github.com/oscarvalenzuela25/Nodia/pull/162) · [PR a master](https://github.com/oscarvalenzuela25/Nodia/pull/163) · [CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/46227107206) · [CD](https://github.com/oscarvalenzuela25/Nodia/actions/runs/46228144591) · [Recibo de entrega](https://github.com/oscarvalenzuela25/Nodia/actions/runs/46228144591/artifacts/15297435732).
+
+| Selección exacta | Turnos | Evidencia tras reabrir |
+| --- | --- | --- |
+| ChatGPT API key · `gpt-6.1-terra` · Medio | `e221fc8d` completó y devolvió `QA-TERRA-1129-MENTA`. | Mismo turno, respuesta visible y un despacho. |
+| Gemini Agentic · `gemini-4-carbon-medium` · Medio | `1e5a64a3` completó y devolvió `QA-CARBON-1129-CEDRO`. | Mismo turno, respuesta visible y un despacho. |
+| Codex Agentic · `gpt-6.1-sol` · Medio | `f66890ec` devolvió `QA-CODEX-1129-LISTO` y `22749283` recuperó `QA-CODEX-1129-LIMA` en el mismo chat. Ambos quedaron completados con un despacho cada uno. | Las dos respuestas quedaron visibles. El último turno conservó su identificador y su único despacho. |
+
+La interfaz acreditó los marcadores y la respuesta de detalle del API confirmó el estado, la selección y el presupuesto. Los tres chats sintéticos quedaron visibles en **Archivadas**.
+
+El retest cubrió texto y continuidad (AI-01). Las consultas de datos
+entre productos por MCP, herramientas dinámicas de Codex o function
+calling de API key quedaron pendientes en esta release. Las lecturas
+previas de Market cubren selecciones y entornos específicos.
+[Suite AI-16](../QA/nodiaAI-lecturas.md) ·
+[Lecturas Agentic del 21 de noviembre](nodia-ai-products-agentic-20261121.md) ·
+[Lecturas API key del 21 de noviembre](nodia-ai-products-real-api-20261121.md).
+
+La ronda AI-16 posterior verificó lecturas de producción en Agentic.
+[Informe de AI-16](qa-nodiaai-lecturas-produccion-20261129.md).

@@ -7,7 +7,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { DataSource, EntityManager } from 'typeorm';
 import { CodexChatRuntime } from '../../common/ai/codex/codex-chat-runtime.js';
 import {
-  CodexChatAcceptanceStore,
+  CodexChatMcpAcceptanceStore,
   type CodexMcpAcceptance,
 } from '../../common/ai/codex/codex-chat-acceptance.js';
 import {
@@ -111,8 +111,8 @@ function fixture() {
     acknowledge: vi.fn(),
   };
   let storedAcceptance: CodexMcpAcceptance | null = null;
-  const acceptance = new CodexChatAcceptanceStore();
-  vi.spyOn(acceptance, 'read').mockImplementation(async () => storedAcceptance);
+  const acceptance = new CodexChatMcpAcceptanceStore();
+  vi.spyOn(acceptance, 'readForSelection').mockImplementation(async () => storedAcceptance);
   vi.spyOn(acceptance, 'invalidate').mockImplementation(async () => {
     storedAcceptance = null;
   });
@@ -654,7 +654,7 @@ describe('Codex NodiaAI adapter use case', () => {
     expect(f.query).toHaveBeenCalledTimes(1);
     expect(f.runtime.execute).not.toHaveBeenCalled();
     expect(f.runtime.acknowledge).not.toHaveBeenCalled();
-    expect(f.acceptance.read).not.toHaveBeenCalled();
+    expect(f.acceptance.readForSelection).not.toHaveBeenCalled();
     expect(f.acceptance.invalidate).not.toHaveBeenCalled();
     expect(f.acceptance.write).not.toHaveBeenCalled();
   });

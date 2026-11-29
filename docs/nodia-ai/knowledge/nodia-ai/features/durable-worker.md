@@ -82,7 +82,7 @@ Releer autoridad/sesión/grant en cada frontera. Ningún mensaje o preferencia h
 
 ## Recuperación y retención
 
-Un intento conocido sin dispatch puede reintentarse bajo presupuesto. Un dispatch incierto no se reenvía ni libera por vencer el lease; requiere conciliación. El supervisor privado acredita el cierre de la operación exacta; super_admin reautoriza la conciliación antes del commit que libera el slot SQL. Una prueba `abandoned_unknown` conserva la incertidumbre remota: no afirma ausencia de efectos. Después del commit se acusa el recibo nativo; un fallo conserva únicamente el pendiente mínimo de limpieza.
+Un intento conocido sin dispatch puede reintentarse bajo presupuesto. Un dispatch incierto no se reenvía ni libera por vencer el lease; requiere conciliación. El supervisor privado acredita el cierre de la operación exacta; La CLI reautoriza al super_admin antes del commit. El Worker puede conciliar un turno Agentic de forma automática si el supervisor ya produjo el comprobante terminal del intento exacto. [Contrato AI-11](../../../../mvp/57-nodia-ai-ai11-durable-worker.md#conciliación-automática-agentic). Una prueba `abandoned_unknown` conserva la incertidumbre remota: no afirma ausencia de efectos. Después del commit se acusa el recibo nativo; un fallo conserva únicamente el pendiente mínimo de limpieza.
 
 El apagado deja de admitir y drena con plazo. Los trabajos terminados se borran con el chat; sólo los pendientes mínimos sobreviven hasta resolverlos. No existen filtros o sumas de negocio aplicables a esta infraestructura.
 
