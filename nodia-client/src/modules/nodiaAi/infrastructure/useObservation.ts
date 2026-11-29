@@ -6,6 +6,7 @@ import { notifyHttpError } from "../../../config/httpFeedback";
 import { getNodiaAiEvents, getNodiaAiObservation, getNodiaAiReport, getNodiaAiRun } from "./services";
 import type { NodiaAiReport } from "./reportSchemas";
 import { isNodiaAiAccessDenied, isNodiaAiRunActive, nodiaAiKeys } from "./useServices";
+import { isNodiaAiRateLimited, nodiaAiReadRecovery, readNodiaAi } from "./readRecovery";
 import type { NodiaAiEvent, NodiaAiRun, NodiaAiToolObservation, NodiaAiToolResultRef } from "./types";
 
 interface ObservationWindow { items: NodiaAiEvent[]; cursor: string | null; hasMore: boolean; reset: boolean }
@@ -37,10 +38,11 @@ export function useNodiaAiEvents(conversationId: string, run: NodiaAiRun, observ
   const key = useMemo(() => [...nodiaAiKeys.all(scope), "events", conversationId, run.run_id] as const, [scope, conversationId, run.run_id]);
   const query = useQuery({
     queryKey: key,
-    queryFn: async ({ signal, queryKey }): Promise<ObservationWindow> => {
+    queryFn: async ({ signal, queryKey, client }): Promise<ObservationWindow> => {
       const previous = client.getQueryData<ObservationWindow>(queryKey);
       let page;
-      try { page = await getNodiaAiEvents(run.run_id, conversationId, previous?.cursor ?? undefined, signal); }
+      const read = (cursor?: string) => readNodiaAi(client, scope, signal, () => getNodiaAiEvents(run.run_id, conversationId, cursor, signal));
+      try { page = await read(previous?.cursor ?? undefined); }
       catch (error) {
         if (isAxiosError(error) && [401, 403, 404, 410].includes(error.response?.status ?? 0)) {
           client.setQueryData<ObservationWindow>(queryKey, { items: [], cursor: null, reset: false, hasMore: false });
@@ -61,7 +63,7 @@ export function useNodiaAiEvents(conversationId: string, run: NodiaAiRun, observ
           client.invalidateQueries({ queryKey: nodiaAiKeys.detail(scope, conversationId) }),
           client.invalidateQueries({ queryKey: nodiaAiKeys.messages(scope, conversationId) }),
         ]);
-        page = await getNodiaAiEvents(run.run_id, conversationId, undefined, signal);
+        page = await read();
       }
       reset = reset || page.cursor_state === "reset_required";
       return {
@@ -71,7 +73,7 @@ export function useNodiaAiEvents(conversationId: string, run: NodiaAiRun, observ
         reset: page.cursor_state === "reset_required",
       };
     },
-    enabled: observed && isSessionActive && Boolean(user?.id), retry: false,
+    enabled: observed && isSessionActive && Boolean(user?.id), ...nodiaAiReadRecovery,
     meta: { errorNotification: "handled-locally" },
     refetchInterval: queryState => !observed || queryState.state.error || queryState.state.data?.reset ? false
       : queryState.state.data?.hasMore ? 100 : isNodiaAiRunActive(run.state) ? 2000 : false,
@@ -85,7 +87,8 @@ export function useNodiaAiEvents(conversationId: string, run: NodiaAiRun, observ
       void client.invalidateQueries({ queryKey: key });
   }, [client, key, run.run_id, run.state, run.revision]);
   useOutageNotification(JSON.stringify(key), query.error, query.isSuccess);
-  return { data: query.data, error: query.error, isSuccess: query.isSuccess, isError: query.isError, isLoading: query.isLoading, isFetching: query.isFetching, refetch: query.refetch };
+  return { data: query.data, error: query.error, rateLimited: isNodiaAiRateLimited(query.failureReason),
+    isSuccess: query.isSuccess, isError: query.isError, isLoading: query.isLoading, isFetching: query.isFetching, refetch: query.refetch };
 }
 
 export function useNodiaAiObservation(ref: NodiaAiToolResultRef, opened: boolean) {

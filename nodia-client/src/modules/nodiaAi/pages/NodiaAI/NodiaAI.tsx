@@ -25,6 +25,7 @@ import useGeneralSettingsStore from "../../../../store/generalSettings/generalSe
 import { ProductHeading } from "../../../../theme/productBrand";
 import { getHttpErrorMessage } from "../../../../config/httpFeedback";
 import { nodiaAiEligibilityReasonKey, nodiaAiRunErrorKey } from "../../infrastructure/eligibilityPresentation";
+import { isNodiaAiRateLimited } from "../../infrastructure/readRecovery";
 import { useConversationDraft } from "../../infrastructure/useConversationDraft";
 import { captureTranscriptAnchor, restoreTranscriptAnchor, type TranscriptAnchor } from "../../infrastructure/transcriptViewport";
 import { useNodiaAiStatusRefresh } from "../../infrastructure/useNodiaAiStatusRefresh";
@@ -276,6 +277,8 @@ function ChatPage() {
     saving ||
     updateConversation.isPending;
   const readBusy = detail.isFetching || history.isFetching;
+  const contentRateLimited = detail.rateLimited || history.rateLimited;
+  const rateLimitRecoveryFailed = (detail.rateLimited && detail.isError) || (history.rateLimited && history.isError);
   const recoveryDisabled = !detail.draftAuthorized || busy || readBusy || detail.isError;
   const sendDisabled =
     !chat ||
@@ -346,7 +349,7 @@ function ChatPage() {
     setOperationError(null);
   };
   const recoverContent = () =>
-    Promise.all([detail.refetch(), history.refetch()]);
+    Promise.all([detail.refetch({ cancelRefetch: false }), history.refetch({ cancelRefetch: false })]);
   const loadOlderMessages = async () => {
     const node = messageScroll.current;
     if (!chatId || !node || history.isFetching || recording) return;
@@ -445,7 +448,8 @@ function ChatPage() {
     }
   };
   const applyConfiguration = async (change: NodiaAiConfigurationChange) => {
-    if (!chat || chat.read_only || active || inFlight.current) return;
+    if (!chat || chat.read_only || active || inFlight.current || configurationError || detail.isError || readBusy)
+      throw new Error("nodia_ai:configuration_not_ready");
     const sourceChat = chat.conversation_id;
     inFlight.current = true;
     setSaving(true);
@@ -469,14 +473,25 @@ function ChatPage() {
       }
       if (currentChat.current === sourceChat) { setOverlay(null); setInlineDirty(false); }
     } catch (error) {
-      if (currentChat.current === sourceChat)
-        setConfigurationError(getHttpErrorMessage(error));
-      void detail.refetch();
+      if (currentChat.current === sourceChat) {
+        setConfigurationError(isNodiaAiRateLimited(error) ? t("configuration.rate_limited") : getHttpErrorMessage(error));
+        void detail.refetch({ cancelRefetch: false });
+      }
       throw error;
     } finally {
       inFlight.current = false;
       setSaving(false);
     }
+  };
+  const recoverConfiguration = async () => {
+    if (!configurationError) {
+      await catalog.refetch();
+      return;
+    }
+    const result = await detail.refetch({ cancelRefetch: false });
+    if (currentChat.current === chatId && result.isSuccess && result.data
+      && result.data.conversation.conversation_id === chatId && !result.data.conversation.read_only)
+      setConfigurationError(current => current === configurationError ? null : current);
   };
   const historyContent = (collapsed: boolean, inDrawer = false) => (
     <ConversationHistory
@@ -567,7 +582,14 @@ function ChatPage() {
             {requestedId && !chatId && (
               <Alert severity="error">{t("invalid_chat")}</Alert>
             )}
-            {detail.isError && (
+            {contentRateLimited && (
+              <Alert severity="info" role="status" action={rateLimitRecoveryFailed && (
+                <Button variant="contained" disabled={readBusy} onClick={() => void recoverContent()}>{t("retry")}</Button>
+              )}>
+                {t(rateLimitRecoveryFailed ? "read_rate_limited" : "read_rate_limit_recovery")}
+              </Alert>
+            )}
+            {detail.isError && !detail.rateLimited && (
               <Alert
                 severity="error"
                 action={
@@ -697,7 +719,7 @@ function ChatPage() {
                   conversationId={chatId!} currentRunId={run?.run_id} />
               ))}
             </Skeleton>
-            {history.isError && (
+            {history.isError && !history.rateLimited && (
               <Alert
                 severity="error"
                 action={
@@ -810,7 +832,7 @@ function ChatPage() {
                   isSaving={saving} readOnly={busy || recording || attachments.busy || uncertain === chatId || detail.isError}
                   locked={turnInProgress}
                   error={configurationError ?? (catalog.isError ? t("catalog_error") : null)}
-                  onRetry={() => { setConfigurationError(null); void catalog.refetch(); void detail.refetch(); }}
+                  onRetry={() => void recoverConfiguration()}
                   hasMore={!!catalog.hasNextPage} onLoadMore={() => void catalog.fetchNextPage()}
                   onApply={applyConfiguration} />
               </Box>} />

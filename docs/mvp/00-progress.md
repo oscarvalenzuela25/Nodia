@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**NodiaAI — conciliación Agentic y recuperación de observación,
+2026-11-29.** El candidato local reconcilia turnos inciertos con
+recibo terminal nativo, conserva el ACK diferido y recupera las
+consultas del chat ante HTTP 429. Teacher conserva el recibo cuando
+v1 carece de enlace al destino. La aceptación productiva continúa
+en el [plan de QA](../QA/plan-fix-nodiaai-lecturas-20261129.md).
+
 **Negocios — edición y vinculación OCR, 2026-11-28.** El candidato local
 incorpora código de barras, unidad, proveedor y precio alternativo a la
 revisión del borrador. La cabecera de Negocios libera el espacio del

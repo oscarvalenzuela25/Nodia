@@ -23,6 +23,8 @@
   "welcome_detail": "Cada conversación comienza con tu configuración predeterminada. Puedes cambiar proveedor, modo, modelo e intensidad entre mensajes.",
   "invalid_chat": "El identificador de esta conversación no es válido.",
   "detail_error": "No pudimos recuperar este chat. Puede haber expirado o ya no estar autorizado.",
+  "read_rate_limit_recovery": "La actualización se reanudará tras una pausa por demasiadas solicitudes. Conservamos los datos cargados.",
+  "read_rate_limited": "La actualización está temporalmente limitada. Los datos cargados siguen disponibles.",
   "checking_selection": "Comprobando la disponibilidad de esta selección…",
   "selection_unavailable": "Configura una selección disponible antes de enviar mensajes.",
   "eligibility_error": "No pudimos comprobar la disponibilidad de esta selección.",
@@ -147,6 +149,7 @@
     }
   },
   "configuration": {
+    "rate_limited": "El guardado está temporalmente limitado. Revisa el estado actual antes de volver a aplicar la selección.",
     "title": "Configuración del chat",
     "description": "Se aplicará a los próximos turnos de esta conversación.",
     "close": "Cerrar configuración",

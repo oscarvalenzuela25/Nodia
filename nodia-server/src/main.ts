@@ -59,7 +59,7 @@ async function bootstrap() {
   app.enableCors({
     origin: authConfig.origins,
     credentials: true,
-    exposedHeaders: ['Retry-After', 'Content-Disposition', 'X-Content-SHA256'],
+    exposedHeaders: ['Retry-After', 'Retry-After-burst', 'Content-Disposition', 'X-Content-SHA256'],
   });
 
   // Enable global validation pipe

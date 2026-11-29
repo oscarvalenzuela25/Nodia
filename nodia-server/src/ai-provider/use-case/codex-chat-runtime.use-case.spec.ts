@@ -21,7 +21,7 @@ import { policyEnvelope } from '../../nodia-ai-runtime/use-case/runtime.fixture.
 import type { NodiaAiAdapterRequest } from '../../nodia-ai-adapter/types/nodia-ai-adapter.types.js';
 import { CodexChatRuntime } from '../../common/ai/codex/codex-chat-runtime.js';
 import { CodexChatJournal } from '../../common/ai/codex/codex-chat-journal.js';
-import { CodexChatAcceptanceStore } from '../../common/ai/codex/codex-chat-acceptance.js';
+import { CodexChatMcpAcceptanceStore } from '../../common/ai/codex/codex-chat-acceptance.js';
 import {
   CodexChatAdmissionError,
   type CodexChatRequest,
@@ -310,8 +310,8 @@ function fixture(
   const source = {
     manager: { query: vi.fn(async () => [row]) },
   } as unknown as DataSource;
-  const acceptance = new CodexChatAcceptanceStore();
-  vi.spyOn(acceptance, 'read').mockResolvedValue(null);
+  const acceptance = new CodexChatMcpAcceptanceStore();
+  vi.spyOn(acceptance, 'readForSelection').mockResolvedValue(null);
   const adapter = new CodexNodiaAiAdapterUseCase(
     source,
     facade,

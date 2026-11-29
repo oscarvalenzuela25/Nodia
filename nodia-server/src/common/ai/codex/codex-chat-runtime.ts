@@ -806,6 +806,19 @@ export class CodexChatRuntime {
       terminalProof: this.journal.proof(record) };
   }
 
+  async observeTerminal(
+    identity: CodexChatIdentity,
+    signal: AbortSignal,
+  ): Promise<NodiaAiRuntimeTerminalProof | null> {
+    signal.throwIfAborted();
+    assertCodexChatIdentity(identity);
+    const record = await this.journal.read(identity.attemptId);
+    signal.throwIfAborted();
+    return record && sameCodexChatIdentity(record.identity, identity) && terminal(record)
+      ? this.journal.proof(record)
+      : null;
+  }
+
   async reconcile(
     identity: CodexChatIdentity,
     signal: AbortSignal,

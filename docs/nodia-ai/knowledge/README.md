@@ -1,5 +1,12 @@
 # Contexto funcional de productos para NodiaAI
 
+La [ficha del Worker durable](nodia-ai/features/durable-worker.md)
+describe la conciliación automática de turnos Agentic. En las
+[observaciones de chat](../../mvp/62-nodia-ai-ai16-observation-navigation.md#destinos-sin-representación-en-resultnavigation-v1),
+los destinos que carecen de representación en ResultNavigation v1
+conservan su recibo sin enlace.
+
+
 La [ficha candidata de pagos combinados](businesses/features/combined-sale-payments.md)
 documenta el POS manual y el filtro de Ventas. Las consultas activas de
 NodiaAI conservan el contrato firmado y el alcance de solo lectura.

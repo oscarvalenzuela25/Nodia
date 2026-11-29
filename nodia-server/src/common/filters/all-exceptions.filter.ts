@@ -124,7 +124,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       const code = typeof candidate === 'string' && /^(?:nodia_ai|auth):[a-z0-9_]{1,100}$/.test(candidate)
         ? candidate : status === 400 || status === 413 ? 'nodia_ai:invalid_input'
         : status === 401 ? 'auth:session_expired' : status === 403 ? 'nodia_ai:capability_denied'
-        : status === 404 ? 'nodia_ai:conversation_not_found' : 'nodia_ai:request_failed';
+        : status === 404 ? 'nodia_ai:conversation_not_found'
+        : status === 429 ? 'nodia_ai:rate_limited' : 'nodia_ai:request_failed';
       const provided = response.getHeader('X-Request-Id');
       const correlationId = typeof provided === 'string' && /^[a-f0-9-]{36}$/i.test(provided) ? provided : randomUUID();
       const retry = detail?.retry_after_seconds;

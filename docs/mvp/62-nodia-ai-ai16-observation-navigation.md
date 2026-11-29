@@ -63,3 +63,11 @@ Pendientes ajenos: SSE/token streaming real, preparación/confirmación/escritur
 Ficha actualizada: [coordinación](../nodia-ai/knowledge/nodia-ai/features/conversation-coordination.md). Decisión técnica: [ADR-043](../architecture/decisions/ADR-043-nodia-ai-durable-observation.md).
 
 Cierre local:19 comprobaciones de productores y29 HTTP/autoridad con PostgreSQL16 desechable, además de la regresión helper anterior fallida→actual correcta. Gemini real completó desde la página1dispatch/1tool/7RPC y7eventos; se salió durante ejecución, regresó, abrió metadata y navegó al módulo sin replay. Resultado0/0 contrastado con SQL. La [activación local](../evidence/nodia-ai-ai16-lab-activation.json) conserva proveedor/perfil/dependencias y registra backup previo, único índice y21migraciones. Servicios permanecen encendidos. [Resumen verificable](../evidence/nodia-ai-ai16-validation.json); no acredita VPS público o gates pendientes de AI-15.
+
+### Destinos sin representación en ResultNavigation v1
+
+Una consulta ya autorizada conserva su recibo y sus metadatos aunque el
+destino canónico carezca de representación en la navegación v1. El
+proyector deja en ese caso la lista de enlaces vacía. Teacher está
+cubierto por esta regla. Las referencias y el esquema del recibo se
+conservan junto con la reautorización de la lectura.
