@@ -80,7 +80,7 @@ export default function SaleLineList({ lines, images, disabled, imageLoading, im
             </Copy>
             <LineControls>
               <QuantityStepper name={line.name} quantity={line.quantity} inputValue={quantityDrafts[line.product_id]} disabled={disabled}
-                incrementDisabled={stockThousandths !== null && currentQuantity !== null && currentQuantity + 1000n > stockThousandths}
+                incrementDisabled={line.allow_zero_stock_sales !== true && stockThousandths !== null && currentQuantity !== null && currentQuantity + 1000n > stockThousandths}
                 onIncrement={() => onStep(line.product_id, 1)} onDecrement={() => onStep(line.product_id, -1)} onInputChange={(raw) => onQuantity(line.product_id, raw)} />
               <LineTotal variant="body2">
                 <Box component="span" sx={visuallyHidden}>{t("business:pos.line_total", { total: subtotal })}</Box>

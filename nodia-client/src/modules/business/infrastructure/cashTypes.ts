@@ -72,10 +72,20 @@ type OcrProductTarget = CashRevision & { product_id: string };
 
 export type OcrStockAction = { mode: "add" | "replace"; quantity: number };
 
+export type PriceRuleScope = "session" | "permanent";
+export type OcrPriceUpdateRule = import("./types").ProductPriceUpdateRule & {
+  divisor: number;
+  target_expected_version: number;
+  rule_scope: PriceRuleScope;
+  divisor_scope: PriceRuleScope;
+};
+
 export type OcrConfirmationItem = {
   line: OcrConfirmationLine;
   track_stock?: boolean;
+  allow_zero_stock_sales?: boolean;
   stock_action?: OcrStockAction;
+  price_update_rule?: OcrPriceUpdateRule;
 } & (
   | { kind: "create"; product: OcrProductFields & { code: string } }
   | ({ kind: "update"; product: OcrProductFields } & OcrProductTarget)

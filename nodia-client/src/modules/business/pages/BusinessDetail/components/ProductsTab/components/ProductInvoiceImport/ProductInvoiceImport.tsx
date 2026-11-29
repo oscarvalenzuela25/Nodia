@@ -6,6 +6,9 @@ import InvoicePriceReview from "./InvoicePriceReview";
 import InvoiceStockCell from "./InvoiceStockCell";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import InvoiceProductMatch from "./InvoiceProductMatch";
+import PriceRuleEditor from "../PriceRuleEditor";
+import { invoicePriceUpdateNeedsReview, invoicePriceUpdatesOverlap, invoicePriceValues, prepareInvoicePriceUpdate, rememberInvoicePriceUpdate } from "./invoicePriceUpdate";
+import PriceUpdatePreview from "../../../../../../components/PriceUpdatePreview";
 import PriceSuggestion from "../PriceSuggestion";
 import InvoiceRowActions from "./InvoiceRowActions";
 import BusinessWorkflow from "../../../../../../components/BusinessWorkflow";
@@ -22,8 +25,10 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
+  FormControlLabel,
   Grid,
   IconButton,
   Paper,
@@ -50,6 +55,7 @@ import { sileo } from "sileo";
 import useAuth from "../../../../../../../../hooks/useAuth";
 
 import BaseModal from "../../../../../../../../components/BaseModal";
+import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
 import SelectSingleInput from "../../../../../../../../components/inputs/SelectSingleInput";
 import QueryErrorAlert from "../../../../../../../../components/QueryErrorAlert";
@@ -105,7 +111,7 @@ import {
   MAX_OCR_CONFIRMATION_ROWS,
   prepareInvoiceConfirmation,
 } from "./invoiceOcrConfirmation";
-import { evaluateInvoiceStock, invoiceStockTrackingChange, observeInvoiceStock, setInvoiceStockTracking, type InvoiceStockReview } from "./invoiceStock";
+import { evaluateInvoiceStock, invoiceStockTrackingChange, invoiceZeroSalesChange, observeInvoiceStock, setInvoiceStockTracking, type InvoiceStockReview } from "./invoiceStock";
 
 const parseNumericInput = (value: string): number => value.trim() ? Number(value) : Number.NaN;
 const numericInputValue = (value: number | undefined): string => typeof value === "number" && Number.isFinite(value) ? String(value) : "";
@@ -135,9 +141,10 @@ function ScopedProductInvoiceImport({
   cashScope,
   active,
 }: Props & { cashScope: CashScope; active: boolean }) {
-  const { t, i18n } = useTranslation(["business", "core", "ai_providers"]);
+  const { t, i18n } = useTranslation(["business", "core", "ai_providers", "product"]);
   const cashMutation = useCashMutation(cashScope);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const dropzoneRef = useRef<HTMLDivElement | null>(null);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
   const categoryPickerId = "ocr-cash-category";
   const shouldScrollToResults = useRef<boolean>(false);
@@ -162,6 +169,15 @@ function ScopedProductInvoiceImport({
   const [matchingRow, setMatchingRow] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [aliasReview, setAliasReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [priceReview, setPriceReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
+  const [priceRuleRow, setPriceRuleRow] = useState<InvoiceProvisionalRow | null>(null);
+  const [reviewedPriceRules, setReviewedPriceRules] = useState<string | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<{
+    businessId: string;
+    row: InvoiceProvisionalRow;
+    trigger: HTMLElement | null;
+  } | null>(null);
+  const removal = pendingRemoval?.businessId === businessId && rows.includes(pendingRemoval.row) ? pendingRemoval : null;
+  const removalProductName = removal?.row.name.trim() || removal?.row.code.trim();
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editFormData, setEditFormData] = useState<Partial<InvoiceProvisionalRow>>({});
   const [editTaxRate, setEditTaxRate] = useState<number>(19);
@@ -260,6 +276,7 @@ function ScopedProductInvoiceImport({
     (productsData?.data ?? []).filter((product) => product.business_id === businessId),
   [businessId, isPlaceholderData, productsData]);
   const catalog = useMemo(() => new Map(existingProducts.map((product) => [product.id, product])), [existingProducts]);
+  const ruleSourceProduct = priceRuleRow?.id ? catalog.get(priceRuleRow.id) : undefined;
   const revisionsToReview = rows.flatMap<{ row: InvoiceProvisionalRow; index: number; latest?: ProductEntity }>((row, index) => {
     if (!row.id) return [];
     const latest = catalog.get(row.id);
@@ -298,10 +315,20 @@ function ScopedProductInvoiceImport({
   const stockResults = useMemo(() => rows.map((row) => evaluateInvoiceStock(row.stockReview, row.quantity)), [rows]);
   const stockErrors = rows.map((row, index) => {
     const result = stockResults[index];
-    return result.error ?? (row.manual_match?.fields.length === 0 && !result.action &&
-      invoiceStockTrackingChange(row.stockReview) === undefined ? "business:ocr_stock_manual_change_required" : undefined);
+    return result.error ?? (row.manual_match?.fields.length === 0 && !result.action && !row.priceUpdate &&
+      invoiceStockTrackingChange(row.stockReview) === undefined && invoiceZeroSalesChange(row.stockReview) === undefined ? "business:ocr_stock_manual_change_required" : undefined);
   });
-  const hasErrors = rows.some((row, index) => !row.isValid || stockErrors[index]);
+  const priceRuleReview = rows.map(row => {
+    const rule = row.priceUpdate?.rule;
+    const target = rule ? catalog.get(rule.target_product_id) : undefined;
+    const missing = row.priceUpdate === undefined && row.id && catalog.get(row.id)?.price_update_rule;
+    return !!missing || invoicePriceUpdateNeedsReview(row) || !!(rule && target?.version && target.version > rule.target_expected_version);
+  });
+  const priceRuleOverlap = invoicePriceUpdatesOverlap(rows);
+  const preparedPriceRules = rows.flatMap(row => row.priceUpdate ? [[row.priceUpdate.rule, row.priceUpdate.reviewedSource]] : []);
+  const priceReviewKey = preparedPriceRules.length ? JSON.stringify(preparedPriceRules) : null;
+  const allPricesReviewed = !priceReviewKey || priceReviewKey === reviewedPriceRules;
+  const hasErrors = priceRuleOverlap || rows.some((row, index) => !row.isValid || stockErrors[index] || priceRuleReview[index]);
   const sourceChanged = !reviewSource || reviewSource.file !== file || reviewSource.providerId !== selectedProviderId ||
     reviewSource.businessId !== businessId;
   const invalidFile = !file || !canConfirmInvoiceFile(file);
@@ -315,7 +342,7 @@ function ScopedProductInvoiceImport({
   const invalidRowCount = rows.length > MAX_OCR_CONFIRMATION_ROWS;
   const canSave = active && !isBusy && !isPlaceholderData && !productsError && rows.length > 0 &&
     !sourceChanged && !invalidFile && !invalidAmount && !invalidDate && !invalidRowCount &&
-    isInvoiceFolio(invoiceCode) && !hasErrors && revisionsToReview.length === 0;
+    isInvoiceFolio(invoiceCode) && !hasErrors && allPricesReviewed && revisionsToReview.length === 0;
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (isUploadDisabled || analysisIntent.current) return;
@@ -430,7 +457,8 @@ function ScopedProductInvoiceImport({
       setInvoiceIssueDate(response.data?.issue_date ?? "");
       setReviewSource({ file, providerId: selectedProviderId, businessId });
       shouldScrollToResults.current = true;
-      setRows(mappedRows);
+      setReviewedPriceRules(null);
+      setRows(mappedRows.map(row => rememberInvoicePriceUpdate(row, catalog)));
       transport.emit('draft_ready');
       transport.finish();
     } catch (error) {
@@ -458,9 +486,22 @@ function ScopedProductInvoiceImport({
     sileo.success({ title: t("business:invoice_analysis_cancelled_title"), description: t("business:invoice_analysis_cancelled_description") });
   };
 
-  const handleRemoveRow = (index: number) => {
+  const requestRemoveRow = (row: InvoiceProvisionalRow, trigger: HTMLElement | null) => {
     if (isBusy || analysisIntent.current) return;
-    setRows((prev) => validateInvoiceRows(prev.filter((_, idx) => idx !== index)));
+    setPendingRemoval({ businessId, row, trigger });
+  };
+
+  const cancelRemoveRow = () => {
+    setPendingRemoval(null);
+    requestAnimationFrame(() => removal?.trigger?.focus({ preventScroll: true }));
+  };
+
+  const confirmRemoveRow = () => {
+    if (!removal || isBusy || analysisIntent.current) return;
+    setRows((previous) => validateInvoiceRows(previous.filter((row) => row !== removal.row)));
+    setPendingRemoval(null);
+    sileo.success({ title: t("business:invoice_remove_row_success") });
+    requestAnimationFrame(() => (resultsSectionRef.current ?? dropzoneRef.current)?.focus());
   };
 
   const handleStockReviewChange = (index: number, update: (review: InvoiceStockReview) => InvoiceStockReview) => {
@@ -510,7 +551,10 @@ function ScopedProductInvoiceImport({
     try {
       if (rows.some(row => row !== matchingRow.row && row.id === product.id)) throw new Error(t("business:invoice_match_duplicate_target"));
       const bound = bindInvoiceRow(matchingRow.row, product, fields, businessId);
-      setRows(previous => validateInvoiceRows(previous.map(row => row === matchingRow.row ? bound : row)));
+      if (matchingRow.row.id !== bound.id) bound.priceUpdate = undefined;
+      const catalogWithSource = new Map(catalog).set(product.id, product);
+      const prepared = rememberInvoicePriceUpdate(bound, catalogWithSource);
+      setRows(previous => validateInvoiceRows(previous.map(row => row === matchingRow.row ? prepared : row)));
       sileo.success({ title: t("business:invoice_match_prepared") });
       return true;
     } catch (error) {
@@ -589,8 +633,8 @@ function ScopedProductInvoiceImport({
     if (outcome?.status === "committed" && outcome.operation === "invoice_ocr_confirm") {
       onSuccess();
     }
-    if (outcome?.status === "rejected" && outcome.operation === "invoice_ocr_confirm" && rows.some((row) => row.id) &&
-      ["product:version_conflict", "business:cash_version_conflict", "business:resource_not_found"].includes(outcome.error.message)) {
+    if (outcome?.status === "rejected" && outcome.operation === "invoice_ocr_confirm" && rows.some((row) => row.id || row.priceUpdate) &&
+      ["product:version_conflict", "business:cash_version_conflict", "business:resource_not_found", "product:price_update_target_conflict"].includes(outcome.error.message)) {
       void refetchProducts();
     }
   };
@@ -916,6 +960,7 @@ function ScopedProductInvoiceImport({
 
           {/* Dropzone Box */}
           <DropzoneBox
+            ref={dropzoneRef}
             onClick={() => !isUploadDisabled && !analysisIntent.current && fileInputRef.current?.click()}
             onDragOver={handleDragOver}
             onDragEnter={handleDragEnter}
@@ -1135,6 +1180,7 @@ function ScopedProductInvoiceImport({
 
           <Box sx={{ display: "grid", gap: 1, mb: 2 }}>
             {sourceChanged && <Alert severity="warning">{t("business:cash.ocr_source_changed")}</Alert>}
+            {priceRuleOverlap && <Alert severity="error">{t("product:price_update_overlap")}</Alert>}
             {invalidFile && <Alert severity="error">{t("business:cash.ocr_invalid_file")}</Alert>}
             {invalidRowCount && <Alert severity="error">{t("business:cash.ocr_max_items")}</Alert>}
             <CashMutationFeedback
@@ -1189,6 +1235,11 @@ function ScopedProductInvoiceImport({
           </Box>
 
           {/* Table Header / Save Action */}
+          {priceReviewKey && <FormControlLabel
+            label={t("business:price_update.review_invoice", { count: preparedPriceRules.length })}
+            control={<Checkbox checked={allPricesReviewed} disabled={isBusy || sourceChanged || priceRuleOverlap || priceRuleReview.some(Boolean)}
+              onChange={(_, checked) => setReviewedPriceRules(checked ? priceReviewKey : null)} />}
+          />}
           <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 2 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
               {t("business:provisional_table_title", { count: rows.length })}
@@ -1370,7 +1421,17 @@ function ScopedProductInvoiceImport({
                       <TableCell align="right">
                         <InvoiceRowActions index={idx} disabled={isBusy}
                           onMatch={() => { if (!isBusy && !analysisIntent.current) setMatchingRow({ businessId, row }); }}
-                          onEdit={() => handleOpenEdit(idx)} onRemove={() => handleRemoveRow(idx)} />
+                          onPriceRule={!sourceChanged ? () => {
+                            if (!isBusy && !analysisIntent.current) setPriceRuleRow(row);
+                          } : undefined}
+                          onEdit={() => handleOpenEdit(idx)} onRemove={(trigger) => requestRemoveRow(row, trigger)} />
+                        {priceRuleReview[idx] && <Typography variant="caption" sx={{ display: "block" }} color="error.main">
+                          {t("business:price_update.review_again")}
+                        </Typography>}
+                        {row.priceUpdate && !priceRuleReview[idx] && <Box sx={{ minWidth: 200, maxWidth: 300, mt: 1, textAlign: "left" }}>
+                          <PriceUpdatePreview source={invoicePriceValues(row)} target={row.priceUpdate.target}
+                            divisor={row.priceUpdate.rule.divisor} fields={row.priceUpdate.rule.fields} showTarget />
+                        </Box>}
                       </TableCell>
                     </TableRow>
 
@@ -1441,6 +1502,33 @@ function ScopedProductInvoiceImport({
 
       {matchingRow && <InvoiceProductMatch key={rows.indexOf(matchingRow.row)} businessId={businessId} row={matchingRow.row} disabled={isBusy || matchingRow.businessId !== businessId} onClose={() => setMatchingRow(null)} onApply={handleBindProduct} />}
 
+      {!sourceChanged && priceRuleRow && rows.includes(priceRuleRow) && (
+        <PriceRuleEditor mode="ocr" businessId={businessId} disabled={isBusy}
+          source={{
+            ...invoicePriceValues(priceRuleRow),
+            id: priceRuleRow.id,
+            name: priceRuleRow.name,
+            barcode: ruleSourceProduct?.barcode,
+            code: priceRuleRow.invoice_code ?? priceRuleRow.code,
+            price_update_rule: ruleSourceProduct?.price_update_rule,
+            price_update_divisor: ruleSourceProduct?.price_update_divisor,
+          }}
+          prepared={priceRuleRow.priceUpdate?.rule}
+          onPrepare={(rule, target) => {
+            if (isBusy || sourceChanged || analysisIntent.current || !rows.includes(priceRuleRow)) return false;
+            if (rule && (!target || target.business_id !== businessId || target.id !== rule.target_product_id ||
+              target.version !== rule.target_expected_version || target.id === priceRuleRow.id)) return false;
+            setRows(previous => previous.map(row => row === priceRuleRow ? {
+              ...row,
+              priceUpdate: rule && target ? prepareInvoicePriceUpdate(row, rule, target) : null,
+            } : row));
+            sileo.success({ title: t(rule ? "business:price_update.prepared" : "business:price_update.removed") });
+            return true;
+          }}
+          onClose={() => setPriceRuleRow(null)}
+        />
+      )}
+
       {aliasReview && aliasReview.businessId === businessId && rows.includes(aliasReview.row) && <InvoiceAliasReview key={`${businessId}:${rows.indexOf(aliasReview.row)}`} name={aliasReview.row.name} alias={aliasReview.row.alias}
         disabled={isBusy}
         onApply={handleApplyAlias} onClose={() => setAliasReview(null)} />}
@@ -1448,6 +1536,19 @@ function ScopedProductInvoiceImport({
       {priceReview && priceReview.businessId === businessId && rows.includes(priceReview.row) && <InvoicePriceReview key={`${businessId}:${rows.indexOf(priceReview.row)}`}
         price={priceReview.row.sale_price} disabled={isBusy}
         onApply={handleApplyPrice} onClose={() => setPriceReview(null)} />}
+
+      {removal && <ConfirmDialog
+        open
+        autoFocusCancel
+        confirmDisabled={isBusy}
+        title={t("business:invoice_remove_row_title")}
+        message={removalProductName
+          ? t("business:invoice_remove_row_named", { name: removalProductName })
+          : t("business:invoice_remove_row_unnamed")}
+        confirmText={t("business:invoice_remove_row_confirm")}
+        onClose={cancelRemoveRow}
+        onConfirm={confirmRemoveRow}
+      />}
 
       {quickCategory && (
         <QuickCashCategoryForm
@@ -1537,6 +1638,23 @@ function ScopedProductInvoiceImport({
               }
               label={t("business:stock_tracking.track")}
               labelPlacement="start"
+            />
+          </SwitchWrapper>
+          <SwitchWrapper>
+            <StyledFormControlLabel labelPlacement="start" label={t("business:stock_tracking.allow_zero_sales")}
+              control={<StyledSwitch
+                disabled={isBusy || sourceChanged || !editFormData.stockReview?.tracking}
+                checked={editFormData.stockReview?.allowZeroSales === true}
+                onChange={(_, allowZeroSales) => {
+                  if (isBusy || analysisIntent.current || sourceChanged) return;
+                  setEditFormData((previous) => ({
+                    ...previous,
+                    stockReview: { ...(previous.stockReview ?? observeInvoiceStock()), allowZeroSales },
+                  }));
+                }}
+                name="allow_zero_stock_sales"
+                slotProps={{ input: { role: "switch" } }}
+              />}
             />
           </SwitchWrapper>
 

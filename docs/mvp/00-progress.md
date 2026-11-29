@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Stock cero, retiro de filas OCR y reglas de precios — 2026-11-29.**
+El corte local activa el control de stock en altas, incorpora el permiso de
+vender con saldo cero y pide confirmación para quitar una fila del OCR.
+La regla de precios entre productos se implementa en Productos y OCR con
+vigencia independiente de configuración y divisor. [Plan94 §49](94-business-point-of-sale-and-product-refactor.md#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
+
 **Incorporación de OpenCode — 2026-11-25.** El
 [catastro de modelos](114-ai-model-usage-inventory.md) reúne los recorridos
 de QA al incorporar un proveedor o selección. El

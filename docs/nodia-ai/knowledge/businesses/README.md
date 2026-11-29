@@ -4,7 +4,7 @@
   "document_id": "businesses",
   "product_id": "businesses",
   "kind": "product",
-  "revision": 75,
+  "revision": 76,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -642,7 +642,8 @@ Los modos operativos son Agentic y API key conforme90/92. Function calling API n
 | Proveedores comerciales | [suppliers](features/suppliers.md); [ampliación candidata§42](features/product-price-calculator-and-invoice-binding.md#redondeo-división-y-contratos-manuales--solicitud2026-11-17) | use_ocr local con defaultfalse y filtro sólo OCR; QA final común registrada en evidencia2026-11-17 | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
 | Contactos de proveedores | [supplier-contacts](features/supplier-contacts.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
 | Productos | [products](features/products.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
-| Stock opcional de productos | [product-stock-tracking](features/product-stock-tracking.md) | Implementado localmente en [Plan94 §47](../../../mvp/94-business-point-of-sale-and-product-refactor.md#47-stock-opcional-por-producto) | Ficha candidata. Lecturas de Productos e Historial adaptadas a la revisión 4 | `/business` |
+| Stock opcional de productos | [product-stock-tracking](features/product-stock-tracking.md) | Implementación local de altas y ventas con stock cero en [Plan94 §49](../../../mvp/94-business-point-of-sale-and-product-refactor.md#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29) | Ficha candidata. El catálogo publicado conserva sus contratos de lectura. | `/business` |
+| Actualización de precios entre productos | [Reglas de precios](features/product-price-calculator-and-invoice-binding.md#reglas-de-precios-entre-productos) | Reglas en flujos nativos de Productos y Facturas OCR | Ficha candidata, validación local en curso | `/business` |
 | Calculadora local y vinculación OCR revisada | [product-price-calculator-and-invoice-binding](features/product-price-calculator-and-invoice-binding.md) | Rev15: redondeo/división, use_ocr y folio opcional locales; QA final común registrada en evidencia2026-11-17. Cortes VM previos conservados en cuerpo | Draft/partial/unregistered/approval:null; sin nueva publicación | `/business` |
 | Historial de productos | [product-logs](features/product-logs.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
 | Punto de venta, ventas y reportes | [point-of-sale-and-sales](features/point-of-sale-and-sales.md) | POS manual desplegado por los recibos previos; ampliación local R24 pendiente de su integración/adopción | Rev5 conserva su aprobación histórica; R17 limita ventas a dos lecturas/cero escritores. Fichas R24 draft sin publicación nueva | `/tools/business`, y módulo NodiaAI para chat |

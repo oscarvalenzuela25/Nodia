@@ -6,17 +6,24 @@ import type { ProductEntity } from "../../../../../../infrastructure/types";
 export interface InvoiceStockReview {
   observedTracking: boolean;
   observedBalance: number | null;
+  observedAllowZeroSales: boolean;
+  allowZeroSales: boolean;
   tracking: boolean;
   mode: OcrStockAction["mode"];
   quantity?: string;
 }
 
-export function observeInvoiceStock(product?: Pick<ProductEntity, "track_stock" | "stock">): InvoiceStockReview {
-  const tracking = product?.track_stock === true;
+export function observeInvoiceStock(product?: Pick<ProductEntity, "track_stock" | "stock" | "allow_zero_stock_sales">): InvoiceStockReview {
+  const tracking = product ? product.track_stock === true : true;
+  const allowZeroSales = product?.allow_zero_stock_sales === true;
   const observedBalance = product
     ? typeof product.stock === "number" && Number.isFinite(product.stock) ? product.stock : null
     : 0;
-  return { observedTracking: tracking, observedBalance, tracking, mode: "add" };
+  return {
+    observedTracking: tracking, observedBalance, tracking, mode: "add",
+    observedAllowZeroSales: allowZeroSales, allowZeroSales,
+    ...(product ? {} : { quantity: "" }),
+  };
 }
 
 export function setInvoiceStockTracking(review: InvoiceStockReview, tracking: boolean): InvoiceStockReview {
@@ -34,15 +41,20 @@ export function invoiceStockTrackingChange(review?: InvoiceStockReview): boolean
   return review && review.tracking !== review.observedTracking ? review.tracking : undefined;
 }
 
+export function invoiceZeroSalesChange(review?: InvoiceStockReview): boolean | undefined {
+  return review && review.allowZeroSales !== review.observedAllowZeroSales ? review.allowZeroSales : undefined;
+}
+
 export function reviewLatestInvoiceStock(
   next: InvoiceStockReview,
   previous?: InvoiceStockReview,
 ): InvoiceStockReview {
   if (!previous) return next;
   const tracking = invoiceStockTrackingChange(previous) ?? next.tracking;
+  const allowZeroSales = invoiceZeroSalesChange(previous) ?? next.allowZeroSales;
   return tracking
-    ? { ...next, tracking, mode: previous.mode, quantity: previous.quantity }
-    : setInvoiceStockTracking(next, false);
+    ? { ...next, tracking, allowZeroSales, mode: previous.mode, quantity: previous.quantity }
+    : { ...setInvoiceStockTracking(next, false), allowZeroSales };
 }
 
 type StockError = "business:stock_tracking.invalid" | "business:ocr_stock_replace_invalid_balance";

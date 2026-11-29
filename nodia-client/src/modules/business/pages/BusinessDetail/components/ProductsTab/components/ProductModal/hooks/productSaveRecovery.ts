@@ -32,11 +32,14 @@ export interface ProductSaveJournal {
 export const productSaveKey = (actorId: string, businessId: string, productId: string | null) =>
   `nodia:product-image-recovery:${actorId}:${businessId}:${productId ?? "new"}`;
 export const validVersion = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+// Source and target revisions protect writes. They are not field values and
+// disappear from acknowledged price changes when retrying a separate image.
 export const fieldsFingerprint = (data: ProductFormData): string => JSON.stringify([
   data.code, data.name, data.barcode, data.measurement_unit, data.cost_price, data.cost_price_tax,
   data.sale_price, data.offer_price, data.is_offer_enabled,
   data.track_stock, data.provider_id || null, data.is_active, data.alias ?? null,
   data.stock ?? null,
+  ...(data.allow_zero_stock_sales === undefined ? [] : [data.allow_zero_stock_sales]),
 ]);
 const localFiles = new WeakMap<File, string>();
 export const imageFingerprint = (change: ProductImageChange): string | null => {

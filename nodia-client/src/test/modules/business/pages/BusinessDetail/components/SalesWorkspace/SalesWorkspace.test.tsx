@@ -222,6 +222,26 @@ describe("manual point of sale checkout controls", () => {
     expect(saved).toMatchObject({ expected_unit_price: "13000", expected_product_version: 4, quantity: 1 });
     expect(saved.unit_price_override).toBeUndefined();
   });
+  it("reviews a linked destination before a permanent POS price update and sends its exact revision", async () => {
+    Object.assign(state, { lines: [line], dirty: true });
+    state.setLines.mockReturnValue(true);
+    const source = { ...product, price_update_rule: { target_product_id: "cookie", fields: ["sale_price"] }, price_update_divisor: 12 };
+    vi.mocked(getProduct).mockResolvedValueOnce(source as ProductEntity)
+      .mockResolvedValueOnce({ ...product, id: "cookie", name: "Galleta individual", version: 7, sale_price: 800 });
+    state.updateProduct.mockResolvedValue({ ...product, version: 4, sale_price: 12000, effective_price: "12000" });
+    renderWorkspace();
+    await userEvent.click(screen.getByRole("button", { name: "Editar precio Producto de prueba" }));
+    await userEvent.clear(screen.getByLabelText("Precio CLP"));
+    await userEvent.type(screen.getByLabelText("Precio CLP"), "12000");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar precio normal del producto y desactivar la oferta" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Actualizar el producto vinculado" }));
+    expect(dialog.getByText(/Galleta individual/)).toHaveTextContent("$1.000");
+    expect(state.updateProduct).not.toHaveBeenCalled();
+    await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(state.updateProduct).toHaveBeenCalledWith({
+      id: product.id, payload: { expected_version: 3, sale_price: 12000, is_offer_enabled: false, price_update_target_expected_version: 7 },
+    }));
+  });
   it("preserves inline editing and the existing sale price when the product revision changed", async () => {
     Object.assign(state, { lines: [line], dirty: true });
     vi.mocked(getProduct).mockResolvedValue({ ...product, version: 4 });

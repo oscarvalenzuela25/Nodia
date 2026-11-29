@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import axios from "axios";
 import TextInput from "../../../../../../components/inputs/TextInput";
+import { dividePrice } from "../../../../../../components/PriceDivisionDialog/calculation";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import { getHttpErrorMessage, notifyHttpError } from "../../../../../../config/httpFeedback";
 import { getServerErrorCode } from "../../../../../../config/axiosInstance";
@@ -54,6 +55,18 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
   const wide = useMediaQuery(theme.breakpoints.up("lg"));
   const [fontScale, setFontScale] = useState(100);
   const [lookup, setLookup] = useState(false);
+  const [priceTargetReview, setPriceTargetReview] = useState<{ target: ProductEntity; next: number } | null>(null);
+  const priceTargetDecision = useRef<((accepted: boolean) => void) | null>(null);
+  const decidePriceTarget = (accepted: boolean) => {
+    priceTargetDecision.current?.(accepted);
+    priceTargetDecision.current = null;
+    setPriceTargetReview(null);
+  };
+  useEffect(() => () => {
+    priceTargetDecision.current?.(false);
+    priceTargetDecision.current = null;
+  }, [businessId]);
+
   const [missingBarcode, setMissingBarcode] = useState<{ id: number; scope: string; barcode: string; stage: "prompt" | "register" | "assign" } | null>(null);
   const missingSequence = useRef(0);
   const currentMissing = useRef<typeof missingBarcode>(null);
@@ -232,6 +245,19 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
       if (!current()) return false;
       if (product.business_id !== businessId) throw new Error("price_changed");
       const payload = permanentSalePricePatch(product, line, value);
+      if (product.price_update_rule?.fields.includes("sale_price") && product.sale_price !== payload.sale_price) {
+        const target = await getProduct(product.price_update_rule.target_product_id);
+        if (!current()) return false;
+        if (target.business_id !== businessId || target.id === product.id || !target.version) throw new Error("price_changed");
+        const next = dividePrice(Number(value), product.price_update_divisor ?? 1, "sale");
+        if (next === null) throw new Error("invalid_price");
+        setPriceTargetReview({ target, next });
+        setLookup(false);
+        const accepted = await new Promise<boolean>((resolve) => { priceTargetDecision.current = resolve; });
+        if (!accepted || !current()) return false;
+        setLookup(true);
+        payload.price_update_target_expected_version = target.version;
+      }
       mutating = true;
       const saved = await updateProduct.mutateAsync({ id, payload });
       mutating = false;
@@ -459,6 +485,15 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
         </li>)}
       </Box>}
     </ConfirmDialog>
+    <ConfirmDialog open={Boolean(priceTargetReview)} autoFocusCancel
+      onClose={() => decidePriceTarget(false)} onConfirm={() => decidePriceTarget(true)}
+      title={t("business:pos.price_rule_review_title")}
+      message={t("business:pos.price_rule_review_message", {
+        name: priceTargetReview?.target.name,
+        previous: currency(priceTargetReview?.target.sale_price ?? 0),
+        next: currency(priceTargetReview?.next ?? 0),
+      })}
+    />
     <ConfirmDialog open={unknown?.stage === "prompt"} onClose={dismissUnknown} onConfirm={() => setMissingBarcode(value => value?.scope === barcodeLookup.scope ? { ...value, stage: "register" } : null)}
       title={t("business:pos.register_product_title")} message={t("business:pos.register_product_description")}
       confirmText={t("business:pos.register_product_confirm")} cancelText={t("business:pos.register_product_decline")}

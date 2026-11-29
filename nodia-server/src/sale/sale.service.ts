@@ -78,7 +78,8 @@ export class SaleService {
     if (!ids.length) return [];
     const rows: (Omit<ProductSaleRow, 'stock'> & { stock: string })[] = await manager.query(
       `SELECT p.id::text,p.business_id::text,p.code,p.barcode,p.name,p.sale_price::text,p.offer_price::text,
-      is_offer_enabled,cost_price::text,cost_price_tax::text,version,is_active,track_stock,stock::text,measurement_unit
+      p.is_offer_enabled,p.cost_price::text,p.cost_price_tax::text,p.version,p.is_active,p.track_stock,
+      p.allow_zero_stock_sales,p.stock::text,p.measurement_unit
       FROM products p WHERE p.business_id=$1 AND p.id=ANY($2::bigint[]) ORDER BY p.id
       ${writeStock ? 'FOR NO KEY UPDATE' : 'FOR SHARE'}`,
       [businessId, ids],

@@ -1,0 +1,74 @@
+# Productos, OCR y POS — verificación local del 2026-11-29
+
+## Rama y punto de partida
+
+Los seis cambios documentales previos se guardaron en
+`codex/provider-visit-scheduling`, commit `b1840d70d`.
+La implementación parte de `origin/development` en `d49821ee4`,
+en la rama `codex/ocr-pos-stock-zero`.
+
+## Contratos comprobados
+
+- Quitar una fila OCR requiere confirmación, identifica el producto y
+  conserva las demás filas y el borrador al cancelar. El foco empieza
+  en Cancelar y vuelve a la acción al cerrar.
+- Las altas activan el control con saldo cero. El permiso de vender con
+  saldo cero empieza apagado. Al habilitarlo, el descuento consume sólo
+  existencias disponibles y mantiene cero como piso.
+- Productos persiste destino, campos y divisor. La edición de configuración
+  deja los precios intactos. Los precios seleccionados cambiados se propagan
+  una sola vez al destino revisado en la misma transacción.
+- OCR incorpora reglas recordadas al borrador y admite vigencia independiente
+  de relación y divisor. La factura guarda el comando revisado junto con
+  productos, historial y recibo. Un reenvío recupera el resultado original.
+- Se rechazan ciclos, autorreferencias, destinos de otro negocio,
+  colisiones entre filas y versiones antiguas. La FK compuesta impide
+  mover o eliminar destinos referenciados.
+- Los preparadores históricos de NodiaAI conservan el alcance de un producto
+  y requieren revisión nativa si el cambio necesita propagación.
+
+## Pruebas de cliente
+
+La corrida focalizada final de ocho archivos pasó 177 pruebas. Incluye
+PriceRuleEditor, invoicePriceUpdate, ProductModal, ProductInvoiceImport,
+ProductsTab, SalesWorkspace, importación CSV y recuperación de imágenes.
+Comprueba división, vigencias, lectura exacta de destino, error de guardado
+que conserva el formulario, confirmación y envío de versiones.
+La verificación adicional del carrito local pasó 93 pruebas en cinco archivos,
+incluida conservación del permiso tras recargar. Las corridas se solapan y
+sus cantidades se registran por separado.
+Después del ajuste de clave de caché pasaron 21 pruebas en cuatro archivos
+de editor y selección de producto. ESLint y Oxlint focalizados pasaron.
+Chromium abrió el editor funcional desde Productos, comprobó destino, divisor
+y bloqueo con divisor cero. A 390 px, ancho visible y scroll horizontal
+del diálogo coincidieron. El transporte de esta revisión visual es sintético.
+
+## Pruebas de servidor y PostgreSQL
+
+La corrida focalizada final de Productos y política de ventas pasó
+320 pruebas en 29 archivos.
+
+PostgreSQL 16.15 se ejecutó con un directorio nuevo bajo `.tmp/` y tres
+bases explícitamente marcadas como desechables. Las integraciones usan
+Nest compilado, HTTP y almacenamiento sintético.
+
+| Integración | Resultado |
+|---|---|
+| `business-sales.integration.mjs` | 40 comprobaciones correctas, incluidas migraciones, venta con saldo cero, decimales, concurrencia y replay |
+| `business-pricing-ocr.integration.mjs` | 9 comprobaciones correctas, incluido rechazo de propagación desde un escritor de un producto |
+| `business-cash-invoice.integration.mjs` | 11 comprobaciones correctas, incluidas reglas nativas/OCR, vigencias independientes, versión exacta, efectos de un salto y recibos |
+
+La migración de relaciones también se ejercitó bajo rollback externo en
+tablas temporales. Se verificaron FK por negocio, columna generada, valores
+iniciales, divisores no finitos y protección del rollback con configuración.
+
+## Compilación y límites
+
+Server compiló el conocimiento, políticas, Nest y contexto. Las huellas
+técnicas del registro se ajustaron para las fuentes modificadas. Las
+fichas candidatas conservan su estado documental y los bindings vigentes.
+Client compiló con tipado estricto. Vite informa chunks superiores a 500 kB.
+
+La evidencia cubre ejecución local y bases desechables. La aplicación de las
+dos migraciones y la adopción en el entorno de uso quedan pendientes.
+Las capturas de verificación permanecen fuera de Git en `output/`.

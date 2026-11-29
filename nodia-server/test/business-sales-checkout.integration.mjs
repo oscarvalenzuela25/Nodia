@@ -19,11 +19,11 @@ export async function verifyDirectSaleCheckout({
   ]);
   const [paid, zero, unavailable] = await db.query(
     `
-    INSERT INTO products(business_id,code,name,cost_price,cost_price_tax,sale_price,stock,barcode,is_active)
-    VALUES($1,'checkout-paid','Checkout paid',800,952,1500,7,'000017',true),
-      ($1,'checkout-zero','Checkout zero',0,0,0,0,null,true),
-      ($1,'checkout-unavailable','Checkout unavailable',0,0,100,4,null,false),
-      ($1,'checkout-unknown','Checkout unknown',0,0,100,4,null,true)
+    INSERT INTO products(business_id,code,name,cost_price,cost_price_tax,sale_price,stock,barcode,is_active,track_stock)
+    VALUES($1,'checkout-paid','Checkout paid',800,952,1500,7,'000017',true,false),
+      ($1,'checkout-zero','Checkout zero',0,0,0,0,null,true,false),
+      ($1,'checkout-unavailable','Checkout unavailable',0,0,100,4,null,false,false),
+      ($1,'checkout-unknown','Checkout unknown',0,0,100,4,null,true,false)
     RETURNING id::text`,
     [business],
   );
@@ -428,6 +428,36 @@ export async function verifyDirectSaleCheckout({
     assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
     assert.match(results.find((result) => result.status === 'rejected').reason.message, /sale_product_changed/);
     assert.deepEqual(await balance(), { stock: '0', version: 3 });
+  });
+
+  await check('zero-stock permission deducts only available units at checkout and permits completing drafts at zero', async () => {
+    const [product] = await db.query(
+      `INSERT INTO products(business_id,code,name,cost_price,cost_price_tax,sale_price,
+                            track_stock,allow_zero_stock_sales,stock)
+       VALUES($1,'allow-zero','Allow zero',0,0,1500,true,true,0.125) RETURNING id::text`,
+      [business],
+    );
+    const balance = async () =>
+      (await db.query('SELECT stock, version FROM products WHERE id=$1', [product.id]))[0];
+    const checkout = { request_key: randomUUID(), items: [item(product.id, '1500', 1, 0.5)] };
+    const paid = await run(checkout);
+    assert.deepEqual(await run(checkout), paid);
+    assert.equal(paid.items[0].quantity, 0.5);
+    assert.deepEqual(await balance(), { stock: '0', version: 2 });
+    const [{ changes }] = await db.query('SELECT changes FROM sale_events WHERE sale_id=$1', [paid.id]);
+    assert.deepEqual(changes.stock_deductions, [{
+      product_id: product.id, quantity: 0.125, stock_before: 0.125, stock_after: 0,
+    }]);
+
+    const draft = await mutate.execute(business, 'create', {
+      request_key: randomUUID(),
+      items: [item(product.id, '1500', 2, 0.5)],
+    }, actor);
+    const completed = await mutate.execute(business, 'complete', {
+      request_key: randomUUID(), sale_id: draft.id, expected_version: draft.version,
+    }, actor);
+    assert.equal(completed.status, 'completed');
+    assert.deepEqual(await balance(), { stock: '0', version: 2 });
   });
 
   await check('draft confirmation deducts only at completion and cancellation preserves that effect', async () => {

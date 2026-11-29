@@ -35,6 +35,7 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
+import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import CloudDownloadOutlinedIcon from "@mui/icons-material/CloudDownloadOutlined";
@@ -77,6 +78,7 @@ import ProductSalePrice from "./components/ProductSalePrice";
 import type { ProductSaveTarget } from "./components/ProductModal/hooks/useDeferredProductSave";
 import ProductBulkImport from "./components/ProductBulkImport";
 import ProductInvoiceImport from "./components/ProductInvoiceImport";
+import PriceRuleEditor from "./components/PriceRuleEditor";
 import {
   downloadCSVFile,
 } from "./components/ProductBulkImport/helpers";
@@ -147,6 +149,7 @@ export const ProductsTab: FC<Props> = ({
     useState<null | HTMLElement>(null);
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [imageProduct, setImageProduct] = useState<ProductEntity | null>(null);
+  const [priceRuleSource, setPriceRuleSource] = useState<ProductEntity | null>(null);
   const [imageBusinessId, setImageBusinessId] = useState(businessId);
   if (imageBusinessId !== businessId) { setImageBusinessId(businessId); setImageProduct(null); }
   const [selectedProduct, setSelectedProduct] = useState<ProductEntity | null>(
@@ -467,7 +470,11 @@ export const ProductsTab: FC<Props> = ({
           offer_price: data.offer_price,
           is_offer_enabled: data.is_offer_enabled,
           track_stock: data.track_stock,
+          allow_zero_stock_sales: data.allow_zero_stock_sales,
           stock: data.stock,
+          ...(data.price_update_target_expected_version === undefined ? {} : {
+            price_update_target_expected_version: data.price_update_target_expected_version,
+          }),
           provider_id: data.provider_id || null,
           is_active: data.is_active,
         };
@@ -486,6 +493,7 @@ export const ProductsTab: FC<Props> = ({
           offer_price: data.offer_price,
           is_offer_enabled: data.is_offer_enabled,
           track_stock: data.track_stock,
+          allow_zero_stock_sales: data.allow_zero_stock_sales,
           stock: data.stock,
           provider_id: data.provider_id || null,
           is_active: data.is_active,
@@ -834,6 +842,7 @@ export const ProductsTab: FC<Props> = ({
                     formatDate={formatDateTime}
                     onEdit={handleOpenEdit}
                     onImage={setImageProduct}
+                    onPriceRule={setPriceRuleSource}
                     onToggle={setConfirmToggleProduct}
                     expanded={Boolean(expandedRows[prod.id])}
                     onExpand={() => handleToggleExpand(prod.id)}
@@ -1265,6 +1274,16 @@ export const ProductsTab: FC<Props> = ({
         </MenuItem>
 
         {menuProduct && (
+          <MenuItem disabled={isBusy} onClick={() => {
+            setPriceRuleSource(menuProduct);
+            handleCloseActionMenu();
+          }} sx={{ borderRadius: 1 }}>
+            <ListItemIcon><LinkOutlinedIcon fontSize="small" /></ListItemIcon>
+            <ListItemText primary={t("business:price_update.action")} />
+          </MenuItem>
+        )}
+
+        {menuProduct && (
           <MenuItem
             onClick={() => {
               setConfirmToggleProduct(menuProduct);
@@ -1319,6 +1338,16 @@ export const ProductsTab: FC<Props> = ({
       />
 
       {/* Single Product Modal */}
+      {priceRuleSource?.business_id === businessId && (
+        <PriceRuleEditor mode="products" businessId={businessId} source={priceRuleSource}
+          disabled={isBusy || priceRuleSource.version === undefined} onClose={() => setPriceRuleSource(null)}
+          onSave={async (price_update_rule, price_update_divisor) => {
+            await updateMutation.mutateAsync({ id: priceRuleSource.id, payload: {
+              expected_version: priceRuleSource.version, price_update_rule, price_update_divisor,
+            } });
+          }}
+        />
+      )}
       {imageProduct && <ProductImageModal key={`${businessId}:${imageProduct.id}`} open businessId={businessId} product={imageProduct} onClose={() => setImageProduct(null)} />}
       {(isSingleModalOpen || isCreateModalOpenDirectly) && (
         <ProductModal

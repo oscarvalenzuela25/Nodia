@@ -4,6 +4,7 @@ import { cashCatalogIdSchema, cashVersionSchema } from "../../../../../../infras
 import { normalizeProductAlias, productAliasFits } from "../../../../../../infrastructure/productAliases";
 import { PRODUCT_PRICE_MAX, suggestedProductPrice } from "../ProductModal/productPricing";
 import { observeInvoiceStock, reviewLatestInvoiceStock, type InvoiceStockReview } from "./invoiceStock";
+import type { PreparedInvoicePriceUpdate } from "./invoicePriceUpdate";
 import type {
   ExtractedInvoiceItem,
   ProductEntity,
@@ -62,6 +63,7 @@ export interface InvoiceProvisionalRow {
   quantity: number;
   version?: number;
   stockReview?: InvoiceStockReview;
+  priceUpdate?: PreparedInvoicePriceUpdate | null;
   is_active: boolean;
   isUpdate: boolean;
   isLocked?: boolean;

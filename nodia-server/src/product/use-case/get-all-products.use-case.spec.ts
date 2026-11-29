@@ -113,6 +113,7 @@ describe('GetAllProductsUseCase: Ransack query contract', () => {
             barcode: { type: 'varchar', nullable: true },
             stock: { type: 'numeric' },
             track_stock: { type: 'boolean' },
+            allow_zero_stock_sales: { type: 'boolean' },
             cost_price: { type: 'integer' },
             cost_price_tax: { type: 'integer' },
 
@@ -369,6 +370,9 @@ describe('GetAllProductsUseCase: Ransack query contract', () => {
     expect(query.getQuery()).toContain('NULLIF(BTRIM("product"."code", :productIdentifierWhitespace), \'\') IS NULL');
     expect(query.getQuery()).toContain('NULLIF(BTRIM("product"."barcode", :productIdentifierWhitespace), \'\') IS NOT NULL');
     expect(query.getQuery()).toContain('"product"."track_stock" = true AND "product"."stock" <= :maxTrackedStock');
+    expect(query.getQuery()).toContain(
+      '(NOT "product"."track_stock" OR "product"."allow_zero_stock_sales" OR "product"."stock" > 0) = :sellableStock',
+    );
     expect(query.getParameters()).toMatchObject({
       productSearch: '%Alias%',
       ransack_0: 'x',

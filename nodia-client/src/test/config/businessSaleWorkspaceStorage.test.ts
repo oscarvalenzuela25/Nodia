@@ -33,10 +33,10 @@ describe("local sale workspace persistence", () => {
     const restored = loadSaleWorkspace("actor-a", "business-a")!;
     expect(restored.version).toBe(2);
     expect(restored.sessions[0].pending?.mutation.command.request_key).toBe("original-request");
-    restored.sessions[1].lines = [{ ...restored.sessions[0].lines[0], quantity: 0, measurement_unit: "kg" }];
+    restored.sessions[1].lines = [{ ...restored.sessions[0].lines[0], quantity: 0, measurement_unit: "kg", stock_available: 0, allow_zero_stock_sales: true }];
     writeSaleWorkspace(restored);
     expect(sessionStorage.getItem(legacyKey)).toBeNull();
-    expect(loadSaleWorkspace("actor-a", "business-a")!.sessions[1].lines[0]).toMatchObject({ quantity: 0, measurement_unit: "kg" });
+    expect(loadSaleWorkspace("actor-a", "business-a")!.sessions[1].lines[0]).toMatchObject({ quantity: 0, measurement_unit: "kg", stock_available: 0, allow_zero_stock_sales: true });
     restored.sessions[1].lines[0].quantity = 1.125;
     writeSaleWorkspace(restored);
     expect(loadSaleWorkspace("actor-a", "business-a")!.sessions[1].lines[0].quantity).toBe(1.125);

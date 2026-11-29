@@ -17,12 +17,13 @@ describe('Purchase invoice versus POS catalog', () => {
     expect(update).not.toHaveProperty('track_stock');
     expect(update).not.toHaveProperty('stock_action');
   });
-  it('defaults a new item to untracked independently of purchase quantity, including zero', () => {
-    const [row] = mapExtractedItemsToRows([{ code: 'NEW', name: 'New', quantity: 0, cost_price: 0, cost_price_tax: 0 }], []);
-    expect(row.quantity).toBe(0);
-    expect(row.stockReview).toEqual(observeInvoiceStock());
+  it('defaults new products to tracked zero independently of purchase quantity', () => {
+    const [row] = mapExtractedItemsToRows([{ code: 'NEW', name: 'New', quantity: 2, cost_price: 0, cost_price_tax: 0 }], []);
+    expect(row.quantity).toBe(2);
+    expect(row.stockReview).toMatchObject({ tracking: true, observedBalance: 0, allowZeroSales: false });
+    expect(evaluateInvoiceStock(row.stockReview, row.quantity)).toEqual({});
     expect(row.isValid).toBe(true);
-    expect(invoiceConfirmationItem(row, 'business')).toMatchObject({ kind: 'create', line: { quantity: 0 }, product: { sale_price: 0, alias: 'New' } });
+    expect(invoiceConfirmationItem(row, 'business')).toMatchObject({ kind: 'create', line: { quantity: 2 }, product: { sale_price: 0, alias: 'New' } });
     expect(invoiceConfirmationItem(row, 'business')).not.toHaveProperty('track_stock');
     expect(invoiceConfirmationItem(row, 'business')).not.toHaveProperty('stock_action');
   });
@@ -74,11 +75,11 @@ describe('OCR stock review', () => {
   });
 
   it('serializes explicit tracking and stock intent at row level, alongside the independent invoice quantity', () => {
-    const review = { ...setInvoiceStockTracking(observeInvoiceStock(), true), quantity: '1.25' };
+    const review = { ...observeInvoiceStock(), allowZeroSales: true, quantity: '1.25' };
     expect(invoiceConfirmationItem({ ...sourceRow(), stockReview: review }, 'business')).toMatchObject({
       kind: 'create',
       line: { quantity: 6 },
-      track_stock: true,
+      allow_zero_stock_sales: true,
       stock_action: { mode: 'add', quantity: 1.25 },
     });
     const tracked = { ...product, track_stock: true };

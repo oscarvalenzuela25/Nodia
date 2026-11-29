@@ -190,8 +190,8 @@ const ProductBulkImportEditor: FC<Props> = ({
     const row = rows[index];
     setEditingIndex(index);
     setEditPricingError(null);
-    setEditFormData({ ...row });
-    setEditStock(row.stock === undefined ? "" : String(row.stock));
+    setEditFormData({ ...row, track_stock: row.track_stock ?? (row.id ? undefined : true) });
+    setEditStock(row.stock === undefined ? (!row.id && row.track_stock !== false ? "0" : "") : String(row.stock));
     if (row.cost_price > 0 && row.cost_price_tax > row.cost_price) {
       const derivedTax = Math.round(
         ((row.cost_price_tax - row.cost_price) / row.cost_price) * 100
@@ -437,9 +437,9 @@ const ProductBulkImportEditor: FC<Props> = ({
                     <TableCell>{row.measurement_unit ? (isMeasurementUnit(row.measurement_unit) ? t(`product:units.${row.measurement_unit}`) : row.measurement_unit) : t(row.id ? "business:pos.preserve_existing" : "product:units.unit")}</TableCell>
                     <TableCell align="right">${row.cost_price.toLocaleString()}</TableCell>
                     <TableCell align="right" sx={{ fontWeight: 600 }}>${row.sale_price.toLocaleString()}</TableCell>
-                    <TableCell align="right">{row.track_stock === undefined && row.id
+                    <TableCell align="right">{row.id && (row.track_stock === undefined || (row.track_stock && row.stock === undefined))
                       ? t("business:pos.preserve_existing")
-                      : row.stock === undefined ? "—" : formatStock({ ...row, stock: row.stock }, i18n.language)}</TableCell>
+                      : formatStock({ track_stock: row.track_stock ?? true, stock: row.stock ?? 0 }, i18n.language)}</TableCell>
                     <TableCell align="center">
                       <Typography variant="caption" sx={{ fontWeight: 600, color: row.id ? "info.main" : "success.main" }}>
                         {row.id ? t("business:provisional_table_type_update") : t("business:provisional_table_type_new")}
@@ -611,7 +611,7 @@ const ProductBulkImportEditor: FC<Props> = ({
 
             <Grid size={{ xs: 12, sm: 6 }}>
               <SelectSingleInput label={t("business:stock_tracking.track")}
-                value={editFormData.track_stock === undefined ? (editFormData.id ? null : "false") : String(editFormData.track_stock)}
+                value={editFormData.track_stock === undefined ? (editFormData.id ? null : "true") : String(editFormData.track_stock)}
                 options={[{ value: "true", label: t("business:pos.yes") }, { value: "false", label: t("business:pos.no") }]}
                 onChange={value => {
                   if (value !== "true") setEditStock("");

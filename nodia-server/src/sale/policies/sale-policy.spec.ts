@@ -32,6 +32,7 @@ const product = (change: Partial<ProductSaleRow> = {}): ProductSaleRow => ({
   version: 2,
   is_active: true,
   track_stock: false,
+  allow_zero_stock_sales: false,
   stock: 0,
   ...change,
 });
@@ -493,6 +494,20 @@ describe('sale snapshots and transitions', () => {
     expect(() =>
       snapshotSaleItems([input({ quantity: 0.301 })], products),
     ).toThrow('business:sale_stock_insufficient');
+  });
+  it('keeps the full sale quantity and deducts only the available balance when allowed', () => {
+    const source = product({ track_stock: true, allow_zero_stock_sales: true, stock: 0.125 });
+    const items = snapshotSaleItems([input({ quantity: 0.301 })], [source]);
+    expect(items[0].quantity).toBe(0.301);
+    expect(saleStockDeductions(items, [source])).toEqual([{
+      product_id: '1', quantity: 0.125, stock_before: 0.125, stock_after: 0,
+    }]);
+
+    const exhausted = { ...source, stock: 0 };
+    expect(snapshotSaleItems([input()], [exhausted])[0].quantity).toBe(2);
+    expect(saleStockDeductions(items, [exhausted])).toEqual([]);
+    expect(() => snapshotSaleItems([input()], [{ ...exhausted, is_active: false }]))
+      .toThrow('business:sale_product_unavailable');
   });
   it('rejects foreign/missing products and stale price/version observations', () => {
     expect(() => snapshotSaleItems([input()], [])).toThrow();

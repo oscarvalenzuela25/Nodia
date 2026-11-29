@@ -57,6 +57,17 @@ describe("POS policies", () => {
     expect(() => setCartQuantity(lines, tracked.id, 0.126)).toThrow(InsufficientStockError);
     expect(() => addCartProduct([], { ...tracked, stock: 0 })).toThrow(InsufficientStockError);
   });
+  it("honors the zero-stock sale permission for scans, quantity edits and catalog review", async () => {
+    const allowed = { ...product, track_stock: true, stock: 0, allow_zero_stock_sales: true };
+    const initial = addCartProduct([], allowed);
+    expect(initial[0]).toMatchObject({ quantity: 1, stock_available: 0, allow_zero_stock_sales: true });
+    expect(addCartProduct(initial, allowed)[0].quantity).toBe(2);
+    const increased = setCartQuantity(initial, allowed.id, 3.125);
+    expect(increased[0].quantity).toBe(3.125);
+    expect(exceedsObservedStock(increased[0], increased[0].quantity)).toBe(false);
+    const reviewed = await refreshCartPrices("business", increased, async () => [{ ...allowed, version: 3, allow_zero_stock_sales: false }]);
+    expect(exceedsObservedStock(reviewed[0], reviewed[0].quantity)).toBe(true);
+  });
   it("refreshes observed stock to zero without clipping the requested quantity or losing a manual price", async () => {
     const tracked = { ...product, track_stock: true, stock: 4 };
     const original = setCartUnitPrice(addCartProduct([], tracked), tracked.id, "50");

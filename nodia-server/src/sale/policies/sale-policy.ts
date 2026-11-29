@@ -186,6 +186,14 @@ export function assertSaleTransition(
   if (operation === 'discard' && status === 'draft') return 'discarded';
   throw new ConflictException('business:sale_state_conflict');
 }
+function stockAfterSale(product: ProductSaleRow, quantity: number) {
+  const before = stockQuantityMillis(product.stock);
+  const remaining = before - stockQuantityMillis(quantity);
+  if (remaining < 0 && !product.allow_zero_stock_sales)
+    throw new ConflictException('business:sale_stock_insufficient');
+  return { before, after: Math.max(0, remaining) };
+}
+
 export function snapshotSaleItems(
   inputs: SaleItemInput[],
   products: readonly ProductSaleRow[],
@@ -207,9 +215,7 @@ export function snapshotSaleItems(
       catalogPrice !== saleMoney(input.expected_unit_price)
     )
       throw new ConflictException('business:sale_product_changed');
-    if (product.track_stock &&
-        stockQuantityMillis(product.stock) < stockQuantityMillis(input.quantity))
-      throw new ConflictException('business:sale_stock_insufficient');
+    if (product.track_stock) stockAfterSale(product, input.quantity);
     validateProductMeasurementUnit(product.measurement_unit);
     const override = manualUnitPrice(input.unit_price_override);
     const price = override ?? catalogPrice;
@@ -260,16 +266,15 @@ export function saleStockDeductions(
   return items.flatMap((item) => {
     const product = tracked.get(item.product_id);
     if (!product) return [];
+    const { before, after } = stockAfterSale(product, item.quantity);
+    if (before === after) return [];
     if (product.version >= 2147483647)
       throw new ConflictException('business:sale_product_changed');
-    const remaining = stockQuantityMillis(product.stock) - stockQuantityMillis(item.quantity);
-    if (remaining < 0)
-      throw new ConflictException('business:sale_stock_insufficient');
     return [{
       product_id: product.id,
-      quantity: item.quantity,
-      stock_before: product.stock,
-      stock_after: remaining / 1000,
+      quantity: (before - after) / 1000,
+      stock_before: before / 1000,
+      stock_after: after / 1000,
     }];
   });
 }

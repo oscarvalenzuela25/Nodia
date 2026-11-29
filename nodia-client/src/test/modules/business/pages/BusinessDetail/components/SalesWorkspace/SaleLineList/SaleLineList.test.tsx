@@ -90,6 +90,19 @@ describe("SaleLineList", () => {
     fireEvent.change(input, { target: { value: "" } }); expect(onQuantity).toHaveBeenLastCalledWith("1", "");
     fireEvent.change(input, { target: { value: "0" } }); expect(onQuantity).toHaveBeenLastCalledWith("1", "0");
   });
+  it("shows the real zero balance and enables increment only with the zero-stock permission", async () => {
+    const onStep = vi.fn();
+    const tracked = { ...line, stock_available: 0 };
+    const { rerender } = render(<SaleLineList {...defaults} lines={[tracked]} onStep={onStep} />);
+    const increment = () => screen.getByRole("button", { name: /Aumentar cantidad/ });
+    expect(increment()).toBeDisabled();
+
+    rerender(<SaleLineList {...defaults} lines={[{ ...tracked, allow_zero_stock_sales: true }]} onStep={onStep} />);
+    expect(screen.getByText("Stock disponible: 0")).toBeInTheDocument();
+    expect(increment()).toBeEnabled();
+    await userEvent.click(increment());
+    expect(onStep).toHaveBeenCalledExactlyOnceWith("1", 1);
+  });
   it("scrolls the product region to the newest addition or switched sale and keeps position during edits", () => {
     const { rerender } = render(<SaleLineList {...defaults} editingScope="sale-1" scrollToTopVersion={0} />);
     const region = screen.getByRole("region", { name: "Productos de la venta" });

@@ -119,6 +119,22 @@ describe("deferred product and image save", () => {
     expect(sessionStorage.getItem(key)).toBeNull();
   });
 
+  it("does not repeat acknowledged product or related-price writes while the image is recovered", async () => {
+    const changed = { ...form, sale_price: 180 };
+    const reviewed = { ...changed, price_update_target_expected_version: 31 };
+    const file = createFile();
+    const persist = vi.fn().mockResolvedValue({ ...product, sale_price: 180, version: 5 });
+    http.put.mockRejectedValueOnce(new AxiosError("lost content response"));
+    const { result } = renderHook(() => useDeferredProductSave({ businessId: "business-a", initialProduct: product, persistFields: persist }), { wrapper });
+    await saveAttempt(() => result.current.save(reviewed, { kind: "replace", file }));
+    const id = result.current.pendingIntent!.id;
+    http.get.mockResolvedValue({ data: { id, status: "ready", is_current: false, product_id: product.id } });
+    await act(async () => { await result.current.reconcile(); });
+    await act(async () => { await result.current.save(changed, { kind: "replace", file }); });
+    expect(persist).toHaveBeenCalledExactlyOnceWith(reviewed, { id: product.id, version: product.version });
+    expect(http.put).toHaveBeenCalledTimes(1);
+  });
+
   it("never repeats a content attempt whose GET still says pending, including when another File has identical metadata", async () => {
     const file = createFile(); const persist = vi.fn().mockResolvedValue(product);
     http.put.mockRejectedValue(new AxiosError("lost content response"));

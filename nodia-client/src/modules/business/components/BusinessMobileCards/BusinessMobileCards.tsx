@@ -2,6 +2,7 @@ import { Box, Chip } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { formatStock } from "../../infrastructure/productStock";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import LinkOutlined from "@mui/icons-material/LinkOutlined";
 import BlockOutlined from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlined from "@mui/icons-material/CheckCircleOutlined";
 import ContactsOutlined from "@mui/icons-material/ContactsOutlined";
@@ -234,6 +235,7 @@ export function ProductMobileCard({
   onEdit,
   onToggle,
   onImage,
+  onPriceRule,
 }: {
   product: ProductEntity;
   historical?: ProductLogEntity | null;
@@ -244,9 +246,16 @@ export function ProductMobileCard({
   onEdit: (product: ProductEntity) => void;
   onToggle: (product: ProductEntity) => void;
   onImage?: (product: ProductEntity) => void;
+  onPriceRule?: (product: ProductEntity) => void;
 }) {
   const { t, i18n } = useTranslation("business");
   const actions = useRecordActions(product, onEdit, onToggle);
+  if (onPriceRule) actions.push({
+    key: "price-rule",
+    label: t("price_update.action"),
+    icon: <LinkOutlined />,
+    onClick: () => onPriceRule(product),
+  });
   const comparable = !historical || priceMeasurementsComparable(product, historical);
   const diff = comparable ? calculatePriceDiff(product.sale_price, historical?.sale_price) : null;
   const fields = (item: ProductEntity | ProductLogEntity, current = false) => [

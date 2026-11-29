@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import ProductModal from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/ProductModal";
 import type { ProductEntity } from "../../../../../../../modules/business/infrastructure/types";
 import { getProduct } from "../../../../../../../modules/business/infrastructure/salesServices";
+import { useInvoiceMatchProduct } from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices";
 
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/ProductImageDraft", () => ({ default: () => <div>image boundary</div> }));
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/hooks/useDeferredProductSave", async () => {
@@ -14,6 +15,9 @@ vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/P
   } };
 });
 vi.mock("../../../../../../../modules/business/infrastructure/salesServices", () => ({ getProduct: vi.fn() }));
+vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices", () => ({
+  useInvoiceMatchProduct: vi.fn(() => ({ selected: {}, canInteract: true, scopeKey: "catalog" })),
+}));
 const product: ProductEntity = { id: "product-1", business_id: "business-1", code: "SUP-1", name: "Synthetic product", cost_price: 1000, cost_price_tax: 1190,
   sale_price: 1547, stock: 0, track_stock: false, barcode: "001234", is_offer_enabled: false, offer_price: 2000, version: 3, is_active: true };
 describe("ProductModal", () => {
@@ -22,6 +26,31 @@ describe("ProductModal", () => {
   const input = (name: string) => screen.getByTestId(`product-${name}-input`).querySelector("input")!;
   const trackStock = () => screen.getByRole("switch", { name: "Usar stock" });
   const stock = () => screen.getByRole("textbox", { name: "Stock" });
+  it("requires the related price preview and submits the exact reviewed target revision", async () => {
+    const target = { ...product, id: "target", name: "Producto destino", version: 5, sale_price: 800 };
+    vi.mocked(useInvoiceMatchProduct).mockImplementation((_business, id) => ({
+      selected: {
+        data: id ? target : undefined,
+        isFetching: false,
+        isError: false,
+      } as ReturnType<typeof useInvoiceMatchProduct>["selected"],
+      canInteract: true, scopeKey: "catalog",
+    }));
+    const source: ProductEntity = { ...product, sale_price: 1500, price_update_divisor: 12,
+      price_update_rule: { target_product_id: "target", fields: ["sale_price"] } };
+    submit.mockResolvedValueOnce({ ...source, sale_price: 12000, version: 4 });
+    render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={source} />);
+    fireEvent.change(input("sale-price"), { target: { value: "12000" } });
+    const save = screen.getByTestId("save-product-btn");
+    expect(save).toBeDisabled();
+    expect(screen.getByText("Producto destino · 001234")).toBeVisible();
+    expect(screen.getByText(/12.*÷ 12 →.*1[.,]000/)).toBeVisible();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Confirmo los nuevos precios del producto de destino." }));
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0][0]).toMatchObject({ sale_price: 12000, expected_version: 3, price_update_target_expected_version: 5 });
+  });
   it("prefills a new scanned barcode exactly, focuses the name and does not overwrite an open draft or existing product", async () => {
     const props = { businessId: "business-1", onClose: vi.fn(), onSubmit: submit };
     const { rerender } = render(<ProductModal {...props} open initialBarcode="000000123" />);
@@ -94,17 +123,17 @@ describe("ProductModal", () => {
     expect(input("name")).toHaveValue("Synthetic product draft");
     expect(submit).not.toHaveBeenCalled();
   });
-  it("starts stock tracking off with a disabled zero balance and independent identifiers", async () => {
+  it("starts stock tracking at zero with zero-stock sales disabled by default", async () => {
     render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} />);
     expect(input("code")).toBeInTheDocument(); expect(input("barcode")).toBeInTheDocument();
-    expect(trackStock()).not.toBeChecked();
-    expect(stock()).toBeDisabled();
+    expect(trackStock()).toBeChecked();
+    expect(stock()).toBeEnabled();
     expect(stock()).toHaveValue("0");
+    expect(screen.getByRole("switch", { name: "Permitir ventas con stock 0" })).not.toBeChecked();
     expect(screen.getByText("image boundary")).toBeInTheDocument();
     const user = userEvent.setup(); await user.type(input("code"), "SUP"); await user.type(input("name"), "Synthetic"); await user.click(screen.getByTestId("save-product-btn"));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    expect(submit.mock.calls[0][0]).toMatchObject({ track_stock: false });
-    expect(submit.mock.calls[0][0]).not.toHaveProperty("stock");
+    expect(submit.mock.calls[0][0]).toMatchObject({ track_stock: true, stock: 0, allow_zero_stock_sales: false });
   });
   it("creates without a supplier code and starts the product with units", async () => {
     render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} />);
@@ -141,7 +170,7 @@ describe("ProductModal", () => {
   it("submits enabled decimal stock and preserves leading barcode zeroes", async () => {
     render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} />);
     const user = userEvent.setup(); await user.type(input("code"), "SUP"); await user.type(input("name"), "Synthetic");
-    await user.click(trackStock());
+    await user.click(screen.getByRole("switch", { name: "Permitir ventas con stock 0" }));
     expect(stock()).toBeEnabled();
     await user.clear(stock()); await user.type(stock(), "1,125");
     expect(input("barcode")).toHaveAttribute("type", "text");
@@ -150,7 +179,7 @@ describe("ProductModal", () => {
     expect(input("barcode")).toHaveValue("001234");
     await user.click(screen.getByTestId("save-product-btn"));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    expect(submit.mock.calls[0][0]).toMatchObject({ code: "SUP", barcode: "001234", track_stock: true, stock: 1.125, is_offer_enabled: false, offer_price: 0 });
+    expect(submit.mock.calls[0][0]).toMatchObject({ code: "SUP", barcode: "001234", track_stock: true, stock: 1.125, allow_zero_stock_sales: true, is_offer_enabled: false, offer_price: 0 });
   });
   it("selects an existing barcode on focus and keeps a replacement scan local until explicit save", async () => {
     const parentEnter = vi.fn();
@@ -181,7 +210,7 @@ describe("ProductModal", () => {
     await user.type(input("name"), "No barcode product");
     await user.click(screen.getByTestId("save-product-btn"));
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
-    expect(submit.mock.calls[0][0]).toMatchObject({ code: "SUP-ONLY", barcode: null, track_stock: false });
+    expect(submit.mock.calls[0][0]).toMatchObject({ code: "SUP-ONLY", barcode: null, track_stock: true });
   });
   it("prefills existing values, tracked stock and activity without rewriting them", () => {
     render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={{ ...product, is_active: false }} />);

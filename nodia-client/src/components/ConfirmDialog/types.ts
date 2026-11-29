@@ -16,6 +16,7 @@ export type ConfirmDialogProps = {
   isLoading?: boolean;
   cancelDisabled?: boolean;
   confirmDisabled?: boolean;
+  autoFocusCancel?: boolean;
   size?: ConfirmDialogSize;
   showCloseButton?: boolean;
   disableEscapeKeyDown?: boolean;

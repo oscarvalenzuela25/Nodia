@@ -1573,6 +1573,10 @@ listado o sus filtros, con español claro e inglés oscuro.
 
 ## 47. Stock opcional por producto
 
+[§49](#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29)
+actualiza los valores iniciales y la regla de venta con saldo cero. El resto
+de este apartado conserva el registro de la implementación original.
+
 **Estado:** implementado localmente el 2026-11-25 como `BIZ-STOCK-001`.
 La disponibilidad manual de §3 y §41 queda como antecedente. El despliegue,
 la revisión de productos legados y el retiro físico de `products.has_stock`
@@ -1830,3 +1834,81 @@ la cantidad editable, el subtotal y la X quedan alineados a la derecha.
 En pantallas estrechas, con texto ampliado o al editar el precio, la fila
 se organiza en bloques. Los controles conservan un área táctil de 44 px.
 La lista mantiene su desplazamiento vertical propio con pista transparente.
+
+## 49. Confirmación OCR, ventas con stock cero y reglas de precios — 2026-11-29
+
+### Quitar una fila de Facturas OCR
+
+La acción **Quitar** abre una confirmación que identifica el producto. Cancelar
+conserva la fila y el resto del borrador. Confirmar quita únicamente la fila
+seleccionada de la revisión actual. El catálogo y el archivo se rigen por sus
+flujos habituales.
+
+### Alta y confirmación POS con stock cero
+
+Esta decisión actualiza los valores iniciales y la condición de venta de §47.
+Las altas de Productos, CSV, Facturas OCR y registro desde POS empiezan con
+**Usar stock** activo, saldo 0 y **Permitir ventas con stock 0** apagado.
+Las altas con saldo explícito y válido pueden incorporar ese saldo. En OCR
+el saldo de un producto nuevo parte de cero y el ajuste de la factura queda
+a decisión de quien revisa. Los productos existentes conservan su control y
+saldo y empiezan con el permiso nuevo apagado.
+
+El permiso `allow_zero_stock_sales` se edita en el producto y se aplica
+cuando usa stock. POS permite seleccionar, escanear y cobrar el producto con
+saldo cero o una cantidad superior al disponible. Al confirmar, el descuento
+se limita al saldo real y nunca produce un número negativo. No se cambia la
+versión del producto si el saldo ya estaba en cero. Con el permiso apagado,
+se conserva el límite por stock disponible. La confirmación comparte el lock,
+la transacción y la recuperación por recibo de §47. El carrito local conserva
+el saldo observado y el permiso al recargar. La anulación sigue siendo
+comercial y no repone inventario automáticamente.
+
+[ADR120](../architecture/decisions/ADR-120-optional-product-stock.md) ·
+[Ficha de stock](../nodia-ai/knowledge/businesses/features/product-stock-tracking.md).
+
+### Actualización de precios entre productos
+
+La acción **Actualizar otro producto** abre el editor desde Productos o
+Facturas OCR. La regla identifica un destino distinto del mismo negocio,
+selecciona precio de venta, costo sin impuesto o costo con impuesto y divide
+cada campo seleccionado por el divisor. El divisor predeterminado es 1 y
+debe ser finito y mayor que 0. Los importes conservan el redondeo del catálogo.
+La venta sin IVA requiere un campo y una fuente fiscal propios antes de
+incorporarse como opción.
+
+Productos guarda la regla para próximas actualizaciones. Guardar sólo la
+configuración no cambia los precios del destino. Al cambiar un precio
+seleccionado del origen, el flujo nativo muestra y valida el destino revisado
+y actualiza ambos productos dentro de la misma transacción. Cada precio
+seleccionado usa su campo homólogo en el origen.
+
+OCR permite elegir por separado la vigencia del destino y campos y la del
+divisor. Ambas decisiones se conservan en el borrador hasta la confirmación
+final. Se puede guardar un divisor para próximas facturas aunque el destino
+se use sólo para esta factura. Un producto nuevo puede guardar la regla al
+crearse. Los códigos de barra y los códigos del proveedor pertenecen a cada
+producto y mantienen su identidad.
+
+Las escrituras revisan versiones, negocio y destino. Las actualizaciones
+derivadas son de un salto. Una colisión entre filas o cambios concurrentes
+rechaza la operación completa y permite revisar el borrador. La huella del recibo OCR incorpora la intención exacta y permite recuperar
+la confirmación sin repetir efectos.
+
+[ADR121](../architecture/decisions/ADR-121-product-price-update-rules.md) ·
+[Ficha candidata de precios](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md#reglas-de-precios-entre-productos).
+
+
+La edición permanente desde el precio de una línea POS muestra el destino
+y el valor calculado antes de confirmar. La importación CSV admite
+`price_update_target_expected_version` como columna opcional para revisar
+el destino de una regla vigente. Una versión ausente o antigua rechaza
+la actualización que afectaría al destino.
+
+Las propuestas históricas de NodiaAI conservan el alcance de su confirmación.
+Un cambio que requiera actualizar otro producto se deriva a revisión nativa.
+
+
+La [verificación local](../evidence/product-price-rules-and-zero-stock-20261129.md)
+registra las comprobaciones de Client, Server y PostgreSQL. La adopción de
+las migraciones en el entorno de uso queda pendiente.

@@ -97,6 +97,13 @@ export interface GetBusinessesParams {
 // ----------------------------------------------------
 // Product Types
 // ----------------------------------------------------
+export type ProductPriceUpdateField = "sale_price" | "cost_price" | "cost_price_tax";
+export type ProductPriceValues = Record<ProductPriceUpdateField, number>;
+export type ProductPriceUpdateRule = {
+  target_product_id: string;
+  fields: ProductPriceUpdateField[];
+};
+
 export interface ProductEntity {
   id: string;
   business_id: string;
@@ -108,6 +115,7 @@ export interface ProductEntity {
   is_offer_enabled?: boolean;
   has_stock?: boolean | null;
   track_stock?: boolean;
+  allow_zero_stock_sales?: boolean;
   version?: number;
   effective_price?: string | null;
   price_source?: "regular" | "offer" | null;
@@ -115,6 +123,8 @@ export interface ProductEntity {
   previous_price_snapshot?: ProductLogEntity | null;
   name: string;
   alias?: string | null;
+  price_update_rule?: ProductPriceUpdateRule | null;
+  price_update_divisor?: number;
   cost_price: number;
   cost_price_tax: number;
   sale_price: number;
@@ -135,6 +145,7 @@ export interface CreateProductPayload {
   is_offer_enabled?: boolean;
   has_stock?: boolean;
   track_stock?: boolean;
+  allow_zero_stock_sales?: boolean;
   stock?: number;
   name: string;
   alias?: string | null;
@@ -146,11 +157,15 @@ export interface CreateProductPayload {
 
 export interface UpdateProductPayload {
   expected_version?: number;
+  price_update_rule?: ProductPriceUpdateRule | null;
+  price_update_divisor?: number;
+  price_update_target_expected_version?: number;
   barcode?: string | null;
   offer_price?: number | null;
   is_offer_enabled?: boolean;
   has_stock?: boolean;
   track_stock?: boolean;
+  allow_zero_stock_sales?: boolean;
   stock?: number;
   provider_id?: string | null;
   code?: string | null;
