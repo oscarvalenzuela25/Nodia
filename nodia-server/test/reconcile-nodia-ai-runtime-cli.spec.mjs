@@ -66,6 +66,7 @@ async function runIsolatedCli(fixture) {
     id: fixture.jobId,
     kind: 'turn',
     state: 'unknown',
+    conversation_id: null,
     recovery_descriptor: {
       schema_version: 2,
       runtime: {
@@ -86,11 +87,15 @@ async function runIsolatedCli(fixture) {
       id: fixture.attemptId,
       job_id: fixture.jobId,
       runtime_resource_key: fixture.resourceKey,
+      runtime_fence: '1',
       external_operation_ref: fixture.attemptId,
     }],
     ['NodiaAiRuntimeSlot', {
       resource_key: fixture.resourceKey,
       state: 'unknown',
+      job_id: fixture.jobId,
+      conversation_id: job.conversation_id,
+      fence: '1',
       external_operation_ref: fixture.attemptId,
     }],
   ]);
