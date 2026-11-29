@@ -72,3 +72,28 @@ Client compiló con tipado estricto. Vite informa chunks superiores a 500 kB.
 La evidencia cubre ejecución local y bases desechables. La aplicación de las
 dos migraciones y la adopción en el entorno de uso quedan pendientes.
 Las capturas de verificación permanecen fuera de Git en `output/`.
+
+## Arranque del entorno local para uso
+
+Por solicitud del usuario se inició Docker Desktop y los servicios existentes
+`nodia_postgres` y `nodia_redis`. Se confirmó la base local configurada
+`nodia_db`, PostgreSQL 16.15, con 43 migraciones y tres usuarios.
+Productos y Facturas tenían cero filas.
+
+Se creó un pg_dump custom y se verificó su catálogo. Se cifró con DPAPI
+CurrentUser de Windows y se comprobó la recuperación exacta de sus bytes.
+El archivo y su catálogo están en
+`ops/lab/artifacts/product-rules-local-20261129/`.
+
+Se aplicaron las 41 migraciones pendientes y el ledger quedó en 84.
+Las últimas son `AllowZeroStockProductSales1794050000000` y
+`LinkProductPriceUpdateRules1794060000000`. Los conteos de Usuarios,
+Productos y Facturas se conservaron.
+
+Se iniciaron el API compilado en 3000, Client en 5174, el worker de NodiaAI
+y el adaptador Python privado en 127.0.0.1:8000. HTTP verificó API y
+`/business` con 200 y Productos anónimo con 401. El adaptador devuelve
+health 200 y Agentic readiness 503 con `agentic_session_required`.
+Esto requiere autenticar Gemini desde el flujo de configuración. La
+extracción real queda pendiente de esa sesión. El acceso de prueba es
+[Negocios local](http://localhost:5174/business).
