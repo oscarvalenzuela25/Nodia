@@ -1226,7 +1226,13 @@ export class CodexNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
           error.outcome === 'not_dispatched'
         )
       ) {
-        await this.acceptance.invalidate(executionScope);
+        const accepted = await this.acceptance.readForSelection(
+          executionScope.connectionId,
+          executionScope.modelId,
+          executionScope.effortId,
+        );
+        if (accepted && sameCodexMcpScope(accepted.scope, executionScope))
+          await this.acceptance.invalidate(executionScope);
       }
       if (
         !request.imageGeneration &&
