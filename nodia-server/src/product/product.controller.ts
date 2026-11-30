@@ -74,6 +74,7 @@ export class ProductController {
       bulkUpdateProductDto,
       undefined,
       actorReference(request.auth),
+      true,
     );
   }
 
@@ -138,6 +139,7 @@ export class ProductController {
       updateProductDto,
       undefined,
       actorReference(request.auth),
+      true,
     );
   }
 }

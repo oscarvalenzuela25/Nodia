@@ -12,6 +12,7 @@ import {
 import { Product } from './product.entity.js';
 import type { ProductMeasurementUnit } from '../product-measurement-unit.js';
 import { stockQuantityTransformer } from '../../common/utils/stock-quantity.js';
+import type { ProductPriceUpdateRule } from '../product-price-update-rule.js';
 
 @Entity({
   name: 'product_logs',
@@ -62,6 +63,15 @@ export class ProductLog {
 
   @Column({ type: 'boolean', nullable: true })
   track_stock: boolean | null;
+
+  @Column({ type: 'boolean', nullable: true })
+  allow_zero_stock_sales: boolean | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  price_update_rule: ProductPriceUpdateRule | null;
+
+  @Column({ type: 'double precision', nullable: true })
+  price_update_divisor: number | null;
 
   @Column({ type: 'integer', nullable: true })
   product_version: number | null;

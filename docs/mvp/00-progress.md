@@ -1,5 +1,16 @@
 # Progreso del MVP — Nodia
 
+**Entorno local de Productos, OCR y POS — 2026-11-29.**
+La base local se respaldó y pasó de 43 a 84 migraciones. Client y API
+responden en localhost:5174. El adaptador OCR está iniciado y requiere
+autenticar Gemini. [Recibo](../evidence/product-price-rules-and-zero-stock-20261129.md#arranque-del-entorno-local-para-uso).
+
+**Stock cero, retiro de filas OCR y reglas de precios — 2026-11-29.**
+El corte local activa el control de stock en altas, incorpora el permiso de
+vender con saldo cero y pide confirmación para quitar una fila del OCR.
+La regla de precios entre productos se implementa en Productos y OCR con
+vigencia independiente de configuración y divisor. [Plan94 §51](94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
+
 **NodiaAI — conciliación Agentic y recuperación de observación,
 2026-11-29.** El candidato local reconcilia turnos inciertos con
 recibo terminal nativo, conserva el ACK diferido y recupera las

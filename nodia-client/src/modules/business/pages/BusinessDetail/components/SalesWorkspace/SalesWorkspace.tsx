@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import axios from "axios";
 import TextInput from "../../../../../../components/inputs/TextInput";
+import { dividePrice } from "../../../../../../components/PriceDivisionDialog/calculation";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import { getHttpErrorMessage, notifyHttpError } from "../../../../../../config/httpFeedback";
 import { getServerErrorCode } from "../../../../../../config/axiosInstance";
@@ -56,6 +57,18 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
   const wide = useMediaQuery(theme.breakpoints.up("lg"));
   const [fontScale, setFontScale] = useState(100);
   const [lookup, setLookup] = useState(false);
+  const [priceTargetReview, setPriceTargetReview] = useState<{ target: ProductEntity; next: number; sourcePrice: number } | null>(null);
+  const priceTargetDecision = useRef<((accepted: boolean) => void) | null>(null);
+  const decidePriceTarget = (accepted: boolean) => {
+    priceTargetDecision.current?.(accepted);
+    priceTargetDecision.current = null;
+    setPriceTargetReview(null);
+  };
+  useEffect(() => () => {
+    priceTargetDecision.current?.(false);
+    priceTargetDecision.current = null;
+  }, [businessId]);
+
   const [missingBarcode, setMissingBarcode] = useState<{ id: number; scope: string; barcode: string; stage: "prompt" | "register" | "assign" } | null>(null);
   const missingSequence = useRef(0);
   const currentMissing = useRef<typeof missingBarcode>(null);
@@ -239,17 +252,40 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
       if (!current()) return false;
       if (product.business_id !== businessId) throw new Error("price_changed");
       const payload = permanentSalePricePatch(product, line, value);
+      if (product.sale_price === payload.sale_price && product.is_offer_enabled === false) {
+        if (line.unit_price_override == null) return true;
+        const updated = draft.setLines(draft.lines.map((entry) => entry.product_id === id
+          ? { ...entry, unit_price_override: undefined } : entry));
+        if (updated) sileo.success({ title: t("business:pos.price_override_saved") });
+        return updated;
+      }
+      if (product.price_update_rule?.fields.includes("sale_price") && product.sale_price !== payload.sale_price) {
+        const target = await getProduct(product.price_update_rule.target_product_id);
+        if (!current()) return false;
+        if (target.business_id !== businessId || target.id === product.id || !target.version) throw new Error("price_changed");
+        if (!target.is_active) throw new Error("inactive_price_target");
+        const next = dividePrice(payload.sale_price, product.price_update_divisor ?? 1, "sale");
+        if (next === null) throw new Error("invalid_price");
+        setPriceTargetReview({ target, next, sourcePrice: payload.sale_price });
+        setLookup(false);
+        const accepted = await new Promise<boolean>((resolve) => { priceTargetDecision.current = resolve; });
+        if (!accepted || !current()) return false;
+        setLookup(true);
+        payload.price_update_target_expected_version = target.version;
+      }
       mutating = true;
       const saved = await updateProduct.mutateAsync({ id, payload });
       mutating = false;
       if (!current()) return false;
-      if (saved.id !== id || saved.business_id !== businessId || saved.version === line.expected_product_version || String(saved.sale_price) !== value || saved.is_offer_enabled !== false) throw new Error("price_changed");
+      if (saved.id !== id || saved.business_id !== businessId || saved.version === line.expected_product_version ||
+        saved.sale_price !== payload.sale_price || saved.is_offer_enabled !== false) throw new Error("price_changed");
       const updated = productToCartLine(saved);
       lineImages.remember(saved);
       return draft.setLines(draft.lines.map((entry) => entry.product_id === id ? { ...updated, quantity: entry.quantity } : entry));
     } catch (error) {
       if (current() && !mutating) {
         if (error instanceof Error && error.message === "price_changed") sileo.error({ title: t("business:pos.price_changed_review") });
+        else if (error instanceof Error && error.message === "inactive_price_target") sileo.error({ title: t("product:price_update_target_invalid") });
         else if (error instanceof Error && error.message === "invalid_price") sileo.error({ title: t("business:pos.invalid_manual_price") });
         else notifyHttpError(error);
       }
@@ -505,6 +541,16 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
         </li>)}
       </Box>}
     </ConfirmDialog>
+    <ConfirmDialog open={Boolean(priceTargetReview)} autoFocusCancel
+      onClose={() => decidePriceTarget(false)} onConfirm={() => decidePriceTarget(true)}
+      title={t("business:pos.price_rule_review_title")}
+      message={t("business:pos.price_rule_review_message", {
+        name: priceTargetReview?.target.name,
+        previous: currency(priceTargetReview?.target.sale_price ?? 0),
+        next: currency(priceTargetReview?.next ?? 0),
+        sourcePrice: currency(priceTargetReview?.sourcePrice ?? 0),
+      })}
+    />
     <ConfirmDialog open={unknown?.stage === "prompt"} onClose={dismissUnknown} onConfirm={() => setMissingBarcode(value => value?.scope === barcodeLookup.scope ? { ...value, stage: "register" } : null)}
       title={t("business:pos.register_product_title")} message={t("business:pos.register_product_description")}
       confirmText={t("business:pos.register_product_confirm")} cancelText={t("business:pos.register_product_decline")}

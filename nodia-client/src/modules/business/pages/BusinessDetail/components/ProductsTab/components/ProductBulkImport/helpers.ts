@@ -20,6 +20,7 @@ export interface ProvisionalRow {
   is_offer_enabled?: boolean;
   track_stock?: boolean;
   version?: number;
+  price_update_target_expected_version?: number;
   is_active: boolean;
   invalid_fields?: string[];
   errors: string[];
@@ -34,6 +35,7 @@ export const FIELD_ALIASES: Record<string, string[]> = {
   is_offer_enabled: ["is_offer_enabled", "alternativo habilitado", "alternative enabled"],
   track_stock: ["track_stock", "usar stock", "track stock"],
   version: ["version", "versión"],
+  price_update_target_expected_version: ["price_update_target_expected_version"],
   code: ["code", "codigo", "código", "sku", "código / sku", "code / sku"],
   name: ["name", "nombre", "descripcion", "descripción", "description", "nombre del producto", "product name"],
   cost_price: ["cost_price", "costo", "cost", "precio_costo", "precio costo", "costo base", "costo_base", "base cost", "precio de costo", "cost price"],
@@ -124,6 +126,7 @@ export const validateRow = (
   if (row.is_offer_enabled === true && row.offer_price === null) errors.push(i18n.t("business:pos.invalid_price"));
   if (row.id && [row.alias, row.barcode, row.offer_price, row.is_offer_enabled, row.track_stock, row.stock, row.measurement_unit].some(value => value !== undefined) && (!Number.isInteger(row.version) || (row.version ?? 0) < 1)) errors.push(i18n.t("business:pos.invalid_field"));
 
+  if (row.price_update_target_expected_version !== undefined && (!row.id || !Number.isInteger(row.price_update_target_expected_version) || row.price_update_target_expected_version < 1 || row.price_update_target_expected_version > 2147483647)) errors.push(i18n.t("business:pos.invalid_field"));
   if (row.invalid_fields?.some(field => field === "track_stock" ? typeof row.track_stock !== "boolean" : typeof row.is_offer_enabled !== "boolean")) errors.push(i18n.t("business:pos.invalid_field"));
   return { errors, isValid: errors.length === 0 };
 };
@@ -171,6 +174,7 @@ export const parseCSV = (csvText: string): ProvisionalRow[] => {
       ...(has("track_stock") ? { track_stock: trackStock } : {}),
       ...(trackStock === true && raw.stock?.trim() ? { stock: parseStockQuantity(raw.stock) ?? Number.NaN } : {}),
       ...(has("version") ? { version: parseNumber(raw.version) } : {}),
+      ...(has("price_update_target_expected_version") ? { price_update_target_expected_version: parseNumber(raw.price_update_target_expected_version) } : {}),
       invalid_fields: ["track_stock", "is_offer_enabled"].filter(key => has(key) && strictBoolean(raw[key].trim()) === undefined),
       errors: [], isValid: false,
     };
@@ -191,8 +195,8 @@ export function productImportPayload(row: ProvisionalRow, businessId: string): C
     ...(row.track_stock !== undefined ? { track_stock: row.track_stock } : {}),
     ...(row.stock !== undefined ? { stock: row.stock } : {}),
   };
-  return row.id ? { ...common, id: row.id, ...(row.version !== undefined ? { expected_version: row.version } : {}) }
-    : { ...common, code: row.code?.trim() || null, measurement_unit: isMeasurementUnit(row.measurement_unit) ? row.measurement_unit : "unit", business_id: businessId, track_stock: row.track_stock ?? false };
+  return row.id ? { ...common, id: row.id, ...(row.price_update_target_expected_version === undefined ? {} : { price_update_target_expected_version: row.price_update_target_expected_version }), ...(row.version !== undefined ? { expected_version: row.version } : {}) }
+    : { ...common, code: row.code?.trim() || null, measurement_unit: isMeasurementUnit(row.measurement_unit) ? row.measurement_unit : "unit", business_id: businessId, track_stock: row.track_stock ?? true };
 }
 
 export const generateTemplateCSV = (lang: string = "es"): string => {

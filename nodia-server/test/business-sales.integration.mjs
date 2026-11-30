@@ -20,6 +20,8 @@ import { AddManualSaleLinePrices1793450000000 } from '../dist/migrations/1793450
 import { RemoveProductProfitPercentage1793620000000 } from '../dist/migrations/1793620000000-RemoveProductProfitPercentage.js';
 import { AddProductAlias1793660000000 } from '../dist/migrations/1793660000000-AddProductAlias.js';
 import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000-TrackProductStock.js';
+import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
+import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { AddCombinedSalePayments1794050000000 } from '../dist/migrations/1794050000000-AddCombinedSalePayments.js';
 import { verifyDirectSaleCheckout } from './business-sales-checkout.integration.mjs';
 import { CheckModuleAccessUseCase } from '../dist/authorization/use-case/check-module-access.use-case.js';
@@ -41,9 +43,10 @@ import { StorageService } from '../dist/common/storage/storage.service.js';
 import { verifyNodiaAiPosPorts } from './nodia-ai-pos-ports.integration.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-// All fixtures and effects belong to this disposable container. No application .env/DataSource.
+// All fixtures and effects belong to a disposable PostgreSQL database. No application .env/DataSource.
 const container = `template_sales_${process.pid}_${randomBytes(4).toString('hex')}`;
-const password = randomBytes(24).toString('hex');
+const portOverride = process.env.BUSINESS_SALES_TEST_PORT;
+const password = portOverride === undefined ? randomBytes(24).toString('hex') : 'sales_test';
 const postgresImage =
   process.env.NODIA_SALES_TEST_POSTGRES_IMAGE ?? 'postgres:16-alpine';
 assert.ok(
@@ -77,47 +80,55 @@ let started = false,
   app,
   domainContext;
 try {
-  docker(
-    'run',
-    '--pull=never',
-    '--detach',
-    '--rm',
-    '--name',
-    container,
-    '--publish',
-    '127.0.0.1::5432',
-    '--env',
-    'POSTGRES_DB=sales_test',
-    '--env',
-    'POSTGRES_USER=sales_test',
-    '--env',
-    `POSTGRES_PASSWORD=${password}`,
-    postgresImage,
-  );
-  started = true;
-  for (let attempt = 0; attempt < 40; attempt++) {
-    try {
-      docker(
-        'exec',
-        container,
-        'pg_isready',
-        '-h',
-        '127.0.0.1',
-        '-U',
-        'sales_test',
-        '-d',
-        'sales_test',
-      );
-      break;
-    } catch (error) {
-      if (attempt === 39) throw error;
-      await delay(200);
+  let port;
+  if (portOverride !== undefined) {
+    assert.match(portOverride, /^[1-9][0-9]{0,4}$/);
+    port = Number(portOverride);
+    assert.ok(port >= 1024 && port <= 65535, 'Expected an explicit loopback test port');
+  } else {
+    docker(
+      'run',
+      '--pull=never',
+      '--detach',
+      '--rm',
+      '--name',
+      container,
+      '--publish',
+      '127.0.0.1::5432',
+      '--env',
+      'POSTGRES_DB=sales_test',
+      '--env',
+      'POSTGRES_USER=sales_test',
+      '--env',
+      `POSTGRES_PASSWORD=${password}`,
+      postgresImage,
+    );
+    started = true;
+    for (let attempt = 0; attempt < 40; attempt++) {
+      try {
+        docker(
+          'exec',
+          container,
+          'pg_isready',
+          '-h',
+          '127.0.0.1',
+          '-U',
+          'sales_test',
+          '-d',
+          'sales_test',
+        );
+        break;
+      } catch (error) {
+        if (attempt === 39) throw error;
+        await delay(200);
+      }
     }
+    port = Number(docker('port', container, '5432/tcp').split(':').at(-1));
   }
   db = new DataSource({
     type: 'postgres',
     host: '127.0.0.1',
-    port: Number(docker('port', container, '5432/tcp').split(':').at(-1)),
+    port,
     username: 'sales_test',
     password,
     database: 'sales_test',
@@ -127,6 +138,15 @@ try {
     ],
   });
   await db.initialize();
+  if (!started) {
+    const [identity] = await db.query(`SELECT current_database() AS database, current_user AS username,
+      current_setting('server_version_num')::int / 10000 AS major,
+      shobj_description(oid, 'pg_database') AS marker FROM pg_database WHERE datname=current_database()`);
+    assert.deepEqual(identity, {
+      database: 'sales_test', username: 'sales_test', major: 16, marker: 'nodia-disposable:business-sales',
+    }, 'Refusing a database without the disposable POS test marker');
+    assert.deepEqual(await db.query("SELECT tablename FROM pg_tables WHERE schemaname='public'"), []);
+  }
   await installBusinessAccessFixture(db);
   await db.query(`ALTER TABLE module_groups ADD COLUMN is_active boolean NOT NULL DEFAULT true;
     ALTER TABLE modules ADD COLUMN key text,ADD COLUMN link text,ADD COLUMN module_group_id bigint,ADD COLUMN is_active boolean NOT NULL DEFAULT true;
@@ -198,6 +218,41 @@ try {
     await assert.rejects(
       () => db.query('UPDATE products SET stock=0.0001 WHERE id=3'),
       /ck_products_stock_balance/,
+    );
+  });
+  await check('zero-stock sales migration preserves existing balances and sets safe defaults for new products', async () => {
+    const stocklessSales = new AllowZeroStockProductSales1794160000000();
+    await migration(stocklessSales, 'up');
+    await migration(stocklessSales, 'down');
+    await migration(stocklessSales, 'up');
+    assert.deepEqual(
+      (await db.query('SELECT track_stock, allow_zero_stock_sales, stock FROM products WHERE id=3'))[0],
+      { track_stock: false, allow_zero_stock_sales: false, stock: '-2' },
+    );
+    await db.transaction(async (tx) => {
+      const [row] = await tx.query(
+        'INSERT INTO products(business_id,name,cost_price,cost_price_tax,sale_price) VALUES($1,$2,0,0,100) RETURNING id,track_stock,allow_zero_stock_sales,stock',
+        [business, 'New stock defaults'],
+      );
+      assert.deepEqual(
+        { track_stock: row.track_stock, allow_zero_stock_sales: row.allow_zero_stock_sales, stock: row.stock },
+        { track_stock: true, allow_zero_stock_sales: false, stock: '0' },
+      );
+      await tx.query('DELETE FROM products WHERE id=$1', [row.id]);
+    });
+  });
+  await check('product price rule migration preserves old rows and database scope', async () => {
+    const priceRules = new LinkProductPriceUpdateRules1794170000000();
+    await migration(priceRules, 'up');
+    await migration(priceRules, 'down');
+    await migration(priceRules, 'up');
+    assert.deepEqual(
+      (await db.query('SELECT price_update_rule, price_update_divisor FROM products WHERE id=3'))[0],
+      { price_update_rule: null, price_update_divisor: 1 },
+    );
+    await assert.rejects(
+      () => db.query('UPDATE products SET price_update_rule=$1 WHERE id=1', [{ target_product_id: '5', fields: ['sale_price'] }]),
+      /fk_products_price_update_target/,
     );
   });
   const combinedPayments = new AddCombinedSalePayments1794050000000();
@@ -887,8 +942,8 @@ try {
     'completion reads fresh lines after waiting for a concurrent draft update',
     async () => {
       const rows = await db.query(
-        `INSERT INTO products(business_id,code,name,cost_price,cost_price_tax,sale_price)
-      VALUES($1,$2,'Before wait',0,0,100),($1,$3,'After wait',0,0,100) RETURNING id::text`,
+        `INSERT INTO products(business_id,code,name,cost_price,cost_price_tax,sale_price,track_stock)
+      VALUES($1,$2,'Before wait',0,0,100,false),($1,$3,'After wait',0,0,100,false) RETURNING id::text`,
         [business, randomUUID(), randomUUID()],
       );
       const sale = await create([item(rows[0].id, 1, '100')]);

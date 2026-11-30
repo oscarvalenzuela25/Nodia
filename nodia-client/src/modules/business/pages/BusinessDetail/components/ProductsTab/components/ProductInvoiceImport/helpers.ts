@@ -7,6 +7,7 @@ import { normalizeProductAlias, productAliasFits } from "../../../../../../infra
 import { barcodeValue } from "../../../../../../infrastructure/salesPolicies";
 import { PRODUCT_PRICE_MAX, suggestedProductPrice } from "../ProductModal/productPricing";
 import { observeInvoiceStock, reviewLatestInvoiceStock, type InvoiceStockReview } from "./invoiceStock";
+import type { PreparedInvoicePriceUpdate } from "./invoicePriceUpdate";
 import type {
   ExtractedInvoiceItem,
   ProductEntity,
@@ -66,6 +67,7 @@ export interface InvoiceProvisionalRow extends OcrProductOptions {
   quantity: number;
   version?: number;
   stockReview?: InvoiceStockReview;
+  priceUpdate?: PreparedInvoicePriceUpdate | null;
   is_active: boolean;
   catalogOptions?: OcrProductOptions & { providerName?: string };
   providerName?: string;

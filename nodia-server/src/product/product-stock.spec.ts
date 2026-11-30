@@ -9,6 +9,14 @@ const tracked = { track_stock: true, stock: 2.3, measurement_unit: 'kg' } as con
 const dormant = { ...tracked, track_stock: false, stock: -2 };
 
 describe('product stock writes', () => {
+  it('allows stock for new products unless tracking is explicitly disabled', () => {
+    expect(() => validateProductStockWrite(undefined, { stock: 0 })).not.toThrow();
+    expect(() => validateProductStockWrite(undefined, { track_stock: false, stock: 0 }))
+      .toThrow('product:stock_tracking_disabled');
+    expect(resolveOcrStockWrite(undefined, undefined, { mode: 'add', quantity: 0.125 }))
+      .toEqual({ stock: 0.125 });
+  });
+
   it('preserves an inactive historical balance and requires a valid balance on reactivation', () => {
     expect(() => validateProductStockWrite(dormant, {})).not.toThrow();
     expect(() => validateProductStockWrite(dormant, { track_stock: true }))
@@ -49,5 +57,8 @@ describe('product stock writes', () => {
     for (const value of [null, '1', 1.0001, -1, 2147483648])
       expect(await validate(plainToInstance(UpdateProductDto, { stock: value }))).toHaveLength(1);
     expect(await validate(plainToInstance(UpdateProductDto, { stock: 0 }))).toEqual([]);
+    expect(await validate(plainToInstance(UpdateProductDto, { allow_zero_stock_sales: false }))).toEqual([]);
+    for (const value of [null, 'true', 1])
+      expect(await validate(plainToInstance(UpdateProductDto, { allow_zero_stock_sales: value }))).toHaveLength(1);
   });
 });

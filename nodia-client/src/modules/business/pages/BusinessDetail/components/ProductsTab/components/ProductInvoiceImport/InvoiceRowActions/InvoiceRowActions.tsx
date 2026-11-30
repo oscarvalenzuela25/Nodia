@@ -13,10 +13,11 @@ interface Props {
   disabled: boolean;
   onMatch: () => void;
   onEdit: () => void;
-  onRemove: () => void;
+  onPriceRule?: () => void;
+  onRemove: (trigger: HTMLElement | null) => void;
 }
 
-export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit, onRemove }) => {
+export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit, onPriceRule, onRemove }) => {
   const { t } = useTranslation(["business", "core"]);
   const id = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -60,7 +61,11 @@ export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit,
         <ListItemIcon><EditOutlined fontSize="small" color="primary" /></ListItemIcon>
         <ListItemText>{t("business:edit_row_tooltip")}</ListItemText>
       </MenuItem>
-      <MenuItem disabled={disabled} onClick={() => run(onRemove)} data-testid={`delete-row-${index}`} sx={{ color: "error.main" }}>
+      {onPriceRule && <MenuItem disabled={disabled} onClick={() => run(onPriceRule)}>
+        <ListItemIcon><LinkOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:price_update.action")}</ListItemText>
+      </MenuItem>}
+      <MenuItem disabled={disabled} onClick={() => run(() => onRemove(anchor))} data-testid={`delete-row-${index}`} sx={{ color: "error.main" }}>
         <ListItemIcon><DeleteOutlined fontSize="small" color="error" /></ListItemIcon>
         <ListItemText>{t("business:remove_row_tooltip")}</ListItemText>
       </MenuItem>

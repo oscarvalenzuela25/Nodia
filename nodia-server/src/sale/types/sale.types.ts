@@ -114,6 +114,7 @@ export interface ProductSaleRow {
   version: number;
   is_active: boolean;
   track_stock: boolean;
+  allow_zero_stock_sales: boolean;
   stock: number;
 }
 

@@ -3,7 +3,9 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
-import { Alert, Box, Button, Chip, FormHelperText, Grid, IconButton, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, FormHelperText, Grid, IconButton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { isAxiosError } from "axios";
+import { Skeleton } from "boneyard-js/react";
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import BaseModal from "../../../../../../../../components/BaseModal";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
@@ -26,6 +28,10 @@ import { barcodeValue } from "../../../../../../infrastructure/salesPolicies";
 import { getProduct } from "../../../../../../infrastructure/salesServices";
 import { notifyHttpError } from "../../../../../../../../config/httpFeedback";
 import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
+import QueryErrorAlert from "../../../../../../../../components/QueryErrorAlert";
+import PriceUpdatePreview from "../../../../../../components/PriceUpdatePreview";
+import { changedPriceUpdateFields, previewPriceUpdate, priceUpdateRule } from "../../../../../../infrastructure/priceUpdate";
+import { useInvoiceMatchProduct } from "../ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices";
 import { FormContainer, SwitchWrapper, StyledFormControlLabel, StyledSwitch, ModalActionsContainer } from "./styles";
 import { calculateProductPricing, PRODUCT_PRICE_MAX, validProductTaxRate, type ProductPricingField } from "./productPricing";
 
@@ -41,7 +47,7 @@ const productSchema = z.object({
     return rounded;
   }),
   offer_price: integerMoney.nullable(), is_offer_enabled: z.boolean(),
-  track_stock: z.boolean(), stock: z.string(),
+  track_stock: z.boolean(), allow_zero_stock_sales: z.boolean(), stock: z.string(),
   provider_id: z.string().optional().nullable(), is_active: z.boolean(),
   expected_version: z.number().int().positive().optional(),
 }).refine((value) => !value.is_offer_enabled || value.offer_price !== null, { path: ["offer_price"] })
@@ -54,7 +60,11 @@ const productSchema = z.object({
     return { ...data, ...(balance === null ? {} : { stock: balance }) };
   });
 type ProductFormValues = z.infer<typeof productSchema>;
-export type ProductFormData = Omit<ProductFormValues, "track_stock"> & { track_stock?: boolean };
+export type ProductFormData = Omit<ProductFormValues, "track_stock" | "allow_zero_stock_sales"> & {
+  track_stock?: boolean;
+  allow_zero_stock_sales?: boolean;
+  price_update_target_expected_version?: number;
+};
 type ProductFormInput = z.input<typeof productSchema>;
 interface Props {
   open: boolean; onClose: () => void; onSubmit: (data: ProductFormData, target?: ProductSaveTarget) => Promise<ProductEntity>;
@@ -70,7 +80,8 @@ const defaults = (product?: ProductEntity | null, initialBarcode?: string): Prod
   cost_price: product?.cost_price ?? 0, cost_price_tax: product?.cost_price_tax ?? 0,
   sale_price: product?.sale_price ?? 0,
   offer_price: product ? product.offer_price ?? null : 0, is_offer_enabled: product?.is_offer_enabled ?? false,
-  track_stock: product?.track_stock ?? false,
+  track_stock: product ? product.track_stock === true : true,
+  allow_zero_stock_sales: product?.allow_zero_stock_sales === true,
   stock: product ? String(product.stock) : "0",
   provider_id: product?.provider_id ?? null, is_active: product?.is_active ?? true,
 });
@@ -122,12 +133,28 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
   const currentProduct = saving.savedProduct ?? initialData;
   const version = currentProduct?.version;
   const { control, reset, resetField, handleSubmit, getValues, setValue, formState: { dirtyFields, errors } } = useForm<ProductFormInput, unknown, ProductFormValues>({ resolver: zodResolver(productSchema), defaultValues: defaults(restoredProduct, openingBarcode) });
+  const costPrice = useWatch({ control, name: "cost_price" });
   const costPriceTax = useWatch({ control, name: "cost_price_tax" });
   const productName = useWatch({ control, name: "name" });
   const productAlias = useWatch({ control, name: "alias" });
   const salePrice = useWatch({ control, name: "sale_price" });
   const trackStock = useWatch({ control, name: "track_stock" });
   const unit = useWatch({ control, name: "measurement_unit" });
+  const [reviewedPriceUpdate, setReviewedPriceUpdate] = useState<string | null>(null);
+  const relatedRule = priceUpdateRule(currentProduct?.price_update_rule);
+  const relatedDivisor = currentProduct?.price_update_divisor ?? 1;
+  const submittedPrices = { cost_price: costPrice, cost_price_tax: costPriceTax, sale_price: roundSalePrice(salePrice) ?? Number.NaN };
+  const relatedFields = currentProduct && relatedRule ? changedPriceUpdateFields(currentProduct, submittedPrices, relatedRule.fields) : [];
+  const needsPriceReview = relatedFields.length > 0;
+  const { selected: priceTargetQuery, canInteract: canReviewPriceTarget, scopeKey: reviewScope } = useInvoiceMatchProduct(
+    businessId, open && needsPriceReview ? relatedRule?.target_product_id ?? null : null,
+  );
+  const priceTarget = priceTargetQuery.data;
+  const relatedPreview = previewPriceUpdate(submittedPrices, relatedDivisor, relatedFields);
+  const priceReviewKey = needsPriceReview && priceTarget?.version && priceTarget.is_active && canReviewPriceTarget && !priceTargetQuery.isFetching
+    && !priceTargetQuery.isError && relatedPreview.every(item => item.amount !== null)
+    ? JSON.stringify([reviewScope, currentProduct?.id, version, priceTarget.id, priceTarget.version, relatedDivisor, relatedPreview]) : null;
+  const priceReviewed = !needsPriceReview || (priceReviewKey !== null && reviewedPriceUpdate === priceReviewKey);
   const stockUnitChanged = !!currentProduct && unit !== (currentProduct.measurement_unit ?? "unit");
   const stockHintId = useId();
   const stockError = trackStock && Boolean(errors.stock);
@@ -195,10 +222,10 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
     if (["sale_price", "offer_price", "cost_price", "cost_price_tax"].includes(field) && typeof value === "number") return new Intl.NumberFormat(i18n.language, { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(value);
     return String(value);
   };
-  const fieldLabels = { name: "product_name", alias: "product_alias", code: "pos.supplier_code", measurement_unit: "measurement_unit", barcode: "pos.barcode", sale_price: "product_sale_price", offer_price: "pos.alternate_price", is_offer_enabled: "pos.use_alternate", track_stock: "stock_tracking.track", stock: "product_stock", is_active: "active_label", cost_price: "product_cost_price", cost_price_tax: "product_cost_tax", provider_id: "product_provider" } as const;
+  const fieldLabels = { name: "product_name", alias: "product_alias", code: "pos.supplier_code", measurement_unit: "measurement_unit", barcode: "pos.barcode", sale_price: "product_sale_price", offer_price: "pos.alternate_price", is_offer_enabled: "pos.use_alternate", track_stock: "stock_tracking.track", allow_zero_stock_sales: "stock_tracking.allow_zero_sales", stock: "product_stock", is_active: "active_label", cost_price: "product_cost_price", cost_price_tax: "product_cost_tax", provider_id: "product_provider" } as const;
   const canonicalReviewValue = (field: keyof ProductFormData, value: unknown) => {
     if (field === "measurement_unit" && value === undefined) return "unit";
-    if (field === "track_stock" && value === undefined) return false;
+    if ((field === "track_stock" || field === "allow_zero_stock_sales") && value === undefined) return false;
     if (field === "stock" && typeof value === "string") return parseStockQuantity(value);
     if (field === "code" && typeof value === "string") return value.trim() || null;
     return value ?? null;
@@ -206,23 +233,32 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
   const reviewRows = latest ? (Object.keys(fieldLabels) as (keyof typeof fieldLabels)[]).map(field => {
     const saved = canonicalReviewValue(field, latest[field]);
     const untouchedStockField = (field === "track_stock" && !dirtyFields.track_stock)
+      || (field === "allow_zero_stock_sales" && !dirtyFields.allow_zero_stock_sales)
       || (field === "stock" && !sendStockBalance)
       || (field === "measurement_unit" && !dirtyFields.measurement_unit);
     const draft = untouchedStockField ? saved : canonicalReviewValue(field,
       field === "alias" ? resolveProductAlias(getValues("name"), getValues("alias"), aliasUsesName) : getValues(field));
     return { field, label: field === "measurement_unit" ? t("product:measurement_unit") : t(`business:${fieldLabels[field]}`), saved: reviewValue(field, saved), draft: reviewValue(field, draft), changed: saved !== draft };
   }) : [];
-  const submitForm = async ({ track_stock, stock, ...data }: ProductFormValues) => {
-    if (savedCompletion.current || isSubmitting || pricingError || !validProductTaxRate(taxRate)) return;
+  const submitForm = async ({ track_stock, allow_zero_stock_sales, stock, ...data }: ProductFormValues) => {
+    if (savedCompletion.current || isSubmitting || pricingError || !validProductTaxRate(taxRate) || !priceReviewed) return;
     setValue("sale_price", data.sale_price, { shouldDirty: true });
     let product: ProductEntity;
     try { product = await saving.save({
       ...data,
       ...(sendStockTracking ? { track_stock } : {}),
+      ...(!currentProduct || dirtyFields.allow_zero_stock_sales ? { allow_zero_stock_sales } : {}),
       ...(sendStockBalance ? { stock } : {}),
+      ...(needsPriceReview ? { price_update_target_expected_version: priceTarget?.version } : {}),
       alias: resolveProductAlias(data.name, data.alias, aliasUsesName), expected_version: version,
     }, imageChange); }
-    catch { return; /* Keep the form and image draft for recovery. */ }
+    catch (error) {
+      if (needsPriceReview && isAxiosError(error) && error.response?.status === 409) {
+        setReviewedPriceUpdate(null);
+        void priceTargetQuery.refetch();
+      }
+      return; /* Keep the form and image draft for recovery. */
+    }
     savedCompletion.current = true;
     setCompleting(true);
     // Persistence and image recovery have finished. Failure in a consumer must
@@ -233,7 +269,7 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
   };
   return <BaseModal open={open} onClose={() => { if (!isSubmitting) { saving.cancel(); onClose(); } }} title={t(currentProduct ? "business:pos.edit_product" : "business:add_single_product")} size="md" actions={<ModalActionsContainer>
     <Button disabled={isSubmitting} onClick={() => { saving.cancel(); onClose(); }}>{t("business:cancel")}</Button>
-    <Button variant="contained" disabled={isSubmitting || saving.phase === "fields_unknown" || Boolean(pricingError) || !validProductTaxRate(taxRate) || !validSalePrice} type="submit" form="product-form" data-testid="save-product-btn">{t("business:save")}</Button>
+    <Button variant="contained" disabled={isSubmitting || saving.phase === "fields_unknown" || Boolean(pricingError) || !validProductTaxRate(taxRate) || !validSalePrice || !priceReviewed} type="submit" form="product-form" data-testid="save-product-btn">{t("business:save")}</Button>
   </ModalActionsContainer>}>
     <FormContainer ref={form} id="product-form" onSubmit={event => {
       if (aliasUsesName) setValue("alias", getValues("name"));
@@ -275,6 +311,20 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
         <Grid size={{ xs: 12, sm: 6 }}>{moneyField("cost_price_tax", t("business:product_cost_tax"))}</Grid>
         <Grid size={{ xs: 12, sm: 6 }} sx={{ alignSelf: "end" }}><PriceSuggestion key={`${open}-${currentProduct?.id ?? "new"}`} costPriceTax={costPriceTax} disabled={isSubmitting || Boolean(pricingError) || !validProductTaxRate(taxRate)} onApply={(price) => setValue("sale_price", price, { shouldDirty: true, shouldValidate: true })} /></Grid>
         <Grid size={12}>{moneyField("sale_price", t("business:product_sale_price"))}</Grid>
+        {needsPriceReview && <Grid size={12}><Stack spacing={1}>
+          <QueryErrorAlert isError={priceTargetQuery.isError} isFetching={priceTargetQuery.isFetching}
+            onRetry={() => priceTargetQuery.refetch()} />
+          {priceTarget?.is_active === false && <Alert severity="error">{t("product:price_update_target_invalid")}</Alert>}
+          <Skeleton loading={priceTargetQuery.isLoading}>
+            {priceTargetQuery.isLoading ? <Box sx={{ minHeight: 120 }} /> : priceTarget && (
+              <PriceUpdatePreview source={submittedPrices} target={priceTarget} divisor={relatedDivisor} fields={relatedFields} showTarget />
+            )}
+          </Skeleton>
+          <FormControlLabel label={t("business:price_update.review_confirmation")} control={<Checkbox
+            checked={priceReviewed} disabled={isSubmitting || !priceReviewKey}
+            onChange={(_, checked) => setReviewedPriceUpdate(checked ? priceReviewKey : null)}
+          />} />
+        </Stack></Grid>}
         <Grid size={12}><Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2, alignItems: "end" }}>
           {moneyField("offer_price", t("business:pos.alternate_price"))}
           <Box><Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: "6px" }}><Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:pos.use_alternate")}</Typography>{help("is_offer_enabled", t("business:pos.use_alternate"))}</Box>
@@ -298,6 +348,14 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
             {stockHint}
           </FormHelperText>}
         </Box></Grid>
+        <Grid size={12}>
+          <Controller name="allow_zero_stock_sales" control={control} render={({ field }) => <SwitchWrapper>
+            <StyledFormControlLabel labelPlacement="start" label={t("business:stock_tracking.allow_zero_sales")} control={
+              <StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting || !trackStock}
+                slotProps={{ input: { role: "switch" } }} />
+            } />
+          </SwitchWrapper>} />
+        </Grid>
         <Grid size={{ xs: 12, sm: 6 }}><Controller name="provider_id" control={control} render={({ field }) => <SelectSingleInput id="product-provider" label={t("business:product_provider")} labelAdornment={help("provider_id", t("business:product_provider"))} {...providerSearch}
           options={options.map((provider) => ({ value: provider.id, label: provider.name }))} value={field.value ?? null} onChange={field.onChange} disabled={isSubmitting} data-testid="product-provider-select" /> } /></Grid>
         <Grid size={12}><Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:active_label")}</Typography>{help("is_active", t("business:active_label"))}</Box><Controller name="is_active" control={control} render={({ field }) => <SwitchWrapper data-testid="product-active-switch"><StyledFormControlLabel labelPlacement="start" label={t("business:active_label")} control={<StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting} />} /></SwitchWrapper>} /></Grid>
@@ -310,10 +368,12 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
       try {
         saving.adoptReviewed(latest);
         const draftValues = getValues();
-        resetField("track_stock", { defaultValue: latest.track_stock ?? false });
+        resetField("track_stock", { defaultValue: latest.track_stock === true });
+        resetField("allow_zero_stock_sales", { defaultValue: latest.allow_zero_stock_sales === true });
         resetField("stock", { defaultValue: String(latest.stock) });
         resetField("measurement_unit", { defaultValue: latest.measurement_unit ?? "unit" });
         if (dirtyFields.track_stock) setValue("track_stock", draftValues.track_stock, { shouldDirty: true });
+        if (dirtyFields.allow_zero_stock_sales) setValue("allow_zero_stock_sales", draftValues.allow_zero_stock_sales, { shouldDirty: true });
         if (sendStockBalance) setValue("stock", draftValues.stock, { shouldDirty: true });
         if (dirtyFields.measurement_unit) setValue("measurement_unit", draftValues.measurement_unit, { shouldDirty: true });
         setLatest(null);

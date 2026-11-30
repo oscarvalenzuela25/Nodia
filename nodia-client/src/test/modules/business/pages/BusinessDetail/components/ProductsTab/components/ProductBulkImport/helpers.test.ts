@@ -30,7 +30,7 @@ describe('Product CSV catalog contract', () => {
     const [fresh] = parseCSV(`${header}\n,SUP,New,10,12,15,1000,true`);
     expect(fresh.isValid).toBe(true);
     const create = productImportPayload(fresh, 'business');
-    expect(create).toMatchObject({ code: 'SUP', track_stock: false });
+    expect(create).toMatchObject({ code: 'SUP', track_stock: true });
     expect(create).not.toHaveProperty('stock');
     expect(create).not.toHaveProperty('barcode');
   });
@@ -46,6 +46,12 @@ describe('Product CSV catalog contract', () => {
     expect(row.is_offer_enabled).toBeUndefined();
     expect(row.invalid_fields).toContain('is_offer_enabled');
   });
+  it('preserves the exact linked target revision in a CSV update and rejects invalid revisions', () => {
+    const [row] = parseCSV('id,name,cost_price,cost_price_tax,sale_price,version,price_update_target_expected_version\n12,Box,100,119,1200,3,7');
+    expect(productImportPayload(row, 'business')).toMatchObject({ id: '12', expected_version: 3, price_update_target_expected_version: 7 });
+    expect(validateRow({ ...row, price_update_target_expected_version: 0 }).isValid).toBe(false);
+  });
+
   it('reads the native export format and writes exact stock against its observed revision', () => {
     const [row] = parseCSV('Code (code),Name (name),Base cost (cost_price),Tax-inclusive cost (cost_price_tax),Sale price (sale_price),Track stock (track_stock),Stock (stock),Active (is_active),ID (id),Barcode (barcode),Alternative price (offer_price),Alternative enabled (is_offer_enabled),Version (version),Measurement unit (measurement_unit),Alias (alias)\nSUP,"Name, two",0,0,100,true,0.125,true,12,00001,150,true,8,kg,');
     expect(row).toMatchObject({ id: '12', barcode: '00001', offer_price: 150, is_offer_enabled: true, track_stock: true, stock: 0.125, version: 8, isValid: true });

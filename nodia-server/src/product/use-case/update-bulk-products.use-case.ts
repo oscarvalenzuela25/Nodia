@@ -12,7 +12,10 @@ export class UpdateBulkProductsUseCase {
     bulkDto: BulkUpdateProductDto,
     manager?: EntityManager,
     actor?: ActorReference,
+    reviewedNativeTarget = false,
   ) {
+    if (actor && reviewedNativeTarget)
+      return this.productService.updateBulkProducts(bulkDto, manager, actor, true);
     if (actor)
       return this.productService.updateBulkProducts(bulkDto, manager, actor);
     return manager
