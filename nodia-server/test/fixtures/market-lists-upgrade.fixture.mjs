@@ -219,7 +219,14 @@ export async function verifyMarketListsUpgrade(cleanDb, options, check) {
       await existingRows(candidate),
       rowsBefore.map((row) => ({
         ...row,
-        product: { ...row.product, track_stock: false },
+        product: {
+          ...row.product,
+          track_stock: false,
+          allow_zero_stock_sales: false,
+          price_update_rule: null,
+          price_update_divisor: 1,
+          price_update_target_product_id: null,
+        },
       })),
     );
     const columns = (connection) =>
