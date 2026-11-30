@@ -21,6 +21,7 @@ type Props = { businessId: string; source: PriceRuleOrigin; disabled?: boolean; 
 );
 
 const positive = (value: number | null | undefined): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
+const divisorInputFormat = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 21 });
 
 export default function PriceRuleEditor(props: Props) {
   const { businessId, source, mode, disabled = false, onClose } = props;
@@ -31,7 +32,7 @@ export default function PriceRuleEditor(props: Props) {
   const initial = prepared ?? savedRule;
   const [productId, setProductId] = useState<string | null>(initial?.target_product_id ?? null);
   const [fields, setFields] = useState<ProductPriceUpdateField[]>(initial?.fields ?? ["sale_price"]);
-  const [divisorText, setDivisorText] = useState(String(prepared?.divisor ?? savedDivisor));
+  const [divisorText, setDivisorText] = useState(() => divisorInputFormat.format(prepared?.divisor ?? savedDivisor));
   const [divisorTouched, setDivisorTouched] = useState(false);
   const [settingsScope, setSettingsScope] = useState<PriceRuleScope>(prepared?.rule_scope ?? "session");
   const [divisorScope, setDivisorScope] = useState<PriceRuleScope>(prepared?.divisor_scope ?? "session");

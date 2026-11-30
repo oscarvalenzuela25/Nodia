@@ -19,8 +19,9 @@ en la rama `codex/ocr-pos-stock-zero`.
   deja los precios intactos. Los precios seleccionados cambiados se propagan
   una sola vez al destino revisado en la misma transacción.
 - OCR incorpora reglas recordadas al borrador y admite vigencia independiente
-  de relación y divisor. La factura guarda el comando revisado junto con
-  productos, historial y recibo. Un reenvío recupera el resultado original.
+  de relación y divisor. La confirmación guarda la factura, los efectos en
+  productos e historial y el recibo con la huella de la intención revisada.
+  Un reenvío recupera el resultado original.
 - Se rechazan ciclos, autorreferencias, destinos de otro negocio,
   colisiones entre filas y versiones antiguas. La FK compuesta impide
   mover o eliminar destinos referenciados.

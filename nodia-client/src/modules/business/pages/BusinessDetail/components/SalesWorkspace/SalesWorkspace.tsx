@@ -57,7 +57,7 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
   const wide = useMediaQuery(theme.breakpoints.up("lg"));
   const [fontScale, setFontScale] = useState(100);
   const [lookup, setLookup] = useState(false);
-  const [priceTargetReview, setPriceTargetReview] = useState<{ target: ProductEntity; next: number } | null>(null);
+  const [priceTargetReview, setPriceTargetReview] = useState<{ target: ProductEntity; next: number; sourcePrice: number } | null>(null);
   const priceTargetDecision = useRef<((accepted: boolean) => void) | null>(null);
   const decidePriceTarget = (accepted: boolean) => {
     priceTargetDecision.current?.(accepted);
@@ -252,14 +252,21 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
       if (!current()) return false;
       if (product.business_id !== businessId) throw new Error("price_changed");
       const payload = permanentSalePricePatch(product, line, value);
+      if (product.sale_price === payload.sale_price && product.is_offer_enabled === false) {
+        if (line.unit_price_override == null) return true;
+        const updated = draft.setLines(draft.lines.map((entry) => entry.product_id === id
+          ? { ...entry, unit_price_override: undefined } : entry));
+        if (updated) sileo.success({ title: t("business:pos.price_override_saved") });
+        return updated;
+      }
       if (product.price_update_rule?.fields.includes("sale_price") && product.sale_price !== payload.sale_price) {
         const target = await getProduct(product.price_update_rule.target_product_id);
         if (!current()) return false;
         if (target.business_id !== businessId || target.id === product.id || !target.version) throw new Error("price_changed");
         if (!target.is_active) throw new Error("inactive_price_target");
-        const next = dividePrice(Number(value), product.price_update_divisor ?? 1, "sale");
+        const next = dividePrice(payload.sale_price, product.price_update_divisor ?? 1, "sale");
         if (next === null) throw new Error("invalid_price");
-        setPriceTargetReview({ target, next });
+        setPriceTargetReview({ target, next, sourcePrice: payload.sale_price });
         setLookup(false);
         const accepted = await new Promise<boolean>((resolve) => { priceTargetDecision.current = resolve; });
         if (!accepted || !current()) return false;
@@ -270,7 +277,8 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
       const saved = await updateProduct.mutateAsync({ id, payload });
       mutating = false;
       if (!current()) return false;
-      if (saved.id !== id || saved.business_id !== businessId || saved.version === line.expected_product_version || String(saved.sale_price) !== value || saved.is_offer_enabled !== false) throw new Error("price_changed");
+      if (saved.id !== id || saved.business_id !== businessId || saved.version === line.expected_product_version ||
+        saved.sale_price !== payload.sale_price || saved.is_offer_enabled !== false) throw new Error("price_changed");
       const updated = productToCartLine(saved);
       lineImages.remember(saved);
       return draft.setLines(draft.lines.map((entry) => entry.product_id === id ? { ...updated, quantity: entry.quantity } : entry));
@@ -540,6 +548,7 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
         name: priceTargetReview?.target.name,
         previous: currency(priceTargetReview?.target.sale_price ?? 0),
         next: currency(priceTargetReview?.next ?? 0),
+        sourcePrice: currency(priceTargetReview?.sourcePrice ?? 0),
       })}
     />
     <ConfirmDialog open={unknown?.stage === "prompt"} onClose={dismissUnknown} onConfirm={() => setMissingBarcode(value => value?.scope === barcodeLookup.scope ? { ...value, stage: "register" } : null)}

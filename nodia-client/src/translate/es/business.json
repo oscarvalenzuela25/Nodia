@@ -761,7 +761,7 @@
   "provider_csv_boolean_error": "Activo debe ser true o false (también sí/no o 1/0).",
   "pos": {
     "price_rule_review_title": "Actualizar el producto vinculado",
-    "price_rule_review_message": "El precio de venta de {{name}} cambiará de {{previous}} a {{next}} junto con este producto.",
+    "price_rule_review_message": "El precio de este producto quedará en {{sourcePrice}}. El de {{name}} cambiará de {{previous}} a {{next}}.",
     "register_product_title": "Código de barras sin registrar",
     "register_product_description": "No hay un producto con este código de barras en el negocio. ¿Quieres registrar uno? La venta actual se conserva.",
     "register_product_confirm": "Sí, registrar producto",

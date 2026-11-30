@@ -761,7 +761,7 @@
   "provider_csv_boolean_error": "Active must be true or false (yes/no or 1/0 are also accepted).",
   "pos": {
     "price_rule_review_title": "Update the linked product",
-    "price_rule_review_message": "The sale price of {{name}} will change from {{previous}} to {{next}} together with this product.",
+    "price_rule_review_message": "This product's price will be {{sourcePrice}}. The price of {{name}} will change from {{previous}} to {{next}}.",
     "register_product_title": "Unregistered barcode",
     "register_product_description": "This business has no product with this barcode. Would you like to register one? The current sale is preserved.",
     "register_product_confirm": "Yes, register product",

@@ -112,3 +112,27 @@ it("keeps a saved inactive destination visible and blocks preparing its prices",
   unmount();
   client.clear();
 });
+
+it("loads a small persisted divisor in decimal notation and preserves it when editing selected fields", async () => {
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  useAuthStore.setState({ user: { id: "price-rule-actor", name: "Synthetic actor" }, token: "synthetic-session", sessionStatus: "authenticated", isRefreshing: false, expiresAt: Date.now() + 60000 });
+  const target = product("18");
+  const source = { ...product("17"), sale_price: 0, cost_price: 0, price_update_divisor: 1e-7,
+    price_update_rule: { target_product_id: target.id, fields: ["sale_price" as const] } };
+  vi.mocked(getProducts).mockResolvedValue(page([target]));
+
+  const { unmount } = render(<QueryClientProvider client={client}>
+    <PriceRuleEditor mode="products" businessId="business-a" source={source} onSave={onSave} onClose={vi.fn()} />
+  </QueryClientProvider>);
+  const dialog = within(screen.getByRole("dialog", { name: "Regla de precios entre productos" }));
+  const divisor = dialog.getByRole("textbox", { name: "Dividir entre" });
+  await waitFor(() => expect(divisor).toBeEnabled());
+  expect(divisor).toHaveValue("0.0000001");
+  await user.click(dialog.getByRole("checkbox", { name: "Costo Base sin Impuesto" }));
+  await user.click(dialog.getByRole("button", { name: "Guardar" }));
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ target_product_id: target.id, fields: ["sale_price", "cost_price"] }, 1e-7);
+  unmount();
+  client.clear();
+});
