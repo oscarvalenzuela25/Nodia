@@ -4,7 +4,7 @@
   "document_id": "general-settings",
   "product_id": "general-settings",
   "kind": "product",
-  "revision": 33,
+  "revision": 34,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -147,6 +147,12 @@ El usuario confirmó QA de THEME-001 y funcionamiento de PWA-001, y solicitó ce
 La [paridad API del chat](../nodia-ai/features/api-key-chat-parity.md), [plan92](../../../mvp/92-nodia-ai-api-chat-parity.md) y [flujo seguro revisión5](features/secure-ai-interaction.md) están en revisión. Código implementado para la misma autoridad/gateway, propuesta y confirmación humanas; API no simula MCP ni éxito por tener clave/catálogo. SQL, proveedor real, modalidades y VM se verifican por separado. Esta revisión del índice es draft/unregistered/approval:null y no aprueba ni publica las fichas. Los apartados inferiores son cortes anteriores con su propia evidencia.
 
 # Ajustes Generales — contexto de producto para NodiaAI
+
+## Actividad de conexiones IA — 2026-11-30
+
+La [ficha de Ajustes IA](features/ai-provider-interface-and-module-access.md#actividad-y-proveedor-predeterminado--2026-11-30)
+documenta el interruptor, la sustitución del predeterminado y las selecciones
+históricas. La verificación local se registra en el [contrato](../../../mvp/ai-provider-feature-contract.md#actividad-y-proveedor-predeterminado--2026-11-30).
 
 ## Temas personales — solicitud2026-11-16
 

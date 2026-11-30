@@ -67,6 +67,26 @@ function validateChannels(
   )
     throw new BadRequestException('ai_provider:default_mode_disabled');
 }
+
+export function canBeDefaultAiProvider(
+  catalog: Pick<AiProviderCatalog, 'key' | 'is_active'> | null,
+): boolean {
+  return catalog?.is_active === true &&
+    getSupportedProviderByKey(catalog.key) !== undefined;
+}
+
+function validateDefaultProvider(
+  requestedDefault: boolean | undefined,
+  active: boolean,
+  catalog: AiProviderCatalog | null,
+): void {
+  if (requestedDefault === true && (!active || !canBeDefaultAiProvider(catalog))) {
+    throw new BadRequestException(
+      'ai_providers:activity.inactive_cannot_be_default',
+    );
+  }
+}
+
 export function resolveAiProviderCreate(
   dto: CreateAiProviderDto,
   catalog: AiProviderCatalog | null,
@@ -93,12 +113,14 @@ export function resolveAiProviderCreate(
     delete fields[key];
   const api = dto.use_api_key ?? false,
     agentic = dto.use_agentic ?? false;
+  const active = dto.is_active ?? true;
+  validateDefaultProvider(dto.is_default, active, catalog);
   const result: Partial<AiProvider> = {
     ...provided,
     catalog_id: catalog.id,
     name: dto.name || catalog.name || catalog.key,
     auto_rotate_api_keys: dto.auto_rotate_api_keys ?? true,
-    is_active: dto.is_active ?? true,
+    is_active: active,
     fields,
     use_api_key: api,
     use_agentic: agentic,
@@ -110,7 +132,7 @@ export function resolveAiProviderCreate(
           : api
             ? 'api_key'
             : null,
-    is_default: dto.is_default ?? existingCount === 0,
+    is_default: active && (dto.is_default ?? existingCount === 0),
   };
   validateChannels(result, catalog);
   result.fields = restrictConfiguredModels(fields, result.default_mode);
@@ -135,6 +157,12 @@ export function resolveAiProviderUpdate(
     catalog_id: existing.catalog_id,
     name: dto.name ?? existing.name,
   };
+  validateDefaultProvider(
+    dto.is_default,
+    dto.is_active ?? existing.is_active,
+    catalog,
+  );
+  if (dto.is_active === false) result.is_default = false;
   if (dto.fields !== undefined) {
     const previous: Record<string, unknown> = { ...existing.fields };
     if (allowedAgenticModelIds(previous.agentic) && Object.hasOwn(dto.fields, 'agentic')
@@ -192,6 +220,11 @@ export function resolveAiProviderUpdate(
       result.default_mode === undefined ? existing.default_mode : result.default_mode,
     );
   }
-  validateChannels({ ...existing, ...result }, catalog);
+  // An activity change must also work for historical connections whose retained
+  // channel configuration is no longer allowed by the current catalog.
+  const activityOnly = dto.is_active !== undefined &&
+    Object.keys(provided).every((key) => key === 'is_active' || key === 'is_default');
+  if (!activityOnly)
+    validateChannels({ ...existing, ...result }, catalog);
   return result;
 }

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -19,6 +20,7 @@ import {
   resolveAiProviderUpdate,
 } from './ai-provider-configuration.rules.js';
 import { runAiProviderConfigurationTransaction } from './ai-provider-configuration-transaction.js';
+import { resolveAiProviderDefaultActivity } from './ai-provider-default-activity.js';
 
 @Injectable()
 export class SaveAiProviderConfigurationUseCase {
@@ -75,6 +77,25 @@ export class SaveAiProviderConfigurationUseCase {
         const fields = existing
           ? resolveAiProviderUpdate(dto, existing, catalog)
           : resolveAiProviderCreate(dto, catalog, await repo.count());
+        const activity = existing
+          ? await resolveAiProviderDefaultActivity(
+              manager,
+              existing,
+              fields,
+              catalog,
+            )
+          : {};
+        const unreviewedDefault =
+          dto.is_default === undefined &&
+          (activity.isDefault === true ||
+            (existing?.is_default === true &&
+              (activity.isDefault ?? fields.is_default) === false));
+        // An inherited AI28 confirmation approves the submitted fields only.
+        // Its published preview cannot authorize an implicit default change.
+        if (actor.transaction && (activity.replacementId || unreviewedDefault)) {
+          throw new ConflictException('nodia_ai:preconditions_changed');
+        }
+        if (activity.isDefault !== undefined) fields.is_default = activity.isDefault;
         if (fields.is_default === true) {
           const query = repo
             .createQueryBuilder()
@@ -85,6 +106,9 @@ export class SaveAiProviderConfigurationUseCase {
           await query.execute();
         }
         const saved = await repo.save(repo.create({ ...existing, ...fields }));
+        if (activity.replacementId) {
+          await repo.update(activity.replacementId, { is_default: true });
+        }
         await this.translations.updateTranslations(
           'ai_providers',
           saved.id,

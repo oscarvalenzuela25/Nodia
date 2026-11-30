@@ -73,6 +73,22 @@ describe("ProviderConnectionForm", () => {
     await waitFor(() => expect(services.createAiProvider).toHaveBeenCalledWith(expect.objectContaining({ catalog_id: "openai-catalog", use_api_key: true, default_mode: "api_key", use_agentic: false, is_default: true })));
   });
 
+  it("clears and disables the provider default when an inactive connection is created", async () => {
+    const user = userEvent.setup();
+    renderForm(vi.fn());
+    const catalogButton = await screen.findByRole("button", { name: "Proveedor" });
+    await waitFor(() => expect(catalogButton).toHaveAttribute("aria-disabled", "false"));
+    await user.click(catalogButton);
+    await user.click(screen.getByText("Google Gemini"));
+    const providerDefault = screen.getByRole("switch", { name: "Predeterminado" });
+    await user.click(providerDefault);
+    await user.click(screen.getByRole("switch", { name: "Activo" }));
+    expect(providerDefault).not.toBeChecked();
+    expect(providerDefault).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(services.createAiProvider).toHaveBeenCalledWith(expect.objectContaining({ is_active: false, is_default: false })));
+  });
+
   it("keeps API enabled and rotation intact when editing a historical connection", async () => {
     const user = userEvent.setup(), close = vi.fn();
     const historical = { ...provider, use_api_key: true, auto_rotate_api_keys: true, default_mode: "api_key" as const };
@@ -81,6 +97,9 @@ describe("ProviderConnectionForm", () => {
     await user.type(screen.getByRole("textbox"), " edited");
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(services.updateAiProvider).toHaveBeenCalledWith(provider.id, expect.objectContaining({ use_api_key: true, auto_rotate_api_keys: true, default_mode: "api_key" })));
+    const payload = vi.mocked(services.updateAiProvider).mock.calls[0]?.[1];
+    expect(payload).not.toHaveProperty("is_active");
+    expect(payload).not.toHaveProperty("is_default");
   });
 
   it("updates the selected instance and preserves form data when saving fails", async () => {

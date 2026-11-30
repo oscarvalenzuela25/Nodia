@@ -57,12 +57,13 @@ const ProviderConnectionForm: FC<Props> = ({
       name: provider?.name ?? "",
       agentic: provider?.use_agentic ?? false,
       active: provider?.isActive ?? true,
-      isDefault: provider?.is_default ?? totalProviders === 0,
+      isDefault: (provider?.isActive ?? true) && (provider?.is_default ?? totalProviders === 0),
       api: provider?.use_api_key ?? false,
       rotate: provider?.auto_rotate_api_keys ?? false,
     },
   });
   const apiEnabled = useWatch({ control, name: "api" });
+  const active = useWatch({ control, name: "active" });
   const catalogId = useWatch({ control, name: "catalogId" });
   const catalogs = catalogQuery.data ?? [];
   const catalog =
@@ -94,8 +95,10 @@ const ProviderConnectionForm: FC<Props> = ({
       auto_rotate_api_keys: values.rotate,
       use_agentic: agentic,
       default_mode: defaultMode,
-      is_active: values.active,
-      is_default: values.isDefault,
+      ...(!provider || formState.dirtyFields.active ? { is_active: values.active } : {}),
+      ...(!provider || formState.dirtyFields.isDefault
+        ? { is_default: values.active && values.isDefault }
+        : {}),
     };
     try {
       if (provider) {
@@ -245,10 +248,11 @@ const ProviderConnectionForm: FC<Props> = ({
                   label={t(`ai_providers:connection.${name}`)}
                   control={
                     <StyledSwitch
-                      checked={field.value}
+                      checked={field.value && (name !== "isDefault" || active)}
                       onChange={(_event, checked) => field.onChange(checked)}
                       disabled={
                         busy ||
+                        (name === "isDefault" && !active) ||
                         (name === "api" && !catalog?.can_use_api_key) ||
                         (name === "agentic" &&
                           !catalog?.can_use_agentic)

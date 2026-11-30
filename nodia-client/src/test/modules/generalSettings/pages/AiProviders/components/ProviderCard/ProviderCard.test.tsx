@@ -128,6 +128,10 @@ describe('ProviderCard observed status', () => {
       };
 
       render(<ProviderCard provider={deactivatedProvider} totalProviders={2} />);
+      expect(screen.getByRole('switch', { name: 'Actividad de ChatGPT / OpenAI' })).not.toBeChecked();
+      expect(screen.getByRole('switch', { name: 'Actividad de ChatGPT / OpenAI' })).toBeEnabled();
+      expect(screen.getByRole('switch', { name: 'Proveedor Predeterminado' })).toBeDisabled();
+      expect(screen.queryByText('Predeterminado')).not.toBeInTheDocument();
       expect(screen.queryByText('DESACTIVADO')).not.toBeInTheDocument();
       expect(screen.getByText('Proveedor desactivado')).toBeInTheDocument();
     });
