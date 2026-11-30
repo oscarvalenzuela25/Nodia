@@ -133,7 +133,10 @@ const AiProviders: FC = () => {
 
       options.push({
         value: p.id,
-        label: `${displayName} (${providerKey})${p.is_default ? ` (${t("ai_providers:default_badge", "Predeterminado")})` : ""}`,
+        label: `${displayName} (${providerKey})${
+          !p.is_active ? ` · ${t("ai_providers:activity.inactive")}`
+          : p.is_default ? ` · ${t("ai_providers:default_badge")}` : ""
+        }`,
       });
     }
 
@@ -143,12 +146,14 @@ const AiProviders: FC = () => {
   // Filtered providers for cards
   const displayProviders = useMemo(() => {
     const list = healthResponse?.providers || [];
-    const dbProviders = providersResponse?.data || [];
+    const dbProviders = new Map((providersResponse?.data ?? []).map((provider) => [provider.id, provider]));
     const merged = list.map((item) => {
-      const dbMatch = dbProviders.find((db) => db.id === item.id);
+      const dbMatch = dbProviders.get(item.id);
+      const isActive = dbMatch?.is_active ?? item.isActive;
       return {
         ...item,
-        is_default: Boolean(item.is_default ?? dbMatch?.is_default ?? false),
+        isActive,
+        is_default: isActive && (dbMatch?.is_default ?? item.is_default) === true,
       };
     });
     if (selectedView === "overview") return merged;
@@ -175,6 +180,7 @@ const AiProviders: FC = () => {
     },
   ]));
   const activeAlerts = (healthResponse?.alerts ?? []).flatMap((alert) => {
+    if (alert.providerId && displayProviders.some((provider) => provider.id === alert.providerId && !provider.isActive)) return [];
     const observation = alert.provider === "openai" && alert.providerId
       ? codexById.get(alert.providerId) : undefined;
     if (!observation || !alert.reason) return [alert];
@@ -188,16 +194,6 @@ const AiProviders: FC = () => {
       actionType: state === "disconnected" ? "authenticate_agentic" : "check_status",
     } satisfies AiProviderAlert];
   });
-
-  const handleRefreshAllData = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["ai-selectable-models"] }),
-    ]);
-    await Promise.all([
-      refetchHealth({ throwOnError: true }),
-      refetchProviders({ throwOnError: true }),
-    ]);
-  };
 
   const handleVerifyAll = async (alert?: AiProviderAlert) => {
     if (isBusy || checkingCodex) return;
@@ -379,6 +375,7 @@ const AiProviders: FC = () => {
                     ? { ...prov, codexSession: codexById.get(prov.id)?.session }
                     : prov}
                   codexObservationFailed={codexById.get(prov.id)?.failed}
+                  disabled={isBusy}
                   totalProviders={
                     providersResponse?.data?.length ||
                     healthResponse?.providers?.length ||
@@ -401,7 +398,6 @@ const AiProviders: FC = () => {
         }
         open={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
-        onSuccess={handleRefreshAllData}
       />
 
       <ConfigureProviderModal
@@ -413,7 +409,6 @@ const AiProviders: FC = () => {
           0
         }
         onClose={() => setConfigureProvider(null)}
-        onSuccess={handleRefreshAllData}
       />
 
       {isAgenticLoginModalOpen && (

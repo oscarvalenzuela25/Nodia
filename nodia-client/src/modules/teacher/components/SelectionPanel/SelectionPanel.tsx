@@ -41,6 +41,9 @@ export default function SelectionPanel({ initial, busy, onSave, intent = "sessio
   useEffect(() => { latestContext.current = contextKey; }, [contextKey]);
   const refreshing = refreshingContext === contextKey;
   const connection = catalog.data?.items.find(item => item.connection_id === draft.connection_id);
+  const connectionInactive = connection?.is_active === false;
+  const connectionOptions = (catalog.data?.items ?? []).filter(item => item.is_active)
+    .map(item => ({ value: item.connection_id, label: item.label }));
   const observeModels = connection?.provider_key === "openai" && draft.mode === "agentic" && connection.is_active
     && connection.modes.some(mode => mode.mode === "agentic" && mode.configuration !== "disabled");
   const models = useTeacherQuery(`connections/${draft.connection_id}/models`, connectionModelsSchema, { mode: "agentic" },
@@ -63,7 +66,7 @@ export default function SelectionPanel({ initial, busy, onSave, intent = "sessio
   // Eligibility checks do not change the options. Keep editing possible while
   // checking; the generation/apply gate still requires the exact final tuple.
   const disabled = busy || applying || catalog.isLoading || catalog.isFetching;
-  const optionsDisabled = disabled || refreshing || Boolean(observeModels && models.isFetching);
+  const optionsDisabled = disabled || connectionInactive || refreshing || Boolean(observeModels && models.isFetching);
   const dirty = draft.connection_id !== (initial?.connection_id ?? "") || draft.mode !== (initial?.mode ?? null)
     || draft.model_id !== (initial?.model_id ?? "") || draft.effort_id !== (initial?.effort_id ?? null);
   const issue = selectionIssue(selectionCatalog, draft);
@@ -125,13 +128,16 @@ export default function SelectionPanel({ initial, busy, onSave, intent = "sessio
   const feedback = <>
     <QueryErrorAlert retryVariant="contained" isError={readError} isFetching={checking || busy || applying} onRetry={() => { void refresh(); }} />
     {!checking && !catalog.isError && !modelsError && issue && issue !== "selection_incomplete" && issue !== "effort_unreported" && <Alert severity="warning">{t(`teacher:selection_issues.${issue}`)}</Alert>}
-    {!catalog.isLoading && !catalog.isError && !catalog.data?.items.length && <Alert severity="info">{t("teacher:no_connections")}</Alert>}
+    {!catalog.isLoading && !catalog.isFetching && !catalog.isError && !connectionOptions.length && <Alert severity="info">{t("teacher:no_connections")}</Alert>}
     {model && !effortOptions.length && !checking && !readError && <Alert severity="info">{t("teacher:effort_unreported")}</Alert>}
     {!checking && selection && !readError && exactEligibility?.eligible === false && <Alert severity="warning">{status}{reason ? ` · ${reason}` : ""}</Alert>}
   </>;
   const controls = <>
-    <Selector compact={presentation === "composer"}><SelectSingleInput labelAdornment={help("connection")} label={t("teacher:connection")} value={draft.connection_id || null} clearable={presentation !== "composer"} options={catalog.data?.items.map(item => ({ value: item.connection_id, label: item.label })) ?? []} onChange={value => { if (value !== draft.connection_id) setEdited(configuredSelection(catalog.data?.items.find(item => item.connection_id === value))); }} disabled={disabled} /></Selector>
-    <Selector compact={presentation === "composer"}><SelectSingleInput labelAdornment={help("mode")} label={t("teacher:mode")} value={draft.mode} clearable={presentation !== "composer"} options={connection?.modes.map(item => ({ value: item.mode, label: item.mode === "api_key" ? "API key" : "Agentic" })) ?? []} onChange={value => { if (value !== draft.mode) setEdited(configuredSelection(connection, value === "api_key" || value === "agentic" ? value : null)); }} disabled={disabled || !connection} /></Selector>
+    <Selector compact={presentation === "composer"}><SelectSingleInput labelAdornment={help("connection")} label={t("teacher:connection")}
+      value={connectionInactive ? null : draft.connection_id || null} placeholder={connectionInactive ? connection.label : undefined}
+      clearable={presentation !== "composer"} options={connectionOptions}
+      onChange={value => { if (value !== draft.connection_id) setEdited(configuredSelection(catalog.data?.items.find(item => item.connection_id === value))); }} disabled={disabled} /></Selector>
+    <Selector compact={presentation === "composer"}><SelectSingleInput labelAdornment={help("mode")} label={t("teacher:mode")} value={draft.mode} clearable={presentation !== "composer"} options={connection?.modes.map(item => ({ value: item.mode, label: item.mode === "api_key" ? "API key" : "Agentic" })) ?? []} onChange={value => { if (value !== draft.mode) setEdited(configuredSelection(connection, value === "api_key" || value === "agentic" ? value : null)); }} disabled={disabled || !connection || connectionInactive} /></Selector>
     <Selector compact={presentation === "composer"}><SelectSingleInput labelAdornment={help("model")} label={t("teacher:model")} value={modelOption?.value ?? (draft.model_id || null)} clearable={presentation !== "composer"} placeholder={t("teacher:no_model")} options={modelOptions.map(item => ({ value: item.value, label: item.label }))} onChange={value => { if (value === modelOption?.value || value === draft.model_id) return; const saved = selectedMode?.configured_selection; const next = modelOptionFor(modelOptions, value ?? ""); const savedOption = saved ? modelOptionFor(modelOptions, saved.model_id) : undefined; const restore = saved && saved.connection_id === draft.connection_id && saved.mode === draft.mode && next && savedOption === next && modelOptionComplete(next, saved); setEdited({ ...draft, model_id: restore ? saved.model_id : value ?? "", effort_id: restore ? saved.effort_id : null }); }} disabled={optionsDisabled || !selectedMode} /></Selector>
     <Selector compact={presentation === "composer"}><SelectSingleInput labelAdornment={help("effort")} label={t("teacher:effort")} value={draft.effort_id} options={effortOptions.map(item => ({ value: item.effort_id, label: item.label }))} onChange={value => setEdited(chooseModelEffort(modelOption, { ...draft }, value))} disabled={optionsDisabled || !effortOptions.length} /></Selector>
   </>;

@@ -39,6 +39,21 @@ beforeEach(() => {
 });
 
 describe("Teacher composer selection", () => {
+  it("shows an inactive historical connection as unavailable and only lists active replacements", async () => {
+    catalog.items[1].is_active = false;
+    catalog.items[0].is_default = true;
+    const changed = vi.fn();
+    render(<SelectionPanel intent="create" initial={exact} busy={false} onSelectionChange={changed} />);
+
+    const provider = screen.getByRole("button", { name: "Conexión" });
+    expect(provider).toHaveTextContent("Default fixture");
+    expect(screen.getByText(i18n.t("teacher:selection_issues.mode_disabled"))).toBeInTheDocument();
+    await userEvent.setup().click(provider);
+    expect(screen.queryByRole("option", { name: "Default fixture" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Other fixture" })).toBeInTheDocument();
+    expect(changed).toHaveBeenLastCalledWith({ selection: null, ready: false });
+  });
+
   it("keeps unapplied changes when closed and restores focus without saving on Escape", async () => {
     const user = userEvent.setup();
     const dirty = vi.fn();

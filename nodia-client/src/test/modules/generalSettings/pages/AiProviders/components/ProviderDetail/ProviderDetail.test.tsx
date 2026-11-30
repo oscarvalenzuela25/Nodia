@@ -761,6 +761,29 @@ describe("ProviderDetail Component", () => {
     expect(input).toBeChecked();
     expect(aiServices.updateAiProvider).not.toHaveBeenCalled();
   });
+
+  it("reactivates the exact inactive connection with an activity-only update", async () => {
+    const user = userEvent.setup();
+    const stored = { ...mockProviders[0], is_active: false, is_default: false };
+    const other = { ...mockProviders[0], id: "prov-2", is_default: true };
+    const meta = { total_items: 2, total_pages: 1, page: 1, limit: 100 };
+    vi.mocked(aiServices.getAiProviders).mockResolvedValue({ data: [stored, other], meta });
+    vi.mocked(aiServices.updateAiProvider).mockImplementation(async () => {
+      const reactivated = { ...stored, is_active: true };
+      vi.mocked(aiServices.getAiProviders).mockResolvedValue({ data: [reactivated, other], meta });
+      return reactivated;
+    });
+
+    renderWithClient(<ProviderDetail providerId="prov-1" onBack={vi.fn()} />);
+    const activity = await screen.findByRole("switch", { name: "Actividad de Google Gemini" });
+    await waitFor(() => expect(activity).toBeEnabled());
+    expect(activity).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Proveedor Predeterminado" })).toBeDisabled();
+    await user.click(activity);
+    await waitFor(() => expect(activity).toBeChecked());
+    expect(aiServices.updateAiProvider).toHaveBeenCalledExactlyOnceWith("prov-1", { is_active: true });
+    expect(screen.getByRole("switch", { name: "Proveedor Predeterminado" })).not.toBeChecked();
+  });
   it("hides context and capability claims saved by previous versions", async () => {
     renderWithClient(<ProviderDetail providerId="prov-1" onBack={() => {}} />);
     expect(await screen.findByText("Gemini 3.8 Flash")).toBeInTheDocument();

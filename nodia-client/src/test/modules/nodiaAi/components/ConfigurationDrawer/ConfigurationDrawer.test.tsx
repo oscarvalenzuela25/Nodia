@@ -53,6 +53,20 @@ async function choose(field: string, option: string) {
 }
 
 describe("NodiaAI ConfigurationDrawer", () => {
+  it("omits an inactive saved provider from the list without applying another connection", async () => {
+    const settings = props({ connections: [{ ...connections[0], is_active: false }, codexConnection] });
+    render(<ConfigurationDrawer {...settings} />);
+    const provider = screen.getByRole("button", { name: key("connection") });
+    expect(provider).toHaveTextContent(connections[0].label);
+    expect(screen.getByText(key("mode_disabled"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: key("apply") })).toBeDisabled();
+    await userEvent.setup().click(provider);
+    expect(screen.queryByRole("option", { name: connections[0].label })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: codexConnection.label })).toBeInTheDocument();
+    expect(settings.onSelectionChange).toHaveBeenLastCalledWith(api);
+    expect(settings.onApply).not.toHaveBeenCalled();
+  });
+
   it("shows one Gemini family while preserving exact effort IDs and requiring a new eligibility observation", async () => {
     const models = ["high", "medium", "low"].map(effort_id => ({ model_id: `fixture-family-${effort_id}`,
       label: `Fixture Family (${effort_id.toUpperCase()})`, efforts: [{ effort_id, label: effort_id }] }));

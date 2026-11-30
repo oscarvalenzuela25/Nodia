@@ -39,6 +39,7 @@ import AlertBanner from "../AlertBanner";
 import SyncModelsModal from "./components/SyncModelsModal";
 import AgenticLoginModal from "../AgenticLoginModal";
 import CodexSessionPanel from "../CodexSessionPanel";
+import ProviderActivitySwitch from "../ProviderActivitySwitch";
 import {
   useAiProviders,
   useAiProvidersHealth,
@@ -127,6 +128,9 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
     () => (healthResponse?.providers ?? []).find((p) => p.id === providerId),
     [healthResponse?.providers, providerId],
   );
+  const providerActivity = currentDbProvider?.is_active ?? currentHealthProvider?.isActive;
+  const providerActive = providerActivity === true;
+  const isDefaultProvider = providerActive && currentDbProvider?.is_default === true;
   const providerKey =
     currentDbProvider?.catalog?.key ??
     currentDbProvider?.key ??
@@ -137,7 +141,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
     isError: enginesError,
     isFetching: isFetchingEngines,
   } = useGeminiEngines({
-    enabled: providerKey.toLowerCase() === "gemini",
+    enabled: providerActive && providerKey.toLowerCase() === "gemini",
   });
   const geminiDisconnect = useGeminiAgenticDisconnect(async () =>
     (await refetchHealth({ throwOnError: true })).data,
@@ -209,12 +213,12 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
 
   const codexObservation = useCodexSessionObservation(
     providerId,
-    providerKey === "openai" && activeTab === "agentic" && Boolean(currentDbProvider),
+    providerActive && providerKey === "openai" && activeTab === "agentic" && Boolean(currentDbProvider),
   );
   const codexSession = selectCodexSession(codexObservation.data, currentHealthProvider?.codexSession);
   // The visible Codex panel owns live session feedback. Cached aggregate-health
   // alerts cannot turn its unknown/busy or verified auth into "disconnected".
-  const visibleProviderAlerts = providerKey === "openai" && activeTab === "agentic"
+  const visibleProviderAlerts = !providerActive ? [] : providerKey === "openai" && activeTab === "agentic"
     ? currentProviderAlerts.filter(alert => alert.providerId !== providerId || ![
       "service_status_unknown", "agentic_session_required", "agentic_adapter_unavailable",
     ].includes(alert.reason ?? ""))
@@ -254,7 +258,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
     refetch: refetchModels,
   } = useSelectableModels(
     { provider_id: currentDbProvider?.id, mode: activeTab || undefined },
-    { enabled: Boolean(currentDbProvider?.id && activeTab) && (
+    { enabled: providerActive && Boolean(currentDbProvider?.id && activeTab) && (
       activeTab !== "agentic" || (
         !geminiObservationUnknown &&
         (providerKey !== "openai" || codexModelObservationEnabled(codexSession, codexObservation))
@@ -586,7 +590,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
 
   const handleVerify = async () => {
     try {
-      if (providerKey === "openai" && activeTab === "agentic") {
+      if (providerActive && providerKey === "openai" && activeTab === "agentic") {
         // The session panel owns this query's error toast; never duplicate it.
         const observed = await codexObservation.refetch();
         if (observed.isError) return;
@@ -649,9 +653,10 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
             false);
 
   const canSyncModels =
-    Boolean(currentDbProvider?.id) && isModeOperational && !isBusy;
+    providerActive && Boolean(currentDbProvider?.id) && isModeOperational && !isBusy;
 
   const syncDisabledReason = useMemo(() => {
+    if (!providerActive) return t("ai_providers:activity.sync_disabled");
     if (isModeOperational) return "";
     if (activeTab === "api_key") return t("ai_providers:api_keys.required");
     if (activeTab === "agentic") {
@@ -666,6 +671,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
       "El proveedor no se encuentra operativo para sincronizar modelos. Verifique el estado de conexión.",
     );
   }, [
+    providerActive,
     isModeOperational,
     activeTab,
     isAgenticStatusKnown,
@@ -696,10 +702,10 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
             </BackLinkButton>
             <BreadcrumbDivider>|</BreadcrumbDivider>
             <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("ai_providers:detail.active_provider", "Proveedor Activo")}:
+              {t("ai_providers:detail.provider")}:
             </Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              {activeTab !== "api_key" && <StatusDot
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1, overflowWrap: "anywhere" }}>
+              {providerActive && activeTab !== "api_key" && <StatusDot
                 color={
                   statusType === "healthy"
                     ? "#10b981"
@@ -711,7 +717,15 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
               <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
                 {providerName}
               </Typography>
-              {Boolean(currentDbProvider?.is_default) && (
+              {providerActivity !== undefined && (
+                <ProviderActivitySwitch
+                  providerName={providerName}
+                  active={providerActive}
+                  disabled={isBusy}
+                  onChange={(active) => updateProviderMutation.mutateAsync({ id: providerId, data: { is_active: active } })}
+                />
+              )}
+              {isDefaultProvider && (
                 <Chip
                   size="small"
                   label={t(
@@ -729,7 +743,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
                 />
               )}
             </Box>
-            {activeTab === "agentic" && (
+            {providerActive && activeTab === "agentic" && (
               <StatusPill statusType={statusType}>{statusLabel}</StatusPill>
             )}
           </BreadcrumbBox>
@@ -749,14 +763,12 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
                 <StyledFormControlLabel
                   control={
                     <StyledSwitch
-                      checked={Boolean(currentDbProvider?.is_default)}
+                      checked={isDefaultProvider}
                       onChange={async (e) => {
-                        if (currentDbProvider?.is_default) {
+                        if (isBusy || !providerActive) return;
+                        if (isDefaultProvider) {
                           sileo.info({
-                            title: t(
-                              "ai_providers:already_default_notice",
-                              "Este proveedor ya es el predeterminado. Para cambiarlo, active otro proveedor.",
-                            ),
+                            title: t("ai_providers:already_default_notice"),
                           });
                           return;
                         }
@@ -772,18 +784,12 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
                                 "Proveedor predeterminado actualizado",
                               ),
                             });
-                          } catch (err: unknown) {
-                            const error = err as {
-                              response?: { data?: { message?: string } };
-                            };
-                            sileo.error({
-                              title: t("core:server_error_toast"),
-                              description: error?.response?.data?.message,
-                            });
+                          } catch (error) {
+                            notifyHttpError(error);
                           }
                         }
                       }}
-                      disabled={isBusy}
+                      disabled={isBusy || !providerActive}
                       data-testid="detail-default-provider-switch"
                     />
                   }
@@ -1678,7 +1684,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
               />
             </DetailPanel>
           )}
-          {activeTab === "agentic" && providerKey !== "openai" && (
+          {providerActive && activeTab === "agentic" && providerKey !== "openai" && (
             <DetailPanel>
               <PanelHeader>
                 <Box>
@@ -1785,7 +1791,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
         </>
       )}
 
-      {providerKey === "openai" && activeTab === "agentic" && currentDbProvider && (
+      {providerActive && providerKey === "openai" && activeTab === "agentic" && currentDbProvider && (
         <CodexSessionPanel
           ref={codexLoginRef}
           key={providerId}

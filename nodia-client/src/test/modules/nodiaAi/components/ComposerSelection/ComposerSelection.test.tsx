@@ -44,6 +44,23 @@ async function closeSelection() {
 }
 
 describe("ComposerSelection", () => {
+  it("keeps the applied connection visible after deactivation and offers only active connections", async () => {
+    const settings = props();
+    const { rerender } = render(<ComposerSelection {...settings} />);
+    rerender(<ComposerSelection {...settings} connections={[{ ...connections[0], is_active: false }, connections[1]]} />);
+
+    await openSelection();
+    const provider = screen.getByRole("button", { name: key("connection") });
+    expect(provider).toHaveTextContent("First connection");
+    expect(screen.getByText(key("mode_disabled"))).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: key("model") })).toHaveAttribute("aria-disabled", "true");
+    await userEvent.setup().click(provider);
+    expect(screen.queryByRole("option", { name: "First connection" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Independent connection" })).toBeInTheDocument();
+    expect(settings.onSelectionChange).toHaveBeenLastCalledWith(api);
+    expect(settings.onApply).not.toHaveBeenCalled();
+  });
+
   it("recovers configured GPT effort options after a catalog refresh without changing the saved tuple or assuming availability", async () => {
     const selected = { ...agent, model_id: "fixture-gpt-agentic", effort_id: "medium" };
     const configured = { ...mode(selected), models: [{ model_id: selected.model_id, label: "Configured GPT fixture", efforts: [] }] };

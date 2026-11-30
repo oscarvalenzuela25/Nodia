@@ -4,15 +4,16 @@ import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import useAuthStore from "../../../../../../store/authStore";
 import {
-  useAiProvidersHealth, useCurrentGeminiAgenticLogin, useGeminiAgenticLoginStatus, useGeminiEngines,
+  useAiProvidersHealth, useCurrentGeminiAgenticLogin, useGeminiAgenticLoginStatus, useGeminiEngines, useUpdateAiProvider,
 } from "../../../../../../modules/generalSettings/pages/AiProviders/infrastructure/useServices";
 
-const service = vi.hoisted(() => ({ health: vi.fn(), current: vi.fn(), status: vi.fn() }));
+const service = vi.hoisted(() => ({ health: vi.fn(), current: vi.fn(), status: vi.fn(), update: vi.fn() }));
 vi.mock("../../../../../../modules/generalSettings/pages/AiProviders/infrastructure/services", async original => ({
   ...(await original<typeof import("../../../../../../modules/generalSettings/pages/AiProviders/infrastructure/services")>()),
   getAiProvidersHealth: service.health,
   getCurrentGeminiAgenticLogin: service.current,
   getGeminiAgenticLoginStatus: service.status,
+  updateAiProvider: service.update,
 }));
 const health = { engines: null, providers: [], alerts: [], overallStatus: "healthy", summary: {
   totalProviders: 0, activeProviders: 0, healthyProviders: 0, incidentsCount: 0,
@@ -107,4 +108,26 @@ describe("provider reads and Nodia authentication", () => {
     expect(service.current).toHaveBeenCalledOnce();
     expect(result.current.data).toBeUndefined();
   });
+});
+
+it("invalidates live provider choices without clearing historical results or unrelated reads", async () => {
+  const { client, wrapper } = fixture();
+  const affected = [
+    ["ai-providers", { all: true }], ["ai-providers-health"], ["ai-selectable-models", { provider_id: "4" }],
+    ["invoice", "verify-ia-providers", "agentic"], ["invoice", "selectable-models", 7, {}],
+    ["nodia-ai", "7", 1, "connections"], ["nodia-ai", "7", 1, "eligibility", {}],
+    ["teacher", "7", 1, "connections"], ["teacher", "7", 1, "connections/4/models"],
+    ["teacher", "7", 1, "connections/4/eligibility"], ["teacher", "7", 1, "flashcards/proposals/eligibility"],
+    ["nodiaCv", "7", 1, "generation-catalog"], ["nodiaCv", "7", 1, "generation-eligibility", {}],
+  ];
+  const unrelated = [
+    ["invoice", "list"], ["nodia-ai", "7", 1, "messages", "8"],
+    ["teacher", "7", 1, "sessions"], ["nodiaCv", "7", 1, "generation-status", "5"],
+  ];
+  for (const key of [...affected, ...unrelated]) client.setQueryData(key, "cached");
+  service.update.mockResolvedValue({ id: "4", is_active: false });
+  const { result } = renderHook(() => useUpdateAiProvider(), { wrapper });
+  await act(async () => { await result.current.mutateAsync({ id: "4", data: { is_active: false } }); });
+  for (const key of affected) expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  for (const key of unrelated) expect(client.getQueryState(key)?.isInvalidated).toBe(false);
 });

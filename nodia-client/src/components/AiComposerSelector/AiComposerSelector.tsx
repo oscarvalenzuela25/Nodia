@@ -30,6 +30,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
   const [applying, setApplying] = useState(false);
   const submission = useRef(false);
   const connection = connections.find(item => item.connection_id === connectionId);
+  const connectionInactive = connection?.is_active === false;
   const modeConfig = connection?.modes.find(item => item.mode === mode);
   const model = modeConfig?.models.find(item => item.model_id === modelId);
   const draft = useMemo<NodiaAiSelection | null>(() => connectionId && mode && modelId
@@ -49,13 +50,15 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
   const disabled = busy || readOnly || locked;
   const missing = connectionId !== null && (!connection || (mode !== null && !modeConfig)
     || (modelId !== null && !model) || (effortId !== null && !model?.efforts.some(item => item.effort_id === effortId)));
-  const configurationDisabled = !!connection && (!connection.is_active || modeConfig?.configuration === "disabled");
+  const configurationDisabled = connectionInactive || modeConfig?.configuration === "disabled";
   const modeBlock = connection && mode ? unavailableMode?.(connection, mode) : null;
   const exactEligibility = sameSelection(eligibility?.selection ?? null, draft) ? eligibility : null;
   const canApply = dirty && !disabled && !error && !eligibilityError && !missing && !modeBlock
     && !configurationDisabled && draft !== null && modelOptionComplete(modelOption, draft) && exactEligibility?.available === true;
-  const connectionOptions = connections.map(item => ({ value: item.connection_id, label: item.label }));
-  if (connectionId && !connection) connectionOptions.push({ value: connectionId, label: t("configuration.missing_connection", { id: connectionId }) });
+  const connectionOptions = connections.filter(item => item.is_active)
+    .map(item => ({ value: item.connection_id, label: item.label }));
+  const connectionPlaceholder = connection?.label ?? (connectionId
+    ? t("configuration.missing_connection", { id: connectionId }) : t("configuration.unassigned_connection"));
   const modeOptions = connection?.modes.map(item => {
     const block = unavailableMode?.(connection, item.mode);
     const label = t(`modes.${item.mode}`);
@@ -97,7 +100,8 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
 
   const fields: ComposerSelectionField[] = [{
     field: "connection", label: t("configuration.connection"), options: connectionOptions,
-    value: connectionId, clearable: false, disabled, placeholder: t("configuration.unassigned_connection"),
+    value: connection?.is_active ? connectionId : null, clearable: false, disabled,
+    placeholder: connectionPlaceholder,
     hasMore, onLoadMore, loadingOptions: isLoading || isFetching,
     onChange: value => {
       if (value === connectionId) return;
@@ -113,7 +117,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
   }];
   if (connectionId) fields.push({
     field: "mode", label: t("configuration.mode"), options: modeOptions, value: mode,
-    clearable: false, disabled: disabled || !connection, placeholder: t("configuration.unassigned_mode"),
+    clearable: false, disabled: disabled || !connection || connectionInactive, placeholder: t("configuration.unassigned_mode"),
     onChange: value => {
       const next = connection?.modes.find(item => item.mode === value);
       if (!next || next.mode === mode) return;
@@ -126,7 +130,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
   });
   if (mode) fields.push({
     field: "model", label: t("configuration.model"), options: modelOptions, value: modelOption?.value ?? modelId,
-    clearable: false, disabled: disabled || !modeConfig || !!modeBlock, placeholder: t("configuration.unassigned_model"),
+    clearable: false, disabled: disabled || connectionInactive || !modeConfig || !!modeBlock, placeholder: t("configuration.unassigned_model"),
     onChange: value => {
       if (value === modelId || value === modelOption?.value) return;
       const configured = modeConfig?.configured_selection;
@@ -139,7 +143,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
   });
   if (modelId) fields.push({
     field: "effort", label: t("configuration.effort"), options: effortOptions, value: effortId,
-    disabled: disabled || !model || effortOptions.length === 0 || !!modeBlock, placeholder: t("composer.unassigned_effort"),
+    disabled: disabled || connectionInactive || !model || effortOptions.length === 0 || !!modeBlock, placeholder: t("composer.unassigned_effort"),
     onChange: value => {
       if (!draft) return;
       const next = chooseModelEffort(modelOption, draft, value);
@@ -147,7 +151,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
       setEffortId(next.effort_id);
     },
   });
-  const noConnections = !isLoading && !error && connections.length === 0;
+  const noConnections = !busy && !error && !hasMore && !connections.some(item => item.is_active);
   const unavailable = dirty && draft && !eligibilityBusy && !eligibilityError && exactEligibility?.available === false
     && !missing && !configurationDisabled && !modeBlock;
   const notices = <>
@@ -157,8 +161,8 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
     {error && <SelectionActionAlert severity="error" action={<Button type="button" color="inherit" disabled={busy || locked} onClick={onRetry}>{t("retry")}</Button>}>{error}</SelectionActionAlert>}
     {noConnections && <Alert severity="info">{labels.noConnections}</Alert>}
     {missing && <Alert severity="warning">{labels.selectionMissing}</Alert>}
-    {modeBlock ? <Alert severity="info">{modeBlock.message}</Alert>
-      : configurationDisabled && <Alert severity="warning">{t("configuration.mode_disabled")}</Alert>}
+    {configurationDisabled ? <Alert severity="warning">{t("configuration.mode_disabled")}</Alert>
+      : modeBlock && <Alert severity="info">{modeBlock.message}</Alert>}
     {dirty && eligibilityError && <SelectionActionAlert severity="error" action={<Button type="button" color="inherit" disabled={disabled} onClick={onRetryEligibility}>{t("retry")}</Button>}>{eligibilityError}</SelectionActionAlert>}
     {unavailable && <SelectionActionAlert severity="info" action={<Button type="button" color="inherit" disabled={disabled} onClick={onRetryEligibility}>{t("configuration.check_again")}</Button>}>
       {labels.unavailableReason(exactEligibility.reason)}

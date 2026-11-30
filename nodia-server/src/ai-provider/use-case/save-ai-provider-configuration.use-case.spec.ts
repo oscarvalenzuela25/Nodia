@@ -74,6 +74,38 @@ describe('SaveAiProviderConfigurationUseCase', () => {
     expect(f.providerRepo.save.mock.calls[0][0].is_default).toBe(false);
     expect(f.qb.execute).not.toHaveBeenCalled();
   });
+  it('allows an inactive first connection without setting a default', async () => {
+    const f = fixture();
+    const saved = await f.uc.execute(
+      undefined,
+      { catalog_id: f.catalog.id, is_active: false },
+      f.actor,
+    );
+    expect(saved).toMatchObject({ is_active: false, is_default: false });
+    expect(f.qb.execute).not.toHaveBeenCalled();
+  });
+  it('rejects an explicitly inactive default on both native writers', async () => {
+    const f = fixture();
+    for (const id of [undefined, f.existing.id]) {
+      await expect(f.uc.execute(
+        id,
+        { catalog_id: f.catalog.id, is_active: false, is_default: true },
+        f.actor,
+      )).rejects.toThrow('ai_providers:activity.inactive_cannot_be_default');
+    }
+    expect(f.providerRepo.save).not.toHaveBeenCalled();
+  });
+  it('can deactivate a historical default whose configured mode is no longer offered', async () => {
+    const f = fixture();
+    f.catalog.can_use_agentic = false;
+    f.existing.is_default = true;
+    const previousFields = structuredClone(f.existing.fields);
+    await f.uc.execute(f.existing.id, { is_active: false }, f.actor);
+    expect(f.existing).toMatchObject({
+      is_active: false, is_default: false,
+      use_agentic: true, default_mode: 'agentic', fields: previousFields,
+    });
+  });
   it('patches one dynamic model effort while preserving hidden historical fields, other modes and other models', async () => {
     const f = fixture();
     await f.uc.execute(

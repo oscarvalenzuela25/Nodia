@@ -3,6 +3,11 @@
 Consultar las [suites de QA por producto](../QA/README.md) para ejecutar y
 documentar las verificaciones funcionales de este MVP.
 
+**Actividad de conexiones IA — 2026-11-30.** Ajustes permite activar y
+desactivar conexiones desde el listado y el detalle. Server reasigna el
+predeterminado al desactivar la conexión que lo tiene. Los selectores
+operativos muestran conexiones activas. [Contrato y mockup](ai-provider-feature-contract.md#actividad-y-proveedor-predeterminado--2026-11-30).
+
 **Nodia CV — enlaces de publicaciones y certificaciones, 2026-11-28.**
 El formato PDF admite abrir DOI y URLs de verificación aportadas en
 el perfil. [Plan113 §28](113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28).

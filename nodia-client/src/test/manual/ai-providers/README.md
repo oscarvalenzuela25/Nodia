@@ -18,6 +18,11 @@ Parámetros de QA:
 - `detail=902&mode=agentic&codexUnavailable=1`: Codex sin runtime, reconsulta compacta con icono/tooltip y Conectar bloqueado.
 - `failSave=1` / `failDelete=1`: primera edición/eliminación rechazada; conservar diálogo/inputs para reintento.
 
+Con `defaultCodex=1`, apagar **Actividad de OpenAI · prueba** desde la tarjeta
+deja Gemini como predeterminado. Entrar al detalle de OpenAI permite reactivarlo
+y conservar Gemini como predeterminado. Con `failSave=1`, el primer intento deja
+el interruptor en su estado anterior y permite reintentar.
+
 Comprobar320/390/599/600/1280px, temas/idiomas, Agentic y API key, sin controles Web, modelos largos, tarjetas/tabla de claves, página conservada al redimensionar, estado desconocido, confirmación/cancelación/error/reintento y formularios. La sincronización responde con el catálogo sintético; no hay inferencia ni OAuth en este fixture.
 
 Revisión 2026-11-12: Chromium redimensionado a 320/1280 px, ES/dark en Gemini y Codex, EN/light en API OpenAI. Sin overflow horizontal del documento (scrollWidth 310/1270 px con scrollbar de 10 px). Esfuerzos de Gemini de 72×44 px en móvil; API OpenAI envuelve los seis controles con altura de 44 px y Ultra deshabilitado. Manage/Disconnect Codex contained, 252×44 px en móvil. Cambio Gemini High→Medium preservó OCR High y una sola tarjeta. Estas observaciones usan datos sintéticos y no certifican dispositivos físicos ni inferencia.

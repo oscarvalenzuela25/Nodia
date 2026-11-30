@@ -23,10 +23,11 @@ export function selectionIssue(catalog: ConnectionCatalog | undefined, draft: Se
   if (!draft.connection_id) return "selection_incomplete";
   const connection = catalog?.items.find(item => item.connection_id === draft.connection_id);
   if (!connection) return "connection_missing";
+  if (!connection.is_active) return "mode_disabled";
   if (!draft.mode) return "selection_incomplete";
   const mode = connection.modes.find(item => item.mode === draft.mode);
   if (!mode) return "mode_missing";
-  if (!connection.is_active || mode.configuration === "disabled") return "mode_disabled";
+  if (mode.configuration === "disabled") return "mode_disabled";
   if (!draft.model_id) return "selection_incomplete";
   const model = mode.models.find(item => item.model_id === draft.model_id);
   if (!model) return "model_missing";
@@ -48,7 +49,7 @@ export function configuredSelection(connection: ConnectionCatalog["items"][numbe
 }
 
 export function defaultSelection(catalog: ConnectionCatalog | undefined): SelectionDraft | null {
-  const defaults = catalog?.items.filter(item => item.is_default) ?? [];
+  const defaults = catalog?.items.filter(item => item.is_active && item.is_default) ?? [];
   if (defaults.length !== 1) return null;
   return configuredSelection(defaults[0]);
 }

@@ -1,5 +1,72 @@
 # Contrato funcional de conexiones IA y regresiones
 
+## Actividad y proveedor predeterminado — 2026-11-30
+
+En Ajustes IA, cada conexión tiene un interruptor **Activo / Inactivo**.
+El listado lo ubica a la derecha del nombre de la tarjeta y el detalle lo
+repite en el encabezado. En pantallas estrechas, el control puede pasar a
+la línea siguiente del mismo encabezado. La insignia **Predeterminado** y
+el control que la asigna indican una preferencia aparte.
+
+```text
+Ajustes IA · Listado                    Detalle de conexión
+┌───────────────────────────────┐      ‹ Proveedores IA
+│ OpenAI        Inactivo [○──]  │      OpenAI        Inactivo [○──]
+│                               │      API key | Agentic
+├───────────────────────────────┤      Configuración de la conexión
+│ Gemini          Activo [──●]  │
+│ Predeterminado                │
+└───────────────────────────────┘
+```
+
+Ambos interruptores actualizan la misma conexión por `PUT /ai-provider/:id`
+con `is_active`. La conexión inactiva sigue visible en Ajustes para poder
+reactivarla. El cambio conserva sus claves, modelos, modos y referencias
+históricas. El éxito confirma el estado guardado e invalida el listado,
+el detalle, la barra superior y los selectores en esa pestaña. Las siguientes
+lecturas en otras pestañas reciben el estado guardado. Un error deja visible
+el último estado confirmado y admite reintento.
+
+Si se desactiva la predeterminada, Server guarda la baja y reasigna la
+preferencia en la misma transacción. Selecciona entre las conexiones
+activas de catálogo admitido por menor ID numérico. El criterio es de
+configuración. Los requisitos de modo, modelo, sesión y permiso se
+verifican donde se usa la conexión. Si ninguna queda activa y elegible,
+el predeterminado queda vacío. Reactivar una conexión conserva el
+predeterminado vigente. Si no hay uno activo y la conexión reactivada es
+elegible, esta pasa a ser predeterminada salvo solicitud explícita de
+dejar su bandera apagada. El cambio requiere la autoridad existente de
+Ajustes IA. Una actualización que pide marcar predeterminada una conexión
+inactiva se rechaza. Las propuestas confirmadas de NodiaAI conservan su
+contrato firmado. Los cambios de actividad con efectos sobre el
+predeterminado que ese contrato no muestra se hacen desde Ajustes IA.
+
+NodiaAI, Teacher, Nodia CV y Facturas OCR ofrecen conexiones activas en sus
+selectores operativos. El nuevo predeterminado se aplica en las entradas
+que ya inicializan una selección desde esa preferencia. Un chat, estudio
+o borrador con una selección explícita la conserva como referencia y pide
+elegir otra antes de continuar. Los endpoints de ejecución mantienen la
+validación de la selección exacta. El descubrimiento de modelos seleccionables
+omite la conexión inactiva antes de consultar su adaptador.
+
+**Referencia Codex.** La CLI instalada expone `--model` para iniciar una
+tarea con una elección explícita. Nodia mantiene esa elección exacta en
+cada entrada compatible. Su diferencia es la administración compartida
+por conexión desde Ajustes IA, donde se decide qué conexiones aparecen
+y cuál se ofrece como preferencia inicial cuando aplica.
+
+[Ficha de Ajustes IA](../nodia-ai/knowledge/general-settings/features/ai-provider-interface-and-module-access.md#actividad-y-proveedor-predeterminado--2026-11-30) ·
+[Recorrido U01](114-ai-model-usage-inventory.md#u01--configuración-selección-y-observación).
+
+**Verificación local.** Edge con datos sintéticos comprobó interruptores con
+ratón y teclado, guardado fallido y reintento, promoción, reactivación y
+encabezados en 320, 390 y 1440 px, en ES y EN. La suite HTTP de AI28 con
+PostgreSQL aislado comprobó 32 casos, incluida la transición del último
+activo y actualizaciones concurrentes. Las regresiones de Client y Server
+cubren elegibilidad y ausencia de conexiones desactivadas en los selectores.
+La comprobación corresponde a administración y selección. No se ejecutó
+inferencia real ni un despliegue.
+
 ## Gemini 4 en el selector Agentic — 2026-11-24
 
 La migración `1794020000000` amplía la política de las conexiones Gemini

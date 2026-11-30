@@ -162,7 +162,9 @@ const health = (): AiProvidersHealthResponse => ({
         fields: p.fields,
         auto_rotate_api_keys: p.auto_rotate_api_keys,
         status: "unverified",
-        statusBadge: i18n.language === "es" ? "Sin verificar" : "Unverified",
+        statusBadge: !p.is_active
+          ? i18n.t("ai_providers:activity.inactive")
+          : i18n.language === "es" ? "Sin verificar" : "Unverified",
         serviceState:
           i18n.language === "es"
             ? "API configurada; inferencia sin verificar"
@@ -175,7 +177,7 @@ const health = (): AiProvidersHealthResponse => ({
       })),
   summary: {
     totalProviders: empty ? 0 : 2,
-    activeProviders: empty ? 0 : 2,
+    activeProviders: empty ? 0 : providers.filter((provider) => provider.is_active).length,
     healthyProviders: 0,
     incidentsCount: 0,
   },
@@ -229,7 +231,17 @@ mainInstance.defaults.adapter = async (request) => {
     }
     const id = request.url?.split("/").at(-1),
       payload = JSON.parse(String(request.data));
+    const previous = providers.find((p) => p.id === id);
     providers = providers.map((p) => (p.id === id ? { ...p, ...payload } : p));
+    const updated = providers.find((p) => p.id === id);
+    if (updated?.is_active && payload.is_default === true) {
+      providers = providers.map((p) => ({ ...p, is_default: p.id === id }));
+    } else if (previous?.is_default && !updated?.is_active) {
+      const replacement = providers.find((p) => p.is_active);
+      providers = providers.map((p) => ({ ...p, is_default: p.id === replacement?.id }));
+    } else if (previous?.is_active === false && updated?.is_active && payload.is_default !== false && !providers.some((p) => p.is_default)) {
+      providers = providers.map((p) => ({ ...p, is_default: p.id === id }));
+    }
     return response(providers.find((p) => p.id === id));
   }
   if (request.method === "put" && /ai-api-key/.test(request.url ?? "")) {
