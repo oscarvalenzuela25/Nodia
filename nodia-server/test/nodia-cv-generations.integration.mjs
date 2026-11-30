@@ -12,6 +12,7 @@ import { ValidateNodiaAiRuntimePolicyUseCase } from '../dist/nodia-ai-runtime/us
 import { NodiaCvGenerationScope } from '../dist/nodia-cv/nodia-cv-generation-scope.service.js';
 import { NodiaCvGenerationStore } from '../dist/nodia-cv/nodia-cv-generation.store.js';
 import { NodiaCvGenerationWorker } from '../dist/nodia-cv/nodia-cv-generation.worker.js';
+import { NodiaCvPdfVersionsStore } from '../dist/nodia-cv/nodia-cv-pdf-versions.store.js';
 import { NodiaCvProfilesService } from '../dist/nodia-cv/nodia-cv-profiles.service.js';
 import { NodiaCvSelectionService } from '../dist/nodia-cv/nodia-cv-selection.service.js';
 import {
@@ -19,7 +20,9 @@ import {
   CV_PROBE_OFFER,
 } from '../dist/nodia-cv/policies/nodia-cv-generation.js';
 import { prepareCvTailoring } from '../dist/nodia-cv/engine/index.js';
+import { NodiaCvPdfRenderer } from '../dist/nodia-cv/pdf/nodia-cv-pdf-renderer.service.js';
 import { NodiaCvGenerationsUseCase } from '../dist/nodia-cv/use-case/nodia-cv-generations.use-case.js';
+import { NodiaCvPdfVersionsUseCase } from '../dist/nodia-cv/use-case/nodia-cv-pdf-versions.use-case.js';
 import { NodiaCvProfilesUseCase } from '../dist/nodia-cv/use-case/nodia-cv-profiles.use-case.js';
 
 // Use real SQL, authority, credential metadata, engine, ledger and worker.
@@ -160,6 +163,8 @@ try {
   }).evidence;
   const typeScript = facts.find((fact) => fact.text === 'TypeScript')?.id;
   assert.ok(typeScript);
+  const developer = facts.find((fact) => fact.text === 'Developer')?.id;
+  assert.ok(developer);
   const valid = {
     requirements: [
       {
@@ -179,6 +184,7 @@ try {
   };
   let calls = 0;
   let behavior = 'valid';
+  let duringExchange;
   const api = {
     measure(prompt) {
       return { utf8Bytes: Buffer.byteLength(prompt), maximumUtf8Bytes: 65536 };
@@ -188,11 +194,14 @@ try {
       await context.beforeExchange();
       calls++;
       await context.checkLease();
+      await duringExchange?.();
       if (behavior === 'lost') throw new Error('simulated response loss');
       const result =
         behavior === 'bad'
           ? { ...valid, selectedEvidenceIds: ['foreign-fact'] }
-          : valid;
+          : context.prompt.includes('cv-edit/1')
+            ? { requirements: [], selectedEvidenceIds: [typeScript, developer] }
+            : valid;
       const text = JSON.stringify(result);
       return {
         text,
@@ -231,15 +240,14 @@ try {
     selection,
   });
 
-  assert.equal((await command.eligibility(owner, selection)).eligible, false);
+  const initialEligibility = await command.eligibility(owner, selection);
+  assert.equal(initialEligibility.eligible, true);
+  assert.equal(initialEligibility.qualified, false);
+  assert.equal(initialEligibility.reason_code, 'available');
   assert.equal(
     (await command.eligibility(owner, { ...selection, mode: 'agentic' }))
       .reason_code,
     'agentic_transport_unavailable',
-  );
-  await assert.rejects(
-    command.start(owner, input(ownerProfile)),
-    okStatus(409, /generation_selection_unqualified/),
   );
   await assert.rejects(
     command.startProbe(owner, input(ownerProfile)),
@@ -258,14 +266,6 @@ try {
     okStatus(404, /generation_not_found/),
   );
   assert.equal(calls, 0);
-  const canary = await command.startProbe(admin, input(adminProfile));
-  assert.equal(canary.state, 'queued');
-  const competed = await Promise.all([run(), run()]);
-  assert.equal(competed.filter(Boolean).length, 1);
-  assert.equal(calls, 1);
-  assert.equal((await command.status(admin, canary.id)).state, 'ready');
-  assert.equal((await command.eligibility(owner, selection)).eligible, true);
-
   const request = input(ownerProfile);
   const [first, replayed] = await Promise.all([
     command.start(owner, request),
@@ -289,7 +289,9 @@ try {
       profile: JSON.parse(JSON.stringify(ownerProfile)),
     },
   });
-  assert.equal(await run(), true);
+  const competed = await Promise.all([run(), run()]);
+  assert.equal(competed.filter(Boolean).length, 1);
+  assert.equal(calls, 1);
   const ready = await command.status(owner, first.id);
   assert.deepEqual(ready.review, {
     revision: 1,
@@ -312,6 +314,13 @@ try {
     remote_outcome: 'completed',
     ack: true,
   });
+  assert.equal((await command.eligibility(owner, selection)).qualified, false);
+  const canary = await command.startProbe(admin, input(adminProfile));
+  assert.equal(canary.state, 'queued');
+  assert.equal(await run(), true);
+  assert.equal(calls, 2);
+  assert.equal((await command.status(admin, canary.id)).state, 'ready');
+  assert.equal((await command.eligibility(owner, selection)).qualified, true);
 
   behavior = 'bad';
   const bad = await command.start(owner, input(ownerProfile));
@@ -373,6 +382,120 @@ try {
   });
   assert.equal(calls, 4);
   await db.query(
+    'UPDATE ai_api_keys SET is_selected=true WHERE provider_id=$1',
+    [selection.connection_id],
+  );
+
+  // Editing uses the same owned ledger, while preserving the exact parent and its original data.
+  const base = await command.status(owner, first.id);
+  const editRequest = {
+    request_key: randomUUID(),
+    revision: base.review.revision,
+    instructions:
+      'Poner competencias primero. Email: private-qa@example.invalid',
+    selection,
+  };
+  const edit = (options = {}) =>
+    command.startEdit(owner, base.id, { ...editRequest, ...options });
+  const [child, childReplay] = await Promise.all([edit(), edit()]);
+  assert.equal(child.state, 'queued');
+  assert.equal(child.id, childReplay.id);
+  assert.notEqual(child.id, base.id);
+  assert.deepEqual(child.edit, {
+    base_generation_id: base.id,
+    base_revision: base.review.revision,
+  });
+  await assert.rejects(
+    edit({ instructions: 'Otra instrucción' }),
+    okStatus(409, /request_key_conflict/),
+  );
+  await assert.rejects(
+    edit({ request_key: randomUUID() }),
+    okStatus(409, /edit_in_progress/),
+  );
+  await assert.rejects(
+    command.startEdit(outsider, base.id, {
+      ...editRequest,
+      request_key: randomUUID(),
+    }),
+    okStatus(404, /generation_not_found/),
+  );
+  const editReadback = await command.statusByRequest(
+    owner,
+    editRequest.request_key,
+  );
+  assert.equal(editReadback.recovery.offer_text, request.offer_text);
+  assert.deepEqual(
+    editReadback.recovery.profile,
+    JSON.parse(JSON.stringify(ownerProfile)),
+  );
+  assert.ok(!JSON.stringify(editReadback.edit).includes('instructions'));
+  const [privateEdit] = await db.query(
+    'SELECT edit_input,expires_at FROM nodia_cv_generations WHERE id=$1',
+    [child.id],
+  );
+  assert.equal(
+    privateEdit.edit_input.instructions.includes('private-qa@example.invalid'),
+    false,
+  );
+  assert.equal(privateEdit.expires_at.getTime(), base.expires_at.getTime());
+  behavior = 'valid';
+  assert.equal(await run(), true);
+  const revised = await command.status(owner, child.id);
+  assert.equal(revised.state, 'ready');
+  assert.equal(calls, 5);
+  assert.deepEqual(revised.review.section_order, ['skills', 'experience']);
+  assert.deepEqual(revised.review.evidence, base.review.evidence);
+  assert.deepEqual(revised.draft.requirements, base.draft.requirements);
+  assert.deepEqual(await command.status(owner, base.id), base);
+  const manual = await command.updateDraft(owner, child.id, {
+    revision: revised.review.revision,
+    included_fact_ids: revised.review.included_fact_ids,
+    evidence: revised.review.evidence,
+  });
+  assert.deepEqual(manual.review.section_order, revised.review.section_order);
+
+  const unknownEditRequest = {
+    request_key: randomUUID(),
+    instructions: 'Revisar orden',
+  };
+  const unknownEdit = await edit(unknownEditRequest);
+  behavior = 'lost';
+  await run();
+  assert.equal((await command.status(owner, unknownEdit.id)).state, 'unknown');
+  assert.equal((await edit(unknownEditRequest)).id, unknownEdit.id);
+  await assert.rejects(
+    edit({ ...unknownEditRequest, request_key: randomUUID() }),
+    okStatus(409, /edit_in_progress/),
+  );
+  await registry.recover();
+  assert.equal(await run(), false);
+  assert.equal(calls, 6);
+
+  const staleEdit = await edit({
+    request_key: randomUUID(),
+    instructions: 'Acortar el CV',
+  });
+  behavior = 'valid';
+  duringExchange = async () => {
+    await command.updateDraft(owner, base.id, {
+      revision: base.review.revision,
+      included_fact_ids: base.review.included_fact_ids,
+      evidence: base.review.evidence,
+    });
+  };
+  await run();
+  duringExchange = undefined;
+  assert.equal(
+    (await command.status(owner, staleEdit.id)).error_code,
+    'stale_draft',
+  );
+  assert.equal(
+    (await command.status(owner, base.id)).review.revision,
+    base.review.revision + 1,
+  );
+  assert.equal(calls, 7);
+  await db.query(
     "UPDATE nodia_cv_generations SET expires_at=clock_timestamp()-interval '1 second' WHERE id=$1",
     [first.id],
   );
@@ -403,9 +526,102 @@ try {
     review_revision: null,
     review_updated_by_actor_id: null,
   });
+  const versions = new NodiaCvPdfVersionsUseCase(
+    scope,
+    store,
+    new NodiaCvPdfVersionsStore(),
+    new NodiaCvPdfRenderer(),
+  );
+  const prepared = await versions.prepare(owner, manual.id, {
+    revision: manual.review.revision,
+    template: 'classic',
+  });
+  const original = await versions.save(owner, {
+    request_key: randomUUID(),
+    generation_id: manual.id,
+    artifact_id: prepared.id,
+    revision: manual.review.revision,
+    sha256: prepared.sha256,
+  });
+  assert.equal(calls, 7);
   await people.delete(owner, ownerProfile.id, ownerProfile.revision);
+  const [deletedEdit] = await db.query(
+    'SELECT state,edit_input FROM nodia_cv_generations WHERE id=$1',
+    [child.id],
+  );
+  assert.deepEqual(deletedEdit, { state: 'expired', edit_input: null });
+
+  const archive = await versions.copy(owner, original.id, {
+    request_key: randomUUID(),
+  });
+  const archiveEditRequest = {
+    request_key: randomUUID(),
+    revision: archive.review.revision,
+    instructions: 'Poner competencias primero',
+    selection,
+  };
+  const archiveEdit = await command.startEdit(
+    owner,
+    archive.id,
+    archiveEditRequest,
+  );
+  assert.equal(archiveEdit.state, 'queued');
+  assert.deepEqual(archiveEdit.selection, selection);
+  assert.deepEqual(archiveEdit.source_version, archive.source_version);
+  assert.equal(await run(), true);
+  const archiveResult = await command.statusByRequest(
+    owner,
+    archiveEditRequest.request_key,
+  );
+  assert.equal(archiveResult.state, 'ready');
+  assert.equal(archiveResult.recovery.offer_text, '');
+  assert.deepEqual(archiveResult.review.evidence, archive.review.evidence);
+  assert.deepEqual(
+    archiveResult.draft.requirements,
+    original.analysis.requirements,
+  );
+  assert.equal(calls, 8);
+
+  const newPdf = await versions.prepare(owner, archiveResult.id, {
+    revision: archiveResult.review.revision,
+    template: 'compact',
+  });
+  const newVersion = await versions.save(owner, {
+    request_key: randomUUID(),
+    generation_id: archiveResult.id,
+    artifact_id: newPdf.id,
+    revision: archiveResult.review.revision,
+    sha256: newPdf.sha256,
+  });
+  assert.notEqual(newVersion.id, original.id);
+  assert.deepEqual(await versions.detail(owner, original.id), original);
+  const offerHashes = await db.query(
+    "SELECT snapshot->>'offer_sha256' AS hash FROM nodia_cv_versions ORDER BY version_number",
+  );
+  assert.deepEqual(offerHashes, [
+    { hash: hash(request.offer_text) },
+    { hash: hash(request.offer_text) },
+  ]);
+  await db.query(
+    "UPDATE nodia_cv_generations SET expires_at=clock_timestamp()-interval '1 second' WHERE id IN ($1,$2)",
+    [archive.id, archiveResult.id],
+  );
+  await registry.recover();
+  const expiredArchive = await db.query(
+    'SELECT state,source_version,profile_snapshot,draft FROM nodia_cv_generations WHERE id IN ($1,$2)',
+    [archive.id, archiveResult.id],
+  );
+  assert.deepEqual(
+    expiredArchive,
+    Array.from({ length: 2 }, () => ({
+      state: 'expired',
+      source_version: null,
+      profile_snapshot: null,
+      draft: null,
+    })),
+  );
   console.log(
-    'CV generation: isolated SQL, scoped qualification, one dispatch, drafts, recovery, revocation and purge passed.',
+    'CV generation and AI edit: isolated SQL, scoped receipts, one dispatch per intention, draft review, saved version copy, recovery, revocation and purge passed.',
   );
 } finally {
   if (db.isInitialized) await db.destroy();

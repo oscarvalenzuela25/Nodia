@@ -8,6 +8,7 @@
     "docs/nodia-ai/knowledge/businesses/features/business-data-privacy.md",
     "docs/nodia-ai/knowledge/businesses/features/businesses-and-collaborators.md",
     "docs/nodia-ai/knowledge/businesses/features/cash-ledger-and-invoice-expenses.md",
+    "docs/nodia-ai/knowledge/businesses/features/combined-sale-payments.md",
     "docs/nodia-ai/knowledge/businesses/features/confirmed-business-effects.md",
     "docs/nodia-ai/knowledge/businesses/features/invoice-analysis.md",
     "docs/nodia-ai/knowledge/businesses/features/invoices-and-files.md",
@@ -50,6 +51,7 @@
     "docs/nodia-ai/knowledge/nodia-ai/features/accepted-preferences.md",
     "docs/nodia-ai/knowledge/nodia-ai/features/api-key-chat-parity.md",
     "docs/nodia-ai/knowledge/nodia-ai/features/opencode-provider.md",
+    "docs/nodia-ai/knowledge/nodia-ai/features/freellmapi-gateway.md",
     "docs/nodia-ai/knowledge/nodia-ai/features/attachments-and-voice.md",
     "docs/nodia-ai/knowledge/nodia-ai/features/capability-registry-gateway.md",
     "docs/nodia-ai/knowledge/nodia-ai/features/chat-admission-retention.md",
@@ -449,7 +451,7 @@
       "implementation_sources": [
         {
           "path": "nodia-server/src/ai-provider/use-case/get-ai-providers-health.use-case.ts",
-          "sha256": "e5948a99c6e160700f97422771147c622ecbeedeecddfafd27bc24120853ca55"
+          "sha256": "cd1004e463bcd8f0f0b0b97fc2ced4ad514625adcdf3269d26c748ac41c6950f"
         },
         {
           "path": "nodia-server/src/common/ai/codex/codex-runtime.service.ts",
@@ -2884,7 +2886,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "f46bd6163c99c7b6cb2649aa2018d6111237dc15cb3e1d702d710287f02df754"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -2944,7 +2946,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "f46bd6163c99c7b6cb2649aa2018d6111237dc15cb3e1d702d710287f02df754"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -3088,7 +3090,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "f46bd6163c99c7b6cb2649aa2018d6111237dc15cb3e1d702d710287f02df754"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -3144,7 +3146,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "f46bd6163c99c7b6cb2649aa2018d6111237dc15cb3e1d702d710287f02df754"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         },
         {
           "path": "nodia-server/src/product/use-case/export-products-csv.use-case.ts",
@@ -3208,7 +3210,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "f46bd6163c99c7b6cb2649aa2018d6111237dc15cb3e1d702d710287f02df754"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -3268,7 +3270,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "f46bd6163c99c7b6cb2649aa2018d6111237dc15cb3e1d702d710287f02df754"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -5821,19 +5823,19 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/build-nodia-ai-context.use-case.ts",
-          "sha256": "2d7c24f200f9526c319fdc5e3429041b69ba25db90e17ecca619c93bb8339c64"
+          "sha256": "c053dcf0f3ac881dd859f72df0fa2425b7aebb74413ea9b1c2e7aacb8bf689bf"
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/prepare-nodia-ai-admission.use-case.ts",
-          "sha256": "a6368291f5d74f0c79712644c4a091ee5f1a1202d4909ff187beb83f1ebab536"
+          "sha256": "19d6498519662d280bcb784ded7253b8ab635f7e3811ef29c18b93ee415b139d"
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/process-nodia-ai-stage.use-case.ts",
-          "sha256": "d23c58b9d69b8d734184c99da46d57c317bfcfb5a8f562028408328e67c584f1"
+          "sha256": "8eb4dcd185337b1aade9369d1590f2cd0b7bb133ee8ba81aff867fe651edd2e2"
         },
         {
           "path": "nodia-server/src/nodia-ai-conversation/use-case/admit-nodia-ai-message.use-case.ts",
-          "sha256": "2d71c2692f2e0875eee2a4cf1cb652e408797c59d3dd27c0c83e93c8f709634d"
+          "sha256": "1261c8a331e65ff9f13fd80be60b89852bf3dadb95ef25f3f34280358b8b575a"
         },
         {
           "path": "nodia-server/src/nodia-ai-conversation/use-case/observe-nodia-ai-eligibility.use-case.ts",
@@ -5935,7 +5937,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-products/business/sales-tool-family.ts",
-          "sha256": "7516a7bc4f2d5bc6ac22456d6d473fda9d5005e4606107670402bb9e55db2904"
+          "sha256": "647f912cab53abf690d15e59540147e2458858ff189c24743c15dc12d68e8363"
         },
         {
           "path": "nodia-server/src/nodia-ai-products/nodia-ai-product-reads.module.ts",
@@ -5951,7 +5953,7 @@
         },
         {
           "path": "nodia-server/src/sale/policies/sale-policy.ts",
-          "sha256": "83946c82fa1256844f0a4629eb28b47bf3e9148c61e6dad67c027ca6e0c0377d"
+          "sha256": "232523440705bc3f36c2cab3b253af0ff5afbea4e473db24b71d5d6e3d36e8a5"
         },
         {
           "path": "nodia-server/src/sale/policies/sale-quantity.ts",
@@ -5963,19 +5965,19 @@
         },
         {
           "path": "nodia-server/src/sale/sale.controller.ts",
-          "sha256": "fbc9f018b40367262151b78dcb80d2a9ba04520f28f3b452b73b99f086e42d27"
+          "sha256": "6218fa52f92eaf6689fd24181cc3bd6f7326b07c91f4a00c62a62304a71f80d3"
         },
         {
           "path": "nodia-server/src/sale/sale.service.ts",
-          "sha256": "a26bc364da0ff656827bddd64f636ba8832938c43081de3d87415c64bb30c623"
+          "sha256": "d3b05c50cb1ba3533d8fa3aea69921aab6724b47514ab0036d0a8299950bfecd"
         },
         {
           "path": "nodia-server/src/sale/types/sale.types.ts",
-          "sha256": "6f9f3a4bab955d2c4b03e8b08e17f6c1a1c05687303000caf4da3cf55cdd1cdc"
+          "sha256": "4dbb3cb833e671ee9c366985d639c4814701100d0699c523f951e51cb44771a1"
         },
         {
           "path": "nodia-server/src/sale/use-case/read-sales.use-case.ts",
-          "sha256": "6ae0b05b6b2b8413af313014a4a13d3a6ab846908eb9e2f8c353c4429ad046ec"
+          "sha256": "089c56724b9f37135a6bfb2a6c5206359c5704c2ba7df91c84fc80decd33cc07"
         }
       ],
       "input_schema": {
@@ -6011,7 +6013,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-products/business/sales-tool-family.ts",
-          "sha256": "7516a7bc4f2d5bc6ac22456d6d473fda9d5005e4606107670402bb9e55db2904"
+          "sha256": "647f912cab53abf690d15e59540147e2458858ff189c24743c15dc12d68e8363"
         },
         {
           "path": "nodia-server/src/nodia-ai-products/nodia-ai-product-reads.module.ts",
@@ -6027,7 +6029,7 @@
         },
         {
           "path": "nodia-server/src/sale/policies/sale-policy.ts",
-          "sha256": "83946c82fa1256844f0a4629eb28b47bf3e9148c61e6dad67c027ca6e0c0377d"
+          "sha256": "232523440705bc3f36c2cab3b253af0ff5afbea4e473db24b71d5d6e3d36e8a5"
         },
         {
           "path": "nodia-server/src/sale/policies/sale-quantity.ts",
@@ -6039,19 +6041,19 @@
         },
         {
           "path": "nodia-server/src/sale/sale.controller.ts",
-          "sha256": "fbc9f018b40367262151b78dcb80d2a9ba04520f28f3b452b73b99f086e42d27"
+          "sha256": "6218fa52f92eaf6689fd24181cc3bd6f7326b07c91f4a00c62a62304a71f80d3"
         },
         {
           "path": "nodia-server/src/sale/sale.service.ts",
-          "sha256": "a26bc364da0ff656827bddd64f636ba8832938c43081de3d87415c64bb30c623"
+          "sha256": "d3b05c50cb1ba3533d8fa3aea69921aab6724b47514ab0036d0a8299950bfecd"
         },
         {
           "path": "nodia-server/src/sale/types/sale.types.ts",
-          "sha256": "6f9f3a4bab955d2c4b03e8b08e17f6c1a1c05687303000caf4da3cf55cdd1cdc"
+          "sha256": "4dbb3cb833e671ee9c366985d639c4814701100d0699c523f951e51cb44771a1"
         },
         {
           "path": "nodia-server/src/sale/use-case/read-sales.use-case.ts",
-          "sha256": "6ae0b05b6b2b8413af313014a4a13d3a6ab846908eb9e2f8c353c4429ad046ec"
+          "sha256": "089c56724b9f37135a6bfb2a6c5206359c5704c2ba7df91c84fc80decd33cc07"
         }
       ],
       "input_schema": {
@@ -7122,11 +7124,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         }
       ],
       "input_schema": {
@@ -7170,11 +7172,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         }
       ],
       "input_schema": {
@@ -7218,11 +7220,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         }
       ],
       "input_schema": {
@@ -7266,11 +7268,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         },
         {
           "path": "nodia-server/src/nodia-ai-teacher-operations/teacher-proposal-operation.ts",
@@ -7338,11 +7340,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         },
         {
           "path": "nodia-server/src/nodia-ai-teacher-operations/teacher-proposal-operation.ts",
@@ -7410,11 +7412,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         },
         {
           "path": "nodia-server/src/nodia-ai-teacher-operations/teacher-proposal-operation.ts",
@@ -7482,11 +7484,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         },
         {
           "path": "nodia-server/src/nodia-ai-teacher-operations/teacher-proposal-operation.ts",
@@ -7554,11 +7556,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         },
         {
           "path": "nodia-server/src/nodia-ai-teacher-operations/teacher-proposal-operation.ts",
@@ -7626,11 +7628,11 @@
         },
         {
           "path": "nodia-server/src/teacher/use-case/teacher-flashcards.use-case.ts",
-          "sha256": "a06956bb88ac23fc75659295397150e20155505ff105eca4b40e558a601467c2"
+          "sha256": "ade7f99bc5106f466f2846d74af9de8a5d704d277fa3c20a6103cb7059f79fe9"
         },
         {
           "path": "nodia-server/src/teacher/teacher-flashcards.store.ts",
-          "sha256": "7186486267af0e7437e8125442e9fc10804bef286772266915755d35b2310f92"
+          "sha256": "b25ac3bb6218c1d0a585c452f4d193cc2d848e5a31ed238aeddf50734917fd51"
         },
         {
           "path": "nodia-server/src/nodia-ai-teacher-operations/teacher-proposal-operation.ts",

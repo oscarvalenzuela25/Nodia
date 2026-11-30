@@ -18,6 +18,7 @@ function setup() {
   };
   f.job.recovery_descriptor = runtimeProofDescriptor(request);
   f.attempt.runtime_resource_key = request.resourceKey;
+  f.attempt.runtime_fence = '1';
   f.attempt.external_operation_ref = request.operationRef;
   const runtime = {
     ...f.runtime,
@@ -25,6 +26,8 @@ function setup() {
     findSlot: vi.fn(async () => ({
       resource_key: request.resourceKey,
       state: 'unknown',
+      job_id: f.job.id,
+      conversation_id: f.job.conversation_id,
       fence: '1',
       external_operation_ref: request.operationRef,
     })),
@@ -37,6 +40,7 @@ function setup() {
     observedAt: f.now,
   };
   const native = {
+    observeTerminal: vi.fn(async () => proof as typeof proof | null),
     reconcile: vi.fn<NodiaAiRuntimeReconciliationPort['reconcile']>(
       async () => proof,
     ),
@@ -86,6 +90,8 @@ describe('ReconcileNodiaAiRuntimeUseCase', () => {
     f.runtime.findSlot.mockResolvedValue({
       resource_key: request.resourceKey,
       state: 'unknown',
+      job_id: f.job.id,
+      conversation_id: f.job.conversation_id,
       fence: '1',
       external_operation_ref: request.operationRef,
     });
@@ -117,6 +123,8 @@ describe('ReconcileNodiaAiRuntimeUseCase', () => {
           {
             fence: '1',
             state: 'unknown',
+            job_id: f.job.id,
+            conversation_id: f.job.conversation_id,
             external_operation_ref: f.request.operationRef,
           },
         ];
@@ -255,6 +263,8 @@ it('reconciles an API local closure while retaining remote unknown and serializi
   f.runtime.findSlot.mockResolvedValue({
     resource_key: request.resourceKey,
     state: 'unknown',
+    job_id: f.job.id,
+    conversation_id: f.job.conversation_id,
     fence: '1',
     external_operation_ref: request.operationRef,
   });
@@ -273,6 +283,8 @@ it('reconciles an API local closure while retaining remote unknown and serializi
           {
             fence: '1',
             state: 'unknown',
+            job_id: f.job.id,
+            conversation_id: f.job.conversation_id,
             external_operation_ref: request.operationRef,
           },
         ]
@@ -295,4 +307,65 @@ it('reconciles an API local closure while retaining remote unknown and serializi
   });
   expect(f.run.error_code).toBe('nodia_ai:outcome_unknown');
   expect(JSON.stringify(descriptor)).not.toContain('process_closed');
+});
+
+describe('Agentic terminal receipt maintenance', () => {
+  function pending() {
+    const f = setup();
+    const original = f.query.getMockImplementation()!;
+    f.query.mockImplementation(async (sql, args) => {
+      if (sql.startsWith('SELECT j.id AS job_id,s.resource_key'))
+        return [{ job_id: f.job.id, resource_key: f.request.resourceKey }];
+      if (sql.startsWith('SELECT fence::text,state,external_operation_ref'))
+        return [{
+          fence: '1',
+          state: 'unknown',
+          external_operation_ref: f.request.operationRef,
+          job_id: f.job.id,
+          conversation_id: f.job.conversation_id,
+        }];
+      return original(sql, args);
+    });
+    return f;
+  }
+
+  it('commits a matching native receipt without a human token or a second dispatch, leaving a durable ACK', async () => {
+    const f = pending();
+    await f.usecase.observePending();
+    expect(f.authorize.execute).not.toHaveBeenCalled();
+    expect(f.native.reconcile).not.toHaveBeenCalled();
+    expect(f.native.observeTerminal).toHaveBeenCalledOnce();
+    expect(f.cleanup.execute).not.toHaveBeenCalled();
+    expect(f.run.state).toBe('failed');
+    expect(f.run.error_code).toBe('nodia_ai:response_unavailable');
+    expect(f.query.mock.calls.some(([sql]) => sql.includes("stage_key='reconcile_ack'"))).toBe(true);
+    expect(f.query.mock.calls.some(([sql]) => sql.includes('provider_dispatches_used'))).toBe(false);
+  });
+
+  it('leaves an unknown attempt alone if there is no existing terminal receipt', async () => {
+    const f = pending();
+    f.native.observeTerminal.mockResolvedValueOnce(null);
+    await f.usecase.observePending();
+    expect(f.native.reconcile).not.toHaveBeenCalled();
+    expect(f.query.mock.calls.some(([sql]) => sql.includes("runtime_slots SET state='free'"))).toBe(false);
+  });
+
+  it('keeps restore quarantine out of native observation even when a stale candidate is returned', async () => {
+    const f = pending();
+    f.job.recovery_descriptor = { ...f.job.recovery_descriptor, restore_quarantined: true };
+    await f.usecase.observePending();
+    expect(f.native.observeTerminal).not.toHaveBeenCalled();
+  });
+
+  it('refuses to commit a receipt if the attempt lost its SQL fence while it was being read', async () => {
+    const f = pending();
+    const jobBeforeRead = { ...f.job };
+    f.runtime.findJob.mockResolvedValueOnce(jobBeforeRead);
+    f.native.observeTerminal.mockImplementationOnce(async () => {
+      f.job.fence = '99';
+      return f.proof;
+    });
+    await expect(f.usecase.observePending()).rejects.toThrow('receipt_observation_unavailable');
+    expect(f.query.mock.calls.some(([sql]) => sql.includes("runtime_slots SET state='free'"))).toBe(false);
+  });
 });

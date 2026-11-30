@@ -4,11 +4,11 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 3,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Perfiles, generación API key, revisión, PDF verificado e historial implementados en la rama de Nodia CV. Agentic y aceptación en destino pendientes."
+    "notes": "Producción verificó el primer borrador con ChatGPT Agentic, ChatGPT API key y Gemini Agentic. También verificó la reapertura de requisitos y del PDF."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -31,9 +31,9 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-24",
-    "evidence_paths": ["docs/evidence/nodia-cv-pdf-spike-20261124.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/mvp/113-nodia-cv-implementation-plan.md"],
-    "notes": "CV-06 verificó el recorrido en VM con API key, lectura de ambos PDF EN por OneATS público y restauración aislada de bajas. Agentic y adopción en destino pendientes."
+    "checked_on": "2026-11-26",
+    "evidence_paths": ["docs/evidence/nodia-cv-pdf-spike-20261124.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-first-use-production-20261126.md"],
+    "notes": "CV-06 verificó API key, lectura de ambos PDF EN por OneATS público y restauración aislada de bajas. Plan113 §18 y §19 registran la verificación productiva de GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto."
   },
   "approval": null
 }
@@ -52,8 +52,10 @@ y la [guía UI](../../../features/nodia-cv/ui-design.md).
 
 Las tres secciones son **Perfiles**, **Generar CV** y **CV
 guardados**. La versión guardada conserva una copia de los datos del CV y el
-vínculo al PDF exacto que se revisó. Las comprobaciones de lectura del archivo
-y la revisión de requisitos de la oferta tienen evidencia separada.
+vínculo al PDF exacto que se revisó. Las versiones nuevas conservan también
+el análisis de requisitos y su evidencia de esa misma revisión.
+**Editar una copia** en **CV guardados** lleva el contenido archivado a
+**Generar CV** para pedir cambios con una selección de IA aplicada.
 
 ## Conceptos y relaciones
 
@@ -63,7 +65,7 @@ y la revisión de requisitos de la oferta tienen evidencia separada.
 | Copia de perfil | Formulario de un perfil nuevo con los datos de otro perfil autorizado | Existe como recurso independiente al guardar. [Guía UI](../../../features/nodia-cv/ui-design.md#21-duplicar-y-eliminar) |
 | Oferta | Texto pegado por el usuario que orienta el contenido y la revisión | Se procesa como datos externos. [Preparación y versiones](features/tailoring-and-verified-versions.md) |
 | Borrador de CV | Propuesta temporal derivada de la oferta y del perfil | La generación se inicia en Nodia CV y la versión se guarda con una acción posterior. [ADR119 propuesto](../../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) |
-| Plantilla | Presentación del mismo contenido con estructura de documento definida | La lectura ATS se comprueba para el archivo final de esa plantilla. [Plan113](../../../mvp/113-nodia-cv-implementation-plan.md) |
+| Plantilla | Presentación del mismo contenido con estructura de documento definida | Profesional es el formato inicial de los CV nuevos. Una copia abre con la plantilla del original. [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) |
 | Versión guardada | CV de una revisión concreta con su propio contenido y PDF | Se puede volver a abrir una vez guardada. El borrado de perfiles y el de versiones son operaciones independientes. [Guía UI](../../../features/nodia-cv/ui-design.md#5-cv-guardados-y-confirmaciones) |
 
 El usuario puede decir «currículo», «currículum» o «CV» para referirse al
@@ -112,11 +114,15 @@ para intentar reproducir el flujo en el chat.
 ## Restricciones y pendientes
 
 - La admisión de generación se comprueba en Server por la selección
-  exacta de modelo y el ámbito de la persona.
+  exacta de modelo y el ámbito de la persona. El flujo admite el primer
+  intento con cualquier selección compatible del catálogo de la conexión.
+  [Plan113 §20](../../../mvp/113-nodia-cv-implementation-plan.md#20-primera-generación-y-recuperación-por-versión--2026-11-26).
 - El ensayo público OneATS reconoció los datos principales de Clásica
-  y Compacta EN. La ubicación estructurada quedó en el país. Quedan
-  pendientes Agentic, adopción en destino y la verificación en tenants
-  autorizados.
+  y Compacta EN. La ubicación estructurada quedó en el país. Queda
+  pendiente la verificación en tenants ATS autorizados.
+- Producción verificó Agentic con GPT-6.1 Sol, GPT-6 Luna y Gemini 4 Neon,
+  y API key con GPT-6.1 Terra.
+  [QA de producción](../../../evidence/nodia-cv-first-use-production-20261126.md).
 - El alcance inicial propone usar texto pegado en la interfaz. La búsqueda
   de ofertas, el envío a terceros y la operación del producto desde el chat
   quedan fuera de esta revisión.
@@ -128,6 +134,10 @@ para intentar reproducir el flujo en el chat.
 
 | Revisión | Cambio funcional | Fuentes/evidencia | Impacto en fichas y catálogo |
 | --- | --- | --- | --- |
+| 8 | Enlaces del PDF a DOI y páginas de verificación de certificaciones | [Plan113 §28](../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
+| 7 | Plantilla Profesional y habilidades técnicas después del resumen en el orden inicial | [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
+| 6 | Edición de una copia de una versión guardada y limpieza del formulario | [Plan113 §23](../../../mvp/113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
+| 5 | Primer intento con selección compatible y análisis recuperable por versión | [Plan113 §20](../../../mvp/113-nodia-cv-implementation-plan.md#20-primera-generación-y-recuperación-por-versión--2026-11-26) | Fichas candidatas, sin registro de herramientas |
 | 3 | Piloto VM, lectura pública OneATS y bajas de CV comprobadas en restore | [Plan113 §15](../../../mvp/113-nodia-cv-implementation-plan.md#15-piloto-en-vm-y-lectura-externa-cv-06--2026-11-24) | Fichas candidatas, sin registro de herramientas |
 | 2 | PDF verificado en Clásica y Compacta, descarga e historial privado | [Plan113 §14](../../../mvp/113-nodia-cv-implementation-plan.md#14-pdf-verificado-y-cv-guardados-cv-05--2026-11-24) | Fichas candidatas, sin registro de herramientas |
 | 1 | Descripción inicial de perfiles, generación en UI y versiones verificables | [Plan113](../../../mvp/113-nodia-cv-implementation-plan.md), [guía UI](../../../features/nodia-cv/ui-design.md) y [ADR119 propuesto](../../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md). Evidencia de producto pendiente | Dos fichas de funcionalidad en borrador, sin registro de herramientas |

@@ -20,6 +20,9 @@ import { ModuleAccessGuard } from '../dist/authorization/module-access.guard.js'
 import { CheckModuleAccessUseCase } from '../dist/authorization/use-case/check-module-access.use-case.js';
 import { AllExceptionsFilter } from '../dist/common/filters/all-exceptions.filter.js';
 import { RedisService } from '../dist/common/redis/redis.service.js';
+import { SaveNodiaCvVersionAnalysis1794060000000 } from '../dist/migrations/1794060000000-SaveNodiaCvVersionAnalysis.js';
+import { ExpandNodiaCvPdfTemplates1794110000000 } from '../dist/migrations/1794110000000-ExpandNodiaCvPdfTemplates.js';
+import { AddNodiaCvProfessionalTemplate1794150000000 } from '../dist/migrations/1794150000000-AddNodiaCvProfessionalTemplate.js';
 import {
   buildCvDraft,
   prepareCvTailoring,
@@ -60,6 +63,14 @@ const offer = 'Required: C++. Preferred: Kubernetes.';
 const vacancy = 'Ingeniería de plataformas';
 const github =
   'https://example.invalid/portafolio/candidatura-sintetica/compilacion-portable-y-despliegues';
+const verificationUrl = 'https://example.invalid/certificaciones/compilacion';
+const omittedVerificationUrl = 'https://example.invalid/certificaciones/excluida';
+const publicationUrl = 'https://doi.org/10.99999/nodia.cv.compilacion';
+const omittedPublicationUrl = 'https://doi.org/10.99999/nodia.cv.excluida';
+const includedCertification = 'Certificación sintética de compilación';
+const omittedCertification = 'Certificación excluida';
+const includedPublication = 'Estudio de compilación reproducible';
+const omittedPublication = 'Estudio excluido';
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const normalized = (value) =>
   value.normalize('NFC').replace(/\s+/gu, ' ').trim();
@@ -230,6 +241,10 @@ async function readyDraft(language, multiPage) {
         profile_name: multiPage ? 'Perfil largo QA' : 'Perfil corto QA',
         full_name: 'Inés Ñúñez',
         professional_title: 'Ingeniería de software',
+        summary:
+          language === 'es'
+            ? 'Experiencia en compilación de software.'
+            : 'Experience in software builds.',
         main_stack: ['C++', 'C#'],
         contact: multiPage
           ? {
@@ -239,6 +254,30 @@ async function readyDraft(language, multiPage) {
             }
           : { email: 'cv-lab@example.invalid' },
         experiences,
+        ...(!multiPage && {
+          certifications: [
+            {
+              name: includedCertification,
+              issuer: 'Institución QA',
+              year: '2026',
+              verification_url: verificationUrl,
+            },
+            {
+              name: omittedCertification,
+              issuer: 'Institución QA',
+              verification_url: omittedVerificationUrl,
+            },
+          ],
+          additional_sections: [
+            {
+              title: 'Publicaciones',
+              lines: [
+                `${includedPublication}. ${publicationUrl}`,
+                `${omittedPublication}. ${omittedPublicationUrl}`,
+              ],
+            },
+          ],
+        }),
       },
     }),
     201,
@@ -246,6 +285,13 @@ async function readyDraft(language, multiPage) {
   const prepared = prepareCvTailoring({ profile, offer, locale: language });
   const cpp = prepared.evidence.find((fact) => fact.text === 'C++');
   assert.ok(cpp);
+  const omittedCertificationGroup = prepared.evidence.find(
+    (fact) =>
+      fact.section === 'certification' && fact.text === omittedCertification,
+  )?.groupId;
+  assert.ok(multiPage || omittedCertificationGroup);
+  for (const privateTarget of [verificationUrl, publicationUrl])
+    assert.ok(!prepared.userPrompt.includes(privateTarget));
   const draft = buildCvDraft(
     prepared,
     JSON.stringify({
@@ -263,7 +309,13 @@ async function readyDraft(language, multiPage) {
           evidenceIds: [],
         },
       ],
-      selectedEvidenceIds: prepared.evidence.map((fact) => fact.id),
+      selectedEvidenceIds: prepared.evidence
+        .filter(
+          (fact) =>
+            fact.groupId !== omittedCertificationGroup &&
+            !fact.text.startsWith(omittedPublication),
+        )
+        .map((fact) => fact.id),
     }),
   );
   const review = {
@@ -300,7 +352,20 @@ async function readyDraft(language, multiPage) {
       JSON.stringify(review),
     ],
   );
-  return { generationId, profile, review, language };
+  return { generationId, profile, draft, review, language };
+}
+
+function assertSelectedPdfLinks({ text, links }) {
+  assert.deepEqual(
+    [...new Set(links)].sort(),
+    [publicationUrl, verificationUrl].sort(),
+  );
+  assert.ok(text.includes(includedCertification));
+  assert.ok(text.includes(includedPublication));
+  assert.ok(text.includes(publicationUrl));
+  assert.ok(!text.includes(omittedCertification));
+  assert.ok(!text.includes(omittedPublication));
+  assert.ok(!text.includes('⟦…⟧'));
 }
 
 const draftPdf = (generationId) => '/drafts/' + generationId + '/pdf';
@@ -420,6 +485,15 @@ try {
   assert.ok(
     migrations.some((migration) => migration.timestamp === 1794000000000),
   );
+  assert.ok(
+    migrations.some((migration) => migration.timestamp === 1794060000000),
+  );
+  assert.ok(
+    migrations.some((migration) => migration.timestamp === 1794090000000),
+  );
+  assert.ok(
+    migrations.some((migration) => migration.timestamp === 1794150000000),
+  );
   const cvModule = await seedAuthority();
   await openHttp();
   await json(request('GET', '/versions', null), 401);
@@ -430,6 +504,74 @@ try {
   );
   const es = await readyDraft('es', false);
   const en = await readyDraft('en', true);
+  const letterPath = '/drafts/' + es.generationId + '/application-documents/pdf';
+  const letter = {
+    revision: 1,
+    kind: 'recommendation',
+    text: 'Antecedente confirmado por la persona postulante.',
+  };
+  await json(request('POST', letterPath, null, letter), 401);
+  await json(request('POST', letterPath, unassigned, letter), 403);
+  await json(
+    request('POST', letterPath, other, letter),
+    404,
+    'generation_not_found',
+  );
+  await json(
+    request('POST', letterPath, owner, { ...letter, revision: letter.revision + 1 }),
+    409,
+    'stale_draft',
+  );
+  await json(
+    request('POST', letterPath, owner, { ...letter, text: 'Línea\n'.repeat(29) }),
+    422,
+    'pdf_limits',
+  );
+  for (const kind of ['cover', 'recommendation']) {
+    const response = await request('POST', letterPath, owner, { ...letter, kind });
+    assert.equal(response.status, 200, response.ok ? undefined : await response.text());
+    assert.equal(response.headers.get('cache-control'), 'private, no-store');
+    assert.match(response.headers.get('content-type'), /^application\/pdf(?:$|;)/i);
+    assert.match(response.headers.get('content-disposition'), /^attachment;/i);
+    const bytes = Buffer.from(await response.arrayBuffer());
+    assert.equal(digest(bytes), response.headers.get('x-content-sha256'));
+    const document = await readPdfWithPdfJs(bytes);
+    assert.equal(document.pages, 1);
+    assert.ok(document.text.includes(letter.text));
+    assert.equal(document.text.includes('Borrador sin firma.'), kind === 'recommendation');
+  }
+  const editPath = '/drafts/' + es.generationId + '/ai-edits';
+  const editRequest = {
+    request_key: randomUUID(),
+    revision: 1,
+    instructions: 'Pon las competencias primero',
+    selection: {
+      connection_id: '501',
+      mode: 'api_key',
+      model_id: 'synthetic-unused',
+      effort_id: null,
+    },
+  };
+  await json(request('POST', editPath, null, editRequest), 401);
+  await json(request('POST', editPath, unassigned, editRequest), 403);
+  await json(
+    request('POST', editPath, other, editRequest),
+    404,
+    'generation_not_found',
+  );
+  await json(
+    request('POST', editPath, owner, { ...editRequest, revision: 2 }),
+    409,
+    'stale_draft',
+  );
+  await json(
+    request('POST', editPath, owner, {
+      ...editRequest,
+      instructions: 'á'.repeat(1025),
+    }),
+    400,
+    'generation_invalid_input',
+  );
   const pair = await Promise.all([
     prepare(es.generationId, 'classic'),
     prepare(es.generationId, 'classic'),
@@ -443,7 +585,16 @@ try {
   const esCompact = await prepare(es.generationId, 'compact');
   const enClassic = await prepare(en.generationId, 'classic');
   const enCompact = await prepare(en.generationId, 'compact');
-  const matrix = [esClassic, esCompact, enClassic, enCompact];
+  const matrix = [
+    esClassic,
+    esCompact,
+    enClassic,
+    enCompact,
+    await prepare(es.generationId, 'editorial'),
+    await prepare(en.generationId, 'editorial'),
+    await prepare(es.generationId, 'contemporary'),
+    await prepare(en.generationId, 'contemporary'),
+  ];
   const artifacts = new Map();
   for (const artifact of matrix) {
     const source = artifact.language === 'es' ? es : en;
@@ -451,7 +602,7 @@ try {
     assert.equal(artifact.revision, 1);
     assert.equal(artifact.format, 'a4');
     assert.match(artifact.sha256, /^[a-f0-9]{64}$/);
-    assert.match(artifact.renderer, /\/2$/);
+    assert.match(artifact.renderer, /\/4$/);
     assert.ok(Date.parse(artifact.expires_at) > Date.now());
     const bytes = await readPdf(
       draftPdf(source.generationId) + '/' + artifact.id,
@@ -479,11 +630,14 @@ try {
       assert.ok(parsed.text.includes(fact), fact);
     const section =
       source === es ? 'Experiencia profesional' : 'Professional experience';
-    const index = parsed.text.indexOf(section);
-    assert.ok(index > parsed.text.indexOf('cv-lab@example.invalid'));
-    const skills = source === es ? 'Competencias' : 'Skills';
+    const experienceIndex = parsed.text.indexOf(section);
+    const summary =
+      source === es ? 'Resumen profesional' : 'Professional summary';
+    const summaryIndex = parsed.text.indexOf(summary);
+    const skills = source === es ? 'Habilidades técnicas' : 'Technical skills';
     const skillIndex = parsed.text.indexOf(skills);
-    assert.ok(skillIndex > index);
+    assert.ok(summaryIndex > parsed.text.indexOf('cv-lab@example.invalid'));
+    assert.ok(summaryIndex < skillIndex && skillIndex < experienceIndex);
     const chronology =
       source === es
         ? ['Equipo Ñandú Ingeniería de software 01/2023 - 12/2024']
@@ -501,7 +655,7 @@ try {
       parsed.text,
       /\b(?:Finished|Finalizado)\b|2021-01|2022-12|2023-01|2024-12/,
     );
-    assert.match(parsed.text.slice(skillIndex), /C\+\+\s+C#/);
+    assert.match(parsed.text.slice(skillIndex, experienceIndex), /C\+\+.*C#/);
     assert.equal(typeof artifact.missing_contact, 'boolean');
     if (source === en) {
       assert.ok(
@@ -509,6 +663,8 @@ try {
           parsed.text.includes('8.4 Diseñé'),
       );
       assert.ok(parsed.links.includes(github));
+    } else {
+      assertSelectedPdfLinks(parsed);
     }
     if (process.env.NODIA_CV_RECORD_PDF_FIXTURES === '1') {
       const output = new URL(
@@ -524,6 +680,16 @@ try {
   }
   assert.notEqual(esClassic.sha256, esCompact.sha256);
   assert.notEqual(enClassic.sha256, enCompact.sha256);
+  for (const language of ['es', 'en']) {
+    const versions = matrix.filter(
+      (artifact) => artifact.language === language,
+    );
+    assert.equal(new Set(versions.map(({ sha256 }) => sha256)).size, 4);
+    assert.equal(
+      new Set(versions.map(({ extracted_text }) => extracted_text)).size,
+      1,
+    );
+  }
   await json(
     request('GET', draftPdf(es.generationId) + '/' + esClassic.id, other),
     404,
@@ -550,6 +716,13 @@ try {
     save(firstInput),
   ]);
   assert.deepEqual(first, firstReplay);
+  const cPlusPlus = es.draft.selectedFacts.find(({ text }) => text === 'C++');
+  assert.ok(cPlusPlus);
+  assert.deepEqual(first.analysis, {
+    requirements: es.draft.requirements,
+    facts: [cPlusPlus],
+    evidence: [],
+  });
   assert.deepEqual(
     await save(bodyFor(esClassic)),
     first,
@@ -575,7 +748,9 @@ try {
   const latest = await json(
     request('PUT', '/drafts/' + es.generationId, owner, {
       revision: 1,
-      ...es.review,
+      included_fact_ids: es.review.included_fact_ids.filter(
+        (id) => id !== cPlusPlus.id,
+      ),
       evidence: [
         {
           requirement_id: 'r2',
@@ -609,9 +784,17 @@ try {
   );
   const revised = await prepare(es.generationId, 'classic', 2);
   assert.match(revised.extracted_text, /Preparé pruebas de Kubernetes\./);
+  artifacts.set(
+    revised.id,
+    await readPdf(draftPdf(es.generationId) + '/' + revised.id, revised.sha256),
+  );
   const third = await save(bodyFor(revised));
   assert.equal(third.version_number, second.version_number + 1);
   assert.equal(third.vacancy_title, first.vacancy_title);
+  assert.deepEqual(third.analysis, {
+    ...first.analysis,
+    evidence: latest.review.evidence,
+  });
   const enInput = bodyFor(enClassic);
   const retainedEn = await save(enInput);
 
@@ -619,6 +802,30 @@ try {
     "UPDATE nodia_cv_generations SET expires_at=now()-interval '1 minute' WHERE id=$1",
     [en.generationId],
   );
+
+  // Rehearse upgrading existing versions in an isolated transaction.
+  const migration = new SaveNodiaCvVersionAnalysis1794060000000();
+  const upgrade = db.createQueryRunner();
+  await upgrade.connect();
+  await upgrade.startTransaction();
+  try {
+    await upgrade.query('UPDATE nodia_cv_versions SET analysis=NULL');
+    await migration.down(upgrade);
+    await migration.up(upgrade);
+    const restored = await upgrade.query(
+      'SELECT id,analysis FROM nodia_cv_versions WHERE owner_user_id=$1 ORDER BY version_number',
+      [owner],
+    );
+    assert.deepEqual(restored, [
+      { id: first.id, analysis: null },
+      { id: third.id, analysis: third.analysis },
+      { id: retainedEn.id, analysis: null },
+    ]);
+  } finally {
+    await upgrade.rollbackTransaction();
+    await upgrade.release();
+  }
+
   await json(
     request('GET', draftPdf(en.generationId) + '/' + enCompact.id),
     410,
@@ -646,6 +853,7 @@ try {
   assert.deepEqual(await save(enInput), retainedEn);
   for (const [version, artifact] of [
     [first, esClassic],
+    [third, revised],
     [retainedEn, enClassic],
   ]) {
     const detail = await json(request('GET', versionPath(version)), 200);
@@ -657,6 +865,17 @@ try {
       artifacts.get(artifact.id),
     );
   }
+  await db.query('UPDATE nodia_cv_versions SET analysis=NULL WHERE id=$1', [
+    retainedEn.id,
+  ]);
+  assert.deepEqual(await json(request('GET', versionPath(retainedEn)), 200), {
+    ...retainedEn,
+    analysis: null,
+  });
+  assert.deepEqual(
+    await readPdf(versionPath(retainedEn) + '/pdf', enClassic.sha256),
+    artifacts.get(enClassic.id),
+  );
 
   const pageOne = await json(request('GET', '/versions?page=1&limit=2'), 200);
   const pageTwo = await json(request('GET', '/versions?page=2&limit=2'), 200);
@@ -706,6 +925,231 @@ try {
     await json(request('GET', path, unassigned), 403);
   }
   await json(request('DELETE', versionPath(first), other), 404);
+
+  // Open a copy after its original temporary generation and profile were removed.
+  const copyPath = versionPath(first) + '/draft-copy';
+  const copyInput = { request_key: randomUUID() };
+  for (const [actor, status] of [
+    [null, 401],
+    [unassigned, 403],
+    [other, 404],
+  ])
+    await json(request('POST', copyPath, actor, copyInput), status);
+  const [copy, replay] = await Promise.all([
+    json(request('POST', copyPath, owner, copyInput), 200),
+    json(request('POST', copyPath, owner, copyInput), 200),
+  ]);
+  assert.deepEqual(copy, replay);
+  assert.equal(copy.state, 'ready');
+  assert.equal(copy.selection, null);
+  assert.equal(copy.profile_id, es.profile.id);
+  assert.equal(copy.recovery.offer_text, '');
+  assert.deepEqual(copy.source_version, {
+    id: first.id,
+    template: first.template,
+  });
+  assert.deepEqual(copy.draft.requirements, first.analysis.requirements);
+  await json(
+    request('POST', versionPath(third) + '/draft-copy', owner, copyInput),
+    409,
+  );
+
+  await db.query('UPDATE nodia_cv_versions SET analysis=NULL WHERE id=$1', [
+    third.id,
+  ]);
+  const legacy = await json(
+    request('POST', versionPath(third) + '/draft-copy', owner, {
+      request_key: randomUUID(),
+    }),
+    200,
+  );
+  assert.deepEqual(legacy.draft.requirements, []);
+  assert.ok(third.analysis.evidence.length > 0);
+  assert.deepEqual(legacy.review.evidence, third.analysis.evidence);
+  for (const [draft, original, artifact] of [
+    [copy, first, esClassic],
+    [legacy, { ...third, analysis: null }, revised],
+  ]) {
+    const pdf = await json(
+      request('POST', draftPdf(draft.id), owner, {
+        revision: draft.review.revision,
+        template: original.template,
+      }),
+      200,
+    );
+    assert.equal(pdf.extracted_text, original.extracted_text);
+    assert.deepEqual(
+      await json(request('GET', versionPath(original)), 200),
+      original,
+    );
+    assert.deepEqual(
+      await readPdf(versionPath(original) + '/pdf', original.sha256),
+      artifacts.get(artifact.id),
+    );
+    if (draft === legacy) {
+      const resaved = await save(bodyFor(pdf));
+      assert.deepEqual(resaved.analysis, {
+        requirements: [],
+        facts: [],
+        evidence: [],
+      });
+      const [row] = await db.query(
+        "SELECT snapshot->'evidence' AS evidence FROM nodia_cv_versions WHERE id=$1",
+        [resaved.id],
+      );
+      assert.deepEqual(row.evidence, legacy.review.evidence);
+    }
+  }
+
+  for (const template of ['editorial', 'contemporary']) {
+    const artifact = await prepare(copy.id, template, copy.review.revision);
+    const verified = await readPdf(
+      draftPdf(copy.id) + '/' + artifact.id,
+      artifact.sha256,
+    );
+    const version = await save(bodyFor(artifact));
+    assert.equal(version.template, template);
+    assert.equal(version.extracted_text, first.extracted_text);
+    assert.deepEqual(
+      await json(request('GET', versionPath(version)), 200),
+      version,
+    );
+    assert.deepEqual(
+      await readPdf(versionPath(version) + '/pdf', artifact.sha256),
+      verified,
+    );
+    const reopened = await json(
+      request('POST', versionPath(version) + '/draft-copy', owner, {
+        request_key: randomUUID(),
+      }),
+      200,
+    );
+    assert.deepEqual(reopened.source_version, { id: version.id, template });
+    assert.equal(reopened.state, 'ready');
+  }
+  assert.deepEqual(
+    await readPdf(versionPath(first) + '/pdf', first.sha256),
+    artifacts.get(esClassic.id),
+  );
+
+  const technologyReview = {
+    included: ['Dagger'],
+    additions: [
+      { name: 'Dagger', status: 'confirmed', source: 'Portal de pruebas', detail: 'Configuré un pipeline de pruebas.' },
+      { name: 'Flux CD', status: 'study' },
+    ],
+  };
+  const withTechnologies = await json(request('PUT', '/drafts/' + copy.id, owner, {
+    revision: copy.review.revision,
+    included_fact_ids: copy.review.included_fact_ids,
+    evidence: copy.review.evidence,
+    technologies: technologyReview,
+  }), 200);
+  assert.deepEqual(withTechnologies.review.technologies, technologyReview);
+  const withOrdinaryReview = await json(request('PUT', '/drafts/' + copy.id, owner, {
+    revision: withTechnologies.review.revision,
+    included_fact_ids: withTechnologies.review.included_fact_ids,
+    evidence: withTechnologies.review.evidence,
+  }), 200);
+  assert.deepEqual(withOrdinaryReview.review.technologies, technologyReview);
+  const technologyArtifact = await prepare(copy.id, 'editorial', withOrdinaryReview.review.revision);
+  assert.match(
+    technologyArtifact.extracted_text,
+    /Habilidades técnicas\s+Dagger/,
+  );
+  assert.match(technologyArtifact.extracted_text, /Configuré un pipeline de pruebas\./);
+  assert.doesNotMatch(technologyArtifact.extracted_text, /Flux CD/);
+  const technologyVersion = await save(bodyFor(technologyArtifact));
+  const technologyCopy = await json(request(
+    'POST', versionPath(technologyVersion) + '/draft-copy', owner, { request_key: randomUUID() },
+  ), 200);
+  assert.deepEqual(technologyCopy.review.technologies, technologyReview);
+
+  const rollbackTemplates = db.createQueryRunner();
+  await rollbackTemplates.connect();
+  await rollbackTemplates.startTransaction();
+  try {
+    await assert.rejects(
+      new ExpandNodiaCvPdfTemplates1794110000000().down(rollbackTemplates),
+      /Preserve Nodia CV versions and drafts using new templates before reverting/,
+    );
+  } finally {
+    await rollbackTemplates.rollbackTransaction();
+    await rollbackTemplates.release();
+  }
+
+  const professionalMigration = new AddNodiaCvProfessionalTemplate1794150000000();
+  await db.transaction(async ({ queryRunner }) => {
+    await professionalMigration.down(queryRunner);
+    await professionalMigration.up(queryRunner);
+  });
+  assert.deepEqual(
+    await readPdf(versionPath(first) + '/pdf', first.sha256),
+    artifacts.get(esClassic.id),
+  );
+
+  const professional = await prepare(
+    copy.id,
+    'professional',
+    withOrdinaryReview.review.revision,
+  );
+  const professionalBytes = await readPdf(
+    draftPdf(copy.id) + '/' + professional.id,
+    professional.sha256,
+  );
+  const parsedProfessional = await readPdfWithPdfJs(professionalBytes);
+  assertSelectedPdfLinks(parsedProfessional);
+  assert.match(
+    parsedProfessional.text,
+    /Resumen profesional.*Habilidades técnicas.*Dagger.*Experiencia profesional/iu,
+  );
+  const professionalVersion = await save(bodyFor(professional));
+  assert.equal(professionalVersion.template, 'professional');
+  assert.equal(professionalVersion.extracted_text, professional.extracted_text);
+  const listedVersions = await json(request('GET', '/versions'), 200);
+  assert.ok(
+    listedVersions.items.some(
+      ({ id, template }) =>
+        id === professionalVersion.id && template === 'professional',
+    ),
+  );
+  assert.deepEqual(
+    await json(request('GET', versionPath(professionalVersion)), 200),
+    professionalVersion,
+  );
+  assert.deepEqual(
+    await readPdf(versionPath(professionalVersion) + '/pdf', professional.sha256),
+    professionalBytes,
+  );
+  const professionalCopy = await json(
+    request('POST', versionPath(professionalVersion) + '/draft-copy', owner, {
+      request_key: randomUUID(),
+    }),
+    200,
+  );
+  assert.deepEqual(professionalCopy.source_version, {
+    id: professionalVersion.id,
+    template: 'professional',
+  });
+  assert.equal(professionalCopy.state, 'ready');
+  assert.deepEqual(professionalCopy.review.technologies, technologyReview);
+  assert.ok(!Object.hasOwn(professionalCopy.recovery.profile, 'pdf_links'));
+  const copiedArtifact = await prepare(
+    professionalCopy.id,
+    'professional',
+    professionalCopy.review.revision,
+  );
+  assert.equal(copiedArtifact.extracted_text, professional.extracted_text);
+  const copiedBytes = await readPdf(
+    draftPdf(professionalCopy.id) + '/' + copiedArtifact.id,
+    copiedArtifact.sha256,
+  );
+  assertSelectedPdfLinks(await readPdfWithPdfJs(copiedBytes));
+  await assert.rejects(
+    db.transaction(({ queryRunner }) => professionalMigration.down(queryRunner)),
+    /Preserve Professional Nodia CV versions and drafts before reverting/,
+  );
+
   await db.query(
     'UPDATE user_modules SET is_active=false WHERE user_id=$1 AND module_id=$2',
     [owner, cvModule],
@@ -729,16 +1173,19 @@ try {
     JSON.stringify({
       suite: 'Nodia CV PDF and versions integration',
       migrations: migrations.length,
-      variants: matrix.map(({ language, template, page_count, sha256 }) => ({
-        language,
-        template,
-        page_count,
-        sha256,
-      })),
+      variants: [...matrix, professional].map(
+        ({ language, template, page_count, sha256 }) => ({
+          language,
+          template,
+          page_count,
+          sha256,
+        }),
+      ),
       verifiedVersions: [
         first.version_number,
         second.version_number,
         third.version_number,
+        professionalVersion.version_number,
       ],
       providerCalls,
     }),

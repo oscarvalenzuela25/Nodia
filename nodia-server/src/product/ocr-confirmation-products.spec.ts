@@ -117,6 +117,43 @@ describe('Reviewed product confirmation command', () => {
     ).toMatchObject([{ product: { code: null } }]);
   });
 
+  it('preserves reviewed catalog options without adding them to invoice line values', () => {
+    const options = {
+      barcode: '00001234',
+      measurement_unit: 'kg',
+      provider_id: '21',
+      offer_price: 0,
+      is_offer_enabled: true,
+    };
+    const changes = {
+      barcode: null,
+      provider_id: null,
+      offer_price: null,
+      is_offer_enabled: false,
+      is_active: false,
+    };
+    const items = normalizeOcrProducts([
+      { ...initial, product: { ...product, ...options } },
+      { ...update, product: { ...product, code: 'CAT-12' } },
+      { ...manual, changes },
+    ]);
+    expect(items[0]).toMatchObject({ product: options });
+    expect(items[1]).toMatchObject({ product: { code: 'CAT-12' } });
+    expect(items[1]).not.toHaveProperty('product.provider_id');
+    expect(items[2]).toMatchObject({ changes });
+    const invoice = buildOcrInvoiceData(items, [
+      { id: '11', version: 1 },
+      { id: '12', version: 4 },
+      { id: '15', version: 5 },
+    ]);
+    expect(invoice.extracted_items[2]).toMatchObject({
+      code: 'SUP-7',
+      selected_update_fields: Object.keys(changes),
+    });
+    expect(invoice.extracted_items[0]).not.toHaveProperty('barcode');
+    expect(invoice.extracted_items[2]).not.toHaveProperty('provider_id');
+  });
+
   it.each(
     [
       [],
@@ -135,7 +172,18 @@ describe('Reviewed product confirmation command', () => {
       [{ ...initial, track_stock: false, stock_action: { mode: 'add', quantity: 0 } }],
       [{ ...initial, allow_zero_stock_sales: 'true' }],
       [{ ...manual, changes: { cost_price: 441 } }],
-      [{ ...manual, changes: { provider_id: '9' } }],
+      [{ ...manual, changes: { provider_id: '009' } }],
+      [{ ...manual, changes: { provider_id: 9 } }],
+      [{ ...manual, changes: { provider_id: '9223372036854775808' } }],
+      [{ ...manual, changes: { barcode: ' 000123' } }],
+      [{ ...manual, changes: { barcode: '123\uD800' } }],
+      [{ ...manual, changes: { measurement_unit: 'mg' } }],
+      [{ ...manual, changes: { measurement_unit: null } }],
+      [{ ...manual, changes: { offer_price: -1 } }],
+      [{ ...manual, changes: { offer_price: 2147483648 } }],
+      [{ ...manual, changes: { offer_price: 450.5 } }],
+      [{ ...manual, changes: { is_offer_enabled: null } }],
+      [{ ...manual, changes: { is_active: 'false' } }],
       [{ ...update, product_id: '0012' }],
       [{ ...update, expected_version: '3' }],
       [update, { ...manual, product_id: update.product_id }],

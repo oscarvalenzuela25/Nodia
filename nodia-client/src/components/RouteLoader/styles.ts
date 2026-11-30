@@ -1,5 +1,6 @@
-import { styled } from "@mui/material/styles";
+import { alpha, styled } from "@mui/material/styles";
 import { Box, Typography } from "@mui/material";
+import { circularProgressClasses } from "@mui/material/CircularProgress";
 import type { RouteLoaderVariant } from "./types";
 
 export const LoaderContainer = styled(Box, {
@@ -45,4 +46,37 @@ export const LoaderMessage = styled(Typography)(({ theme }) => ({
   fontWeight: 600,
   color: theme.palette.text.secondary,
   letterSpacing: "0.02em",
+}));
+
+export const AccessPanel = styled(Box)(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  gap: theme.spacing(1.75),
+  width: "100%",
+  maxWidth: 424,
+  boxSizing: "border-box",
+  marginInline: "auto",
+  padding: theme.spacing(1.5, 2),
+  border: `1px solid ${theme.palette.divider}`,
+  borderRadius: typeof theme.shape.borderRadius === "number"
+    ? theme.shape.borderRadius * 2
+    : theme.shape.borderRadius,
+  backgroundColor: theme.palette.background.paper,
+  backgroundImage: `linear-gradient(110deg, ${alpha(theme.palette.primary.main, 0.1)}, transparent 80%)`,
+  overflowWrap: "anywhere",
+}));
+
+export const AccessIndicator = styled(Box)(({ theme }) => ({
+  display: "grid",
+  placeItems: "center",
+  flexShrink: 0,
+  width: 48,
+  height: 48,
+  borderRadius: 12,
+  color: theme.palette.primary.main,
+  backgroundColor: alpha(theme.palette.primary.main, 0.09),
+  "& > *": { gridArea: "1 / 1" },
+  [`& .${circularProgressClasses.root}`]: {
+    "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+  },
 }));

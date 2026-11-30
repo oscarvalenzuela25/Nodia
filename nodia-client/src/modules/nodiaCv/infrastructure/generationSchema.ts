@@ -13,6 +13,9 @@ export const cvSelectionSchema = z.object({
   model_id: z.string().min(1).max(1024),
   effort_id: z.string().min(1).max(256).nullable(),
 });
+export const cvDefaultPdfTemplate = "professional";
+export const cvPdfTemplateSchema = z.enum([cvDefaultPdfTemplate, "classic", "compact", "editorial", "contemporary"]);
+const savedSource = z.object({ id: z.uuidv4(), template: cvPdfTemplateSchema });
 
 const catalogMode = z.object({
   mode,
@@ -57,6 +60,7 @@ export const cvEligibilitySchema = z
     configured: z.boolean().nullable(),
     qualified: z.boolean(),
     reason_code: z.enum([
+      "available",
       "qualified",
       "configuration_unavailable",
       "qualification_required",
@@ -77,25 +81,29 @@ export const cvEligibilitySchema = z
     ]),
     checked_at: z.iso.datetime().nullable(),
   })
-  .refine((result) =>
-    result.reason_code === "qualified"
-      ? result.eligible && result.qualified && result.configured === true && result.checked_at !== null
-      : !result.eligible && !result.qualified,
-  );
+  .refine((result) => {
+    if (result.reason_code === "available")
+      return result.eligible && !result.qualified && result.configured === true && result.checked_at === null;
+    if (result.reason_code === "qualified")
+      return result.eligible && result.qualified && result.configured === true && result.checked_at !== null;
+    return !result.eligible && !result.qualified;
+  });
+
+const evidenceSection = z.enum([
+  "profile",
+  "experience",
+  "project",
+  "skills",
+  "education",
+  "certification",
+  "language",
+  "additional",
+]);
 
 const fact = z.object({
   id: factId,
   groupId: z.string().regex(/^g[1-9][0-9]*$/),
-  section: z.enum([
-    "profile",
-    "experience",
-    "project",
-    "skills",
-    "education",
-    "certification",
-    "language",
-    "additional",
-  ]),
+  section: evidenceSection,
   field: z.string().regex(/^[a-z_]+$/),
   text: z.string().min(1).max(8192),
 });
@@ -122,15 +130,53 @@ const declaredEvidence = z.object({
   detail: z.string().trim().min(1).max(600),
 });
 
+export const cvTechnologyName = z.string().trim().regex(/^[\p{L}\p{N}.][\p{L}\p{N} .+#()/&-]{0,79}$/u);
+const technologyOption = z.object({
+  name: cvTechnologyName,
+  kind: z.enum(["required", "preferred", "uncertain", "outside"]),
+  in_profile: z.boolean(),
+  requirement_ids: z.array(requirementId).max(128),
+});
+const technologyAddition = z.discriminatedUnion("status", [
+  z.object({
+    name: cvTechnologyName,
+    status: z.literal("confirmed"),
+    source: z.string().trim().min(1).max(160),
+    detail: z.string().trim().min(1).max(600),
+  }),
+  z.object({ name: cvTechnologyName, status: z.literal("study") }),
+]);
+const technologyReview = z.object({
+  included: z.array(cvTechnologyName).max(64).refine(unique),
+  additions: z.array(technologyAddition).max(64),
+});
+
 const review = z.object({
   revision: z.int().positive(),
   included_fact_ids: z.array(factId),
   evidence: z.array(declaredEvidence),
+  section_order: z.array(evidenceSection).max(evidenceSection.options.length).refine(unique).optional(),
+  technologies: technologyReview.optional(),
 });
 
 function unique(values: readonly string[]) {
   return new Set(values).size === values.length;
 }
+
+export const cvSavedAnalysisSchema = z.object({
+  requirements: z.array(requirement),
+  facts: z.array(fact),
+  evidence: z.array(declaredEvidence),
+  technology_options: z.array(technologyOption).max(64).optional(),
+  technologies: technologyReview.optional(),
+}).refine(({ requirements, facts, evidence }) => {
+  const factIds = new Set(facts.map((item) => item.id));
+  const requirementIds = new Set(requirements.map((item) => item.id));
+  return factIds.size === facts.length && requirementIds.size === requirements.length &&
+    requirements.every((item) => item.evidenceIds.every((id) => factIds.has(id))) &&
+    unique(evidence.map((item) => item.requirement_id)) &&
+    evidence.every((item) => requirementIds.has(item.requirement_id));
+});
 
 export const cvGenerationSchema = z
   .object({
@@ -139,7 +185,7 @@ export const cvGenerationSchema = z
     profile_id: z.uuidv4(),
     profile_revision: z.int().positive(),
     language: z.enum(["es", "en"]),
-    selection: cvSelectionSchema,
+    selection: cvSelectionSchema.nullable(),
     created_at: z.iso.datetime(),
     expires_at: z.iso.datetime(),
     vacancy_title: z.string().nullable(),
@@ -149,14 +195,24 @@ export const cvGenerationSchema = z
       .regex(/^[a-z_]+$/)
       .nullable(),
     draft: draft.nullable(),
+    technology_options: z.array(technologyOption).max(64).optional(),
     review: review.nullable().optional(),
+    edit: z.object({
+      base_generation_id: z.uuidv4(),
+      base_revision: z.int().positive(),
+    }).optional(),
+    source_version: savedSource.optional(),
   })
   .refine((result) => {
+    if (result.edit?.base_generation_id === result.id) return false;
+    if (result.selection === null &&
+        (!result.source_version || result.state !== "ready" || !result.review || result.edit)) return false;
     if (!result.draft) return result.state !== "ready" && !result.review;
     if (result.state !== "ready" || result.language !== result.draft.locale) return false;
     const facts = [...result.draft.selectedFacts, ...result.draft.remainingFacts];
     const knownFacts = new Set(facts.map((item) => item.id));
     const knownRequirements = new Set(result.draft.requirements.map((item) => item.id));
+    const archivedWithoutRequirements = result.source_version && knownRequirements.size === 0;
     return (
       knownFacts.size === facts.length &&
       knownRequirements.size === result.draft.requirements.length &&
@@ -165,7 +221,7 @@ export const cvGenerationSchema = z
         (unique(result.review.included_fact_ids) &&
           unique(result.review.evidence.map((item) => item.requirement_id)) &&
           result.review.included_fact_ids.every((id) => knownFacts.has(id)) &&
-          result.review.evidence.every((item) => knownRequirements.has(item.requirement_id))))
+          (archivedWithoutRequirements || result.review.evidence.every((item) => knownRequirements.has(item.requirement_id)))))
     );
   });
 
@@ -188,16 +244,22 @@ export type CvOffer = z.output<typeof cvOfferSchema>;
 export type CvDraft = z.output<typeof draft>;
 export type CvDraftFact = z.output<typeof fact>;
 export type CvRequirement = z.output<typeof requirement>;
-export type CvReviewSave = z.output<typeof review>;
+export type CvReviewSave = Omit<z.output<typeof review>, "section_order">;
+export type CvTechnologyOption = z.output<typeof technologyOption>;
+export type CvTechnologyReview = z.output<typeof technologyReview>;
+export type CvTechnologyAddition = z.output<typeof technologyAddition>;
+export type CvSavedAnalysis = z.output<typeof cvSavedAnalysisSchema>;
 export type CvGeneration = z.output<typeof cvGenerationSchema>;
 export type CvCatalog = z.output<typeof cvCatalogSchema>;
 export type CvEligibility = z.output<typeof cvEligibilitySchema>;
-export type CvGenerationInput = CvOffer & {
+export type CvGenerationIntent = CvOffer & {
   request_key: string;
   profile_id: string;
   profile_revision: number;
-  selection: NodiaAiSelection;
+  selection: NodiaAiSelection | null;
+  source_version?: CvGeneration["source_version"];
 };
+export type CvGenerationInput = CvGenerationIntent & { selection: NodiaAiSelection };
 
 export function sameCvSelection(a: NodiaAiSelection | null, b: NodiaAiSelection | null) {
   return (
@@ -213,7 +275,7 @@ export function sameCvSelection(a: NodiaAiSelection | null, b: NodiaAiSelection 
   );
 }
 
-export function cvInputIdentity(input: Omit<CvGenerationInput, "request_key">) {
+export function cvInputIdentity(input: Omit<CvGenerationIntent, "request_key">) {
   const { selection } = input;
   return JSON.stringify([
     input.profile_id,
@@ -222,20 +284,24 @@ export function cvInputIdentity(input: Omit<CvGenerationInput, "request_key">) {
     input.offer_text,
     input.vacancy_title,
     input.vacancy_company,
-    selection.connection_id,
-    selection.mode,
-    selection.model_id,
-    selection.effort_id,
+    selection?.connection_id,
+    selection?.mode,
+    selection?.model_id,
+    selection?.effort_id,
+    input.source_version?.id,
+    input.source_version?.template,
   ]);
 }
 
-export function receivedCvIntent(receipt: CvGeneration, input: CvGenerationInput) {
+export function receivedCvIntent(receipt: CvGeneration, input: CvGenerationIntent) {
   return (
     receipt.profile_id === input.profile_id &&
     receipt.profile_revision === input.profile_revision &&
     receipt.language === input.language &&
     receipt.vacancy_title === (input.vacancy_title || null) &&
     receipt.vacancy_company === (input.vacancy_company || null) &&
+    receipt.source_version?.id === input.source_version?.id &&
+    receipt.source_version?.template === input.source_version?.template &&
     sameCvSelection(receipt.selection, input.selection)
   );
 }

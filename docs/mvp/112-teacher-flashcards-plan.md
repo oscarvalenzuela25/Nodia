@@ -346,6 +346,9 @@ funcional de NodiaAI describe las mismas operaciones y datos.
 
 ## Sets de mazos — propuesta de interfaz
 
+Este corte describe la primera versión de Sets. Las reglas vigentes del
+candidato se detallan en [Mazos y Sets](#mazos-y-sets--2026-11-28).
+
 El usuario aprobó el mockup y autorizó implementar su alcance en la misma
 rama. Un Set agrupa mazos relacionados. El árbol permite organizar, por
 ejemplo, **Inglés en 30 días** con un mazo por jornada. En escritorio se explora el árbol a
@@ -380,11 +383,58 @@ categoría o Set, incluida la desvinculación. El mismo controlador expone
 La paginación de diez utiliza el inventario de mazos ya leído para el
 selector de destinos y comparte el estado entre árbol y detalle.
 
-La importación conserva su formato v1. Un mazo importado como nuevo
-empieza sin Set y se puede asignar desde su edición. Los contratos
-publicados de NodiaAI conservan sus campos y operaciones. La
+La importación de una tarjeta o un mazo conserva su formato v1. Un
+mazo importado por sí solo empieza sin Set y se puede asignar desde su
+edición. La [importación de Sets](#importar-un-set-de-mazos) amplía el
+flujo nativo de Teacher. Los contratos publicados de NodiaAI conservan
+sus campos y operaciones. La
 [ficha candidata de Sets](../nodia-ai/knowledge/studies/features/flashcard-sets.md)
 documenta el alcance nativo.
+
+### Importar un Set de mazos
+
+En **Tarjetas de repaso → Importar tarjetas**, elegir **Un set** para
+copiar el formato para IA externa o cargar el mismo ejemplo en el campo
+JSON. La vista previa muestra el nuevo Set y el mazo de cada tarjeta.
+Al confirmar se crean los mazos con al menos una tarjeta seleccionada
+y se abre el Set en la biblioteca.
+
+```json
+{
+  "version": 1,
+  "set": { "title": "Inglés práctico" },
+  "decks": [
+    {
+      "title": "Saludos",
+      "category": "Inglés",
+      "cards": [{ "question": "¿Cómo saludas de mañana?", "answer": "Good morning." }]
+    },
+    {
+      "title": "Despedidas",
+      "cards": [{ "question": "¿Cómo te despides?", "answer": "See you later." }]
+    }
+  ]
+}
+```
+
+El formato admite de 1 a 30 tarjetas en total y conserva los campos de
+tarjeta v1, incluida la fuente textual opcional. Los títulos de Set y
+mazo tienen hasta 120 caracteres y la categoría opcional del mazo hasta
+80. Los nombres de mazo se comparan normalizados dentro de la cuenta.
+General sigue reservado.
+
+El POST nativo `/api/v1/teacher/flashcards/imports/sets` recibe `set`,
+`decks` y `request_key` tras la revisión. Aplica el límite de 200 KiB
+y crea el Set, sus mazos y las tarjetas en una transacción. Un nombre
+ocupado devuelve conflicto sin guardar parte del lote. La misma clave
+confirma el recibo de un guardado incierto. Si se eliminó el Set,
+devuelve 410 y preserva la clave para impedir que el reintento lo
+recree. El catálogo de NodiaAI conserva la importación por mazo.
+
+La [ficha de Sets](../nodia-ai/knowledge/studies/features/flashcard-sets.md)
+enlaza esta operación. Las regresiones cubren
+[copia, ejemplo y revisión](../../nodia-client/src/test/modules/teacher/components/Flashcards/FlashcardImportDrawer.test.tsx)
+y la [transacción HTTP](../../nodia-server/test/teacher-flashcards.integration.mjs).
 
 ### Verificación local
 
@@ -419,3 +469,97 @@ La segunda revisión de la interfaz alineó las acciones con el
 encabezado en paneles amplios. En tarjetas angostas el menú queda
 sobre la ilustración y deja espacio para la categoría. Se comprobó
 el ajuste en la ruta real y pasaron 28 pruebas focales de Client.
+
+## Mazos y Sets — 2026-11-28
+
+Este corte documenta la pertenencia requerida de su entrega. La regla
+vigente para nuevas altas y edición se describe en
+[Biblioteca e importación de Sets grandes](#biblioteca-e-importación-de-sets-grandes--2026-11-28).
+
+La biblioteca muestra **General** en la raíz. Las tarjetas guardadas sin
+mazo aparecen allí. Los Sets se muestran como carpetas con sus mazos
+conectados debajo. Cada Set tiene hasta 30 mazos por página en el árbol y
+en su vista de lista o cuadrícula. Seleccionar un mazo muestra sus
+tarjetas y el acceso a la carpeta que lo contiene.
+
+Al crear un Set, Teacher abre **Nuevo mazo** con ese Set seleccionado.
+La persona puede crear el mazo manualmente, **Crear desde JSON** o
+cerrar el formulario y dejar el Set vacío. En la vista previa del JSON,
+puede elegir un Set propio por ID para asociar el nuevo mazo al guardar.
+El cuerpo v1 de un mazo sigue usando `deck` y `cards`.
+
+Un JSON con `set.title` y `decks` permite resolver el Set por título
+normalizado dentro de la cuenta. Teacher agrega los mazos seleccionados
+al Set si existe. Si falta, crea el Set y sus mazos en la misma transacción.
+En la creación individual se acepta un envoltorio de Set con un solo mazo.
+Una selección explícita en la vista previa tiene prioridad sobre el
+nombre del JSON. El límite de cada importación sigue siendo 30 tarjetas
+y un título de mazo duplicado cancela el lote.
+
+Todo mazo con nombre referencia un Set de su propietario. La migración
+asigna los mazos históricos sueltos al Set **Mazos sin clasificar** de cada
+cuenta. Las altas mediante contratos que no incluyen el Set usan esa
+misma agrupación. Se conservan los IDs, las tarjetas y las marcas de repaso
+históricas. El guardado de un mazo permite moverlo a otro Set de la cuenta.
+
+La confirmación de baja del Set advierte que se retiran sus mazos,
+tarjetas, imágenes y marcas de repaso. La baja se ejecuta en una
+transacción y preserva los recibos mínimos que impiden reintentar
+importaciones al destino eliminado. Las tarjetas de **General** y
+los demás Sets permanecen disponibles.
+
+[ADR-122](../architecture/decisions/ADR-122-teacher-required-flashcard-sets.md)
+explica la integridad y el retiro transaccional. La
+[ficha candidata de Sets](../nodia-ai/knowledge/studies/features/flashcard-sets.md)
+documenta el alcance nativo. Los contratos del catálogo publicado de
+Tarjetas y la aprobación de la revisión 6 conservan su alcance.
+
+En la rama local, Nest y PostgreSQL aislado pasaron 15 escenarios,
+incluidos el backfill histórico, la referencia por propietario,
+importaciones concurrentes al mismo Set, bajas y relectura de recibos.
+Chromium con API sintética verificó el árbol y los formularios a 390 y
+1440 px, la selección tras crear un Set, el JSON con nombre o ID,
+la conservación del borrador ante errores y la baja confirmada. El
+mockup recorrió General, un Set de 30 mazos, un mazo y sus tarjetas
+a 320 y 1024 px.
+
+## Biblioteca e importación de Sets grandes — 2026-11-28
+
+**General** reúne las tarjetas sin mazo. Una alta desde **Nueva tarjeta**
+puede quedarse en General o elegir un mazo. **Sin set** permite crear,
+importar o reasignar un mazo con nombre sin pertenencia. Los mazos
+independientes aparecen en la biblioteca y se pueden asignar después
+desde su edición. La migración a pertenencia opcional conserva las
+asignaciones existentes. La baja confirmada de un Set retira los mazos
+que todavía contiene.
+
+Las filas y tarjetas usan toda su superficie como selección. El foco
+visible y el resaltado corresponden a esa superficie. Expandir, editar
+y eliminar son acciones independientes. La lista y la cuadrícula
+comparten la selección y el tema de la aplicación. El árbol muestra
+cuatro mazos por Set y mantiene visible el seleccionado. **Ver los mazos**
+abre el detalle completo, paginado de 30 en 30.
+
+En **Importar tarjetas → Un set**, **Copiar formato para IA** y
+**Cargar ejemplo** conservan el JSON v1. El arreglo `decks` admite
+de 1 a 30 mazos con 1 a 20 tarjetas por mazo (hasta 600 en total).
+La vista previa filtra por mazo y conserva la selección de tarjetas al
+cambiar de filtro. Solo se guardan los mazos con tarjetas seleccionadas.
+
+Client envía una confirmación a
+`POST /api/v1/teacher/flashcards/imports/sets/bulk` con
+`application/vnd.nodia.teacher-set+json`. Server valida después de
+los guards y antes de escribir. El límite de transporte es 16 MiB.
+Los mazos se insertan en conjunto y las tarjetas por mazo, dentro de
+la misma transacción. Un fallo revierte mazos, tarjetas y recibos,
+incluido un Set creado durante la importación. Se puede confirmar de
+nuevo el mismo lote con la misma clave si se pierde la respuesta.
+El POST anterior admite sus lotes históricos y conserva el mismo
+espacio de recibos. [ADR-123](../architecture/decisions/ADR-123-teacher-standalone-decks-and-bulk-import.md).
+
+En Nest con PostgreSQL 16 aislado se guardaron 30 mazos de 20 tarjetas.
+Un error inducido en el último mazo revirtió todas las filas del lote.
+El reintento con la misma clave guardó una sola copia. Chromium, con
+respuestas HTTP sintéticas, comprobó la interacción de las filas, el
+foco de teclado, el filtro de vista previa en el mazo 30 y la recuperación
+con el mismo cuerpo de importación después de un fallo.

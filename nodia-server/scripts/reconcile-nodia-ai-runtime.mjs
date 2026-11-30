@@ -41,7 +41,12 @@ if (
       AuthStore,
       Authorize,
       Transport,
-      Native,
+      Gemini,
+      CodexRuntime,
+      CodexChat,
+      Codex,
+      Api,
+      Route,
       Validate,
       Cleanup,
       Reconcile,
@@ -63,6 +68,17 @@ if (
         [
           'nodia-ai-adapter/use-case/reconcile-gemini-nodia-ai-runtime.use-case',
           'ReconcileGeminiNodiaAiRuntimeUseCase',
+        ],
+        ['common/ai/codex/codex-runtime.service', 'CodexRuntimeService'],
+        ['common/ai/codex/codex-chat-runtime', 'CodexChatRuntime'],
+        [
+          'nodia-ai-adapter/use-case/reconcile-codex-nodia-ai-runtime.use-case',
+          'ReconcileCodexNodiaAiRuntimeUseCase',
+        ],
+        ['nodia-ai-adapter/api-nodia-ai-runtime.service', 'ApiNodiaAiRuntimeService'],
+        [
+          'nodia-ai-adapter/use-case/route-nodia-ai-reconciliation.use-case',
+          'RouteNodiaAiReconciliationUseCase',
         ],
         [
           'nodia-ai-runtime/use-case/validate-nodia-ai-runtime-policy.use-case',
@@ -89,10 +105,14 @@ if (
         ),
       ),
     );
-    const runtime = new Runtime(database),
-      native = new Native(new Transport()),
-      authorize = new Authorize(new AuthStore(database)),
-      cleanup = new Cleanup(runtime, native, policy);
+    const runtime = new Runtime(database);
+    const native = new Route(
+      new Gemini(new Transport()),
+      new Codex(new CodexChat(new CodexRuntime()), database),
+      new Api(database),
+    );
+    const authorize = new Authorize(new AuthStore(database));
+    const cleanup = new Cleanup(runtime, native, policy);
     const reconciler = new Reconcile(
       runtime,
       authorize,
@@ -110,7 +130,7 @@ if (
   } catch (error) {
     const message =
       error instanceof Error &&
-      /^(nodia_ai:[a-z_]+|operator_access_token_required|auth:session_expired)$/.test(
+      /^(nodia_ai:[a-z_]+|operator_access_token_required|auth:session_expired|codex_login_unknown|codex_runtime_unavailable|codex_protocol_invalid)$/.test(
         error.message,
       )
         ? error.message

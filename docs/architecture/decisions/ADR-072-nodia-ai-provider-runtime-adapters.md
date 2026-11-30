@@ -90,3 +90,25 @@ El gateway y sus grants, presupuestos, permisos, propuestas y confirmación huma
 
 
 Salud puede conservar sólo metadatos de observaciones reales (cuatro entradas, 30 segundos desde su checkedAt original), sin abrir el perfil ni extender su vigencia; el marcador de generación invalida observaciones de otra sesión. Tras la purga de un ACK vencido, la ausencia tipada del recibo sólo permite terminar limpieza si existe un job SQL de ACK arrendado/vigente con la misma identidad y prueba terminal exactas. Esa excepción no atestigua cierre ni libera slots y no aplica a corrupción o identidad distinta. El [ensayo compilado](../../evidence/nodia-ai-ai39-worker-runtime-r01.md) verifica el rollback posterior al ACK y su recuperación, separando peer sintético de aceptación del proveedor.
+
+## Conciliación automática de Agentic · 2026-11-29
+
+El candidato de la [ronda de QA](../../QA/plan-fix-nodiaai-lecturas-20261129.md)
+acota la conciliación automática del Worker a turnos Agentic con un
+recibo terminal nativo verificable. En Gemini se utiliza el verificador
+privado ya desplegado, que puede emitir el recibo tras comprobar el
+cierre del intento original y conciliar su marcador exacto. El
+verificador sólo comprueba identidades y procesos, sin señalarlos.
+Codex consulta el recibo existente en el journal del mismo intento.
+Se comparte el commit transaccional con la CLI, que conserva la
+verificación de autoridad del operador y su procedimiento de
+recuperación para casos sin recibo. El Job, el intento, el perfil,
+el slot y el fence deben coincidir. La consulta queda fuera de los locks
+SQL. Un ACK después del commit limpia el recibo.
+
+La alternativa de expirar la reserva por tiempo no acredita cierre.
+Reutilizar la conciliación manual completa permitiría que una tarea
+de mantenimiento solicitara detener procesos. El diseño acotado
+exige prueba de cierre verificada por el supervisor y conserva la
+incertidumbre remota, el número de despachos y cualquier recibo de
+negocio que ya exista. [AI-11](../../mvp/57-nodia-ai-ai11-durable-worker.md#conciliación-automática-agentic).

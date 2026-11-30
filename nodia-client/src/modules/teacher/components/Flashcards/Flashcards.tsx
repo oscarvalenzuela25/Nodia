@@ -14,7 +14,7 @@ import {
   flashcardDeckPageSize, flashcardGeneralDeck, type Flashcard, type FlashcardDeck, type FlashcardDeckFields,
   type FlashcardDraft, type FlashcardSet, type FlashcardSide,
 } from "../../infrastructure/flashcards";
-import { filterFlashcardLibrary, flashcardCategoryKey, flashcardDeckPage, unassignedDeckFilter } from "../../infrastructure/flashcardLibrary";
+import { filterFlashcardLibrary, flashcardCategoryKey, flashcardDeckPage, unassignedDeckGroup } from "../../infrastructure/flashcardLibrary";
 import type { FlashcardProposalParts } from "../../infrastructure/flashcardLibraryProposal";
 import { useFlashcardDecks, useFlashcards, useFlashcardSets, useFlashcardWrites } from "../../infrastructure/useFlashcards";
 import CalendarDrawer from "../StudyCalendar/CalendarDrawer";
@@ -31,7 +31,8 @@ import FlashcardReview from "./FlashcardReview";
 import FlashcardRow from "./FlashcardRow";
 import { FlashcardActions, FlashcardDetailHeader, FlashcardDetailPanel, FlashcardHeader, FlashcardWorkspace } from "./styles";
 
-type Drawer = { kind: "create" | "notes" | "import" | "new-set" } | { kind: "new-deck"; setId?: string }
+type Drawer = { kind: "create" | "notes" | "new-set" } | { kind: "new-deck"; setId?: string }
+  | { kind: "import"; newDeckOnly?: boolean; setId?: string }
   | { kind: "edit-deck"; deck: FlashcardDeck } | { kind: "edit" | "browse"; card: Flashcard }
   | { kind: "regenerate"; card: Flashcard; parts: FlashcardProposalParts };
 type Selection = { kind: "deck" | "set"; id: string };
@@ -64,14 +65,19 @@ export default function Flashcards({ active }: { active: boolean }) {
   const allSets = sets.data ?? noSets;
   const deckId = selection.kind === "deck" ? selection.id : "";
   const selectedSet = selection.kind === "set" ? allSets.find(item => item.id === selection.id) : undefined;
+  const selectedLooseGroup = selection.kind === "set" && selection.id === unassignedDeckGroup;
   const deck = allDecks.find(item => item.id === deckId);
   const deckParent = allSets.find(item => item.id === deck?.set_id);
-  const activeSetFilter = allSets.some(set => set.id === setFilter) || setFilter === unassignedDeckFilter ? setFilter : "";
+  const activeSetFilter = setFilter === unassignedDeckGroup || allSets.some(set => set.id === setFilter) ? setFilter : "";
   const activeCategory = categoryFilter && allDecks.some(item => flashcardCategoryKey(item.category) === categoryFilter) ? categoryFilter : "";
   const library = useMemo(() => filterFlashcardLibrary(allDecks, allSets, activeSetFilter, activeCategory),
     [allDecks, allSets, activeSetFilter, activeCategory]);
-  const setDecks = (selectedSet && library.bySet.get(selectedSet.id)) || noDecks;
-  const currentSetPage = flashcardDeckPage(setDecks, selectedSet && deckPages.get(selectedSet.id));
+  const knownCollectionId = selectedLooseGroup ? unassignedDeckGroup : selectedSet?.id;
+  const recoveryCollectionId = selection.kind === "set" && sets.isError && !sets.data && library.bySet.has(selection.id)
+    ? selection.id : undefined;
+  const collectionId = knownCollectionId ?? recoveryCollectionId;
+  const collectionDecks = (collectionId && library.bySet.get(collectionId)) || noDecks;
+  const currentSetPage = flashcardDeckPage(collectionDecks, collectionId ? deckPages.get(collectionId) : undefined);
   const cards = useFlashcards(deckId, page, active && !review && Boolean(deck));
   const writes = useFlashcardWrites();
   const deckTitle = deckId === flashcardGeneralDeck ? t("teacher:flashcards.general") : deck?.title;
@@ -91,17 +97,17 @@ export default function Flashcards({ active }: { active: boolean }) {
   const selectDeck = (id: string, item = allDecks.find(value => value.id === id)) => {
     if (item && id !== flashcardGeneralDeck) {
       const category = flashcardCategoryKey(item.category);
+      const groupId = item.set_id ?? unassignedDeckGroup;
       const clearCategory = Boolean(activeCategory && activeCategory !== category);
-      const clearSet = Boolean(activeSetFilter && (activeSetFilter === unassignedDeckFilter ? item.set_id : activeSetFilter !== item.set_id));
+      const clearSet = Boolean(activeSetFilter && activeSetFilter !== groupId);
       if (clearCategory) setCategoryFilter("");
       if (clearSet) setSetFilter("");
-      if (item.set_id) {
-        expandSet(item.set_id);
-        const previousSiblings = allDecks.filter(candidate => candidate.id !== id && candidate.set_id === item.set_id &&
-          (!activeCategory || clearCategory || flashcardCategoryKey(candidate.category) === activeCategory) &&
-          (collator.compare(candidate.title, item.title) || candidate.id.localeCompare(item.id)) < 0);
-        setDeckPage(item.set_id, Math.floor(previousSiblings.length / flashcardDeckPageSize) + 1);
-      }
+      expandSet(groupId);
+      const previousSiblings = allDecks.filter(candidate => candidate.id !== id && candidate.id !== flashcardGeneralDeck &&
+        (candidate.set_id ?? unassignedDeckGroup) === groupId &&
+        (!activeCategory || clearCategory || flashcardCategoryKey(candidate.category) === activeCategory) &&
+        (collator.compare(candidate.title, item.title) || candidate.id.localeCompare(item.id)) < 0);
+      setDeckPage(groupId, Math.floor(previousSiblings.length / flashcardDeckPageSize) + 1);
     }
     if (selection.kind !== "deck" || deckId !== id) {
       setSelection({ kind: "deck", id });
@@ -121,20 +127,16 @@ export default function Flashcards({ active }: { active: boolean }) {
     setDeckPages(new Map());
     if (!key || !deck || deck.id === flashcardGeneralDeck || flashcardCategoryKey(deck.category) === key) return;
     const first = filterFlashcardLibrary(allDecks, allSets, activeSetFilter, key).decks[0];
-    if (first?.set_id) expandSet(first.set_id);
+    if (first) expandSet(first.set_id ?? unassignedDeckGroup);
     setSelection({ kind: "deck", id: first?.id ?? flashcardGeneralDeck });
     setPage(1);
   };
   const filterBySet = (value: string) => {
     setSetFilter(value);
     setDeckPages(new Map());
-    if (value && value !== unassignedDeckFilter) {
+    if (value) {
       expandSet(value);
       setSelection({ kind: "set", id: value });
-    } else if (value === unassignedDeckFilter && (selectedSet || deck?.set_id)) {
-      const first = filterFlashcardLibrary(allDecks, allSets, value, activeCategory).decks[0];
-      setSelection({ kind: "deck", id: first?.id ?? flashcardGeneralDeck });
-      setPage(1);
     }
   };
 
@@ -151,13 +153,14 @@ export default function Flashcards({ active }: { active: boolean }) {
         if (!created) return;
         setCategoryFilter("");
         selectSet(created.id);
-      } else {
-        const saved = drawer?.kind === "edit-deck"
-          ? await writes.updateDeck(drawer.deck.id, fields)
-          : await writes.createDeck({ title: fields.title, category: fields.category ?? undefined, set_id: fields.set_id });
-        if (!saved) return;
-        selectDeck(saved.id, saved);
+        setDrawer({ kind: "new-deck", setId: created.id });
+        return;
       }
+      const saved = drawer?.kind === "edit-deck"
+        ? await writes.updateDeck(drawer.deck.id, fields)
+        : await writes.createDeck({ title: fields.title, category: fields.category ?? undefined, set_id: fields.set_id });
+      if (!saved) return;
+      selectDeck(saved.id, saved);
       closeDrawer();
       focusAfterBrowse.current = true;
     } catch {
@@ -207,11 +210,8 @@ export default function Flashcards({ active }: { active: boolean }) {
           next.delete(target.item.id);
           return next;
         });
-        if (selectedSet?.id === target.item.id) {
-          const child = setDecks[0];
-          if (child) selectDeck(child.id, { ...child, set_id: null });
-          else selectDeck(flashcardGeneralDeck);
-        }
+        if (selectedSet?.id === target.item.id || deck?.set_id === target.item.id)
+          selectDeck(flashcardGeneralDeck);
       }
       setDeleting(undefined);
       focusAfterBrowse.current = true;
@@ -224,7 +224,8 @@ export default function Flashcards({ active }: { active: boolean }) {
     busy={libraryBusy} rateCard={writes.rateCard} onSelectDeck={selectDeck}
     onClose={() => { focusAfterBrowse.current = true; setReview(false); }} />;
 
-  const title = selectedSet?.title ?? deckTitle ?? t("teacher:flashcards.deck_cards");
+  const title = selectedLooseGroup ? t("teacher:flashcard_sets.unassigned")
+    : selectedSet?.title ?? deckTitle ?? t(recoveryCollectionId ? "teacher:flashcards.decks" : "teacher:flashcards.deck_cards");
   const removingCard = deleting?.kind === "card";
   const removingSet = deleting?.kind === "set";
   return <Stack component="section" aria-labelledby={headingId} spacing={3} sx={{ minWidth: 0 }}>
@@ -245,18 +246,18 @@ export default function Flashcards({ active }: { active: boolean }) {
       </FlashcardActions>
     </FlashcardHeader>
     <FlashcardWorkspace>
-      <FlashcardDeckTree sets={library.sets} decks={library.decks} generalDeck={library.general} setOptions={allSets}
+      <FlashcardDeckTree sets={library.sets} decksBySet={library.bySet} generalDeck={library.general} setOptions={allSets}
         categoryOptions={library.categories} setFilter={activeSetFilter} categoryFilter={activeCategory}
-        selectedSetId={selectedSet?.id} selectedDeckId={deckId} expandedSetIds={expandedSetIds} pages={deckPages}
+        selectedSetId={collectionId} selectedDeckId={deckId} expandedSetIds={expandedSetIds}
         busy={libraryBusy} loading={decks.isLoading || sets.isLoading} hasError={decks.isError && !decks.data} setsUnavailable={sets.isError && !sets.data}
         onSetFilter={filterBySet} onCategoryFilter={filterByCategory} onToggleSet={toggleSet} onSelectSet={selectSet}
-        onSelectDeck={item => selectDeck(item.id, item)} onPageChange={setDeckPage}
+        onSelectDeck={item => selectDeck(item.id, item)}
         onDeleteSet={item => setDeleting({ kind: "set", item })} onDeleteDeck={item => setDeleting({ kind: "deck", item })}
         actions={<FlashcardActions sx={{ "& > .MuiButton-root": { px: 1 } }}>
           <Button variant="outlined" startIcon={<CreateNewFolderOutlined />} disabled={libraryBusy || sets.isError}
             onClick={() => setDrawer({ kind: "new-set" })}>{t("teacher:flashcard_sets.new_set")}</Button>
           <Button variant="outlined" startIcon={<AddOutlined />} disabled={libraryBusy || decks.isError}
-            onClick={() => setDrawer({ kind: "new-deck", setId: selectedSet?.id ?? deckParent?.id })}>{t("teacher:flashcards.new_deck")}</Button>
+            onClick={() => setDrawer({ kind: "new-deck" })}>{t("teacher:flashcards.new_deck")}</Button>
         </FlashcardActions>}
       >
         <QueryErrorAlert retryVariant="outlined" isError={decks.isError} isFetching={decks.isFetching} onRetry={decks.refetch} />
@@ -265,13 +266,16 @@ export default function Flashcards({ active }: { active: boolean }) {
       <FlashcardDetailPanel aria-labelledby={listId}>
         <Stack spacing={2}>
           {deckParent && <Button variant="outlined" startIcon={<FlashcardLibraryMark kind="set" />} disabled={libraryBusy}
-            onClick={() => selectSet(deckParent.id)} sx={{ alignSelf: "flex-start", textAlign: "start", overflowWrap: "anywhere", maxWidth: "100%" }}>
+            onClick={() => selectSet(deckParent.id)} sx={{
+              alignSelf: "flex-start", textAlign: "start", overflowWrap: "anywhere", maxWidth: "100%",
+              borderColor: "transparent", color: "text.secondary", minHeight: 44, px: 0.75,
+            }}>
             {deckParent.title}
           </Button>}
           <FlashcardDetailHeader>
             <Stack spacing={0.5} sx={{ gridArea: "summary", minWidth: 0 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
-                {(deck || selectedSet) && <FlashcardLibraryMark kind={selectedSet ? "set" : deckId === flashcardGeneralDeck ? "general" : "deck"} />}
+                {(deck || collectionId) && <FlashcardLibraryMark kind={selectedSet ? "set" : deckId === flashcardGeneralDeck ? "general" : "deck"} />}
                 <Typography id={listId} ref={activeDeckHeading} tabIndex={-1} component="h3" variant="h6" sx={{ overflowWrap: "anywhere" }}>
                   {title}
                 </Typography>
@@ -280,17 +284,17 @@ export default function Flashcards({ active }: { active: boolean }) {
                 <Typography variant="body2" color="text.secondary">{t("teacher:flashcards.card_count", { count: deck.card_count })}</Typography>
                 {deck.category && <Chip size="small" label={deck.category} sx={{ maxWidth: "100%" }} />}
               </Stack>}
-              {selectedSet && <Typography variant="body2" color="text.secondary">
-                {t("teacher:flashcard_sets.deck_count", { count: setDecks.length })}
+              {collectionId && <Typography variant="body2" color="text.secondary">
+                {t("teacher:flashcard_sets.deck_count", { count: collectionDecks.length })}
               </Typography>}
             </Stack>
             {selectedSet ? <LibraryTrash title={t("teacher:flashcard_sets.delete_set_label", { title })}
               disabled={libraryBusy} onClick={() => setDeleting({ kind: "set", item: selectedSet })} />
               : deck && deckId !== flashcardGeneralDeck && <LibraryTrash title={t("teacher:flashcard_sets.delete_deck_label", { title })}
                 disabled={busy} onClick={() => setDeleting({ kind: "deck", item: deck })} />}
-            {selectedSet && <FlashcardActions sx={{ gridArea: "actions" }}>
+            {knownCollectionId && <FlashcardActions sx={{ gridArea: "actions" }}>
               <Button variant="outlined" startIcon={<AddOutlined />} disabled={libraryBusy || decks.isError}
-                onClick={() => setDrawer({ kind: "new-deck", setId: selectedSet.id })}>{t("teacher:flashcards.new_deck")}</Button>
+                onClick={() => setDrawer({ kind: "new-deck", setId: selectedSet?.id })}>{t("teacher:flashcards.new_deck")}</Button>
             </FlashcardActions>}
             {deck && <FlashcardActions sx={{ gridArea: "actions" }}>
               {deckId !== flashcardGeneralDeck && <Button variant="outlined" startIcon={<EditOutlined />} disabled={busy}
@@ -299,25 +303,27 @@ export default function Flashcards({ active }: { active: boolean }) {
                 onClick={() => setReview(true)}>{t("teacher:flashcards.start_review")}</Button>
             </FlashcardActions>}
           </FlashcardDetailHeader>
-          {selectedSet && <>
+          {collectionId && <>
             {currentSetPage.data.length > 0 ? <>
-              <FlashcardCollectionViewToggle value={decksView} onChange={setDecksView} disabled={libraryBusy} />
-              <FlashcardCollectionItems mode={decksView} aria-label={t("teacher:flashcard_sets.decks_in_set")}>
+              <CollectionToolbar label={t("teacher:flashcards.decks")} view={decksView} onChange={setDecksView} disabled={libraryBusy} />
+              <FlashcardCollectionItems mode={decksView} aria-label={t(selectedLooseGroup ? "teacher:flashcard_sets.unassigned"
+                : recoveryCollectionId ? "teacher:flashcards.decks" : "teacher:flashcard_sets.decks_in_set")}>
                 {currentSetPage.data.map(item => <FlashcardCollectionDeck key={item.id} deck={item} mode={decksView} busy={libraryBusy}
                   onSelect={() => selectDeck(item.id, item)} onDelete={() => setDeleting({ kind: "deck", item })} />)}
               </FlashcardCollectionItems>
-              <FlashcardDeckPagination page={currentSetPage.page} total={setDecks.length} disabled={libraryBusy}
-                onPageChange={value => setDeckPage(selectedSet.id, value)} />
-            </> : <LibraryEmpty>{t(activeCategory ? "teacher:flashcard_sets.no_matches" : "teacher:flashcard_sets.empty_set")}</LibraryEmpty>}
+              <FlashcardDeckPagination page={currentSetPage.page} total={collectionDecks.length} disabled={libraryBusy}
+                onPageChange={value => setDeckPage(collectionId, value)} />
+            </> : <LibraryEmpty>{t(activeCategory ? "teacher:flashcard_sets.no_matches"
+              : selectedLooseGroup ? "teacher:flashcard_sets.empty_unassigned" : "teacher:flashcard_sets.empty_set")}</LibraryEmpty>}
           </>}
           {deck && <>
             <QueryErrorAlert retryVariant="outlined" isError={cards.isError} isFetching={cards.isFetching} onRetry={cards.refetch} />
             {cards.isFetching && !cards.isLoading && cardsInPage && <LinearProgress aria-label={t("core:loading_route")} />}
             <TeacherLoading loading={cards.isLoading}>
               {cardsInPage && (cardsInPage.length ? <Stack spacing={1.5}>
-                <FlashcardCollectionViewToggle value={cardsView} onChange={setCardsView} disabled={busy} />
+                <CollectionToolbar label={t("teacher:flashcards.heading")} view={cardsView} onChange={setCardsView} disabled={busy} />
                 <FlashcardCollectionItems mode={cardsView} aria-label={t("teacher:flashcards.heading")}>
-                  {cardsInPage.map(card => <FlashcardRow key={card.id} card={card} mode={cardsView} category={deck.category} busy={busy} active={active}
+                  {cardsInPage.map(card => <FlashcardRow key={card.id} card={card} mode={cardsView} busy={busy} active={active}
                     onOpen={() => setDrawer({ kind: "browse", card })}
                     onEdit={() => setDrawer({ kind: "edit", card })}
                     onRegenerate={parts => setDrawer({ kind: "regenerate", card, parts })}
@@ -330,7 +336,7 @@ export default function Flashcards({ active }: { active: boolean }) {
               sx={{ "& .MuiPaginationItem-root": { minWidth: 44, height: 44 }, "& .MuiPagination-ul": { rowGap: 0.5 } }}
               onChange={(_, value) => setPage(value)} />}
           </>}
-          {!selectedSet && !deck && <TeacherLoading loading={decks.isLoading || sets.isLoading}>
+          {!collectionId && !deck && <TeacherLoading loading={decks.isLoading || sets.isLoading}>
             <LibraryEmpty>{t("teacher:flashcard_sets.selection_unavailable")}</LibraryEmpty>
           </TeacherLoading>}
         </Stack>
@@ -338,19 +344,27 @@ export default function Flashcards({ active }: { active: boolean }) {
     </FlashcardWorkspace>
 
     {(drawer?.kind === "new-set" || drawer?.kind === "new-deck" || drawer?.kind === "edit-deck") &&
-      <FlashcardDeckDrawer kind={drawer.kind} sets={allSets} setsUnavailable={!sets.data} busy={libraryBusy}
+      <FlashcardDeckDrawer key={drawer.kind} kind={drawer.kind} sets={allSets} setsUnavailable={!sets.data} busy={libraryBusy}
         initial={drawer.kind === "edit-deck" ? drawer.deck : drawer.kind === "new-deck" ? { set_id: drawer.setId } : undefined}
-        onClose={closeDrawer} onSave={saveDeck} />}
-    {drawer?.kind === "import" && <FlashcardImportDrawer decks={decks.data ?? []}
-      busy={writes.busy || decks.isFetching} save={writes.importCards} onClose={closeDrawer} onImported={({ deck: imported }) => {
-        selectDeck(imported.id, allDecks.find(item => item.id === imported.id) ?? imported);
+        onClose={closeDrawer} onSave={saveDeck}
+        onImportJson={setId => setDrawer({ kind: "import", newDeckOnly: true, setId })} />}
+    {drawer?.kind === "import" && <FlashcardImportDrawer decks={allDecks} sets={allSets}
+      initialSetId={drawer.setId} newDeckOnly={drawer.newDeckOnly} setsUnavailable={!sets.data}
+      busy={writes.busy || decks.isFetching || sets.isFetching} save={writes.importCards} onClose={closeDrawer} onImported={receipt => {
+        if ("set" in receipt) {
+          setCategoryFilter("");
+          selectSet(receipt.set.id);
+        } else {
+          const imported = receipt.deck;
+          selectDeck(imported.id, allDecks.find(item => item.id === imported.id) ?? imported);
+        }
         closeDrawer();
         focusAfterBrowse.current = true;
       }} />}
     {(drawer?.kind === "create" || drawer?.kind === "notes") && <FlashcardCreateDrawer decks={decks.data ?? []}
       title={drawer.kind === "notes" ? t("teacher:flashcard_proposal.from_notes") : undefined}
       libraryRequest={drawer.kind === "notes" ? { origin: { kind: "notes" } } : undefined}
-      initialValues={{ deck_id: deckId || flashcardGeneralDeck, question: "", answer: "" }} busy={writes.busy || decks.isFetching}
+      initialValues={{ deck_id: flashcardGeneralDeck, question: "", answer: "" }} busy={writes.busy || decks.isFetching}
       createCard={writes.createCard} onClose={closeDrawer} onCreated={card => {
         selectDeck(card.deck_id);
         closeDrawer();
@@ -371,6 +385,18 @@ export default function Flashcards({ active }: { active: boolean }) {
       onClose={() => setDeleting(undefined)} onConfirm={() => { void confirmDeletion(deleting); }}
       confirmText={t("teacher:flashcards.delete")} isLoading={writes.busy}
       confirmDisabled={libraryBusy || (removingCard && cards.isFetching)} />}
+  </Stack>;
+}
+
+function CollectionToolbar({ label, view, disabled, onChange }: {
+  label: string; view: FlashcardCollectionView; disabled: boolean; onChange: (view: FlashcardCollectionView) => void;
+}) {
+  return <Stack direction="row" useFlexGap sx={{
+    justifyContent: "space-between", alignItems: "center", flexWrap: "wrap",
+    gap: 1, pt: 1.5, borderTop: 1, borderColor: "divider",
+  }}>
+    <Typography variant="body2" color="text.secondary">{label}</Typography>
+    <FlashcardCollectionViewToggle value={view} onChange={onChange} disabled={disabled} />
   </Stack>;
 }
 

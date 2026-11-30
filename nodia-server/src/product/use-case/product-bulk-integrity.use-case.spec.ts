@@ -344,7 +344,7 @@ describe('Legacy product bulk relation integrity through native use cases', () =
     expect(f.products.save).toHaveBeenCalledWith([
       expect.objectContaining({ id: '10', provider_id: '7', is_active: false, has_stock: null, stock: 5, sale_price: 110 }),
       expect.objectContaining({ id: '20', provider_id: '9', has_stock: null, track_stock: true, allow_zero_stock_sales: false, stock: 0, sale_price: 20 }),
-      expect.objectContaining({ id: '2', provider_id: '9', has_stock: true, stock: 5, sale_price: 20 }),
+      expect.objectContaining({ id: '2', provider_id: '7', has_stock: true, stock: 5, sale_price: 20 }),
     ]);
     expect(f.logs.save).toHaveBeenCalledWith([
       expect.objectContaining({ product_id: '10', changed_fields: ['sale_price'], product_version: 2, actor_id: actor.userId }),

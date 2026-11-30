@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   flashcardDeckTitle,
+  readFlashcardDeckPatch,
   readFlashcardImage,
   readFlashcardPatch,
   readFlashcardSource,
@@ -78,6 +79,16 @@ describe('flashcard field policy', () => {
     expect(() => flashcardDeckTitle(' GENERAL ')).toThrow(
       'flashcard_deck_duplicate',
     );
+  });
+
+  it('distinguishes assigning, detaching, and preserving a named deck Set', () => {
+    const setId = '71fb7529-575a-431e-a47c-eb46f417083c';
+    expect(readFlashcardDeckPatch({ set_id: setId.toUpperCase() })).toEqual({
+      setId,
+    });
+    expect(readFlashcardDeckPatch({ set_id: null })).toEqual({ setId: null });
+    expect(readFlashcardDeckPatch({ category: null })).toEqual({ category: null });
+    expect(() => readFlashcardDeckPatch({ set_id: false })).toThrow('invalid_input');
   });
 
   it('distinguishes explicit removal, face-only changes, and invalid combined image intent', () => {

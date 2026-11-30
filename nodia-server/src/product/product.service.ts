@@ -84,9 +84,9 @@ type ProductProvider = { business_id: string; provider_id?: string | null };
 type ProductUpdate = UpdateProductDto & { id: string };
 type ProductStage = { candidate: Product; changedFields: string[] };
 type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' };
-type OcrProductContext = {
-  business_id: string;
-  provider_id: string | null;
+type OcrProductScope = {
+  businessId: string;
+  references: readonly ProductProvider[];
   priceIntents: readonly ProductPriceUpdateIntent[];
 };
 
@@ -452,7 +452,7 @@ export class ProductService {
     manager: EntityManager,
     actor: ActorReference,
     items: readonly ProductUpdate[],
-    invoice?: OcrProductContext,
+    ocr?: OcrProductScope,
     reviewedNativeTarget = false,
   ): Promise<Map<string, Product>> {
     await this.authorizeBusinesses(manager, actor, [], { lock: true });
@@ -464,7 +464,7 @@ export class ProductService {
     const before = await this.productReferences(manager, ids);
     for (const id of ids) {
       const product = before.get(id);
-      if (invoice && product?.business_id !== invoice.business_id)
+      if (ocr && product?.business_id !== ocr.businessId)
         throw new NotFoundException('business:resource_not_found');
       if (!product)
         throw new NotFoundException(`Product with ID "${id}" not found`);
@@ -478,16 +478,16 @@ export class ProductService {
       };
     });
     const current = [...before.values()];
-    const references = invoice ? [...destinations, invoice] : destinations;
+    const references = [...destinations, ...(ocr?.references ?? [])];
     const businessIds = [...current, ...references].map((item) => item.business_id);
     await this.authorizeBusinesses(manager, actor, businessIds, { lock: true });
     await this.validateReferenceSet(
       manager,
       references,
       current.map((item) => item.provider_id),
-      invoice !== undefined,
+      ocr !== undefined,
     );
-    if (!invoice && !reviewedNativeTarget && items.some((item) =>
+    if (!ocr && !reviewedNativeTarget && items.some((item) =>
       item.price_update_rule !== undefined || item.price_update_divisor !== undefined,
     ))
       throw new ConflictException('product:price_update_target_conflict');
@@ -496,9 +496,9 @@ export class ProductService {
         item.business_id !== undefined && item.business_id !== before.get(ids[index])?.business_id
       ),
     );
-    if (editsGraph || invoice?.priceIntents.some((intent) => intent.rule_scope === 'permanent'))
+    if (editsGraph || ocr?.priceIntents.some((intent) => intent.rule_scope === 'permanent'))
       await lockProductPriceGraph(manager, businessIds);
-    const targetIds = priceRuleTargetIds(invoice?.priceIntents ?? []);
+    const targetIds = priceRuleTargetIds(ocr?.priceIntents ?? []);
     if (reviewedNativeTarget) {
       for (const [index, item] of items.entries()) {
         if (item.price_update_rule != null)
@@ -513,13 +513,15 @@ export class ProductService {
       const product = locked.get(id);
       if (!product)
         throw new NotFoundException(
-          invoice ? 'business:resource_not_found' : `Product with ID "${id}" not found`,
+          ocr
+            ? 'business:resource_not_found'
+            : `Product with ID "${id}" not found`,
         );
       const observed = before.get(id)!;
       if (
         product.business_id !== observed.business_id ||
         product.provider_id !== observed.provider_id ||
-        (!invoice && (product.price_update_rule?.target_product_id ?? null) !== (observed.price_update_target_id ?? null))
+        (!ocr && (product.price_update_rule?.target_product_id ?? null) !== (observed.price_update_target_id ?? null))
       )
         throw new ConflictException('product:version_conflict');
     }
@@ -606,6 +608,12 @@ export class ProductService {
     if (product.version >= 2147483647)
       throw new ConflictException('product:version_conflict');
     if (stockIntent) {
+      if (
+        stockIntent.stock_action?.mode === 'add' &&
+        attributes.measurement_unit !== undefined &&
+        attributes.measurement_unit !== product.measurement_unit
+      )
+        throw new BadRequestException('product:stock_quantity_required');
       Object.assign(attributes, resolveOcrStockWrite(
         product,
         stockIntent.track_stock,
@@ -749,13 +757,20 @@ export class ProductService {
           : [{
               id: item.product_id,
               expected_version: item.expected_version,
-              ...(item.kind === 'update'
-                ? { ...item.product, provider_id: providerId }
-                : item.changes),
+              ...(item.kind === 'update' ? item.product : item.changes),
               ...this.ocrPriceSettings(item.price_update_rule),
             }],
       );
-      const locked = await this.lockProductUpdates(manager, actor, updates, { ...invoice, priceIntents });
+      const explicitCreateProviders = items.flatMap((item) =>
+        item.kind === 'create' && item.product.provider_id !== undefined
+          ? [{ business_id: businessId, provider_id: item.product.provider_id }]
+          : [],
+      );
+      const locked = await this.lockProductUpdates(manager, actor, updates, {
+        businessId,
+        references: [invoice, ...explicitCreateProviders],
+        priceIntents,
+      });
       const updateById = new Map(
         updates.map(({ id, ...attributes }) => [id, attributes]),
       );

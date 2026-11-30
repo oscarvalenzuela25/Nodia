@@ -303,6 +303,33 @@ describe('Local OCR sale price changes', () => {
 });
 
 describe('Compound OCR confirmation', () => {
+  it('distinguishes an absent catalog proposal from explicit clears, zero price and activity', () => {
+    const source = sourceRow();
+    const options = { barcode: '00042', provider_id: null, offer_price: 0, is_offer_enabled: true, is_active: false } as const;
+    expect(invoiceConfirmationItem(source, 'business')).not.toHaveProperty('product.provider_id');
+    expect(invoiceConfirmationItem({ ...source, ...options }, 'business')).toMatchObject({ kind: 'create', product: options });
+
+    const bound = bindInvoiceRow({ ...source, ...options }, product,
+      ['barcode', 'provider_id', 'offer_price', 'is_offer_enabled', 'is_active'], 'business');
+    expect(invoiceConfirmationItem(bound, 'business')).toMatchObject({ kind: 'manual_match', changes: options });
+    expect(invoiceConfirmationItem(bound, 'business')).not.toHaveProperty('changes.measurement_unit');
+    expect(() => bindInvoiceRow(source, product, ['barcode'], 'business')).toThrow();
+    expect(() => bindInvoiceRow({ ...source, ...options }, product, ['offer_price'], 'business')).toThrow();
+  });
+
+  it('requires a reviewed replacement balance for a changed unit with active stock tracking', () => {
+    const bound = bindInvoiceRow({ ...sourceRow(), measurement_unit: 'g' }, { ...product, track_stock: true },
+      ['measurement_unit'], 'business');
+    expect(() => invoiceConfirmationItem(bound, 'business')).toThrow('business:invoice_stock_unit_replace');
+    const stockReview = { ...observeInvoiceStock({ track_stock: true, stock: product.stock }), mode: 'replace' as const, quantity: '0' };
+    expect(invoiceConfirmationItem({ ...bound, stockReview }, 'business')).toMatchObject({
+      stock_action: { mode: 'replace', quantity: 0 }, changes: { measurement_unit: 'g' },
+    });
+    expect(invoiceConfirmationItem({ ...bound, stockReview: setInvoiceStockTracking(stockReview, false) }, 'business')).toMatchObject({
+      track_stock: false, changes: { measurement_unit: 'g' },
+    });
+  });
+
   it('keeps the order of interleaved rows, the extracted code, and the reviewed product revision', () => {
     const created = { ...sourceRow(), code: ' CREATED ', invoice_code: '', quantity: 1.25 };
     const [automatic] = mapExtractedItemsToRows([{ code: 'AUTO', name: ' Imported ', quantity: 4, cost_price: 110, cost_price_tax: 131 }], [{ ...product, id: '31', code: 'AUTO', version: 8 }]);

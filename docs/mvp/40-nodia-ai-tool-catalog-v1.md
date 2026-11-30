@@ -108,6 +108,60 @@ esa vista. Solicitudes mixtas o que requieren otras capacidades siguen el
 descubrimiento automático. La selección del perfil no sustituye la
 autorización vigente del negocio en cada consulta. [Evidencia de la VM](../evidence/nodia-ai-gemini-products-recovery-20261121.md).
 
+El mismo perfil admite preguntas inequívocas de cantidad, por ejemplo
+«¿Cuántos productos tiene la tienda mercado norte?». Tras identificar
+el negocio por nombre con la lectura de negocios, consulta Productos
+con el filtro `q.business_id_eq`, la página 1 y un límite de una fila.
+El total de productos activos proviene de `meta.total_items` de esa
+consulta. El modelo utiliza ese total y termina sin pedir otras páginas.
+Si el nombre es coloquial, busca el término distintivo sin el
+tratamiento ni el descriptor genérico del negocio. Si no hay
+coincidencias, puede probar una variante que sólo cambie la tilde
+del término. Si ningún resultado identifica el negocio, pide el
+nombre registrado o una aclaración entre las coincidencias. El
+perfil indica buscar en todos los negocios sólo si el actor sigue
+siendo superadministrador, tiene Negocios dentro del ámbito del turno
+y proporciona un nombre específico para filtrar. El perfil exige MCP
+observado para la selección exacta y conserva la autoridad de las
+lecturas publicadas de Negocios y Productos.
+
+### Lectura de catálogo en API key — 2026-11-27
+
+El candidato aplica el mismo perfil de solo lectura a las selecciones
+API key con function calling habilitado y autoridad vigente sobre
+`nodia_businesses_list` y `nodia_products_list`. Puede usar una búsqueda
+del negocio, una lectura de la página solicitada y una respuesta de
+texto dentro del presupuesto compartido. Al pedir los primeros N
+productos, usa un límite de N dentro del contrato y `q.s: "name asc"`
+si se solicita orden por nombre. Los precios vigentes provienen de
+`effective_price` y el total de `meta.total_items`.
+
+La búsqueda global por término distintivo se indica sólo a
+`super_admin`. Server conserva el alcance propio o de colaboración para
+otros usuarios y revalida el acceso al negocio en la lectura de
+Productos. Si el término produce cero coincidencias o resulta ambiguo,
+el modelo pide precisión. Si quedan páginas, informa el alcance de la
+página consultada. [Paridad de API key](92-nodia-ai-api-chat-parity.md#consultas-del-catálogo-de-productos--2026-11-27).
+
+### Lectura de catálogo en Codex Agentic — 2026-11-27
+
+Tras calificar MCP en la selección exacta de producción, Codex pudo
+invocar herramientas. La prueba del listado por nombre sólo ejecutó
+búsquedas con el ámbito propio de una cuenta superadministradora y
+terminó sin consultar Productos. Se vuelve a verificar el listado tras
+desplegar el candidato.
+
+En el candidato, la admisión usa el mismo perfil de lectura para Codex
+Agentic sólo con MCP vigente y ambas lecturas publicadas y autorizadas.
+El perfil indica buscar por nombre específico con `all_businesses` sólo
+cuando el actor tiene autoridad global. La consulta de Productos vuelve
+a comprobar el acceso al negocio. Una muestra explícita usa el límite
+solicitado, los precios de la página y el total de `meta.total_items`.
+Para un catálogo completo, Codex conserva la paginación y devuelve texto
+por su transporte nativo. La ruta de Gemini mantiene su finalización y
+alcance de detección anteriores.
+[Evaluación de contexto](../nodia-ai/knowledge/nodia-ai/README.md#catálogo-de-productos-en-codex-agentic--2026-11-27).
+
 ## Cómo conoce NodiaAI los productos
 
 Cada módulo registra una descripción funcional, recursos, operaciones, esquemas públicos, reglas de ámbito y medidas admitidas. NodiaAI descubre las capacidades relevantes y pide el detalle necesario; no necesita cargar 156 definiciones en cada turno. La publicación real incluye sólo herramientas verificadas y autorizadas para la sesión, el modo y el modelo seleccionados.

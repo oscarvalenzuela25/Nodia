@@ -22,26 +22,21 @@ import {
   ApiOkResponse,
   ApiProduces,
   ApiTags,
-  IntersectionType,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { AuthRequest } from '../auth/types/auth.types.js';
 import { actorReference } from '../authorization/authority-transaction.js';
+import { PrepareNodiaCvApplicationDocumentDto } from './dto/nodia-cv-application-document.dto.js';
 import {
+  CopyNodiaCvVersionDto,
   ListNodiaCvVersionsDto,
-  NodiaCvPdfVerificationDto,
   NodiaCvPreparedPdfDto,
+  NodiaCvVersionDetailDto,
   NodiaCvVersionPageDto,
-  NodiaCvVersionSummaryDto,
   PrepareNodiaCvPdfDto,
   SaveNodiaCvVersionDto,
 } from './dto/nodia-cv-pdf-version.dto.js';
 import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-case.js';
-
-class NodiaCvVersionDetailDto extends IntersectionType(
-  NodiaCvVersionSummaryDto,
-  NodiaCvPdfVerificationDto,
-) {}
 
 const uuid = new ParseUUIDPipe({ version: '4' });
 const privateResponse = 'private, no-store';
@@ -113,12 +108,57 @@ export class NodiaCvPdfVersionsController {
     return this.pdfVersions.list(actorReference(request.auth), query);
   }
 
+  @Post('drafts/:id/application-documents/pdf')
+  @HttpCode(200)
+  @Header('Cache-Control', privateResponse)
+  @ApiProduces('application/pdf')
+  @ApiOkResponse({
+    schema: binarySchema,
+    description: 'Private, single-page application document.',
+  })
+  @ApiConflictResponse({
+    description: 'Draft revision changed or is not ready.',
+  })
+  @ApiGoneResponse({ description: 'Draft has expired.' })
+  async applicationDocumentPdf(
+    @Req() request: AuthRequest,
+    @Res({ passthrough: true }) response: Response,
+    @Param('id', uuid) id: string,
+    @Body() input: PrepareNodiaCvApplicationDocumentDto,
+  ) {
+    const pdf = await this.pdfVersions.applicationDocumentPdf(
+      actorReference(request.auth),
+      id,
+      input,
+    );
+    return servePdf(response, pdf);
+  }
+
   @Get('versions/:id')
   @Header('Cache-Control', privateResponse)
   @ApiOkResponse({ type: NodiaCvVersionDetailDto })
   @ApiNotFoundResponse()
   detail(@Req() request: AuthRequest, @Param('id', uuid) id: string) {
     return this.pdfVersions.detail(actorReference(request.auth), id);
+  }
+
+  @Post('versions/:id/draft-copy')
+  @HttpCode(200)
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({
+    description: 'An independent editable copy of the saved CV.',
+  })
+  @ApiConflictResponse({
+    description: 'The request key has already been used.',
+  })
+  @ApiGoneResponse({ description: 'The previously created copy has expired.' })
+  @ApiNotFoundResponse()
+  copy(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Body() input: CopyNodiaCvVersionDto,
+  ) {
+    return this.pdfVersions.copy(actorReference(request.auth), id, input);
   }
 
   @Get('versions/:id/pdf')

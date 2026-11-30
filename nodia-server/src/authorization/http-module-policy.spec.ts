@@ -45,12 +45,15 @@ describe('HTTP module policy', () => {
       ['GET', 'generations/:id'],
       ['GET', 'generations/requests/:key'],
       ['PUT', 'drafts/:id'],
+      ['POST', 'drafts/:id/ai-edits'],
       ['POST', 'drafts/:id/pdf'],
+      ['POST', 'drafts/:id/application-documents/pdf'],
       ['GET', 'drafts/:id/pdf/:artifactId'],
       ['GET', 'versions'],
       ['POST', 'versions'],
       ['GET', 'versions/:id'],
       ['DELETE', 'versions/:id'],
+      ['POST', 'versions/:id/draft-copy'],
       ['GET', 'versions/:id/pdf'],
     ]) {
       expect(resolveHttpModulePolicy(controller, [path], method)).toEqual({

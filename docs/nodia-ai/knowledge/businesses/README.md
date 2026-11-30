@@ -642,7 +642,7 @@ Los modos operativos son Agentic y API key conforme90/92. Function calling API n
 | Proveedores comerciales | [suppliers](features/suppliers.md); [ampliación candidata§42](features/product-price-calculator-and-invoice-binding.md#redondeo-división-y-contratos-manuales--solicitud2026-11-17) | use_ocr local con defaultfalse y filtro sólo OCR; QA final común registrada en evidencia2026-11-17 | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
 | Contactos de proveedores | [supplier-contacts](features/supplier-contacts.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
 | Productos | [products](features/products.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
-| Stock opcional de productos | [product-stock-tracking](features/product-stock-tracking.md) | Implementación local de altas y ventas con stock cero en [Plan94 §49](../../../mvp/94-business-point-of-sale-and-product-refactor.md#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29) | Ficha candidata. El catálogo publicado conserva sus contratos de lectura. | `/business` |
+| Stock opcional de productos | [product-stock-tracking](features/product-stock-tracking.md) | Implementación local de altas y ventas con stock cero en [Plan94 §51](../../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29) | Ficha candidata. El catálogo publicado conserva sus contratos de lectura. | `/business` |
 | Actualización de precios entre productos | [Reglas de precios](features/product-price-calculator-and-invoice-binding.md#reglas-de-precios-entre-productos) | Reglas en flujos nativos de Productos y Facturas OCR | Ficha candidata, validación local en curso | `/business` |
 | Calculadora local y vinculación OCR revisada | [product-price-calculator-and-invoice-binding](features/product-price-calculator-and-invoice-binding.md) | Rev15: redondeo/división, use_ocr y folio opcional locales; QA final común registrada en evidencia2026-11-17. Cortes VM previos conservados en cuerpo | Draft/partial/unregistered/approval:null; sin nueva publicación | `/business` |
 | Historial de productos | [product-logs](features/product-logs.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
@@ -859,3 +859,17 @@ El selector individual mantiene su altura al limpiar el valor. La evaluación
 de impacto se limita al Client. Las consultas de NodiaAI conservan el
 significado de sus rangos explícitos, códigos y folios opcionales. La ficha
 firmada de Caja registra el valor inicial histórico del día.
+
+## Pagos combinados y filtro de Ventas — 2026-11-25
+
+La [ficha candidata](features/combined-sale-payments.md) describe el
+checkout nativo, la presentación por medio y la compatibilidad de las
+consultas de solo lectura con las transacciones combinadas.
+
+## Edición y vinculación OCR — 2026-11-28
+
+El [editor y la comparación del OCR](features/product-price-calculator-and-invoice-binding.md#campos-de-catálogo-en-el-borrador-ocr--2026-11-28)
+admiten código de barras, unidad, proveedor y precio alternativo en la
+confirmación nativa. El stock conserva una revisión separada y el
+resumen de factura alinea la categoría de egreso con los demás
+controles. [Plan94 §50](../../../mvp/94-business-point-of-sale-and-product-refactor.md#50-edición-y-vinculación-de-productos-del-ocr--2026-11-28).

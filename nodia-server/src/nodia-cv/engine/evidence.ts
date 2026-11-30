@@ -1,5 +1,9 @@
 import type { NodiaCvProfileDetail } from '../types/nodia-cv-profile.types.js';
-import type { CvEvidenceFact, CvEvidenceSection } from './types.js';
+import {
+  CV_EVIDENCE_SECTIONS,
+  type CvEvidenceFact,
+  type CvEvidenceSection,
+} from './types.js';
 
 export const REDACTED_CV_DATA = '⟦…⟧';
 
@@ -57,6 +61,17 @@ type EvidenceField = readonly [
   value: string | readonly string[] | undefined,
 ];
 
+type EvidenceSourceObserver = (
+  source: {
+    section: CvEvidenceSection;
+    groupId: string;
+    field: string;
+    value: string;
+    verificationUrl?: string;
+    fact?: CvEvidenceFact;
+  },
+) => void;
+
 const structuralFields: Record<CvEvidenceSection, readonly string[]> = {
   profile: [],
   experience: [
@@ -86,28 +101,36 @@ export function isStructuralCvFact(fact: CvEvidenceFact): boolean {
   return structuralFields[fact.section].includes(fact.field);
 }
 
+export function cvPresentationSectionOrder(explicit?: CvEvidenceSection[]) {
+  const order = [...new Set([...(explicit ?? []), ...CV_EVIDENCE_SECTIONS])];
+  if (!explicit?.includes('skills')) {
+    order.splice(order.indexOf('skills'), 1);
+    order.splice(order.indexOf('profile') + 1, 0, 'skills');
+  }
+  return order;
+}
+
 export function indexCvEvidence(
   profile: NodiaCvProfileDetail,
   minimize: (value: string) => string,
+  observe?: EvidenceSourceObserver,
 ): CvEvidenceFact[] {
   const facts: CvEvidenceFact[] = [];
   let groupIndex = 0;
   const addGroup = (
     section: CvEvidenceSection,
     fields: readonly EvidenceField[],
+    verificationUrl?: string,
   ) => {
     const groupId = `g${++groupIndex}`;
     for (const [field, value] of fields) {
       for (const item of typeof value === 'string' ? [value] : (value ?? [])) {
         const text = minimize(item);
-        if (!/[\p{L}\p{N}]/u.test(text)) continue;
-        facts.push({
-          id: `e${facts.length + 1}`,
-          section,
-          groupId,
-          field,
-          text,
-        });
+        const fact = /[\p{L}\p{N}]/u.test(text)
+          ? { id: `e${facts.length + 1}`, section, groupId, field, text }
+          : undefined;
+        if (fact) facts.push(fact);
+        observe?.({ section, groupId, field, value: item, verificationUrl, fact });
       }
     }
   };
@@ -154,11 +177,11 @@ export function indexCvEvidence(
       ['details', row.details],
     ]);
   for (const row of profile.certifications)
-    addGroup('certification', [
-      ['name', row.name],
-      ['issuer', row.issuer],
-      ['year', row.year],
-    ]);
+    addGroup(
+      'certification',
+      [['name', row.name], ['issuer', row.issuer], ['year', row.year]],
+      row.verification_url,
+    );
   for (const row of profile.languages)
     addGroup('language', [
       ['language', row.language],

@@ -151,7 +151,7 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
   );
   const priceTarget = priceTargetQuery.data;
   const relatedPreview = previewPriceUpdate(submittedPrices, relatedDivisor, relatedFields);
-  const priceReviewKey = needsPriceReview && priceTarget?.version && canReviewPriceTarget && !priceTargetQuery.isFetching
+  const priceReviewKey = needsPriceReview && priceTarget?.version && priceTarget.is_active && canReviewPriceTarget && !priceTargetQuery.isFetching
     && !priceTargetQuery.isError && relatedPreview.every(item => item.amount !== null)
     ? JSON.stringify([reviewScope, currentProduct?.id, version, priceTarget.id, priceTarget.version, relatedDivisor, relatedPreview]) : null;
   const priceReviewed = !needsPriceReview || (priceReviewKey !== null && reviewedPriceUpdate === priceReviewKey);
@@ -314,6 +314,7 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
         {needsPriceReview && <Grid size={12}><Stack spacing={1}>
           <QueryErrorAlert isError={priceTargetQuery.isError} isFetching={priceTargetQuery.isFetching}
             onRetry={() => priceTargetQuery.refetch()} />
+          {priceTarget?.is_active === false && <Alert severity="error">{t("product:price_update_target_invalid")}</Alert>}
           <Skeleton loading={priceTargetQuery.isLoading}>
             {priceTargetQuery.isLoading ? <Box sx={{ minHeight: 120 }} /> : priceTarget && (
               <PriceUpdatePreview source={submittedPrices} target={priceTarget} divisor={relatedDivisor} fields={relatedFields} showTarget />

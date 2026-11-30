@@ -2,7 +2,12 @@ import { BadRequestException } from '@nestjs/common';
 import { validateCatalogId } from '../common/dto/catalog-id.dto.js';
 import { stockQuantityMillis } from '../common/utils/stock-quantity.js';
 import { normalizeProductAlias } from './product-alias.js';
-import { normalizeProductCode } from './product-measurement-unit.js';
+import { validateBarcode } from './product-catalog.js';
+import {
+  normalizeProductCode,
+  validateProductMeasurementUnit,
+  type ProductMeasurementUnit,
+} from './product-measurement-unit.js';
 import { roundProductSalePrice } from './product-sale-price.js';
 import type { ProductStockAction } from './product-stock.js';
 import { normalizeProductPriceUpdateIntent, type ProductPriceUpdateIntent } from './product-price-update-rule.js';
@@ -16,6 +21,12 @@ const catalogFields = [
   'cost_price',
   'cost_price_tax',
   'sale_price',
+  'barcode',
+  'measurement_unit',
+  'provider_id',
+  'offer_price',
+  'is_offer_enabled',
+  'is_active',
 ] as const;
 
 type OcrLine = {
@@ -27,16 +38,26 @@ type OcrLine = {
   quantity: number;
 };
 
-type CatalogChanges = {
-  code?: string | null;
-  name?: string;
-  alias?: string;
-  cost_price?: number;
-  cost_price_tax?: number;
-  sale_price?: number;
+type BaseCatalogFields = {
+  code: string | null;
+  name: string;
+  alias: string;
+  cost_price: number;
+  cost_price_tax: number;
+  sale_price: number;
+  is_active: boolean;
 };
 
-type OcrProductFields = Required<CatalogChanges> & { is_active: boolean };
+type OptionalCatalogFields = {
+  barcode?: string | null;
+  measurement_unit?: ProductMeasurementUnit;
+  provider_id?: string | null;
+  offer_price?: number | null;
+  is_offer_enabled?: boolean;
+};
+
+type CatalogChanges = Partial<BaseCatalogFields> & OptionalCatalogFields;
+type OcrProductFields = BaseCatalogFields & OptionalCatalogFields;
 type OcrProductTarget = { product_id: string; expected_version: number };
 
 type OcrStockIntent = {
@@ -107,6 +128,39 @@ function integer(value: unknown, minimum = 0): number {
   return value === 0 ? 0 : value;
 }
 
+function boolean(value: unknown): boolean {
+  if (typeof value !== 'boolean') throw invalid();
+  return value;
+}
+
+function normalizeOptionalCatalogFields(
+  fields: Record<string, unknown>,
+): OptionalCatalogFields {
+  const result: OptionalCatalogFields = {};
+  if (Object.hasOwn(fields, 'barcode')) {
+    validateBarcode(fields.barcode);
+    result.barcode = fields.barcode === null ? null : text(fields.barcode);
+  }
+  if (Object.hasOwn(fields, 'measurement_unit')) {
+    validateProductMeasurementUnit(fields.measurement_unit);
+    result.measurement_unit = fields.measurement_unit;
+  }
+  if (Object.hasOwn(fields, 'provider_id')) {
+    if (fields.provider_id === null) {
+      result.provider_id = null;
+    } else {
+      const providerId = text(fields.provider_id);
+      validateCatalogId(providerId, 'business:cash_invalid_command');
+      result.provider_id = providerId;
+    }
+  }
+  if (Object.hasOwn(fields, 'offer_price'))
+    result.offer_price = fields.offer_price === null ? null : integer(fields.offer_price);
+  if (Object.hasOwn(fields, 'is_offer_enabled'))
+    result.is_offer_enabled = boolean(fields.is_offer_enabled);
+  return result;
+}
+
 function normalizeLine(value: unknown): OcrLine {
   const row = fields(value, [
     'invoice_code',
@@ -135,8 +189,7 @@ function normalizeLine(value: unknown): OcrLine {
 }
 
 function normalizeProductFields(value: unknown): OcrProductFields {
-  const product = fields(value, [...catalogFields, 'is_active']);
-  if (typeof product.is_active !== 'boolean') throw invalid();
+  const product = fields(value, catalogFields);
   return {
     code: code(product.code),
     name: name(product.name),
@@ -144,7 +197,8 @@ function normalizeProductFields(value: unknown): OcrProductFields {
     cost_price: integer(product.cost_price),
     cost_price_tax: integer(product.cost_price_tax),
     sale_price: roundProductSalePrice(product.sale_price),
-    is_active: product.is_active,
+    is_active: boolean(product.is_active),
+    ...normalizeOptionalCatalogFields(product),
   };
 }
 
@@ -163,6 +217,10 @@ function normalizeChanges(value: unknown, hasStockIntent: boolean): CatalogChang
       : {}),
     ...(Object.hasOwn(changes, 'sale_price')
       ? { sale_price: roundProductSalePrice(changes.sale_price) }
+      : {}),
+    ...normalizeOptionalCatalogFields(changes),
+    ...(Object.hasOwn(changes, 'is_active')
+      ? { is_active: boolean(changes.is_active) }
       : {}),
   };
 }

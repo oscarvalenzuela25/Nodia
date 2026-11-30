@@ -4,11 +4,11 @@
   "document_id": "businesses.product-stock-tracking",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 5,
+  "revision": 6,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
-    "notes": "Productos, Facturas OCR y POS implementados localmente según Plan94 §47 y §49. El corte operativo y el retiro físico de la clasificación anterior están pendientes."
+    "notes": "Productos, Facturas OCR y POS implementados localmente según Plan94 §47 y §51. El corte operativo y el retiro físico de la clasificación anterior están pendientes."
   },
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento de Negocios y NodiaAI conforme AGENTS",
@@ -128,4 +128,4 @@ confirmaciones y evitan un segundo ajuste o descuento tras un reenvío.
 | 2 | Implementación local y lectura de cantidades exactas | Las capacidades de ventas siguen siendo de solo lectura. El retiro físico de `has_stock` queda en el corte. |
 | 3 | Ajuste de presentación en Productos, OCR y búsqueda de POS | La alineación, el ancho del campo y el indicador de carga sólo afectan la interfaz. El contexto funcional conserva los mismos conceptos de cantidad, saldo y confirmación. |
 | 4 | Propuesta de cantidad en el campo compacto de Stock de Facturas OCR | La factura conserva la cantidad extraída y el ajuste usa el valor del campo al confirmar. La regla se aplica en el borrador nativo. |
-| 5 | Control activo en altas y permiso de venta con stock cero | Los productos existentes conservan su control y saldo. El nuevo permiso nace apagado. [Plan94 §49](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29). |
+| 5 | Control activo en altas y permiso de venta con stock cero | Los productos existentes conservan su control y saldo. El nuevo permiso nace apagado. [Plan94 §51](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29). |

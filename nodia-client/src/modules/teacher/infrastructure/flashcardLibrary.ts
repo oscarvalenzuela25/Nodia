@@ -1,8 +1,7 @@
 import { flashcardDeckPageSize, flashcardGeneralDeck, type FlashcardDeck, type FlashcardSet } from "./flashcards";
 
-export const unassignedDeckFilter = "unassigned";
-
 export const flashcardCategoryKey = (label?: string | null) => label?.normalize("NFKC").toLocaleLowerCase("es");
+export const unassignedDeckGroup = "unassigned";
 
 export function flashcardDeckPage(decks: readonly FlashcardDeck[], requestedPage = 1) {
   const page = Math.max(1, Math.min(requestedPage, Math.ceil(decks.length / flashcardDeckPageSize)));
@@ -22,16 +21,15 @@ export function filterFlashcardLibrary(
   const general = decks.find(deck => deck.id === flashcardGeneralDeck);
   for (const deck of decks) {
     if (deck.id === flashcardGeneralDeck) continue;
+    const groupId = deck.set_id ?? unassignedDeckGroup;
     const category = flashcardCategoryKey(deck.category);
     if (category && deck.category && !categories.has(category)) categories.set(category, deck.category);
     if (categoryFilter && categoryFilter !== category) continue;
-    const setId = deck.set_id ?? "";
-    if (setFilter && (setFilter === unassignedDeckFilter ? Boolean(setId) : setFilter !== setId)) continue;
+    if (setFilter && setFilter !== groupId) continue;
     visibleDecks.push(deck);
-    if (!setId) continue;
-    const children = bySet.get(setId) ?? [];
+    const children = bySet.get(groupId) ?? [];
     children.push(deck);
-    bySet.set(setId, children);
+    bySet.set(groupId, children);
   }
   const visibleSets = sets.filter(set =>
     (!setFilter || setFilter === set.id) && (!categoryFilter || bySet.has(set.id) || setFilter === set.id));

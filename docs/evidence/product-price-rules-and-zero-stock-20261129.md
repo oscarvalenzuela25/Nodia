@@ -97,3 +97,52 @@ health 200 y Agentic readiness 503 con `agentic_session_required`.
 Esto requiere autenticar Gemini desde el flujo de configuración. La
 extracción real queda pendiente de esa sesión. El acceso de prueba es
 [Negocios local](http://localhost:5174/business).
+
+
+## Integración con development y reparación de Git
+
+Se respaldó y retiró una referencia interna de checkpoint de 41 bytes nulos.
+`git fetch origin development` y `git fsck --connectivity-only --no-dangling`
+terminaron correctamente. Los documentos pendientes quedaron guardados en
+`9921d36bf`. La integración incorpora `development` en `9ed5153ec` y conserva
+las reglas de precios, la confirmación de retiro OCR y las ventas con stock
+cero junto con pagos combinados y los campos nuevos del editor OCR.
+
+La sección propia de Plan94 pasa a §51 y la decisión de reglas de precios a
+ADR124 para conservar los identificadores existentes en development. Las
+fichas candidatas incorporan ambas ampliaciones sin nueva aprobación ni
+publicación de capacidades.
+
+### Orden de migraciones en la base local
+
+Development incorporó migraciones distintas con los timestamps 179405 y
+179406. Se creó y verificó otro respaldo cifrado, registrado en
+`development-merge-catalog.json` dentro del paquete local anterior. Con API y
+worker detenidos se verificaron las dos identidades exactas al final del
+ledger, cero productos y cero logs. Se ejecutaron sus dos métodos `down`
+reales, con las protecciones contra pérdida de datos activas. El ledger
+volvió de 84 a 82, sin editarlo manualmente ni marcar migraciones como
+aplicadas sin ejecutarlas. Los tres usuarios y las facturas se conservaron.
+Las migraciones nuevas de la rama se ordenan después de las de development.
+
+
+### Cierre de la integración
+
+Se aplicaron 11 migraciones reales en orden y el ledger terminó en 93.
+Las últimas son `AllowZeroStockProductSales1794160000000` y
+`LinkProductPriceUpdateRules1794170000000`. Las migraciones previas de
+`development` conservan sus bytes. Los tres usuarios, cero productos y cero
+facturas se preservaron. El respaldo cifrado sigue disponible localmente.
+
+Pasaron 434 pruebas de Client en 38 archivos y 352 de Server en 30 archivos.
+Los builds de producción, tipado, lint focalizado y compilador de conocimiento
+pasaron. PostgreSQL 16 desechable verificó 42 comprobaciones POS, 9 de
+precios/OCR y 12 de Caja/Factura. La expectativa histórica de stock desactivado
+en un alta OCR se actualizó al nuevo valor inicial activo. La regresión usa
+el contrato vigente. El editor conserva el destino inactivo visible y bloquea
+su uso antes de guardar.
+
+La integración no ejecutó inferencia OCR ni acredita disponibilidad de un
+proveedor. API, Client, worker y adaptador privado se reiniciaron con el código
+integrado. La prueba HTTP de arranque se realiza en localhost. La aceptación
+visual y los detalles de uso quedan para la revisión del usuario.

@@ -1,5 +1,8 @@
 import type { NodiaAiJsonObject } from '../../nodia-ai-conversation/types/nodia-ai-persistence.types.js';
-import { canonicalModuleRoute, contractModuleRoute } from '../../authorization/canonical-module-route.js';
+import {
+  canonicalModuleRoute,
+  contractModuleRoute,
+} from '../../authorization/canonical-module-route.js';
 import type { NodiaAiToolCall } from '../../nodia-ai-run/entities/nodia-ai-tool-call.entity.js';
 import type { NodiaAiRegisteredTool } from '../../nodia-ai-tools/types/tool-registry.types.js';
 import type {
@@ -8,6 +11,8 @@ import type {
 } from '../types/nodia-ai-tool-observation.types.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const v1ModuleNavigationRoute = /^\/(?:tools|settings)\/[a-z][a-z0-9_-]*$/;
+
 function object(value: unknown): NodiaAiJsonObject | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as NodiaAiJsonObject)
@@ -29,6 +34,7 @@ export function projectNodiaAiToolObservation(
   moduleRoute: string,
 ): NodiaAiToolObservation {
   const destination = canonicalModuleRoute(moduleRoute);
+  const wireRoute = contractModuleRoute(destination);
   const meta = object(result.meta);
   const total = meta?.total_items;
   const data = result.data;
@@ -50,7 +56,7 @@ export function projectNodiaAiToolObservation(
     navigation.push({
       kind,
       id,
-      module_route: contractModuleRoute(destination),
+      module_route: wireRoute,
       label:
         typeof label === 'string' && label.length >= 1 && label.length <= 256
           ? label
@@ -82,11 +88,17 @@ export function projectNodiaAiToolObservation(
       add('rental_property', input.property_id, null);
     }
   }
-  if (navigation.length === 0)
+  // A module with no legacy v1 link (such as Teacher) still has an
+  // authorized receipt. Keep the optional navigation list empty.
+  if (
+    navigation.length === 0 &&
+    wireRoute.length <= 128 &&
+    v1ModuleNavigationRoute.test(wireRoute)
+  )
     navigation.push({
       kind: 'module',
       id: null,
-      module_route: contractModuleRoute(destination),
+      module_route: wireRoute,
       label: null,
     });
   return {

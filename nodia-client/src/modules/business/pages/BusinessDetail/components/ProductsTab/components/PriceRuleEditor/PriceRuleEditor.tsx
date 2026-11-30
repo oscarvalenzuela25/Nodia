@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../../../../../components/BaseModal";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
@@ -24,7 +24,7 @@ const positive = (value: number | null | undefined): value is number => typeof v
 
 export default function PriceRuleEditor(props: Props) {
   const { businessId, source, mode, disabled = false, onClose } = props;
-  const { t } = useTranslation(["business", "core"]);
+  const { t } = useTranslation(["business", "core", "product"]);
   const savedRule = priceUpdateRule(source.price_update_rule);
   const savedDivisor = positive(source.price_update_divisor) ? source.price_update_divisor : 1;
   const prepared = mode === "ocr" ? props.prepared : undefined;
@@ -47,14 +47,16 @@ export default function PriceRuleEditor(props: Props) {
   const divisor = parseDivisionInput(divisorText);
   const preview = previewPriceUpdate(source, divisor, fields);
   const validPreview = preview.length > 0 && preview.every(item => item.amount !== null);
-  const targetReady = productId !== null && product?.id === productId && product.id !== source.id && product.version !== undefined;
+  const targetUnavailable = product?.is_active === false;
+  const targetReady = productId !== null && product?.id === productId && product.id !== source.id
+    && product.is_active === true && product.version !== undefined;
   const changed = productId !== (savedRule?.target_product_id ?? null) || divisor !== savedDivisor
     || (productId !== null && (fields.length !== savedRule?.fields.length || fields.some(field => !savedRule?.fields.includes(field))));
   const canSave = !busy && positive(divisor) && (mode === "products"
     ? changed && (productId === null || (!lookupError && targetReady && fields.length > 0))
     : !lookupError && targetReady && validPreview);
   const choices = (product && !options.some(item => item.id === product.id) ? [product, ...options] : options)
-    .filter(item => item.id !== source.id)
+    .filter(item => item.id !== source.id && (item.is_active === true || item.id === productId))
     .map(item => ({ value: item.id, label: [item.alias?.trim() || item.name, item.barcode || item.code].filter(Boolean).join(" · ") }));
   const scopeOptions = [
     { value: "session", label: t("business:price_update.invoice") },
@@ -112,6 +114,7 @@ export default function PriceRuleEditor(props: Props) {
         <QueryErrorAlert isError={lookupError} isFetching={lookupBusy} onRetry={() => {
           if (!lookupBusy) { void products.refetch(); if (productId) void selected.refetch(); }
         }} />
+        {targetUnavailable && <Alert severity="error">{t("product:price_update_target_invalid")}</Alert>}
         <Box component="fieldset" disabled={busy} sx={{ m: 0, p: 0, border: 0, minWidth: 0 }}>
           <Typography component="legend" variant="body2" sx={{ fontWeight: 600 }}>{t("business:price_update.fields")}</Typography>
           <Stack direction={{ xs: "column", sm: "row" }} sx={{ flexWrap: "wrap" }}>

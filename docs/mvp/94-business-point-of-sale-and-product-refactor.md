@@ -1573,7 +1573,7 @@ listado o sus filtros, con español claro e inglés oscuro.
 
 ## 47. Stock opcional por producto
 
-[§49](#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29)
+[§51](#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29)
 actualiza los valores iniciales y la regla de venta con saldo cero. El resto
 de este apartado conserva el registro de la implementación original.
 
@@ -1835,7 +1835,112 @@ En pantallas estrechas, con texto ampliado o al editar el precio, la fila
 se organiza en bloques. Los controles conservan un área táctil de 44 px.
 La lista mantiene su desplazamiento vertical propio con pista transparente.
 
-## 49. Confirmación OCR, ventas con stock cero y reglas de precios — 2026-11-29
+## 49. Pagos combinados y total filtrado en Ventas — 2026-11-25
+
+El diseño aprobado ubica Estado, Medio de pago y Desde/Hasta en **Filtro**,
+con **Todos los medios de pago** como valor inicial. Tarjeta agrupa el
+nuevo código y débito/crédito históricos. **Fecha** conserva la hora de
+Santiago. El listado retira la columna **Venta** y conserva el detalle.
+**Total filtrado** suma los importes nominales de todas las filas que
+coinciden con la búsqueda y los filtros. El resumen comercial mantiene su
+agregación de transacciones confirmadas.
+
+El POS inicia en **Efectivo**, con **Combinar pagos** apagado. Efectivo
+ocupa dos posiciones y el Total tiene 12 px de margen vertical a cada
+lado. Apagar el switch vuelve a Efectivo. Con dos o tres medios elegidos,
+**Confirmar venta** abre el diálogo de montos. El reparto exige pesos
+enteros positivos y suma exacta. Volver y los fallos conservan el carrito y
+los importes ingresados mientras el contexto del carrito sigue vigente.
+
+El checkout confirma un carrito y asignaciones por medio en una sola
+transacción con stock, evento y recibo. Anular desde una fila de Ventas
+aplica a toda la transacción. La impresión y los reportes usan el carrito
+completo. El repin técnico de las lecturas reutiliza el esquema firmado
+`sales-read/3`. Conserva los cuerpos aprobados y no registra herramientas
+nuevas. [ADR124](../architecture/decisions/ADR-121-combined-sale-payments.md) ·
+[Ficha candidata](../nodia-ai/knowledge/businesses/features/combined-sale-payments.md).
+
+En el detalle del POS, **Pagos combinados** usa peso 700 y tamaño de
+24 px. A partir de 23 rem de ancho del panel de cobro, usa 26 px.
+
+Al editar el precio de una línea, la miniatura, el nombre, el stock, la
+cantidad y el subtotal quedan en el resumen del producto. El editor se
+ubica debajo e identifica las acciones **Aplicar a esta venta**,
+**Guardar en catálogo** y **Cancelar**. Desde 42 rem de ancho del listado,
+con el tamaño de texto normal, el campo y las acciones caben en una fila.
+En contenedores estrechos se apilan. Cancelar o pulsar Escape devuelve el
+foco a **Editar precio**. La evaluación de impacto en el contexto de
+NodiaAI clasifica estos cambios como presentación y foco de Client.
+
+### Verificación local
+
+- PostgreSQL 16 y Nest compilado pasaron 39 comprobaciones. Se ejercieron
+  la migración y su reversión antes del primer uso, el reparto concurrente
+  con la misma clave, el rechazo de montos inválidos, el descuento único
+  de stock, la anulación completa, el total entre páginas y la validación
+  de la proyección de NodiaAI contra el esquema de lectura firmado.
+- El navegador interno registró una compra sintética de $18.900 con
+  Efectivo $5.000, Tarjeta $10.000 y Transferencia $3.900. El modal bloqueó
+  un exceso y conservó los montos al volver. Ventas mostró tres filas,
+  $77.100 en el conjunto y $34.000 en Tarjeta, incluidos dos pagos
+  históricos. El detalle de Tarjeta conservó el total original de $18.900.
+- Client, API, PostgreSQL y Redis quedaron activos para revisión con un
+  negocio y una cuenta sintéticos. La aceptación por entorno queda
+  pendiente.
+
+## 50. Edición y vinculación de productos del OCR — 2026-11-28
+
+En **Detalle de la factura detectada**, Categoría de egreso comparte
+altura y alineación con el folio, el monto, la fecha y el adjunto. Las
+acciones de ayuda y alta rápida se sitúan junto al selector y cada una
+conserva su propio control de 44 px. Todas las secciones de Negocios
+usan la cabecera compacta que inició Punto de venta. El nombre se
+mantiene como encabezado accesible y la navegación conserva el acceso
+a la información del negocio.
+
+**Editar producto extraído** organiza identificación, costos, precios
+y controles de estado. Permite editar código de barras, unidad de
+medida, proveedor y precio alternativo con su activación. El código de
+factura o proveedor sigue siendo un campo independiente. La elección de
+proveedor del producto es independiente del proveedor de la factura.
+
+**Vincular con un producto existente** compara los valores del producto
+observado con los del borrador y permite incluir los campos anteriores y
+el estado activo. El importe alternativo y su activación se eligen
+juntos. Un campo sin propuesta queda sin selección. Preparar la
+actualización conserva el ID y la revisión que la persona revisó.
+Guardar la factura confirma el conjunto por la vía nativa.
+
+Los campos opcionales omitidos conservan sus valores en las
+actualizaciones. Un alta sin proveedor conserva la herencia del
+proveedor de la factura. El borrador distingue entre omitir y quitar
+un valor permitido. Cambiar la unidad de medida de un producto cuyo
+stock seguirá controlado requiere confirmar el saldo de reemplazo
+desde la tabla. La cantidad facturada sigue separada de ese saldo.
+Este corte amplía la confirmación nativa y mantiene las capacidades
+publicadas de NodiaAI. [Ficha candidata](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md).
+
+### Verificación local
+
+- Chromium con respuestas sintéticas recorrió Productos, simuló una
+  extracción, editó sus campos y preparó una vinculación. A 1480 px,
+  los cinco controles del resumen tuvieron la misma coordenada vertical
+  y altura de 44 px. El diálogo reabrió a 390 px con el código de barras
+  ingresado y sin desbordamiento del documento. Se capturaron el resumen,
+  los dos diálogos, la cabecera y los estados de acceso y sesión.
+- Nest compilado y PostgreSQL 16 aislado comprobaron alcance por
+  negocio, unicidad de código de barras, proveedor omitido y explícito,
+  precio alternativo, cambio de unidad con saldo de reemplazo,
+  idempotencia y reversión atómica del conjunto. Pasaron 545 pruebas
+  de Productos, Facturas y Caja.
+- Pasaron 145 pruebas focalizadas de OCR y 52 de navegación, sesión y
+  cabecera. Dos casos de la corrida amplia de Client se repitieron
+  individualmente y pasaron. Tipado, lint y compilación local pasaron.
+- Se actualizaron seis huellas técnicas de `product.service.ts`.
+  El registro conserva los demás valores, esquemas, cuerpos aprobados y
+  capacidades. El compilador valida 48 documentos y 50 fragmentos.
+
+## 51. Confirmación OCR, ventas con stock cero y reglas de precios — 2026-11-29
 
 ### Quitar una fila de Facturas OCR
 
@@ -1895,7 +2000,7 @@ derivadas son de un salto. Una colisión entre filas o cambios concurrentes
 rechaza la operación completa y permite revisar el borrador. La huella del recibo OCR incorpora la intención exacta y permite recuperar
 la confirmación sin repetir efectos.
 
-[ADR121](../architecture/decisions/ADR-121-product-price-update-rules.md) ·
+[ADR124](../architecture/decisions/ADR-124-product-price-update-rules.md) ·
 [Ficha candidata de precios](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md#reglas-de-precios-entre-productos).
 
 
@@ -1910,5 +2015,6 @@ Un cambio que requiera actualizar otro producto se deriva a revisión nativa.
 
 
 La [verificación local](../evidence/product-price-rules-and-zero-stock-20261129.md)
-registra las comprobaciones de Client, Server y PostgreSQL. La adopción de
-las migraciones en el entorno de uso queda pendiente.
+registra las comprobaciones de Client, Server y PostgreSQL. Las migraciones
+están aplicadas en la base local. La aceptación y adopción en otros entornos
+quedan pendientes.

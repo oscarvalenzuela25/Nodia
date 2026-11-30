@@ -32,7 +32,7 @@ export function rememberInvoicePriceUpdate(row: InvoiceProvisionalRow, catalog: 
   const rule = priceUpdateRule(source?.price_update_rule);
   const target = rule ? catalog.get(rule.target_product_id) : undefined;
   if (!rule || !target || !source || !row.version || source.version !== row.version ||
-    target.business_id !== source.business_id || !target.version) return row;
+    target.business_id !== source.business_id || target.is_active !== true || !target.version) return row;
   const prepared = { ...row, priceUpdate: prepareInvoicePriceUpdate(row, {
     ...rule, target_expected_version: target.version, divisor: source.price_update_divisor ?? 1,
     rule_scope: "session", divisor_scope: "session",

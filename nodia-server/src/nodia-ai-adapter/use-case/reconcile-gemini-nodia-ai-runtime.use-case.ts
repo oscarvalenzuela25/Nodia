@@ -40,14 +40,41 @@ export class ReconcileGeminiNodiaAiRuntimeUseCase extends NodiaAiRuntimeReconcil
     request: NodiaAiRuntimeProofRequest,
     signal: AbortSignal,
   ): Promise<NodiaAiRuntimeTerminalProof> {
+    const proof = await this.readProof(request, signal, false);
+    if (!proof) throw Error('nodia_ai:invalid_terminal_proof');
+    return proof;
+  }
+
+  async observeTerminal(request: NodiaAiRuntimeProofRequest, signal: AbortSignal) {
+    if (request.engine !== 'agentic') return null;
+    return this.readProof(request, signal, true);
+  }
+
+  private async readProof(
+    request: NodiaAiRuntimeProofRequest,
+    signal: AbortSignal,
+    allowPending: boolean,
+  ): Promise<NodiaAiRuntimeTerminalProof | null> {
     valid(request);
-    const response = record(
-      await this.transport.request(
-        `/nodia-ai/${request.engine}/attempts/${request.attemptId}/reconcile`,
-        payload(request),
-        signal,
-      ),
-    );
+    const path = `/nodia-ai/${request.engine}/attempts/${request.attemptId}/reconcile`;
+    let pending = false;
+    const body = await (allowPending
+      ? this.transport.request(path, payload(request), signal, false, (body, status) => {
+          const code = record(body)?.code;
+          pending = (status === 404 && code === 'native_proof_missing') ||
+            (status === 409 && (
+              code === 'native_operation_active_or_unverified' ||
+              code === 'native_proof_missing' ||
+              code === 'runtime_busy'
+            ));
+        })
+      : this.transport.request(path, payload(request), signal)
+    ).catch((error: unknown) => {
+      if (pending) return null;
+      throw error;
+    });
+    if (allowPending && pending && body === null) return null;
+    const response = record(body);
     const keys = [
       'attempt_id',
       'resource_key',

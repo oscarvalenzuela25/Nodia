@@ -2,7 +2,7 @@
 
 > Estado: en revisión. Alcance recogido de la conversación y del prototipo interactivo.
 > Fecha: 2026-11-24, America/Santiago. Rama: codex/nodia-cv, creada desde origin/development en 50bb9ec4.
-> Implementación local en curso. Calificación de modelos, importación ATS y despliegue pendientes. El prototipo usa datos ficticios.
+> La implementación, el QA por selección y la adopción en producción se registran al final del plan. El prototipo usa datos ficticios.
 
 ## 1. Resultado y alcance
 
@@ -49,8 +49,8 @@ El plan y la guía UI contienen la referencia del mockup en forma portable. Las 
 2. Extraer requisitos obligatorios, deseables e inciertos con fragmentos de origen. Mostrar todos los requisitos detectados. Clasificar su cobertura como **Con evidencia**, **Por confirmar**, **En el perfil, aún ausente del borrador** o **Brecha**. Presentar inferencias como tales.
 3. Una habilidad omitida puede añadirse aportando evidencia real y confirmándola en el borrador. Si se quiere reutilizar en futuras ofertas, se edita y guarda en Perfiles. Registrar vínculo con empleo, proyecto, formación u otra fuente declarada. Mantener hechos, niveles, fechas y métricas en el sentido confirmado por la persona.
 4. La IA adapta redacción y prioridades. El borrador permite revisar contenido, requisito y evidencia. Server valida IDs y reconstruye los campos invariantes desde los datos autorizados. La revisión humana cubre la equivalencia semántica.
-5. **Guardar versión** fija perfil, contenido, idioma, plantilla, oferta y PDF revisados. La versión es inmutable. Los cambios guardados generan otra versión. Renombrar o borrar el perfil no altera qué CV fue enviado.
-6. **CV guardados** distingue un mismo cargo por número de versión, perfil, idioma, plantilla y fecha. Abrir y descargar recuperan su artefacto. Eliminar confirma la versión exacta y retira ese registro y su PDF. Si esa versión estaba abierta, limpiar su vista previa y enlace.
+5. **Guardar versión** fija perfil, contenido, idioma, plantilla, análisis de requisitos y PDF revisados. La versión es inmutable. Los cambios guardados generan otra versión. Renombrar o borrar el perfil conserva el resultado archivado.
+6. **CV guardados** distingue un mismo cargo por número de versión, perfil, idioma, plantilla y fecha. Abrir recupera el análisis guardado en modo de lectura y el PDF de esa versión. Eliminar confirma la versión exacta y retira ese registro y su PDF. Si esa versión estaba abierta, limpiar su vista previa y enlace.
 
 ## 3. Ruta, UI y autoridad
 
@@ -91,6 +91,7 @@ Prefijo candidato /api/v1/nodia-cv. Registrar método y ruta explícitos en Serv
 | POST /drafts/:id/pdf, GET /drafts/:id/pdf/:artifactId | Preparar una revisión y plantilla y recuperar los mismos bytes verificados. La preparación devuelve formato, renderer, idioma, páginas, hash, vencimiento y texto extraído. |
 | GET /versions, GET /versions/:id, GET /versions/:id/pdf | Historial paginado, detalle y descarga autorizada, sin inferencia al reabrir. |
 | POST /versions, DELETE /versions/:id | Guardar con clave de solicitud, generación, revisión, ID de artefacto y hash aprobados. Eliminar por ID de versión después de confirmar. |
+| POST /versions/:id/draft-copy | Crear un borrador temporal propio desde la versión guardada. La clave de solicitud identifica una sola copia y la apertura no ejecuta IA. |
 
 Separar sesión inválida, módulo denegado, 409 de revisión/idempotencia, inválido por campo, conexión inelegible, cola ocupada, fallo conocido, resultado remoto desconocido, borrador vencido y fallo de PDF. Transportar sólo códigos y detalles permitidos. Consultar con backoff acotado. Abortar lecturas al navegar y recuperar mutaciones perdidas por su identidad.
 
@@ -98,10 +99,10 @@ Separar sesión inválida, módulo denegado, 409 de revisión/idempotencia, inv�
 
 1. Versionar propósito cv_tailoring, prompt privado y esquema de salida. Separar instrucciones, perfil e insumo externo. Enviar hechos profesionales pertinentes con IDs. Incorporar correo, teléfono, dirección y enlaces de contacto en el render desde la fuente autorizada. La oferta pegada no habilita comandos, navegación, acceso a archivos ni funciones.
 2. Dos pasadas lógicas dentro de una inferencia acotada. Extraer requisitos y citas. Después relacionar evidencia y proponer contenido. Validar cardinalidad/longitud, campos inesperados, citas e IDs. Reconstruir invariantes. Preservar fechas, métricas, negaciones, unidades y niveles. Salida inválida o sin evidencia queda identificada y no sobrescribe un borrador previo.
-3. Reusar el transporte textual API key primero. Agentic se habilita con su contrato de cierre y selección comprobada. El transporte Teacher usa owner/proof de Teacher y no acredita CV. Aplicar [Plan91](91-ai-provider-onboarding-verification.md), [Plan92](92-nodia-ai-api-chat-parity.md), [contrato de proveedores](ai-provider-feature-contract.md) y [ADR119](../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md). Sin modelo por defecto o transferencia de calificación entre dominios.
+3. El primer intento real puede arrancar desde **Generar borrador** para la conexión, modo, modelo e intensidad compatibles elegidos. API key comprueba configuración y credencial. Agentic observa sesión, runtime y catálogo exactos mediante su contrato de cierre. Los recibos previos de CV sirven para diagnóstico. Aplicar [Plan91](91-ai-provider-onboarding-verification.md), [Plan92](92-nodia-ai-api-chat-parity.md), [contrato de proveedores](ai-provider-feature-contract.md) y [ADR119](../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md).
 4. En la base revisada el ledger conoce chat, teacher y flashcard_library. Añadir cv como propietario nuevo con FK compuesta y checks compatibles. Reusar el Worker y su registro. Un integrador compone claims/locks, ocupación activa y recuperación. Probar competencia entre dominios. Precisar límites de espera por cola antes de afirmar una cota global.
 5. Una clave por actor e intención con hash canónico. Congelar perfil/revisión, selección exacta y configuración. Reservar presupuesto antes de intercambio. Empezar con un envío textual por intento. Reconciliar cierre local y conservar resultado remoto unknown cuando corresponda. Una respuesta incierta no habilita replay ni sustitución de proveedor. El reintento de un fallo conocido es explícito.
-6. Estado y salida se ligan a su contexto original. Cambiar perfil, oferta o selección bloquea el resultado obsoleto en Client. Revalidar titular, módulo, perfil y configuración antes de publicar. Conservar datos y revisión al fallar. Tras recargar, recuperar por autoridad e ID o clave de la intención.
+6. Estado y salida se ligan a su contexto original. Cambiar perfil, oferta o selección quita la vista previa anterior de la solicitud activa. Al salir a otra pestaña de CV se limpia el resultado visible de la generación y el historial abre cada versión por su identidad. Revalidar titular, módulo, perfil y configuración antes de publicar. Un trabajo activo o incierto conserva su referencia de recuperación por autoridad e ID o clave.
 7. La integración del chat de NodiaAI se planifica por separado. Las fichas candidatas usan draft/planned/unregistered. Los paths nuevos en el registro habilitan validación documental. Aplicar [catálogo40](40-nodia-ai-tool-catalog-v1.md) y [publicación52](52-nodia-ai-ai06-knowledge-publication-contract.md).
 
 ## 6. PDF, ATS y reutilización
@@ -698,14 +699,16 @@ del SDK restringido de Gemini en el VPS.
   salida inválida/excesiva, duplicación, timeout antes y después del
   despacho, reinicio antes del cierre y reinicio antes del ACK. Registrar
   por separado pruebas sintéticas, inferencia real y adopción.
-- [ ] Abrir PR a `development` y conciliar CI por SHA. La promoción a
+- [x] Abrir PR a `development` y conciliar CI por SHA. La promoción a
   `master` se realiza después de la validación de VM y por el proceso
   autorizado de entrega. Si cambia el árbol Gemini, aplicar el
   [rollout coordinado](../../ops/production/ai-runtime/README.md#actualización-coordinada-del-adaptador-gemini--2026-11-24)
   y verificar el recibo del VPS antes de promover. Si cambia un host
   Codex, documentar su preparación y reversión bajo el runbook operativo
-  antes de activar el carril. Pasar CI/CD y comprobar en destino el
-  selector y el resultado del smoke autorizado. Actualizar progreso,
+  antes de activar el carril. Pasar CI/CD y comprobar que el release
+  sirve Server y Client con ambos runtimes acreditados.
+- [ ] Completar la calificación generativa y el recorrido autenticado en
+  producción según §18. Actualizar progreso,
   [pendientes](TODO.md#cola-actual) y
   [ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md#agentic-en-el-piloto-de-la-vm)
   con evidencia real y estado por proveedor.
@@ -713,3 +716,465 @@ del SDK restringido de Gemini en el VPS.
 El primer cambio de código corresponde al paso 2, después de completar
 la línea base del paso 1. Integrar un paso con sus pruebas antes de abrir
 el siguiente cambio en archivos compartidos de worker, ledger o contratos.
+
+## 18. Agentic en producción — incidencia del 2026-11-26
+
+El [PR 118](https://github.com/oscarvalenzuela25/Nodia/pull/118) promovió
+CV Agentic. Se comprobaron el backend activo
+`backend-89db0f0deb8a-51d8cf48b46f`, API y worker activos, ambos
+recibos de instalación y el Client de Pages. El
+[CD de la versión previa](https://github.com/oscarvalenzuela25/Nodia/actions/runs/45734973451)
+terminó correctamente.
+
+En el navegador autenticado, ChatGPT mostró GPT-6.2 Sol/Alto y rechazó
+la selección por falta de habilitación para CV. El selector Agentic de
+Gemini no ofreció modelos. Server proyecta para Gemini únicamente
+combinaciones con recibo de CV para la configuración guardada. La
+promoción anterior verificó runtimes en el VPS e inferencias en la VM.
+La calificación de producción requiere un recibo de CV de la misma
+conexión, modelo, esfuerzo, configuración y sesión.
+
+El [operador de producción](../../ops/production/ai-runtime/README.md#calificar-una-selección-en-el-release-activo)
+usa el caso de uso interno y el worker activo. Quedó preparado un
+perfil ficticio de TypeScript desde el navegador de producción.
+La observación productiva de ChatGPT `2 / gpt-6.2-sol / high` y
+Gemini `1 / gemini-4-hydrogen-high / high` devolvió
+`qualification_required` para ambas selecciones.
+
+El VPS admitió la prueba de ChatGPT y el worker la mantuvo en cola con
+cero intercambios. La consulta de candidatos consideraba pendientes tres
+proyecciones históricas de Chat cerradas con resultado completado. Chat
+conserva su propia prueba de cierre y la proyección de su ledger puede
+permanecer sin el ACK compartido que usan CV y Tarjetas. La corrección
+alinea el selector de CV con Teacher y Tarjetas. Los jobs activos o
+inciertos de Chat y Teacher siguen impidiendo el despacho y el slot
+del recurso conserva su comprobación.
+
+PostgreSQL aislado reprodujo el bloqueo con el código publicado. La
+prueba exige cero envíos mientras el job de Chat está incierto y un
+envío cuando termina, con su proyección histórica intacta. Pasaron
+la integración Agentic con el arreglo, el build y 161 pruebas focales
+de Server. La integración de generación por API key también pasó en
+una base PostgreSQL 16 desechable.
+
+### Publicación y prueba en navegador
+
+El [PR 125](https://github.com/oscarvalenzuela25/Nodia/pull/125)
+entró a master en `1239145f` y pasó
+[CI de publicación](https://github.com/oscarvalenzuela25/Nodia/actions/runs/45840722196).
+El [CD](https://github.com/oscarvalenzuela25/Nodia/actions/runs/45843244723)
+perdió el sondeo de estado con `backend_poll_outcome_unknown`. La
+consulta restringida de la operación `aa145def13ea7721ae58c91cfd6fe50c`
+confirmó `complete`. El VPS confirmó el release
+`backend-1239145f21a8-d29282c456cd`, ambos servicios activos y sin
+bloqueo. El CD omitió Pages. El artefacto candidato y el Pages ya
+publicado coinciden en los 289 recursos, la configuración pública y
+la huella de árbol `9aac600d7b79e9ee3cd23217a1d7e682927789bcca9a08091a04b2c19d887c9a`.
+La prueba del navegador usó ese origen público con el backend nuevo.
+El [PR 126](https://github.com/oscarvalenzuela25/Nodia/pull/126)
+devolvió el cambio a development. Su
+[CI del merge](https://github.com/oscarvalenzuela25/Nodia/actions/runs/45841565208)
+pasó.
+
+| Selección exacta | Inferencia de calificación en producción | Recorrido ordinario |
+| --- | --- | --- |
+| ChatGPT `2 / gpt-6.2-sol / high` | `3f11a17b-8510-4e9d-b6b7-be0bc322ebc0` · un intercambio, borrador válido, cierre, ACK y elegibilidad | Se aplicó Agentic en Alto, se generó y se verificaron TypeScript con evidencia y Kubernetes como brecha. Se guardó la versión 1 en Clásica y español, se reabrió después de recargar y se descargó el PDF verificado. |
+| Gemini `1 / gemini-4-hydrogen-high / high` | `dae7a714-4cb4-4e99-95c6-f93dcfe18a67` · un intercambio, cierre y ACK, resultado remoto `unknown` | El selector permanece bloqueado para Gemini. El diagnóstico interno registró un HTTP 200 y `reply_finish_missing` con cierre local comprobado. Se conservó el intento sin reenvío. |
+
+El primer intento de ChatGPT en el release anterior venció en cola y
+carecía de intento de proveedor. La prueba del release nuevo tuvo
+una clave propia. El PDF descargado tras reabrir la versión de QA
+contiene una página A4 y 13 331 bytes. Su SHA-256 es
+`1b0ab6bc7f6df09d6202232516aaf878cb5ac5c401aeaa3f3855faf3170a0994`.
+La interfaz confirmó la lectura de esos bytes y mostró TypeScript
+en el texto extraído.
+
+El primer pendiente de Agentic es resolver la falta de finalización
+estructurada de Gemini, con evidencia propia de su transporte. La
+respuesta anterior no habilita la selección ni autoriza su replay.
+
+## 19. GPT-6.1 Sol en el selector Agentic — 2026-11-26
+
+Por solicitud del usuario, la conexión productiva ChatGPT `2` incorpora
+`gpt-6.1-sol` al catálogo guardado. El catálogo autenticado de Codex
+`0.171.0` y la comprobación del host de CV confirmaron ese ID en Medio.
+Se guardó el modelo descubierto mediante el caso de uso de configuración,
+en el release `backend-1239145f21a8-d29282c456cd`. GPT-6.2 Sol en Alto
+conservó su asignación principal. [Política del catálogo por conexión](ai-provider-feature-contract.md#catálogos-de-agentic-por-conexión--2026-11-24).
+
+La ampliación generó una configuración nueva. El worker de producción
+emitió un recibo con un intercambio, borrador válido, cierre y ACK para
+cada selección.
+
+| Selección ChatGPT Agentic | Generación de calificación | Elegible desde UTC |
+| --- | --- | --- |
+| `gpt-6.2-sol / high` | `c55afde1-9f13-48e7-8d93-730e7b5c599a` | `2026-11-26T15:44:13.256Z` |
+| `gpt-6.1-sol / medium` | `c9c3084f-baf3-41c4-a957-43630c95c265` | `2026-11-26T15:45:11.059Z` |
+
+El navegador de producción mostró los dos modelos en **Generar CV**.
+Tras recuperar el recibo anterior, se aplicó 6.1 Sol en Medio y se
+generó una oferta ficticia nueva. El borrador mostró TypeScript con
+evidencia y Kubernetes como brecha. El PDF Clásico en español pasó
+la lectura interna de una página y mostró el texto seleccionable.
+El recorrido cubre las selecciones y esfuerzos de la tabla.
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md#agentic-en-producción).
+
+## 20. Primera generación y recuperación por versión — 2026-11-26
+
+Codex sirve de referencia para iniciar una tarea con cualquier modelo
+compatible que ofrece su selector. Nodia CV aplica la misma elección al
+primer borrador e incorpora la revisión del perfil, la oferta y la
+verificación del PDF en su flujo propio.
+[Regla principal de IA en AGENTS.md](../../AGENTS.md#regla-principal-de-ia--codex-como-referencia-2026-11-26).
+
+La solicitud explícita cambia la admisión de Nodia CV para ambos modos.
+La calificación por modelo y configuración descrita en §17–19
+documenta el comportamiento anterior. Cambiar de modelo o intensidad
+puede iniciar su primera generación desde el botón normal siempre que
+la selección real sea compatible con el transporte de CV. El clic usa
+una intención propia. La consulta de elegibilidad, los cambios de
+selector y la navegación son lecturas de estado.
+
+Server verifica autoridad, credencial o sesión, modelo e intensidad
+exactos y disponibilidad del transporte aplicable. El worker revalida
+la configuración y reserva antes de enviar. La respuesta se publica
+después de validar el borrador y conciliar el cierre conforme al
+transporte. La incertidumbre remota mantiene la referencia original.
+Las pruebas [Plan91](91-ai-provider-onboarding-verification.md) acreditan
+comportamiento por combinación y entorno. Los recibos históricos
+conservan su alcance de diagnóstico.
+
+**Generar CV** mantiene separado el formulario de lo que la persona acaba
+de generar. Cambiar de insumos o salir de esa pestaña limpia la vista
+previa anterior y los requisitos que le pertenecían. Volver a abrir la
+sección muestra la vista inicial. Los trabajos en curso o de resultado
+incierto conservan acceso a su estado sin reenviar inferencia.
+
+**CV guardados** lee los requisitos, estados y evidencia archivados en la
+versión elegida. El análisis es de solo lectura y conserva la misma
+identidad de revisión que el PDF. El detalle de versiones anteriores
+recupera el análisis si todavía existe el artefacto temporal y coinciden
+su propietario, revisión y huellas. Cuando ya falta esa fuente exacta, el
+detalle indica la ausencia del análisis y ofrece el PDF archivado.
+
+[Guía UI](../features/nodia-cv/ui-design.md#3-generar-cv) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md) ·
+[ADR119 propuesto](../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md).
+
+### Control previo en producción
+
+En una pestaña de QA y con un perfil sintético, el catálogo de ChatGPT
+Agentic ofrecía GPT-6.1 Sol en Bajo. Al seleccionar esa intensidad, la
+interfaz de producción mostraba «Esta selección exacta aún no está
+habilitada para generar CV» y deshabilitaba aplicar y generar. Se registró
+el bloqueo sin enviar una solicitud de inferencia. La misma selección es
+el control para la verificación del despliegue.
+
+### Verificación posterior al despliegue
+
+El navegador generó y comprobó el PDF con GPT-6.1 Sol en Bajo,
+GPT-6 Luna y Gemini 4 Neon en Bajo por Agentic, y con GPT-6.1 Terra
+en Alto por API key. Después de guardar y salir de Generar CV, reabrir
+la versión en CV guardados recuperó sus requisitos. La migración
+recuperó también los de una versión histórica cuya fuente seguía vigente.
+[Resultados y entrega](../evidence/nodia-cv-first-use-production-20261126.md).
+
+## 21. Guardar o descartar antes de salir — 2026-11-26
+
+El control previo en producción confirmó otra causa del botón inhabilitado.
+Una recarga después de generar conservaba un recibo en la pestaña. Aunque
+ChatGPT Agentic con GPT-6.1 Sol en Alto mostraba disponibilidad, la
+interfaz exigía recuperar la oferta y el borrador anteriores.
+
+Al cambiar de pestaña interna, salir por una ruta de Nodia o pedir otra
+generación con un borrador listo sin guardar, elegir **Seguir editando**,
+**Descartar** o **Guardar borrador**. Guardar reutiliza el artefacto
+comprobado de la revisión y plantilla activas o lo prepara para guardar la
+versión. Un error conserva el diálogo y el borrador. Descartar retira la
+vista y su referencia local. El almacenamiento temporal de Server mantiene
+su vencimiento. Las versiones se reabren en **CV guardados**. Para recarga
+o cierre de la pestaña se presenta el aviso nativo cuando está disponible.
+
+La referencia de generación se conserva para comprobar ocupación,
+idempotencia y estado remoto. Se consulta con la autoridad vigente al
+generar una nueva solicitud. La lectura conserva la edición actual y
+ningún resultado previo se abre por esta vía. Una referencia terminada
+o expirada deja continuar y una intención igual en curso o incierta
+mantiene su propia identidad. Si la referencia anterior aún devuelve 404,
+una continuación explícita utiliza esa misma clave para resolver una
+admisión concurrente sin enviar otra clave para la misma operación.
+[Guía UI](../features/nodia-cv/ui-design.md#33-estado-del-trabajo).
+[Verificación en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#guardar-o-descartar-al-salir).
+
+## 22. Edición del borrador con IA — 2026-11-26
+
+Tras generar un borrador, **Editar con IA** acepta una instrucción como
+«prioriza las competencias», «acorta la experiencia» u «omite los
+proyectos». La primera entrega selecciona, omite y ordena datos
+verificados del perfil y conserva las citas de la oferta y la evidencia
+confirmada. La redacción libre que altera el sentido de una afirmación
+requiere un contrato de revisión de hechos adicional.
+
+Codex conserva el contexto al pedir una corrección. Nodia CV conserva la
+oferta, el perfil y la revisión exacta y presenta una propuesta privada
+antes de cambiar el borrador activo. La edición muestra la misma
+selección de IA aplicada, con su conexión, modo, modelo e intensidad.
+Ante error o resultado incierto, la persona conserva el borrador y la
+instrucción. La consulta recupera por la clave original.
+
+La admisión autenticada `POST /drafts/:id/ai-edits` usa la clave
+idempotente, la revisión esperada, la instrucción y la selección aplicada.
+La cola y el transporte de CV conservan presupuesto, autorización,
+control de configuración y cierre comprobado. El trabajo hijo conserva
+el perfil, la oferta y el alcance de revisión de la solicitud original.
+La propuesta valida qué datos existen en la fuente y deja los documentos
+guardados intactos.
+
+**Aplicar cambios** comprueba la revisión base y activa la propuesta.
+**Conservar original** retorna al borrador que se estaba revisando.
+Render, vista previa y PDF aplican el mismo orden de la revisión activa.
+Guardar o descartar sigue siendo una decisión independiente del resultado
+de IA.
+
+[Guía UI](../features/nodia-cv/ui-design.md#34-editar-con-ia) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md) ·
+[ADR119 propuesto](../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md).
+[Prueba en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#editar-con-ia-y-reabrir-el-cv).
+
+## 23. Editar un CV guardado y limpiar el formulario — 2026-11-26
+
+**CV guardados → Editar una copia** abre en **Generar CV** una copia temporal
+del contenido, requisitos y evidencia disponibles en la versión. La copia
+usa la revisión archivada incluso si cambió el perfil o venció el borrador
+original. El texto original de la oferta queda fuera de las versiones que
+no lo archivaron. Abrir la copia deja disponibles el CV y PDF originales.
+El usuario aplica una selección compatible y pide un cambio con **Editar
+con IA**. Puede
+revisar y guardar una nueva versión o descartar la copia.
+
+El recorrido toma como referencia la edición en Codex de un documento
+que la persona proporciona y elige modificar con el modelo activo.
+En Nodia, el contenido fuente proviene del archivo privado del usuario y
+la propuesta se revisa antes de guardar. La selección se resuelve por la
+conexión y el modo elegidos, incluidos los modelos compatibles sin una
+ejecución previa en CV.
+
+**Limpiar campos** restablece el formulario, la selección de IA y la
+vista previa. Ante un borrador listo sin guardar, permite guardar,
+descartar o seguir editando. Salir de la pestaña después de guardar o
+descartar deja limpio el formulario para la siguiente visita. La vía
+explícita para volver a editar una versión es **CV guardados**.
+
+Si la misma solicitud queda en estado remoto incierto, **Consultar
+estado** conserva su identidad. **Cambiar modelo** abre la configuración
+de IA con la oferta intacta. Una selección diferente permite iniciar
+otra solicitud y la referencia anterior sigue disponible para su verificación.
+La captura reportada no contiene el identificador de la solicitud. Una
+ejecución anterior de Hydrogen Alto registró fin de respuesta del proveedor
+sin la salida estructurada de CV. Véase la evidencia con alcance exacto
+en la sección 18.
+
+[Guía UI](../features/nodia-cv/ui-design.md) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md) ·
+[Verificación en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#limpiar-campos-y-editar-una-copia-guardada).
+
+## 24. Oferta extensa y entrega de Gemini Agentic — 2026-11-26
+
+La oferta reportada tiene 4.688 bytes en UTF-8 y conserva sus barras
+de escape. Producción admitió la misma oferta con GPT-6.1 Sol Agentic,
+GPT-6.1 Terra por API key y Gemini 4 Hydrogen Agentic. Sol y Terra
+produjeron borradores y PDF comprobables. Hydrogen devolvió
+`provider_outcome_unknown`. La prueba usa un perfil sintético y permite
+identificar el resultado por selección. El código público de Hydrogen
+deja abierta la causa concreta de ese recibo. El recibo distinto de la
+sección 18 sí registró `reply_finish_missing`.
+
+El adaptador Gemini de CV indica cómo entregar el JSON en `text` con
+una única llamada al terminador `finish`. La instrucción precede a la
+oferta y delimita el alcance de las instrucciones comunes de contenido.
+El presupuesto de bytes se calcula sobre el comando efectivo. El hash
+del comando, la validación de salida y el cierre verificado preservan la
+identidad de cada ejecución. La conciliación de solicitudes previas lee
+su recibo registrado y conserva el contrato de envío único.
+
+En el recorrido equivalente de Codex, el harness solicita el formato de
+salida por su propio contrato. Nodia mantiene el mismo objetivo en cada
+transporte y adapta únicamente la entrega técnica. La persona sigue
+eligiendo una selección compatible desde el primer intento.
+[Prueba en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#oferta-extensa-y-gemini-agentic).
+
+## 25. Requisitos, tecnologías y documentos de postulación — 2026-11-27
+
+El panel agrupa los requisitos por importancia y enlaza el puntero, el
+foco y la selección con la evidencia visible en la vista previa.
+**Revisar evidencia** sigue usando la revisión vigente del borrador.
+
+**Tecnologías** contrasta el stack, las tecnologías de proyectos y
+experiencias y las competencias explícitas con la oferta y sus citas.
+Las coincidencias obligatorias y deseables se incluyen al preparar
+un borrador nuevo. Las demás se pueden marcar manualmente. La
+detección usa nombres del perfil, términos habituales y listas
+explícitas de la oferta. Se puede añadir una tecnología aunque la
+detección la omita. Para incluir una tecnología nueva, la persona
+confirma fuente y uso. **Para estudiar** conserva un recordatorio
+en la revisión. El documento incluye las tecnologías marcadas y los
+aportes confirmados pertinentes. La selección se guarda en la misma
+revisión que la evidencia y se conserva al editar con IA o abrir una
+copia de la versión guardada.
+
+Editorial y Contemporánea conservan texto seleccionable de una
+columna, orden de lectura, encabezados habituales y contacto en el
+cuerpo. Clásica, Compacta y sus archivos históricos siguen disponibles.
+La extracción interna comprueba el PDF exacto. La importación de cada
+plantilla nueva en un ATS externo requiere evidencia propia.
+
+**Documentos de la postulación** aparece en el borrador. La carta de
+presentación ofrece texto editable a partir de la vacante y la evidencia
+incluida. La carta de recomendación permite descargar el PDF que la
+persona recibió o preparar un borrador identificado para revisión y firma
+de quien recomienda. Cada carta se descarga aparte. Los borradores
+viven en el editor activo y la descarga conserva una copia fuera de Nodia.
+El servidor comprueba los permisos y la revisión antes de preparar el
+PDF de la carta y antes de entregarlo.
+
+En Codex, la persona revisa y elige los hechos antes de exportar un
+documento. Nodia usa esa decisión en la revisión del CV. Las cartas
+aprovechan los hechos ya elegidos y componen un borrador editable
+dentro del producto. Esta composición y la detección de tecnologías
+usan el contenido de la revisión y la oferta disponibles.
+
+[Guía UI](../features/nodia-cv/ui-design.md) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).
+
+## 26. Ajustes de revisión y verificación externa — 2026-11-27
+
+Las acciones del PDF guardado aparecen antes del análisis de la oferta. El
+diálogo de salida separa la explicación de las acciones y conserva el foco
+inicial en **Seguir editando**. Los desplegables de cartas tienen separación
+propia y el resaltado queda dentro del párrafo enlazado.
+
+La verificación externa compara el mismo CV sintético por idioma y plantilla.
+La lectura de experiencia estructurada depende del importador. La ficha técnica
+y el aviso del PDF conservan el alcance por archivo.
+[Guía UI](../features/nodia-cv/ui-design.md#7-ajustes-a-la-revisión-y-al-historial) ·
+[Prueba de parsers](../evidence/nodia-cv-polish-provider-qa-20261127.md).
+
+El verificador de Alto consulta el catálogo ordinario de Nodia y comprueba
+elegibilidad por conexión, modo, ID y esfuerzo. Usa una oferta identificada,
+un perfil sintético y una sola solicitud de generación por selección. Si
+pierde la respuesta del POST, consulta el estado por la misma clave. La
+existencia de un modelo en el catálogo y su generación comprobada mantienen
+evidencias distintas.
+[Verificador](../../nodia-server/scripts/check-nodia-cv-agentic-high.mjs).
+
+Como en Codex, el usuario elige un modelo del catálogo que corresponde a su
+cuenta. Para un nuevo proveedor, el adaptador se ocupa del transporte, la
+autenticación, el descubrimiento y el cierre nativos. La preparación y la
+validación del CV conservan su contrato común. Las políticas de cada conexión
+y la compatibilidad del runtime vigente aplican al modelo exacto.
+
+La ventana de ejecución del CV Agentic es de hasta 270 segundos, acotada
+por el presupuesto total de la cola y del trabajo. La misma ventana aplica a
+generación y edición para ambos adaptadores Agentic. API key conserva su
+ventana de 120 segundos. El plazo firmado, el arrendamiento renovable y el
+cierre con un solo envío siguen aplicando. El apagado operativo puede
+interrumpir una ejecución en curso y conserva su conciliación sin reenvío.
+Los fallos de validación registran una categoría técnica acotada y el UUID
+para diagnóstico.
+
+## 27. Plantilla Profesional predeterminada — 2026-11-28
+
+Un CV nuevo empieza con **Profesional** (`professional`). La persona puede
+elegir Clásica, Compacta, Editorial o Contemporánea antes de preparar el
+PDF. **Editar una copia** empieza con la plantilla de la versión de origen.
+Al abrir un CV archivado se recupera el PDF exacto de esa versión.
+
+En el orden inicial, **Habilidades técnicas** va justo después de
+**Resumen profesional** tanto en la vista de contenido como en el PDF.
+Si falta el resumen, las habilidades disponibles aparecen al comienzo
+del contenido. El orden aplicado de una edición con IA tiene prioridad.
+La sección incluye las tecnologías elegidas o el stack principal
+seleccionado de una revisión que todavía carece de selección estructurada.
+Las secciones sin contenido se omiten.
+
+La plantilla usa una columna A4, tipografía serif, nombre y contacto
+centrados y encabezados en mayúscula con una línea inferior. Los períodos
+de experiencia y formación y los años de certificación se alinean a la
+derecha. Los logros se presentan en viñetas. El CV conserva su idioma
+ES/EN y la precisión de los datos del perfil. La preparación genera y
+comprueba el archivo de la revisión y
+la plantilla elegidas en el flujo de PDF existente.
+
+En perfiles académicos se pueden incluir publicaciones y sus DOI como
+texto, liderazgo, membresías e intereses de investigación mediante
+**Secciones adicionales**. El detalle de Formación admite tesis y
+distinciones. La sección 28 recoge la ampliación para abrir referencias
+y credenciales desde el PDF.
+
+La evidencia de importación externa de Profesional queda pendiente por
+importador e idioma. [Guía UI](../features/nodia-cv/ui-design.md#42-plantilla-profesional) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).
+
+La adopción instala la migración `1794150000000`, Server y Client en ese
+orden. El renderizador `/3` identifica los artefactos nuevos con el orden
+actualizado. La migración conserva las plantillas anteriores y bloquea
+la reversión del esquema mientras existan registros de Profesional.
+
+### Verificación local
+
+- El worker renderizó y verificó 20 variantes con cinco plantillas,
+  ES/EN y perfiles sintéticos cortos y largos. Se inspeccionaron las
+  páginas rasterizadas de Profesional. La lectura comprobó fechas
+  parciales, cargos y enlaces largos, y la alineación de fechas de
+  formación y certificaciones.
+- Nest compilado y PostgreSQL 16.15 comprobaron preparación, guardado,
+  listado, descarga y copia editable de Profesional. El ensayo sobre
+  datos previos conservó los bytes y SHA-256 de siete PDF archivados.
+- Chromium comprobó la vista previa y la selección de plantilla en
+  componentes con datos sintéticos a 320 px en español y 1024 px en
+  inglés. Se verificaron dos y cinco columnas del selector, ausencia
+  de desbordamiento y cambio de opción por teclado.
+- Client pasó sus 3.646 pruebas, tipos, lint y build. Server pasó las
+  182 pruebas de CV, build y lint. En la primera corrida global de
+  Server cinco suites de NodiaAI requirieron generar el esquema local
+  y otra excedió el tiempo de prueba. Las comprobaciones afectadas
+  pasaron al repetirlas con el esquema generado y al aislar el caso
+  que había excedido el tiempo.
+
+## 28. Enlaces a publicaciones y certificaciones — 2026-11-28
+
+- En **Certificaciones**, la URL de verificación del perfil se vincula
+  al nombre de la certificación incluida en el CV. Solo se admiten
+  destinos HTTP(S) sin credenciales embebidas.
+- En **Secciones adicionales**, una línea incluida puede contener una
+  publicación y su DOI como identificador o URL de `doi.org`. El PDF
+  conserva el texto de la referencia y vincula el DOI a su destino
+  canónico en `https://doi.org/`. También reconoce un DOI en la línea
+  inmediatamente posterior a la cita incluida.
+  [Formato de enlaces de Crossref](https://www.crossref.org/display-guidelines/).
+
+Los enlaces se generan en las cinco plantillas a partir de datos
+seleccionados y aportados por la persona. El renderizador comprueba la
+anotación del PDF sin consultar los sitios de destino ni enviar las URLs
+al proveedor de IA. La presencia del enlace indica que se puede abrir el
+destino en un lector compatible. La autenticidad o vigencia de la
+publicación o certificación depende de su fuente.
+
+El contenido archivado conserva los destinos incluidos en la versión.
+Una copia editable los recupera de esa versión, con independencia de
+cambios posteriores del perfil. Los PDF históricos se sirven con sus
+bytes originales.
+
+[Guía UI](../features/nodia-cv/ui-design.md#43-enlaces-del-pdf) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).
+
+El renderizador `/4` pasó la matriz de 20 PDF cortos y largos en ES/EN.
+La integración HTTP con PostgreSQL 16 comprobó los destinos exactos en
+las cinco plantillas en español, la exclusión de entradas omitidas y
+la conservación de los enlaces en una copia editable tras borrar el
+perfil de origen. Se inspeccionó un PDF sintético con ambos enlaces
+visibles. Las 184 pruebas de CV, build y lint de Server pasaron. La
+suite global de Server registró 6.758 pruebas aprobadas, una omisión
+y un timeout en la comprobación de contratos de Finanzas y Negocios.
+Ese caso pasó al ejecutarlo por separado con el límite habitual.
+La validación corresponde al candidato local.

@@ -119,11 +119,21 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
   proyecto o habilidad que respalda el requisito. **Revisar** permite
   proponer o confirmar evidencia conforme al plan. Mantener las revisiones
   pendientes cuando el usuario corrija otros campos.
-- Si un perfil, su revisión, la oferta o la selección aplicada cambian,
-  identificar a qué insumos corresponde la vista previa anterior. Ofrecer
-  nueva generación explícita. Usar IDs de perfil y trabajo más la identidad
-  exacta de la solicitud para ignorar respuestas tardías. Mantener oferta,
-  edición y selección visibles frente a un fallo recuperable.
+- Agrupar por importancia y mantener Requisitos y Tecnologías junto a la
+  vista previa. Puntero, foco y selección enlazan una fila con los ítems
+  correspondientes del CV. Un toque permite localizar la vista previa en
+  pantalla estrecha. Cuando falta evidencia, indicar la brecha junto al
+  documento.
+- Tecnologías distingue coincidencias, otras del perfil y sugeridas por
+  confirmar. El checkbox controla qué tecnologías se muestran en la sección
+  del CV. **Añadir experiencia** pide fuente y uso para nuevas tecnologías.
+  **Marcar para estudiar** las deja como recordatorio de preparación.
+  **Aplicar al borrador** actualiza la revisión y la vista previa.
+- Ocultar la vista previa, los requisitos y las acciones de versión cuando
+  cambien el perfil, su revisión, la oferta, el idioma o la selección.
+  Usar IDs de perfil y trabajo más la identidad exacta de la solicitud
+  para ignorar respuestas tardías. Mantener la oferta y la edición del
+  formulario frente a un fallo recuperable.
 
 ### 3.2 Selector de IA
 
@@ -147,7 +157,10 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
   habilita la selección definida por Server. Pendiente, inválida, ocupada o
   con edición sin aplicar bloquea **Generar borrador**. Una respuesta de
   elegibilidad anterior queda asociada a su tupla. El contrato del módulo
-  conserva la identidad de conexión, modo, modelo e intensidad.
+  conserva la identidad de conexión, modo, modelo e intensidad. Una
+  selección compatible puede tener su primera ejecución desde el botón de
+  generación. La disponibilidad del catálogo y la ejecución se verifican
+  por separado.
 - **Cancelar** recupera la edición de la tupla aplicada. Escape o clic
   exterior sigue el comportamiento del Popover correspondiente. Cierre
   explícito y confirmación satisfactoria devuelven el foco al disparador.
@@ -159,26 +172,57 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
 
 ### 3.3 Estado del trabajo
 
-Mostrar vacío inicial con la acción que habilita el recorrido. Durante la
-preparación, mostrar el estado junto al botón y conservar contenido previo
-si ya existe. Bloquear doble envío también en el handler. Al completar
-el trabajo visible, anunciar que hay una vista previa disponible sin
-robar el foco. Un fallo permite corregir los insumos o usar la recuperación
-de la misma intención que establece el plan. El resultado incierto no
-dispara una inferencia nueva por revalidación, recarga o cambio de pestaña.
+Mostrar vacío inicial con la acción que habilita el recorrido. Si hay un
+borrador listo y sin guardar, pedir una decisión al cambiar de sección,
+salir del módulo o generar un reemplazo. **Seguir editando** conserva el
+trabajo y recibe el foco. **Guardar borrador** prepara y comprueba el
+PDF de la plantilla elegida y guarda la versión. Continuar solo al
+confirmar el guardado. **Descartar** limpia la vista local del borrador.
+Al salir después de guardar o descartar se limpian el formulario, la
+vista previa y los requisitos. **Limpiar campos** junto a **Preparar
+borrador** restablece los insumos y usa la misma confirmación si hay un
+borrador sin guardar. La reapertura de versiones ocurre desde
+**CV guardados**.
+
+Durante la preparación, mostrar el estado junto al botón y bloquear
+doble envío también en el handler. Una referencia de otra visita se
+consulta al iniciar una solicitud para evitar reenvíos. Su oferta y
+borrador permanecen fuera del formulario activo. Una solicitud terminada
+permite generar con los insumos actuales. La incertidumbre de la misma
+intención conserva su clave. **Consultar estado** actualiza su recibo y
+**Cambiar modelo** abre la configuración de IA con la oferta intacta.
+
+### 3.4 Editar con IA
+
+- Abrir **Editar con IA** desde una vista previa lista. Mostrar modelo,
+  modo e intensidad de la selección aplicada y admitir una instrucción
+  junto a ejemplos del alcance de selección, orden y énfasis.
+- Mantener el borrador actual, su análisis y su PDF mientras se prepara
+  la propuesta. Conservar el texto ante fallo y consultar el recibo
+  de la generación incierta antes de ofrecer un nuevo envío.
+- Comparar lo que cambió en el contenido o el orden. **Aplicar cambios**
+  exige la revisión base que vio la persona. **Conservar original** vuelve
+  al borrador activo. Tras aplicar, la vista previa y el PDF corresponden
+  a la nueva revisión. Guardar archiva sólo la revisión elegida.
+- Al abrir una copia desde **CV guardados**, presentar el contenido
+  archivado y la plantilla de esa versión. La persona aplica una
+  selección de IA y pide el cambio desde la copia. Los requisitos y
+  la evidencia disponibles acompañan al contenido. Una oferta sin
+  texto archivado conserva ese estado.
 
 ## 4. Vista previa y comprobaciones ATS
 
 - Panel **Vista previa** con estado del borrador y selector de plantilla
   al comienzo. En móvil, preparar, leer y guardar quedan antes del
   contenido estructurado para evitar recorrer todo un CV largo.
-  Presentar las opciones Clásica y Compacta según la elegibilidad definida
-  por el plan. Mantener una sola columna documental, contacto dentro del
-  cuerpo y jerarquía legible. Agrupar empresa, cargo y período en la
-  vista de contenido y en el PDF. Cambiar plantilla conserva contenido y solicita
-  renderizar o comprobar esa plantilla para el mismo resultado.
+  Mostrar las opciones del selector según el plan. Mantener una columna
+  documental con el contacto dentro del cuerpo y jerarquía legible.
+  Agrupar empresa, cargo y período en la vista de contenido y en el PDF.
+  Cambiar de plantilla conserva el contenido y permite preparar y comprobar
+  otro PDF del mismo borrador.
 - La vista estructurada queda debajo de los controles con texto
   seleccionable. El **Resumen profesional** se edita en Perfiles.
+  En el orden inicial lo sigue **Habilidades técnicas** en la vista y en el PDF.
   La vista del PDF usa las plantillas a partir de la revisión.
 - **Ver PDF** carga y comprueba los bytes por intención. **Texto extraído**
   muestra la lectura devuelta por Server del PDF exacto. Vincularla a la misma identidad de documento y plantilla que
@@ -204,6 +248,43 @@ dispara una inferencia nueva por revalidación, recarga o cambio de pestaña.
   denegación de acceso de Server. Evitar URLs persistentes o datos privados
   en caché del navegador fuera del alcance que admite el plan.
 
+### 4.1 Plantillas y documentos de postulación
+
+- El selector de PDF empieza en Profesional para un CV nuevo y también
+  ofrece Clásica, Compacta, Editorial y Contemporánea. La revisión,
+  extracción y guardado identifican la plantilla elegida.
+- **Documentos de la postulación** distingue **Carta de presentación**
+  y **Carta de recomendación**. La primera ofrece un borrador editable a
+  partir de la oferta y el CV revisado. Para recomendación se puede
+  seleccionar un PDF recibido y descargarlo aparte o escribir un
+  borrador identificado para revisión y firma de la persona que recomienda.
+  Cada PDF se descarga por separado desde el editor abierto.
+
+### 4.2 Plantilla Profesional
+
+Profesional usa página A4 de una columna, tipografía serif y nombre y
+contacto centrados. Los encabezados van en mayúscula con una línea
+inferior. En experiencia, el cargo y la organización identifican la
+entrada, las fechas se alinean a la derecha y los logros se leen en
+viñetas. El orden visual coincide con la lectura del PDF. Los títulos de
+sección mantienen el idioma del CV.
+
+El selector conserva el formato elegido en la revisión y muestra todas
+sus opciones al ajustar el ancho de pantalla. Al editar una copia,
+el selector muestra la plantilla de la versión de origen. El archivo
+guardado conserva la plantilla y los bytes de la revisión original.
+[Plan113 §27](../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
+
+### 4.3 Enlaces del PDF
+
+En **Perfiles**, la URL de verificación se guarda en la certificación
+correspondiente. Una referencia en **Secciones adicionales** admite un
+DOI escrito como identificador o enlace de `doi.org`. Si se incluye
+ese contenido en el CV, un lector de PDF compatible permite abrir la
+fuente al pulsar el nombre de la certificación o el DOI. Preparar el
+PDF conserva la selección de contenido y plantilla.
+[Plan113 §28](../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28).
+
 ## 5. CV guardados y confirmaciones
 
 - Reutilizar [MobileRecordCard](../../../nodia-client/src/components/MobileRecordCard/MobileRecordCard.tsx)
@@ -213,8 +294,12 @@ dispara una inferencia nueva por revalidación, recarga o cambio de pestaña.
   la metadata disponible del contrato. Envolver identificadores y nombres
   largos. Compartir consulta, selección y acciones entre representaciones.
 - **Abrir vista previa** recupera el snapshot exacto, incluso cuando se
-  eliminó su perfil de origen. **Eliminar CV** identifica cargo, versión y
-  perfil en la confirmación. Dos versiones con igual cargo se distinguen
+  eliminó su perfil de origen. Mostrar los requisitos y su evidencia de
+  solo lectura cuando la versión contenga el análisis. Las versiones
+  históricas sin análisis siguen mostrando el contenido y el PDF y
+  comunican esa ausencia. **Editar una copia** abre una copia temporal en
+  **Generar CV** con el foco en esa pestaña. **Eliminar CV** identifica
+  cargo, versión y perfil en la confirmación. Dos versiones con igual cargo se distinguen
   por su versión y operan con IDs diferentes. Tras confirmar la eliminación
   de la versión abierta, cerrar esa vista y actualizar el listado.
 - Usar [ConfirmDialog](../../../nodia-client/src/components/ConfirmDialog/ConfirmDialog.tsx)
@@ -250,6 +335,10 @@ dispara una inferencia nueva por revalidación, recarga o cambio de pestaña.
 | ES/EN y claro/oscuro con nombres, enlaces y errores largos | Campos, chips, avisos y selector legibles. Contraste del tema y contenido completo accesible |
 | Perfiles con duplicación, varias tarjetas, error y confirmación | Identidad por registro, fechas precisas, datos de la copia independientes y formularios retenidos tras fallo |
 | Generación con cero perfiles, selección sucia, retardo, fallo y resultado incierto | Sin generación inválida, trabajo indeterminado recuperable, respuesta antigua fuera del editor activo |
+| Primera generación con modelo compatible y navegación interna | El botón inicia el modelo e intensidad elegidos. Volver a Generar CV muestra la vista inicial. Abrir la versión guardada recupera los requisitos de esa revisión |
+| Cambiar de sección o ruta con un borrador sin guardar | Seguir editando conserva vista y foco. Descartar sale y retira el borrador. Guardar solo sale después de confirmar el PDF y la versión. El error mantiene el diálogo |
+| Recargar con una referencia anterior y preparar otra oferta | El botón admite iniciar una solicitud nueva con una selección válida. La comprobación no recupera la vista ni reemplaza la oferta |
+| Editar con IA, comparar y guardar | Proponer cambios con una solicitud. Conservar borrador al fallar o cancelar. Aplicar la edición y comprobar el orden y hechos del PDF guardado |
 | Plantillas, documento y lectura ATS | Vista y lectura verificadas contra el mismo PDF. Errores y ausencia de evidencia explícitos. Solo guardado por clic |
 | Dos CV del mismo cargo, borrar perfil y borrar versión | Abrir y borrar por identidad correcta, snapshot existente recuperable y confirmaciones diferenciadas |
 
@@ -259,3 +348,15 @@ Probar validación y transiciones en la unidad que las decide y recorrer la UI
 en navegador con API aislada antes del piloto. Registrar ancho, tema, idioma,
 fuente de datos y pruebas de teclado, touch o dispositivo físico por separado.
 Mantener capturas fuera de Git según la [política de evidencia](../../evidence/README.md).
+
+## 7. Ajustes a la revisión y al historial
+
+El resaltado de la evidencia dentro de la vista previa usa un borde recto e
+interior. Cada párrafo conserva su propio límite aunque también se resalte el
+párrafo adyacente.
+
+Los desplegables de documentos conservan una separación al expandirse o
+cerrarse. El diálogo de salida muestra la explicación en el cuerpo y las tres
+acciones juntas en escritorio. En móvil se apilan a ancho completo. **Seguir
+editando** recibe el foco inicial. En el detalle guardado se muestran primero el
+archivo, su comprobación y sus acciones. El análisis de la oferta queda debajo.

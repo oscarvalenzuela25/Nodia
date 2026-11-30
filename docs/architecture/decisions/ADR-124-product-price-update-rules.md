@@ -1,4 +1,4 @@
-# ADR-121 — Reglas de actualización de precios entre productos
+# ADR-124 — Reglas de actualización de precios entre productos
 
 > Estado propuesto
 > Fecha 2026-11-29
@@ -46,6 +46,6 @@ destinos o filas requieren revisión explícita.
 
 ## Referencias
 
-- [Plan94 §49](../../mvp/94-business-point-of-sale-and-product-refactor.md#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
+- [Plan94 §51](../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
 - [ADR095](ADR-095-independent-product-prices-and-reviewed-invoice-binding.md).
 - [ADR106](ADR-106-business-cash-invoice-expense-consistency.md).

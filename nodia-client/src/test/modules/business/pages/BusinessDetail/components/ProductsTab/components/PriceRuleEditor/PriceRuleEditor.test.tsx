@@ -91,3 +91,24 @@ it("keeps configuration values and the product editor open after a rejected cata
   unmount();
   client.clear();
 });
+
+it("keeps a saved inactive destination visible and blocks preparing its prices", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const onPrepare = vi.fn();
+  useAuthStore.setState({ user: { id: "price-rule-actor", name: "Synthetic actor" }, token: "synthetic-session", sessionStatus: "authenticated", isRefreshing: false, expiresAt: Date.now() + 60000 });
+  const target = { ...product("18"), name: "Galleta inactiva", barcode: "000999", is_active: false };
+  const source = { ...product("17"), price_update_rule: { target_product_id: "18", fields: ["sale_price" as const] } };
+  vi.mocked(getProducts).mockResolvedValue(page([target]));
+
+  const { unmount } = render(<QueryClientProvider client={client}>
+    <PriceRuleEditor mode="ocr" businessId="business-a" source={source} onPrepare={onPrepare} onClose={vi.fn()} />
+  </QueryClientProvider>);
+  const dialog = within(screen.getByRole("dialog", { name: "Regla de precios entre productos" }));
+  expect(await dialog.findByText("El producto de destino no está disponible para esta regla.")).toBeVisible();
+  expect(dialog.getByText("Galleta inactiva · 000999")).toBeVisible();
+  expect(dialog.getByRole("button", { name: "Preparar actualización de precios" })).toBeDisabled();
+  expect(dialog.getByRole("button", { name: "Omitir actualización en esta factura" })).toBeEnabled();
+  expect(onPrepare).not.toHaveBeenCalled();
+  unmount();
+  client.clear();
+});

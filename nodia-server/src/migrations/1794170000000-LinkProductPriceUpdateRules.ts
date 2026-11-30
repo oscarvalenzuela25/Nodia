@@ -1,7 +1,7 @@
 import type { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class LinkProductPriceUpdateRules1794060000000 implements MigrationInterface {
-  name = 'LinkProductPriceUpdateRules1794060000000';
+export class LinkProductPriceUpdateRules1794170000000 implements MigrationInterface {
+  name = 'LinkProductPriceUpdateRules1794170000000';
 
   async up(runner: QueryRunner): Promise<void> {
     await runner.query(`

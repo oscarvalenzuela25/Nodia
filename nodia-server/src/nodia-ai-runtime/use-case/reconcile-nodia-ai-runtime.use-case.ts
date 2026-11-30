@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
@@ -10,7 +11,10 @@ import { lockAuthority } from '../../authorization/authority-transaction.js';
 import { AuthorizeNodiaAiUseCase } from '../../nodia-ai/use-case/authorize-nodia-ai.use-case.js';
 import type { NodiaAiActorReference } from '../../nodia-ai/types/nodia-ai-authorization.types.js';
 import { NodiaAiRuntimeService } from '../nodia-ai-runtime.service.js';
-import { NodiaAiRuntimeReconciliationPort } from '../types/reconciliation.types.js';
+import {
+  NodiaAiRuntimeReconciliationPort,
+  type NodiaAiRuntimeTerminalProof,
+} from '../types/reconciliation.types.js';
 import {
   NODIA_AI_RUNTIME_POLICY,
   type NodiaAiRuntimePolicy,
@@ -27,6 +31,9 @@ import { CleanupNodiaAiRuntimeProofsUseCase } from './cleanup-nodia-ai-runtime-p
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 @Injectable()
 export class ReconcileNodiaAiRuntimeUseCase {
+  private readonly logger = new Logger(ReconcileNodiaAiRuntimeUseCase.name);
+  private cursor = '';
+
   constructor(
     private readonly runtime: NodiaAiRuntimeService,
     private readonly authorize: AuthorizeNodiaAiUseCase,
@@ -68,28 +75,7 @@ export class ReconcileNodiaAiRuntimeUseCase {
         throw new ConflictException('nodia_ai:restore_reconciliation_required');
       if (job.kind === 'reconcile' && job.stage_key === 'reconcile_ack')
         return { cleanup: true as const };
-      if (job.kind !== 'turn' || job.state !== 'unknown')
-        throw new ConflictException('nodia_ai:reconciliation_not_pending');
-      const request = readRuntimeProofRequest(job.recovery_descriptor);
-      const slot = await this.runtime.findSlot(manager, request.resourceKey);
-      if (
-        !slot ||
-        slot.state !== 'unknown' ||
-        slot.external_operation_ref !== request.operationRef
-      )
-        throw new ConflictException('nodia_ai:reconciliation_changed');
-      const attempt = await this.runtime.findAttempt(
-        manager,
-        job.id,
-        request.attemptId,
-      );
-      if (
-        !attempt ||
-        attempt.runtime_resource_key !== request.resourceKey ||
-        attempt.external_operation_ref !== request.operationRef
-      )
-        throw new ConflictException('nodia_ai:reconciliation_changed');
-      return { cleanup: false as const, job, slot, request };
+      return { cleanup: false as const, ...(await this.pending(manager, job)) };
     });
     if (snapshot.cleanup) {
       const result = await this.cleanup.execute(jobId, true);
@@ -103,6 +89,95 @@ export class ReconcileNodiaAiRuntimeUseCase {
       snapshot.request,
       AbortSignal.timeout(this.policy.timing.domain_step_seconds * 1000),
     );
+    await this.commit(snapshot, proof, identity);
+    const result = await this.cleanup.execute(jobId);
+    return {
+      job_id: jobId,
+      resolved: true,
+      cleanup_pending: result.settled === 0,
+    };
+  }
+  /** Worker maintenance is limited to Agentic chat attempts with an existing native receipt. */
+  async observePending(): Promise<void> {
+    const observer = this.native.observeTerminal?.bind(this.native);
+    if (!observer) return;
+    const candidates = await this.runtime.transaction(async (manager) => {
+      const rows: { job_id: string; resource_key: string }[] = await manager.query(
+        `SELECT j.id AS job_id,s.resource_key
+         FROM nodia_ai_runtime_slots s JOIN nodia_ai_jobs j ON j.id=s.job_id
+         WHERE s.state='unknown' AND j.kind='turn' AND j.state='unknown'
+           AND j.recovery_descriptor#>>'{runtime,engine}'='agentic'
+           AND NOT COALESCE(j.recovery_descriptor ? 'restore_quarantined',false)
+           AND s.resource_key>$1
+         ORDER BY s.resource_key LIMIT $2`,
+        [this.cursor, this.policy.queue.maintenance_workers],
+      );
+      return rows;
+    });
+    this.cursor = candidates.length < this.policy.queue.maintenance_workers
+      ? ''
+      : (candidates.at(-1)?.resource_key ?? '');
+    const results = await Promise.allSettled(
+      candidates.map(async ({ job_id: jobId }) => {
+        const snapshot = await this.runtime.transaction(async (manager) => {
+          const job = await this.runtime.findJob(manager, jobId);
+          if (
+            !job || job.kind !== 'turn' || job.state !== 'unknown' ||
+            job.recovery_descriptor?.restore_quarantined !== undefined
+          ) return null;
+          return this.pending(manager, job);
+        });
+        if (!snapshot || snapshot.request.engine !== 'agentic') return;
+        const proof = await observer(
+          snapshot.request,
+          AbortSignal.timeout(this.policy.timing.domain_step_seconds * 1000),
+        );
+        if (!proof) return;
+        await this.commit(snapshot, proof);
+        this.logger.log({ event: 'nodia_ai_native_receipt_reconciled', jobId });
+      }),
+    );
+    if (results.some(({ status }) => status === 'rejected'))
+      throw Error('nodia_ai_native_receipt_observation_unavailable');
+  }
+
+  private async pending(
+    manager: EntityManager,
+    job: NonNullable<Awaited<ReturnType<NodiaAiRuntimeService['findJob']>>>,
+  ) {
+    if (job.kind !== 'turn' || job.state !== 'unknown')
+      throw new ConflictException('nodia_ai:reconciliation_not_pending');
+    const request = readRuntimeProofRequest(job.recovery_descriptor);
+    const slot = await this.runtime.findSlot(manager, request.resourceKey);
+    if (
+      !slot ||
+      slot.state !== 'unknown' ||
+      slot.job_id !== job.id ||
+      slot.conversation_id !== job.conversation_id ||
+      slot.external_operation_ref !== request.operationRef
+    )
+      throw new ConflictException('nodia_ai:reconciliation_changed');
+    const attempt = await this.runtime.findAttempt(
+      manager,
+      job.id,
+      request.attemptId,
+    );
+    if (
+      !attempt ||
+      attempt.runtime_resource_key !== request.resourceKey ||
+      attempt.runtime_fence !== slot.fence ||
+      attempt.external_operation_ref !== request.operationRef
+    )
+      throw new ConflictException('nodia_ai:reconciliation_changed');
+    return { job, slot, request };
+  }
+
+  private async commit(
+    snapshot: Awaited<ReturnType<ReconcileNodiaAiRuntimeUseCase['pending']>>,
+    proof: NodiaAiRuntimeTerminalProof,
+    identity?: NodiaAiActorReference,
+  ): Promise<void> {
+    const jobId = snapshot.job.id;
     try {
       assertRuntimeTerminalProof(snapshot.request, proof);
     } catch {
@@ -111,7 +186,7 @@ export class ReconcileNodiaAiRuntimeUseCase {
     await this.runtime.transaction(async (manager) => {
       await lockAuthority(manager);
       await lockNodiaAiQueue(manager);
-      await this.admin(manager, identity);
+      if (identity) await this.admin(manager, identity);
       if (snapshot.job.conversation_id)
         await this.runtime.lockConversation(
           manager,
@@ -122,8 +197,10 @@ export class ReconcileNodiaAiRuntimeUseCase {
         fence: string;
         state: string;
         external_operation_ref: string | null;
+        job_id: string | null;
+        conversation_id: string | null;
       }[] = await manager.query(
-        'SELECT fence::text,state,external_operation_ref FROM nodia_ai_runtime_slots WHERE resource_key=$1 FOR UPDATE',
+        'SELECT fence::text,state,external_operation_ref,job_id,conversation_id FROM nodia_ai_runtime_slots WHERE resource_key=$1 FOR UPDATE',
         [snapshot.request.resourceKey],
       );
       const slot = slots[0];
@@ -135,6 +212,8 @@ export class ReconcileNodiaAiRuntimeUseCase {
         !slot ||
         slot.state !== 'unknown' ||
         slot.fence !== snapshot.slot.fence ||
+        slot.job_id !== job.id ||
+        slot.conversation_id !== job.conversation_id ||
         slot.external_operation_ref !== snapshot.request.operationRef ||
         JSON.stringify(job.recovery_descriptor) !==
           JSON.stringify(snapshot.job.recovery_descriptor)
@@ -188,13 +267,8 @@ export class ReconcileNodiaAiRuntimeUseCase {
         ],
       );
     });
-    const result = await this.cleanup.execute(jobId);
-    return {
-      job_id: jobId,
-      resolved: true,
-      cleanup_pending: result.settled === 0,
-    };
   }
+
   private async admin(manager: EntityManager, identity: NodiaAiActorReference) {
     const actor = await this.authorize.execute(identity, {}, manager);
     if (!actor.isSuperAdmin)

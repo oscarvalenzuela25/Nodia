@@ -14,16 +14,26 @@ import {
   type CvProviderReceipt,
 } from './agentic/nodia-cv-agentic-provider.js';
 import type { CvTailoringDraft } from './engine/index.js';
+import { minimizeCvText } from './engine/evidence.js';
+import { analyzeCvTechnologies } from './engine/technologies.js';
 import type { StartNodiaCvGenerationDto } from './dto/nodia-cv-generation.dto.js';
+import { cvGenerationDispatchSeconds } from './policies/nodia-cv-generation-deadline.js';
 import { cvGenerationError } from './policies/nodia-cv-generation-errors.js';
+import { cvGenerationProfileId } from './policies/nodia-cv-generation-status.js';
+import {
+  CV_VERSION_COPY_PURPOSE,
+  type prepareCvVersionDraft,
+} from './policies/nodia-cv-version-draft.js';
 import type {
   CvDraftReviewContent,
   CvAgenticCustody,
   CvAgenticOperation,
+  CvEditInput,
   CvGenerationClaim,
   CvGenerationConfiguration,
   CvGenerationRow,
   CvOperation,
+  CvSourceVersion,
 } from './types/nodia-cv-generation.types.js';
 import type { NodiaCvProfileDetail } from './types/nodia-cv-profile.types.js';
 
@@ -40,6 +50,19 @@ type Admission = {
   promptVersion: string;
   qualification: boolean;
   waitSeconds: number;
+  editInput: CvEditInput | null;
+  baseExpiresAt: Date | null;
+  sourceVersion: CvSourceVersion | null;
+};
+
+type VersionCopy = ReturnType<typeof prepareCvVersionDraft> & {
+  id: string;
+  owner: string;
+  sessionId: string;
+  requestKey: string;
+  requestHash: string;
+  vacancyTitle: string | null;
+  vacancyCompany: string | null;
 };
 
 const expireCoreFields = `state='expired',profile_id=NULL,profile_revision=NULL,auth_session_public_id=NULL,
@@ -90,10 +113,41 @@ export class NodiaCvGenerationStore {
         UPDATE nodia_cv_generations SET review=$4::jsonb,review_revision=review_revision+1,
           review_updated_by_actor_id=$1,updated_at=clock_timestamp()
         WHERE owner_user_id=$1 AND id=$2 AND review_revision=$3
-          AND state='ready' AND profile_id IS NOT NULL AND expires_at>clock_timestamp()
+          AND state='ready' AND (profile_id IS NOT NULL OR source_version IS NOT NULL)
+          AND expires_at>clock_timestamp()
         RETURNING *
       ) SELECT * FROM changed`,
       [owner, id, revision, JSON.stringify(review)],
+    );
+    return row ?? null;
+  }
+
+  async copyVersion(manager: EntityManager, a: VersionCopy) {
+    const [row] = await manager.query<CvGenerationRow[]>(
+      `INSERT INTO nodia_cv_generations (id,owner_user_id,auth_session_public_id,profile_revision,
+         request_key,request_hash,state,language,purpose_version,prompt_version,profile_snapshot,offer_text,
+         vacancy_title,vacancy_company,configuration_generation,session_generation,resource_key,scope_hash,
+         draft,review,review_revision,queue_expires_at,expires_at,source_version)
+       VALUES ($1,$2,$3,$4,$5,$6,'ready',$7,$8,'',$9::jsonb,'',$10,$11,'','','',$6,
+         $12::jsonb,$13::jsonb,1,clock_timestamp(),clock_timestamp()+interval '24 hours',$14::jsonb)
+       ON CONFLICT (owner_user_id,request_key) DO NOTHING
+       RETURNING *`,
+      [
+        a.id,
+        a.owner,
+        a.sessionId,
+        a.profile.revision,
+        a.requestKey,
+        a.requestHash,
+        a.draft.locale,
+        CV_VERSION_COPY_PURPOSE,
+        JSON.stringify(a.profile),
+        a.vacancyTitle,
+        a.vacancyCompany,
+        JSON.stringify(a.draft),
+        JSON.stringify(a.review),
+        JSON.stringify(a.source),
+      ],
     );
     return row ?? null;
   }
@@ -103,15 +157,16 @@ export class NodiaCvGenerationStore {
       `INSERT INTO nodia_cv_generations (id,owner_user_id,auth_session_public_id,profile_id,profile_revision,
          request_key,request_hash,state,language,purpose_version,prompt_version,profile_snapshot,offer_text,vacancy_title,
          vacancy_company,selection_snapshot,configuration_generation,session_generation,resource_key,
-         scope_hash,qualification,queue_expires_at,expires_at)
+         scope_hash,qualification,queue_expires_at,expires_at,edit_input,source_version)
        VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',$8,$9,$10,$11::jsonb,$12,$13,$14,$15::jsonb,$16,$17,
-         $18,$19,$20,clock_timestamp()+$21*interval '1 second',clock_timestamp()+interval '24 hours')
+         $18,$19,$20,clock_timestamp()+$21*interval '1 second',
+         least(clock_timestamp()+interval '24 hours',$22::timestamptz),$23::jsonb,$24::jsonb)
        RETURNING *`,
       [
         a.id,
         a.owner,
         a.sessionId,
-        a.profile.id,
+        a.sourceVersion ? null : a.profile.id,
         a.profile.revision,
         a.input.request_key,
         a.requestHash,
@@ -129,9 +184,26 @@ export class NodiaCvGenerationStore {
         a.scopeHash,
         a.qualification,
         a.waitSeconds,
+        a.baseExpiresAt,
+        a.editInput ? JSON.stringify(a.editInput) : null,
+        a.sourceVersion ? JSON.stringify(a.sourceVersion) : null,
       ],
     );
     return row;
+  }
+
+  async hasUnresolvedEdit(
+    manager: EntityManager,
+    owner: string,
+    requestHash: string,
+  ) {
+    const [row] = await manager.query<{ present: boolean }[]>(
+      `SELECT EXISTS (SELECT 1 FROM nodia_cv_generations
+        WHERE owner_user_id=$1 AND request_hash=$2 AND edit_input IS NOT NULL
+          AND state IN ('queued','running','unknown') AND expires_at>clock_timestamp()) AS present`,
+      [owner, requestHash],
+    );
+    return row?.present === true;
   }
 
   async checkQueue(
@@ -159,12 +231,14 @@ export class NodiaCvGenerationStore {
   }
 
   async next(manager: EntityManager, globalWorkers: number, onlyId?: string) {
+    // Chat and Teacher track their actor barriers in their own job tables.
     const [row] = await manager.query<CvGenerationRow[]>(
       `SELECT g.* FROM nodia_cv_generations g
        WHERE g.state='queued' AND g.queue_expires_at>clock_timestamp() AND g.expires_at>clock_timestamp()
        AND ($1::uuid IS NULL OR g.id=$1)
        AND NOT EXISTS (SELECT 1 FROM nodia_ai_runtime_slots s WHERE s.resource_key=g.resource_key AND s.state<>'free')
-       AND NOT EXISTS (SELECT 1 FROM ai_generation_operations o WHERE o.actor_id=g.owner_user_id AND o.acknowledged_at IS NULL)
+       AND NOT EXISTS (SELECT 1 FROM ai_generation_operations o WHERE o.actor_id=g.owner_user_id
+         AND o.owner_kind IN ('flashcard_library','cv') AND o.acknowledged_at IS NULL)
        AND NOT EXISTS (SELECT 1 FROM teacher_generation_jobs j WHERE j.actor_id=g.owner_user_id AND j.state IN ('running','unknown') AND j.blocks_duplicate)
        AND NOT EXISTS (SELECT 1 FROM nodia_ai_jobs j JOIN nodia_ai_conversations c ON c.id=j.conversation_id
          WHERE c.owner_id=g.owner_user_id AND j.state IN ('leased','unknown'))
@@ -194,7 +268,7 @@ export class NodiaCvGenerationStore {
         descriptor.provider !== configuration.providerKey ||
         descriptor.generation_id !== row.id ||
         descriptor.actor_id !== row.owner_user_id ||
-        descriptor.profile_id !== row.profile_id ||
+        descriptor.profile_id !== cvGenerationProfileId(row) ||
         descriptor.profile_revision !== row.profile_revision ||
         descriptor.connection_id !== configuration.connectionId ||
         descriptor.model_id !== selection.model_id ||
@@ -228,7 +302,7 @@ export class NodiaCvGenerationStore {
        SELECT deadline_at FROM changed`,
       [
         row.id,
-        policy.timing.provider_dispatch_seconds,
+        cvGenerationDispatchSeconds(selection.mode, policy),
         policy.timing.lease_seconds,
       ],
     );
@@ -268,7 +342,7 @@ export class NodiaCvGenerationStore {
     const [row] = await manager.query<CvOperation[]>(
       `SELECT o.id,o.phase,o.started_exchanges,o.request_hash,o.runtime_fence,o.api_owner_identity,
         o.agentic_transport_descriptor,o.cv_agentic_native,o.cv_gemini_request_hash,o.terminal_proof,
-        (s.state='held' AND g.state='running' AND g.profile_id IS NOT NULL AND
+        (s.state='held' AND g.state='running' AND (g.profile_id IS NOT NULL OR g.source_version IS NOT NULL) AND
           g.deadline_at>clock_timestamp() AND g.lease_until>clock_timestamp()) AS valid_lease
        FROM ai_generation_operations o JOIN nodia_cv_generations g ON g.id=o.cv_generation_id
        JOIN nodia_ai_runtime_slots s ON s.resource_key=o.resource_key AND s.generation_operation_id=o.id
@@ -570,17 +644,32 @@ export class NodiaCvGenerationStore {
     row: CvGenerationRow,
     draft: CvTailoringDraft,
     responseHash: string,
+    editedReview?: CvDraftReviewContent,
   ) {
+    const offer = row.offer_text ?? '';
+    const options = draft.technologyOptions ?? analyzeCvTechnologies(
+      draft,
+      row.profile_snapshot ? minimizeCvText(row.profile_snapshot)(offer) : '',
+    );
+    const newTechnologies = !row.qualification && options.length
+      ? {
+          included: options.filter(({ kind, in_profile }) =>
+            in_profile && (kind === 'required' || kind === 'preferred')).map(({ name }) => name),
+          additions: [],
+        }
+      : undefined;
+    const review = editedReview ?? {
+      included_fact_ids: draft.selectedFacts.map(({ id }) => id),
+      evidence: [],
+      ...(newTechnologies ? { technologies: newTechnologies } : {}),
+    } satisfies CvDraftReviewContent;
     await manager.query(
       `UPDATE nodia_cv_generations SET state='ready',draft=$2::jsonb,review=$3::jsonb,review_revision=1,
        error_code=NULL,lease_until=NULL,updated_at=clock_timestamp() WHERE id=$1`,
       [
         row.id,
-        JSON.stringify(draft),
-        JSON.stringify({
-          included_fact_ids: draft.selectedFacts.map(({ id }) => id),
-          evidence: [],
-        } satisfies CvDraftReviewContent),
+        JSON.stringify(options.length ? { ...draft, technologyOptions: options } : draft),
+        JSON.stringify(review),
       ],
     );
     if (row.qualification && row.selection_snapshot?.mode !== 'agentic') {
@@ -663,7 +752,7 @@ export class NodiaCvGenerationStore {
     );
     await manager.query(
       `WITH due AS (SELECT id FROM nodia_cv_generations WHERE state<>'expired'
-        AND (expires_at<=clock_timestamp() OR profile_id IS NULL)
+        AND (expires_at<=clock_timestamp() OR (profile_id IS NULL AND source_version IS NULL))
         ORDER BY expires_at,id LIMIT 30 FOR UPDATE SKIP LOCKED)
        UPDATE nodia_cv_generations g SET ${expireFields} FROM due WHERE g.id=due.id`,
     );

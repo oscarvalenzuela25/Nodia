@@ -228,3 +228,11 @@ La autorización fina descrita en la entrega original debe interpretarse según 
 `GET /api/v1/invoices/verify-ia-providers` y `POST /api/v1/invoices/analyze` conservaban `RequireAction('invoice:analyze')` y devolvían 403 a usuarios sin esa acción, aunque pudieran entrar al módulo de Negocios. Se retira esa exigencia de ambos handlers, incluidos aliases singular/plural y `verify-ia-provider`, conforme a la política vigente. Se conservan autenticación global, validación de entradas/archivos y comprobaciones de configuración IA.
 
 `npm run test:invoice-access:integration` verifica el pipeline HTTP compilado con AuthGuard, AuthenticateRequestUseCase y ActionPermissionGuard reales: usuario sin acciones obtiene 200 en verificación y alcanza el caso de uso de análisis; archivo ausente y UUID inválido generan 400; solicitudes anónimas/sesiones revocadas generan 401. Una ruta de control con permiso explícito sigue devolviendo 403: el guard global no fue deshabilitado. Solo fronteras de token/sesión/persistencia sintéticas; sin Google, DB configurada ni inferencias. Server: 598 pruebas en 98 archivos, build/lint correctos con siete avisos históricos. Reinicio del proceso sin watch y smoke con sesión real pendientes.
+
+## Presentación de la validación inicial — 2026-11-28
+
+**Validando tu sesión** y **Comprobando acceso al módulo** reutilizan el
+panel de estado de Nodia. Cada espera anuncia su mensaje en la región
+de estado accesible. La animación del indicador respeta la preferencia
+de movimiento reducido. La sesión y el acceso mantienen sus
+comprobaciones y la recuperación ya prevista cuando se produce un fallo.

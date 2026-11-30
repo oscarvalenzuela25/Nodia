@@ -460,6 +460,54 @@ describe("ProductInvoiceImport Component", () => {
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
   });
 
+  it("prepares catalog edits in the extracted row and includes them only on invoice confirmation", async () => {
+    const invoiceProvider = {
+      id: "8", name: "Distribuidora Central", business_id: cashBusinessId, tax: 19, use_ocr: true, is_active: true, created_at: "",
+    };
+    vi.mocked(businessServices.getProviders).mockImplementation(async params => ({
+      data: params?.q?.use_ocr_eq ? [invoiceProvider] : [invoiceProvider, { ...invoiceProvider, id: "9", name: "Proveedor alternativo", use_ocr: false }],
+      meta: cashPage,
+    }));
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("DRAFT-OPTIONS"));
+    mockConfirmation();
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+    await user.click(await screen.findByTestId("invoice-row-actions-0"));
+    await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
+
+    const form = within(screen.getByRole("dialog"));
+    await user.type(form.getByRole("textbox", { name: "Código de barras" }), "00042");
+    await user.click(form.getByRole("button", { name: "Unidad de medida" }));
+    await user.click(await screen.findByRole("option", { name: "Kilos" }));
+    const productProvider = form.getByRole("button", { name: "Proveedor" });
+    await waitFor(() => expect(productProvider).toHaveAttribute("aria-disabled", "false"));
+    expect(productProvider).toHaveTextContent("Distribuidora Central");
+    await user.click(productProvider);
+    await user.click(await screen.findByRole("option", { name: "Proveedor alternativo" }));
+    const alternateEnabled = form.getByRole("switch", { name: "Usar precio alternativo" });
+    await user.click(alternateEnabled);
+    await user.click(form.getByTestId("save-row-edit"));
+    expect(form.getByText(i18n.t("business:invoice_validation_offer"))).toBeVisible();
+    expect(form.getByRole("textbox", { name: "Código de barras" })).toHaveValue("00042");
+    fireEvent.change(form.getByRole("spinbutton", { name: /^Precio alternativo/ }), { target: { value: "0" } });
+    await user.click(form.getByRole("switch", { name: "Permitir ventas con stock 0" }));
+    await user.click(form.getByRole("switch", { name: "Activo" }));
+    await user.click(form.getByTestId("save-row-edit"));
+    await waitForDraftReady();
+    expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId("submit-invoice-products"));
+    await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalled());
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).toMatchObject({
+      fields: { invoice: { provider_id: "8" }, items: [{
+        kind: "create", allow_zero_stock_sales: true,
+        product: { barcode: "00042", measurement_unit: "kg", provider_id: "9", offer_price: 0, is_offer_enabled: true, is_active: false },
+      }] },
+    });
+  });
+
   it("edits a default sale price from its row pencil without writing until invoice confirmation", async () => {
     setupCashBusiness();
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PRICE-PENCIL"));
@@ -765,7 +813,11 @@ describe("ProductInvoiceImport Component", () => {
     expect(screen.getByText("Importadora Andes")).toBeInTheDocument();
   });
 
-  it("disables upload input and dropzone when no provider is selected", async () => {
+  it("updates the provider hint when selecting and clearing a provider, and preserves the file", async () => {
+    vi.mocked(businessServices.getProviders).mockResolvedValueOnce({
+      data: [{ id: "prov-1", name: "Distribuidora Central", business_id: "biz-123", tax: 0, use_ocr: true, is_active: true, created_at: "" }],
+      meta: cashPage,
+    });
     renderWithClient(
       <ProductInvoiceImport
         businessId="biz-123"
@@ -776,10 +828,12 @@ describe("ProductInvoiceImport Component", () => {
 
     const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
     const dropzone = screen.getByTestId("invoice-dropzone");
+    const providerHelper = "Debes seleccionar un proveedor para poder cargar y analizar la factura.";
 
     // Disabled initially
     expect(fileInput).toBeDisabled();
     expect(dropzone).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText(providerHelper)).toBeVisible();
     expect(
       screen.getByText(/Selecciona un proveedor para habilitar la carga de la factura/i)
     ).toBeInTheDocument();
@@ -795,9 +849,47 @@ describe("ProductInvoiceImport Component", () => {
     // Now enabled
     expect(fileInput).not.toBeDisabled();
     expect(dropzone).toHaveAttribute("aria-disabled", "false");
+    expect(screen.queryByText(providerHelper)).not.toBeInTheDocument();
     expect(
       screen.getByText(/Haz clic o arrastra tu factura aquí/i)
     ).toBeInTheDocument();
+
+    await user.upload(fileInput, new File(["synthetic"], "keep-invoice.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByRole("button", { name: "Limpiar selección" }));
+
+    expect(screen.getByRole("button", { name: "Proveedor vinculado" })).toHaveFocus();
+    expect(screen.getByText(providerHelper)).toBeVisible();
+    expect(screen.getByText("Factura cargada: keep-invoice.pdf")).toBeVisible();
+    expect(screen.queryByText(/Haz clic o arrastra otro archivo/i)).not.toBeInTheDocument();
+    expect(dropzone).toHaveAccessibleName(/Selecciona un proveedor para habilitar la carga de la factura/i);
+    expect(fileInput).toBeDisabled();
+    expect(businessServices.analyzeInvoice).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed catalog in English when the selected provider cannot enable uploads", async () => {
+    const language = i18n.language;
+    await i18n.changeLanguage("en");
+    try {
+      vi.mocked(businessServices.getProducts).mockRejectedValueOnce(new Error("Synthetic catalog failure"));
+      renderWithClient(<ProductInvoiceImport businessId="biz-123" onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+
+      const provider = screen.getByRole("button", { name: "Linked Provider" });
+      await waitFor(() => expect(provider).toHaveAttribute("aria-disabled", "false"));
+      await user.click(provider);
+      await user.click(await screen.findByRole("option", { name: "Distribuidora Central" }));
+
+      const dropzone = screen.getByTestId("invoice-dropzone");
+      expect(dropzone).toHaveAccessibleName("The product catalog could not be loaded. Retry to continue.");
+      expect(screen.getByTestId("invoice-file-input")).toBeDisabled();
+      expect(screen.queryByText("You must select a provider to upload and analyze the invoice.")).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Retry" }));
+      await waitFor(() => expect(dropzone).toHaveAccessibleName(/Click or drag your invoice here/));
+      expect(screen.getByTestId("invoice-file-input")).toBeEnabled();
+      expect(businessServices.analyzeInvoice).not.toHaveBeenCalled();
+    } finally {
+      await act(() => i18n.changeLanguage(language));
+    }
   });
 
   it("renders upload area and triggers file selection", async () => {

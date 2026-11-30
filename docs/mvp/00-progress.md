@@ -9,7 +9,100 @@ autenticar Gemini. [Recibo](../evidence/product-price-rules-and-zero-stock-20261
 El corte local activa el control de stock en altas, incorpora el permiso de
 vender con saldo cero y pide confirmación para quitar una fila del OCR.
 La regla de precios entre productos se implementa en Productos y OCR con
-vigencia independiente de configuración y divisor. [Plan94 §49](94-business-point-of-sale-and-product-refactor.md#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
+vigencia independiente de configuración y divisor. [Plan94 §51](94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
+
+**NodiaAI — conciliación Agentic y recuperación de observación,
+2026-11-29.** El candidato local reconcilia turnos inciertos con
+recibo terminal nativo, conserva el ACK diferido y recupera las
+consultas del chat ante HTTP 429. Teacher conserva el recibo cuando
+v1 carece de enlace al destino. La aceptación productiva continúa
+en el [plan de QA](../QA/plan-fix-nodiaai-lecturas-20261129.md).
+
+**Negocios — edición y vinculación OCR, 2026-11-28.** El candidato local
+incorpora código de barras, unidad, proveedor y precio alternativo a la
+revisión del borrador. La cabecera de Negocios libera el espacio del
+título y los estados iniciales de acceso comparten presentación.
+[Plan94 §50](94-business-point-of-sale-and-product-refactor.md#50-edición-y-vinculación-de-productos-del-ocr--2026-11-28).
+
+**Nodia CV — enlaces en PDF, 2026-11-28.** El candidato local enlaza los
+DOI y las URL de verificación de las certificaciones seleccionadas.
+La integración comprobó sus destinos en las cinco plantillas y en
+copias editables. [Plan113 §28](113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28).
+
+**Nodia CV — plantilla Profesional, 2026-11-28.** El candidato local
+elige Profesional para los CV nuevos y sitúa Habilidades técnicas tras
+el resumen en el orden inicial. [Plan113 §27](113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
+
+**Biblioteca e importación de Sets grandes — 2026-11-28.** La rama
+admite mazos independientes, restaura su asignación posterior a un
+Set y añade selección por superficie en la biblioteca. El JSON v1
+de Sets admite hasta 30 mazos de 20 tarjetas con revisión por mazo
+y guardado transaccional. [Plan112](112-teacher-flashcards-plan.md#biblioteca-e-importación-de-sets-grandes--2026-11-28).
+
+**Mazos y Sets de Teacher — 2026-11-28.** La rama local integra el árbol
+con 30 mazos por página, creación manual y JSON con destino revisable.
+La migración conserva los mazos históricos y la baja de un Set retira
+sus descendientes. PostgreSQL aislado y Chromium con respuestas de
+prueba verificaron los recorridos. [Plan112](112-teacher-flashcards-plan.md#mazos-y-sets--2026-11-28).
+
+**Nodia CV — revisión de requisitos y documentos de postulación, 2026-11-27.**
+La vista previa enlaza requisitos y evidencia. La revisión incorpora
+tecnologías confirmadas y recordatorios de estudio. Editorial y
+Contemporánea se incorporan a la preparación de PDF. Las cartas de
+presentación y recomendación se descargan por separado desde el editor.
+[Plan113 §25](113-nodia-cv-implementation-plan.md#25-requisitos-tecnologías-y-documentos-de-postulación--2026-11-27).
+
+**Nodia CV — oferta extensa con Gemini Agentic, 2026-11-26.**
+La oferta reportada generó borradores y PDF verificados con Hydrogen
+Alto y Neon Bajo tras ajustar la entrega estructurada de Gemini. La
+misma oferta también pasó con Sol Agentic y Terra por API key en el
+release anterior.
+[Verificación en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#oferta-extensa-y-gemini-agentic).
+
+**Nodia CV — copia editable y limpieza del formulario, 2026-11-26.**
+Producción verificó el regreso al formulario limpio, la edición de una
+copia guardada, el PDF original intacto y la generación con otra
+selección después de un resultado incierto de Hydrogen Alto.
+[Verificación en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#limpiar-campos-y-editar-una-copia-guardada) ·
+[Plan113 §23](113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26).
+
+**Nodia CV — borrador editable con IA, 2026-11-26.** Producción verificó
+el desbloqueo con una referencia antigua, guardado y descarte al salir,
+edición aplicada con GPT-6.1 Sol Agentic y conservación del original
+con GPT-6.1 Terra por API key. Se reabrió el PDF de la revisión editada.
+[Pruebas en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md).
+
+**FreeLLMAPI después de OpenCode — 2026-11-26.** El
+[plan116](116-freellmapi-integration-plan.md) define ocho pruebas de piloto
+y la integración posterior por API key. La primera comprobación exige una
+ruta explícita y un solo envío al destino ante éxito y fallos. La versión
+actual se evaluó mediante lectura de código y documentación.
+
+**Nodia CV — primera generación con selección compatible, 2026-11-26.**
+El primer borrador puede usar el modelo elegido sin un recibo previo de
+CV. Al salir de Generar CV se limpian la vista previa y los requisitos.
+Las versiones nuevas conservan el análisis de la revisión para la reapertura.
+El navegador verificó generación y PDF con cuatro modelos y recuperó los
+requisitos de una versión nueva y otra histórica.
+[QA de producción](../evidence/nodia-cv-first-use-production-20261126.md).
+[Plan113 §20](113-nodia-cv-implementation-plan.md#20-primera-generación-y-recuperación-por-versión--2026-11-26).
+
+**GPT-6.1 Sol en Nodia CV — 2026-11-26.** Producción ofrece GPT-6.1 Sol
+en Medio y GPT-6.2 Sol en Alto. El navegador generó un borrador
+y verificó la lectura del PDF con 6.1 Sol.
+[Plan113 §19](113-nodia-cv-implementation-plan.md#19-gpt-61-sol-en-el-selector-agentic--2026-11-26).
+
+**Nodia CV Agentic en producción — 2026-11-26.** El backend corregido
+`1239145f` procesó la calificación de ChatGPT y el navegador generó,
+guardó, reabrió y descargó un CV con GPT-6.2 Sol en Alto. La prueba de
+Gemini Hydrogen en Alto cerró con resultado remoto incierto al faltar
+la finalización estructurada. El selector de Gemini quedó bloqueado en ese release.
+[Verificación por selección](113-nodia-cv-implementation-plan.md#publicación-y-prueba-en-navegador).
+
+**Pagos combinados y filtro de Ventas — 2026-11-25.** Client y Server
+incorporan el diseño aprobado en la rama local. El POS admite hasta tres
+medios en un checkout y Ventas muestra sus importes por medio.
+[Plan94 §49](94-business-point-of-sale-and-product-refactor.md#49-pagos-combinados-y-total-filtrado-en-ventas--2026-11-25).
 
 **Incorporación de OpenCode — 2026-11-25.** El
 [catastro de modelos](114-ai-model-usage-inventory.md) reúne los recorridos

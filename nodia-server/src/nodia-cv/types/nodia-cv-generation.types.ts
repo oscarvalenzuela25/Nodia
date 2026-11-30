@@ -6,8 +6,13 @@ import type {
   CvProviderDescriptor,
   CvProviderReceipt,
 } from '../agentic/nodia-cv-agentic-provider.js';
-import type { CvTailoringDraft, PreparedCvTailoring } from '../engine/index.js';
-import type { NodiaCvProfileDetail } from './nodia-cv-profile.types.js';
+import type {
+  CvEvidenceSection,
+  CvTailoringDraft,
+  PreparedCvTailoring,
+} from '../engine/index.js';
+import type { NodiaCvGenerationProfileSnapshot } from './nodia-cv-profile.types.js';
+import type { CvPdfTemplate } from '../pdf/nodia-cv-pdf-contract.js';
 
 export type CvGenerationState =
   'queued' | 'running' | 'ready' | 'failed' | 'unknown' | 'expired';
@@ -18,13 +23,39 @@ export interface CvDraftReviewEvidence {
   detail: string;
 }
 
+export interface CvTechnologyAddition {
+  name: string;
+  status: 'confirmed' | 'study';
+  source?: string;
+  detail?: string;
+}
+
+export interface CvTechnologyReview {
+  included: string[];
+  additions: CvTechnologyAddition[];
+}
+
 export interface CvDraftReviewContent {
   included_fact_ids: string[];
   evidence: CvDraftReviewEvidence[];
+  section_order?: CvEvidenceSection[];
+  technologies?: CvTechnologyReview;
 }
 
 export interface CvDraftReview extends CvDraftReviewContent {
   revision: number;
+}
+
+export interface CvEditInput {
+  base_generation_id: string;
+  base_revision: number;
+  instructions: string;
+}
+
+export interface CvSourceVersion {
+  id: string;
+  template: CvPdfTemplate;
+  offer_sha256: string;
 }
 
 export interface CvGenerationRow {
@@ -38,7 +69,7 @@ export interface CvGenerationRow {
   language: 'es' | 'en';
   purpose_version: string;
   prompt_version: string;
-  profile_snapshot: NodiaCvProfileDetail | null;
+  profile_snapshot: NodiaCvGenerationProfileSnapshot | null;
   offer_text: string | null;
   vacancy_title: string | null;
   vacancy_company: string | null;
@@ -49,6 +80,8 @@ export interface CvGenerationRow {
   scope_hash: string;
   qualification: boolean;
   draft: CvTailoringDraft | null;
+  edit_input: CvEditInput | null;
+  source_version: CvSourceVersion | null;
   review: CvDraftReviewContent | null;
   review_revision: number | null;
   error_code: string | null;

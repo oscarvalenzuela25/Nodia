@@ -57,12 +57,12 @@ export function reviewLatestInvoiceStock(
     : { ...setInvoiceStockTracking(next, false), allowZeroSales };
 }
 
-type StockError = "business:stock_tracking.invalid" | "business:ocr_stock_replace_invalid_balance";
+type StockError = "business:stock_tracking.invalid" | "business:ocr_stock_replace_invalid_balance" | "business:invoice_stock_unit_replace";
 type StockResult =
   | { error: StockError }
   | { error?: never; projectedBalance?: number; action?: OcrStockAction };
 
-export function evaluateInvoiceStock(review: InvoiceStockReview | undefined, invoicedQuantity: number): StockResult {
+export function evaluateInvoiceStock(review: InvoiceStockReview | undefined, invoicedQuantity: number, changedUnit = false): StockResult {
   if (!review?.tracking) return {};
   const input = invoiceStockQuantity(review, invoicedQuantity).trim();
   const amount = quantityThousandths(input);
@@ -71,6 +71,7 @@ export function evaluateInvoiceStock(review: InvoiceStockReview | undefined, inv
     const quantity = Number(amount) / 1000;
     return { action: { mode: "replace", quantity }, projectedBalance: quantity };
   }
+  if (changedUnit) return { error: "business:invoice_stock_unit_replace" };
   const observed = quantityThousandths(review.observedBalance);
   if (observed === null) return { error: "business:ocr_stock_replace_invalid_balance" };
   if (amount === null) return {};

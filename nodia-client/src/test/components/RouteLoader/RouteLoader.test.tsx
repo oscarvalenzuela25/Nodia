@@ -37,4 +37,13 @@ describe("RouteLoader", () => {
 
     expect(screen.getByText("Cargando módulo de finanzas...")).toBeInTheDocument();
   });
+
+  it("announces an access check through one named status while the activity icon is decorative", () => {
+    render(<RouteLoader appearance="access" messageKey="auth:checking_module" />);
+
+    const message = "Comprobando acceso al módulo…";
+    expect(screen.getByRole("status", { name: message })).toHaveTextContent(message);
+    expect(screen.getByText(message)).toBeVisible();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  });
 });

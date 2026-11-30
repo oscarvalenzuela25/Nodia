@@ -1,5 +1,16 @@
 # Contexto funcional de productos para NodiaAI
 
+La [ficha del Worker durable](nodia-ai/features/durable-worker.md)
+describe la conciliación automática de turnos Agentic. En las
+[observaciones de chat](../../mvp/62-nodia-ai-ai16-observation-navigation.md#destinos-sin-representación-en-resultnavigation-v1),
+los destinos que carecen de representación en ResultNavigation v1
+conservan su recibo sin enlace.
+
+
+La [ficha candidata de pagos combinados](businesses/features/combined-sale-payments.md)
+documenta el POS manual y el filtro de Ventas. Las consultas activas de
+NodiaAI conservan el contrato firmado y el alcance de solo lectura.
+
 ## Stock opcional de Negocios — 2026-11-25
 
 La [ficha candidata de stock](businesses/features/product-stock-tracking.md)
@@ -9,7 +20,10 @@ corresponden a los flujos nativos de Negocios. La revisión 4 de las lecturas
 de catálogo e historial admite los saldos decimales. [Plan94 §47](../../mvp/94-business-point-of-sale-and-product-refactor.md#47-stock-opcional-por-producto).
 
 El [contexto candidato de Sets](studies/features/flashcard-sets.md)
-describe la agrupación y gestión nativas de mazos en Teacher.
+describe los mazos independientes, la baja completa y la importación
+revisable de hasta 30 mazos de 20 tarjetas a Sets nuevos o existentes.
+La ficha candidata orienta al flujo nativo de Teacher. El catálogo
+de NodiaAI conserva su contrato de importación por mazo.
 
 ## Calendarios y tarjetas de Teacher en NodiaAI
 
@@ -910,7 +924,7 @@ Todos los productos/módulos actuales pertenecen al alcance funcional confirmado
 
 | Producto | Carpeta documental elegida | Fuentes de partida | Fichas de contexto |
 |---|---|---|---|
-| Nodia CV (propuesto) | `nodia-cv/` | [Plan113](../../mvp/113-nodia-cv-implementation-plan.md), [guía UI](../../features/nodia-cv/ui-design.md) y [ADR119 propuesto](../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) | [Producto](nodia-cv/README.md), [perfiles](nodia-cv/features/profiles.md) y [adaptación y versiones](nodia-cv/features/tailoring-and-verified-versions.md). Borradores que documentan Perfiles, API key, revisión, PDF e historial en la rama de CV. Integración conversacional sin registrar. |
+| Nodia CV (propuesto) | `nodia-cv/` | [Plan113](../../mvp/113-nodia-cv-implementation-plan.md), [guía UI](../../features/nodia-cv/ui-design.md) y [ADR119 propuesto](../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) | [Producto](nodia-cv/README.md), [perfiles](nodia-cv/features/profiles.md) y [adaptación y versiones](nodia-cv/features/tailoring-and-verified-versions.md). Las fichas candidatas recogen Profesional como plantilla inicial y los enlaces de publicaciones y certificaciones del PDF. Integración conversacional sin registrar. |
 | Noticias | `news/` | [Plan105 §18](../../mvp/105-on-demand-tech-news.md#18-plan-de-noticias-personales) | [Producto](news/README.md), [lectura pública histórica](news/features/on-demand-reading.md) y [conexiones personales](news/features/personal-connections.md). Fichas draft/unregistered para documentación |
 | Nodia Teacher en Estudios | `studies/` | [Especificación95](../../mvp/95-studies-adaptive-learning.md), [plan96](../../mvp/96-nodia-teacher-implementation-plan.md), [upgrade101 en revisión](../../mvp/101-nodia-teacher-adaptive-upgrade-plan.md) y [ADR098 propuesto](../../architecture/decisions/ADR-098-teacher-learning-evidence-and-adaptive-progression.md) | [Producto](studies/README.md), cuatro funciones base parciales y seis nuevas planned; fichas draft/unregistered, sin publicación. Evidencia/gates de V1 no acreditan el upgrade |
 | Negocios | `businesses/` | [PRD](../../features/businesses/01-prd.md), [inventario de endpoints](../../mvp/39-nodia-ai-current-capabilities-inventory.md), [Caja109](../../mvp/109-business-cash-ledger-plan.md), [Listas110](../../mvp/110-market-shopping-lists-plan.md) | [Producto](businesses/README.md) draft excluido. Secciones de consulta publicadas para [Caja](businesses/features/cash-ledger-and-invoice-expenses.md) y [Listas de Market](businesses/features/market-shopping-lists.md). Las demás lecturas, [preparadores de efectos](businesses/features/confirmed-business-effects.md) y [análisis C03](businesses/features/active-invoice-analysis.md) conservan sus alcances. |

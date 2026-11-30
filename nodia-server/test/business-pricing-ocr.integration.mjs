@@ -15,8 +15,8 @@ import { CreateBusinessCashCategories1793690000000 } from '../dist/migrations/17
 import { CreateBusinessCashMovements1793700000000 } from '../dist/migrations/1793700000000-CreateBusinessCashMovements.js';
 import { LinkBusinessCashInvoiceExpenses1793710000000 } from '../dist/migrations/1793710000000-LinkBusinessCashInvoiceExpenses.js';
 import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000-TrackProductStock.js';
-import { AllowZeroStockProductSales1794050000000 } from '../dist/migrations/1794050000000-AllowZeroStockProductSales.js';
-import { LinkProductPriceUpdateRules1794060000000 } from '../dist/migrations/1794060000000-LinkProductPriceUpdateRules.js';
+import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
+import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { ProductService } from '../dist/product/product.service.js';
 import { Product } from '../dist/product/entities/product.entity.js';
 import { ProductLog } from '../dist/product/entities/product-log.entity.js';
@@ -100,8 +100,8 @@ try {
   try {
     await stockRunner.startTransaction();
     await new TrackProductStock1794030000000().up(stockRunner);
-    await new AllowZeroStockProductSales1794050000000().up(stockRunner);
-    await new LinkProductPriceUpdateRules1794060000000().up(stockRunner);
+    await new AllowZeroStockProductSales1794160000000().up(stockRunner);
+    await new LinkProductPriceUpdateRules1794170000000().up(stockRunner);
     await stockRunner.commitTransaction();
   } finally {
     if (stockRunner.isTransactionActive) await stockRunner.rollbackTransaction();

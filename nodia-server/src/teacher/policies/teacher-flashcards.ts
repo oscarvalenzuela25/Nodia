@@ -61,7 +61,7 @@ export function flashcardDeckDefinition(
 }
 
 export function flashcardSetId(value: unknown) {
-  return value === null ? null : requireUuid(value).toLowerCase();
+  return requireUuid(value).toLowerCase();
 }
 
 export function readFlashcardDeckPatch(input: unknown): FlashcardDeckPatch {
@@ -78,7 +78,9 @@ export function readFlashcardDeckPatch(input: unknown): FlashcardDeckPatch {
       category:
         category === null ? null : normalizeCollectionText(category, 80),
     }),
-    ...(set_id !== undefined && { setId: flashcardSetId(set_id) }),
+    ...(set_id !== undefined && {
+      setId: set_id === null ? null : flashcardSetId(set_id),
+    }),
   };
 }
 

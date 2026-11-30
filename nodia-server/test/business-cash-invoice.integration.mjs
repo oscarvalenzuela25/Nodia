@@ -17,8 +17,8 @@ import { CreateBusinessCashMovements1793700000000 } from '../dist/migrations/179
 import { LinkBusinessCashInvoiceExpenses1793710000000 } from '../dist/migrations/1793710000000-LinkBusinessCashInvoiceExpenses.js';
 import { LinkInvoiceUploadsToCashAttempts1793720000000 } from '../dist/migrations/1793720000000-LinkInvoiceUploadsToCashAttempts.js';
 import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000-TrackProductStock.js';
-import { AllowZeroStockProductSales1794050000000 } from '../dist/migrations/1794050000000-AllowZeroStockProductSales.js';
-import { LinkProductPriceUpdateRules1794060000000 } from '../dist/migrations/1794060000000-LinkProductPriceUpdateRules.js';
+import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
+import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { ProductModule } from '../dist/product/product.module.js';
 import { withBusinessCashHttpLab } from './fixtures/business-cash-http.fixture.mjs';
 
@@ -115,6 +115,8 @@ async function setup(source) {
       CONSTRAINT uq_business_product_code UNIQUE(business_id, code),
       CONSTRAINT uq_products_business_id_id UNIQUE(business_id, id)
     );
+    CREATE UNIQUE INDEX uq_products_business_barcode ON products(business_id, barcode)
+      WHERE barcode IS NOT NULL;
     CREATE TABLE product_logs(
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), product_id bigint NOT NULL REFERENCES products(id),
       code varchar(255), barcode varchar(255), name varchar(255) NOT NULL, alias varchar(255),
@@ -737,7 +739,7 @@ async function ocrRows(source, send, recorder, cash) {
     [saved[2].id],
   );
   assert.deepEqual(updated, {
-    provider_id: providers[1].id,
+    provider_id: providers[0].id,
     has_stock: true,
     track_stock: true,
     stock: 7.125,
@@ -827,6 +829,133 @@ async function counts(source) {
      (SELECT count(*)::int FROM business_cash_movements) AS movements,
      (SELECT count(*)::int FROM business_cash_movement_audit) AS audit`)
   )[0];
+}
+
+async function ocrCatalogFields(source, send, cash) {
+  const [supplier, invoiceProvider, foreign] = await source.query(
+    `INSERT INTO providers(business_id,name)
+     VALUES($1,'Catalog supplier'),($1,'Invoice supplier'),($2,'Foreign supplier') RETURNING id`,
+    [business, otherBusiness],
+  );
+  const input = (items) => ({
+    request_key: randomUUID(),
+    business_id: business,
+    invoice: {
+      provider_id: invoiceProvider.id,
+      total_amount: 750,
+      issue_date: issueDate,
+      cash_category_id: cash.id,
+    },
+    items,
+  });
+  const confirm = async (command, status, message) =>
+    response(await send('POST', ocr, '1', multipart(command)), status, message);
+  const readProduct = async (id) => (await source.query(
+    `SELECT code,barcode,measurement_unit,provider_id,offer_price,is_offer_enabled,is_active,
+       stock::float8 AS stock,track_stock,version FROM products WHERE id=$1`,
+    [id],
+  ))[0];
+  const create = productInput('create', 'catalog-options');
+  Object.assign(create.product, {
+    barcode: '0000008721',
+    measurement_unit: 'kg',
+    provider_id: supplier.id,
+    offer_price: 655,
+    is_offer_enabled: true,
+  });
+  create.track_stock = true;
+  create.stock_action = { mode: 'replace', quantity: 2.5 };
+  const withoutProvider = productInput('create', 'no-provider');
+  withoutProvider.product.provider_id = null;
+  const command = input([create, withoutProvider]);
+  const committed = await confirm(command, 201);
+  const [tracked, unassigned] = committed.result.products;
+  const captured = await readProduct(tracked.id);
+  assert.deepEqual(captured, {
+    code: 'CAT-catalog-options',
+    barcode: '0000008721',
+    measurement_unit: 'kg',
+    provider_id: supplier.id,
+    offer_price: 655,
+    is_offer_enabled: true,
+    is_active: true,
+    stock: 2.5,
+    track_stock: true,
+    version: 1,
+  });
+  assert.deepEqual(await readProduct(unassigned.id), {
+    code: 'CAT-no-provider',
+    barcode: null,
+    measurement_unit: 'unit',
+    provider_id: null,
+    offer_price: null,
+    is_offer_enabled: false,
+    is_active: true,
+    stock: 0,
+    track_stock: true,
+    version: 1,
+  });
+  assert.deepEqual(await confirm(command, 201), committed);
+  const changedIntent = structuredClone(command);
+  changedIntent.items[0].product.barcode = '0000008722';
+  await confirm(changedIntent, 409, 'business:cash_request_key_conflict');
+
+  const match = (changes, intent = {}) => productInput('manual_match', 'catalog-options', {
+    product_id: tracked.id,
+    expected_version: 1,
+    changes,
+    ...intent,
+  });
+  const baseline = await counts(source);
+  const invalidProvider = productInput('create', 'foreign-provider');
+  invalidProvider.product.provider_id = foreign.id;
+  await confirm(input([invalidProvider]), 404, notFound);
+  await confirm(input([match({ provider_id: foreign.id })]), 404, notFound);
+  const duplicate = productInput('create', 'duplicate-barcode');
+  duplicate.product.barcode = create.product.barcode;
+  await confirm(input([productInput('create', 'rolled-back'), duplicate]), 409, 'product:barcode_conflict');
+  await confirm(input([match({ offer_price: null })]), 400, 'product:selected_price_missing');
+  await confirm(input([match({ measurement_unit: 'g' })]), 400, 'product:stock_quantity_required');
+  await confirm(input([match({ measurement_unit: 'g' }, {
+    stock_action: { mode: 'add', quantity: 10 },
+  })]), 400, 'product:stock_quantity_required');
+  assert.deepEqual(await counts(source), baseline);
+  assert.deepEqual(await readProduct(tracked.id), captured);
+
+  const update = productInput('update', 'catalog-options', {
+    product_id: tracked.id,
+    expected_version: 1,
+  });
+  Object.assign(update.product, {
+    barcode: null,
+    provider_id: invoiceProvider.id,
+    offer_price: 613,
+  });
+  await confirm(input([update]), 201);
+  assert.deepEqual(await readProduct(tracked.id), {
+    ...captured, barcode: null, provider_id: invoiceProvider.id, offer_price: 613, version: 2,
+  });
+
+  const review = match({
+    measurement_unit: 'g', provider_id: null, offer_price: null,
+    is_offer_enabled: false, is_active: false,
+  }, { expected_version: 2, stock_action: { mode: 'replace', quantity: 2500 } });
+  const manual = await confirm(input([review]), 201);
+  const invoice = response(await send('GET', '/invoices/' + manual.result.invoice_id), 200);
+  assert.equal(invoice.provider_id, invoiceProvider.id);
+  assert.equal(invoice.data.extracted_items[0].quantity, 1.25);
+  assert.deepEqual(invoice.data.extracted_items[0].selected_update_fields, Object.keys(review.changes));
+  assert.deepEqual(await readProduct(tracked.id), {
+    ...captured,
+    barcode: null,
+    measurement_unit: 'g',
+    provider_id: null,
+    offer_price: null,
+    is_offer_enabled: false,
+    is_active: false,
+    stock: 2500,
+    version: 3,
+  });
 }
 
 async function recovery(source, send, recorder, prior) {
@@ -1064,8 +1193,8 @@ await withBusinessCashHttpLab(
       LinkBusinessCashInvoiceExpenses1793710000000,
       LinkInvoiceUploadsToCashAttempts1793720000000,
       TrackProductStock1794030000000,
-      AllowZeroStockProductSales1794050000000,
-      LinkProductPriceUpdateRules1794060000000,
+      AllowZeroStockProductSales1794160000000,
+      LinkProductPriceUpdateRules1794170000000,
     ],
     business,
     otherBusiness,
@@ -1084,6 +1213,7 @@ await withBusinessCashHttpLab(
     await recovery(source, send, recorder, command);
     await catalogSearch(source, send);
     await priceRules(source, send);
+    await ocrCatalogFields(source, send, replacement);
     console.log(
       JSON.stringify({
         task: 'business_cash_invoice',
@@ -1093,6 +1223,7 @@ await withBusinessCashHttpLab(
           'real_scoped_http_legacy_compatibility_and_identified_invoice_receipts',
           'single_link_sync_activity_withdraw_restore_history_version_and_totals',
           'atomic_ocr_create_update_and_manual_match_with_logs',
+          'ocr_reviewed_catalog_fields_scope_uniqueness_offer_and_unit_balance',
           'stock_add_replace_and_tracked_native_http_filters',
           'native_and_ocr_price_rules_persist_independent_scopes_and_apply_one_hop_with_exact_target_revision',
           'catalog_search_or_filters_four_fields_before_count_and_pagination',

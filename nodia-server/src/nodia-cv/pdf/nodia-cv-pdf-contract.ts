@@ -1,4 +1,4 @@
-export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/2';
+export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/4';
 
 export const CV_PDF_LIMITS = {
   blocks: 128,
@@ -8,7 +8,18 @@ export const CV_PDF_LIMITS = {
   phaseMs: 5_000,
 } as const;
 
-export type CvPdfTemplate = 'classic' | 'compact';
+export const CV_PDF_TEMPLATES = [
+  'professional',
+  'classic',
+  'compact',
+  'editorial',
+  'contemporary',
+] as const;
+export type CvPdfTemplate = (typeof CV_PDF_TEMPLATES)[number];
+
+export function isCvPdfTemplate(value: unknown): value is CvPdfTemplate {
+  return CV_PDF_TEMPLATES.some((template) => template === value);
+}
 
 export type CvPdfErrorCode =
   | 'pdf_busy'
@@ -36,6 +47,8 @@ export interface CvPdfBlock {
   text: string;
   url?: string;
   keepWithNext?: boolean;
+  bullet?: boolean;
+  trailingDate?: boolean;
 }
 
 export interface CvPdfDocument {

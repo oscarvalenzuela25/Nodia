@@ -25,6 +25,7 @@ describe("OCR related product prices", () => {
     const skipped = rememberInvoicePriceUpdate({ ...prepared, priceUpdate: null }, catalog);
     expect(invoiceConfirmationItem(skipped, businessId)).not.toHaveProperty("price_update_rule");
     expect(rememberInvoicePriceUpdate(row, new Map([[source.id, source]]))).toBe(row);
+    expect(rememberInvoicePriceUpdate(row, new Map(catalog).set(target.id, { ...target, is_active: false }))).toBe(row);
   });
 
   it("supports a price-only manual match with a separate persisted divisor and the catalog value for omitted source fields", () => {

@@ -18,6 +18,7 @@ import {
   canonicalKnowledge,
   knowledgeHash,
 } from '../../nodia-ai-context/use-case/load-nodia-ai-knowledge.use-case.js';
+import { compileNodiaAiToolSchema } from '../../nodia-ai-tools/use-case/nodia-ai-tool-registry.use-case.js';
 import { GetNodiaAiToolResultUseCase } from './get-nodia-ai-tool-result.use-case.js';
 import { projectNodiaAiToolObservation } from './project-nodia-ai-tool-observation.js';
 import * as observationProjection from './project-nodia-ai-tool-observation.js';
@@ -485,6 +486,69 @@ describe('GetNodiaAiToolResultUseCase', () => {
     });
     expect(data).toHaveLength(30);
   });
+  it('preserves a Teacher calendar receipt in the v1 observation contract', () => {
+    const f = fixture();
+    const teacherSource = readFileSync(
+      new URL(
+        '../../nodia-ai-products/contracts/teacher-study.schema.json',
+        import.meta.url,
+      ),
+      'utf8',
+    );
+    const calendarPage = compileNodiaAiToolSchema({
+      sourceJson: teacherSource,
+      definition: 'CalendarPlansPage',
+      sha256: knowledgeHash(teacherSource),
+    });
+    const observation = compileNodiaAiToolSchema({
+      sourceJson: commonSource,
+      definition: 'ToolObservation',
+      sha256: knowledgeHash(commonSource),
+    });
+    const result = {
+      data: [
+        {
+          id: chatId,
+          title: 'Synthetic study calendar',
+          active: true,
+          schedule: { kind: 'numbered', days: 30 },
+          categories: [],
+          day_count: 30,
+          completed_count: 0,
+        },
+      ],
+      meta: { page: 1, total: 1, total_pages: 1 },
+    };
+    expect(
+      calendarPage.validate(result),
+      JSON.stringify(calendarPage.validate.errors),
+    ).toBe(true);
+    const projected = projectNodiaAiToolObservation(
+      f.call,
+      {
+        ...f.tool,
+        toolName: 'nodia_teacher_calendars_list',
+        moduleKey: 'nodia_teacher',
+        resourceKey: 'teacher_calendars',
+        operationKey: 'list',
+        descriptionKey: 'nodia_ai:nodia_teacher_calendars_list',
+      },
+      { status: 'active' },
+      result,
+      '/nodia-teacher',
+    );
+    expect(
+      observation.validate(projected),
+      JSON.stringify(observation.validate.errors),
+    ).toBe(true);
+    expect(projected.result_ref).toEqual({
+      tool_call_id: callId,
+      tool_name: 'nodia_teacher_calendars_list',
+      contract_hash: f.tool.contractHash,
+    });
+    expect(projected.summary.returned).toBe(1);
+    expect(projected.navigation).toEqual([]);
+  });
   it('uses only a reauthorized property context or a module route, never provider URLs or fake detail paths', () => {
     const f = fixture();
     const result = {
@@ -638,10 +702,8 @@ describe('GetNodiaAiToolResultUseCase', () => {
       (await f.subject.observe(f.identity, callId)).navigation[0],
     ).toMatchObject({ kind: 'business_detail', id: historicalId });
   });
-  it('matches the actual business-detail data envelope and never invents support for a direct result', async () => {
+  it('matches the actual business-detail data envelope and never invents support for a direct result', () => {
     const f = fixture();
-    const { compileNodiaAiToolSchema } =
-      await import('../../nodia-ai-tools/use-case/nodia-ai-tool-registry.use-case.js');
     const sourceJson = readFileSync(
       new URL(
         '../../nodia-ai-products/contracts/business.schema.json',

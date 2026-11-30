@@ -1,4 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  IntersectionType,
+} from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsIn,
@@ -9,9 +13,18 @@ import {
   Max,
   Min,
 } from 'class-validator';
-import type { CvPdfTemplate } from '../pdf/nodia-cv-pdf-renderer.service.js';
+import {
+  CV_PDF_TEMPLATES,
+  type CvPdfTemplate,
+} from '../pdf/nodia-cv-pdf-contract.js';
+import type {
+  CvDraftRequirement,
+  CvEvidenceFact,
+  CvTechnologyOption,
+} from '../engine/index.js';
+import type { CvDraftReviewEvidence, CvTechnologyReview } from '../types/nodia-cv-generation.types.js';
+import { NodiaCvTechnologyReviewDto } from './nodia-cv-draft.dto.js';
 
-const templates = ['classic', 'compact'] as const;
 const languages = ['es', 'en'] as const;
 const queryInteger = Transform(({ value }: { value: unknown }) =>
   typeof value === 'string' && /^[1-9][0-9]*$/.test(value)
@@ -28,9 +41,15 @@ class NodiaCvDraftRevisionDto {
 }
 
 export class PrepareNodiaCvPdfDto extends NodiaCvDraftRevisionDto {
-  @ApiProperty({ enum: templates })
-  @IsIn(templates)
+  @ApiProperty({ enum: CV_PDF_TEMPLATES })
+  @IsIn(CV_PDF_TEMPLATES)
   template!: CvPdfTemplate;
+}
+
+export class CopyNodiaCvVersionDto {
+  @ApiProperty({ type: String, format: 'uuid' })
+  @IsUUID('4')
+  request_key!: string;
 }
 
 export class SaveNodiaCvVersionDto extends NodiaCvDraftRevisionDto {
@@ -81,7 +100,7 @@ export class NodiaCvPreparedPdfDto extends NodiaCvPdfVerificationDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiProperty({ type: String, format: 'uuid' }) generation_id!: string;
   @ApiProperty({ type: Number, minimum: 1 }) revision!: number;
-  @ApiProperty({ enum: templates }) template!: CvPdfTemplate;
+  @ApiProperty({ enum: CV_PDF_TEMPLATES }) template!: CvPdfTemplate;
   @ApiProperty({ enum: languages }) language!: (typeof languages)[number];
   @ApiProperty({ type: String, format: 'date-time' }) expires_at!: Date;
 }
@@ -94,8 +113,60 @@ export class NodiaCvVersionSummaryDto {
   @ApiProperty({ type: String, nullable: true }) vacancy_company!:
     string | null;
   @ApiProperty({ enum: languages }) language!: (typeof languages)[number];
-  @ApiProperty({ enum: templates }) template!: CvPdfTemplate;
+  @ApiProperty({ enum: CV_PDF_TEMPLATES }) template!: CvPdfTemplate;
   @ApiProperty({ type: String, format: 'date-time' }) created_at!: Date;
+}
+
+class NodiaCvSavedRequirementDto implements CvDraftRequirement {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) quote!: string;
+  @ApiProperty({ enum: ['required', 'preferred', 'uncertain'] })
+  kind!: CvDraftRequirement['kind'];
+  @ApiProperty({ enum: ['supported', 'confirm', 'omitted', 'gap'] })
+  coverage!: CvDraftRequirement['coverage'];
+  @ApiProperty({ type: [String] }) evidenceIds!: string[];
+}
+
+class NodiaCvSavedFactDto implements CvEvidenceFact {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiProperty({ type: String }) groupId!: string;
+  @ApiProperty({ type: String }) section!: CvEvidenceFact['section'];
+  @ApiProperty({ type: String }) field!: string;
+  @ApiProperty({ type: String }) text!: string;
+}
+
+class NodiaCvSavedEvidenceDto implements CvDraftReviewEvidence {
+  @ApiProperty({ type: String }) requirement_id!: string;
+  @ApiProperty({ type: String }) source!: string;
+  @ApiProperty({ type: String }) detail!: string;
+}
+
+class NodiaCvSavedTechnologyOptionDto implements CvTechnologyOption {
+  @ApiProperty({ type: String }) name!: string;
+  @ApiProperty({ enum: ['required', 'preferred', 'uncertain', 'outside'] })
+  kind!: CvTechnologyOption['kind'];
+  @ApiProperty({ type: Boolean }) in_profile!: boolean;
+  @ApiProperty({ type: [String] }) requirement_ids!: string[];
+}
+
+export class NodiaCvVersionAnalysisDto {
+  @ApiProperty({ type: [NodiaCvSavedRequirementDto] })
+  requirements!: CvDraftRequirement[];
+  @ApiProperty({ type: [NodiaCvSavedFactDto] }) facts!: CvEvidenceFact[];
+  @ApiProperty({ type: [NodiaCvSavedEvidenceDto] })
+  evidence!: CvDraftReviewEvidence[];
+  @ApiPropertyOptional({ type: [NodiaCvSavedTechnologyOptionDto] })
+  technology_options?: CvTechnologyOption[];
+  @ApiPropertyOptional({ type: NodiaCvTechnologyReviewDto })
+  technologies?: CvTechnologyReview;
+}
+
+export class NodiaCvVersionDetailDto extends IntersectionType(
+  NodiaCvVersionSummaryDto,
+  NodiaCvPdfVerificationDto,
+) {
+  @ApiProperty({ type: NodiaCvVersionAnalysisDto, nullable: true })
+  analysis!: NodiaCvVersionAnalysisDto | null;
 }
 
 export class NodiaCvVersionPageDto {

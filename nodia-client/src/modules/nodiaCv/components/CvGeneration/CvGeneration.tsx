@@ -1,11 +1,14 @@
-import { useId, useState } from "react";
-import { Alert, Box, Button, Chip, Divider, LinearProgress, Paper, Stack, Typography } from "@mui/material";
+import { useId, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { Alert, Box, Button, Divider, LinearProgress, Paper, Stack, Typography } from "@mui/material";
+import { visuallyHidden } from "@mui/utils";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Skeleton } from "boneyard-js/react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { sileo } from "sileo";
+import BaseModal from "../../../../components/BaseModal";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import TextInput from "../../../../components/inputs/TextInput";
@@ -13,6 +16,7 @@ import { getHttpErrorMessage } from "../../../../config/httpFeedback";
 import type { NodiaAiSelection } from "../../../nodiaAi/infrastructure/types";
 import { cvEligibilityReasonKey } from "../../infrastructure/eligibilityPresentation";
 import {
+  cvDefaultPdfTemplate,
   cvInputIdentity,
   cvOfferSchema,
   sameCvSelection,
@@ -26,26 +30,42 @@ import {
   useCvProfilesForGeneration,
 } from "../../infrastructure/generations";
 import { useProfileDetail } from "../../infrastructure/profiles";
+import type { CvPdfTemplate } from "../../infrastructure/pdfVersions";
+import { useCvDraftExit } from "../../infrastructure/useCvDraftExit";
 import {
-  cvHttpStatus,
   useCvGenerationWorkflow,
   type CvGenerationView,
 } from "../../infrastructure/useCvGenerationWorkflow";
 import CvModelSelector from "../CvModelSelector";
-import CvDraftPdf from "../CvDraftPdf";
+import { CvAiEditDialog } from "../CvAiEditDialog/CvAiEditDialog";
+import CvDraftPdf, { type CvDraftPdfHandle } from "../CvDraftPdf/CvDraftPdf";
+import CvOfferAnalysis from "../CvRequirements/CvOfferAnalysis";
+import CvApplicationDocuments from "../CvApplicationDocuments";
+import CvTechnologies from "../CvTechnologies/CvTechnologies";
 import CvDraftDocument from "./CvDraftDocument";
 import ReviewEvidenceDialog from "./ReviewEvidenceDialog";
+import { cvPreviewCoverage, cvPreviewPresentation } from "./previewPresentation";
+import { useCvEvidenceHighlight } from "./useCvEvidenceHighlight";
 import { cvPrimaryHover } from "./styles";
 
 const primaryAction = { minHeight: 44, width: { xs: "100%", sm: "auto" }, flexShrink: 0 };
 const panel = { borderRadius: 2, minWidth: 0, p: { xs: 2, sm: 2.5 } };
 const wrap = { overflowWrap: "anywhere" } as const;
-const coverageColor = { supported: "success", confirm: "warning", omitted: "info", gap: "default" } as const;
 
-type Props = { active: boolean; onCreateProfile: () => void; onDenial: () => void; onOpenVersions: () => void };
+export type CvGenerationHandle = { leave: (action: () => void) => void };
+type Props = {
+  active: boolean;
+  initialCopy: CvGenerationView | null;
+  onCreateProfile: () => void;
+  onDenial: () => void;
+  onClearCopy: () => void;
+  onOpenVersions: () => void;
+  ref?: Ref<CvGenerationHandle>;
+};
 type ReviewTarget = { view: CvGenerationView; requirement: CvRequirement };
+type EditTarget = { view: CvGenerationView; selection: NodiaAiSelection };
 
-export default function CvGeneration({ active, onCreateProfile, onDenial, onOpenVersions }: Props) {
+export default function CvGeneration({ active, initialCopy, onCreateProfile, onDenial, onClearCopy, onOpenVersions, ref }: Props) {
   const { t, i18n } = useTranslation("nodiaCv");
   const id = useId();
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -53,39 +73,40 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
   const [workingSelection, setWorkingSelection] = useState<NodiaAiSelection | null>(null);
   const [selectionDirty, setSelectionDirty] = useState(false);
   const [reviewTarget, setReviewTarget] = useState<ReviewTarget | null>(null);
+  const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+  const [savedRevision, setSavedRevision] = useState<string | null>(null);
+  const [templateChoice, setTemplateChoice] = useState<{ draftId: string; template: CvPdfTemplate } | null>(null);
+  const [writingVersion, setWritingVersion] = useState(false);
+  const pdfRef = useRef<CvDraftPdfHandle>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const modelTrigger = useRef<HTMLButtonElement>(null);
+  const prepareTitle = useRef<HTMLHeadingElement>(null);
+  if (!active && reviewTarget) setReviewTarget(null);
+  if (!active && editTarget) setEditTarget(null);
 
-  const profiles = useCvProfilesForGeneration(active);
+  const profiles = useCvProfilesForGeneration(active && !initialCopy);
   const profileDetail = useProfileDetail(active ? profileId : null);
   const catalog = useCvCatalog(active);
-  const candidateSelection = workingSelection ?? selection;
+  const candidateSelection = selectionDirty ? workingSelection : selection;
   const eligibility = useCvEligibility(candidateSelection, active);
-  const workflow = useCvGenerationWorkflow(active, onDenial);
-  const visibleProfileId = workflow.visible?.receipt.profile_id;
-  const previousProfile = useProfileDetail(
-    active && visibleProfileId !== profileId ? (visibleProfileId ?? null) : null,
-  );
-  const visibleProfileError = visibleProfileId === profileId ? profileDetail.error : previousProfile.error;
-  const privateSourceMissing = [404, 410].includes(cvHttpStatus(visibleProfileError) ?? 0);
-  const draftView = privateSourceMissing ? null : workflow.visible;
-  const draft = draftView?.receipt.draft;
-  const review = draftView?.receipt.review;
+  const workflow = useCvGenerationWorkflow(active, onDenial, initialCopy);
 
-  useCvHttpNotice(profiles.error, onDenial);
+  useCvHttpNotice(initialCopy ? null : profiles.error, onDenial);
   useCvHttpNotice(profileDetail.error, onDenial);
-  useCvHttpNotice(previousProfile.error, onDenial);
   useCvHttpNotice(catalog.error, onDenial);
   useCvHttpNotice(eligibility.error, onDenial);
   useCvHttpNotice(workflow.status.error, onDenial);
 
+  const emptyOffer: CvOffer = {
+    language: i18n.resolvedLanguage?.startsWith("en") ? "en" : "es",
+    vacancy_title: "",
+    vacancy_company: "",
+    offer_text: "",
+  };
   const { control, handleSubmit, reset } = useForm<CvOffer>({
     resolver: zodResolver(cvOfferSchema),
     mode: "onTouched",
-    defaultValues: {
-      language: i18n.resolvedLanguage?.startsWith("en") ? "en" : "es",
-      vacancy_title: "",
-      vacancy_company: "",
-      offer_text: "",
-    },
+    defaultValues: emptyOffer,
   });
   const watched = useWatch({ control });
   const validated = cvOfferSchema.safeParse(watched);
@@ -108,17 +129,71 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
       listedModel.efforts.some((effort) => effort.effort_id === selection?.effort_id)),
   );
   const draftInput =
-    profile && profileRevisionCurrent && selection && validated.success
+    !initialCopy && profile && profileRevisionCurrent && selection && validated.success
       ? { ...validated.data, profile_id: profile.id, profile_revision: profile.revision, selection }
       : null;
   const identity = draftInput ? cvInputIdentity(draftInput) : null;
-  const previous = Boolean(
-    draftView &&
-    (identity !== cvInputIdentity(draftView.intent) ||
-      workflow.tracked?.receipt.id !== draftView.receipt.id ||
-      workflow.busy ||
-      workflow.uncertain),
+  const visible = workflow.visible;
+  const template = templateChoice &&
+    [visible?.receipt.id, visible?.receipt.edit?.base_generation_id].includes(templateChoice.draftId)
+    ? templateChoice.template
+    : visible?.receipt.source_version?.template ?? cvDefaultPdfTemplate;
+  const draftView = visible && !workflow.busy && !workflow.uncertain &&
+    (initialCopy || (!selectionDirty && identity === cvInputIdentity(visible.intent))) ? visible : null;
+  const draft = draftView?.receipt.draft;
+  const review = draftView?.receipt.review;
+  const draftId = draftView?.receipt.id ?? null;
+  const highlight = useCvEvidenceHighlight(draftId, previewRef, draft?.requirements);
+  const { activeRequirement, pinnedRequirement } = highlight;
+  const preview = draftView && cvPreviewPresentation(draftView, i18n.getFixedT(draftView.receipt.language, "nodiaCv"));
+  const describeEvidence = (requirement: CvRequirement) => t(
+    preview?.linkedRequirements.has(requirement.id) ? "preview_evidence_linked" : "preview_evidence_missing",
+    { quote: requirement.quote },
   );
+  const visibleReview = visible?.receipt.review;
+  const revisionKey = visible && visibleReview ? visible.receipt.id + ":" + visibleReview.revision : null;
+  const unsaved = Boolean(revisionKey && revisionKey !== savedRevision);
+  const exit = useCvDraftExit({
+    unsaved,
+    save: () => pdfRef.current?.saveForExit() ?? Promise.resolve(false),
+    retire: (saved) => {
+      workflow.discardDraft();
+      if (!saved) sileo.success({ title: t("draft_exit_discarded") });
+    },
+  });
+  const clearFields = () => {
+    workflow.clearPresentation();
+    reset(emptyOffer);
+    setProfileId(null);
+    setSelection(null);
+    setWorkingSelection(null);
+    setSelectionDirty(false);
+    setSavedRevision(null);
+    setReviewTarget(null);
+    setEditTarget(null);
+    setTemplateChoice(null);
+  };
+  useImperativeHandle(ref, () => ({
+    leave: (action) => exit.request(() => {
+      if (visible) clearFields();
+      action();
+    }),
+  }));
+  const hasFields = Boolean(
+    initialCopy || profileId || selection || selectionDirty || workflow.receipt || workflow.uncertain ||
+    workflow.priorRequest || workflow.admissionError ||
+    watched.offer_text || watched.vacancy_title || watched.vacancy_company || watched.language !== emptyOffer.language
+  );
+  const clearForm = () => exit.request(() => {
+    clearFields();
+    if (initialCopy) onClearCopy();
+    else requestAnimationFrame(() => prepareTitle.current?.focus());
+    if (!unsaved) sileo.success({ title: t("generation_fields_cleared") });
+  });
+  const chooseAnotherModel = () => {
+    modelTrigger.current?.focus();
+    if (modelTrigger.current?.getAttribute("aria-expanded") === "false") modelTrigger.current.click();
+  };
   const unknownSame = identity !== null && workflow.hasUnknown(identity);
   const appliedEligibility =
     eligibility.isSuccess && sameCvSelection(eligibility.data.selection, selection)
@@ -139,24 +214,24 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
     catalog.isFetching ||
     workflow.busy ||
     workflow.working ||
+    writingVersion ||
     Boolean(workflow.uncertain) ||
-    Boolean(workflow.restorable) ||
     Boolean(unknownSame);
   const status = workflow.receipt?.state;
-  const displayedState =
-    workflow.expired || (status === "ready" && !draftView)
-      ? "generation_expired"
-      : status
-        ? "generation_state." + status
-        : null;
+  const displayedState = workflow.expired
+    ? "generation_expired"
+    : status && (status !== "ready" || draftView)
+      ? "generation_state." + status
+      : null;
 
-  const submit = handleSubmit(
+  const submitDraft = (resumeMissing = false) => handleSubmit(
     (values) => {
       if (blocked || !profile || !selection) return;
-      workflow.generate(
-        { ...values, profile_id: profile.id, profile_revision: profile.revision, selection },
-        profile,
-      );
+      const input = { ...values, profile_id: profile.id, profile_revision: profile.revision, selection };
+      exit.request(() => {
+        if (resumeMissing) void workflow.resumeMissing(input, profile);
+        else workflow.generate(input, profile);
+      });
     },
     (errors) => {
       if (errors.offer_text) requestAnimationFrame(() => document.getElementById(id + "-offer")?.focus());
@@ -166,43 +241,29 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
         requestAnimationFrame(() => document.getElementById(id + "-vacancy_company")?.focus());
     },
   );
-  const forPreviewAvailable = Boolean(draftView && draft);
-  const reviewReady = Boolean(
-    draftView &&
-    review &&
-    !previous &&
+  const submit = submitDraft();
+  const forPreviewAvailable = Boolean(preview);
+  const pdfReady =
     !workflow.status.isFetching &&
     !workflow.status.isError &&
-    !workflow.busy,
-  );
+    !workflow.busy;
+  const reviewReady = Boolean(draftView && review && pdfReady && !writingVersion);
+  const copyModelReady = eligible && selectionListed && !selectionDirty && !catalog.isError && !catalog.isFetching;
+  const editSelection = initialCopy ? (copyModelReady ? selection : null) : draftView?.receipt.selection;
   const openReview = (requirement: CvRequirement) => {
     if (reviewReady && draftView) setReviewTarget({ view: draftView, requirement });
   };
   const candidateError = eligibility.error ? getHttpErrorMessage(eligibility.error) : null;
-  const showAppliedAgenticStatus =
+  const showAppliedEligibility =
     active &&
-    selection?.mode === "agentic" &&
+    selection &&
     sameCvSelection(candidateSelection, selection) &&
     selectionListed &&
     !selectionDirty &&
     !catalog.isError &&
     !catalog.isFetching &&
     !eligibility.isFetching &&
-    (appliedEligibility !== null || eligibility.isError);
-  const restoreSaved = async () => {
-    const restored = await workflow.recover();
-    if (!restored) return;
-    setProfileId(restored.profile_id);
-    setSelection(restored.selection);
-    setWorkingSelection(null);
-    setSelectionDirty(false);
-    reset({
-      language: restored.language,
-      vacancy_title: restored.vacancy_title,
-      vacancy_company: restored.vacancy_company,
-      offer_text: restored.offer_text,
-    });
-  };
+    (eligibility.isError || (appliedEligibility && (selection.mode === "agentic" || !eligible)));
 
   return (
     <Box sx={{ containerType: "inline-size", minWidth: 0 }}>
@@ -216,7 +277,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
           "@container (min-width: 870px)": { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" },
         }}
       >
-        <Stack spacing={3} sx={{ minWidth: 0 }}>
+        <Stack sx={{ minWidth: 0, gridColumn: forPreviewAvailable ? "1 / -1" : undefined }}>
           <Stack
             component={Paper}
             variant="outlined"
@@ -224,15 +285,21 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
             sx={panel}
             aria-labelledby={id + "-prepare"}
           >
-            <Typography id={id + "-prepare"} component="h2" variant="h6" sx={{ fontWeight: 750 }}>
-              {t("generation_prepare")}
-            </Typography>
-            <QueryErrorAlert
-              isError={profiles.isError}
-              isFetching={profiles.isFetching}
-              onRetry={profiles.refetch}
-              retryVariant="outlined"
-            />
+            <Stack direction={{ xs: "column", sm: "row" }}
+              sx={{ gap: 1, alignItems: { xs: "stretch", sm: "center" }, justifyContent: "space-between" }}>
+              <Typography id={id + "-prepare"} ref={prepareTitle} tabIndex={-1}
+                component="h2" variant="h6" sx={{ fontWeight: 750 }}>
+                {t("generation_prepare")}
+              </Typography>
+              <Button type="button" variant="outlined" sx={primaryAction} onClick={clearForm}
+                disabled={!hasFields || workflow.busy || workflow.working || writingVersion || Boolean(editTarget || reviewTarget)}>
+                {t("generation_clear_fields")}
+              </Button>
+            </Stack>
+            {!initialCopy && (
+              <QueryErrorAlert isError={profiles.isError} isFetching={profiles.isFetching}
+                onRetry={profiles.refetch} retryVariant="outlined" />
+            )}
             {profileId && (
               <QueryErrorAlert
                 isError={profileDetail.isError}
@@ -241,7 +308,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                 retryVariant="outlined"
               />
             )}
-            {noProfiles && (
+            {!initialCopy && noProfiles && (
               <Alert severity="info">
                 <Stack spacing={1} sx={{ alignItems: { xs: "stretch", sm: "flex-start" } }}>
                   <Typography variant="body2">{t("generate_needs_profile")}</Typography>
@@ -256,9 +323,22 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
               spacing={2}
               noValidate
               onSubmit={(event) => {
-                void submit(event);
+                if (initialCopy) event.preventDefault();
+                else void submit(event);
               }}
             >
+              {initialCopy ? (
+                <Alert severity="info">
+                  <Typography variant="body2" sx={wrap}>
+                    {t("version_copy_profile", {
+                      profile: initialCopy.profile.profile_name,
+                      language: t(`document_language.${initialCopy.receipt.language}`),
+                    })}
+                  </Typography>
+                  <Typography variant="body2">{t("version_copy_offer_unavailable")}</Typography>
+                  <Typography variant="body2">{t("version_copy_choose_model")}</Typography>
+                </Alert>
+              ) : <>
               <SelectSingleInput
                 id={id + "-profile"}
                 label={t("generation_profile")}
@@ -346,6 +426,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                   />
                 )}
               />
+              </>}
               <Divider />
               <Stack
                 direction={{ xs: "column", sm: "row" }}
@@ -356,6 +437,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                 }}
               >
                 <CvModelSelector
+                  triggerRef={modelTrigger}
                   connections={connections}
                   selection={selection}
                   onSelectionChange={setWorkingSelection}
@@ -380,7 +462,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                     if (!catalog.isFetching) void catalog.fetchNextPage();
                   }}
                 />
-                <Button
+                {!initialCopy && <Button
                   type="submit"
                   variant="contained"
                   startIcon={<AutoAwesomeOutlined />}
@@ -389,19 +471,19 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                   disabled={blocked}
                 >
                   {t("generation_start")}
-                </Button>
+                </Button>}
               </Stack>
             </Stack>
             {selection && catalog.isSuccess && !catalog.isFetching && !selectionListed && !selectionDirty && (
               <Alert severity="warning">{t("model_selector.selection_missing")}</Alert>
             )}
-            {showAppliedAgenticStatus && (
+            {showAppliedEligibility && (
               <Alert severity={eligibility.isError ? "error" : eligible ? "success" : "info"} role="status">
                 <Stack spacing={1} sx={{ alignItems: { xs: "stretch", sm: "flex-start" } }}>
                   <Typography variant="body2">
                     {eligibility.isError
                       ? (candidateError ?? t("core:server_error_alert"))
-                      : t(cvEligibilityReasonKey(appliedEligibility?.reason_code ?? null))}
+                      : t(initialCopy && eligible ? "version_copy_model_ready" : cvEligibilityReasonKey(appliedEligibility?.reason_code ?? null))}
                   </Typography>
                   {!eligible && (
                     <Button
@@ -435,13 +517,6 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                 {t("stale_profile")}
               </Alert>
             )}
-            {selection &&
-              eligibility.data &&
-              !eligibility.data.eligible &&
-              sameCvSelection(eligibility.data.selection, selection) &&
-              !selectionDirty && (
-                <Alert severity="warning">{t("model_selector." + eligibility.data.reason_code)}</Alert>
-              )}
             {workflow.working && <LinearProgress aria-label={t("generation_working")} />}
             {displayedState && (
               <Typography role="status" variant="body2" color="text.secondary">
@@ -455,56 +530,41 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                 })}
               </Alert>
             )}
-            {(status === "unknown" || unknownSame) && (
+            {status === "unknown" && (
               <Alert severity="warning">
-                <Stack spacing={1} sx={{ alignItems: { xs: "stretch", sm: "flex-start" } }}>
-                  <Typography variant="body2">{t("generation_unknown_help")}</Typography>
-                  {status === "unknown" && (
-                    <Button
-                      color="inherit"
-                      variant="outlined"
-                      sx={primaryAction}
-                      loading={workflow.status.isFetching}
-                      onClick={() => {
-                        void workflow.status.refetch();
-                      }}
-                    >
+                <Stack spacing={1}>
+                  <Typography variant="body2">{t(unknownSame
+                    ? "generation_unknown_change_model"
+                    : "generation_unknown_help")}</Typography>
+                  <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, flexWrap: "wrap" }}>
+                    {unknownSame && (
+                      <Button type="button" color="inherit" variant="outlined" sx={primaryAction}
+                        disabled={catalog.isFetching || eligibility.isFetching || workflow.busy}
+                        onClick={chooseAnotherModel}>
+                        {t("generation_change_model")}
+                      </Button>
+                    )}
+                    <Button type="button" color="inherit" sx={primaryAction} loading={workflow.status.isFetching}
+                      onClick={() => { void workflow.status.refetch(); }}>
                       {t("generation_check_status")}
                     </Button>
-                  )}
+                  </Stack>
                 </Stack>
               </Alert>
             )}
             {workflow.admissionError !== null && (
               <Alert severity="error">{getHttpErrorMessage(workflow.admissionError)}</Alert>
             )}
-            {workflow.restorable && (
-              <Alert severity="info">
-                <Stack spacing={1.25}>
-                  <Typography variant="body2">{t("generation_restore_saved")}</Typography>
-                  <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, flexWrap: "wrap" }}>
-                    <Button
-                      color="inherit"
-                      variant="outlined"
-                      loading={workflow.busy}
-                      sx={primaryAction}
-                      onClick={() => {
-                        void restoreSaved();
-                      }}
-                    >
-                      {t("generation_restore_action")}
+            {workflow.priorRequest && (
+              <Alert role="status" severity={workflow.priorRequest === "working" ? "info" : "warning"}>
+                <Stack spacing={1} sx={{ alignItems: { xs: "stretch", sm: "flex-start" } }}>
+                  <Typography variant="body2">{t("generation_prior." + workflow.priorRequest)}</Typography>
+                  {workflow.priorRequest === "missing" && (
+                    <Button variant="outlined" color="inherit" sx={primaryAction}
+                      loading={workflow.busy} disabled={blocked} onClick={submitDraft(true)}>
+                      {t("generation_resume_request")}
                     </Button>
-                    {workflow.restoreMissing && (
-                      <Button
-                        color="inherit"
-                        disabled={workflow.busy}
-                        sx={primaryAction}
-                        onClick={workflow.discardRestorable}
-                      >
-                        {t("generation_discard_recovery")}
-                      </Button>
-                    )}
-                  </Stack>
+                  )}
                 </Stack>
               </Alert>
             )}
@@ -552,88 +612,41 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
               retryVariant="outlined"
             />
           </Stack>
-          {draftView && draft && (
-            <Stack
-              component={Paper}
-              variant="outlined"
-              spacing={2}
-              sx={panel}
-              aria-labelledby={id + "-requirements"}
-            >
-              <Typography component="h2" id={id + "-requirements"} variant="h6" sx={{ fontWeight: 750 }}>
-                {t("generation_requirements")}
-              </Typography>
-              {draft.requirements.length === 0 && (
-                <Typography variant="body2" color="text.secondary">
-                  {t("generation_requirements_empty")}
-                </Typography>
-              )}
-              <Stack component="ul" spacing={1.5} sx={{ listStyle: "none", m: 0, p: 0, minWidth: 0 }}>
-                {draft.requirements.map((requirement) => {
-                  const declared = review?.evidence.find((item) => item.requirement_id === requirement.id);
-                  const knownFacts = [...draft.selectedFacts, ...draft.remainingFacts].filter((fact) =>
-                    requirement.evidenceIds.includes(fact.id),
-                  );
-                  return (
-                    <Stack
-                      component="li"
-                      key={requirement.id}
-                      spacing={1.25}
-                      sx={{
-                        ...wrap,
-                        minWidth: 0,
-                        py: 1.5,
-                        borderBottom: 1,
-                        borderColor: "divider",
-                        "&:last-child": { borderBottom: 0, pb: 0 },
-                      }}
-                    >
-                      <Typography sx={{ fontWeight: 650 }}>{requirement.quote}</Typography>
-                      <Stack direction="row" sx={{ flexWrap: "wrap", gap: 0.75 }}>
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={t("requirement_kind." + requirement.kind)}
-                        />
-                        <Chip
-                          size="small"
-                          color={coverageColor[requirement.coverage]}
-                          label={t("requirement_coverage." + requirement.coverage)}
-                        />
-                        {declared && <Chip size="small" variant="outlined" label={t("review_declared")} />}
-                      </Stack>
-                      {knownFacts.length > 0 && (
-                        <Typography variant="body2" color="text.secondary">
-                          {t("generation_linked_evidence")} {knownFacts.map((fact) => fact.text).join(" · ")}
-                        </Typography>
-                      )}
-                      {declared && (
-                        <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-                          {declared.source} · {declared.detail}
-                        </Typography>
-                      )}
-                      <Button
-                        variant="text"
-                        disabled={!reviewReady}
-                        onClick={() => openReview(requirement)}
-                        aria-label={t("review_named", { quote: requirement.quote })}
-                        sx={{ minHeight: 44, alignSelf: { xs: "stretch", sm: "flex-start" } }}
-                      >
-                        {t("review_action")}
-                      </Button>
-                    </Stack>
-                  );
-                })}
-              </Stack>
-            </Stack>
-          )}
         </Stack>
-        <Stack component={Paper} variant="outlined" spacing={2} sx={panel} aria-labelledby={id + "-preview"}>
+        {draftView && draft && preview && (
+          <CvOfferAnalysis key={draftView.receipt.id}
+            analysis={{
+              requirements: draft.requirements,
+              facts: [...draft.selectedFacts, ...draft.remainingFacts],
+              evidence: review?.evidence ?? [],
+            }}
+            interaction={{
+              previewId: id + "-preview-panel",
+              ...highlight.target,
+              coverage: (requirement) => cvPreviewCoverage(requirement, preview),
+            }}
+            onReview={openReview}
+            reviewDisabled={!reviewReady}
+            onChangeTab={highlight.clear}
+            technologies={
+              <CvTechnologies view={draftView} disabled={!reviewReady || Boolean(reviewTarget)}
+                onSave={(input) => workflow.review(draftView, input)}
+                onReload={() => workflow.reloadReview(draftView)} />
+            }
+          />
+        )}
+        <Stack component={Paper} variant="outlined" spacing={2} sx={panel} ref={previewRef} role="region"
+          id={id + "-preview-panel"} aria-labelledby={id + "-preview"} data-cv-preview-draft={draftId ?? undefined}
+          data-cv-scroll-requirement={highlight.scrollRequirementId}>
           <Stack spacing={0.75}>
             <Typography id={id + "-preview"} component="h2" variant="h6" sx={{ fontWeight: 750 }}>
               {t("generation_preview")}
             </Typography>
-            {draftView?.receipt.vacancy_title && (
+            {activeRequirement && (
+              <Typography variant="body2" color="text.secondary" sx={wrap}>{describeEvidence(activeRequirement)}</Typography>
+            )}
+            <Box role="status" sx={visuallyHidden}>{pinnedRequirement && describeEvidence(pinnedRequirement)}</Box>
+            {draftView && (draftView.receipt.vacancy_title || draftView.receipt.vacancy_company) && (
               <Typography variant="body2" color="text.secondary" sx={wrap}>
                 {[draftView.receipt.vacancy_title, draftView.receipt.vacancy_company]
                   .filter(Boolean)
@@ -641,17 +654,27 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
               </Typography>
             )}
           </Stack>
-          {previous && <Alert severity="info">{t("generation_previous_draft")}</Alert>}
-          {forPreviewAvailable && draftView ? (
-            <>
-              {review && (
-                <CvDraftPdf key={draftView.receipt.id + ":" + review.revision} generationId={draftView.receipt.id}
-                  revision={review.revision} language={draftView.receipt.language} active={active && !previous}
-                  disabled={!reviewReady || Boolean(reviewTarget)} onDenial={onDenial}
-                  onRefresh={() => { void workflow.status.refetch(); }} onOpenVersions={onOpenVersions} />
-              )}
-              <CvDraftDocument view={draftView} />
-            </>
+          {draftView && review && (
+            <Button variant="outlined" startIcon={<AutoAwesomeOutlined />}
+              disabled={!reviewReady || !editSelection || Boolean(reviewTarget)}
+              onClick={() => { if (editSelection) setEditTarget({ view: draftView, selection: editSelection }); }}
+              sx={{ ...primaryAction, alignSelf: { sm: "flex-start" } }}>
+              {t("ai_edit.open")}
+            </Button>
+          )}
+          {visible && visibleReview && (
+            <Box hidden={!forPreviewAvailable}>
+              <CvDraftPdf key={revisionKey} ref={pdfRef} generationId={visible.receipt.id}
+                revision={visibleReview.revision} language={visible.receipt.language} active={active}
+                initialTemplate={template}
+                onTemplateChange={(next) => setTemplateChoice({ draftId: visible.receipt.id, template: next })}
+                disabled={!pdfReady || Boolean(reviewTarget)} onDenial={onDenial}
+                onSaved={() => setSavedRevision(revisionKey)} onSavingChange={setWritingVersion}
+                onRefresh={() => { void workflow.status.refetch(); }} onOpenVersions={onOpenVersions} />
+            </Box>
+          )}
+          {preview && draftView ? (
+            <CvDraftDocument view={draftView} presentation={preview} activeRequirement={activeRequirement} />
           ) : workflow.status.isLoading ? (
             <Skeleton loading name="cv-draft-preview">
               <Box sx={{ height: 180 }} />
@@ -676,10 +699,42 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
           )}
         </Stack>
       </Box>
+      {active && draftView && preview && (
+        <Box sx={{ mt: 3 }}><CvApplicationDocuments view={draftView} onDenial={onDenial} /></Box>
+      )}
+      {active && editTarget && (
+        <CvAiEditDialog base={editTarget.view} selection={editTarget.selection}
+          connectionLabel={connections.find(item => item.connection_id === editTarget.selection.connection_id)?.label}
+          onDenial={onDenial} onClose={() => setEditTarget(null)}
+          onApply={async (next) => {
+            const applied = await workflow.applyEdit(editTarget.view, next);
+            if (applied === "applied") setTemplateChoice({ draftId: next.receipt.id, template });
+            return applied;
+          }}
+        />
+      )}
+      {exit.open && (
+        <BaseModal open size="sm" title={t("draft_exit_title")} ariaDescribedBy={`${id}-draft-exit-description`}
+          onClose={exit.keepEditing} showCloseButton={false} disableEscapeKeyDown={exit.saving}
+          actions={
+            <Stack direction={{ xs: "column", sm: "row" }} sx={{ width: "100%", gap: 1, justifyContent: "flex-end", flexWrap: "wrap" }}>
+              <Button autoFocus color="inherit" disabled={exit.saving}
+                sx={{ ...primaryAction, mr: { sm: "auto" } }} onClick={exit.keepEditing}>{t("draft_exit_keep")}</Button>
+              <Button variant="outlined" color="error" disabled={exit.saving || writingVersion}
+                sx={primaryAction} onClick={exit.discard}>{t("draft_exit_discard")}</Button>
+              <Button variant="contained" loading={exit.saving} disabled={!pdfReady || writingVersion || Boolean(reviewTarget)}
+                sx={primaryAction} onClick={() => void exit.saveAndLeave()}>{t("draft_exit_save")}</Button>
+            </Stack>
+          }>
+          <Typography id={`${id}-draft-exit-description`} variant="body2" color="text.secondary">
+            {t("draft_exit_description")}
+          </Typography>
+          {exit.saveFailed && <Alert severity="error">{t("draft_exit_save_error")}</Alert>}
+        </BaseModal>
+      )}
       {active &&
         reviewTarget?.view.receipt.review &&
-        draftView?.receipt.id === reviewTarget.view.receipt.id &&
-        !previous && (
+        draftView?.receipt.id === reviewTarget.view.receipt.id && (
           <ReviewEvidenceDialog
             key={reviewTarget.view.receipt.id + ":" + reviewTarget.requirement.id}
             requirement={reviewTarget.requirement}

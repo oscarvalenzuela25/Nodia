@@ -11,9 +11,13 @@ import {
   flashcardWriteCandidates,
 } from '../dist/nodia-ai-teacher-operations/flashcard-operations.js';
 import { teacherBodyParser } from '../dist/teacher/teacher-body-parser.js';
+import { flashcardBulkImportMediaType } from '../dist/teacher/teacher-flashcard-bulk-import.contract.js';
+import { TeacherFlashcardSetImportController } from '../dist/teacher/teacher-flashcard-set-import.controller.js';
+import { TeacherFlashcardSetImportStore } from '../dist/teacher/teacher-flashcard-set-import.store.js';
 import { TeacherFlashcardsController } from '../dist/teacher/teacher-flashcards.controller.js';
 import { TeacherFlashcardsStore } from '../dist/teacher/teacher-flashcards.store.js';
 import { TeacherService } from '../dist/teacher/teacher.service.js';
+import { TeacherFlashcardSetImportUseCase } from '../dist/teacher/use-case/teacher-flashcard-set-import.use-case.js';
 import { TeacherFlashcardsUseCase } from '../dist/teacher/use-case/teacher-flashcards.use-case.js';
 import { ExecuteTeacherCommandUseCase } from '../dist/teacher/use-case/execute-teacher-command.use-case.js';
 import { TeacherEnrichmentUseCase } from '../dist/teacher/use-case/teacher-enrichment.use-case.js';
@@ -52,6 +56,9 @@ const lab = await teacherUpgradeLab({
 const migration = '1793900000000-CreateTeacherFlashcards';
 const importMigration = '1793910000000-ImportTeacherFlashcards';
 const setsMigration = '1793950000000-CreateTeacherFlashcardSets';
+const setImportMigration = '1794120000000-ImportTeacherFlashcardSets';
+const requireSetMigration = '1794130000000-RequireTeacherFlashcardDeckSet';
+const standaloneMigration = '1794140000000-AllowStandaloneTeacherFlashcardDeck';
 const checks = [];
 const check = async (name, run) => {
   await run();
@@ -159,7 +166,7 @@ try {
   );
 
   await check(
-    'set migration preserves historical decks and cards',
+    'membership migrations preserve historical decks, cards and prior Set assignments',
     async () => {
       const prior = await lab.db.query(`
       WITH deck AS (
@@ -182,27 +189,91 @@ try {
       `),
         [{ ...prior[0], set_id: null }],
       );
+      await lab.migrate(setImportMigration);
+      await lab.migrate(setImportMigration, 'down');
+      await lab.migrate(setImportMigration);
+      const [assignedSet] = await lab.db.query(`
+        WITH owned_set AS (
+          INSERT INTO teacher_flashcard_sets (owner_user_id, title, normalized_title)
+          VALUES (2, 'Assigned Set', 'assigned set') RETURNING id
+        )
+        INSERT INTO teacher_flashcard_decks (owner_user_id, title, normalized_title, set_id)
+        SELECT 2, 'Assigned deck', 'assigned deck', id FROM owned_set
+        RETURNING set_id
+      `);
+      await lab.migrate(requireSetMigration);
+      await lab.migrate(requireSetMigration, 'down');
+      await lab.migrate(requireSetMigration);
+      assert.deepEqual(
+        await lab.db.query(`
+          SELECT c.deck_id, c.question, s.title AS set_title
+          FROM teacher_flashcards c
+          JOIN teacher_flashcard_decks d ON (d.owner_user_id, d.id) = (c.owner_user_id, c.deck_id)
+          JOIN teacher_flashcard_sets s ON (s.owner_user_id, s.id) = (d.owner_user_id, d.set_id)
+          WHERE d.title = 'Pre-set deck'
+        `),
+        [{ ...prior[0], set_title: 'Mazos sin clasificar' }],
+      );
+      assert.deepEqual(
+        await lab.db.query(
+          "SELECT set_id FROM teacher_flashcard_decks WHERE title = 'Assigned deck'",
+        ),
+        [assignedSet],
+      );
+      await assert.rejects(
+        lab.db.query(
+          "UPDATE teacher_flashcard_decks SET set_id = NULL WHERE title = 'Pre-set deck'",
+        ),
+        { code: '23502' },
+      );
+      const membershipSnapshot = () =>
+        lab.db.query('SELECT id, set_id FROM teacher_flashcard_decks ORDER BY id');
+      const beforeStandalone = await membershipSnapshot();
+      await lab.migrate(standaloneMigration);
+      await lab.migrate(standaloneMigration, 'down');
+      await lab.migrate(standaloneMigration);
+      assert.deepEqual(await membershipSnapshot(), beforeStandalone);
+      await lab.db.query(
+        "UPDATE teacher_flashcard_decks SET set_id = NULL WHERE title = 'Pre-set deck'",
+      );
+      await assert.rejects(lab.migrate(standaloneMigration, 'down'), {
+        code: '23502',
+      });
+      await assert.rejects(
+        lab.db.query(
+          "UPDATE teacher_flashcard_decks SET set_id = $1 WHERE title = 'Pre-set deck'",
+          [assignedSet.set_id],
+        ),
+        { code: '23503' },
+      );
       await lab.db.query('DELETE FROM teacher_flashcards WHERE deck_id=$1', [
         prior[0].deck_id,
       ]);
       await lab.db.query('DELETE FROM teacher_flashcard_decks WHERE id=$1', [
         prior[0].deck_id,
       ]);
+      await lab.db.query(
+        "DELETE FROM teacher_flashcard_decks WHERE title = 'Assigned deck'",
+      );
+      await lab.db.query('DELETE FROM teacher_flashcard_sets WHERE id=$1', [
+        assignedSet.set_id,
+      ]);
     },
   );
 
   class FlashcardLabModule {}
   Module({
-    controllers: [TeacherFlashcardsController],
+    controllers: [TeacherFlashcardsController, TeacherFlashcardSetImportController],
     providers: [
       { provide: TeacherService, useValue: lab.store },
       TeacherFlashcardsStore,
       TeacherFlashcardsUseCase,
+      TeacherFlashcardSetImportStore,
+      TeacherFlashcardSetImportUseCase,
     ],
   })(FlashcardLabModule);
   app = await NestFactory.create(FlashcardLabModule, {
     logger: false,
-    bodyParser: false,
   });
   app.setGlobalPrefix('api/v1');
   app.use('/api/v1/teacher', teacherBodyParser);
@@ -227,11 +298,11 @@ try {
   await app.listen(0, '127.0.0.1');
   const url = (await app.getUrl()) + '/api/v1/teacher/flashcards/';
 
-  async function request(path, { method = 'GET', body, actor } = {}) {
+  async function request(path, { method = 'GET', body, actor, mediaType = 'application/json' } = {}) {
     const response = await fetch(url + path, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type': mediaType,
         ...(actor ? { 'x-qa-actor': actor } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -281,6 +352,7 @@ try {
       const createDeck = (title, actor) =>
         request('decks', { method: 'POST', body: { title }, actor });
       personalDeck = expectStatus(await createDeck('English'), 201);
+      assert.equal(personalDeck.set_id, null);
       expectStatus(await createDeck('  ENGLISH  '), 409);
       expectStatus(await createDeck('General'), 409);
       const foreign = expectStatus(await createDeck('English', 'other'), 201);
@@ -306,7 +378,7 @@ try {
   );
 
   await check(
-    'owner-only optional set membership, with detachment preserving cards',
+    'standalone decks can join and leave own Sets with cascade and replay protection',
     async () => {
       const makeSet = (title, actor) =>
         request('sets', {
@@ -319,6 +391,7 @@ try {
         await makeSet('Daily English', 'other'),
         201,
       );
+      const general = expectStatus(await request('cards'), 200);
       assert.deepEqual(set, {
         id: set.id,
         title: 'Daily English',
@@ -341,10 +414,18 @@ try {
         await add({
           title: 'Day 01',
           category: 'Practice',
-          set_id: set.id,
+          set_id: null,
         }),
         201,
       );
+      assert.equal(deck.set_id, null);
+      const input = {
+        ...manual,
+        request_key: randomUUID(),
+        deck_id: deck.id,
+        image: { side: 'question', data: webp },
+      };
+      const created = expectStatus(await createCard(input), 201);
       const path = 'decks/' + deck.id;
       const patch = (body, actor) =>
         request(path, {
@@ -359,32 +440,53 @@ try {
         expectStatus(await patch({ title: personalDeck.title }), 409).code,
         'flashcard_deck_duplicate',
       );
-      assert.deepEqual(
-        expectStatus(await patch({ set_id: null, category: null }), 200),
-        {
-          ...deck,
-          category: null,
-          set_id: null,
-        },
-      );
-      assert.deepEqual(expectStatus(await patch({ set_id: set.id }), 200), {
-        ...deck,
+      const assigned = { ...deck, set_id: set.id, card_count: 1 };
+      assert.deepEqual(expectStatus(await patch({ set_id: set.id }), 200), assigned);
+      assert.deepEqual(expectStatus(await patch({ category: null }), 200), {
+        ...assigned,
         category: null,
       });
-      assert.deepEqual(expectStatus(await request('sets'), 200), [
-        { ...set, deck_count: 1 },
-      ]);
-      assert.deepEqual(
-        expectStatus(await request('sets', { actor: 'other' }), 200),
-        [foreign],
+      assert.equal(
+        expectStatus(await patch({ set_id: null }), 200).set_id,
+        null,
       );
-      const created = expectStatus(
-        await createCard({
-          ...manual,
-          request_key: randomUUID(),
-          deck_id: deck.id,
+      assert.deepEqual(expectStatus(await patch({ set_id: set.id }), 200), {
+        ...assigned,
+        category: null,
+      });
+      assert.deepEqual(
+        expectStatus(await request('sets'), 200).find(
+          ({ id }) => id === set.id,
+        ),
+        { ...set, deck_count: 1 },
+      );
+      const importInto = (destination, actor) =>
+        request('imports', { method: 'POST', body: destination, actor });
+      const importDeck = {
+        request_key: randomUUID(),
+        destination: { kind: 'new', title: 'Day 02', set_id: set.id },
+        cards: [{ question: 'What is a set?', answer: 'A group of decks.' }],
+      };
+      expectStatus(await importInto(importDeck, 'other'), 404);
+      const imported = expectStatus(await importInto(importDeck), 201);
+      assert.equal(imported.deck.set_id, set.id);
+      const moveImported = (id) =>
+        request('decks/' + imported.deck.id, {
+          method: 'PATCH',
+          body: { set_id: id },
+        });
+      expectStatus(await moveImported(null), 200);
+      assert.deepEqual(
+        expectStatus(await importInto(importDeck), 201),
+        imported,
+      );
+      expectStatus(await moveImported(set.id), 200);
+      expectStatus(
+        await request('cards/' + created.id + '/reviews', {
+          method: 'POST',
+          body: { request_key: randomUUID(), remembered: true },
         }),
-        201,
+        204,
       );
       const removeSet = (id, actor) =>
         request('sets/' + id, { method: 'DELETE', actor });
@@ -394,18 +496,35 @@ try {
         /Preserve the flashcard sets and import tombstones/,
       );
       expectStatus(await removeSet(set.id), 204);
-      assert.deepEqual(expectStatus(await request('sets'), 200), []);
-      assert.deepEqual(
-        expectStatus(await request('decks'), 200).find(
-          ({ id }) => id === deck.id,
+      assert.ok(
+        !expectStatus(await request('sets'), 200).some(
+          ({ id }) => id === set.id,
         ),
-        { ...deck, category: null, set_id: null, card_count: 1 },
       );
+      expectStatus(await request('cards?deck_id=' + deck.id), 404);
+      expectStatus(await request('cards?deck_id=' + imported.deck.id), 404);
+      expectStatus(await request('cards/' + created.id + '/image'), 404);
       assert.deepEqual(
-        expectStatus(await request('cards?deck_id=' + deck.id), 200).data,
-        [created],
+        await lab.db.query(
+          'SELECT card_id FROM teacher_flashcard_reviews WHERE card_id = $1',
+          [created.id],
+        ),
+        [],
       );
-      expectStatus(await request(path, { method: 'DELETE' }), 204);
+      assert.equal(
+        expectStatus(await createCard(input), 410).code,
+        'flashcard_deleted',
+      );
+      assert.equal(
+        expectStatus(await importInto(importDeck), 410).code,
+        'flashcard_deck_deleted',
+      );
+      assert.deepEqual(expectStatus(await request('cards'), 200), general);
+      assert.equal(
+        expectStatus(await request('cards?deck_id=' + personalDeck.id), 200)
+          .meta.total,
+        0,
+      );
       expectStatus(await removeSet(foreign.id, 'other'), 204);
     },
   );
@@ -823,6 +942,242 @@ try {
   );
 
   await check(
+    'imports and appends by owner-scoped Set name atomically with stable receipts',
+    async () => {
+      const importSet = (body, actor) =>
+        request('imports/sets', { method: 'POST', body, actor });
+      const card = {
+        question: 'What is an import?',
+        answer: 'A batch of new cards.',
+      };
+      const proposal = {
+        request_key: randomUUID(),
+        set: { title: '  Study subjects  ' },
+        decks: [
+          { title: 'Atomic imports', category: 'Terms', cards: [card] },
+          {
+            title: 'Batch imports',
+            cards: [{ ...card, source: 'Notes' }, card],
+          },
+        ],
+      };
+      expectStatus(await importSet(proposal, 'no-module'), 403);
+      const copies = await Promise.all([
+        importSet(proposal),
+        importSet(proposal),
+      ]);
+      const receipt = expectStatus(copies[0], 201);
+      assert.deepEqual(expectStatus(copies[1], 201), receipt);
+      assert.deepEqual(receipt, {
+        set: { id: receipt.set.id, title: 'Study subjects', deck_count: 2 },
+        imported_count: 3,
+      });
+      assert.deepEqual(
+        expectStatus(await request('decks'), 200)
+          .filter((deck) => deck.set_id === receipt.set.id)
+          .map((deck) => [deck.title, deck.category, deck.card_count]),
+        [
+          ['Atomic imports', 'Terms', 1],
+          ['Batch imports', null, 2],
+        ],
+      );
+      assert.ok(
+        !expectStatus(await request('sets', { actor: 'other' }), 200).some(
+          (set) => set.id === receipt.set.id,
+        ),
+      );
+      const append = {
+        request_key: randomUUID(),
+        set: { title: ' STUDY　SUBJECTS ' },
+        decks: [{ title: 'Additional examples', cards: [card] }],
+      };
+      const afterAppend = expectStatus(await importSet(append), 201);
+      assert.deepEqual(afterAppend, {
+        set: { ...receipt.set, deck_count: 3 },
+        imported_count: 1,
+      });
+      assert.deepEqual(expectStatus(await importSet(proposal), 201), receipt);
+      assert.deepEqual(expectStatus(await importSet(append), 201), afterAppend);
+      assert.deepEqual(
+        expectStatus(await request('sets'), 200).filter(
+          (set) => set.id === receipt.set.id,
+        ),
+        [afterAppend.set],
+      );
+      const ownedSeparate = expectStatus(
+        await importSet({ ...append, request_key: randomUUID() }, 'other'),
+        201,
+      );
+      assert.notEqual(ownedSeparate.set.id, receipt.set.id);
+      assert.equal(ownedSeparate.set.deck_count, 1);
+      assert.equal(
+        expectStatus(
+          await importSet({
+            ...proposal,
+            set: { title: 'Different set' },
+          }),
+          409,
+        ).code,
+        'idempotency_conflict',
+      );
+
+      const conflict = {
+        ...proposal,
+        request_key: randomUUID(),
+        set: { title: 'Should roll back' },
+        decks: [
+          { title: 'A brand new deck', cards: [card] },
+          proposal.decks[1],
+        ],
+      };
+      assert.equal(
+        expectStatus(await importSet(conflict), 409).code,
+        'flashcard_deck_duplicate',
+      );
+      assert.ok(
+        !expectStatus(await request('sets'), 200).some(
+          (set) => set.title === conflict.set.title,
+        ),
+      );
+      assert.ok(
+        !expectStatus(await request('decks'), 200).some(
+          (deck) => deck.title === conflict.decks[0].title,
+        ),
+      );
+      assert.equal(
+        expectStatus(await importSet({ ...conflict, set: append.set }), 409)
+          .code,
+        'flashcard_deck_duplicate',
+      );
+      assert.deepEqual(
+        expectStatus(await request('sets'), 200).find(
+          (set) => set.id === receipt.set.id,
+        ),
+        afterAppend.set,
+      );
+      const recovered = expectStatus(
+        await importSet({ ...conflict, decks: [conflict.decks[0]] }),
+        201,
+      );
+      expectStatus(
+        await request('sets/' + recovered.set.id, { method: 'DELETE' }),
+        204,
+      );
+      assert.equal(
+        expectStatus(
+          await importSet({ ...conflict, decks: [conflict.decks[0]] }),
+          410,
+        ).code,
+        'flashcard_set_deleted',
+      );
+      await assert.rejects(
+        lab.migrate(setImportMigration, 'down'),
+        /Preserve the flashcard set import receipts/,
+      );
+      await assert.rejects(
+        lab.migrate(requireSetMigration, 'down'),
+        /Preserve the flashcard set import snapshots/,
+      );
+    },
+  );
+
+  await check(
+    'concurrent imports converge on one newly created Set and save both distinct decks',
+    async () => {
+      const imports = ['Questions', 'Practice'].map((title) => ({
+        request_key: randomUUID(),
+        set: { title: 'Concurrent Set' },
+        decks: [
+          {
+            title: 'Concurrent ' + title,
+            cards: [{ question: title + '?', answer: title }],
+          },
+        ],
+      }));
+      const replies = await Promise.all(
+        imports.map((body) =>
+          request('imports/sets', { method: 'POST', body }),
+        ),
+      );
+      const reports = replies.map((reply) => expectStatus(reply, 201));
+      assert.equal(reports[0].set.id, reports[1].set.id);
+      assert.deepEqual(
+        reports.map((report) => report.set.deck_count).sort(),
+        [1, 2],
+      );
+      assert.deepEqual(
+        expectStatus(await request('decks'), 200)
+          .filter((deck) => deck.set_id === reports[0].set.id)
+          .map((deck) => deck.title),
+        ['Concurrent Practice', 'Concurrent Questions'],
+      );
+    },
+  );
+
+  await check(
+    'bulk set imports accept 30 decks and 600 cards, roll back late batch failures and recover by request key',
+    async () => {
+      const failureQuestion = 'Synthetic failure on the last bulk deck';
+      const decks = Array.from({ length: 30 }, (_, index) => ({
+        title: 'Bulk study ' + String(index + 1).padStart(2, '0'),
+        cards: Array.from({ length: 20 }, (_, cardIndex) => ({
+          question: index === 29 && cardIndex === 19 ? failureQuestion : ('Q' + cardIndex + ' · ').repeat(95),
+          answer: 'Synthetic explanatory text. '.repeat(19),
+        })),
+      }));
+      const body = { request_key: randomUUID(), set: { title: 'Bulk review set' }, decks };
+      const bulk = (input, actor) =>
+        request('imports/sets/bulk', { method: 'POST', mediaType: flashcardBulkImportMediaType, body: input, actor });
+      const totals = () => lab.db.query(`
+        SELECT (SELECT count(*)::int FROM teacher_flashcard_sets) AS sets,
+               (SELECT count(*)::int FROM teacher_flashcard_decks) AS decks,
+               (SELECT count(*)::int FROM teacher_flashcards) AS cards,
+               (SELECT count(*)::int FROM teacher_flashcard_create_requests) AS card_keys,
+               (SELECT count(*)::int FROM teacher_flashcard_set_import_requests) AS set_keys
+      `);
+      assert.ok(Buffer.byteLength(JSON.stringify(body)) > 256 * 1024);
+      expectStatus(await bulk(body, 'no-module'), 403);
+      expectStatus(await bulk({ ...body, decks: [...decks, { ...decks[0], title: 'Deck 31' }] }), 400);
+      expectStatus(await bulk({
+        ...body, decks: [{ ...decks[0], cards: [...decks[0].cards, decks[0].cards[0]] }],
+      }), 400);
+      expectStatus(await request('imports/sets/bulk', {
+        method: 'POST', body: { ...body, decks: [decks[0]] },
+      }), 415);
+      const before = await totals();
+      await lab.db.query(`
+        CREATE FUNCTION fail_bulk_test_card() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.question = 'Synthetic failure on the last bulk deck' THEN
+            RAISE EXCEPTION 'synthetic_late_bulk_write';
+          END IF;
+          RETURN NEW;
+        END $$;
+        CREATE TRIGGER fail_bulk_test_card BEFORE INSERT ON teacher_flashcards
+          FOR EACH ROW EXECUTE PROCEDURE fail_bulk_test_card();
+      `);
+      try {
+        expectStatus(await bulk(body), 500);
+        assert.deepEqual(await totals(), before);
+      } finally {
+        await lab.db.query('DROP TRIGGER fail_bulk_test_card ON teacher_flashcards; DROP FUNCTION fail_bulk_test_card();');
+      }
+      const first = expectStatus(await bulk(body), 201);
+      assert.deepEqual(expectStatus(await bulk(body), 201), first);
+      assert.equal(first.set.deck_count, 30);
+      assert.equal(first.imported_count, 600);
+      const [baseline] = before;
+      assert.deepEqual(await totals(), [{
+        sets: baseline.sets + 1, decks: baseline.decks + 30, cards: baseline.cards + 600,
+        card_keys: baseline.card_keys + 600, set_keys: baseline.set_keys + 1,
+      }]);
+      const persisted = expectStatus(await request('decks'), 200).filter(deck => deck.set_id === first.set.id);
+      assert.equal(persisted.length, 30);
+      assert.ok(persisted.every(deck => deck.card_count === 20));
+    },
+  );
+
+  await check(
     'imports categorized decks and single cards atomically, with owner isolation and stable replay',
     async () => {
       const importCards = (body, actor) =>
@@ -1041,10 +1396,11 @@ try {
   await check(
     'NodiaAI deck pages keep ordering and counts scoped to the owner',
     async () => {
-      await lab.db.query(`
-      INSERT INTO teacher_flashcard_decks (owner_user_id, title, normalized_title)
-      SELECT 1, 'Flashcard catalog ' || s, 'flashcard catalog ' || s
-      FROM generate_series(1, 51) AS p(s)`);
+      await lab.db.query(
+        `INSERT INTO teacher_flashcard_decks (owner_user_id, title, normalized_title)
+         SELECT 1, 'Flashcard catalog ' || s, 'flashcard catalog ' || s
+         FROM generate_series(1, 51) AS p(s)`,
+      );
       const list = reads.get('nodia_teacher_flashcard_decks_list');
       const [first, second] = await checkpoint(lab.actor, async (context) => [
         await list.execute({}, context),

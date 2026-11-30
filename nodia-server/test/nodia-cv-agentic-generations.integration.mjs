@@ -12,6 +12,7 @@ import {
   agenticHash,
   agenticTextHash,
 } from '../dist/ai-generation/agentic-text-contract.js';
+import { finishChatGeneration } from '../dist/ai-generation/chat-generation-ownership.js';
 import { GenerationWorkerSourceRegistry } from '../dist/ai-generation/worker-source-registry.js';
 import { CheckModuleAccessUseCase } from '../dist/authorization/use-case/check-module-access.use-case.js';
 import { PrepareNodiaAiRestoreUseCase } from '../dist/nodia-ai-recovery/use-case/prepare-nodia-ai-restore.use-case.js';
@@ -144,6 +145,61 @@ async function operation(id) {
   return row;
 }
 
+async function seedUnresolvedChat(actor, selection) {
+  const conversation = randomUUID();
+  const job = randomUUID();
+  const attempt = randomUUID();
+  const workerId = randomUUID();
+  const resource = 'codex-profile:' + 'd'.repeat(64);
+  await db.transaction(async (manager) => {
+    await manager.query(
+      `INSERT INTO nodia_ai_conversations(id,owner_id,client_request_id,title,creation_request_hash,expires_at)
+       VALUES($1,$2,$3,'Synthetic Chat', $4,clock_timestamp()+interval '1 hour')`,
+      [conversation, actor.userId, randomUUID(), agenticHash(conversation)],
+    );
+    await manager.query(
+      `INSERT INTO nodia_ai_jobs(id,kind,dedup_key,conversation_id,state,available_at,deadline_at,stage_key)
+       VALUES($1,'reconcile',$2,$3,'unknown',clock_timestamp(),clock_timestamp()+interval '1 hour','context')`,
+      [job, 'synthetic:' + job, conversation],
+    );
+    await manager.query(
+      `INSERT INTO nodia_ai_job_attempts(id,job_id,attempt_no,fence,worker_id,phase,started_at,stage_key,stage_seq)
+       VALUES($1,$2,1,1,$3,'claimed',clock_timestamp(),'context',1)`,
+      [attempt, job, workerId],
+    );
+    await manager.query(
+      `INSERT INTO ai_generation_operations(id,owner_kind,chat_attempt_id,chat_job_id,chat_conversation_id,
+         actor_id,auth_session_public_id,connection_id,selection_snapshot,configuration_generation,session_generation,
+         resource_key,worker_id,owner_fence,runtime_fence,phase,request_hash,exchange_limit)
+       VALUES($1,'chat',$1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,1,1,'reserved',$12,1)`,
+      [attempt, job, conversation, actor.userId, actor.sessionId, connection.id,
+        JSON.stringify(selection), 'c'.repeat(64), generation, resource, workerId, agenticHash(attempt)],
+    );
+  });
+  return {
+    attempt,
+    close: () => db.transaction(async (manager) => {
+      await finishChatGeneration(manager, attempt, {
+        engine: 'agentic',
+        attemptId: attempt,
+        operationRef: attempt,
+        resourceKey: resource,
+        sessionGeneration: generation,
+        adapterIdentity: {
+          providerKey: 'openai',
+          contractVersion: 'nodia-ai-codex-chat/1',
+          connectionId: connection.id,
+        },
+        terminalProofId: randomUUID(),
+        processClosed: true,
+        outcome: 'completed',
+        observedAt: new Date(),
+      });
+      await manager.query("UPDATE nodia_ai_jobs SET state='done' WHERE id=$1", [job]);
+    }),
+  };
+}
+
 const lock = () => join(root, connection.id, 'nodia.lock');
 const workspace = () => join(root, 'teacher-work-Ab12Cd');
 const retireFixtureLease = async () => {
@@ -216,7 +272,14 @@ class FixtureHost extends EventEmitter {
       policy_hash: policyHash,
       source_commit: CODEX_CV_HOST_CAPABILITIES.source_commit,
     });
-    const text = JSON.stringify(setup.answer);
+    const text = JSON.stringify(
+      prompt.includes('cv-edit/1')
+        ? {
+            requirements: [],
+            selectedEvidenceIds: setup.answer.selectedEvidenceIds,
+          }
+        : setup.answer,
+    );
     this.stdout.write(
       line({
         event: 'started',
@@ -394,7 +457,6 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   const geminiModel = 'fixture-gemini-high';
   const otherModel = 'fixture-gemini-medium';
   const resource = 'gemini-profile:' + 'f'.repeat(64);
-  const text = JSON.stringify(answer);
   let session = 'f'.repeat(32);
   let current;
   let behavior = 'complete';
@@ -403,6 +465,7 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   let sent = 0;
   let acknowledgements = 0;
   let failNativeAck = true;
+  let editing = false;
   const native = new Map();
 
   await db.query(
@@ -443,6 +506,11 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
     return { transport: agentic.cv_transport, models: agentic.models };
   }
   function result(descriptor, outcome) {
+    const text = JSON.stringify(
+      editing
+        ? { requirements: [], selectedEvidenceIds: answer.selectedEvidenceIds }
+        : answer,
+    );
     return {
       state: 'terminal',
       text: outcome === 'completed' ? text : null,
@@ -468,7 +536,10 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
       binarySha512: 'e'.repeat(128),
       observedAt: new Date().toISOString(),
     }),
-    prepare: (descriptor) => ({ request_hash: agenticHash(descriptor) }),
+    prepare(descriptor, prepared) {
+      assert.equal(prepared.systemPrompt.includes('cv-edit/1'), editing);
+      return { request_hash: agenticHash(descriptor) };
+    },
     async start(command, descriptor) {
       sent++;
       const op = await operation(current.id);
@@ -544,15 +615,32 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   }
 
   const pilot = geminiWorker();
-  assert.deepEqual(pair(await pilot.generations.catalog(owner)), {
-    transport: 'unsupported',
-    models: [],
-  });
+  const expectedCatalog = {
+    transport: 'available',
+    models: [
+      {
+        model_id: geminiModel,
+        label: 'Fixture Gemini (High)',
+        efforts: [{ effort_id: 'high', label: 'high' }],
+      },
+      {
+        model_id: otherModel,
+        label: 'Fixture Gemini (Medium)',
+        efforts: [{ effort_id: 'medium', label: 'medium' }],
+      },
+    ],
+  };
+  assert.deepEqual(
+    pair(await pilot.generations.catalog(owner)),
+    expectedCatalog,
+  );
   const ordinary = makeInput(ownerProfile, selection);
-  await assert.rejects(pilot.generations.start(owner, ordinary), {
-    status: 409,
-    message: /generation_selection_unqualified/,
-  });
+  const firstGeminiSelection = await pilot.generations.eligibility(
+    owner,
+    selection,
+  );
+  assert.equal(firstGeminiSelection.eligible, true);
+  assert.equal(firstGeminiSelection.qualified, false);
   current = await pilot.generations.startProbe(
     admin,
     makeInput(adminProfile, selection),
@@ -564,7 +652,10 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   assert.equal(pendingAck.slot_state, 'held');
   assert.equal(sent, 1);
   assert.equal(acknowledgements, 1);
-  assert.deepEqual(pair(await pilot.generations.catalog(owner)).models, []);
+  assert.deepEqual(
+    pair(await pilot.generations.catalog(owner)),
+    expectedCatalog,
+  );
   await assert.rejects(
     db.query(
       'UPDATE ai_generation_operations SET cv_gemini_request_hash=NULL WHERE id=$1',
@@ -588,26 +679,17 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   assert.equal(completed.slot_state, 'free');
   assert.ok(completed.agentic_acknowledged_at);
   assert.deepEqual(completed.terminal_proof, pendingAck.terminal_proof);
-  assert.deepEqual(pair(await restarted.generations.catalog(owner)), {
-    transport: 'available',
-    models: [
-      {
-        model_id: geminiModel,
-        label: 'Fixture Gemini (High)',
-        efforts: [{ effort_id: 'high', label: 'high' }],
-      },
-    ],
-  });
-  assert.equal(
-    (
-      await restarted.generations.eligibility(owner, {
-        ...selection,
-        model_id: otherModel,
-        effort_id: 'medium',
-      })
-    ).eligible,
-    false,
+  assert.deepEqual(
+    pair(await restarted.generations.catalog(owner)),
+    expectedCatalog,
   );
+  const otherGeminiSelection = await restarted.generations.eligibility(owner, {
+    ...selection,
+    model_id: otherModel,
+    effort_id: 'medium',
+  });
+  assert.equal(otherGeminiSelection.eligible, true);
+  assert.equal(otherGeminiSelection.qualified, false);
   assert.deepEqual(
     (
       await restarted.generations.status(admin, current.id)
@@ -615,11 +697,12 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
     ['supported', 'gap'],
   );
   session = 'a'.repeat(32);
-  assert.equal(
-    (await restarted.generations.eligibility(owner, selection)).eligible,
-    false,
+  const renewedGemini = await restarted.generations.eligibility(
+    owner,
+    selection,
   );
-  session = 'f'.repeat(32);
+  assert.equal(renewedGemini.eligible, true);
+  assert.equal(renewedGemini.qualified, false);
   adapterAvailable = false;
   assert.equal(
     (await restarted.generations.eligibility(owner, selection)).eligible,
@@ -627,8 +710,21 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   );
   adapterAvailable = true;
 
-  behavior = 'uncertain';
   current = await restarted.generations.start(owner, ordinary);
+  assert.equal(await restarted.run(), true);
+  const editable = await restarted.generations.status(owner, current.id);
+  assert.equal(
+    (await restarted.generations.status(owner, current.id)).state,
+    'ready',
+  );
+  assert.equal((await operation(current.id)).started_exchanges, 1);
+  assert.equal(sent, 2);
+
+  behavior = 'uncertain';
+  current = await restarted.generations.start(
+    owner,
+    makeInput(ownerProfile, selection),
+  );
   await restarted.run();
   await db.query(
     "UPDATE nodia_cv_generations SET lease_until=clock_timestamp()-interval '1 second' WHERE id=$1",
@@ -641,7 +737,7 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   assert.equal(unproven.terminal_proof, null);
   assert.equal(unproven.acknowledged_at, null);
   assert.equal(unproven.started_exchanges, 1);
-  assert.equal(sent, 2);
+  assert.equal(sent, 3);
   closureProven = true;
   await freshWorker.recover();
   const recovered = await operation(current.id);
@@ -652,7 +748,7 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
     unproven.cv_gemini_request_hash,
   );
   assert.equal(await freshWorker.run(), false);
-  assert.equal(sent, 2);
+  assert.equal(sent, 3);
 
   behavior = 'excluded';
   current = await restarted.generations.start(
@@ -663,8 +759,30 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   const excluded = await operation(current.id);
   assert.equal(excluded.terminal_proof.remote_outcome, 'not_dispatched');
   assert.equal(excluded.slot_state, 'free');
-  assert.equal(sent, 3);
-  assert.equal(acknowledgements, 3);
+  assert.equal(sent, 4);
+  assert.equal(acknowledgements, 4);
+
+  editing = true;
+  behavior = 'complete';
+  current = await restarted.generations.startEdit(owner, editable.id, {
+    request_key: randomUUID(),
+    revision: editable.review.revision,
+    instructions: 'Put skills first',
+    selection,
+  });
+  assert.equal(await restarted.run(), true);
+  const edited = await restarted.generations.status(owner, current.id);
+  assert.equal(edited.state, 'ready');
+  assert.deepEqual(edited.edit, {
+    base_generation_id: editable.id,
+    base_revision: editable.review.revision,
+  });
+  assert.deepEqual(edited.draft.requirements, editable.draft.requirements);
+  assert.equal(edited.review.section_order[0], 'skills');
+  assert.equal((await operation(current.id)).started_exchanges, 1);
+  assert.ok((await operation(current.id)).acknowledged_at);
+  assert.equal(sent, 5);
+  assert.equal(acknowledgements, 5);
 }
 
 try {
@@ -740,10 +858,9 @@ try {
   setup.answer = answer;
 
   const ordinary = makeInput(ownerCv, selection);
-  await assert.rejects(setup.generations.start(owner, ordinary), {
-    status: 409,
-    message: /generation_selection_unqualified/,
-  });
+  const initialCodex = await setup.generations.eligibility(owner, selection);
+  assert.equal(initialCodex.eligible, true);
+  assert.equal(initialCodex.qualified, false);
   await assert.rejects(setup.generations.startProbe(owner, ordinary), {
     status: 403,
     message: /generation_probe_forbidden/,
@@ -762,10 +879,18 @@ try {
     currentAttempt.id,
   );
   assert.equal(observations, reads);
+  const chat = await seedUnresolvedChat(admin, selection);
+  assert.equal(await setup.run(), false);
+  assert.equal(sends, 0);
+  await chat.close();
+  const closedChat = await operation(chat.attempt);
+  assert.equal(closedChat.phase, 'closed');
+  assert.equal(closedChat.remote_outcome, 'completed');
+  assert.equal(closedChat.acknowledged_at, null);
   failNextAck = true;
   await Promise.all([setup.run(), setup.run()]);
   assert.equal(nativeFailure, undefined);
-  assert.equal(sends, 1);
+  assert.equal(sends, 1, 'Closed Chat history must not block a CV claim.');
   const pending = await operation(currentAttempt.id);
   assert.equal(pending.phase, 'closed');
   assert.equal(pending.remote_outcome, 'completed');
@@ -805,18 +930,35 @@ try {
     ['supported', 'gap'],
   );
   generation = 'c'.repeat(32);
-  assert.equal(
-    (await restarted.generations.eligibility(owner, selection)).qualified,
-    false,
+  const renewedCodex = await restarted.generations.eligibility(
+    owner,
+    selection,
   );
-  generation = 'b'.repeat(32);
+  assert.equal(renewedCodex.eligible, true);
+  assert.equal(renewedCodex.qualified, false);
+
+  currentAttempt = await restarted.generations.start(
+    owner,
+    makeInput(ownerCv, selection),
+  );
+  assert.equal(await restarted.run(), true);
+  assert.equal(
+    (await restarted.generations.status(owner, currentAttempt.id)).state,
+    'ready',
+  );
+  assert.equal((await operation(currentAttempt.id)).started_exchanges, 1);
+  assert.equal(sends, 2);
+  const editableCodex = await restarted.generations.status(
+    owner,
+    currentAttempt.id,
+  );
 
   behavior = 'no-terminal';
   closureVerifiable = false;
   currentAttempt = await restarted.generations.start(owner, ordinary);
   await restarted.run();
   assert.equal(nativeFailure, undefined);
-  assert.equal(sends, 2);
+  assert.equal(sends, 3);
   assert.equal((await operation(currentAttempt.id)).started_exchanges, 1);
   await db.query(
     "UPDATE nodia_cv_generations SET lease_until=clock_timestamp()-interval '1 second' WHERE id=$1",
@@ -837,7 +979,7 @@ try {
   assert.ok(reconciled.acknowledged_at);
   assert.equal(reconciled.slot_state, 'free');
   assert.equal(await afterCrash.run(), false);
-  assert.equal(sends, 2);
+  assert.equal(sends, 3);
   assert.equal(
     (await afterCrash.generations.statusByRequest(owner, ordinary.request_key))
       .state,
@@ -852,7 +994,7 @@ try {
   failNextAck = true;
   await afterCrash.run();
   const unsent = await operation(currentAttempt.id);
-  assert.equal(sends, 2);
+  assert.equal(sends, 3);
   assert.equal(unsent.started_exchanges, 0);
   assert.equal(unsent.terminal_proof.remote_outcome, 'not_dispatched');
   assert.deepEqual(unsent.cv_agentic_native.native, nativeIdentity);
@@ -872,7 +1014,7 @@ try {
   );
   await afterCrash.run();
   assert.equal(nativeFailure, undefined);
-  assert.equal(sends, 3);
+  assert.equal(sends, 4);
   const [failed] = await db.query(
     'SELECT state,error_code,draft FROM nodia_cv_generations WHERE id=$1',
     [currentAttempt.id],
@@ -888,9 +1030,38 @@ try {
     'UPDATE user_modules SET is_active=true WHERE user_id=$1 AND module_id=$2',
     [owner.userId, moduleId],
   );
+  behavior = 'complete';
+  currentAttempt = await afterCrash.generations.startEdit(
+    owner,
+    editableCodex.id,
+    {
+      request_key: randomUUID(),
+      revision: editableCodex.review.revision,
+      instructions: 'Put skills first',
+      selection,
+    },
+  );
+  assert.equal(await afterCrash.run(), true);
+  const editedCodex = await afterCrash.generations.status(
+    owner,
+    currentAttempt.id,
+  );
+  assert.equal(editedCodex.state, 'ready');
+  assert.deepEqual(editedCodex.edit, {
+    base_generation_id: editableCodex.id,
+    base_revision: editableCodex.review.revision,
+  });
+  assert.deepEqual(
+    editedCodex.draft.requirements,
+    editableCodex.draft.requirements,
+  );
+  assert.equal(editedCodex.review.section_order[0], 'skills');
+  assert.equal((await operation(currentAttempt.id)).started_exchanges, 1);
+  assert.ok((await operation(currentAttempt.id)).acknowledged_at);
+  assert.equal(sends, 5);
   await checkGemini(adminCv, ownerCv, answer);
   console.log(
-    'CV Agentic: PostgreSQL Codex and Gemini custody, exact qualification catalog, one exchange, ACK, restore quarantine, restart recovery, no replay, and revocation passed.',
+    'CV Agentic: PostgreSQL custody, independent catalog and probe receipts, one exchange, ACK, restore quarantine, restart recovery, no replay, and revocation passed.',
   );
 } finally {
   if (db.isInitialized) await db.destroy();
