@@ -28,6 +28,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
   isLoading = false,
   cancelDisabled = false,
   confirmDisabled = false,
+  autoFocusCancel = false,
   size = "sm",
   showCloseButton = true,
   disableEscapeKeyDown = false,
@@ -124,6 +125,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
           variant="contained"
           onClick={handleCancel}
           disabled={isLoading || cancelDisabled}
+          autoFocus={autoFocusCancel}
         >
           {cancelText ?? t("core:cancel")}
         </CancelButton>

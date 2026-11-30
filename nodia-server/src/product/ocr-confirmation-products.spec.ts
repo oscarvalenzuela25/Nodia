@@ -59,6 +59,19 @@ describe('Reviewed product confirmation command', () => {
     expect(invoice.extracted_items[0]).not.toHaveProperty('stock_action');
   });
 
+  it('keeps explicit zero-stock permission and accepts a stock adjustment for new products', () => {
+    const [created, reviewed] = normalizeOcrProducts([
+      { ...initial, stock_action: { mode: 'add', quantity: 0.125 }, allow_zero_stock_sales: true },
+      { ...manual, changes: {}, allow_zero_stock_sales: false },
+    ]);
+    expect(created).toMatchObject({
+      stock_action: { mode: 'add', quantity: 0.125 },
+      allow_zero_stock_sales: true,
+    });
+    expect(created).not.toHaveProperty('track_stock');
+    expect(reviewed).toMatchObject({ changes: {}, allow_zero_stock_sales: false });
+  });
+
   it('normalizes canonical intent and keeps supplier code and fractional quantity in the invoice snapshot', () => {
     const items = normalizeOcrProducts([manual, initial]);
     expect(items[0]).toMatchObject({
@@ -156,7 +169,8 @@ describe('Reviewed product confirmation command', () => {
       [{ ...manual, track_stock: false, stock_action: { mode: 'add', quantity: 1 } }],
       [{ ...manual, stock_action: { mode: 'add', quantity: 0.0001 } }],
       [{ ...manual, stock_action: { mode: 'add', quantity: 1, stock: 2 } }],
-      [{ ...initial, stock_action: { mode: 'add', quantity: 0 } }],
+      [{ ...initial, track_stock: false, stock_action: { mode: 'add', quantity: 0 } }],
+      [{ ...initial, allow_zero_stock_sales: 'true' }],
       [{ ...manual, changes: { cost_price: 441 } }],
       [{ ...manual, changes: { provider_id: '009' } }],
       [{ ...manual, changes: { provider_id: 9 } }],

@@ -422,6 +422,44 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(option);
     await waitFor(() => expect(screen.getByTestId("invoice-file-input")).toBeEnabled());
   };
+  it("confirms removal of the chosen OCR row and restores focus after both outcomes", async () => {
+    const invoice = syntheticAnalysis("REMOVE-ROW", "COOKIE-BOX");
+    invoice.data.items.push(syntheticAnalysis("REMOVE-ROW", "COOKIE-UNIT").data.items[0]);
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(invoice);
+    renderWithClient(<ProductInvoiceImport businessId="biz-123" onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+    const firstRowActions = await screen.findByTestId("invoice-row-actions-0");
+    await waitForDraftReady();
+
+    const openConfirmation = async () => {
+      await user.click(firstRowActions);
+      await user.click(screen.getByRole("menuitem", { name: "Quitar fila de la lista" }));
+      return screen.findByRole("dialog", { name: "¿Quitar producto de la lista?" });
+    };
+
+    const firstConfirmation = await openConfirmation();
+    expect(firstConfirmation).toHaveAccessibleDescription("«Synthetic COOKIE-BOX» se quitará del borrador de esta factura.");
+    expect(within(screen.getByTestId("invoice-row-0")).getByText("COOKIE-BOX")).toBeInTheDocument();
+    const cancel = within(firstConfirmation).getByRole("button", { name: "Cancelar" });
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await user.keyboard("{Enter}");
+    await waitForDraftReady();
+    await waitFor(() => expect(firstRowActions).toHaveFocus());
+    expect(within(screen.getByTestId("invoice-row-0")).getByText("COOKIE-BOX")).toBeVisible();
+    expect(sileo.success).not.toHaveBeenCalledWith({ title: "Producto quitado del borrador" });
+
+    const secondConfirmation = await openConfirmation();
+    await user.click(within(secondConfirmation).getByRole("button", { name: "Quitar producto" }));
+    await waitForDraftReady();
+    expect(within(screen.getByTestId("invoice-row-0")).getByText("COOKIE-UNIT")).toBeVisible();
+    expect(screen.queryByTestId("invoice-row-1")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("invoice-results-section")).toHaveFocus());
+    expect(sileo.success).toHaveBeenCalledWith({ title: "Producto quitado del borrador" });
+    expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
+  });
+
   it("prepares catalog edits in the extracted row and includes them only on invoice confirmation", async () => {
     const invoiceProvider = {
       id: "8", name: "Distribuidora Central", business_id: cashBusinessId, tax: 19, use_ocr: true, is_active: true, created_at: "",
@@ -454,6 +492,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(form.getByText(i18n.t("business:invoice_validation_offer"))).toBeVisible();
     expect(form.getByRole("textbox", { name: "Código de barras" })).toHaveValue("00042");
     fireEvent.change(form.getByRole("spinbutton", { name: /^Precio alternativo/ }), { target: { value: "0" } });
+    await user.click(form.getByRole("switch", { name: "Permitir ventas con stock 0" }));
     await user.click(form.getByRole("switch", { name: "Activo" }));
     await user.click(form.getByTestId("save-row-edit"));
     await waitForDraftReady();
@@ -463,7 +502,8 @@ describe("ProductInvoiceImport Component", () => {
     await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalled());
     expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).toMatchObject({
       fields: { invoice: { provider_id: "8" }, items: [{
-        kind: "create", product: { barcode: "00042", measurement_unit: "kg", provider_id: "9", offer_price: 0, is_offer_enabled: true, is_active: false },
+        kind: "create", allow_zero_stock_sales: true,
+        product: { barcode: "00042", measurement_unit: "kg", provider_id: "9", offer_price: 0, is_offer_enabled: true, is_active: false },
       }] },
     });
   });
@@ -1021,15 +1061,15 @@ describe("ProductInvoiceImport Component", () => {
     await waitFor(() => expect(save).toBeEnabled());
     const stockAmountName = i18n.t("business:ocr_stock_amount");
     const row = await screen.findByTestId("invoice-row-0");
-    expect(within(row).queryByRole("textbox", { name: stockAmountName })).not.toBeInTheDocument();
+    expect(within(row).getByRole("textbox", { name: stockAmountName })).toHaveValue("");
     await user.click(screen.getByTestId("invoice-row-actions-0"));
     await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
-    const track = within(screen.getByRole("dialog")).getByLabelText(i18n.t("business:stock_tracking.track"));
-    expect(track).not.toBeChecked();
-    await user.click(track);
+    const editor = within(screen.getByRole("dialog"));
+    expect(editor.getByLabelText(i18n.t("business:stock_tracking.track"))).toBeChecked();
+    await user.click(editor.getByRole("switch", { name: i18n.t("business:stock_tracking.allow_zero_sales") }));
     await user.click(screen.getByTestId("save-row-edit"));
     const stock = await within(row).findByRole("textbox", { name: stockAmountName });
-    expect(stock).toHaveValue("1");
+    expect(stock).toHaveValue("");
     expect(within(row).getByText(/Saldo guardado: 0/)).toBeInTheDocument();
     fireEvent.change(stock, { target: { value: "1,2345" } });
     expect(stock).toHaveAttribute("aria-invalid", "true");
@@ -1056,7 +1096,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(cashServices.getCashReceipt).toHaveBeenCalledWith(business, requestKey, command);
     expect(command).toMatchObject({ operation: "invoice_ocr_confirm",
       fields: { invoice: { provider_id: "8", code: "FAC-RETRY" }, items: [{
-        kind: "create", line: { quantity: 1 }, track_stock: true, stock_action: { mode: "replace", quantity: 0 },
+        kind: "create", line: { quantity: 1 }, allow_zero_stock_sales: true, stock_action: { mode: "replace", quantity: 0 },
       }] } });
     if (command.operation !== "invoice_ocr_confirm") throw new Error("Wrong confirmation command");
     expect(command.file).toBe(file);
@@ -2184,7 +2224,7 @@ describe("ProductInvoiceImport Component", () => {
   });
   it("preserves zero quantities and flags absent or infinite extraction values", () => {
     const base = { code: "ZERO", name: "Zero stock", quantity: 0, cost_price: 0, cost_price_tax: 0 };
-    expect(mapExtractedItemsToRows([base], [])[0]).toMatchObject({ quantity: 0, cost_price: 0, cost_price_tax: 0, sale_price: 0, stockReview: { tracking: false, observedBalance: 0 }, isValid: true });
+    expect(mapExtractedItemsToRows([base], [])[0]).toMatchObject({ quantity: 0, cost_price: 0, cost_price_tax: 0, sale_price: 0, stockReview: { tracking: true, observedBalance: 0, allowZeroSales: false }, isValid: true });
     expect(mapExtractedItemsToRows([{ ...base, quantity: null }], [])[0].isValid).toBe(false);
     expect(mapExtractedItemsToRows([{ ...base, quantity: Infinity }], [])[0].isValid).toBe(false);
     expect(mapExtractedItemsToRows([{ ...base, cost_price: Infinity, cost_price_tax: null }], [])[0].isValid).toBe(false);

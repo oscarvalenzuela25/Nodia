@@ -218,9 +218,12 @@ export const useUpdateProduct = () => {
       id: string;
       payload: import("./types").UpdateProductPayload;
     }) => updateProduct(id, payload),
-    onSuccess: async () => {
+    onSuccess: async (_product, { payload }) => {
       await queryClient.invalidateQueries({ queryKey: productKeys.all });
       await queryClient.invalidateQueries({ queryKey: businessKeys.all });
+      if (payload.price_update_target_expected_version !== undefined) {
+        await queryClient.invalidateQueries({ queryKey: productLogKeys.all });
+      }
       sileo.success({
         title: i18n.t("business:product_updated_success"),
       });

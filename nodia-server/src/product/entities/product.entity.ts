@@ -15,6 +15,7 @@ import { Provider } from '../../provider/entities/provider.entity.js';
 import { ProductLog } from './product-log.entity.js';
 import type { ProductMeasurementUnit } from '../product-measurement-unit.js';
 import { stockQuantityTransformer } from '../../common/utils/stock-quantity.js';
+import type { ProductPriceUpdateRule } from '../product-price-update-rule.js';
 
 @Entity({
   name: 'products',
@@ -70,8 +71,28 @@ export class Product {
   @Column({ type: 'boolean', nullable: true })
   has_stock: boolean | null;
 
-  @Column({ type: 'boolean', default: false })
+  @Column({ type: 'boolean', default: true })
   track_stock: boolean;
+
+  @Column({ type: 'boolean', default: false })
+  allow_zero_stock_sales: boolean;
+
+  @Column({ type: 'jsonb', nullable: true })
+  price_update_rule: ProductPriceUpdateRule | null;
+
+  @Column({
+    type: 'bigint',
+    nullable: true,
+    select: false,
+    insert: false,
+    update: false,
+    asExpression: "((price_update_rule->>'target_product_id')::bigint)",
+    generatedType: 'STORED',
+  })
+  price_update_target_product_id?: string | null;
+
+  @Column({ type: 'double precision', default: 1 })
+  price_update_divisor: number;
 
   @Column({ type: 'integer', default: 1 })
   version: number;

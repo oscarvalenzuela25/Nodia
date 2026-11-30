@@ -88,7 +88,14 @@ describe("invoice product match dialog", () => {
 
   it("shows a no-code product by its commercial alias while server search still matches its original name", async () => {
     const match = { ...product(), code: null, alias: "Commercial visible", name: "Technical original" };
-    read.mockImplementation(async params => page(params?.q?.search === "Technical" || params?.q?.id_in ? [match] : []));
+    const reset = deferred<GetProductsResponse>();
+    const resetOptions = vi.fn(() => reset.promise);
+    let searchStarted = false;
+    read.mockImplementation(async params => {
+      if (params?.q?.id_in) return page([match]);
+      if (params?.q?.search === "Technical") { searchStarted = true; return page([match]); }
+      return searchStarted ? resetOptions() : page([]);
+    });
     const onApply = vi.fn().mockReturnValue(true);
     render(<InvoiceProductMatch businessId="business-a" row={invoiceRow()} disabled={false} onClose={vi.fn()} onApply={onApply} />, { wrapper: Wrapper });
     const user = userEvent.setup();
@@ -100,9 +107,11 @@ describe("invoice product match dialog", () => {
     const option = await screen.findByRole("option", { name: "Commercial visible (Sin código)" }, { timeout: 3000 });
     expect(read.mock.calls.some(([params]) => params?.q?.search === "Technical")).toBe(true);
     await user.click(option);
+    await waitFor(() => expect(resetOptions).toHaveBeenCalled());
     await waitFor(() => expect(applyButton()).toBeEnabled());
     await user.click(applyButton());
     expect(onApply).toHaveBeenCalledWith(expect.objectContaining({ alias: "Commercial visible", name: "Technical original", code: null }), expect.any(Array));
+    await act(async () => { reset.resolve(page([])); });
   });
 
   it("keeps an unknown invoice sale price unchecked and allows cancelling without applying anything", async () => {

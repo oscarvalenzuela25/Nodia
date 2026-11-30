@@ -28,7 +28,9 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
   const [openedScope] = useState(scopeKey);
   const staleScope = openedScope !== scopeKey;
   const product = selected.data;
-  const loading = disabled || !canInteract || staleScope || products.isFetching || selected.isFetching;
+  const loading = disabled || !canInteract || staleScope || selected.isFetching;
+  const lookupBusy = loading || products.isFetching;
+  const canApply = !loading && !selected.isError && product !== undefined;
   const invalid = (field: InvoiceUpdateField) => !invoiceFieldCanBeSelected(row, field);
   const chosen = fields.filter(field => !invalid(field));
   const display = (value: unknown) => value === null || value === undefined || value === "" || typeof value === "number" && !Number.isFinite(value)
@@ -53,14 +55,14 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
   const optionsList = options.map(item => ({ value: item.id, label: `${item.alias?.trim() || item.name} (${item.code?.trim() || t("business:invoice_match_no_code")})` }));
   return <BaseModal open onClose={onClose} title={t("business:invoice_match_title")} subtitle={t("business:invoice_match_help")} size="md" actions={<Stack direction={{ xs: "column-reverse", sm: "row" }} sx={{ gap: 2, width: "100%", justifyContent: "flex-end" }}>
     <Button variant="outlined" onClick={onClose} sx={{ width: { xs: "100%", sm: "auto" } }}>{t("core:cancel")}</Button>
-    <Button variant="contained" disabled={loading || selected.isError || products.isError || !product} onClick={() => { if (product && !loading && !selected.isError && !products.isError && onApply(product, chosen)) onClose(); }} sx={{ width: { xs: "100%", sm: "auto" } }}>{t("business:invoice_match_apply")}</Button>
+    <Button variant="contained" disabled={!canApply} onClick={() => { if (canApply && onApply(product, chosen)) onClose(); }} sx={{ width: { xs: "100%", sm: "auto" } }}>{t("business:invoice_match_apply")}</Button>
   </Stack>}>
     <Stack sx={{ gap: 2, minWidth: 0 }}>
       <SelectSingleInput label={t("business:invoice_match_select")} placeholder={t("business:invoice_match_search")} options={optionsList} value={productId}
         onChange={id => { setProductId(id); setFields(defaultFields); }} onSearchChange={setSearch} loadingOptions={products.isFetching}
         hasMore={products.hasNextPage} onLoadMore={() => { if (canInteract && !staleScope) void products.fetchNextPage(); }} disabled={disabled || !canInteract || staleScope || products.isLoading || selected.isFetching} />
       {staleScope && <Alert severity="warning">{t("business:invoice_match_scope_changed")}</Alert>}
-      <QueryErrorAlert isError={products.isError || selected.isError} isFetching={loading} onRetry={() => { if (canInteract && !staleScope) { void products.refetch(); if (productId) void selected.refetch(); } }} />
+      <QueryErrorAlert isError={products.isError || selected.isError} isFetching={lookupBusy} onRetry={() => { if (!lookupBusy) { void products.refetch(); if (productId) void selected.refetch(); } }} />
       {productId && <Box sx={{ minWidth: 0 }}>
         {selected.isFetching && !selected.isLoading && <LinearProgress />}
         <Skeleton loading={selected.isLoading}>

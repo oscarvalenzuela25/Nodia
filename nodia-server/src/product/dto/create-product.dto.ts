@@ -14,6 +14,11 @@ import {
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { PRODUCT_BARCODE_PATTERN } from '../product-catalog.js';
+import type { ProductPriceUpdateRule } from '../product-price-update-rule.js';
+import {
+  IsProductPriceUpdateDivisor,
+  IsProductPriceUpdateRule,
+} from './product-price-update-validation.js';
 import { IsProductStockQuantity } from './product-stock-validation.js';
 import {
   PRODUCT_MEASUREMENT_UNITS,
@@ -88,8 +93,20 @@ export class CreateProductDto {
   track_stock?: boolean;
 
   @ValidateIf((_object, value) => value !== undefined)
+  @IsBoolean()
+  allow_zero_stock_sales?: boolean;
+
+  @ValidateIf((_object, value) => value !== undefined)
   @IsProductStockQuantity()
   stock?: number;
+
+  @IsOptional()
+  @IsProductPriceUpdateRule()
+  price_update_rule?: ProductPriceUpdateRule | null;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsProductPriceUpdateDivisor()
+  price_update_divisor?: number;
 
   @IsOptional()
   @IsBoolean()

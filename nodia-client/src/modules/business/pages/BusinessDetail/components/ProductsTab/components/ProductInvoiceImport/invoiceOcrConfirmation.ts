@@ -4,7 +4,8 @@ import type { OcrConfirmationFields, OcrConfirmationItem } from "../../../../../
 import { isCashCivilDate } from "../../../../../../infrastructure/cashValues";
 import { PRODUCT_PRICE_MAX } from "../ProductModal/productPricing";
 import { INVOICE_OFFER_FIELDS, INVOICE_UPDATE_FIELDS, invoiceAliasNeedsReview, invoiceOptionError, invoiceStockUnitChanged, type InvoiceProvisionalRow, type InvoiceUpdateField } from "./helpers";
-import { evaluateInvoiceStock, invoiceStockTrackingChange } from "./invoiceStock";
+import { evaluateInvoiceStock, invoiceStockTrackingChange, invoiceZeroSalesChange } from "./invoiceStock";
+import { invoicePriceUpdateNeedsReview, invoicePriceUpdatesOverlap } from "./invoicePriceUpdate";
 
 export const MAX_OCR_CONFIRMATION_ROWS = 500;
 const MAX_INVOICE_CODE_LENGTH = 255;
@@ -41,6 +42,8 @@ function productText(text: string, messageKey: string): string {
 }
 
 export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: string): OcrConfirmationItem {
+  if (invoicePriceUpdateNeedsReview(row)) invalid("business:price_update.review_again");
+  const priceFields = row.priceUpdate ? { price_update_rule: row.priceUpdate.rule } : {};
   const name = productText(row.name, "business:invoice_validation_name");
   if (!name) invalid("business:invoice_validation_name");
   if (invoiceAliasNeedsReview(row)) invalid("business:invoice_alias_required");
@@ -50,8 +53,10 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
   const stock = evaluateInvoiceStock(row.stockReview, row.quantity, invoiceStockUnitChanged(row));
   if (stock.error) invalid(stock.error);
   const trackingChange = invoiceStockTrackingChange(row.stockReview);
+  const zeroSalesChange = invoiceZeroSalesChange(row.stockReview);
   const stockFields = {
     ...(trackingChange === undefined ? {} : { track_stock: trackingChange }),
+    ...(zeroSalesChange === undefined ? {} : { allow_zero_stock_sales: zeroSalesChange }),
     ...(stock.action ? { stock_action: stock.action } : {}),
   };
   const line = {
@@ -84,7 +89,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
   if (row.id === undefined) {
     if (match || row.isUpdate) invalid("business:invoice_match_invalid_product");
     if (code === null) invalid("business:invoice_validation_code");
-    return { kind: "create", line, ...stockFields, product: { code, name, alias, cost_price: row.cost_price,
+    return { kind: "create", line, ...stockFields, ...priceFields, product: { code, name, alias, cost_price: row.cost_price,
       cost_price_tax: row.cost_price_tax, sale_price: changedSale, ...options, is_active: row.is_active } };
   }
 
@@ -94,7 +99,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
   }
   const target = { product_id: row.id, expected_version: revision.data };
   if (!match) {
-    return { kind: "update", line, ...target, ...stockFields, product: { code, name, alias, cost_price: row.cost_price,
+    return { kind: "update", line, ...target, ...stockFields, ...priceFields, product: { code, name, alias, cost_price: row.cost_price,
       cost_price_tax: row.cost_price_tax, sale_price: changedSale, ...options, is_active: row.is_active } };
   }
   if (row.id !== match.product_id || businessId !== match.business_id || revision.data !== match.expected_version ||
@@ -103,7 +108,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
       (!INVOICE_OFFER_FIELDS.every(field => submitted(field)) || row.offer_price === undefined || row.is_offer_enabled === undefined)) {
     invalid("business:invoice_match_invalid_product");
   }
-  if (!match.fields.length && trackingChange === undefined && !stock.action) {
+  if (!match.fields.length && trackingChange === undefined && zeroSalesChange === undefined && !stock.action && !row.priceUpdate) {
     invalid("business:ocr_stock_manual_change_required");
   }
   const changes = {
@@ -116,7 +121,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
     ...(submitted("cost_price_tax") ? { cost_price_tax: row.cost_price_tax } : {}),
     ...(submitted("sale_price") ? { sale_price: changedSale } : {}),
   };
-  return { kind: "manual_match", line, ...target, ...stockFields, changes };
+  return { kind: "manual_match", line, ...target, ...stockFields, ...priceFields, changes };
 }
 
 export function prepareInvoiceConfirmation(
@@ -125,6 +130,7 @@ export function prepareInvoiceConfirmation(
   draft: { providerId: string; code: string; total: number; issueDate: string; categoryId?: string },
 ): OcrConfirmationFields {
   if (rows.length < 1 || rows.length > MAX_OCR_CONFIRMATION_ROWS) invalid("business:cash.ocr_max_items");
+  if (invoicePriceUpdatesOverlap(rows)) invalid("product:price_update_overlap");
   if (!isInvoiceTotal(draft.total)) invalid("business:cash.ocr_total_range");
   if (!isInvoiceFolio(draft.code)) invalid("business:invoice_code_invalid");
   if (draft.categoryId && draft.total === 0) invalid("business:cash_invoice_invalid_amount");

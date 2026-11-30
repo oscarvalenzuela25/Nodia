@@ -2868,15 +2868,15 @@
         },
         {
           "path": "nodia-server/src/product/entities/product-log.entity.ts",
-          "sha256": "a6ec8e023febe82ea751d89f63ac682e94c9c5f580a303dffb9de119865c6f9d"
+          "sha256": "76f9c0542a2f838a983f04db5e5117656ea86f453bef372db374d1e932399cbd"
         },
         {
           "path": "nodia-server/src/product/entities/product.entity.ts",
-          "sha256": "b82f70aa69dea3acd5e7c7ae49b89216d68b37d64fc98bd5475ac1c6a97f92f9"
+          "sha256": "fd8b18aeedd9481478724eb3d34f9bd0908a1d1a8dbf5068bed935987f0cd818"
         },
         {
           "path": "nodia-server/src/product/product-catalog.ts",
-          "sha256": "53536dc97fa02afd4c688be7ae5525c50a8dbb121fa047cb8548ce91d8e01bf7"
+          "sha256": "8dbc4ac59ef19d45703168e54e1da6ace221aefb8d46366a666d0a48512771a4"
         },
         {
           "path": "nodia-server/src/product/product-measurement-unit.ts",
@@ -2884,7 +2884,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "3ac7eea4febf05eefd453572f8733313591f14cd9e3de6217b69d5dd535971ad"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -2928,15 +2928,15 @@
         },
         {
           "path": "nodia-server/src/product/entities/product-log.entity.ts",
-          "sha256": "a6ec8e023febe82ea751d89f63ac682e94c9c5f580a303dffb9de119865c6f9d"
+          "sha256": "76f9c0542a2f838a983f04db5e5117656ea86f453bef372db374d1e932399cbd"
         },
         {
           "path": "nodia-server/src/product/entities/product.entity.ts",
-          "sha256": "b82f70aa69dea3acd5e7c7ae49b89216d68b37d64fc98bd5475ac1c6a97f92f9"
+          "sha256": "fd8b18aeedd9481478724eb3d34f9bd0908a1d1a8dbf5068bed935987f0cd818"
         },
         {
           "path": "nodia-server/src/product/product-catalog.ts",
-          "sha256": "53536dc97fa02afd4c688be7ae5525c50a8dbb121fa047cb8548ce91d8e01bf7"
+          "sha256": "8dbc4ac59ef19d45703168e54e1da6ace221aefb8d46366a666d0a48512771a4"
         },
         {
           "path": "nodia-server/src/product/product-measurement-unit.ts",
@@ -2944,7 +2944,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "3ac7eea4febf05eefd453572f8733313591f14cd9e3de6217b69d5dd535971ad"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -3072,15 +3072,15 @@
         },
         {
           "path": "nodia-server/src/product/entities/product-log.entity.ts",
-          "sha256": "a6ec8e023febe82ea751d89f63ac682e94c9c5f580a303dffb9de119865c6f9d"
+          "sha256": "76f9c0542a2f838a983f04db5e5117656ea86f453bef372db374d1e932399cbd"
         },
         {
           "path": "nodia-server/src/product/entities/product.entity.ts",
-          "sha256": "b82f70aa69dea3acd5e7c7ae49b89216d68b37d64fc98bd5475ac1c6a97f92f9"
+          "sha256": "fd8b18aeedd9481478724eb3d34f9bd0908a1d1a8dbf5068bed935987f0cd818"
         },
         {
           "path": "nodia-server/src/product/product-catalog.ts",
-          "sha256": "53536dc97fa02afd4c688be7ae5525c50a8dbb121fa047cb8548ce91d8e01bf7"
+          "sha256": "8dbc4ac59ef19d45703168e54e1da6ace221aefb8d46366a666d0a48512771a4"
         },
         {
           "path": "nodia-server/src/product/product-measurement-unit.ts",
@@ -3088,7 +3088,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "3ac7eea4febf05eefd453572f8733313591f14cd9e3de6217b69d5dd535971ad"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -3128,15 +3128,15 @@
         },
         {
           "path": "nodia-server/src/product/entities/product-log.entity.ts",
-          "sha256": "a6ec8e023febe82ea751d89f63ac682e94c9c5f580a303dffb9de119865c6f9d"
+          "sha256": "76f9c0542a2f838a983f04db5e5117656ea86f453bef372db374d1e932399cbd"
         },
         {
           "path": "nodia-server/src/product/entities/product.entity.ts",
-          "sha256": "b82f70aa69dea3acd5e7c7ae49b89216d68b37d64fc98bd5475ac1c6a97f92f9"
+          "sha256": "fd8b18aeedd9481478724eb3d34f9bd0908a1d1a8dbf5068bed935987f0cd818"
         },
         {
           "path": "nodia-server/src/product/product-catalog.ts",
-          "sha256": "53536dc97fa02afd4c688be7ae5525c50a8dbb121fa047cb8548ce91d8e01bf7"
+          "sha256": "8dbc4ac59ef19d45703168e54e1da6ace221aefb8d46366a666d0a48512771a4"
         },
         {
           "path": "nodia-server/src/product/product-measurement-unit.ts",
@@ -3144,7 +3144,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "3ac7eea4febf05eefd453572f8733313591f14cd9e3de6217b69d5dd535971ad"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         },
         {
           "path": "nodia-server/src/product/use-case/export-products-csv.use-case.ts",
@@ -3192,15 +3192,15 @@
         },
         {
           "path": "nodia-server/src/product/entities/product-log.entity.ts",
-          "sha256": "a6ec8e023febe82ea751d89f63ac682e94c9c5f580a303dffb9de119865c6f9d"
+          "sha256": "76f9c0542a2f838a983f04db5e5117656ea86f453bef372db374d1e932399cbd"
         },
         {
           "path": "nodia-server/src/product/entities/product.entity.ts",
-          "sha256": "b82f70aa69dea3acd5e7c7ae49b89216d68b37d64fc98bd5475ac1c6a97f92f9"
+          "sha256": "fd8b18aeedd9481478724eb3d34f9bd0908a1d1a8dbf5068bed935987f0cd818"
         },
         {
           "path": "nodia-server/src/product/product-catalog.ts",
-          "sha256": "53536dc97fa02afd4c688be7ae5525c50a8dbb121fa047cb8548ce91d8e01bf7"
+          "sha256": "8dbc4ac59ef19d45703168e54e1da6ace221aefb8d46366a666d0a48512771a4"
         },
         {
           "path": "nodia-server/src/product/product-measurement-unit.ts",
@@ -3208,7 +3208,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "3ac7eea4febf05eefd453572f8733313591f14cd9e3de6217b69d5dd535971ad"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -3252,15 +3252,15 @@
         },
         {
           "path": "nodia-server/src/product/entities/product-log.entity.ts",
-          "sha256": "a6ec8e023febe82ea751d89f63ac682e94c9c5f580a303dffb9de119865c6f9d"
+          "sha256": "76f9c0542a2f838a983f04db5e5117656ea86f453bef372db374d1e932399cbd"
         },
         {
           "path": "nodia-server/src/product/entities/product.entity.ts",
-          "sha256": "b82f70aa69dea3acd5e7c7ae49b89216d68b37d64fc98bd5475ac1c6a97f92f9"
+          "sha256": "fd8b18aeedd9481478724eb3d34f9bd0908a1d1a8dbf5068bed935987f0cd818"
         },
         {
           "path": "nodia-server/src/product/product-catalog.ts",
-          "sha256": "53536dc97fa02afd4c688be7ae5525c50a8dbb121fa047cb8548ce91d8e01bf7"
+          "sha256": "8dbc4ac59ef19d45703168e54e1da6ace221aefb8d46366a666d0a48512771a4"
         },
         {
           "path": "nodia-server/src/product/product-measurement-unit.ts",
@@ -3268,7 +3268,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "3ac7eea4febf05eefd453572f8733313591f14cd9e3de6217b69d5dd535971ad"
+          "sha256": "150d221d7028030ebd1b03b309523259cb6d06683fb5de70e2c0867783a868e1"
         }
       ],
       "input_schema": {
@@ -5893,7 +5893,7 @@
         },
         {
           "path": "nodia-server/src/product/entities/product.entity.ts",
-          "sha256": "b82f70aa69dea3acd5e7c7ae49b89216d68b37d64fc98bd5475ac1c6a97f92f9"
+          "sha256": "fd8b18aeedd9481478724eb3d34f9bd0908a1d1a8dbf5068bed935987f0cd818"
         },
         {
           "path": "nodia-server/src/product/product-measurement-unit.ts",
@@ -5951,7 +5951,7 @@
         },
         {
           "path": "nodia-server/src/sale/policies/sale-policy.ts",
-          "sha256": "476e282bf3fb032159ffae978fc164c98d3e415d41196ed1a1b6594d5d3e2f5e"
+          "sha256": "232523440705bc3f36c2cab3b253af0ff5afbea4e473db24b71d5d6e3d36e8a5"
         },
         {
           "path": "nodia-server/src/sale/policies/sale-quantity.ts",
@@ -5967,11 +5967,11 @@
         },
         {
           "path": "nodia-server/src/sale/sale.service.ts",
-          "sha256": "021007c23c5d0f97c280db90c5488babd078a9720d393d183b22de518b529180"
+          "sha256": "d3b05c50cb1ba3533d8fa3aea69921aab6724b47514ab0036d0a8299950bfecd"
         },
         {
           "path": "nodia-server/src/sale/types/sale.types.ts",
-          "sha256": "52cd8ac63256598c2e407040a1ee80993e122e140d8ac8fd60ea222f79a76db4"
+          "sha256": "4dbb3cb833e671ee9c366985d639c4814701100d0699c523f951e51cb44771a1"
         },
         {
           "path": "nodia-server/src/sale/use-case/read-sales.use-case.ts",
@@ -6027,7 +6027,7 @@
         },
         {
           "path": "nodia-server/src/sale/policies/sale-policy.ts",
-          "sha256": "476e282bf3fb032159ffae978fc164c98d3e415d41196ed1a1b6594d5d3e2f5e"
+          "sha256": "232523440705bc3f36c2cab3b253af0ff5afbea4e473db24b71d5d6e3d36e8a5"
         },
         {
           "path": "nodia-server/src/sale/policies/sale-quantity.ts",
@@ -6043,11 +6043,11 @@
         },
         {
           "path": "nodia-server/src/sale/sale.service.ts",
-          "sha256": "021007c23c5d0f97c280db90c5488babd078a9720d393d183b22de518b529180"
+          "sha256": "d3b05c50cb1ba3533d8fa3aea69921aab6724b47514ab0036d0a8299950bfecd"
         },
         {
           "path": "nodia-server/src/sale/types/sale.types.ts",
-          "sha256": "52cd8ac63256598c2e407040a1ee80993e122e140d8ac8fd60ea222f79a76db4"
+          "sha256": "4dbb3cb833e671ee9c366985d639c4814701100d0699c523f951e51cb44771a1"
         },
         {
           "path": "nodia-server/src/sale/use-case/read-sales.use-case.ts",
