@@ -4,7 +4,7 @@
   "document_id": "general-settings.ai-provider-interface-and-module-access",
   "product_id": "general-settings",
   "kind": "feature",
-  "revision": 5,
+  "revision": 6,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -85,6 +85,24 @@
 ---
 
 # Interfaz de proveedores, variantes y acceso a NodiaAI
+
+## Actividad y proveedor predeterminado — 2026-11-30
+
+El interruptor **Activo / Inactivo** del listado y del detalle de Ajustes IA
+controla si se puede elegir la conexión en los selectores de NodiaAI,
+Teacher, Nodia CV y Facturas OCR. Una conexión inactiva sigue disponible en
+Ajustes para reactivarla con la misma configuración. La operación usa la
+autoridad nativa de Ajustes IA y conserva claves, modos, modelos e historial.
+
+Si se desactiva la predeterminada, Server elige entre las conexiones activas
+admitidas por menor ID numérico en la misma transacción. Si se reactiva una
+conexión, la preferencia activa vigente se conserva. Una selección histórica
+queda vinculada a su propia conexión y pide un cambio explícito si ya no se
+puede usar. La actividad es una propiedad de configuración. Las comprobaciones
+de permiso, modo, modelo y disponibilidad corresponden al flujo de ejecución.
+La ficha documenta el flujo nativo. El contrato firmado de las propuestas
+de NodiaAI sigue sujeto a confirmación exacta.
+[Contrato y mockup](../../../../mvp/ai-provider-feature-contract.md#actividad-y-proveedor-predeterminado--2026-11-30).
 
 ## Gemini 4 en el selector Agentic — 2026-11-24
 

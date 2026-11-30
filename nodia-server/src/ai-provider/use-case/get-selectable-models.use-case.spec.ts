@@ -181,6 +181,20 @@ describe('GetSelectableModelsUseCase observed data', () => {
     list.mockResolvedValue({ data: [] });
     expect(await useCase.execute({})).toEqual([]);
   });
+  it('omits inactive connections and catalogs before calling model discovery', async () => {
+    list.mockResolvedValue({ data: [
+      { ...provider, is_active: false },
+      { ...provider, id: '2', catalog: { key: 'gemini', is_active: false } },
+      { ...provider, id: '3', is_default: false },
+    ] });
+
+    await expect(useCase.execute({ provider_id: '1' })).resolves.toEqual([]);
+    expect(discovery).not.toHaveBeenCalled();
+
+    const result = await useCase.execute({});
+    expect(result.map(item => item.providerId)).toEqual(['3']);
+    expect(discovery).toHaveBeenCalledExactlyOnceWith('agentic');
+  });
   it('rejects malformed live model data with a controlled upstream error', async () => {
     discovery.mockResolvedValue({
       available: true,

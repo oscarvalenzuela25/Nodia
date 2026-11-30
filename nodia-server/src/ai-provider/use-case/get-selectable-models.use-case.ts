@@ -118,7 +118,6 @@ export class GetSelectableModelsUseCase {
       if (error instanceof NotFoundException) return [];
       throw error;
     }
-    if (!provider.is_active || provider.catalog?.is_active === false) return [];
     return this.discover(dto, [provider]);
   }
 
@@ -130,6 +129,7 @@ export class GetSelectableModelsUseCase {
     const results: ProviderSelectableModelsResult[] = [];
     for (const provider of providers) {
       execution?.signal.throwIfAborted();
+      if (!provider.is_active || provider.catalog?.is_active === false) continue;
       const key = provider.catalog?.key ?? provider.key ?? '';
       if (dto.provider && key.toLowerCase() !== dto.provider.toLowerCase())
         continue;
@@ -164,8 +164,6 @@ export class GetSelectableModelsUseCase {
       if (
         actualMode === 'api_key' &&
         enabled &&
-        provider.is_active &&
-        provider.catalog?.is_active !== false &&
         provider.catalog?.can_use_api_key === true &&
         this.apiService
       ) {
@@ -192,8 +190,6 @@ export class GetSelectableModelsUseCase {
         actualMode === 'agentic' &&
         this.codex &&
         enabled &&
-        provider.is_active &&
-        provider.catalog?.is_active !== false &&
         provider.catalog?.can_use_agentic === true
       ) {
         const session = await this.codex.observe(

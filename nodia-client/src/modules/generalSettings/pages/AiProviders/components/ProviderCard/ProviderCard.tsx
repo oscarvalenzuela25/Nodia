@@ -1,4 +1,5 @@
 import { getObservedSessionStatus } from "../../infrastructure/observations";
+import { notifyHttpError } from "../../../../../../config/httpFeedback";
 import { codexConnectionState } from "../../infrastructure/codexSessionState";
 import type { FC } from "react";
 import { useTranslation } from "react-i18next";
@@ -16,6 +17,7 @@ import KeyOutlinedIcon from "@mui/icons-material/KeyOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import type { AiProviderHealthItem } from "../../infrastructure/types";
 import { useGeminiEngines, useUpdateAiProvider } from "../../infrastructure/useServices";
+import ProviderActivitySwitch from "../ProviderActivitySwitch";
 import {
   CardContainer,
   CardHeader,
@@ -48,6 +50,7 @@ interface ProviderCardProps {
   provider: AiProviderHealthItem;
   codexObservationFailed?: boolean;
   totalProviders?: number;
+  disabled?: boolean;
   onViewModels?: (provider: AiProviderHealthItem) => void;
   onConfigure?: (provider: AiProviderHealthItem) => void;
   onGoToDetail?: (provider: AiProviderHealthItem) => void;
@@ -57,6 +60,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
   provider,
   codexObservationFailed = false,
   totalProviders,
+  disabled = false,
   onViewModels,
   onConfigure,
   onGoToDetail,
@@ -67,7 +71,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
   const isMistral = provider.key.toLowerCase().includes("mistral");
 
   const { data: geminiEnginesData } = useGeminiEngines({
-    enabled: isGemini,
+    enabled: isGemini && provider.isActive,
   });
 
   // Provider Icon
@@ -82,15 +86,14 @@ const ProviderCard: FC<ProviderCardProps> = ({
   };
 
   const updateProviderMutation = useUpdateAiProvider();
-  const isUpdatingDefault = updateProviderMutation.isPending;
+  const isUpdating = disabled || updateProviderMutation.isPending;
+  const isDefault = provider.isActive && provider.is_default === true;
 
   const handleToggleDefaultProvider = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (provider.is_default) {
+    if (isUpdating || !provider.isActive) return;
+    if (isDefault) {
       sileo.info({
-        title: t(
-          "ai_providers:already_default_notice",
-          "Este proveedor ya es el predeterminado. Para cambiarlo, active otro proveedor."
-        ),
+        title: t("ai_providers:already_default_notice"),
       });
       return;
     }
@@ -104,12 +107,8 @@ const ProviderCard: FC<ProviderCardProps> = ({
         sileo.success({
           title: t("ai_providers:default_provider_saved", "Proveedor predeterminado actualizado"),
         });
-      } catch (err: unknown) {
-        const error = err as { response?: { data?: { message?: string } } };
-        sileo.error({
-          title: t("core:server_error_toast"),
-          description: error?.response?.data?.message,
-        });
+      } catch (error) {
+        notifyHttpError(error);
       }
     }
   };
@@ -137,21 +136,42 @@ const ProviderCard: FC<ProviderCardProps> = ({
 
   const codexService = isActiveCodex && defaultMode === "agentic";
   const runtimeKnown = codexSession?.available === true;
-  const serviceStatus = codexService
+  const serviceStatus = !provider.isActive ? "unverified" : codexService
     ? codexState === "unavailable" ? "degraded" : runtimeKnown ? "healthy" : "unverified"
     : provider.status;
-  const serviceLabel = codexService
+  const serviceLabel = !provider.isActive ? t("ai_providers:activity.disabled") : codexService
     ? t(codexState === "unavailable" ? "ai_providers:cards.codex_runtime_unavailable"
       : runtimeKnown ? "ai_providers:cards.codex_runtime_available"
         : "ai_providers:cards.codex_runtime_unverified")
     : provider.serviceState;
   const sessionCheckedAt = isActiveCodex ? provider.codexSession?.checkedAt : null;
-  const lastCheck = codexService ? sessionCheckedAt : provider.lastCheck;
+  const lastCheck = !provider.isActive ? null : codexService ? sessionCheckedAt : provider.lastCheck;
   const lastInference = provider.codexSession?.lastInferenceAt;
-  const agenticActive = isActiveCodex ? codexState === "connected" : observedSession === "healthy";
+  const agenticActive = provider.isActive && (isActiveCodex ? codexState === "connected" : observedSession === "healthy");
   const sessionLabel = agenticActive ? "panel_agentic_active"
     : codexState === "busy" ? "panel_agentic_busy"
       : isActiveCodex && codexState !== "disconnected" ? "panel_agentic_unverified" : "panel_agentic_inactive";
+
+  const titleRow = (
+    <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+      <ProviderName>{provider.name}</ProviderName>
+      <ProviderActivitySwitch
+        providerName={provider.name}
+        active={provider.isActive}
+        disabled={isUpdating}
+        onChange={(active) => updateProviderMutation.mutateAsync({ id: provider.id, data: { is_active: active } })}
+      />
+      {isDefault && (
+        <Chip
+          size="small"
+          label={t("ai_providers:cards.default_badge", "Predeterminado")}
+          color="primary"
+          variant="filled"
+          sx={{ height: 20, fontSize: "0.6875rem", fontWeight: 700, borderRadius: 1 }}
+        />
+      )}
+    </Box>
+  );
 
   if (!provider.hasConnection || !hasAnyConfiguredChannel) {
     return (
@@ -160,29 +180,13 @@ const ProviderCard: FC<ProviderCardProps> = ({
           <ProviderInfo>
             <IconBox>{renderProviderIcon()}</IconBox>
             <TitleBox>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <ProviderName>{provider.name}</ProviderName>
-                {provider.is_default && (
-                  <Chip
-                    size="small"
-                    label={t("ai_providers:cards.default_badge", "Predeterminado")}
-                    color="primary"
-                    variant="filled"
-                    sx={{
-                      height: 20,
-                      fontSize: "0.6875rem",
-                      fontWeight: 700,
-                      borderRadius: 1,
-                    }}
-                  />
-                )}
-              </Box>
+              {titleRow}
               <TagRow>
                 <SubtitleTag>ID: {provider.key}</SubtitleTag>
               </TagRow>
             </TitleBox>
           </ProviderInfo>
-          {hasAgenticChannel && <StatusPill statusType="unconfigured">
+          {provider.isActive && hasAgenticChannel && <StatusPill statusType="unconfigured">
             {t("ai_providers:cards.status_unconfigured", "SIN CONFIGURAR")}
           </StatusPill>}
         </CardHeader>
@@ -200,9 +204,9 @@ const ProviderCard: FC<ProviderCardProps> = ({
                 <StyledFormControlLabel
                   control={
                     <StyledSwitch
-                      checked={Boolean(provider.is_default)}
+                      checked={isDefault}
                       onChange={handleToggleDefaultProvider}
-                      disabled={isUpdatingDefault}
+                      disabled={isUpdating || !provider.isActive}
                       data-testid={`default-provider-switch-${provider.key}`}
                     />
                   }
@@ -245,23 +249,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
         <ProviderInfo>
           <IconBox>{renderProviderIcon()}</IconBox>
           <TitleBox>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-              <ProviderName>{provider.name}</ProviderName>
-              {provider.is_default && (
-                <Chip
-                  size="small"
-                  label={t("ai_providers:cards.default_badge", "Predeterminado")}
-                  color="primary"
-                  variant="filled"
-                  sx={{
-                    height: 20,
-                    fontSize: "0.6875rem",
-                    fontWeight: 700,
-                    borderRadius: 1,
-                  }}
-                />
-              )}
-            </Box>
+            {titleRow}
             <TagRow>
               <SubtitleTag>
                 {(() => {
@@ -282,7 +270,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
           </TitleBox>
         </ProviderInfo>
 
-        {hasAgenticChannel && <StatusPill statusType={headerStatus}>
+        {provider.isActive && hasAgenticChannel && <StatusPill statusType={headerStatus}>
           {headerStatusLabel}
         </StatusPill>}
       </CardHeader>
@@ -579,9 +567,9 @@ const ProviderCard: FC<ProviderCardProps> = ({
           <StyledFormControlLabel
             control={
               <StyledSwitch
-                checked={Boolean(provider.is_default)}
+                checked={isDefault}
                 onChange={handleToggleDefaultProvider}
-                disabled={isUpdatingDefault}
+                disabled={isUpdating || !provider.isActive}
                 data-testid={`default-provider-switch-${provider.key}`}
               />
             }

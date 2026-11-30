@@ -1,5 +1,10 @@
 # Progreso del MVP — Nodia
 
+**Actividad de conexiones IA — 2026-11-30.** La rama local incorpora los
+interruptores del listado y del detalle y la reasignación transaccional del
+predeterminado. Se comprobó con Edge y PostgreSQL aislado. La adopción en el
+entorno de uso queda pendiente. [Contrato, mockup y verificación](ai-provider-feature-contract.md#actividad-y-proveedor-predeterminado--2026-11-30).
+
 **Entorno local de Productos, OCR y POS — 2026-11-29.**
 La base local se respaldó y pasó de 43 a 84 migraciones. Client y API
 responden en localhost:5174. El adaptador OCR está iniciado y requiere
