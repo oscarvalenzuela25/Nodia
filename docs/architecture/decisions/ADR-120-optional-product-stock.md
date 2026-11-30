@@ -22,7 +22,7 @@ compatibilidad con catálogos, ventas y recibos previos.
 ## Decisión
 
 Proponer la tercera opción. Las altas iniciales usan `track_stock` activo
-con saldo cero según el ajuste de [Plan94 §49](../../mvp/94-business-point-of-sale-and-product-refactor.md#49-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
+con saldo cero según el ajuste de [Plan94 §51](../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
 El control y los saldos existentes se conservan. El saldo exacto en la unidad
 del producto usa hasta tres decimales. Un producto activo con control
 apagado sigue vendible sin mutar stock. El control encendido exige saldo suficiente al confirmar cuando el

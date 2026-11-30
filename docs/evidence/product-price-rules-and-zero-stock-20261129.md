@@ -146,3 +146,7 @@ La integración no ejecutó inferencia OCR ni acredita disponibilidad de un
 proveedor. API, Client, worker y adaptador privado se reiniciaron con el código
 integrado. La prueba HTTP de arranque se realiza en localhost. La aceptación
 visual y los detalles de uso quedan para la revisión del usuario.
+
+HTTP final verificó `/api/v1` de la API con 200, `/business` de Client
+con 200, Productos anónimo por proxy con 401 y `/health` del adaptador
+con 200. La API mantiene su prefijo `/api/v1`.
