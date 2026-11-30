@@ -46,7 +46,7 @@
   "set_default_provider": "Proveedor Predeterminado",
   "default_badge": "Predeterminado",
   "default_provider_saved": "Proveedor predeterminado actualizado",
-  "already_default_notice": "Este proveedor ya es el predeterminado. Para cambiarlo, active otro proveedor.",
+  "already_default_notice": "Este proveedor ya es el predeterminado. Para cambiarlo, marca otro proveedor activo como predeterminado.",
   "alerts": {
     "active_incident": "INCIDENTE ACTIVO",
     "failover_operational": "FAILOVER OPERATIVO",
@@ -260,6 +260,15 @@
     "connection_saved": "Conexión de proveedor configurada correctamente",
     "connection_save_error": "No se pudo guardar la configuración de conexión"
   },
+  "activity": {
+    "label": "Actividad de {{name}}",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "enabled": "Proveedor activado",
+    "disabled": "Proveedor desactivado",
+    "inactive_cannot_be_default": "Activa el proveedor antes de marcarlo como predeterminado.",
+    "sync_disabled": "Activa el proveedor para sincronizar sus modelos."
+  },
   "modal_config": {
     "title": "Configurar Conexión de Proveedor",
     "instance_name_label": "Nombre de la Conexión",
@@ -287,7 +296,7 @@
   },
   "detail": {
     "back_to_providers": "Volver a Proveedores",
-    "active_provider": "Proveedor Activo",
+    "provider": "Proveedor",
     "default_provider": "Proveedor Predeterminado",
     "default_provider_desc": "Establece este proveedor como la opción principal para todas las operaciones de inferencia y análisis.",
     "default_provider_saved": "Proveedor predeterminado actualizado",

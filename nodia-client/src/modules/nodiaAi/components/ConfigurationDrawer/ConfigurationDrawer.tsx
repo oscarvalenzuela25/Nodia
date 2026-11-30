@@ -38,6 +38,7 @@ function ConfigurationForm(props: ConfigurationDrawerProps & {
   const [effortId, setEffortId] = useState<string | null>(selection?.effort_id ?? null);
   const submission = useRef(false);
   const connection = connections.find(item => item.connection_id === connectionId);
+  const connectionInactive = connection?.is_active === false;
   const modeConfig = connection?.modes.find(item => item.mode === mode);
   const model = modeConfig?.models.find(item => item.model_id === modelId);
   const draftSelection = useMemo<NodiaAiSelection | null>(() =>
@@ -57,7 +58,7 @@ function ConfigurationForm(props: ConfigurationDrawerProps & {
   const fieldsDisabled = controlsBusy || readOnly;
   const exactEligibility = sameSelection(eligibility?.selection ?? null, draftSelection) ? eligibility : null;
   const supportsTools = exactEligibility?.supports_tools ?? exactEligibility?.supports_mcp;
-  const configurationDisabled = !!connection && (!connection.is_active || modeConfig?.configuration === "disabled");
+  const configurationDisabled = connectionInactive || modeConfig?.configuration === "disabled";
   const codex = connection?.provider_key === "openai" && mode === "agentic";
   const selectionMissing = connectionId !== null && (!connection || (mode !== null && !modeConfig)
     || (modelId !== null && !model) || (effortId !== null && !model?.efforts.some(item => item.effort_id === effortId)));
@@ -69,8 +70,10 @@ function ConfigurationForm(props: ConfigurationDrawerProps & {
   const modeLabel = (value: NodiaAiMode) => t(`nodiaAi:modes.${value}`);
   const effortLabel = (value: string, label: string) => ["low", "medium", "high"].includes(value)
     ? t(`nodiaAi:effort_levels.${value}`) : label;
-  const connectionOptions = connections.map(item => ({ value: item.connection_id, label: item.label }));
-  if (connectionId && !connection) connectionOptions.push({ value: connectionId, label: t("nodiaAi:configuration.missing_connection", { id: connectionId }) });
+  const connectionOptions = connections.filter(item => item.is_active)
+    .map(item => ({ value: item.connection_id, label: item.label }));
+  const connectionPlaceholder = connection?.label ?? (connectionId
+    ? t("nodiaAi:configuration.missing_connection", { id: connectionId }) : t("nodiaAi:configuration.unassigned_connection"));
   const modeOptions = (connection?.modes ?? [])
     .map(item => ({ value: item.mode, label: modeLabel(item.mode) }));
   if (mode && !modeConfig) modeOptions.push({ value: mode, label: modeLabel(mode) });
@@ -106,17 +109,18 @@ function ConfigurationForm(props: ConfigurationDrawerProps & {
       {controlsBusy && <LinearProgress aria-label={t("nodiaAi:configuration.loading")} sx={{ height: 2 }} />}
       <Fields>
         {error && <Alert severity="error" action={<Button variant="contained" color="inherit" onClick={onRetry} disabled={controlsBusy}>{t("nodiaAi:configuration.retry")}</Button>}>{error}</Alert>}
-        {!isLoading && !error && connections.length === 0 && <Alert severity="info">{t("nodiaAi:configuration.no_connections")}</Alert>}
+        {!isLoading && !isFetching && !error && !hasMore && !connections.some(item => item.is_active)
+          && <Alert severity="info">{t("nodiaAi:configuration.no_connections")}</Alert>}
         {readOnly && <Alert severity="info">{t("nodiaAi:configuration.read_only")}</Alert>}
-        <SelectSingleInput label={t("nodiaAi:configuration.connection")} options={connectionOptions} value={connectionId} clearable={false}
-          disabled={fieldsDisabled} placeholder={t("nodiaAi:configuration.unassigned_connection")}
+        <SelectSingleInput label={t("nodiaAi:configuration.connection")} options={connectionOptions} value={connection?.is_active ? connectionId : null} clearable={false}
+          disabled={fieldsDisabled} placeholder={connectionPlaceholder}
           hasMore={hasMore} onLoadMore={onLoadMore} loadingOptions={isLoading || isFetching}
           onChange={value => {
             if (value === connectionId) return;
             setConnectionId(value); setMode(null); setModelId(null); setEffortId(null);
           }} />
         <SelectSingleInput label={t("nodiaAi:configuration.mode")} options={modeOptions} value={mode} clearable={false}
-          disabled={fieldsDisabled || !connection} placeholder={t("nodiaAi:configuration.unassigned_mode")}
+          disabled={fieldsDisabled || !connection || connectionInactive} placeholder={t("nodiaAi:configuration.unassigned_mode")}
           onChange={value => {
             const chosen = connection?.modes.find(item => item.mode === value);
             if (!chosen || chosen.mode === mode) return;
@@ -125,10 +129,10 @@ function ConfigurationForm(props: ConfigurationDrawerProps & {
             setEffortId(chosen.configured_selection?.effort_id ?? null);
           }} />
         <SelectSingleInput label={t("nodiaAi:configuration.model")} options={modelOptions} value={modelOption?.value ?? modelId} clearable={false}
-          disabled={fieldsDisabled || !modeConfig} placeholder={t("nodiaAi:configuration.unassigned_model")}
+          disabled={fieldsDisabled || connectionInactive || !modeConfig} placeholder={t("nodiaAi:configuration.unassigned_model")}
           onChange={value => { if (value !== modelId && value !== modelOption?.value) { setModelId(value); setEffortId(null); } }} />
         <SelectSingleInput label={t("nodiaAi:configuration.effort")} options={effortOptions} value={effortId}
-          disabled={fieldsDisabled || !model || reportedEfforts.length === 0} placeholder={t("nodiaAi:configuration.unassigned_effort")}
+          disabled={fieldsDisabled || connectionInactive || !model || reportedEfforts.length === 0} placeholder={t("nodiaAi:configuration.unassigned_effort")}
           onChange={value => {
             if (!draftSelection) return;
             const next = chooseModelEffort(modelOption, draftSelection, value);

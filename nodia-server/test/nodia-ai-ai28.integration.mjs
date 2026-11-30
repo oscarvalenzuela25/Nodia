@@ -914,6 +914,99 @@ try {
         "key='synthetic_ai28_lost_commit'",
       )) === 1,
   );
+
+  // Exercise the native activity switch and AI28's shared confirmation rule.
+  await db.query('UPDATE ai_providers SET is_active=false,is_default=false');
+  const [openaiCatalog] = await db.query(
+    "SELECT id::text FROM ai_provider_catalog WHERE key='openai' AND is_active=true",
+  );
+  await db.query(
+    'INSERT INTO ai_providers(catalog_id,name) VALUES($1,$2)',
+    [catalog.id, 'Ineligible replacement'],
+  );
+  const createConnection = (catalogId, name, isDefault = false) =>
+    request('/ai-providers', {
+      method: 'POST',
+      status: 201,
+      body: { catalog_id: catalogId, name, is_default: isDefault },
+    });
+  const setActivity = (id, active) =>
+    request('/ai-providers/' + id, {
+      method: 'PUT',
+      body: { is_active: active },
+    });
+  const firstGemini = await createConnection(geminiCatalog.id, 'First Gemini');
+  const secondGemini = await createConnection(geminiCatalog.id, 'Second Gemini');
+  const openai = await createConnection(openaiCatalog.id, 'OpenAI default', true);
+  const defaultRows = () =>
+    db.query('SELECT id::text FROM ai_providers WHERE is_default=true ORDER BY id');
+  const pendingDeactivation = await admit(
+    await proposal('ai_providers', 'update', {
+      id: openai.id,
+      is_active: false,
+      is_default: false,
+    }),
+  );
+  const deactivationClaim = await claim();
+  assert.equal(deactivationClaim.executionId, pendingDeactivation.execution_id);
+  await assert.rejects(
+    execute.execute(
+      identities.get('1'),
+      pendingDeactivation.execution_id,
+      deactivationClaim,
+    ),
+    (error) => error.getStatus?.() === 409,
+  );
+  await recovery.execute(deactivationClaim, 'nodia_ai:preconditions_changed');
+  check(
+    'AI28 cannot implicitly promote a replacement absent from human confirmation',
+    (await row('ai_providers', openai.id)).is_active === true &&
+      (await defaultRows())[0]?.id === openai.id,
+  );
+  const disabled = await setActivity(openai.id, false);
+  const promoted = await defaultRows();
+  check(
+    'disabling the default promotes the oldest eligible connection in the same write',
+    disabled.is_active === false && disabled.is_default === false &&
+      promoted.length === 1 && promoted[0].id === firstGemini.id,
+  );
+  await request('/ai-providers/' + openai.id, {
+    method: 'PUT',
+    body: { is_default: true },
+    status: 400,
+  });
+  const reopened = await setActivity(openai.id, true);
+  check(
+    'reactivating OpenAI preserves the replacement as default',
+    reopened.is_active === true && reopened.is_default === false &&
+      (await defaultRows())[0]?.id === firstGemini.id,
+  );
+  await setActivity(secondGemini.id, false);
+  await Promise.all([
+    setActivity(openai.id, false),
+    setActivity(firstGemini.id, false),
+  ]);
+  check(
+    'concurrent deactivations leave no invalid default after the last eligible connection',
+    (await defaultRows()).length === 0,
+  );
+  const reactivated = await setActivity(openai.id, true);
+  check(
+    'reactivating an eligible connection restores a missing default',
+    reactivated.is_active === true && reactivated.is_default === true &&
+      (await defaultRows())[0]?.id === openai.id,
+  );
+  await perform('ai_providers', 'update', {
+    id: openai.id,
+    is_active: false,
+    is_default: false,
+  });
+  check(
+    'AI28 retains the reviewed activity change when the explicit default removal has no replacement',
+    (await row('ai_providers', openai.id)).is_active === false &&
+      (await defaultRows()).length === 0,
+  );
+
   check(
     'administrative effects never invoke providers or inference slots',
     providerCalls === 0 && (await count('nodia_ai_runtime_slots')) === 0,

@@ -1,6 +1,6 @@
 import { getAiApiKeys, createAiApiKey, updateAiApiKey, deleteAiApiKey } from "./services";
 import type { GetAiApiKeysParams } from "./types";
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryFunctionContext } from "@tanstack/react-query";
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient, type QueryFunctionContext, type QueryKey } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import useAuthStore, { hasValidatedSession } from "../../../../../store/authStore";
 import {
@@ -136,15 +136,30 @@ export const useSelectableModels = (params?: GetSelectableModelsParams, options?
   });
 };
 
+function usesProviderSelection([root, resource, , section]: QueryKey) {
+  if (root === "ai-selectable-models") return true;
+  if (root === "invoice") return resource === "verify-ia-providers" || resource === "selectable-models";
+  if (root === "nodia-ai") return section === "connections" || section === "eligibility";
+  if (root === "nodiaCv") return section === "generation-catalog" || section === "generation-eligibility";
+  return root === "teacher" && typeof section === "string" && (
+    section === "connections" || section === "flashcards/proposals/eligibility" ||
+    /^connections\/[^/]+\/(?:eligibility|models)$/.test(section)
+  );
+}
+
+function refreshProviderConfiguration(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: ["ai-providers-health"] });
+  void queryClient.invalidateQueries({ predicate: (query) => usesProviderSelection(query.queryKey) });
+  // The list is the authority for activity and the promoted default. Health may take longer.
+  return queryClient.invalidateQueries({ queryKey: ["ai-providers"] });
+}
+
 export const useCreateAiProvider = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (payload: CreateAiProviderPayload) => createAiProvider(payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ai-providers"] });
-      queryClient.invalidateQueries({ queryKey: ["ai-providers-health"] });
-    },
+    onSuccess: () => refreshProviderConfiguration(queryClient),
   });
 };
 
@@ -161,10 +176,8 @@ export const useUpdateAiProvider = () => {
       payload?: UpdateAiProviderPayload;
       data?: UpdateAiProviderPayload;
     }) => updateAiProvider(id, (payload || data)!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["ai-providers"] });
-      queryClient.invalidateQueries({ queryKey: ["ai-providers-health"] });
-    },
+    retry: false,
+    onSuccess: () => refreshProviderConfiguration(queryClient),
   });
 };
 

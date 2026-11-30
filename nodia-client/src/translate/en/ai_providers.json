@@ -46,7 +46,7 @@
   "set_default_provider": "Default Provider",
   "default_badge": "Default",
   "default_provider_saved": "Default provider updated",
-  "already_default_notice": "This provider is already the default. To change it, activate another provider.",
+  "already_default_notice": "This provider is already the default. To change it, mark another active provider as the default.",
   "alerts": {
     "active_incident": "ACTIVE INCIDENT",
     "failover_operational": "FAILOVER OPERATIONAL",
@@ -260,6 +260,15 @@
     "connection_saved": "Provider connection configured successfully",
     "connection_save_error": "Could not save connection configuration"
   },
+  "activity": {
+    "label": "Activity for {{name}}",
+    "active": "Active",
+    "inactive": "Inactive",
+    "enabled": "Provider activated",
+    "disabled": "Provider deactivated",
+    "inactive_cannot_be_default": "Activate the provider before setting it as default.",
+    "sync_disabled": "Activate the provider to sync its models."
+  },
   "modal_config": {
     "title": "Configure Provider Connection",
     "instance_name_label": "Connection Name",
@@ -287,7 +296,7 @@
   },
   "detail": {
     "back_to_providers": "Back to Providers",
-    "active_provider": "Active Provider",
+    "provider": "Provider",
     "default_provider": "Default Provider",
     "default_provider_desc": "Sets this provider as the primary choice for inference and analysis operations.",
     "default_provider_saved": "Default provider updated",
