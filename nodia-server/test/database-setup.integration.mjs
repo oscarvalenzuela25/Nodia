@@ -123,29 +123,22 @@ try {
     applyFilters: applyProductLookupFilters, normalizeAlias: normalizeProductAlias, productSnapshot });
   check(aliases.status === 'passed' && aliases.checks.length === 5,
     'Product alias migration, search, identifier completeness and snapshots pass on disposable PostgreSQL');
-  const inspection = db.createQueryRunner();
-  let tables;
-  try {
-    tables = await inspection.getTables();
-  } finally {
-    await inspection.release();
-  }
+  const columns = await db.query(`SELECT table_name,column_name
+    FROM information_schema.columns WHERE table_schema='public'`);
   for (const metadata of db.entityMetadatas) {
-    const table = tables.find((value) => value.name === metadata.tableName);
-    assert.ok(table, `Missing entity table: ${metadata.tableName}`);
+    const tableColumns = columns.filter(({ table_name }) => table_name === metadata.tableName);
+    assert.ok(tableColumns.length > 0, `Missing entity table: ${metadata.tableName}`);
     for (const column of metadata.columns.filter(
       ({ isVirtualProperty }) => !isVirtualProperty,
-    ))
+    )) {
       assert.ok(
-        table.columns.find((value) => value.name === column.databaseName),
+        tableColumns.some(({ column_name }) => column_name === column.databaseName),
         `Missing column: ${metadata.tableName}.${column.databaseName}`,
       );
+    }
   }
   check(
-    db.entityMetadatas.length > 0 &&
-      db.entityMetadatas.every((metadata) =>
-        tables.some((table) => table.name === metadata.tableName),
-      ),
+    db.entityMetadatas.length > 0,
     'Every registered entity table and its persisted columns exist',
   );
   await verifyMarketListsUpgrade(db, options, check);
