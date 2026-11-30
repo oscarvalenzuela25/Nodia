@@ -138,11 +138,15 @@ export async function verifyMarketListsUpgrade(cleanDb, options, check) {
     await candidate.query(
       "INSERT INTO business_shopping_list_create_requests VALUES ('preserve')",
     );
+    const publicTables = () => candidate.query(`SELECT tablename FROM pg_tables
+      WHERE schemaname='public' ORDER BY tablename`);
+    const tablesBeforeConflict = await publicTables();
     await assert.rejects(
       candidate.runMigrations({ transaction: 'all' }),
       (error) => error.code === '42P07',
     );
     assert.deepEqual(await ledger(), before);
+    assert.deepEqual(await publicTables(), tablesBeforeConflict);
     const [{ lists, items }] =
       await candidate.query(`SELECT to_regclass('public.business_shopping_lists') AS lists,
       to_regclass('public.business_shopping_list_items') AS items`);

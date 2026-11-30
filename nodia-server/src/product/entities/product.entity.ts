@@ -80,16 +80,8 @@ export class Product {
   @Column({ type: 'jsonb', nullable: true })
   price_update_rule: ProductPriceUpdateRule | null;
 
-  @Column({
-    type: 'bigint',
-    nullable: true,
-    select: false,
-    insert: false,
-    update: false,
-    asExpression: "((price_update_rule->>'target_product_id')::bigint)",
-    generatedType: 'STORED',
-  })
-  price_update_target_product_id?: string | null;
+  // The generated target column belongs to the SQL migration. Mapping it here
+  // makes TypeORM create its metadata table outside the migration transaction.
 
   @Column({ type: 'double precision', default: 1 })
   price_update_divisor: number;
