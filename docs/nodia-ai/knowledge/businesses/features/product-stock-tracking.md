@@ -4,11 +4,11 @@
   "document_id": "businesses.product-stock-tracking",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 4,
+  "revision": 6,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
-    "notes": "Productos, Facturas OCR y POS implementados localmente según Plan94 §47. El corte operativo y el retiro físico de la clasificación anterior están pendientes."
+    "notes": "Productos, Facturas OCR y POS implementados localmente según Plan94 §47 y §51. El corte operativo y el retiro físico de la clasificación anterior están pendientes."
   },
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento de Negocios y NodiaAI conforme AGENTS",
@@ -31,9 +31,11 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-25",
-    "evidence_paths": [],
-    "notes": "Integraciones de ventas y confirmación nativa OCR sobre PostgreSQL 16 aislado. Se verificaron saldos decimales, recuperación y rollback. La evidencia de activación operativa está pendiente."
+    "checked_on": "2026-11-29",
+    "evidence_paths": [
+      "docs/evidence/product-price-rules-and-zero-stock-20261129.md"
+    ],
+    "notes": "Integraciones de ventas y confirmación nativa OCR sobre PostgreSQL 16 aislado. Se verificaron saldos decimales, recuperación y rollback. La evidencia de activación operativa está pendiente. Verificación local de 2026-11-29 según evidencia enlazada. Adopción en el entorno de uso pendiente."
   },
   "approval": null
 }
@@ -46,9 +48,11 @@
 
 ## Qué resuelve y qué significa
 
-El diseño incorpora saldo operativo sólo cuando la persona activa
-**Usar stock** en un producto. Con control activo, el POS descuenta la
-cantidad confirmada en la unidad del producto. Con el control apagado,
+Las altas parten con **Usar stock** activo y saldo cero. Con control activo,
+el POS descuenta en la unidad del producto. **Permitir ventas con stock 0**
+se habilita por producto y permite confirmar aunque falten existencias.
+El POS sólo consume el saldo disponible y conserva cero como mínimo.
+Con el control apagado,
 el saldo queda fuera de operación. Actividad, control y saldo representan
 decisiones independientes. El corte operativo conserva la clasificación
 anterior como dato de compatibilidad.
@@ -74,8 +78,10 @@ anterior como dato de compatibilidad.
 
 Resolver el negocio y el producto exacto. Para ajustar desde OCR, usar
 cantidad explícita en la unidad del producto y elegir sumar o reemplazar.
-El campo Stock propone la cantidad extraída en modo **Sumar**, sin
-conversión de unidad. La persona puede editar o borrar la propuesta.
+En productos vinculados y controlados, el campo Stock propone la cantidad
+extraída en modo **Sumar**, sin conversión de unidad. En productos nuevos
+parte vacío con saldo base de cero. La persona puede introducir, editar o
+borrar el ajuste.
 Vacío omite el ajuste. Cero es un valor explícito y reemplazar por cero
 agota el saldo. El saldo controlado admite hasta tres decimales. La
 cantidad original de factura se guarda en `line.quantity`.
@@ -92,7 +98,8 @@ disponibles para NodiaAI.
 
 El filtro nativo usa un máximo inclusivo sobre el saldo actual.
 El grano es producto y la unidad es la del catálogo. Un umbral vacío omite
-el criterio. Un saldo cero con control activo significa agotado. Las
+el criterio. Un saldo cero con control activo significa agotado y su venta depende del
+permiso configurado. Las
 lecturas existentes de Productos e Historial admiten saldos decimales y
 marca de control desde la revisión 4. El filtro de stock máximo pertenece
 al listado nativo.
@@ -121,3 +128,4 @@ confirmaciones y evitan un segundo ajuste o descuento tras un reenvío.
 | 2 | Implementación local y lectura de cantidades exactas | Las capacidades de ventas siguen siendo de solo lectura. El retiro físico de `has_stock` queda en el corte. |
 | 3 | Ajuste de presentación en Productos, OCR y búsqueda de POS | La alineación, el ancho del campo y el indicador de carga sólo afectan la interfaz. El contexto funcional conserva los mismos conceptos de cantidad, saldo y confirmación. |
 | 4 | Propuesta de cantidad en el campo compacto de Stock de Facturas OCR | La factura conserva la cantidad extraída y el ajuste usa el valor del campo al confirmar. La regla se aplica en el borrador nativo. |
+| 5 | Control activo en altas y permiso de venta con stock cero | Los productos existentes conservan su control y saldo. El nuevo permiso nace apagado. [Plan94 §51](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29). |

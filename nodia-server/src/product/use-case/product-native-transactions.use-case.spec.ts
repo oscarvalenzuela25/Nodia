@@ -143,6 +143,25 @@ describe('Native product writers through their use cases', () => {
       product_id: result.id, code: null, measurement_unit: 'unit',
     }));
   });
+  it('starts with tracked stock at zero and requires a current revision to permit stockless sales', async () => {
+    const f = fixture();
+    const { track_stock: _tracking, stock: _stock, ...input } = dto;
+    const result = await f.service.createProduct(input, f.manager, actor);
+    expect(result).toMatchObject({ track_stock: true, stock: 0, allow_zero_stock_sales: false });
+    expect(f.logs.save).toHaveBeenCalledWith(expect.objectContaining({ allow_zero_stock_sales: false }));
+
+    Object.assign(f.product, { version: 3, stock: 0, allow_zero_stock_sales: false });
+    await expect(f.service.updateProduct('3', { allow_zero_stock_sales: true }, f.manager, actor))
+      .rejects.toThrow('product:version_required');
+    const updated = await f.service.updateProduct(
+      '3', { allow_zero_stock_sales: true, expected_version: 3 }, f.manager, actor,
+    );
+    expect(updated).toMatchObject({ stock: 0, allow_zero_stock_sales: true, version: 4 });
+    expect(f.logs.save).toHaveBeenLastCalledWith(expect.objectContaining({
+      allow_zero_stock_sales: true, changed_fields: ['allow_zero_stock_sales'],
+    }));
+  });
+
   it('retains an omitted code/unit and normalizes an explicit blank code without inventing an identifier', async () => {
     const f = fixture();
     Object.assign(f.product, { version: 3, measurement_unit: 'kg' });

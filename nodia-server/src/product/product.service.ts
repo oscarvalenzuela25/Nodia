@@ -59,15 +59,35 @@ import type {
   OcrProductItem,
   OcrSavedProduct,
 } from './ocr-confirmation-products.js';
-import { resolveOcrStockWrite, validateProductStockWrite } from './product-stock.js';
+import { defaultTrackStock, resolveOcrStockWrite, validateProductStockWrite } from './product-stock.js';
 import { CashWriteRejection } from '../business-cash/use-case/execute-cash-mutation.use-case.js';
+import {
+  divideProductPriceUpdate,
+  normalizeProductPriceUpdateDivisor,
+  normalizeProductPriceUpdateRule,
+  PRODUCT_PRICE_UPDATE_FIELDS,
+  type ProductPriceUpdateField,
+  type ProductPriceUpdateIntent,
+  type ProductPriceUpdateRule,
+} from './product-price-update-rule.js';
+import {
+  assertAcyclicProductPriceRules,
+  assertPriceUpdateTarget,
+  lockProductPriceGraph,
+  priceRuleTargetIds,
+} from './product-price-update-persistence.js';
 
-type ProductReference = Pick<Product, 'id' | 'business_id' | 'provider_id'>;
+type ProductReference = Pick<Product, 'id' | 'business_id' | 'provider_id'> & {
+  price_update_target_id?: string | null;
+};
 type ProductProvider = { business_id: string; provider_id?: string | null };
 type ProductUpdate = UpdateProductDto & { id: string };
+type ProductStage = { candidate: Product; changedFields: string[] };
+type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' };
 type OcrProductScope = {
   businessId: string;
   references: readonly ProductProvider[];
+  priceIntents: readonly ProductPriceUpdateIntent[];
 };
 
 @Injectable()
@@ -123,7 +143,9 @@ export class ProductService {
   ): Promise<Map<string, ProductReference>> {
     if (!ids.length) return new Map();
     const rows: ProductReference[] = await manager.query(
-      'SELECT p.id::text,p.business_id::text,p.provider_id::text FROM products p WHERE p.id=ANY($1::bigint[])',
+      `SELECT p.id::text,p.business_id::text,p.provider_id::text,
+        p.price_update_target_product_id::text AS price_update_target_id
+        FROM products p WHERE p.id=ANY($1::bigint[])`,
       [ids],
     );
     return new Map(rows.map((row) => [row.id, row]));
@@ -152,6 +174,11 @@ export class ProductService {
     businessId: string,
   ): Promise<void> {
     if (product.business_id === businessId) return;
+    const [priceLinks]: { present: boolean }[] = await manager.query(`
+      SELECT EXISTS(SELECT 1 FROM products WHERE business_id=$1 AND price_update_target_product_id=$2) AS present
+    `, [product.business_id, product.id]);
+    if (product.price_update_rule || priceLinks?.present)
+      throw new ConflictException('product:business_locked');
     const images: { present: boolean }[] = await manager.query(
       'SELECT EXISTS(SELECT 1 FROM product_images WHERE product_id=$1) AS present',
       [product.id],
@@ -426,7 +453,8 @@ export class ProductService {
     actor: ActorReference,
     items: readonly ProductUpdate[],
     ocr?: OcrProductScope,
-  ): Promise<Product[]> {
+    reviewedNativeTarget = false,
+  ): Promise<Map<string, Product>> {
     await this.authorizeBusinesses(manager, actor, [], { lock: true });
     const ids = items.map((item) => this.referenceId(item.id));
     if (new Set(ids).size !== ids.length)
@@ -451,33 +479,37 @@ export class ProductService {
     });
     const current = [...before.values()];
     const references = [...destinations, ...(ocr?.references ?? [])];
-    await this.authorizeBusinesses(
-      manager,
-      actor,
-      [...current, ...references].map((item) => item.business_id),
-      { lock: true },
-    );
+    const businessIds = [...current, ...references].map((item) => item.business_id);
+    await this.authorizeBusinesses(manager, actor, businessIds, { lock: true });
     await this.validateReferenceSet(
       manager,
       references,
       current.map((item) => item.provider_id),
       ocr !== undefined,
     );
-    if (!ids.length) return [];
-    const selected = await manager
-      .getRepository(Product)
-      .createQueryBuilder('product')
-      .where('product.id IN (:...ids)', { ids })
-      .orderBy('product.id', 'ASC')
-      .setLock('pessimistic_write')
-      .getMany();
-    this.assertSameProductBusinesses(selected, before);
-    if (
-      selected.some((product) => product.provider_id !== before.get(product.id)?.provider_id)
-    )
-      throw new ConflictException('product:version_conflict');
-    const locked = new Map(selected.map((product) => [product.id, product]));
-    return ids.map((id) => {
+    if (!ocr && !reviewedNativeTarget && items.some((item) =>
+      item.price_update_rule !== undefined || item.price_update_divisor !== undefined,
+    ))
+      throw new ConflictException('product:price_update_target_conflict');
+    const editsGraph = reviewedNativeTarget && items.some((item, index) =>
+      item.price_update_rule !== undefined || (
+        item.business_id !== undefined && item.business_id !== before.get(ids[index])?.business_id
+      ),
+    );
+    if (editsGraph || ocr?.priceIntents.some((intent) => intent.rule_scope === 'permanent'))
+      await lockProductPriceGraph(manager, businessIds);
+    const targetIds = priceRuleTargetIds(ocr?.priceIntents ?? []);
+    if (reviewedNativeTarget) {
+      for (const [index, item] of items.entries()) {
+        if (item.price_update_rule != null)
+          targetIds.push(normalizeProductPriceUpdateRule(item.price_update_rule).target_product_id);
+        const target = before.get(ids[index])?.price_update_target_id;
+        if (target && PRODUCT_PRICE_UPDATE_FIELDS.some((field) => item[field] !== undefined))
+          targetIds.push(target);
+      }
+    }
+    const locked = await this.lockPriceProducts(manager, ids, targetIds, businessIds);
+    for (const id of ids) {
       const product = locked.get(id);
       if (!product)
         throw new NotFoundException(
@@ -485,12 +517,40 @@ export class ProductService {
             ? 'business:resource_not_found'
             : `Product with ID "${id}" not found`,
         );
-      return product;
-    });
+      const observed = before.get(id)!;
+      if (
+        product.business_id !== observed.business_id ||
+        product.provider_id !== observed.provider_id ||
+        (!ocr && (product.price_update_rule?.target_product_id ?? null) !== (observed.price_update_target_id ?? null))
+      )
+        throw new ConflictException('product:version_conflict');
+    }
+    return locked;
+  }
+
+  private async lockPriceProducts(
+    manager: EntityManager,
+    ids: readonly string[],
+    targets: readonly string[],
+    businessIds: readonly string[],
+  ): Promise<Map<string, Product>> {
+    if (!ids.length && !targets.length) return new Map();
+    const selection = manager.getRepository(Product).createQueryBuilder('product')
+      .where('product.id IN (:...ids)', { ids: [...new Set([...ids, ...targets])] });
+    if (targets.length)
+      selection.andWhere('product.business_id IN (:...priceBusinessIds)', {
+        priceBusinessIds: [...new Set(businessIds)],
+      });
+    const products = await selection.orderBy('product.id', 'ASC')
+      .setLock('pessimistic_write').getMany();
+    return new Map(products.map((product) => [product.id, product]));
   }
 
   private productCreation(dto: CreateProductDto) {
     const attributes = normalizeCatalogSalePrice(this.catalogFields(dto, true));
+    const price_update_rule = dto.price_update_rule == null
+      ? null
+      : normalizeProductPriceUpdateRule(dto.price_update_rule);
     validateCatalogProduct(attributes);
     validateProductStockWrite(undefined, attributes);
     return {
@@ -499,7 +559,10 @@ export class ProductService {
       offer_price: dto.offer_price ?? null,
       is_offer_enabled: dto.is_offer_enabled ?? false,
       has_stock: dto.has_stock ?? null,
-      track_stock: dto.track_stock ?? false,
+      track_stock: dto.track_stock ?? defaultTrackStock,
+      allow_zero_stock_sales: dto.allow_zero_stock_sales ?? false,
+      price_update_rule,
+      price_update_divisor: normalizeProductPriceUpdateDivisor(dto.price_update_divisor),
       stock: dto.stock ?? 0,
       is_active: dto.is_active ?? true,
       version: 1,
@@ -510,9 +573,13 @@ export class ProductService {
     manager: EntityManager,
     product: Product,
     dto: UpdateProductDto,
-    stockIntent?: Pick<OcrProductItem, 'track_stock' | 'stock_action'>,
-  ): Promise<{ candidate: Product; changedFields: string[] }> {
-    const { expected_version, ...suppliedAttributes } = dto;
+    stockIntent?: Pick<OcrProductItem, 'track_stock' | 'stock_action' | 'allow_zero_stock_sales'>,
+  ): Promise<ProductStage> {
+    const {
+      expected_version,
+      price_update_target_expected_version: _targetVersion,
+      ...suppliedAttributes
+    } = dto;
     const attributes = normalizeCatalogSalePrice(
       this.catalogFields(suppliedAttributes),
     );
@@ -529,10 +596,14 @@ export class ProductService {
       'has_stock',
       'measurement_unit',
       'track_stock',
+      'allow_zero_stock_sales',
+      'price_update_rule',
+      'price_update_divisor',
       'stock',
     ].some((key) => Object.hasOwn(attributes, key)) ||
       stockIntent?.track_stock !== undefined ||
-      stockIntent?.stock_action !== undefined;
+      stockIntent?.stock_action !== undefined ||
+      stockIntent?.allow_zero_stock_sales !== undefined;
     checkProductVersion(product, expected_version, requiresVersion);
     if (product.version >= 2147483647)
       throw new ConflictException('product:version_conflict');
@@ -548,8 +619,14 @@ export class ProductService {
         stockIntent.track_stock,
         stockIntent.stock_action,
       ));
+      if (stockIntent.allow_zero_stock_sales !== undefined)
+        attributes.allow_zero_stock_sales = stockIntent.allow_zero_stock_sales;
     }
     validateProductStockWrite(product, attributes);
+    if (attributes.price_update_rule != null)
+      attributes.price_update_rule = normalizeProductPriceUpdateRule(attributes.price_update_rule);
+    if (attributes.price_update_divisor !== undefined)
+      attributes.price_update_divisor = normalizeProductPriceUpdateDivisor(attributes.price_update_divisor);
     await this.assertMovable(
       manager,
       product,
@@ -560,6 +637,106 @@ export class ProductService {
     });
     validateCatalogProduct(candidate);
     return { candidate, changedFields: Object.keys(attributes) };
+  }
+
+  private async stagePriceUpdate(
+    manager: EntityManager,
+    locked: ReadonlyMap<string, Product>,
+    affected: Set<string>,
+    source: Product,
+    rule: ProductPriceUpdateRule,
+    divisor: number,
+    expectedVersion: number | undefined,
+  ): Promise<StagedPriceProduct | undefined> {
+    const target = locked.get(rule.target_product_id);
+    assertPriceUpdateTarget(source, target);
+    if (affected.has(target.id))
+      throw new ConflictException('product:price_update_overlap');
+    if (!Number.isInteger(expectedVersion) || target.version !== expectedVersion)
+      throw new ConflictException('product:price_update_target_conflict');
+    affected.add(target.id);
+    const changes: Partial<Pick<Product, ProductPriceUpdateField>> = {};
+    for (const field of rule.fields) {
+      const price = divideProductPriceUpdate(field, source[field], divisor);
+      if (target[field] !== price) changes[field] = price;
+    }
+    if (!Object.keys(changes).length) return undefined;
+    const stage = await this.productUpdate(manager, target, {
+      ...changes,
+      expected_version: expectedVersion,
+    });
+    return { ...stage, source: 'price_rule' };
+  }
+
+  private async validatePriceGraphChanges(
+    manager: EntityManager,
+    locked: ReadonlyMap<string, Product>,
+    stages: readonly ProductStage[],
+  ): Promise<void> {
+    const stagedById = new Map(stages.map(({ candidate }) => [candidate.id, candidate]));
+    const changes = stages.flatMap(({ candidate, changedFields }) => {
+      if (!changedFields.includes('price_update_rule')) return [];
+      const rule = candidate.price_update_rule;
+      if (rule)
+        assertPriceUpdateTarget(candidate, stagedById.get(rule.target_product_id) ?? locked.get(rule.target_product_id));
+      return candidate.id
+        ? [{ source_id: candidate.id, target_id: rule?.target_product_id ?? null }]
+        : [];
+    });
+    await assertAcyclicProductPriceRules(manager, changes);
+  }
+
+  private async stageCatalogPriceUpdates(
+    manager: EntityManager,
+    locked: ReadonlyMap<string, Product>,
+    stages: readonly ProductStage[],
+    commands: readonly UpdateProductDto[],
+    reviewedNativeTarget: boolean,
+  ): Promise<StagedPriceProduct[]> {
+    await this.validatePriceGraphChanges(manager, locked, stages);
+    const affected = new Set(stages.map(({ candidate }) => candidate.id));
+    const updates: StagedPriceProduct[] = [];
+    for (const [index, { candidate }] of stages.entries()) {
+      const previous = locked.get(candidate.id)!;
+      const rule = previous.price_update_rule;
+      const fields = rule?.fields.filter((field) => candidate[field] !== previous[field]);
+      if (!rule || !fields?.length) continue;
+      if (!reviewedNativeTarget)
+        throw new ConflictException('product:price_update_target_conflict');
+      const command = commands[index];
+      if (command.price_update_rule !== undefined || command.price_update_divisor !== undefined)
+        throw new ConflictException('product:price_update_overlap');
+      checkProductVersion(previous, command.expected_version, true);
+      const effect = await this.stagePriceUpdate(
+        manager, locked, affected, candidate, { ...rule, fields },
+        previous.price_update_divisor, commands[index].price_update_target_expected_version,
+      );
+      if (effect) updates.push(effect);
+    }
+    return updates;
+  }
+
+  private async validatePriceRulesForCreation(
+    manager: EntityManager,
+    products: readonly Omit<Product, 'id'>[],
+  ): Promise<void> {
+    const withRules = products.filter(({ price_update_rule }) => price_update_rule !== null);
+    if (!withRules.length) return;
+    const businessIds = withRules.map((product) => product.business_id);
+    await lockProductPriceGraph(manager, businessIds);
+    const rules = withRules.map(({ price_update_rule }) => price_update_rule);
+    const locked = await this.lockPriceProducts(manager, [], priceRuleTargetIds(rules), businessIds);
+    for (const source of withRules)
+      assertPriceUpdateTarget({ id: '', business_id: source.business_id }, locked.get(source.price_update_rule!.target_product_id));
+  }
+
+  private ocrPriceSettings(intent: ProductPriceUpdateIntent | undefined) {
+    if (!intent) return {};
+    const { target_product_id, fields, divisor, rule_scope, divisor_scope } = intent;
+    return {
+      ...(rule_scope === 'permanent' ? { price_update_rule: { target_product_id, fields } } : {}),
+      ...(divisor_scope === 'permanent' ? { price_update_divisor: divisor } : {}),
+    };
   }
 
   /** Keep the same catalog validators and derived logs as native writers. */
@@ -573,6 +750,7 @@ export class ProductService {
     this.requireTransaction(manager);
     try {
       const invoice = { business_id: businessId, provider_id: providerId };
+      const priceIntents = items.flatMap(({ price_update_rule }) => price_update_rule ? [price_update_rule] : []);
       const updates = items.flatMap((item) =>
         item.kind === 'create'
           ? []
@@ -580,6 +758,7 @@ export class ProductService {
               id: item.product_id,
               expected_version: item.expected_version,
               ...(item.kind === 'update' ? item.product : item.changes),
+              ...this.ocrPriceSettings(item.price_update_rule),
             }],
       );
       const explicitCreateProviders = items.flatMap((item) =>
@@ -587,29 +766,27 @@ export class ProductService {
           ? [{ business_id: businessId, provider_id: item.product.provider_id }]
           : [],
       );
-      const selected = await this.lockProductUpdates(
-        manager,
-        actor,
-        updates,
-        { businessId, references: [invoice, ...explicitCreateProviders] },
-      );
-      const locked = new Map(selected.map((product) => [product.id, product]));
+      const locked = await this.lockProductUpdates(manager, actor, updates, {
+        businessId,
+        references: [invoice, ...explicitCreateProviders],
+        priceIntents,
+      });
       const updateById = new Map(
         updates.map(({ id, ...attributes }) => [id, attributes]),
       );
       const products = manager.getRepository(Product);
       const logs = manager.getRepository(ProductLog);
-      const staged: {
-        candidate: Product;
-        changedFields: string[];
-        source: 'create' | 'update';
-      }[] = [];
+      const staged: StagedPriceProduct[] = [];
       for (const item of items) {
         if (item.kind === 'create') {
           const input = {
             ...invoice,
             ...item.product,
+            ...this.ocrPriceSettings(item.price_update_rule),
             ...resolveOcrStockWrite(undefined, item.track_stock, item.stock_action),
+            ...(item.allow_zero_stock_sales === undefined
+              ? {}
+              : { allow_zero_stock_sales: item.allow_zero_stock_sales }),
           };
           staged.push({
             candidate: products.create(this.productCreation(input)),
@@ -626,20 +803,28 @@ export class ProductService {
         );
         staged.push({ ...update, source: 'update' });
       }
+      await this.validatePriceGraphChanges(manager, locked, staged);
+      const affected = new Set(updates.map(({ id }) => id));
+      const allStages = [...staged];
+      for (const [index, { price_update_rule: rule }] of items.entries()) {
+        if (!rule) continue;
+        const target = await this.stagePriceUpdate(
+          manager, locked, affected, staged[index].candidate, rule, rule.divisor, rule.target_expected_version,
+        );
+        if (target) allStages.push(target);
+      }
       return async () => {
         try {
-          const saved = await this.persist(() =>
-            products.save(staged.map((entry) => entry.candidate)),
-          );
+          const saved = await this.persist(() => products.save(allStages.map((entry) => entry.candidate)));
           await logs.save(saved.map((product, index) => logs.create(
             productSnapshot(
               product,
-              staged[index].source,
+              allStages[index].source,
               actor.userId,
-              staged[index].changedFields,
+              allStages[index].changedFields,
             ),
           )));
-          return saved.map(({ id, version }) => ({ id, version }));
+          return saved.slice(0, staged.length).map(({ id, version }) => ({ id, version }));
         } catch (error) {
           this.rethrowOcrFailure(error);
         }
@@ -710,7 +895,7 @@ export class ProductService {
     if (sellable_stock_eq !== undefined) {
       if (typeof sellable_stock_eq !== 'boolean')
         throw new BadRequestException('product:invalid_stock_tracking');
-      qb.andWhere('(NOT product.track_stock OR product.stock > 0) = :sellableStock', {
+      qb.andWhere('(NOT product.track_stock OR product.allow_zero_stock_sales OR product.stock > 0) = :sellableStock', {
         sellableStock: sellable_stock_eq,
       });
     }
@@ -913,6 +1098,7 @@ export class ProductService {
       createDto.provider_id,
     );
     const product = products.create(attributes);
+    await this.validatePriceRulesForCreation(manager, [product]);
     const savedProduct = await this.persist(() => products.save(product));
 
     // Automatically record snapshot in product_logs
@@ -950,9 +1136,9 @@ export class ProductService {
     const productLogs = manager.getRepository(ProductLog);
     await this.validateReferenceSet(manager, bulkDto.items);
     const attributes = bulkDto.items.map((item) => this.productCreation(item));
-    const savedProducts = await this.persist(() =>
-      products.save(products.create(attributes)),
-    );
+    const created = products.create(attributes);
+    await this.validatePriceRulesForCreation(manager, created);
+    const savedProducts = await this.persist(() => products.save(created));
     const logs = savedProducts.map((prod, index) =>
       productLogs.create(
         productSnapshot(
@@ -972,36 +1158,34 @@ export class ProductService {
     updateDto: UpdateProductDto,
     manager?: EntityManager,
     actor?: ActorReference,
+    reviewedNativeTarget = false,
   ): Promise<Product> {
     const current = this.actor(actor);
     id = this.referenceId(id);
     if (!manager)
       return this.productRepository.manager.transaction((tx) =>
-        this.updateProduct(id, updateDto, tx, current),
+        this.updateProduct(id, updateDto, tx, current, reviewedNativeTarget),
       );
     this.requireTransaction(manager);
     const products = manager.getRepository(Product);
     const logs = manager.getRepository(ProductLog);
-    const [product] = await this.lockProductUpdates(manager, current, [
-      { ...updateDto, id },
-    ]);
-    const { candidate, changedFields } = await this.productUpdate(
-      manager,
-      product,
-      updateDto,
+    const locked = await this.lockProductUpdates(
+      manager, current, [{ ...updateDto, id }], undefined, reviewedNativeTarget,
     );
-    const savedProduct = await this.persist(() => products.save(candidate));
-
-    // Automatically record snapshot in product_logs
-    const log = logs.create(
-      productSnapshot(
-        savedProduct,
-        'update',
-        current.userId,
-        changedFields,
-      ),
+    const stage = await this.productUpdate(manager, locked.get(id)!, updateDto);
+    const derived = await this.stageCatalogPriceUpdates(
+      manager, locked, [stage], [updateDto], reviewedNativeTarget,
     );
-    await logs.save(log);
+    const savedProduct = await this.persist(() => products.save(stage.candidate));
+    const log = logs.create(productSnapshot(savedProduct, 'update', current.userId, stage.changedFields));
+    if (derived.length) {
+      const savedTargets = await this.persist(() => products.save(derived.map(({ candidate }) => candidate)));
+      await logs.save([log, ...savedTargets.map((product, index) => logs.create(
+        productSnapshot(product, derived[index].source, current.userId, derived[index].changedFields),
+      ))]);
+    } else {
+      await logs.save(log);
+    }
 
     return this.productResponse(savedProduct);
   }
@@ -1010,36 +1194,34 @@ export class ProductService {
     bulkDto: BulkUpdateProductDto,
     manager?: EntityManager,
     actor?: ActorReference,
+    reviewedNativeTarget = false,
   ): Promise<Product[]> {
     const current = this.actor(actor);
     if (!manager)
       return this.productRepository.manager.transaction((tx) =>
-        this.updateBulkProducts(bulkDto, tx, current),
+        this.updateBulkProducts(bulkDto, tx, current, reviewedNativeTarget),
       );
     this.requireTransaction(manager);
     const products = manager.getRepository(Product);
     const productLogs = manager.getRepository(ProductLog);
-    const selected = await this.lockProductUpdates(manager, current, bulkDto.items);
-    const updates: Awaited<ReturnType<ProductService['productUpdate']>>[] = [];
-    for (const [index, item] of bulkDto.items.entries()) {
-      const { id: _id, ...attributes } = item;
-      updates.push(await this.productUpdate(manager, selected[index], attributes));
+    const locked = await this.lockProductUpdates(
+      manager, current, bulkDto.items, undefined, reviewedNativeTarget,
+    );
+    const updates: StagedPriceProduct[] = [];
+    for (const { id, ...attributes } of bulkDto.items) {
+      const source = locked.get(this.referenceId(id))!;
+      const stage = await this.productUpdate(manager, source, attributes);
+      updates.push({ ...stage, source: 'update' });
     }
-    const savedProducts = await this.persist(() =>
-      products.save(updates.map(({ candidate }) => candidate)),
+    const derived = await this.stageCatalogPriceUpdates(
+      manager, locked, updates, bulkDto.items, reviewedNativeTarget,
     );
-    const logs = savedProducts.map((prod, index) =>
-      productLogs.create(
-        productSnapshot(
-          prod,
-          'update',
-          current.userId,
-          updates[index].changedFields,
-        ),
-      ),
-    );
-    await productLogs.save(logs);
-    return savedProducts.map((product) => this.productResponse(product));
+    const stages = [...updates, ...derived];
+    const savedProducts = await this.persist(() => products.save(stages.map(({ candidate }) => candidate)));
+    await productLogs.save(savedProducts.map((product, index) => productLogs.create(
+      productSnapshot(product, stages[index].source, current.userId, stages[index].changedFields),
+    )));
+    return savedProducts.slice(0, updates.length).map((product) => this.productResponse(product));
   }
 
   // ---------------------------------------------------------------------------

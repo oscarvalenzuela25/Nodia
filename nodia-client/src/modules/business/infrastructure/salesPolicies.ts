@@ -44,7 +44,10 @@ const observeProduct = (product: ProductEntity): CartLine => {
   return { product_id: product.id, quantity: 1, expected_product_version: product.version,
     expected_unit_price: selected, name: product.name, code: product.code, barcode: product.barcode ?? null,
     regular_price: regular, offer_price: alternate, price_source: product.is_offer_enabled ? "offer" : "regular", measurement_unit: measurementUnit(product.measurement_unit),
-    ...(product.track_stock === true ? { stock_available: product.stock } : {}) };
+    ...(product.track_stock === true ? {
+      stock_available: product.stock,
+      ...(product.allow_zero_stock_sales === true ? { allow_zero_stock_sales: true } : {}),
+    } : {}) };
 };
 export class InsufficientStockError extends Error {
   readonly available: number;
@@ -53,12 +56,12 @@ export class InsufficientStockError extends Error {
     this.available = available;
   }
 }
-export const exceedsObservedStock = (line: Pick<CartLine, "stock_available">, quantity: number): boolean =>
-  line.stock_available !== undefined && quantity > line.stock_available;
+export const exceedsObservedStock = (line: Pick<CartLine, "stock_available" | "allow_zero_stock_sales">, quantity: number): boolean =>
+  line.allow_zero_stock_sales !== true && line.stock_available !== undefined && quantity > line.stock_available;
 
 export const productToCartLine = (product: ProductEntity): CartLine => {
   const line = observeProduct(product);
-  if (line.stock_available === 0) throw new InsufficientStockError(0);
+  if (line.stock_available === 0 && line.allow_zero_stock_sales !== true) throw new InsufficientStockError(0);
   // A fractional remainder needs an explicit quantity, especially on a scan.
   return exceedsObservedStock(line, line.quantity) ? { ...line, quantity: 0 } : line;
 };
@@ -68,7 +71,8 @@ export const addCartProduct = (lines: CartLine[], product: ProductEntity): CartL
   if (found && (found.expected_product_version !== incoming.expected_product_version || found.expected_unit_price !== incoming.expected_unit_price || measurementUnit(found.measurement_unit) !== incoming.measurement_unit)) throw new Error("price_changed");
   const quantity = found ? stepSaleQuantity(found.quantity, 1) : incoming.quantity;
   if (incoming.stock_available !== undefined && exceedsObservedStock(incoming, quantity)) throw new InsufficientStockError(incoming.stock_available);
-  const result = found ? [{ ...found, quantity }, ...lines.filter((line) => line !== found)] : [incoming, ...lines];
+  const updated = { ...incoming, quantity, ...(found?.unit_price_override == null ? {} : { unit_price_override: found.unit_price_override }) };
+  const result = [updated, ...lines.filter((line) => line !== found)];
   cartTotal(result);
   return result;
 };

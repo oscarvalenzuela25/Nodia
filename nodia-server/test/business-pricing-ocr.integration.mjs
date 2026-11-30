@@ -15,6 +15,8 @@ import { CreateBusinessCashCategories1793690000000 } from '../dist/migrations/17
 import { CreateBusinessCashMovements1793700000000 } from '../dist/migrations/1793700000000-CreateBusinessCashMovements.js';
 import { LinkBusinessCashInvoiceExpenses1793710000000 } from '../dist/migrations/1793710000000-LinkBusinessCashInvoiceExpenses.js';
 import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000-TrackProductStock.js';
+import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
+import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { ProductService } from '../dist/product/product.service.js';
 import { Product } from '../dist/product/entities/product.entity.js';
 import { ProductLog } from '../dist/product/entities/product-log.entity.js';
@@ -68,7 +70,7 @@ try {
   await db.query("ALTER TABLE businesses ADD COLUMN sales_timezone varchar(64) NOT NULL DEFAULT 'America/Santiago'");
   await db.query(`CREATE TABLE providers(id bigserial PRIMARY KEY,business_id uuid NOT NULL REFERENCES businesses(id),name varchar(255) NOT NULL,tax int NOT NULL DEFAULT 19,fields jsonb NOT NULL DEFAULT '{}',is_active boolean NOT NULL DEFAULT true,created_at timestamp NOT NULL DEFAULT now(),updated_at timestamp NOT NULL DEFAULT now());
     CREATE TABLE invoices(id bigserial PRIMARY KEY,business_id uuid NOT NULL REFERENCES businesses(id),provider_id bigint REFERENCES providers(id),code varchar(255) NOT NULL,total_amount integer NOT NULL DEFAULT 0,path_storage varchar(255) NOT NULL DEFAULT '',data jsonb NOT NULL DEFAULT '{}',is_active boolean NOT NULL DEFAULT true,created_at timestamp NOT NULL DEFAULT now(),updated_at timestamp NOT NULL DEFAULT now());
-    CREATE TABLE products(id bigserial PRIMARY KEY,business_id uuid NOT NULL REFERENCES businesses(id),provider_id bigint REFERENCES providers(id),code varchar(255),barcode varchar(255),name varchar(255) NOT NULL,alias varchar(255),measurement_unit varchar(16) NOT NULL DEFAULT 'unit',cost_price integer NOT NULL,cost_price_tax integer NOT NULL,sale_price integer NOT NULL,offer_price integer,is_offer_enabled boolean NOT NULL DEFAULT false,has_stock boolean,version integer NOT NULL DEFAULT 1,stock integer NOT NULL DEFAULT 0,is_active boolean NOT NULL DEFAULT true,created_at timestamp NOT NULL DEFAULT now(),updated_at timestamp NOT NULL DEFAULT now());
+    CREATE TABLE products(id bigserial PRIMARY KEY,business_id uuid NOT NULL REFERENCES businesses(id),provider_id bigint REFERENCES providers(id),code varchar(255),barcode varchar(255),name varchar(255) NOT NULL,alias varchar(255),measurement_unit varchar(16) NOT NULL DEFAULT 'unit',cost_price integer NOT NULL,cost_price_tax integer NOT NULL,sale_price integer NOT NULL,offer_price integer,is_offer_enabled boolean NOT NULL DEFAULT false,has_stock boolean,version integer NOT NULL DEFAULT 1,stock integer NOT NULL DEFAULT 0,is_active boolean NOT NULL DEFAULT true,created_at timestamp NOT NULL DEFAULT now(),updated_at timestamp NOT NULL DEFAULT now(),UNIQUE(business_id,id));
     CREATE TABLE product_logs(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),product_id bigint NOT NULL REFERENCES products(id),code varchar(255),barcode varchar(255),name varchar(255) NOT NULL,alias varchar(255),measurement_unit varchar(16) NOT NULL DEFAULT 'unit',cost_price integer NOT NULL,cost_price_tax integer NOT NULL,sale_price integer NOT NULL,offer_price integer,is_offer_enabled boolean,has_stock boolean,product_version integer,stock integer NOT NULL DEFAULT 0,event_type varchar(40) NOT NULL DEFAULT 'legacy',source varchar(40) NOT NULL DEFAULT 'legacy',actor_id bigint,changed_fields jsonb NOT NULL DEFAULT '[]',image_id uuid,created_at timestamp NOT NULL DEFAULT now(),updated_at timestamp NOT NULL DEFAULT now())`);
   const business = randomUUID();
   await db.query('INSERT INTO businesses(id) VALUES($1)', [business]);
@@ -98,6 +100,8 @@ try {
   try {
     await stockRunner.startTransaction();
     await new TrackProductStock1794030000000().up(stockRunner);
+    await new AllowZeroStockProductSales1794160000000().up(stockRunner);
+    await new LinkProductPriceUpdateRules1794170000000().up(stockRunner);
     await stockRunner.commitTransaction();
   } finally {
     if (stockRunner.isTransactionActive) await stockRunner.rollbackTransaction();
@@ -174,6 +178,34 @@ try {
   await assert.rejects(() => products.createProduct({ ...base, sale_price: 2147483645 }, undefined, actor), /product:invalid_price/);
   assert.equal((await db.query('SELECT count(*)::int AS count FROM products'))[0].count, count);
   checks.push('real_native_create_update_bulk_round_sales_only_new_snapshots_match_and_overflow_rolls_back');
+  const policySource = await products.createProduct({
+    ...base, price_update_rule: { target_product_id: bulk[0].id, fields: ['sale_price'] }, price_update_divisor: 2,
+  }, undefined, actor);
+  const observedTarget = await db.getRepository(Product).findOneByOrFail({ id: bulk[0].id });
+  const command = { sale_price: 1050, expected_version: policySource.version,
+    price_update_target_expected_version: observedTarget.version };
+  const targetLock = db.createQueryRunner();
+  try {
+    await targetLock.startTransaction();
+    await targetLock.query(
+      "SELECT pg_advisory_xact_lock(hashtextextended('product-price-update:' || $1::uuid::text, 0))",
+      [business],
+    );
+    await targetLock.query('SELECT id FROM products WHERE id=$1 FOR UPDATE', [bulk[0].id]);
+    await db.transaction(async (tx) => {
+      await tx.query("SET LOCAL lock_timeout='750ms'");
+      // A previously confirmed single-product operation owns this lock before calling the catalog writer.
+      await tx.query('SELECT id FROM products WHERE id=$1 FOR UPDATE', [policySource.id]);
+      await assert.rejects(() => products.updateProduct(policySource.id, command, tx, actor),
+        /product:price_update_target_conflict/);
+    });
+  } finally {
+    if (targetLock.isTransactionActive) await targetLock.rollbackTransaction();
+    await targetLock.release();
+  }
+  assert.equal((await db.getRepository(Product).findOneByOrFail({ id: policySource.id })).sale_price, 1440);
+  assert.equal((await db.getRepository(Product).findOneByOrFail({ id: bulk[0].id })).sale_price, 1450);
+  checks.push('single_product_writers_cannot_expand_their_authority_to_price_rule_targets');
   await assert.rejects(() => new ProviderOcrAndOptionalInvoiceCode1793680000000().down(), /rollback_requires_backup_restore/);
   checks.push('destructive_rollback_is_explicitly_refused_without_backup_restore');
   console.log(JSON.stringify({ task: 'business_pricing_ocr', status: 'passed', checks, count: checks.length, limits: ['Synthetic PostgreSQL schema and actor; no operational DB or provider.', 'Does not prove external OCR, browser acceptance or full historical schema migration.', 'Product module lookup is stubbed; authority and business access run against the fixture.'] }));

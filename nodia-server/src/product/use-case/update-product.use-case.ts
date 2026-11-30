@@ -13,7 +13,10 @@ export class UpdateProductUseCase {
     updateProductDto: UpdateProductDto,
     manager?: EntityManager,
     actor?: ActorReference,
+    reviewedNativeTarget = false,
   ) {
+    if (actor && reviewedNativeTarget)
+      return this.productService.updateProduct(id, updateProductDto, manager, actor, true);
     if (actor)
       return this.productService.updateProduct(
         id,

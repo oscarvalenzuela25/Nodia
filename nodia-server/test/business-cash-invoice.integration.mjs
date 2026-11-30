@@ -17,6 +17,8 @@ import { CreateBusinessCashMovements1793700000000 } from '../dist/migrations/179
 import { LinkBusinessCashInvoiceExpenses1793710000000 } from '../dist/migrations/1793710000000-LinkBusinessCashInvoiceExpenses.js';
 import { LinkInvoiceUploadsToCashAttempts1793720000000 } from '../dist/migrations/1793720000000-LinkInvoiceUploadsToCashAttempts.js';
 import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000-TrackProductStock.js';
+import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
+import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { ProductModule } from '../dist/product/product.module.js';
 import { withBusinessCashHttpLab } from './fixtures/business-cash-http.fixture.mjs';
 
@@ -110,7 +112,8 @@ async function setup(source) {
       version integer NOT NULL DEFAULT 1, stock integer NOT NULL DEFAULT 0,
       is_active boolean NOT NULL DEFAULT true, created_at timestamp NOT NULL DEFAULT now(),
       updated_at timestamp NOT NULL DEFAULT now(),
-      CONSTRAINT uq_business_product_code UNIQUE(business_id, code)
+      CONSTRAINT uq_business_product_code UNIQUE(business_id, code),
+      CONSTRAINT uq_products_business_id_id UNIQUE(business_id, id)
     );
     CREATE UNIQUE INDEX uq_products_business_barcode ON products(business_id, barcode)
       WHERE barcode IS NOT NULL;
@@ -129,7 +132,7 @@ async function setup(source) {
     "INSERT INTO invoices(business_id,code) VALUES($1,'pre-migration') RETURNING id",
     [business],
   );
-  assert.equal((await source.runMigrations()).length, 6);
+  assert.equal((await source.runMigrations()).length, 8);
   const [migrated] = await source.query(
     'SELECT version,code FROM invoices WHERE id=$1',
     [legacy.id],
@@ -727,7 +730,7 @@ async function ocrRows(source, send, recorder, cash) {
   assert.deepEqual(created, {
     provider_id: providers[1].id,
     has_stock: null,
-    track_stock: false,
+    track_stock: true,
     stock: 0,
     sale_price: 690,
   });
@@ -765,9 +768,9 @@ async function ocrRows(source, send, recorder, cash) {
   };
   const thresholdPath = (q) => '/products?' + new URLSearchParams({ includes: 'false', ...q });
   const filtered = response(await send('GET', thresholdPath(filter), '1'), 200);
-  assert.deepEqual(filtered.data.map(({ id, stock, track_stock }) => ({ id, stock, track_stock })),
-    [{ id: saved[0].id, stock: 0, track_stock: true }]);
-  assert.equal(filtered.meta.total_items, 1);
+  assert.deepEqual(filtered.data.map(({ id, stock, track_stock }) => ({ id, stock, track_stock })).sort((a, b) => Number(a.id) - Number(b.id)),
+    [saved[0], saved[1]].map(({ id }) => ({ id, stock: 0, track_stock: true })));
+  assert.equal(filtered.meta.total_items, 2);
   assert.equal(response(await send('GET', thresholdPath({
     ...filter,
     'q[tracked_stock_lteq]': '',
@@ -781,7 +784,7 @@ async function ocrRows(source, send, recorder, cash) {
     'q[sellable_stock_eq]': 'true',
     'q[is_active_eq]': 'true',
   }), '1'), 200);
-  assert.deepEqual(new Set(sellable.data.map(({ id }) => id)), new Set([saved[1].id, saved[2].id]));
+  assert.deepEqual(sellable.data.map(({ id }) => id), [saved[2].id]);
   return command;
 }
 
@@ -889,7 +892,7 @@ async function ocrCatalogFields(source, send, cash) {
     is_offer_enabled: false,
     is_active: true,
     stock: 0,
-    track_stock: false,
+    track_stock: true,
     version: 1,
   });
   assert.deepEqual(await confirm(command, 201), committed);
@@ -1054,6 +1057,94 @@ async function recovery(source, send, recorder, prior) {
   assert.equal(retried.status, 'committed');
 }
 
+async function priceRules(source, send) {
+  const [target, downstream] = await source.query(`
+    INSERT INTO products(business_id,code,name,cost_price,cost_price_tax,sale_price)
+    VALUES ($1,'COOKIE','Cookie',100,119,400),($1,'SAMPLE','Sample',10,12,100)
+    RETURNING id::text
+  `, [business]);
+  const fetch = async ({ id }) => {
+    const query = new URLSearchParams({ includes: 'false', 'q[id_in]': id });
+    const { data } = response(await send('GET', '/products?' + query, '1'), 200);
+    assert.equal(data.length, 1);
+    return data[0];
+  };
+  const update = ({ id }, fields) => send('PUT', '/products/' + id, '1', fields);
+  const rule = (product, fields = ['sale_price']) => ({ target_product_id: product.id, fields });
+  const nested = response(await update(target, {
+    expected_version: 1, price_update_rule: rule(downstream),
+  }), 200);
+  const command = {
+    request_key: randomUUID(),
+    business_id: business,
+    invoice: { provider_id: null, code: 'PRICE-RULE-1', total_amount: 50 },
+    items: [productInput('create', 'cookie-box', {
+      price_update_rule: {
+        ...rule(target, ['sale_price', 'cost_price']),
+        divisor: 6, target_expected_version: nested.version,
+        rule_scope: 'session', divisor_scope: 'permanent',
+      },
+    })],
+  };
+  const first = response(await send('POST', ocr, '1', multipart(command)), 201);
+  assert.deepEqual(
+    (await send('POST', ocr, '1', multipart(command))).body.result, first.result,
+  );
+  const [origin] = first.result.products;
+  assert.equal(first.result.products.length, 1);
+  const afterOcr = await fetch(target);
+  assert.equal(afterOcr.version, nested.version + 1);
+  assert.equal(afterOcr.sale_price, 120);
+  assert.equal(afterOcr.cost_price, 50);
+  assert.equal((await fetch(downstream)).version, 1);
+  assert.equal((await fetch(origin)).price_update_rule, null);
+  assert.equal((await fetch(origin)).price_update_divisor, 6);
+  const [derived] = await source.query(`
+    SELECT source, changed_fields, sale_price FROM product_logs WHERE product_id=$1
+    AND source='price_rule' ORDER BY product_version DESC LIMIT 1
+  `, [target.id]);
+  assert.deepEqual(new Set(derived.changed_fields), new Set(['sale_price', 'cost_price']));
+  assert.equal(derived.sale_price, 120);
+
+  const configured = response(await update(origin, {
+    expected_version: origin.version, price_update_rule: rule(target),
+  }), 200);
+  assert.equal(configured.price_update_divisor, 6);
+  assert.equal((await fetch(target)).version, afterOcr.version);
+  const observed = { expected_version: configured.version, sale_price: 1350 };
+  response(await update(origin, { ...observed, price_update_target_expected_version: nested.version }),
+    409, 'product:price_update_target_conflict');
+  assert.equal((await fetch(origin)).sale_price, 690);
+  const changed = response(await update(origin, {
+    ...observed, price_update_target_expected_version: afterOcr.version,
+  }), 200);
+  const afterNative = await fetch(target);
+  assert.equal(afterNative.sale_price, 230);
+  assert.equal(afterNative.version, afterOcr.version + 1);
+  response(await update(downstream, { expected_version: 1, price_update_rule: rule(origin) }),
+    409, 'product:price_update_cycle');
+
+  const temporaryDivisor = {
+    request_key: randomUUID(),
+    business_id: business,
+    invoice: { provider_id: null, code: 'PRICE-RULE-2', total_amount: 50 },
+    items: [productInput('manual_match', 'cookie-box', {
+      product_id: origin.id,
+      expected_version: changed.version,
+      changes: {},
+      price_update_rule: {
+        ...rule(target, ['cost_price']), divisor: 12, target_expected_version: afterNative.version,
+        rule_scope: 'permanent', divisor_scope: 'session',
+      },
+    })],
+  };
+  const second = response(await send('POST', ocr, '1', multipart(temporaryDivisor)), 201);
+  assert.deepEqual(second.result.products, [{ id: origin.id, version: changed.version + 1 }]);
+  assert.deepEqual((await fetch(origin)).price_update_rule, rule(target, ['cost_price']));
+  assert.equal((await fetch(origin)).price_update_divisor, 6);
+  assert.equal((await fetch(target)).cost_price, 25);
+}
+
 async function catalogSearch(source, send) {
   const seeded = await source.query(`
     INSERT INTO products(business_id, code, barcode, name, alias, cost_price, cost_price_tax, sale_price, is_active)
@@ -1102,6 +1193,8 @@ await withBusinessCashHttpLab(
       LinkBusinessCashInvoiceExpenses1793710000000,
       LinkInvoiceUploadsToCashAttempts1793720000000,
       TrackProductStock1794030000000,
+      AllowZeroStockProductSales1794160000000,
+      LinkProductPriceUpdateRules1794170000000,
     ],
     business,
     otherBusiness,
@@ -1119,6 +1212,7 @@ await withBusinessCashHttpLab(
     await invalidMultipart(send, recorder, command);
     await recovery(source, send, recorder, command);
     await catalogSearch(source, send);
+    await priceRules(source, send);
     await ocrCatalogFields(source, send, replacement);
     console.log(
       JSON.stringify({
@@ -1131,6 +1225,7 @@ await withBusinessCashHttpLab(
           'atomic_ocr_create_update_and_manual_match_with_logs',
           'ocr_reviewed_catalog_fields_scope_uniqueness_offer_and_unit_balance',
           'stock_add_replace_and_tracked_native_http_filters',
+          'native_and_ocr_price_rules_persist_independent_scopes_and_apply_one_hop_with_exact_target_revision',
           'catalog_search_or_filters_four_fields_before_count_and_pagination',
           'same_key_concurrent_202_no_duplicate_effect_or_upload',
           'multipart_validation_before_external_storage',

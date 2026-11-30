@@ -4,7 +4,7 @@
   "document_id": "businesses.product-price-calculator-and-invoice-binding",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 18,
+  "revision": 19,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -135,7 +135,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-17",
+    "checked_on": "2026-11-29",
     "evidence_paths": [
       "docs/evidence/business-product-pricing-documentation-20261106-r01.json",
       "docs/evidence/business-product-pricing-20261106-r01.json",
@@ -150,9 +150,10 @@
       "docs/evidence/invoice-gemini-timeout-20261107-r02.json",
       "docs/evidence/product-alias-and-code-completeness-20261114.md",
       "docs/evidence/invoice-ocr-review-defaults-20261116.md",
-      "docs/evidence/business-pricing-ocr-adjustments-20261117.md"
+      "docs/evidence/business-pricing-ocr-adjustments-20261117.md",
+      "docs/evidence/product-price-rules-and-zero-stock-20261129.md"
     ],
-    "notes": "Delta2026-11-16: implementación local, tipos/lint/build y QA Chromium sintética6perfiles correctos; global2 correcta3125/378 y focal posterior124/10; tipos/lint/build y pins locales correctos. Sin inferencia ni mutaciones HTTP reales. R16:660Linux sin fallos/omitidas más fixture cancel/setsid/IO/nuevaintención sin red/perfil real; Windows649pass/11skip es corrida separada. Adopción técnica verificada con configuraciónServerR12/ClientR37 preservada. OCR real504 con deadline240s/inferencia242057ms/UI250s, view_filecompletado y finish/result0. Hook1decisión/0rechazos; log truncado sin indicadores reconocidos no prueba causa ni ausencia. Cierre local0CLI/marcadores/proofs/grupos; no replay/guardar/vincularnuevo. R15yR37 históricos intactos;44aprobadas byte-idénticas. No se declara extracción resuelta. Corte2026-11-17: contratos, fuentes y QA técnica local final comprobados; integración/adopción pendientes. No heredar resultados históricos ni atribuir migración operativa, inferencia o despliegue nuevos. Corte2026-11-17: Client global3225/387, focal75/3, tipos/lint/build y32perfiles Chromium correctos; Server global6143/358 y1prueba Linux omitida en Windows,7gates PostgreSQL16 y58knowledge/pins correctos. Sin DB operativa, inferencia o publicación nuevas; evidencia business-pricing-ocr-adjustments-20261117.md."
+    "notes": "Delta2026-11-16: implementación local, tipos/lint/build y QA Chromium sintética6perfiles correctos; global2 correcta3125/378 y focal posterior124/10; tipos/lint/build y pins locales correctos. Sin inferencia ni mutaciones HTTP reales. R16:660Linux sin fallos/omitidas más fixture cancel/setsid/IO/nuevaintención sin red/perfil real; Windows649pass/11skip es corrida separada. Adopción técnica verificada con configuraciónServerR12/ClientR37 preservada. OCR real504 con deadline240s/inferencia242057ms/UI250s, view_filecompletado y finish/result0. Hook1decisión/0rechazos; log truncado sin indicadores reconocidos no prueba causa ni ausencia. Cierre local0CLI/marcadores/proofs/grupos; no replay/guardar/vincularnuevo. R15yR37 históricos intactos;44aprobadas byte-idénticas. No se declara extracción resuelta. Corte2026-11-17: contratos, fuentes y QA técnica local final comprobados; integración/adopción pendientes. No heredar resultados históricos ni atribuir migración operativa, inferencia o despliegue nuevos. Corte2026-11-17: Client global3225/387, focal75/3, tipos/lint/build y32perfiles Chromium correctos; Server global6143/358 y1prueba Linux omitida en Windows,7gates PostgreSQL16 y58knowledge/pins correctos. Sin DB operativa, inferencia o publicación nuevas; evidencia business-pricing-ocr-adjustments-20261117.md. Verificación local de 2026-11-29 según evidencia enlazada. Adopción en el entorno de uso pendiente."
   },
   "approval": null
 }
@@ -415,6 +416,26 @@ El formulario consulta modelos por conexión y modo exactos dentro del módulo
 Negocios. El resultado público se limita a opciones del selector. Una lectura
 exitosa de modelos acredita descubrimiento, y la inferencia tiene su propia
 verificación. Ver [plan94 §44](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#44-modelos-ocr-con-acceso-de-negocios--2026-11-17).
+
+## Reglas de precios entre productos
+
+Facturas OCR solicita confirmación antes de quitar una fila de la revisión.
+Productos permite configurar un destino del mismo negocio y seleccionar los
+precios que se actualizan al cambiar su valor en el origen. Cada campo
+seleccionado se divide por un divisor finito mayor que cero, inicializado en 1.
+El precio de venta conserva el redondeo a decenas y los costos se redondean
+a pesos enteros.
+
+En OCR, la regla y el divisor tienen vigencia independiente para esta factura
+o próximas facturas. La revisión incorpora identidad y versión del destino,
+campos y valores calculados. La confirmación final aplica productos, historial,
+factura y recibo dentro de la transacción nativa. Los conflictos conservan el
+borrador para revisión. El mismo recibo permite recuperar el resultado original.
+
+NodiaAI mantiene las capacidades publicadas del catálogo vigente.
+Esta ampliación corresponde a los flujos nativos de Negocios.
+[Plan94 §51](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29) ·
+[ADR124](../../../../architecture/decisions/ADR-124-product-price-update-rules.md).
 
 ## Campos de catálogo en el borrador OCR — 2026-11-28
 

@@ -10,6 +10,7 @@ import {
 } from './product-measurement-unit.js';
 import { roundProductSalePrice } from './product-sale-price.js';
 import type { ProductStockAction } from './product-stock.js';
+import { normalizeProductPriceUpdateIntent, type ProductPriceUpdateIntent } from './product-price-update-rule.js';
 
 const maxInteger = 2147483647;
 const maxItems = 500;
@@ -61,10 +62,11 @@ type OcrProductTarget = { product_id: string; expected_version: number };
 
 type OcrStockIntent = {
   track_stock?: boolean;
+  allow_zero_stock_sales?: boolean;
   stock_action?: ProductStockAction;
 };
 
-export type OcrProductItem = { line: OcrLine } & OcrStockIntent & (
+export type OcrProductItem = { line: OcrLine; price_update_rule?: ProductPriceUpdateIntent } & OcrStockIntent & (
   | { kind: 'create'; product: OcrProductFields & { code: string } }
   | ({ kind: 'update'; product: OcrProductFields } & OcrProductTarget)
   | ({ kind: 'manual_match'; changes: CatalogChanges } & OcrProductTarget)
@@ -229,13 +231,17 @@ function assertMatchesLine(product: CatalogChanges, line: OcrLine): void {
       throw invalid();
 }
 
-const stockIntentFields = ['track_stock', 'stock_action'] as const;
+const stockIntentFields = ['track_stock', 'allow_zero_stock_sales', 'stock_action'] as const;
 
 function normalizeStockIntent(row: Record<string, unknown>): OcrStockIntent {
   const intent: OcrStockIntent = {};
   if (Object.hasOwn(row, 'track_stock')) {
     if (typeof row.track_stock !== 'boolean') throw invalid();
     intent.track_stock = row.track_stock;
+  }
+  if (Object.hasOwn(row, 'allow_zero_stock_sales')) {
+    if (typeof row.allow_zero_stock_sales !== 'boolean') throw invalid();
+    intent.allow_zero_stock_sales = row.allow_zero_stock_sales;
   }
   if (Object.hasOwn(row, 'stock_action')) {
     const { mode, quantity } = fields(row.stock_action, ['mode', 'quantity']);
@@ -255,13 +261,16 @@ function normalizeItem(value: unknown): OcrProductItem {
     'product_id',
     'expected_version',
     'changes',
+    'price_update_rule',
     ...stockIntentFields,
   ]);
   const line = normalizeLine(row.line);
   const stockIntent = normalizeStockIntent(row);
+  const priceIntent = Object.hasOwn(row, 'price_update_rule')
+    ? { price_update_rule: normalizeProductPriceUpdateIntent(row.price_update_rule) }
+    : {};
   if (row.kind === 'create') {
-    fields(row, ['kind', 'line', 'product', ...stockIntentFields]);
-    if (stockIntent.stock_action && stockIntent.track_stock !== true) throw invalid();
+    fields(row, ['kind', 'line', 'product', 'price_update_rule', ...stockIntentFields]);
     const product = normalizeProductFields(row.product);
     if (product.code === null) throw invalid();
     assertMatchesLine(product, line);
@@ -270,6 +279,7 @@ function normalizeItem(value: unknown): OcrProductItem {
       line,
       product: { ...product, code: product.code },
       ...stockIntent,
+      ...priceIntent,
     };
   }
   if (row.kind !== 'update' && row.kind !== 'manual_match') throw invalid();
@@ -279,20 +289,20 @@ function normalizeItem(value: unknown): OcrProductItem {
     product_id,
     expected_version: integer(row.expected_version, 1),
   };
-  const common = ['kind', 'line', 'product_id', 'expected_version', ...stockIntentFields];
+  const common = ['kind', 'line', 'product_id', 'expected_version', 'price_update_rule', ...stockIntentFields];
   if (row.kind === 'manual_match') {
     fields(row, [...common, 'changes']);
     const changes = normalizeChanges(
       row.changes,
-      stockIntent.track_stock !== undefined || stockIntent.stock_action !== undefined,
+      priceIntent.price_update_rule !== undefined || stockIntentFields.some((field) => stockIntent[field] !== undefined),
     );
     assertMatchesLine(changes, line);
-    return { kind: row.kind, line, ...target, changes, ...stockIntent };
+    return { kind: row.kind, line, ...target, changes, ...stockIntent, ...priceIntent };
   }
   fields(row, [...common, 'product']);
   const product = normalizeProductFields(row.product);
   assertMatchesLine(product, line);
-  return { kind: row.kind, line, ...target, product, ...stockIntent };
+  return { kind: row.kind, line, ...target, product, ...stockIntent, ...priceIntent };
 }
 
 export function normalizeOcrProducts(value: unknown): OcrProductItem[] {
