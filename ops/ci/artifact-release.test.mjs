@@ -110,6 +110,20 @@ test('production requires explicit valid public config; other branches remain in
   assert.throws(() => publicConfiguration({ ...good, VITE_GOOGLE_CLIENT_ID: 'not-configured' }, production));
 });
 
+test('demo mode defaults to OFF, has a distinct public fingerprint when ON and rejects malformed values', () => {
+  const production = { event: 'push', ref: 'refs/heads/master' };
+  const environment = { VITE_API_URL: 'https://166.0.112.187/api/v1', VITE_GOOGLE_CLIENT_ID: 'fixture.apps.googleusercontent.com' };
+  const off = publicConfiguration(environment, production);
+  assert.equal(off.demo_mode_enabled, false);
+  for (const value of ['', 'false']) assert.deepEqual(publicConfiguration({ ...environment, VITE_DEMO_MODE: value }, production), off);
+  const on = publicConfiguration({ ...environment, VITE_DEMO_MODE: 'true' }, production);
+  assert.equal(on.demo_mode_enabled, true);
+  assert.notEqual(on.public_configuration_sha256, off.public_configuration_sha256);
+  for (const value of ['TRUE', '1', 'true\n', ' false', false]) {
+    assert.throws(() => publicConfiguration({ ...environment, VITE_DEMO_MODE: value }, production), /client_demo_mode_configuration_invalid/);
+  }
+});
+
 test('capture binds all committed source bytes/archive to a GitHub run without exposing configuration values', t => {
   const f = fixture(t);
   const result = captureSource(f.options);
@@ -147,6 +161,8 @@ test('source changes and public configuration drift after build are rejected whi
   buildFixture(f);
   assert.equal(confirmCapture(f.options).capture.component, 'client');
   assert.throws(() => confirmCapture({ ...f.options, environment: { ...f.environment, VITE_GOOGLE_CLIENT_ID: 'changed' } }),
+    /public_configuration_changed_after_capture/);
+  assert.throws(() => confirmCapture({ ...f.options, environment: { ...f.environment, VITE_DEMO_MODE: 'true' } }),
     /public_configuration_changed_after_capture/);
   f.write('README.md', 'Changed during build');
   assert.throws(() => confirmCapture(f.options), /source_file_mismatch/);
@@ -237,12 +253,28 @@ test('prebuilt client roundtrip verifies content/run/config digests without buil
   assert.equal(verified.status, 'verified');
   assert.equal(verified.build_invoked_by_verifier, false);
   assert.equal(verified.archive_content_verified, true);
+  assert.equal(verified.demo_mode_enabled, false);
   assert.equal(verified.files_verified, 2);
   assert.throws(() => verifyArtifact({ ...f.options, output, runId: '999' }), /artifact_run_metadata_mismatch/);
   assert.throws(() => verifyArtifact({ ...f.options, output, sourceSha: 'f'.repeat(40) }), /artifact_result_identity_mismatch/);
   assert.throws(() => verifyArtifact({ ...f.options, output, requireProduction: true,
     environment: { ...f.environment, VITE_GOOGLE_CLIENT_ID: 'another-id.apps.googleusercontent.com' } }), /client_public_configuration_mismatch/);
+  assert.throws(() => verifyArtifact({ ...f.options, output, requireProduction: true,
+    environment: { ...f.environment, VITE_DEMO_MODE: 'true' } }), /client_public_configuration_mismatch/);
   assert.throws(() => packageArtifact(f.options), /artifact_already_packaged/);
+});
+
+test('an enabled demo artifact carries its mode in the release manifest and can only be promoted ON', t => {
+  if (!needLinux(t)) return;
+  const f = fixture(t, { master: true });
+  const options = { ...f.options, environment: { ...f.environment, VITE_DEMO_MODE: 'true' } };
+  captureSource(options);
+  buildFixture(f);
+  const result = packageArtifact(options);
+  const output = downloadFixture(f, result);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(output, result.manifest_file), 'utf8')).demo_mode_enabled, true);
+  assert.equal(verifyArtifact({ ...options, output, requireProduction: true }).demo_mode_enabled, true);
+  assert.throws(() => verifyArtifact({ ...f.options, output, requireProduction: true }), /client_public_configuration_mismatch/);
 });
 
 test('development client artifact is verifiable but cannot be promoted as production', t => {

@@ -143,7 +143,8 @@ function publicationContext(environment, metadata, request) {
   const desired = deploymentMarker(metadata);
   const config = publicConfiguration(environment, { event: 'push', ref: 'refs/heads/master' });
   requireCd(metadata.production_eligible === true && metadata.required_public_configuration_valid === true &&
-    metadata.public_configuration_sha256 === config.public_configuration_sha256, 'pages_public_configuration_mismatch');
+    metadata.public_configuration_sha256 === config.public_configuration_sha256 &&
+    metadata.demo_mode_enabled === config.demo_mode_enabled, 'pages_public_configuration_mismatch');
   return { client, desired };
 }
 async function deploymentTarget(environment, metadata, expectedBaseline, request, client, desired) {

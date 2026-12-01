@@ -33,6 +33,34 @@ test('canonical source must agree with its release marker and configuration drif
   current.deployment_trigger.metadata.commit_hash='d'.repeat(40);
   await assert.rejects(readPages(environment,{request:async()=>response(project(current))}),/marker_source_mismatch/);
 });
+test('demo mode alone detects configuration drift for Client while preserving the deployed source', async () => {
+  const deployed = deployment(true);
+  const enable = { ...environment, VITE_DEMO_MODE: 'true' };
+  const read = settings => readPages(settings, { request: async () => response(project(deployed)) });
+  assert.equal((await read({ ...environment, VITE_DEMO_MODE: 'false' })).config_changed, false);
+  const on = await read(enable);
+  assert.equal(on.config_changed, true);
+  assert.equal(on.source_sha, metadata.source_sha);
+  deployed.deployment_trigger.metadata.commit_message = deploymentMarker({ ...metadata,
+    ...publicConfiguration(enable, { event: 'push', ref: 'refs/heads/master' }) });
+  assert.equal((await read(enable)).config_changed, false);
+  assert.equal((await read(environment)).config_changed, true);
+  deployed.deployment_trigger.metadata.commit_message = deploymentMarker({ ...metadata,
+    public_configuration_sha256: 'e'.repeat(64) });
+  assert.equal((await read(environment)).config_changed, true);
+});
+test('Pages rejects either direction of a demo mode mismatch before making any requests', async () => {
+  const enable = { ...environment, VITE_DEMO_MODE: 'true' };
+  const enabledArtifact = { ...metadata, ...publicConfiguration(enable, { event: 'push', ref: 'refs/heads/master' }) };
+  let calls = 0;
+  const request = async () => { calls++; throw new Error('Pages must not receive a request'); };
+  for (const settings of [{ environment: enable, metadata }, { environment, metadata: enabledArtifact },
+    { environment, metadata: { ...metadata, demo_mode_enabled: true } }]) {
+    await assert.rejects(preflightPages({ ...settings, request }), /pages_public_configuration_mismatch/);
+    await assert.rejects(publishPages({ ...settings, request }), /pages_public_configuration_mismatch/);
+  }
+  assert.equal(calls, 0);
+});
 test('a static deployment sends only approved multipart fields and creates exactly once after uploads',async t=>{
   const dir=fixture(t), calls=[];let canonical=deployment(false);
   const request=async(url,options)=>{

@@ -23,7 +23,8 @@ test('durable partial-delivery receipt retains exact identities but excludes raw
   const marker = `nodia-ci:${source}:${'c'.repeat(64)}:${'d'.repeat(64)}:50:1`;
   f.write('release-plan.json', { source_sha: source, private_token: 'private-plan-secret',
     artifacts: { client: { id: '90', digest, directory: 'private-runner-path',
-      metadata: { package_tree_sha256: 'c'.repeat(64), public_configuration_sha256: 'd'.repeat(64), token: 'private-meta-secret' } } },
+      metadata: { package_tree_sha256: 'c'.repeat(64), public_configuration_sha256: 'd'.repeat(64),
+        demo_mode_enabled: false, token: 'private-meta-secret' } } },
     client_baseline: { status: 'baseline_verified', source_sha: 'e'.repeat(40),
       deployment_id: '11111111-1111-1111-1111-111111111111', recorded_marker: marker } });
   f.write('backend-state.json', { status: 'complete', source_sha: source, operation_id: 'f'.repeat(32), deployment_requested: true });
@@ -38,6 +39,7 @@ test('durable partial-delivery receipt retains exact identities but excludes raw
   const text = fs.readFileSync(path.join(f.directory, 'delivery-receipt.json'), 'utf8'), receipt = JSON.parse(text);
   assert.equal(receipt.backend.operation_id, 'f'.repeat(32)); assert.equal(receipt.backend.deployment_requested, true);
   assert.equal(receipt.client.marker, marker); assert.equal(receipt.artifacts.client.digest, digest);
+  assert.equal(receipt.artifacts.client.demo_mode_enabled, false);
   assert.equal(receipt.preflight.missing_assets, null); assert.equal(receipt.preflight.asset_check_performed, false);
   assert.equal(receipt.failure.error_code, 'pages_response_unsuccessful_asset_check_http_200_cf_10000');
   assert.equal(receipt.delivery.run_id, '70'); assert.equal(receipt.ci.run_id, '50');

@@ -77,11 +77,15 @@ export function ciIdentity(environment, sourceSha) {
 }
 
 export function publicConfiguration(environment, ci) {
-  const values = { VITE_API_URL: environment.VITE_API_URL ?? '', VITE_GOOGLE_CLIENT_ID: environment.VITE_GOOGLE_CLIENT_ID ?? '' };
+  const demoMode = environment.VITE_DEMO_MODE ?? '';
+  ensure(['', 'false', 'true'].includes(demoMode), 'client_demo_mode_configuration_invalid');
+  const values = { VITE_API_URL: environment.VITE_API_URL ?? '', VITE_GOOGLE_CLIENT_ID: environment.VITE_GOOGLE_CLIENT_ID ?? '',
+    VITE_DEMO_MODE: demoMode === 'true' };
   const valid = values.VITE_API_URL === 'https://166.0.112.187/api/v1' &&
     matches(values.VITE_GOOGLE_CLIENT_ID, /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/);
   ensure(!(ci.event === 'push' && ci.ref === 'refs/heads/master') || valid, 'production_public_configuration_required');
-  return { public_configuration_sha256: sha(JSON.stringify(values)), required_public_configuration_valid: valid };
+  return { public_configuration_sha256: sha(JSON.stringify(values)), required_public_configuration_valid: valid,
+    demo_mode_enabled: values.VITE_DEMO_MODE };
 }
 
 function capturedPaths(output) {
@@ -150,7 +154,8 @@ export function confirmCapture({ root, sourceSha, output, component, environment
   if (component === 'client') {
     const configuration = publicConfiguration(environment, capture.ci);
     ensure(configuration.public_configuration_sha256 === capture.public_configuration_sha256 &&
-      configuration.required_public_configuration_valid === capture.required_public_configuration_valid,
+      configuration.required_public_configuration_valid === capture.required_public_configuration_valid &&
+      configuration.demo_mode_enabled === capture.demo_mode_enabled,
     'public_configuration_changed_after_capture');
   }
   ensure(git(root, ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() === sourceSha, 'checkout_sha_mismatch');
@@ -159,7 +164,7 @@ export function confirmCapture({ root, sourceSha, output, component, environment
   return { capture, verified, locations, output, root };
 }
 
-function clientPackage(root, output, sourceSha, verified) {
+function clientPackage(root, output, sourceSha, verified, demoModeEnabled) {
   const input = path.join(root, 'nodia-client', 'dist');
   ensure(fs.lstatSync(input).isDirectory() && !fs.lstatSync(input).isSymbolicLink(), 'client_dist_required');
   const sourceFiles = inventory(input, { source: true });
@@ -186,7 +191,7 @@ function clientPackage(root, output, sourceSha, verified) {
     const manifest = { schema_version: 1, component: 'client', release_id: releaseId, source_sha: sourceSha,
       source: verified, source_provenance: 'git_archive', deployment_eligible: true,
       eligibility_scope: 'Committed source and artifact identity only; not CI-wide success or rollout acceptance.',
-      package_tree_sha256: treeHash, files };
+      package_tree_sha256: treeHash, demo_mode_enabled: demoModeEnabled, files };
     writeNewJson(path.join(stage, 'release-manifest.json'), manifest, 0o644);
     const archive = path.join(output, `${releaseId}.tar.gz`);
     ensure(!fs.existsSync(archive), 'release_output_already_exists');
@@ -215,7 +220,7 @@ export function packageArtifact(options) {
       eligibility_scope: 'Packaging checks completed before manifest emission; component tests and global CI remain external gates.',
       packaging_database_or_inference_executed: false });
     manifest = packageRelease(['--root', root, '--source-sha', options.sourceSha, '--output', output, '--source-manifest', locations.manifest]);
-  } else manifest = clientPackage(root, output, options.sourceSha, verified);
+  } else manifest = clientPackage(root, output, options.sourceSha, verified, capture.demo_mode_enabled);
   ensure(manifest.files.every(item => !forbiddenPackagePath(item.path)), 'operational_data_in_package');
   // packageRelease rechecks tracked source. Recheck both lanes after copying/installing too.
   confirmCapture(options);
@@ -227,7 +232,8 @@ export function packageArtifact(options) {
     production_eligible: productionEligible,
     eligibility_scope: 'Run/ref/configuration identity only; no global CI or environment acceptance is asserted.',
     ...(options.component === 'client' ? { public_configuration_sha256: capture.public_configuration_sha256,
-      required_public_configuration_valid: capture.required_public_configuration_valid } : {}),
+      required_public_configuration_valid: capture.required_public_configuration_valid,
+      demo_mode_enabled: capture.demo_mode_enabled } : {}),
     source_manifest_sha256: capture.source_manifest_sha256, source_archive_sha256: capture.source_archive_sha256,
     release_id: manifest.release_id, package_tree_sha256: manifest.package_tree_sha256,
     archive_file: archiveFile, archive_sha256: digestFile(path.join(output, archiveFile)),
@@ -276,8 +282,10 @@ with tarfile.open(archive_name,'r:gz') as archive:
         node=nodes.get('release-manifest.json');require(node and node['type']=='file' and node['member'].size<=module.MAX_MANIFEST)
         with archive.extractfile(node['member']) as stream:manifest_bytes=stream.read(module.MAX_MANIFEST+1)
         manifest=module.strict_json(manifest_bytes)
-        require(set(manifest)=={'schema_version','component','release_id','source_sha','source','source_provenance',
-            'deployment_eligible','eligibility_scope','package_tree_sha256','files'} and
+        manifest_keys={'schema_version','component','release_id','source_sha','source','source_provenance',
+            'deployment_eligible','eligibility_scope','package_tree_sha256','files'}
+        require((set(manifest)==manifest_keys or (set(manifest)==manifest_keys|{'demo_mode_enabled'} and
+            type(manifest['demo_mode_enabled']) is bool)) and
             manifest['schema_version']==1 and manifest['component']=='client' and manifest['source_provenance']=='git_archive' and
             manifest['deployment_eligible'] is True)
         require(isinstance(manifest['files'],list) and 0<len(manifest['files'])<module.MAX_MEMBERS)
@@ -375,8 +383,14 @@ export function verifyArtifact({ root, sourceSha, output, component, runId, runA
   if (component === 'client') {
     ensure(/^[a-f0-9]{64}$/.test(metadata.public_configuration_sha256) &&
       typeof metadata.required_public_configuration_valid === 'boolean', 'client_public_configuration_metadata_invalid');
-    if (requireProduction) ensure(publicConfiguration(environment, metadata.ci).public_configuration_sha256 ===
-      metadata.public_configuration_sha256, 'client_public_configuration_mismatch');
+    const historicalMode = metadata.demo_mode_enabled === undefined && manifest.demo_mode_enabled === undefined;
+    ensure((!requireProduction && historicalMode) || (typeof metadata.demo_mode_enabled === 'boolean' &&
+      metadata.demo_mode_enabled === manifest.demo_mode_enabled), 'client_demo_mode_metadata_mismatch');
+    if (requireProduction) {
+      const configuration = publicConfiguration(environment, metadata.ci);
+      ensure(configuration.public_configuration_sha256 === metadata.public_configuration_sha256 &&
+        configuration.demo_mode_enabled === metadata.demo_mode_enabled, 'client_public_configuration_mismatch');
+    }
   }
   let content;
   try {
@@ -389,6 +403,7 @@ export function verifyArtifact({ root, sourceSha, output, component, runId, runA
   return { schema_version: 1, status: 'verified', component, source_sha: sourceSha,
     release_id: result.release_id, package_tree_sha256: result.package_tree_sha256, archive_sha256: result.archive_sha256,
     ci: metadata.ci, production_eligible: metadata.production_eligible, archive_content_verified: true,
+    ...(typeof metadata.demo_mode_enabled === 'boolean' ? { demo_mode_enabled: metadata.demo_mode_enabled } : {}),
     files_verified: content.files_verified, build_invoked_by_verifier: false,
     eligibility_scope: 'Verified bytes/run identity; caller must separately trust the GitHub artifact/run and enforce global CI/rollout gates.' };
 }
