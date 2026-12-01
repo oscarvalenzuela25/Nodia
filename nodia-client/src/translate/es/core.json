@@ -89,6 +89,20 @@
   "data_owner": "Usuario propietario de los datos",
   "search_owner_email": "Buscar por correo",
   "invalid_input": "Los datos enviados no son válidos.",
+  "demo_preview": {
+    "section_locked": "Esta sección solo está disponible para usuarios con sesión iniciada.",
+    "function_locked": "Esta función solo está disponible para usuarios con sesión iniciada.",
+    "local_pending": "La demo local de esta sección aún no está disponible."
+  },
+  "demo_storage_errors": {
+    "unavailable": "El almacenamiento de la demo no está disponible en este navegador.",
+    "blocked": "Una pestaña abierta bloquea la actualización. Ciérrala y vuelve a intentarlo.",
+    "version": "Estos datos requieren una versión más reciente de Nodia.",
+    "invalid": "Los datos locales no son válidos. Revisa los campos o restablece la demo desde Inicio.",
+    "conflict": "Los datos cambiaron desde que los abriste. Vuelve a cargar el registro antes de guardar.",
+    "quota": "El navegador no tiene espacio suficiente para guardar los datos de la demo.",
+    "failed": "No se pudo acceder a los datos locales de la demo. Inténtalo de nuevo."
+  },
   "message_composer": {
     "dictation": {
       "start": "Dictar mensaje",

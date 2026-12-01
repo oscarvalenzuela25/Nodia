@@ -4,6 +4,7 @@ import { sileo } from "sileo";
 import axios from "axios";
 import useAuthStore from "../../../store/authStore";
 import { notifyHttpError } from "../../../config/httpFeedback";
+import { useDemoSalePort } from "./demoSalePort";
 import { getSale } from "./salesServices";
 import { buildSavedSaleTicket } from "./saleTicket";
 import { printSaleTicket } from "./printSaleTicket";
@@ -13,6 +14,7 @@ interface Receipt { scope: string; sale: Sale; businessName?: string; language: 
 
 /** Printing is separate from checkout: it never persists, retries or reverses a sale. */
 export function useSaleTicketPrinting(businessId: string, businessName?: string) {
+  const demo = useDemoSalePort();
   const { t, i18n } = useTranslation("business");
   const actorId = useAuthStore((state) => state.user?.id ?? "");
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
@@ -26,7 +28,8 @@ export function useSaleTicketPrinting(businessId: string, businessName?: string)
     currentScope.current = scope;
     return () => { currentScope.current = null; job.current?.abort(); printDocument.current?.abort(); job.current = null; printDocument.current = null; };
   }, [scope]);
-  const isCurrent = () => currentScope.current === scope && useAuthStore.getState().user?.id === actorId && useAuthStore.getState().sessionVersion === sessionVersion;
+  const isCurrent = () => currentScope.current === scope && useAuthStore.getState().sessionVersion === sessionVersion
+    && (demo ? demo.isCurrent() : useAuthStore.getState().user?.id === actorId);
   const snapshot = (sale: Sale): Receipt | null => isCurrent() && sale.business_id === businessId && sale.status === "completed"
     ? { scope, sale: structuredClone(sale), businessName, language: i18n.language } : null;
   const remember = (sale: Sale) => { const value = snapshot(sale); if (value) setLast(value); };
@@ -38,7 +41,7 @@ export function useSaleTicketPrinting(businessId: string, businessName?: string)
     job.current = controller; setPrintingScope(scope); setLast(value);
     try {
       if (revalidate) {
-        const current = await getSale(businessId, value.sale.id);
+        const current = await (demo ? demo.getSale(businessId, value.sale.id, controller.signal) : getSale(businessId, value.sale.id));
         if (!isCurrent() || controller.signal.aborted) return;
         if (current.id !== value.sale.id || current.business_id !== businessId || current.status !== "completed") {
           forget(value.sale.id); sileo.error({ title: t("business:ticket.print_status_changed") }); return;

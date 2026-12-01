@@ -8,7 +8,7 @@
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "La VM verificó generación API key y Agentic. Producción calificó GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto y comprobó sus PDF desde la interfaz."
+    "notes": "Generación API key, revisión, PDF e historial comprobados en VM. El piloto verificó Agentic con GPT-6.2 Sol y Gemini 4 Hydrogen en Alto. Producción calificó GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto y comprobó sus PDF desde la interfaz."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -100,7 +100,9 @@ La recuperación consulta el recibo sin reenviar.
 El navegador generó con **ChatGPT → Agentic → GPT-6.1 Sol → Medio**
 y leyó el texto del PDF. El recorrido con **GPT-6.2 Sol → Alto**
 incluyó guardado, reapertura y descarga.
-[Plan113 §18 y §19](../../../../mvp/113-nodia-cv-implementation-plan.md#publicación-y-prueba-en-navegador).
+[Plan113 §18](../../../../mvp/113-nodia-cv-implementation-plan.md#publicación-y-prueba-en-navegador) y [§19](../../../../mvp/113-nodia-cv-implementation-plan.md#19-gpt-61-sol-en-el-selector-agentic--2026-11-26).
+
+## Primera generación y reapertura por versión
 
 El primer borrador puede iniciar la ejecución con la conexión, modo, modelo
 e intensidad compatibles elegidos. La disponibilidad real se comprueba

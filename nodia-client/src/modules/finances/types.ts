@@ -8,7 +8,7 @@ export type FinanceObligationType = "loan" | "debt";
 
 export interface FinanceRecord {
   id: string;
-  user_id: string;
+  user_id?: string;
   name: string;
   is_active: boolean;
   created_at: string;
@@ -112,6 +112,7 @@ export interface FinanceOverviewData {
 }
 export interface FinanceSummary {
   id: string;
+  updated_at?: string;
   name: string;
   key: string;
   is_active: boolean;
@@ -162,4 +163,4 @@ export interface FinanceUpdateMap {
 }
 export type FinanceMutationInput<R extends FinanceResource> =
   | { id?: undefined; data: FinanceCreateMap[R] }
-  | { id: string; data: FinanceUpdateMap[R] };
+  | { id: string; data: FinanceUpdateMap[R]; expectedRevision?: string };

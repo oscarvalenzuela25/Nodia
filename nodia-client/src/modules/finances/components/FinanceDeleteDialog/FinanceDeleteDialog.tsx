@@ -7,6 +7,7 @@ import {
   useFinanceDelete,
 } from "../../infrastructure/useServices";
 import type { FinanceResource } from "../../types";
+import { financeLocalErrorKey } from "../../infrastructure/financeDemoFeedback";
 
 export default function FinanceDeleteDialog({
   resource,
@@ -15,12 +16,13 @@ export default function FinanceDeleteDialog({
   onDeleted,
 }: {
   resource: FinanceResource;
-  record: { id: string; name: string };
+  record: { id: string; name: string; updated_at?: string };
   onClose: () => void;
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
-  const deletion = useFinanceDelete(resource);
+  const deletion = useFinanceDelete(resource, record.updated_at);
+  const localError = financeLocalErrorKey(deletion.error);
   const busy = useFinanceBusy() || deletion.isPending || deletion.isReviewing;
   const submitting = useRef(false);
   const confirm = async () => {
@@ -69,6 +71,7 @@ export default function FinanceDeleteDialog({
           {t("finance:uncertain_description")}
         </Alert>
       )}
+      {localError && <Alert severity="error" sx={{ mt: 2 }}>{t(localError)}</Alert>}
     </ConfirmDialog>
   );
 }

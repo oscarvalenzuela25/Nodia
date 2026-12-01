@@ -1,16 +1,24 @@
 import type { z } from "zod";
 import type * as schemas from "./infrastructure/schemas";
-export type RentalProperty = z.infer<typeof schemas.propertySchema>;
+type AuthorFields = "created_by" | "updated_by";
+type OptionalFields<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
+type PropertyRecord = z.infer<typeof schemas.propertySchema>;
+export type RentalProperty = OptionalFields<Omit<PropertyRecord, "membership">, AuthorFields | "owner_id"> & {
+  membership: OptionalFields<PropertyRecord["membership"], "type">;
+};
 export type RentalCollaborator = z.infer<typeof schemas.collaboratorSchema>;
-export type RentalPolicy = z.infer<typeof schemas.policySchema>;
-export type RentalReservation = z.infer<typeof schemas.reservationSchema>;
-export type RentalPayment = z.infer<typeof schemas.paymentSchema>;
-export type RentalExpense = z.infer<typeof schemas.expenseSchema>;
-export type RentalBlock = z.infer<typeof schemas.blockSchema>;
-export type RentalTurnover = z.infer<typeof schemas.turnoverSchema>;
+type PolicyRecord = z.infer<typeof schemas.policySchema>;
+export type RentalPolicy = OptionalFields<Omit<PolicyRecord, "rules">, AuthorFields> & {
+  rules: OptionalFields<PolicyRecord["rules"][number], AuthorFields>[];
+};
+export type RentalReservation = OptionalFields<z.infer<typeof schemas.reservationSchema>, AuthorFields>;
+export type RentalPayment = OptionalFields<z.infer<typeof schemas.paymentSchema>, AuthorFields>;
+export type RentalExpense = OptionalFields<z.infer<typeof schemas.expenseSchema>, AuthorFields>;
+export type RentalBlock = OptionalFields<z.infer<typeof schemas.blockSchema>, AuthorFields>;
+export type RentalTurnover = OptionalFields<z.infer<typeof schemas.turnoverSchema>, AuthorFields>;
 export type RentalAudit = z.infer<typeof schemas.auditSchema>;
 export type RentalCandidate = z.infer<typeof schemas.candidateSchema>;
-export type RentalTurnoverDetail = z.infer<typeof schemas.turnoverDetailSchema>;
+export type RentalTurnoverDetail = OptionalFields<z.infer<typeof schemas.turnoverDetailSchema>, AuthorFields>;
 export type RentalCalendar = z.infer<typeof schemas.calendarSchema>;
 export type RentalAvailability = z.infer<typeof schemas.availabilitySchema>;
 export type RentalOverview = z.infer<typeof schemas.overviewSchema>;
@@ -22,7 +30,16 @@ export type RentalAck = z.infer<typeof schemas.ackSchema>;
 export type RentalOperation = RentalAck["operation"];
 export type RentalListResource = keyof typeof schemas.rentalRecordSchemas;
 export type RentalRecordMap = {
-  [R in RentalListResource]: z.infer<(typeof schemas.rentalRecordSchemas)[R]>;
+  properties: RentalProperty;
+  collaborators: RentalCollaborator;
+  "cancellation-policies": RentalPolicy;
+  reservations: RentalReservation;
+  payments: RentalPayment;
+  expenses: RentalExpense;
+  blocks: RentalBlock;
+  turnovers: RentalTurnover;
+  "audit-events": RentalAudit;
+  "collaborator-candidates": RentalCandidate;
 };
 export type RentalDetailMap = Omit<RentalRecordMap, "turnovers"> & {
   turnovers: RentalTurnoverDetail;

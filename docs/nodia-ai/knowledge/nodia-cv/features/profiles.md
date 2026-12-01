@@ -4,11 +4,11 @@
   "document_id": "nodia-cv.profiles",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Alta, edición, copia y borrado comprobados en Chromium, Nest y PostgreSQL aislado. Generación y persistencia de versiones siguen planificadas."
+    "notes": "Alta, edición, copia y borrado comprobados con Server en el corte inicial y en IndexedDB para el candidato DEMO-03 de Client."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -31,15 +31,25 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-24",
-    "evidence_paths": ["docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-ui-readiness-20261124.md"],
-    "notes": "Integración Nest y PostgreSQL aislado comprueba sesión, ámbito, idempotencia, conflicto de revisión y eliminación. La conservación de versiones se comprueba en su corte de implementación."
+    "checked_on": "2026-11-30",
+    "evidence_paths": ["docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-ui-readiness-20261124.md", "docs/mvp/117-browser-demo-mode-plan.md"],
+    "notes": "Integración Nest y PostgreSQL aislado en el alcance original. Plan117 documenta la verificación local de CRUD, recarga y bloqueo de funciones privadas sin sesión."
   },
   "approval": null
 }
 ---
 
 # Perfiles profesionales — contexto funcional para NodiaAI
+
+## Perfiles en demo — candidato 2026-11-30
+
+En modo demo, **Perfiles** permite crear, editar, duplicar y eliminar
+perfiles de ejemplo con el editor habitual. Los registros persisten
+en el perfil y origen del navegador. La copia recibe una identidad local
+independiente. El acceso a **Generar CV** y **CV guardados** requiere iniciar
+sesión. Los perfiles de demo se restablecen desde Inicio. El editor con
+sesión usa los datos privados de la cuenta. [Plan117 §10](../../../../mvp/117-browser-demo-mode-plan.md#10-candidato-demo-03--2026-11-30) ·
+[Modo demo](../../general-settings/features/browser-demo-mode.md).
 
 ## Qué resuelve y qué significa
 
@@ -77,8 +87,8 @@ carece de capacidades ejecutables desde el chat.
 | Duplicar perfil | Preparar un formulario de creación a partir de una lectura autorizada | Sin herramienta registrada | Guía UI y contrato de creación de Plan113 | Edición precargada. El guardado crea otro registro |
 | Eliminar perfil | Retirar el perfil seleccionado tras confirmación | Sin herramienta registrada | Plan113 y guía UI de borrado | Confirmación de la baja o error con formulario conservado |
 
-Las operaciones de perfiles exigen el módulo autenticado y validación de
-dominio en Server. El catálogo de herramientas Chat permanece sin este
+Las operaciones de perfiles de cuenta exigen el módulo autenticado y
+validación de dominio en Server. El catálogo de herramientas Chat permanece sin este
 alcance. Crear, editar, copiar y eliminar perfiles no generan un CV por sí
 mismos.
 
@@ -157,3 +167,4 @@ verificación del [proceso de publicación](../../../../mvp/52-nodia-ai-ai06-kno
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
 | 1 | Perfiles, copia editable, eliminación y relación con versiones según [Plan113](../../../../mvp/113-nodia-cv-implementation-plan.md) | Sin registro de herramientas o fragmentos publicados | Implementación, validación y evidencia pendientes |
+| 2 | Perfiles manuales en IndexedDB según [Plan117](../../../../mvp/117-browser-demo-mode-plan.md#10-candidato-demo-03--2026-11-30) | Candidato de Client. Herramientas de Chat fuera del alcance. | Datos de la demo independientes de los perfiles de cuenta. |

@@ -1,6 +1,32 @@
 {
   "welcome": "Nodia brings your business, finances, and learning together",
+  "products": "Products",
   "general_settings": "General settings",
+  "demo_workspace": {
+    "title": "Demo shortcut",
+    "storage_scope": "Changes are saved in this browser.",
+    "open_shortcut": "Open {{destination}}",
+    "destination": "Shortcut destination",
+    "loading": "Loading demo data",
+    "shortcut_saved": "Shortcut saved",
+    "save_failed": "We couldn’t save the shortcut",
+    "save_current_revision": "Save over the latest version",
+    "discard_draft": "Discard change",
+    "reset": "Reset demo",
+    "reset_title": "Reset the demo?",
+    "reset_description": "This will clear the demo changes saved in this browser and restore the initial data.",
+    "reset_done": "Demo reset",
+    "reset_failed": "We couldn’t reset the demo",
+    "errors": {
+      "unavailable": "Local storage is unavailable in this browser.",
+      "blocked": "An open tab is blocking the data update. Close it and try again.",
+      "version": "This data requires a newer version of Nodia. Update the app and try again.",
+      "quota": "The browser doesn’t have enough space to save demo data.",
+      "invalid": "The local demo data is invalid. You can reset the demo to recover it.",
+      "conflict": "Another tab changed the shortcut. Your selection is still in the editor.",
+      "failed": "The local demo data could not be accessed. Try again."
+    }
+  },
   "users_title": "Users",
   "users_desc": "Manage your users as you please.",
   "roles_title": "Roles",

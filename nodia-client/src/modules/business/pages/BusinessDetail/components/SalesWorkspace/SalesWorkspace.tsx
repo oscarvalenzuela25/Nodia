@@ -11,11 +11,12 @@ import axios from "axios";
 import TextInput from "../../../../../../components/inputs/TextInput";
 import { dividePrice } from "../../../../../../components/PriceDivisionDialog/calculation";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
-import { getHttpErrorMessage, notifyHttpError } from "../../../../../../config/httpFeedback";
+import { getHttpErrorMessage } from "../../../../../../config/httpFeedback";
 import { getServerErrorCode } from "../../../../../../config/axiosInstance";
 import useAuthStore from "../../../../../../store/authStore";
 import { useUpdateProduct } from "../../../../infrastructure/useServices";
 import { getProduct } from "../../../../infrastructure/salesServices";
+import { notifySaleError, useDemoSalePort } from "../../../../infrastructure/demoSalePort";
 import { usePosBarcodeLookup } from "../../../../infrastructure/usePosBarcodeLookup";
 import { getProducts } from "../../../../infrastructure/services";
 import { cartTotal, exceedsObservedStock, formatClp, InsufficientStockError, productToCartLine, quantityFromInput, refreshCartPrices, removeCartProduct, setCartQuantity, setCartUnitPrice } from "../../../../infrastructure/salesPolicies";
@@ -44,6 +45,8 @@ import { Actions, CartPanel, CatalogPanel, CheckoutColumn, CombinedPaymentsTitle
 
 export default function SalesWorkspace({ businessId, section, businessName }: { businessId: string; section: SaleSection; businessName?: string }) {
   const { t, i18n } = useTranslation(["business", "core"]);
+  const demo = useDemoSalePort();
+  const readProduct = (id: string) => demo ? demo.getProduct(businessId, id) : getProduct(id);
   const [, setSearchParams] = useSearchParams();
   const draft = useSaleDraft(businessId);
   const priceEditor = useSalePriceEditing(draft.activeId);
@@ -125,7 +128,7 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
       if (error instanceof Error && error.message === "invalid_barcode") sileo.error({ title: t("business:pos.invalid_barcode") });
       else if (error instanceof InsufficientStockError) stockFeedback(error);
       else if (error instanceof Error && ["unavailable_product", "price_changed", "cart_limit"].includes(error.message)) sileo.error({ title: t(error.message === "cart_limit" ? "business:pos.cart_limit" : "business:pos.product_unavailable") });
-      else notifyHttpError(error);
+      else notifySaleError(demo, error);
     },
     onFinished: () => { restoreScanFocus.current = true; },
   });
@@ -199,7 +202,7 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
       // Current mutation responses include catalogPrice. Historical recovery
       // journals can lack that projection; read it exactly, never invent it.
       if (saved.effective_price === undefined || saved.price_source === undefined) {
-        product = await getProduct(saved.id);
+        product = await readProduct(saved.id);
         if (!currentIntent()) return;
         if (product.id !== saved.id || product.business_id !== businessId || product.version !== saved.version) throw new Error("price_changed");
       }
@@ -224,8 +227,9 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
       dismissUnknown(); setAnnouncement(t("business:pos.rescan"));
     } catch (error) {
       if (!currentIntent()) return;
-      if (axios.isAxiosError<{ message?: string }>(error) && (getServerErrorCode(error) ?? error.response?.data.message) === "product:version_conflict") {
-        try { const current = await getProduct(selectedAssignment.id); if (currentIntent() && current.business_id === businessId) setAssignment(current); } catch (readError) { if (currentIntent()) notifyHttpError(readError); }
+      const key = demo ? demo.errorKey(error) : axios.isAxiosError<{ message?: string }>(error) ? getServerErrorCode(error) ?? error.response?.data.message : undefined;
+      if (key === "product:version_conflict") {
+        try { const current = await readProduct(selectedAssignment.id); if (currentIntent() && current.business_id === businessId) setAssignment(current); } catch (readError) { if (currentIntent()) notifySaleError(demo, readError); }
       }
       // Keep the assignment and dialog. A refreshed revision still needs another explicit confirmation.
     }
@@ -244,11 +248,12 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
       finally { priceChanging.current = false; }
     }
     const actor = useAuthStore.getState();
-    const current = () => active.current && useAuthStore.getState().user?.id === actor.user?.id && useAuthStore.getState().sessionVersion === actor.sessionVersion;
+    const current = () => active.current && useAuthStore.getState().sessionVersion === actor.sessionVersion &&
+      (demo ? demo.isCurrent() : useAuthStore.getState().user?.id === actor.user?.id);
     setLookup(true);
     let mutating = false;
     try {
-      const product = await getProduct(id);
+      const product = await readProduct(id);
       if (!current()) return false;
       if (product.business_id !== businessId) throw new Error("price_changed");
       const payload = permanentSalePricePatch(product, line, value);
@@ -260,7 +265,7 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
         return updated;
       }
       if (product.price_update_rule?.fields.includes("sale_price") && product.sale_price !== payload.sale_price) {
-        const target = await getProduct(product.price_update_rule.target_product_id);
+        const target = await readProduct(product.price_update_rule.target_product_id);
         if (!current()) return false;
         if (target.business_id !== businessId || target.id === product.id || !target.version) throw new Error("price_changed");
         if (!target.is_active) throw new Error("inactive_price_target");
@@ -287,7 +292,7 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
         if (error instanceof Error && error.message === "price_changed") sileo.error({ title: t("business:pos.price_changed_review") });
         else if (error instanceof Error && error.message === "inactive_price_target") sileo.error({ title: t("product:price_update_target_invalid") });
         else if (error instanceof Error && error.message === "invalid_price") sileo.error({ title: t("business:pos.invalid_manual_price") });
-        else notifyHttpError(error);
+        else notifySaleError(demo, error);
       }
       return false;
     } finally { priceChanging.current = false; if (active.current) setLookup(false); }
@@ -296,16 +301,20 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
     if (reviewDisabled || priceEditor.blocksChange()) return;
     setCatalogReview(null); setReviewFailed(false); setConfirm("refresh");
     const actor = useAuthStore.getState();
-    const current = () => active.current && useAuthStore.getState().user?.id === actor.user?.id && useAuthStore.getState().sessionVersion === actor.sessionVersion;
+    const current = () => active.current && useAuthStore.getState().sessionVersion === actor.sessionVersion &&
+      (demo ? demo.isCurrent() : useAuthStore.getState().user?.id === actor.user?.id);
     setLookup(true);
     try {
-      const next = await refreshCartPrices(businessId, draft.lines, async (ids) => (await getProducts({ limit: 100, includes: true, q: { business_id_eq: businessId, id_in: ids.join(",") } })).data);
+      const next = await refreshCartPrices(businessId, draft.lines, async (ids) => {
+        const params = { limit: 100, includes: true, q: { business_id_eq: businessId, id_in: ids.join(",") } };
+        return (await (demo ? demo.getProducts(params) : getProducts(params))).data;
+      });
       if (current()) setCatalogReview(next);
     } catch (error) {
       if (!current()) return;
       setReviewFailed(true);
       if (error instanceof Error && error.message === "unit_changed") sileo.error({ title: t("business:pos.unit_changed") });
-      else notifyHttpError(error);
+      else notifySaleError(demo, error);
     } finally { if (active.current) setLookup(false); }
   };
   const review = async () => {

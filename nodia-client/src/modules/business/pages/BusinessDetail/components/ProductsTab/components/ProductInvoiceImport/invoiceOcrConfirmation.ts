@@ -43,7 +43,14 @@ function productText(text: string, messageKey: string): string {
 
 export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: string): OcrConfirmationItem {
   if (invoicePriceUpdateNeedsReview(row)) invalid("business:price_update.review_again");
-  const priceFields = row.priceUpdate ? { price_update_rule: row.priceUpdate.rule } : {};
+  if (row.priceDivisionNeedsReview) invalid("business:invoice_price_division.review_required");
+  const division = row.priceDivision;
+  const originalCost = division?.base.cost_price;
+  const priceFields = {
+    ...(row.priceUpdate ? { price_update_rule: row.priceUpdate.rule } : {}),
+    ...(division && originalCost !== undefined ? { line_cost_divisor: division.divisor } : {}),
+    ...(row.ocrPriceDivisionUpdate === undefined ? {} : { ocr_price_division: row.ocrPriceDivisionUpdate }),
+  };
   const name = productText(row.name, "business:invoice_validation_name");
   if (!name) invalid("business:invoice_validation_name");
   if (invoiceAliasNeedsReview(row)) invalid("business:invoice_alias_required");
@@ -64,7 +71,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
     name,
     alias,
     alias_reviewed: true as const,
-    cost_price: row.cost_price,
+    cost_price: originalCost ?? row.cost_price,
     quantity: row.quantity,
   };
   const match = row.manual_match;
@@ -108,7 +115,8 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
       (!INVOICE_OFFER_FIELDS.every(field => submitted(field)) || row.offer_price === undefined || row.is_offer_enabled === undefined)) {
     invalid("business:invoice_match_invalid_product");
   }
-  if (!match.fields.length && trackingChange === undefined && zeroSalesChange === undefined && !stock.action && !row.priceUpdate) {
+  if (!match.fields.length && trackingChange === undefined && zeroSalesChange === undefined && !stock.action &&
+    !row.priceUpdate && row.ocrPriceDivisionUpdate === undefined) {
     invalid("business:ocr_stock_manual_change_required");
   }
   const changes = {

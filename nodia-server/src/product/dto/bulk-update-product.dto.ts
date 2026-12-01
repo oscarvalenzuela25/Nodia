@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { OmitType } from '@nestjs/mapped-types';
 import {
   ArrayNotEmpty,
   IsArray,
@@ -8,7 +9,7 @@ import {
 } from 'class-validator';
 import { UpdateProductDto } from './update-product.dto.js';
 
-export class BulkUpdateProductItemDto extends UpdateProductDto {
+export class BulkUpdateProductItemDto extends OmitType(UpdateProductDto, ['ocr_price_division'] as const) {
   @IsNotEmpty()
   @IsString()
   id: string;

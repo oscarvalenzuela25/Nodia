@@ -16,12 +16,12 @@ const setRequestByteLimit = 16 * 1024 * 1024;
 const utf8 = new TextEncoder();
 const validText = (limit: number) => z.string().trim().min(1).max(limit)
   .refine(text => !text.includes("\0") && !/[\uD800-\uDFFF]/u.test(text));
-const normalizeName = (title: string) => title.normalize("NFKC").replace(/[\p{White_Space}\uFEFF]+/gu, " ").trim();
+export const normalizeFlashcardCollectionText = (title: string) => title.normalize("NFKC").replace(/[\p{White_Space}\uFEFF]+/gu, " ").trim();
 const normalizedName = (limit: number) => validText(limit)
-  .transform(normalizeName)
+  .transform(normalizeFlashcardCollectionText)
   .pipe(validText(limit));
 const deckTitle = normalizedName(flashcardDeckTitleLimit);
-export const flashcardCollectionTitleKey = (title: string) => normalizeName(title).toLocaleLowerCase("es").normalize("NFKC");
+export const flashcardCollectionTitleKey = (title: string) => normalizeFlashcardCollectionText(title).toLocaleLowerCase("es").normalize("NFKC");
 const newDeckTitle = deckTitle.refine(title => flashcardCollectionTitleKey(title) !== "general");
 const category = normalizedName(flashcardCategoryLimit);
 const cardText = validText(flashcardTextLimit);
@@ -64,6 +64,11 @@ export const flashcardImportReceiptSchema = z.object({
 
 export const flashcardSetImportReceiptSchema = flashcardImportReceiptSchema.omit({ deck: true })
   .extend({ set: flashcardSetSchema, imported_count: z.number().int().min(1).max(flashcardSetImportCardLimit) });
+
+export const flashcardImportBatchSchema = z.union([
+  z.strictObject({ destination: flashcardImportDestinationSchema, cards }),
+  setEnvelope.omit({ version: true }),
+]);
 
 export type FlashcardImportPlan = z.infer<typeof envelope> | z.infer<typeof setEnvelope>;
 type FlashcardImportCard = z.infer<typeof card>;

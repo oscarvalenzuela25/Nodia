@@ -5,6 +5,7 @@ import PublicLayout from "../layouts/PublicLayout";
 import NoGuard from "./NoGuard";
 import Guard from "./Guard";
 import GuardStrict from "./GuardStrict";
+import DemoRoute from "./DemoRoute";
 import RouteError from "../modules/core/pages/RouteError";
 import RouteContent from "./RouteContent";
 import { lazyWithRetry } from "./lazyRoute";
@@ -71,6 +72,22 @@ const renderLazyPublic = (children: ReactNode) => (
   <RouteContent variant="fullscreen">{children}</RouteContent>
 );
 
+const renderModule = (modulePath: string, children: ReactNode) => (
+  <DemoRoute path={modulePath}>
+    <BaseLayout>
+      <GuardStrict modulePath={modulePath}>{renderLazyPage(children)}</GuardStrict>
+    </BaseLayout>
+  </DemoRoute>
+);
+
+const renderSessionPage = (path: string, children: ReactNode) => (
+  <DemoRoute path={path}>
+    <Guard requireSession>
+      <BaseLayout>{renderLazyPage(children)}</BaseLayout>
+    </Guard>
+  </DemoRoute>
+);
+
 const router = createBrowserRouter([
   {
     path: "/",
@@ -79,19 +96,11 @@ const router = createBrowserRouter([
     children: [
       {
         path: NOTIFICATIONS_ROUTE,
-        element: (
-          <Guard requireSession>
-            <BaseLayout>{renderLazyPage(<NotificationSettings />)}</BaseLayout>
-          </Guard>
-        ),
+        element: renderSessionPage(NOTIFICATIONS_ROUTE, <NotificationSettings />),
       },
       {
         path: NEWS_ROUTE,
-        element: (
-          <Guard requireSession>
-            <BaseLayout>{renderLazyPage(<News />)}</BaseLayout>
-          </Guard>
-        ),
+        element: renderSessionPage(NEWS_ROUTE, <News />),
       },
       ...Object.entries(LEGACY_MODULE_DESTINATIONS).map(([path, destination]) => ({
         path,
@@ -103,63 +112,27 @@ const router = createBrowserRouter([
       },
       ...[NODIA_TEACHER_ROUTE, TEACHER_SESSION_ROUTE].map(path => ({
         path,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath={NODIA_TEACHER_ROUTE}>
-              {renderLazyPage(<Teacher />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(NODIA_TEACHER_ROUTE, <Teacher />),
       })),
       {
         path: TEACHER_NEW_ROUTE,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath={NODIA_TEACHER_ROUTE}>
-              {renderLazyPage(<TeacherNew />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(NODIA_TEACHER_ROUTE, <TeacherNew />),
       },
       {
         path: NODIA_CV_ROUTE,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath={NODIA_CV_ROUTE}>
-              {renderLazyPage(<NodiaCv />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(NODIA_CV_ROUTE, <NodiaCv />),
       },
       {
         path: NODIA_AI_ROUTE,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath={NODIA_AI_ROUTE}>
-              {renderLazyPage(<NodiaAI />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(NODIA_AI_ROUTE, <NodiaAI />),
       },
       {
         path: RENTAL_RESERVATIONS_ROUTE,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath={RENTAL_RESERVATIONS_ROUTE}>
-              {renderLazyPage(<RentalReservations />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(RENTAL_RESERVATIONS_ROUTE, <RentalReservations />),
       },
       {
         path: PERSONAL_FINANCE_ROUTE,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath={PERSONAL_FINANCE_ROUTE}>
-              {renderLazyPage(<PersonalFinance />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(PERSONAL_FINANCE_ROUTE, <PersonalFinance />),
       },
       {
         index: true,
@@ -171,73 +144,31 @@ const router = createBrowserRouter([
       },
       {
         path: BUSINESS_ROUTE,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath={BUSINESS_ROUTE}>
-              {renderLazyPage(<Business />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(BUSINESS_ROUTE, <Business />),
       },
       {
         path: `${BUSINESS_ROUTE}/:id`,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath={BUSINESS_ROUTE}>
-              {renderLazyPage(<BusinessDetail />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(BUSINESS_ROUTE, <BusinessDetail />),
       },
       {
         path: ADMIN_ROUTES.users,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath="/users">
-              {renderLazyPage(<Users />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(ADMIN_ROUTES.users, <Users />),
       },
       {
         path: ADMIN_ROUTES.roles,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath="/roles">
-              {renderLazyPage(<Roles />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(ADMIN_ROUTES.roles, <Roles />),
       },
       {
         path: ADMIN_ROUTES.actions,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath="/actions">
-              {renderLazyPage(<Actions />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(ADMIN_ROUTES.actions, <Actions />),
       },
       {
         path: ADMIN_ROUTES.modules,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath="/modules">
-              {renderLazyPage(<Modules />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(ADMIN_ROUTES.modules, <Modules />),
       },
       {
         path: ADMIN_ROUTES.aiProviders,
-        element: (
-          <BaseLayout>
-            <GuardStrict modulePath="/ai-providers">
-              {renderLazyPage(<AiProviders />)}
-            </GuardStrict>
-          </BaseLayout>
-        ),
+        element: renderModule(ADMIN_ROUTES.aiProviders, <AiProviders />),
       },
       {
         path: "login",

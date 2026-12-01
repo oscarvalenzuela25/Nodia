@@ -144,7 +144,10 @@ describe('AI-15 Negocios reads', () => {
       expect(registry.get(gate.toolName)).toBeUndefined();
   });
   it('preserves bigint identities, zero stock and explicit projections without private relations', async () => {
-    const { context, qb } = harness();
+    const { context, qb } = harness(Product, {
+      ...product,
+      ocr_price_division: { divisor: 12, fields: ['cost_price'] },
+    });
     const result = await uc.execute('products_get', { id: common.id }, context);
     expect(qb.where).toHaveBeenCalledWith('product.id = :productId', { productId: common.id });
     expect(qb.andWhere).toHaveBeenCalledWith(expect.stringContaining('business_collaborators'),
@@ -158,6 +161,7 @@ describe('AI-15 Negocios reads', () => {
     });
     expect(JSON.stringify(result)).not.toContain('synthetic-private');
     expect(JSON.stringify(result)).not.toContain('business"');
+    expect(result.data).not.toHaveProperty('ocr_price_division');
   });
   it('uses the checkpoint repository, bounded pagination and active as the initial criterion', async () => {
     const { context, qb } = harness();

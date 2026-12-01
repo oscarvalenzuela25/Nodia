@@ -2,6 +2,11 @@ import type { FC } from "react";
 import Grid from "@mui/material/Grid";
 import { Alert, Box, Button, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
+import { useTranslation } from "react-i18next";
+import useAuth from "../../../../hooks/useAuth";
+import { demoNavigationGroups, getDemoDestinationIcon } from "../../../../layouts/demoNavigation";
+import { isDemoPreviewEnabled } from "../../../../routes/demoPolicy";
+import DemoWorkspacePanel from "./components/DemoWorkspacePanel";
 import useHome from "./hooks/useHome";
 import { SettingsCardsGridSkeleton } from "../../../../components/skeletons";
 import {
@@ -14,7 +19,34 @@ import {
   CardDescription,
 } from "./styles";
 
-const Home: FC = () => {
+function DemoCards() {
+  const { t } = useTranslation("home");
+
+  return (
+    <>
+      <DemoWorkspacePanel />
+      {demoNavigationGroups.map(group => (
+        <Box key={group.id} sx={{ mb: 4 }}>
+          <SectionTitle>{t(group.labelKey)}</SectionTitle>
+          <Grid container rowSpacing={3} columnSpacing={2}>
+            {group.destinations.map(destination => (
+              <Grid size={{ xs: 12, sm: 6, md: 3 }} key={destination.key}>
+                <SettingsCard to={destination.path}>
+                  <CardIconWrapper className="card-icon-wrapper">
+                    {getDemoDestinationIcon(destination)}
+                  </CardIconWrapper>
+                  <CardTitle>{t(destination.labelKey)}</CardTitle>
+                </SettingsCard>
+              </Grid>
+            ))}
+          </Grid>
+        </Box>
+      ))}
+    </>
+  );
+}
+
+function SessionCards() {
   const {
     t,
     userModules,
@@ -30,11 +62,7 @@ const Home: FC = () => {
   } = useHome();
 
   return (
-    <ContainerPage>
-      <WelcomeMessage>
-        {t("home:welcome")}
-      </WelcomeMessage>
-
+    <>
       {isError && (
         <Alert
           severity="error"
@@ -106,6 +134,18 @@ const Home: FC = () => {
           )
         )}
       </Skeleton>
+    </>
+  );
+}
+
+const Home: FC = () => {
+  const { t } = useTranslation("home");
+  const { isDemo } = useAuth();
+
+  return (
+    <ContainerPage>
+      <WelcomeMessage>{t("home:welcome")}</WelcomeMessage>
+      {isDemoPreviewEnabled(isDemo) ? <DemoCards /> : <SessionCards />}
     </ContainerPage>
   );
 };

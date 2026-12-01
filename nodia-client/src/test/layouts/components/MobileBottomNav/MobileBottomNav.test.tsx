@@ -10,8 +10,11 @@ import settings from "../../../../store/generalSettings/generalSettingsStore";
 import { createMobilePreferences, mobileStorageKey, useMobileNavigationStore as store } from "../../../../store/mobileNavigationStore";
 import { groups, reference } from "./fixtures";
 import i18n from "../../../../translate";
-const context = vi.hoisted(() => ({ isFetching: false, isError: false, refetch: vi.fn() }));
-vi.mock("../../../../services/authorizationService", () => ({ useAuthorizationContext: () => ({ ...context, data: settings() }) }));
+const context = vi.hoisted(() => ({ isFetching: false, isError: false, refetch: vi.fn(), read: vi.fn() }));
+vi.mock("../../../../services/authorizationService", () => ({ useAuthorizationContext: () => {
+  context.read();
+  return { ...context, data: settings() };
+} }));
 vi.mock("sileo", () => ({ sileo: { success: vi.fn(), error: vi.fn() } }));
 const label = (key: string) => i18n.t(`layout:mobile_nav.${key}`);
 const setup = () => render(<ThemeProvider theme={createTheme()}><MemoryRouter><MobileBottomNav /></MemoryRouter></ThemeProvider>);
@@ -23,6 +26,16 @@ beforeEach(() => {
   store.getState().hydrate(null);
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+it("shows fixed demo shortcuts and marks the active section without loading account preferences", () => {
+  useAuthStore.getState().logout();
+  render(<ThemeProvider theme={createTheme()}><MemoryRouter initialEntries={["/nodia-teacher/new"]}><MobileBottomNav demo /></MemoryRouter></ThemeProvider>);
+
+  expect(screen.getAllByRole("link")).toHaveLength(5);
+  expect(screen.getByRole("link", { name: i18n.t("layout:mobile_nav.go", { section: "Nodia Teacher" }) })).toHaveAttribute("aria-current", "page");
+  expect(screen.getByRole("link", { name: label("home") })).toHaveAttribute("href", "/");
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(context.read).not.toHaveBeenCalled();
+});
 it("has exactly four editable slots and a fixed home; locking removes empty controls from focus", async () => {
   setup();
   expect(screen.getAllByRole("button", { name: /Agregar acceso:/ })).toHaveLength(4);

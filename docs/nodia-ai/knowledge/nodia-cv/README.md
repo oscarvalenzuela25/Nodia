@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -33,7 +33,7 @@
   "verification": {
     "checked_on": "2026-11-26",
     "evidence_paths": ["docs/evidence/nodia-cv-pdf-spike-20261124.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-first-use-production-20261126.md"],
-    "notes": "CV-06 verificó API key y lectura mediante OneATS en el piloto. Plan113 §18 y §19 registran GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto en producción."
+    "notes": "CV-06 verificó API key, lectura de ambos PDF EN por OneATS público y restauración aislada de bajas. Plan113 §18 y §19 registran la verificación productiva de GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto."
   },
   "approval": null
 }
@@ -56,6 +56,10 @@ vínculo al PDF exacto que se revisó. Las versiones nuevas conservan también
 el análisis de requisitos y su evidencia de esa misma revisión.
 **Editar una copia** en **CV guardados** lleva el contenido archivado a
 **Generar CV** para pedir cambios con una selección de IA aplicada.
+
+En la demo de Client, **Perfiles** permite probar el editor con datos
+guardados en IndexedDB. **Generar CV** y **CV guardados** requieren sesión.
+[Perfiles en demo](features/profiles.md#perfiles-en-demo--candidato-2026-11-30).
 
 ## Conceptos y relaciones
 
@@ -96,7 +100,7 @@ revalidan en el ámbito autenticado.
 | Función | Ficha relativa | Implementación | Integración NodiaAI | Módulos de destino |
 | --- | --- | --- | --- | --- |
 | Gestionar perfiles y copias | [Perfiles profesionales](features/profiles.md) | Implementada en la rama de CV | Sin herramientas registradas | `/nodia-cv` |
-| Preparar, revisar y guardar CV por oferta | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | API key verificado en VM y [ChatGPT Agentic verificado en producción](features/tailoring-and-verified-versions.md#agentic-en-producción) | Generación desde su interfaz, sin herramientas Chat | `/nodia-cv` |
+| Preparar, revisar y guardar CV por oferta | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | API key, PDF e historial verificados en VM y [ChatGPT Agentic verificado en producción](features/tailoring-and-verified-versions.md#agentic-en-producción) | Generación desde su interfaz, sin herramientas Chat | `/nodia-cv` |
 | Postular, enviar correos o automatizar portales | Exclusión de [generación y versiones](features/tailoring-and-verified-versions.md#reglas-acceso-y-restricciones) | Fuera del alcance descrito | Sin herramientas registradas | No aplica |
 
 ## Interpretación de solicitudes que combinan funciones

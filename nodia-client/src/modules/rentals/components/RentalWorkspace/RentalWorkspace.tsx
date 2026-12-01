@@ -1,5 +1,5 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useContext, useEffect, useId, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router";
 import {
   Alert,
   Box,
@@ -44,7 +44,7 @@ import ExpenseTable from "../ExpenseTable";
 import CollaboratorTable from "../CollaboratorTable";
 import ConfigurationPanel from "../ConfigurationPanel";
 import RentalAudit from "../RentalAudit";
-import { RentalAccessContext } from "../../infrastructure/scope";
+import { RentalAccessContext, RentalDemoContext } from "../../infrastructure/scope";
 import {
   WorkspaceStack,
   WorkspaceAction,
@@ -92,6 +92,7 @@ export default function RentalWorkspace({
 }
 function Workspace({ property }: { property: RentalProperty }) {
   const { t } = useTranslation();
+  const demo = useContext(RentalDemoContext);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((value) => value === params.get("tab")) ?? "calendar";
@@ -241,14 +242,14 @@ function Workspace({ property }: { property: RentalProperty }) {
         >
           {t("rental:tabs.expenses")}
         </MenuItem>
-        <MenuItem
+        {!demo && <MenuItem
           onClick={() => {
             setMenuAnchor(null);
             setModal({ kind: "audit" });
           }}
         >
           {t("rental:history")}
-        </MenuItem>
+        </MenuItem>}
       </Menu>
       {mobile ? (
         <SelectSingleInput
@@ -393,7 +394,13 @@ function Workspace({ property }: { property: RentalProperty }) {
             <ExpenseTable property={property} onOpenReservation={detail} />
           </WorkspaceStack>
         )}
-        {tab === "collaborators" && <CollaboratorTable property={property} />}
+        {tab === "collaborators" && (demo ?
+          <Alert severity="info" action={
+            <Button component={Link} to="/login" state={demo.loginState} color="inherit">
+              {t("auth:login_title")}
+            </Button>
+          }>{t("core:demo_preview.function_locked")}</Alert> :
+          <CollaboratorTable property={property} />)}
         {tab === "configuration" && (
           <WorkspaceStack>
             <ConfigurationPanel property={property} />

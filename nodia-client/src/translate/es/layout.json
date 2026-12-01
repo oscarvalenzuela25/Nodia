@@ -1,5 +1,7 @@
 {
   "menu_news": "Noticias",
+  "demo_mode": "Modo demo",
+  "main_navigation": "Navegación principal",
   "mobile_nav": {
     "navigation": "Accesos móviles",
     "home": "Ir a Inicio",

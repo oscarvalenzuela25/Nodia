@@ -18,6 +18,8 @@ import { isAxiosError } from "axios";
 import { sileo } from "sileo";
 import useAuthStore, { hasValidatedSession } from "../../../store/authStore";
 import { notifyHttpError } from "../../../config/httpFeedback";
+import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
+import { isDemoPreviewEnabled } from "../../../routes/demoPolicy";
 import i18n from "../../../translate";
 import type {
   RentalAck,
@@ -48,7 +50,8 @@ import {
 } from "./intents";
 import type { RentalIntent } from "./intents";
 
-import { RentalAccessContext } from "./scope";
+import { RentalAccessContext, RentalDemoContext } from "./scope";
+import { DemoRentalError } from "./demoRentalError";
 
 export const rentalKeys = {
   actor: (actorId?: string) => ["rental", actorId] as const,
@@ -83,10 +86,24 @@ export const rentalKeys = {
 };
 function useActor() {
   const accessible = useContext(RentalAccessContext);
+  const repository = useContext(RentalDemoContext)?.repository;
+  const demo = repository !== undefined;
   const id = useAuthStore((state) => state.user?.id);
   const validated = useAuthStore(hasValidatedSession);
   const version = useAuthStore((state) => state.sessionVersion);
-  return { id, version, enabled: Boolean(id && validated && accessible) };
+  const anonymous = useAuthStore((state) => state.sessionStatus === "anonymous");
+  const enabled = demo ? isDemoPreviewEnabled(anonymous) && accessible : Boolean(id && validated && accessible);
+  return { id, version, demo, repository, enabled };
+}
+
+export function demoRentalKeys(propertyId?: string) {
+  return ["demo", "rental", propertyId] as const;
+}
+
+function notifyLocalError(error: unknown) {
+  if (!canUseDemoData()) return;
+  const key = error instanceof DemoRentalError ? error.key : demoStorageErrorKey(error);
+  if (key) sileo.error({ title: i18n.t(key) });
 }
 async function verifyResourceAccess(
   client: QueryClient,
@@ -152,8 +169,9 @@ export function useRentalList<R extends RentalListResource>(
     [client, actor.id, actor.version, propertyId],
   );
   return useQuery({
-    queryKey: rentalKeys.list(actor.id, propertyId, resource, query),
+    queryKey: actor.repository ? [...demoRentalKeys(propertyId), "list", resource, query] : rentalKeys.list(actor.id, propertyId, resource, query),
     queryFn: async ({ signal }) => {
+      if (actor.repository) return actor.repository.list(resource, propertyId, query, signal);
       try {
         return await getRentalList(resource, propertyId, query, signal);
       } catch (error) {
@@ -166,9 +184,10 @@ export function useRentalList<R extends RentalListResource>(
       enabled &&
       (resource === "properties" || Boolean(propertyId)),
     retry: false,
+    ...(actor.demo && { networkMode: "always" as const }),
     placeholderData: (previous, previousQuery) =>
       previousQuery &&
-      previousQuery.queryKey[1] === actor.id &&
+      previousQuery.queryKey[1] === (actor.demo ? "rental" : actor.id) &&
       previousQuery.queryKey[2] === propertyId &&
       previousQuery.queryKey[4] === resource
         ? previous
@@ -189,8 +208,10 @@ export function useRentalRecord<R extends RentalListResource>(
     [client, actor.id, actor.version, propertyId],
   );
   return useQuery({
-    queryKey: rentalKeys.detail(actor.id, propertyId, resource, id),
+    queryKey: actor.repository ? [...demoRentalKeys(resource === "properties" ? id : propertyId), "detail", resource, id] :
+      rentalKeys.detail(actor.id, propertyId, resource, id),
     queryFn: async ({ signal }) => {
+      if (actor.repository) return actor.repository.record(resource, propertyId, id!, signal);
       try {
         return await getRentalRecord(resource, propertyId, id!, signal);
       } catch (error) {
@@ -204,6 +225,7 @@ export function useRentalRecord<R extends RentalListResource>(
       Boolean(id) &&
       (resource === "properties" || Boolean(propertyId)),
     retry: false,
+    ...(actor.demo && { networkMode: "always" as const }),
   });
 }
 export function useRentalProperty(propertyId?: string, enabled = true) {
@@ -223,8 +245,9 @@ function useRead<K extends keyof typeof rentalReadSchemas>(
     [client, actor.id, actor.version, propertyId],
   );
   return useQuery({
-    queryKey: rentalKeys.read(actor.id, propertyId, kind, query),
+    queryKey: actor.repository ? [...demoRentalKeys(propertyId), "read", kind, query] : rentalKeys.read(actor.id, propertyId, kind, query),
     queryFn: async ({ signal }) => {
+      if (actor.repository) return actor.repository.read(kind, propertyId!, query, signal);
       try {
         return await getRentalRead(kind, propertyId!, query, signal);
       } catch (error) {
@@ -234,9 +257,10 @@ function useRead<K extends keyof typeof rentalReadSchemas>(
     },
     enabled: actor.enabled && Boolean(propertyId) && enabled,
     retry: false,
+    ...(actor.demo && { networkMode: "always" as const }),
     placeholderData: (previous, previousQuery) =>
       previousQuery &&
-      previousQuery.queryKey[1] === actor.id &&
+      previousQuery.queryKey[1] === (actor.demo ? "rental" : actor.id) &&
       previousQuery.queryKey[2] === propertyId &&
       previousQuery.queryKey[4] === kind
         ? previous
@@ -262,13 +286,15 @@ export function useRentalCancellationPreview(propertyId: string, id: string) {
   const actor = useActor();
   // POST read: explicit preview, no idempotency header, no mutation-success notification.
   const preview = useMutation({
-    mutationKey: [...rentalKeys.scope(actor.id, propertyId), "preview", id],
+    mutationKey: [...(actor.demo ? demoRentalKeys(propertyId) : rentalKeys.scope(actor.id, propertyId)), "preview", id],
     mutationFn: async (input: RentalPreviewInput) => {
       if (!actor.enabled) throw new Error("rental:not_found");
+      if (actor.repository) return actor.repository.preview(propertyId, id, input);
       return previewRentalCancellation(propertyId, id, input);
     },
     retry: false,
-    onError: notifyHttpError,
+    ...(actor.demo && { networkMode: "always" as const }),
+    onError: actor.demo ? notifyLocalError : notifyHttpError,
   });
   return {
     execute: preview.mutateAsync,
@@ -280,19 +306,19 @@ export function useRentalBusy(propertyId?: string): boolean {
   const actor = useActor();
   const pending = useSyncExternalStore(
     subscribeRentalIntents,
-    () => rentalPendingCount(actor.id, propertyId),
+    () => actor.demo ? 0 : rentalPendingCount(actor.id, propertyId),
     () => 0,
   );
   const fetching = useIsFetching({
     predicate: (query) =>
-      query.queryKey[0] === "rental" &&
-      query.queryKey[1] === actor.id &&
+      query.queryKey[0] === (actor.demo ? "demo" : "rental") &&
+      query.queryKey[1] === (actor.demo ? "rental" : actor.id) &&
       (propertyId === undefined || query.queryKey[2] === propertyId),
   });
   const mutating = useIsMutating({
     predicate: (mutation) =>
-      mutation.options.mutationKey?.[0] === "rental" &&
-      mutation.options.mutationKey[1] === actor.id &&
+      mutation.options.mutationKey?.[0] === (actor.demo ? "demo" : "rental") &&
+      mutation.options.mutationKey[1] === (actor.demo ? "rental" : actor.id) &&
       (propertyId === undefined ||
         mutation.options.mutationKey[2] === propertyId),
   });
@@ -303,7 +329,7 @@ export function useRentalPendingCount(propertyId?: string): number {
   const actor = useActor();
   return useSyncExternalStore(
     subscribeRentalIntents,
-    () => rentalPendingCount(actor.id, propertyId),
+    () => actor.demo ? 0 : rentalPendingCount(actor.id, propertyId),
     () => 0,
   );
 }
@@ -361,11 +387,14 @@ export function useRentalMutation(propertyId?: string) {
   const [intent, setIntent] = useState<RentalIntent>();
   const [error, setError] = useState<unknown>();
   const current = useRef<RentalIntent | undefined>(undefined);
+  const localSending = useRef(false);
   const transport = useMutation({
-    mutationKey: [...rentalKeys.scope(actor.id, propertyId), "mutation"],
-    mutationFn: (value: RentalIntent) =>
-      executeRentalCommand(value.propertyId, value.command, value.key),
+    mutationKey: [...(actor.demo ? demoRentalKeys(propertyId) : rentalKeys.scope(actor.id, propertyId)), "mutation"],
+    mutationFn: (value: Pick<RentalIntent, "propertyId" | "command" | "key">) =>
+      actor.repository ? actor.repository.write(value.propertyId, value.command, value.key) :
+        executeRentalCommand(value.propertyId, value.command, value.key),
     retry: false,
+    ...(actor.demo && { networkMode: "always" as const }),
   });
   const actorKey = `${actor.id}:${actor.version}:${propertyId}`;
   const identity = useRef(actorKey);
@@ -455,6 +484,25 @@ export function useRentalMutation(propertyId?: string) {
   const execute = async (
     command: RentalCommand,
   ): Promise<RentalAck | undefined> => {
+    if (actor.demo) {
+      if (!actor.enabled || !canUseDemoData() || localSending.current) return undefined;
+      localSending.current = true;
+      setError(undefined);
+      try {
+        const ack = await transport.mutateAsync({ key: rentalRequestKey(), propertyId, command });
+        if (!canUseDemoData()) return undefined;
+        sileo.success({ title: i18n.t("rental:saved") });
+        void notifyDemoChange(client);
+        return ack;
+      } catch (cause) {
+        if (!canUseDemoData()) return undefined;
+        setError(cause);
+        notifyLocalError(cause);
+        return undefined;
+      } finally {
+        localSending.current = false;
+      }
+    }
     if (!actor.enabled || !actor.id || current.current) return undefined;
     const value: RentalIntent = {
       key: rentalRequestKey(),

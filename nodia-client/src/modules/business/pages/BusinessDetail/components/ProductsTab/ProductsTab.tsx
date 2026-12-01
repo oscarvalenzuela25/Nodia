@@ -36,6 +36,7 @@ import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
+import CalculateOutlinedIcon from "@mui/icons-material/CalculateOutlined";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import CloudDownloadOutlinedIcon from "@mui/icons-material/CloudDownloadOutlined";
@@ -78,6 +79,7 @@ import ProductSalePrice from "./components/ProductSalePrice";
 import type { ProductSaveTarget } from "./components/ProductModal/hooks/useDeferredProductSave";
 import ProductBulkImport from "./components/ProductBulkImport";
 import ProductInvoiceImport from "./components/ProductInvoiceImport";
+import InvoicePriceDivision from "./components/ProductInvoiceImport/InvoicePriceDivision";
 import PriceRuleEditor from "./components/PriceRuleEditor";
 import {
   downloadCSVFile,
@@ -150,6 +152,7 @@ export const ProductsTab: FC<Props> = ({
   const [isSingleModalOpen, setIsSingleModalOpen] = useState(false);
   const [imageProduct, setImageProduct] = useState<ProductEntity | null>(null);
   const [priceRuleSource, setPriceRuleSource] = useState<ProductEntity | null>(null);
+  const [ocrDivisionProduct, setOcrDivisionProduct] = useState<ProductEntity | null>(null);
   const [imageBusinessId, setImageBusinessId] = useState(businessId);
   if (imageBusinessId !== businessId) { setImageBusinessId(businessId); setImageProduct(null); }
   const [selectedProduct, setSelectedProduct] = useState<ProductEntity | null>(
@@ -842,6 +845,7 @@ export const ProductsTab: FC<Props> = ({
                     formatDate={formatDateTime}
                     onEdit={handleOpenEdit}
                     onImage={setImageProduct}
+                    onOcrDivision={setOcrDivisionProduct}
                     onPriceRule={setPriceRuleSource}
                     onToggle={setConfirmToggleProduct}
                     expanded={Boolean(expandedRows[prod.id])}
@@ -1274,6 +1278,16 @@ export const ProductsTab: FC<Props> = ({
         </MenuItem>
 
         {menuProduct && (
+          <MenuItem disabled={isBusy || menuProduct.version === undefined} onClick={() => {
+            setOcrDivisionProduct(menuProduct);
+            handleCloseActionMenu();
+          }} sx={{ borderRadius: 1 }}>
+            <ListItemIcon><CalculateOutlinedIcon fontSize="small" /></ListItemIcon>
+            <ListItemText primary={t("business:invoice_price_division.catalog_action")} />
+          </MenuItem>
+        )}
+
+        {menuProduct && (
           <MenuItem disabled={isBusy} onClick={() => {
             setPriceRuleSource(menuProduct);
             handleCloseActionMenu();
@@ -1338,6 +1352,14 @@ export const ProductsTab: FC<Props> = ({
       />
 
       {/* Single Product Modal */}
+      {ocrDivisionProduct?.business_id === businessId && (
+        <InvoicePriceDivision mode="catalog" product={ocrDivisionProduct} disabled={isBusy || ocrDivisionProduct.version === undefined}
+          onClose={() => setOcrDivisionProduct(null)} onSave={async ocr_price_division => {
+            await updateMutation.mutateAsync({ id: ocrDivisionProduct.id, payload: {
+              expected_version: ocrDivisionProduct.version, ocr_price_division,
+            } });
+          }} />
+      )}
       {priceRuleSource?.business_id === businessId && (
         <PriceRuleEditor mode="products" businessId={businessId} source={priceRuleSource}
           disabled={isBusy || priceRuleSource.version === undefined} onClose={() => setPriceRuleSource(null)}

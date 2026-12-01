@@ -4,7 +4,7 @@
   "document_id": "personal-finance",
   "product_id": "personal-finance",
   "kind": "product",
-  "revision": 9,
+  "revision": 10,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -74,6 +74,16 @@
 ---
 
 # Finanzas personales — contexto de producto para NodiaAI
+
+## Finanzas sin sesión — candidato 2026-11-30
+
+La demo de Client usa un registro financiero local en IndexedDB. El visitante
+puede crear movimientos y préstamos o deudas con categorías, registrar pagos
+y consultar sus saldos. Las operaciones pertenecen al navegador de la visita
+y sus movimientos no se transfieren a una cuenta. Se pueden borrar desde
+**Inicio → Restablecer demo**. Los datos y las operaciones de cuenta siguen su
+contrato autenticado. [Plan117 §11](../../../mvp/117-browser-demo-mode-plan.md#11-candidato-demo-04--2026-11-30) ·
+[Modo demo](../general-settings/features/browser-demo-mode.md).
 
 Metadatos canónicos migrados en [AI-06](../../../mvp/52-nodia-ai-ai06-knowledge-publication-contract.md); este resumen conserva aprobación pendiente y no se publica; las secciones funcionales de lectura publicadas se identifican debajo.
 

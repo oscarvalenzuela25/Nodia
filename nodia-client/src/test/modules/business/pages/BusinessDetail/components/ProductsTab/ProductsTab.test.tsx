@@ -494,6 +494,59 @@ describe("ProductsTab Component", () => {
     });
   });
 
+  it("edits and clears the catalog OCR preference with the product version, keeping the draft after a failed save", async () => {
+    let product: ProductEntity = {
+      ...mockProducts[0],
+      version: 3,
+      ocr_price_division: { divisor: 8, fields: ["cost_price"] },
+    };
+    vi.mocked(businessServices.getProducts).mockImplementation(async () => ({
+      data: [product], meta: { total_items: 1, page: 1, limit: 25, total_pages: 1 },
+    }));
+    vi.mocked(businessServices.updateProduct)
+      .mockRejectedValueOnce(new Error("Synthetic connection failure"))
+      .mockImplementation(async (_, payload) => {
+        product = { ...product, version: (product.version ?? 0) + 1, ocr_price_division: payload.ocr_price_division };
+        return product;
+      });
+    renderWithClient(<ProductsTab businessId="biz-123" />);
+
+    const open = async () => {
+      await user.click(await screen.findByTestId("product-actions-btn-prod-1"));
+      await user.click(await screen.findByRole("menuitem", { name: "Configurar división OCR" }));
+      return within(await screen.findByRole("dialog", { name: "Configurar división OCR" }));
+    };
+    const editor = await open();
+    const divisor = editor.getByRole("textbox", { name: "Dividir entre" });
+    expect(divisor).toHaveValue("8");
+    expect(editor.getByRole("checkbox", { name: "Costo Base sin Impuesto" })).toBeChecked();
+    expect(editor.queryByRole("checkbox", { name: "Recordar para próximas facturas" })).not.toBeInTheDocument();
+
+    await user.clear(divisor);
+    await user.type(divisor, "12");
+    await user.click(editor.getByRole("checkbox", { name: "Precio Venta" }));
+    const save = editor.getByRole("button", { name: "Guardar" });
+    await user.click(save);
+    await waitFor(() => expect(sileo.error).toHaveBeenCalled());
+    expect(divisor).toHaveValue("12");
+    expect(editor.getByRole("checkbox", { name: "Precio Venta" })).toBeChecked();
+    await user.click(save);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Configurar división OCR" })).not.toBeInTheDocument());
+    expect(businessServices.updateProduct).toHaveBeenLastCalledWith("prod-1", {
+      expected_version: 3, ocr_price_division: { divisor: 12, fields: ["cost_price", "sale_price"] },
+    });
+
+    const reopened = await open();
+    const reopenedDivisor = reopened.getByRole("textbox", { name: "Dividir entre" });
+    expect(reopenedDivisor).toHaveValue("12");
+    await user.clear(reopenedDivisor);
+    await user.type(reopenedDivisor, "1");
+    await user.click(reopened.getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(businessServices.updateProduct).toHaveBeenLastCalledWith("prod-1", {
+      expected_version: 4, ocr_price_division: null,
+    }));
+  });
+
   it("applies a maximum stock of zero and removes it with Limpiar filtros", async () => {
     renderWithClient(<ProductsTab businessId="biz-123" />);
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { hashKey, useQuery } from "@tanstack/react-query";
 import { Alert, Box, Button, Chip, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
@@ -14,6 +14,7 @@ import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { TableSkeleton } from "../../../../../../components/skeletons";
 import BusinessPagination from "../../../../components/BusinessPagination";
 import { getSales } from "../../../../infrastructure/salesServices";
+import { demoSaleQueryOptions, notifySaleError, useDemoSalePort } from "../../../../infrastructure/demoSalePort";
 import { formatClp } from "../../../../infrastructure/salesPolicies";
 import type { Sale } from "../../../../infrastructure/salesTypes";
 import { emptySalesRecordFilters, isSalesRecordPaymentMethod, isSalesRecordStatus, SALES_RECORD_PAYMENT_METHODS, SALES_RECORD_STATUSES, salesRecordFilterParams } from "./salesRecordFilters";
@@ -25,13 +26,16 @@ const PAGE_SIZE = 25;
 const ALL_PAYMENT_METHODS = "all";
 
 export default function SalesRecords(props: Props) {
+  const demo = useDemoSalePort();
   const { isSessionActive, user, sessionVersion } = useAuth();
   const actorId = user?.id ?? "";
   // Changing actor/business remounts local filters; old observer data cannot become another scope's placeholder.
-  return <ScopedSalesRecords key={JSON.stringify([actorId, sessionVersion, props.businessId])} {...props} actorId={actorId} sessionVersion={sessionVersion} enabled={isSessionActive && Boolean(actorId && props.businessId)} />;
+  return <ScopedSalesRecords key={JSON.stringify([actorId, sessionVersion, props.businessId])} {...props} actorId={actorId} sessionVersion={sessionVersion}
+    enabled={Boolean(props.businessId && (demo ? demo.isCurrent() : isSessionActive && actorId))} />;
 }
 
 function ScopedSalesRecords({ businessId, onOpen, actorId, sessionVersion, enabled }: Props & { actorId: string; sessionVersion: number; enabled: boolean }) {
+  const demo = useDemoSalePort();
   const { t, i18n } = useTranslation(["business", "core"]);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
   const [page, setPage] = useState(0);
@@ -39,15 +43,20 @@ function ScopedSalesRecords({ businessId, onOpen, actorId, sessionVersion, enabl
   const [applied, setApplied] = useState(emptySalesRecordFilters);
   const [draft, setDraft] = useState(emptySalesRecordFilters);
   const criteria = { limit: PAGE_SIZE, search: search.trim() || undefined, ...salesRecordFilterParams(applied) };
-  const queryKey = ["business-sales", businessId, "list", actorId, sessionVersion, criteria, page + 1] as const;
+  const queryKey = [...(demo ? ["demo"] : []), "business-sales", businessId, "list", actorId, sessionVersion, criteria, page + 1] as const;
   const query = useQuery({
     queryKey,
-    queryFn: () => getSales(businessId, { ...criteria, page: page + 1 }),
+    queryFn: (context) => {
+      const params = { ...criteria, page: page + 1 };
+      return demo ? demo.getSales(businessId, params, context.signal) : getSales(businessId, params);
+    },
     enabled,
+    ...(demo && demoSaleQueryOptions),
     // A new page can reuse the aggregate. New criteria cannot reuse it.
     placeholderData: (data, previous) =>
       previous && hashKey(previous.queryKey.slice(0, -1)) === hashKey(queryKey.slice(0, -1)) ? data : undefined,
   });
+  useEffect(() => { if (demo && query.error) notifySaleError(demo, query.error); }, [demo, query.error]);
   const busy = query.isFetching || query.isPlaceholderData || !enabled;
   const data = enabled ? query.data : undefined;
   const filteredTotal = data?.meta.total_amount;

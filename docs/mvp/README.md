@@ -1,5 +1,8 @@
 # Especificación del MVP — Nodia
 
+Consultar las [suites de QA por producto](../QA/README.md) para ejecutar y
+documentar las verificaciones funcionales de este MVP.
+
 **Actividad de conexiones IA — 2026-11-30.** Ajustes permite activar y
 desactivar conexiones desde el listado y el detalle. Server reasigna el
 predeterminado al desactivar la conexión que lo tiene. Los selectores
@@ -499,6 +502,7 @@ El [progreso vigente](00-progress.md) contiene el estado operativo y la próxima
 | Reservas | [Entrevista25](25-rental-reservations-interview.md), [especificación26](26-rental-reservations-spec.md), [ERD27](27-rental-reservations-erd.md), [contratos28](28-rental-reservations-contracts.md), planes [Server29](29-rental-reservations-backend-plan.md)/[Client30](30-rental-reservations-client-plan.md) y [rediseño36](36-reservations-redesign-proposal.md) |
 | Negocios, productos y POS | [PRD de Negocios](../features/businesses/01-prd.md), [plan94](94-business-point-of-sale-and-product-refactor.md), [stock opcional planificado](94-business-point-of-sale-and-product-refactor.md#47-stock-opcional-por-producto) y [contactos31](31-provider-contacts-proposal.md) |
 | Core, módulos y privacidad | [Orden/feedback87](87-core-feedback-module-order-plan.md), [política89](89-module-access-and-user-data-scope.md) y [ADR092 de rutas canónicas](../architecture/decisions/ADR-092-stable-module-navigation-routes.md) |
+| Modo demo sin sesión (propuesta) | [Plan117](117-browser-demo-mode-plan.md) y [ADR125](../architecture/decisions/ADR-125-local-browser-demo-mode.md). Matriz por destino, bloqueos y persistencia en IndexedDB |
 | Noticias de tecnología, programación e IA | [Plan105 §18](105-on-demand-tech-news.md#18-plan-de-noticias-personales), [contratos](../features/news/http-contract.md), [catálogo](../features/news/source-catalog.md) y [ADR110 propuesto](../architecture/decisions/ADR-110-personal-news-connection-ownership.md). El piloto DEV usa conexiones privadas y actualización manual. [Plan105 §12](105-on-demand-tech-news.md#12-news-04-segunda-fuente-rss-nodejs--solicitud2026-11-16) y [ADR105](../architecture/decisions/ADR-105-public-news-and-source-access-tiers.md) conservan el corte RSS |
 
 La aprobación explícita del ERD27 del 2026-10-04 no aprueba por extensión contratos28, planes29/30 ni sus ADR. Los estados de cada dominio se consultan en sus fuentes y en progreso.
@@ -508,6 +512,8 @@ La aprobación explícita del ERD27 del 2026-10-04 no aprueba por extensión con
 | Tema | Fuentes |
 | --- | --- |
 | Proveedores y regresiones | [Contrato funcional](ai-provider-feature-contract.md), [entrevista15](15-ai-providers-interview.md), [especificación16](16-ai-provider-management-handoff.md) y [verificación91](91-ai-provider-onboarding-verification.md) |
+| Catastro de modelos y OpenCode | [Recorridos de QA](114-ai-model-usage-inventory.md) y [plan Agentic/API key](115-opencode-provider-implementation-plan.md) |
+| FreeLLMAPI después de OpenCode | [Piloto con ruta fija e integración completa](116-freellmapi-integration-plan.md) |
 | Modos vigentes y API chat | [Agentic/API key y retiro Web90](90-agentic-api-only-web-retirement.md), [paridad API92](92-nodia-ai-api-chat-parity.md), [runbook Agentic](agentic-cli-runbook.md) y [plan CLI32](32-agentic-cli-implementation-plan.md) |
 | NodiaAI: alcance e implementación | [Investigación38](38-nodia-ai-research-and-v1-plan.md), [inventario39](39-nodia-ai-current-capabilities-inventory.md), [plan45](45-nodia-ai-implementation-plan.md) y [cobertura82](82-nodia-ai-ai36-integral-coverage.md) |
 | Herramientas, contratos y ejecución | [Catálogo40](40-nodia-ai-tool-catalog-v1.md), [contratos41](41-nodia-ai-v1-contracts.md), [ERD42](42-nodia-ai-erd.md), [arquitectura43](43-nodia-ai-execution-architecture.md), [autoridad54](54-nodia-ai-ai08-transversal-authority.md) y [política50](50-nodia-ai-ai04-runtime-policy.md) |

@@ -99,6 +99,7 @@ export interface GetBusinessesParams {
 // ----------------------------------------------------
 export type ProductPriceUpdateField = "sale_price" | "cost_price" | "cost_price_tax";
 export type ProductPriceValues = Record<ProductPriceUpdateField, number>;
+export type OcrPriceDivision = { divisor: number; fields: ProductPriceUpdateField[] };
 export type ProductPriceUpdateRule = {
   target_product_id: string;
   fields: ProductPriceUpdateField[];
@@ -124,6 +125,7 @@ export interface ProductEntity {
   name: string;
   alias?: string | null;
   price_update_rule?: ProductPriceUpdateRule | null;
+  ocr_price_division?: OcrPriceDivision | null;
   price_update_divisor?: number;
   cost_price: number;
   cost_price_tax: number;
@@ -157,6 +159,7 @@ export interface CreateProductPayload {
 
 export interface UpdateProductPayload {
   expected_version?: number;
+  ocr_price_division?: OcrPriceDivision | null;
   price_update_rule?: ProductPriceUpdateRule | null;
   price_update_divisor?: number;
   price_update_target_expected_version?: number;
@@ -178,7 +181,7 @@ export interface UpdateProductPayload {
   is_active?: boolean;
 }
 
-export interface BulkUpdateProductItemPayload extends UpdateProductPayload {
+export interface BulkUpdateProductItemPayload extends Omit<UpdateProductPayload, "ocr_price_division"> {
   id: string;
 }
 

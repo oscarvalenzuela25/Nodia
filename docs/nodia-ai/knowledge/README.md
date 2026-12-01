@@ -1,5 +1,16 @@
 # Contexto funcional de productos para NodiaAI
 
+La [ficha candidata de modo demo](general-settings/features/browser-demo-mode.md)
+describe la navegación sin sesión, los datos en IndexedDB y su restablecimiento.
+Incluye Calendario y Tarjetas de Teacher, perfiles de CV, Finanzas,
+Arriendos y Productos e Inventario con POS de Negocios.
+
+La [ficha candidata de división OCR por producto](businesses/features/product-price-calculator-and-invoice-binding.md#configurar-la-división-ocr-desde-productos--2026-11-30)
+documenta el ajuste desde el menú de Productos. La
+[revisión nativa de Facturas](businesses/features/product-price-calculator-and-invoice-binding.md#división-ocr-guardada-por-producto--2026-11-30)
+aplica esa preferencia sobre los nuevos importes y también permite guardarla
+al confirmar.
+
 La [ficha del Worker durable](nodia-ai/features/durable-worker.md)
 describe la conciliación automática de turnos Agentic. En las
 [observaciones de chat](../../mvp/62-nodia-ai-ai16-observation-navigation.md#destinos-sin-representación-en-resultnavigation-v1),
