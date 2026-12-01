@@ -1,7 +1,7 @@
 # Plan117 — Modo demo de Nodia con IndexedDB
 
 > Propuesta R01 · 2026-11-30 · `codex/demo-mode` desde `origin/development` (`c74511da5`).
-> DEMO-01 a DEMO-06 y las operaciones complementarias de Negocios están en el candidato local. La activación pública sigue el circuito verificado de CI/CD.
+> El modo demo se activó en producción el 2026-12-01 con la matriz completa. [Recibo y comprobaciones](../evidence/demo-activation-production-20261201.md).
 > El usuario eligió un solo lanzamiento público con la matriz completa de §3 y confirmó la separación permanente entre los datos de demo y de cuenta. El 2026-12-01 indicó verificar en laboratorio local y continuar a producción para este lanzamiento.
 
 ## 1. Experiencia de visita
@@ -283,7 +283,8 @@ release, navegador, caso, resultado, bloqueos y limpieza de recursos de QA.
   adjuntos admitidos, fotos de producto y Caja manual con Resumen incorporados
   al candidato local. [Resultados del candidato](../evidence/demo-activation-local-20261201.md).
 - [x] DEMO-06 · [QA local, ensayo de reversión y plan de activación](#13-qa-y-preparación-de-la-activación--2026-11-30).
-- [ ] Adopción pública por CI/CD y comprobaciones de la entrega de §13.
+- [x] Adopción pública por CI/CD y comprobaciones de la entrega de §13.
+  [Evidencia de producción](../evidence/demo-activation-production-20261201.md).
 
 La revisión documental pasó `git diff --check`, la comprobación de enlaces y
 `knowledge:check`. El build aislado de conocimiento validó 48 documentos,
