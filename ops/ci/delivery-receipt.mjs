@@ -37,6 +37,7 @@ const fixedErrors = new Set(['cd_failed_inspect_private_state', 'pages_response_
   'pages_status_deadline_requires_reconciliation', 'existing_pages_deployment_requires_reconciliation',
   'pages_baseline_changed_after_plan', 'pages_canonical_version_mismatch', 'pages_deployment_failed_requires_reconciliation',
   'pages_deployment_history_incomplete', 'ambiguous_pages_deployment_marker', 'pages_public_configuration_mismatch',
+  'client_demo_mode_configuration_invalid', 'client_demo_mode_metadata_mismatch', 'client_public_configuration_mismatch',
   'pages_upload_token_invalid', 'pages_missing_hashes_invalid', 'trusted_cd_dispatch_required',
   'ci_source_is_not_current_master', 'trusted_master_ci_run_required', 'github_read_failed',
   'pwa_public_assets_verification_failed', 'pages_write_outcome_unknown']);
@@ -90,6 +91,7 @@ function artifact(value) {
   for (const key of ['package_tree_sha256', 'public_configuration_sha256']) {
     if (isHex(value.metadata?.[key])) result[key] = value.metadata[key];
   }
+  if (typeof value.metadata?.demo_mode_enabled === 'boolean') result.demo_mode_enabled = value.metadata.demo_mode_enabled;
   if (release(value.result?.release_id)) result.release_id = value.result.release_id;
   return result;
 }
