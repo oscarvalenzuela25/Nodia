@@ -9,6 +9,7 @@ import { loadSaleWorkspace, writeSaleWorkspace, type SaleWorkspaceSession, type 
 import { getSaleReceipt, mutateSale } from "./salesServices";
 import { addCartProduct, cartTotal, exceedsObservedStock, quantityFromInput, saleToCart } from "./salesPolicies";
 import { manualPaymentMethod, matchesSplitPayment } from "./salePayments";
+import type { DemoSalePort } from "./demoSalePort";
 import type { CartLine, PaymentMethod, Sale, SaleCommand, SaleMutation, SalePayment } from "./salesTypes";
 import type { ProductEntity } from "./types";
 
@@ -44,10 +45,11 @@ export class SaleWorkspaceEngine {
   private businessId: string;
   private sessionVersion: number;
   private invalidate: () => Promise<void>;
-  constructor(actorId: string, businessId: string, sessionVersion: number, invalidate: () => Promise<void>) {
-    this.actorId = actorId; this.businessId = businessId; this.sessionVersion = sessionVersion; this.invalidate = invalidate;
+  private demo: DemoSalePort | null;
+  constructor(actorId: string, businessId: string, sessionVersion: number, invalidate: () => Promise<void>, demo: DemoSalePort | null = null) {
+    this.actorId = actorId; this.businessId = businessId; this.sessionVersion = sessionVersion; this.invalidate = invalidate; this.demo = demo;
     let workspace = emptyWorkspace(actorId, businessId);
-    try { if (actorId && businessId) workspace = this.restore(); }
+    try { if (!demo && actorId && businessId) workspace = this.restore(); }
     catch { this.readBlocked = true; }
     this.state = { workspace, storageError: this.readBlocked, busyIds: [], catalogConflictIds: [] };
   }
@@ -60,7 +62,8 @@ export class SaleWorkspaceEngine {
   };
   private current(lease = this.lease) {
     const auth = useAuthStore.getState();
-    return this.mounted && lease === this.lease && Boolean(this.actorId) && Boolean(this.businessId) && auth.user?.id === this.actorId && auth.sessionVersion === this.sessionVersion;
+    return this.mounted && lease === this.lease && Boolean(this.businessId) && auth.sessionVersion === this.sessionVersion
+      && (this.demo ? this.demo.isCurrent() : Boolean(this.actorId) && auth.user?.id === this.actorId);
   }
   private publish(workspace = this.state.workspace, storageError = this.state.storageError) {
     const sessions = new Set(workspace.sessions.map((entry) => entry.id));
@@ -87,6 +90,7 @@ export class SaleWorkspaceEngine {
   }
   private commit(workspace: SaleWorkspaceSnapshot, keepLocalOnFailure = false): boolean {
     if (!this.current() || this.readBlocked) return false;
+    if (this.demo) { this.publish(workspace, false); return true; }
     try {
       writeSaleWorkspace(workspace);
       if (this.legacyNeedsRemoval) { removeSaleJournal(this.actorId, this.businessId); this.legacyNeedsRemoval = false; }
@@ -225,21 +229,30 @@ export class SaleWorkspaceEngine {
     if (pending && !sameIntention(pending.mutation, mutation)) return null;
     const lease = this.lease;
     this.locks.add(id); this.publish();
+    let committed = false;
     try {
       const journal: SaleJournal = { actorId: this.actorId, businessId: this.businessId, mutation };
       if (!this.replace(id, (entry) => ({ ...entry, pending: journal }))) throw new Error(i18n.t("business:pos.storage_error"));
-      const result = await mutateSale(this.businessId, mutation);
+      const result = await (this.demo?.mutateSale ?? mutateSale)(this.businessId, mutation);
+      committed = true;
       return await this.accept(id, result, mutation, lease) ? result : null;
     } catch (error) {
       if (!this.current(lease)) return null;
-      const messages = axios.isAxiosError<{ message?: unknown }>(error) ? [getServerErrorCode(error), error.response?.data?.message].flat() : [];
+      const localError = this.demo?.errorKey(error);
+      const messages = this.demo ? [localError] : axios.isAxiosError<{ message?: unknown }>(error) ? [getServerErrorCode(error), error.response?.data?.message].flat() : [];
       const conflict = messages.includes("business:sale_request_conflict") || messages.includes("business:sale_request_pending");
       if (messages.includes("business:sale_product_changed") || messages.includes("business:sale_stock_insufficient")) this.catalogConflicts.add(id);
-      if (axios.isAxiosError(error) && error.response && error.response.status >= 400 && error.response.status < 500 && error.response.status !== 408 && !conflict) {
+      const wasRejected = this.demo ? !committed : axios.isAxiosError(error) && error.response && error.response.status >= 400 && error.response.status < 500 && error.response.status !== 408;
+      if (wasRejected && !conflict) {
         this.replace(id, (entry) => ({ ...entry, pending: null }));
       }
-      errorFeedback(error); return null;
+      this.reportError(error); return null;
     } finally { this.locks.delete(id); this.publish(); }
+  }
+  private reportError(error: unknown) {
+    if (!this.demo) { errorFeedback(error); return; }
+    const key = this.demo.errorKey(error);
+    if (key) sileo.error({ title: i18n.t(key) });
   }
   private command(entry: SaleWorkspaceSession, payments?: SalePayment[]): SaleCommand {
     return {
@@ -292,11 +305,11 @@ export class SaleWorkspaceEngine {
     const lease = this.lease;
     this.locks.add(id); this.publish();
     try {
-      const receipt = await getSaleReceipt(this.businessId, pending.mutation.command.request_key);
+      const receipt = await (this.demo?.getSaleReceipt ?? getSaleReceipt)(this.businessId, pending.mutation.command.request_key);
       if (receipt.status === "completed" && receipt.sale) return await this.accept(id, receipt.sale, pending.mutation, lease) ? receipt.sale : null;
       if (this.current(lease)) sileo.info({ title: i18n.t("business:pos.unconfirmed") });
       return null;
-    } catch (error) { if (this.current(lease)) errorFeedback(error); return null; }
+    } catch (error) { if (this.current(lease)) this.reportError(error); return null; }
     finally { this.locks.delete(id); this.publish(); }
   }
 }

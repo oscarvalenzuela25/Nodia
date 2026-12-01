@@ -23,7 +23,7 @@ import useProfileMenu from "./hooks/useProfileMenu";
 import ThemeSelector from "../ThemeSelector";
 import ThemePresetSelector from "../../../components/ThemePresetSelector";
 import LanguageSelector from "../../../components/LanguageSelector";
-import { TopbarRoot } from "./styles";
+import { DemoIndicator, TopbarRoot } from "./styles";
 import AiProviderIndicators from "./components/AiProviderIndicators";
 import { useCanAccessModule } from "../../../store/generalSettings/useGeneralSettings";
 import { NOTIFICATIONS_ROUTE } from "../../../modules/notifications/constants/routes";
@@ -32,12 +32,14 @@ type Props = {
   onDrawerToggle: () => void;
   desktopCollapsed?: boolean;
   onCollapseToggle?: () => void;
+  demo?: boolean;
 };
 
 const Topbar: FC<Props> = ({
   onDrawerToggle,
   desktopCollapsed,
   onCollapseToggle,
+  demo = false,
 }) => {
   const { t } = useTranslation("layout");
   const theme = useTheme();
@@ -84,6 +86,7 @@ const Topbar: FC<Props> = ({
       </IconButton>
 
       {isAuthenticated && (canManageAi || canAccessBusiness) && <AiProviderIndicators canManageAi={canManageAi} />}
+      {demo && <DemoIndicator>{t("demo_mode")}</DemoIndicator>}
       <Stack
         direction="row"
         spacing={{ xs: 0.5, sm: 2 }}

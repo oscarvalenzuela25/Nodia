@@ -22,6 +22,7 @@ import { AddProductAlias1793660000000 } from '../dist/migrations/1793660000000-A
 import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000-TrackProductStock.js';
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
+import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
 import { AddCombinedSalePayments1794050000000 } from '../dist/migrations/1794050000000-AddCombinedSalePayments.js';
 import { verifyDirectSaleCheckout } from './business-sales-checkout.integration.mjs';
 import { CheckModuleAccessUseCase } from '../dist/authorization/use-case/check-module-access.use-case.js';
@@ -255,6 +256,7 @@ try {
       /fk_products_price_update_target/,
     );
   });
+  await migration(new RememberProductOcrPriceDivision1794180000000(), 'up');
   const combinedPayments = new AddCombinedSalePayments1794050000000();
   await check('combined payment migration preserves previous data and can revert before use', async () => {
     const legacy = randomUUID();

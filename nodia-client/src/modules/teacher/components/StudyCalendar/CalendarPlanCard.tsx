@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { Box, Button, Chip, IconButton, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import DeleteOutlineOutlined from "@mui/icons-material/DeleteOutlineOutlined";
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
 import PowerSettingsNewOutlined from "@mui/icons-material/PowerSettingsNewOutlined";
@@ -8,18 +9,19 @@ import { useTranslation } from "react-i18next";
 import type { CalendarSummary } from "../../infrastructure/studyCalendar";
 import { calendarChipColors } from "./styles";
 
-export type CalendarPlanAction = "edit" | "toggle" | "delete";
+export type CalendarPlanAction = "edit" | "duplicate" | "toggle" | "delete";
 const menuTargetSize = 44;
 
 type Props = {
   plan: CalendarSummary;
   selected: boolean;
   disabled: boolean;
+  canDuplicate?: boolean;
   onSelect: () => void;
   onAction: (action: CalendarPlanAction) => void;
 };
 
-export default function CalendarPlanCard({ plan, selected, disabled, onSelect, onAction }: Props) {
+export default function CalendarPlanCard({ plan, selected, disabled, canDuplicate, onSelect, onAction }: Props) {
   const { t } = useTranslation();
   const triggerId = useId();
   const menuId = useId();
@@ -91,6 +93,12 @@ export default function CalendarPlanCard({ plan, selected, disabled, onSelect, o
           <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
           {t("teacher:calendar.update_plan")}
         </MenuItem>
+        {canDuplicate && (
+          <MenuItem sx={{ minHeight: 44 }} onClick={() => selectAction("duplicate")} disabled={disabled}>
+            <ListItemIcon><ContentCopyOutlined fontSize="small" /></ListItemIcon>
+            {t("teacher_study_calendar_import:demo.duplicate")}
+          </MenuItem>
+        )}
         <MenuItem sx={{ minHeight: 44 }} onClick={() => selectAction("toggle")} disabled={disabled}>
           <ListItemIcon><PowerSettingsNewOutlined fontSize="small" /></ListItemIcon>
           {toggleLabel}

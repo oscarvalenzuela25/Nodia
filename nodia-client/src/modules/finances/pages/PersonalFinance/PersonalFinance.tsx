@@ -45,7 +45,7 @@ const TAB_LABELS: Record<FinanceTab, string> = {
   "category-groups": "finance:tabs.category_groups",
 };
 
-const FinancePageContent = ({
+export const FinancePageContent = ({
   mobile,
   ownerControl,
 }: {

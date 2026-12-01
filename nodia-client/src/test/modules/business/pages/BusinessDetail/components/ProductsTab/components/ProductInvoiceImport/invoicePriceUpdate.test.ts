@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bindInvoiceRow } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers";
+import { applyInvoicePriceDivision, bindInvoiceRow } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers";
 import { invoiceConfirmationItem, prepareInvoiceConfirmation } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrConfirmation";
 import { invoicePriceUpdateNeedsReview, invoicePriceValues, prepareInvoicePriceUpdate, rememberInvoicePriceUpdate } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoicePriceUpdate";
 import { previewPriceUpdate } from "../../../../../../../../../modules/business/infrastructure/priceUpdate";
@@ -22,6 +22,9 @@ describe("OCR related product prices", () => {
     });
     expect(previewPriceUpdate(invoicePriceValues(prepared), 12, ["sale_price"])[0].amount).toBe(1000);
     expect(invoicePriceUpdateNeedsReview({ ...prepared, sale_price: 13000 })).toBe(true);
+    const divided = applyInvoicePriceDivision(prepared, 2, ["sale_price"])!;
+    expect(() => invoiceConfirmationItem(divided, businessId)).toThrow("business:price_update.review_again");
+    expect(invoicePriceUpdateNeedsReview(applyInvoicePriceDivision(divided, 1, ["sale_price"])!)).toBe(false);
     const skipped = rememberInvoicePriceUpdate({ ...prepared, priceUpdate: null }, catalog);
     expect(invoiceConfirmationItem(skipped, businessId)).not.toHaveProperty("price_update_rule");
     expect(rememberInvoicePriceUpdate(row, new Map([[source.id, source]]))).toBe(row);

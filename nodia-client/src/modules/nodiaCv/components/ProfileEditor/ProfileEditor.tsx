@@ -9,14 +9,11 @@ import SaveOutlined from "@mui/icons-material/SaveOutlined";
 import { useTranslation } from "react-i18next";
 import { Controller, useFieldArray, useForm, type Control, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { isAxiosError } from "axios";
 import BaseModal from "../../../../components/BaseModal";
 import TextInput from "../../../../components/inputs/TextInput";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
-import { getServerErrorCode } from "../../../../config/axiosInstance";
-import { getHttpErrorMessage } from "../../../../config/httpFeedback";
 import { profileEditorSchema, profileEditorValues, profileRowLimit, type ProfileForm, type ProfileInput, type ProfileRecord } from "../../infrastructure/profileSchema";
-import { profileWriteMayHaveCommitted } from "../../infrastructure/profiles";
+import { describeHttpProfileFailure, type ProfileWriteFailure } from "../../infrastructure/profileWriteFeedback";
 import { collections, contactFields, personalFields, type ProfileCollection, type ProfileField } from "./profileFields";
 
 type FormControl = Control<ProfileForm, unknown, ProfileInput>;
@@ -171,9 +168,10 @@ type Props = {
   onClose: () => void;
   onSave: (values: ProfileInput, intent: { requestKey: string } | Pick<ProfileRecord, "id" | "revision">) => Promise<unknown>;
   onReload?: () => Promise<ProfileRecord>;
+  describeFailure?: (error: unknown) => ProfileWriteFailure;
 };
 
-export default function ProfileEditor({ title, values, editing, onClose, onSave, onReload }: Props) {
+export default function ProfileEditor({ title, values, editing, onClose, onSave, onReload, describeFailure = describeHttpProfileFailure }: Props) {
   const { t } = useTranslation("nodiaCv");
   const id = useId();
   const editor = useRef<HTMLFormElement>(null);
@@ -235,19 +233,14 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
     try {
       await onSave(uncertain?.input ?? input, intent);
     } catch (error) {
-      if ("requestKey" in intent && profileWriteMayHaveCommitted(error)) setUncertain({ input: uncertain?.input ?? input, key: intent.requestKey });
+      const failure = describeFailure(error);
+      if ("requestKey" in intent && failure.mayHaveCommitted) setUncertain({ input: uncertain?.input ?? input, key: intent.requestKey });
       else setUncertain(undefined);
-      if (isAxiosError<{ message?: unknown; field?: unknown }>(error)) {
-        if (baseline && error.response?.status === 409) setConflict(true);
-        const result = error.response?.data;
-        const field = result?.field;
-        const code = getServerErrorCode(error) ?? result?.message;
-        if (code === "nodiaCv:invalid_profile_dates" && typeof field === "string"
-          && /^(?:(?:experiences|projects)\.(?:[0-9]|1[0-9]|2[0-4])\.end_month|education\.(?:[0-9]|1[0-9]|2[0-4])\.end_year)$/.test(field)) {
-          setError(field as FieldPath<ProfileForm>, { type: "server", message: code });
-        }
+      if (baseline && failure.conflict) setConflict(true);
+      if (failure.invalidDateField) {
+        setError(failure.invalidDateField, { type: "server", message: "nodiaCv:invalid_profile_dates" });
       }
-      setServerError(getHttpErrorMessage(error));
+      setServerError(failure.message);
       requestAnimationFrame(() => errorRef.current?.focus());
     } finally {
       inFlight.current = false;
@@ -266,7 +259,7 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
       setConflict(false);
       requestAnimationFrame(() => editor.current?.querySelector<HTMLElement>("input")?.focus());
     } catch (error) {
-      setServerError(getHttpErrorMessage(error));
+      setServerError(describeFailure(error).message);
     } finally {
       inFlight.current = false;
       setReloading(false);

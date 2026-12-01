@@ -21,7 +21,7 @@ type Props = {
   onOpen: () => void;
   onEdit: () => void;
   onDelete: () => void;
-  onRegenerate: (parts: FlashcardProposalParts) => void;
+  onRegenerate?: (parts: FlashcardProposalParts) => void;
 };
 
 export default function FlashcardRow({ card, busy, active, mode, onOpen, onEdit, onDelete, onRegenerate }: Props) {
@@ -80,14 +80,14 @@ export default function FlashcardRow({ card, busy, active, mode, onOpen, onEdit,
           pendingAction.current = null;
           if (action === "edit") onEdit();
           if (action === "delete") onDelete();
-          if (action !== null && action !== "edit" && action !== "delete") onRegenerate(action);
+          if (action !== null && action !== "edit" && action !== "delete") onRegenerate?.(action);
         } },
       }}>
       <MenuItem disabled={busy} onClick={() => selectAction("edit")} sx={{ minHeight: 44 }}>
         <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
         {t("teacher:flashcards.edit")}
       </MenuItem>
-      {regenerationParts.map(part => <MenuItem key={part} disabled={busy} onClick={() => selectAction(part)} sx={{ minHeight: 44 }}>
+      {onRegenerate && regenerationParts.map(part => <MenuItem key={part} disabled={busy} onClick={() => selectAction(part)} sx={{ minHeight: 44 }}>
         <ListItemIcon><AutoAwesomeOutlined fontSize="small" /></ListItemIcon>
         {t(`teacher:flashcard_proposal.regenerate.${part}`)}
       </MenuItem>)}

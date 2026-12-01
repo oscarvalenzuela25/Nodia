@@ -1,7 +1,7 @@
 import type { FC, PropsWithChildren } from "react";
 import { Navigate, useLocation } from "react-router";
 import useAuth from "../hooks/useAuth";
-import { businessReturnPath } from "./businessReturnPath";
+import { loginReturnPath } from "./loginReturnPath";
 
 type Props = PropsWithChildren;
 
@@ -10,7 +10,7 @@ const NoGuard: FC<Props> = ({ children }) => {
   const { state } = useLocation();
 
   if (isAuthenticated) {
-    return <Navigate to={businessReturnPath(state) ?? "/"} replace />;
+    return <Navigate to={loginReturnPath(state) ?? "/"} replace />;
   }
 
   return <>{children}</>;

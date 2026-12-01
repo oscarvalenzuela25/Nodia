@@ -13,6 +13,7 @@
   "invalid_price": "The price must be a valid whole CLP amount.",
   "invalid_price_update_rule": "Select a target product and valid price fields.",
   "invalid_price_update_divisor": "Enter a divisor greater than zero.",
+  "invalid_ocr_price_division": "Enter a valid divisor and select the prices to divide.",
   "price_update_target_invalid": "The target product is unavailable for this rule.",
   "price_update_target_conflict": "The target product changed. Review its prices again before confirming.",
   "price_update_cycle": "This rule would create a cycle with other price rules.",

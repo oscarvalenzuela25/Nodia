@@ -1,7 +1,7 @@
 import UserScopeSelect from "../../../../components/UserScopeSelect";
 import useAuthStore from "../../../../store/authStore";
 import useGeneralSettingsStore from "../../../../store/generalSettings/generalSettingsStore";
-import { useId } from "react";
+import { useContext, useId } from "react";
 import { Alert, Button } from "@mui/material";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -23,6 +23,7 @@ import {
 } from "./schema";
 import { useAdministrationSubmit } from "./hooks/useAdministrationSubmit";
 import { FormContainer, ModalActions } from "./styles";
+import { RentalDemoContext } from "../../infrastructure/scope";
 
 export type PropertyModalProps = {
   open: boolean;
@@ -40,9 +41,10 @@ function PropertyFormModal({
 }: PropertyModalProps) {
   const { t } = useTranslation();
   const formId = useId();
+  const demo = useContext(RentalDemoContext) !== null;
   const actorId = useAuthStore((state) => state.user?.id);
   const isSuperAdmin = useGeneralSettingsStore((state) =>
-    state.roles.includes("super_admin"),
+    !demo && state.roles.includes("super_admin"),
   );
   const mutation = useRentalMutation(initialData?.id);
   const globalBusy = useRentalBusy(initialData?.id);
@@ -75,6 +77,7 @@ function PropertyFormModal({
     async (values: PropertyFormOutput) => {
       if (!authorized || mutation.isUncertain) return undefined;
       const payload = propertyPayload(values);
+      if (demo) delete payload.owner_id;
       if (!initialData)
         return mutation.execute({
           operation: "property.create",

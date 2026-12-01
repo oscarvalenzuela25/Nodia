@@ -43,6 +43,13 @@ describe("Topbar", () => {
     expect(screen.queryByRole("group", { name: "AI indicators" })).not.toBeInTheDocument();
   });
 
+  it("identifies the demo without replacing the visitor's login and appearance controls", () => {
+    render(<MemoryRouter><Topbar onDrawerToggle={vi.fn()} demo /></MemoryRouter>);
+    expect(screen.getByText("Modo demo")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Ingresar" })).toBeEnabled();
+    expect(screen.queryByRole("group", { name: "AI indicators" })).not.toBeInTheDocument();
+  });
+
   it("mounts read-only AI status for the canonical Commerce module in any menu group", () => {
     signIn();
     useAuthStore.setState({ expiresAt: Date.now() + 60_000 });

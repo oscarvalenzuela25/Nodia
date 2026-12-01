@@ -3,6 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import useAuthStore, { hasValidatedSession } from "../../../../store/authStore";
+import { isDemoPreviewEnabled } from "../../../../routes/demoPolicy";
 import { getRentalList } from "../../infrastructure/services";
 import type {
   RentalListResource,
@@ -10,7 +11,8 @@ import type {
   RentalRecordMap,
 } from "../../types";
 import { SelectWrapper } from "./styles";
-import { RentalAccessContext } from "../../infrastructure/scope";
+import { RentalAccessContext, RentalDemoContext } from "../../infrastructure/scope";
+import { demoRentalKeys } from "../../infrastructure/useServices";
 type Resource = Extract<
   RentalListResource,
   | "properties"
@@ -32,8 +34,9 @@ export type RentalRemoteSelectProps = {
   error?: boolean;
   helperText?: string;
 };
-function labelOf(record: RentalRecordMap[Resource]): string {
+function labelOf(record: RentalRecordMap[Resource], demo: boolean): string {
   const name = "guest_name" in record ? record.guest_name : record.name;
+  if (demo && name) return name;
   return name ? `${name} · #${record.id}` : `#${record.id}`;
 }
 export default function RentalRemoteSelect({
@@ -62,14 +65,15 @@ export default function RentalRemoteSelect({
   >();
   const actor = useAuthStore((state) => state.user?.id);
   const authenticated = useAuthStore(hasValidatedSession);
+  const anonymous = useAuthStore((state) => state.sessionStatus === "anonymous");
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const accessible = useContext(RentalAccessContext);
+  const repository = useContext(RentalDemoContext)?.repository;
+  const demo = repository !== undefined;
   const candidate = resource === "collaborator-candidates";
   const results = useInfiniteQuery({
     queryKey: [
-      "rental",
-      actor,
-      propertyId,
+      ...(repository?.list ? demoRentalKeys(propertyId) : ["rental", actor, propertyId]),
       "options",
       resource,
       query,
@@ -78,7 +82,7 @@ export default function RentalRemoteSelect({
     ],
     initialPageParam: 1,
     queryFn: ({ pageParam, signal }) =>
-      getRentalList(
+      (repository?.list ?? getRentalList)(
         resource,
         propertyId,
         {
@@ -105,19 +109,19 @@ export default function RentalRemoteSelect({
     enabled: Boolean(
       enabled &&
       accessible &&
-      actor &&
-      authenticated &&
+      (demo ? isDemoPreviewEnabled(anonymous) && !candidate : actor && authenticated) &&
       (resource === "properties" || propertyId) &&
       (!candidate || search.trim().length >= 3),
     ),
     getNextPageParam: (last) =>
       last.meta.page < last.meta.total_pages ? last.meta.page + 1 : undefined,
     retry: false,
+    ...(demo && { networkMode: "always" as const }),
   });
   const records = results.data?.pages.flatMap((page) => page.data) ?? [];
   const options = records.map((record) => ({
     value: record.id,
-    label: labelOf(record),
+    label: labelOf(record, demo),
   }));
   if (value && !options.some((option) => option.value === value))
     options.unshift({

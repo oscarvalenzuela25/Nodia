@@ -4,7 +4,6 @@ import { sileo } from "sileo";
 import { mainInstance } from "../../../config/api";
 import { apiPath } from "../../../config/apiPath";
 import { notifyHttpError } from "../../../config/httpFeedback";
-import { offlineRequestCode } from "../../../pwa/connectionMonitor";
 import { authorizationKeys } from "../../../services/authorizationService";
 import useAuthStore, { hasActiveSession } from "../../../store/authStore";
 import i18n from "../../../translate";
@@ -113,7 +112,4 @@ export function useWriteProfile() {
   });
 }
 
-export function profileWriteMayHaveCommitted(error: unknown): boolean {
-  if (isAxiosError(error) && error.code === offlineRequestCode) return false;
-  return !isAxiosError(error) || !error.response || error.response.status >= 500 || error.response.status === 408;
-}
+export { profileWriteMayHaveCommitted } from "./profileWriteFeedback";

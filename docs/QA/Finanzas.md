@@ -8,6 +8,7 @@ La suite cubre las pantallas nativas. Las consultas con IA se prueban desde
 
 Usar un entorno aislado para crear, editar o eliminar datos, simular errores
 y contrastar dos propietarios sintéticos con la misma sesión administrativa.
+Los casos `FIN-DEMO` usan un perfil de navegador de laboratorio sin sesión.
 
 ## Preparación
 
@@ -32,6 +33,8 @@ y contrastar dos propietarios sintéticos con la misma sesión administrativa.
 | FIN-05 · Préstamo y deuda | Aislado | Crear un préstamo y una deuda de CLP 10.000 cada uno en el fixture. Registrar un pago de CLP 3.000 para cada obligación en la dirección correspondiente. Archivar un pago y consultar el saldo. Intentar exceder lo adeudado. | Cada obligación nace con un solo movimiento inicial. El préstamo desembolsa y luego recibe. La deuda recibe y luego paga. Cada saldo queda en CLP 7.000 incluso si el pago confirmado se archiva. El sobrepago se rechaza y los importes persisten al recargar. |
 | FIN-06 · Eliminación protegida | Aislado | En una obligación de prueba con pagos, intentar eliminar su movimiento inicial y después la obligación. En otra obligación con sólo su movimiento inicial, eliminar la obligación desde su confirmación. | La primera conserva toda su historia. La segunda elimina exactamente su obligación y el origen asociado. Verificar por recarga y revisar los totales correspondientes. |
 | FIN-07 · Estado vacío y error de lectura | Aislado | Consultar un filtro sin coincidencias y, en otra navegación, provocar un fallo de lectura controlado. Reintentar la carga y comprobar el formulario con un rechazo de guardado. | El conjunto vacío y el error son distinguibles. El error no se presenta como totales cero. El reintento restaura los datos cuando vuelve el servicio y el rechazo de guardado conserva el borrador. |
+| FIN-DEMO-01 · Movimientos y deudas en IndexedDB | Manual | Con la demo activa y sin sesión, crear una categoría y un ingreso confirmado. Crear una deuda de CLP 10.000 y registrar un pago de CLP 3.000. Intentar exceder el saldo desde la ficha. Comparar General y Movimientos con los mismos filtros, recargar y volver a abrir desde otra pestaña. | La deuda conserva CLP 7.000 de saldo y sus movimientos inicial y de pago. El sobrepago conserva el formulario y los datos anteriores. La vista de visitante consulta el período y los grupos de su almacenamiento local. Registrar cero solicitudes a la API. |
+| FIN-DEMO-02 · Concurrencia de pagos | Aislado | Abrir el mismo saldo disponible en dos pestañas del perfil visitante. Registrar un pago válido en cada una cuya suma supere lo pendiente. | Se aplica un pago y la otra operación se rechaza. El saldo y el libro reflejan exactamente el pago confirmado. Un fallo de almacenamiento conserva el saldo, los movimientos y el formulario. |
 
 ## Fuentes
 

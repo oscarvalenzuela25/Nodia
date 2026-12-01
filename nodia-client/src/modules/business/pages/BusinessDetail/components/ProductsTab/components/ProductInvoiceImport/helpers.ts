@@ -4,14 +4,18 @@ import { cashCatalogIdSchema, cashVersionSchema } from "../../../../../../infras
 import type { OcrProductOptions } from "../../../../../../infrastructure/cashTypes";
 import { isMeasurementUnit } from "../../../../../../infrastructure/measurementUnits";
 import { normalizeProductAlias, productAliasFits } from "../../../../../../infrastructure/productAliases";
+import { previewPriceUpdate, priceUpdateFields, productPrice } from "../../../../../../infrastructure/priceUpdate";
 import { barcodeValue } from "../../../../../../infrastructure/salesPolicies";
 import { PRODUCT_PRICE_MAX, suggestedProductPrice } from "../ProductModal/productPricing";
 import { observeInvoiceStock, reviewLatestInvoiceStock, type InvoiceStockReview } from "./invoiceStock";
 import type { PreparedInvoicePriceUpdate } from "./invoicePriceUpdate";
 import type {
   ExtractedInvoiceItem,
+  OcrPriceDivision,
   ProductEntity,
   ProductLogEntity,
+  ProductPriceUpdateField,
+  ProductPriceValues,
   VerifyIaProviderItem,
 } from "../../../../../../infrastructure/types";
 
@@ -53,6 +57,8 @@ export interface ManualInvoiceMatch {
   fields: InvoiceUpdateField[];
 }
 
+type InvoicePriceDivision = { divisor: number; base: Partial<ProductPriceValues> };
+
 export interface InvoiceProvisionalRow extends OcrProductOptions {
   id?: string;
   code: string;
@@ -68,6 +74,12 @@ export interface InvoiceProvisionalRow extends OcrProductOptions {
   version?: number;
   stockReview?: InvoiceStockReview;
   priceUpdate?: PreparedInvoicePriceUpdate | null;
+  priceDivision?: InvoicePriceDivision;
+  savedPriceDivision?: OcrPriceDivision;
+  priceDivisionNeedsReview?: boolean;
+  rememberPriceDivision?: boolean;
+  ocrPriceDivisionUpdate?: OcrPriceDivision | null;
+  priceSourceBeforeMatch?: ProductPriceValues;
   is_active: boolean;
   catalogOptions?: OcrProductOptions & { providerName?: string };
   providerName?: string;
@@ -103,6 +115,99 @@ export const calculatePriceDiff = (
   };
 };
 
+export function invoicePriceDivisionSource(row: InvoiceProvisionalRow): ProductPriceValues {
+  return {
+    cost_price: row.cost_price,
+    cost_price_tax: row.cost_price_tax,
+    sale_price: row.sale_price,
+    ...row.priceDivision?.base,
+  };
+}
+
+export function invoicePriceDivisionFields(row: InvoiceProvisionalRow): ProductPriceUpdateField[] {
+  const source = invoicePriceDivisionSource(row);
+  return priceUpdateFields.map(({ key }) => key).filter(key =>
+    (!row.manual_match || row.manual_match.fields.includes(key)) && productPrice(source[key]) !== null);
+}
+
+export function retainInvoicePriceDivision(row: InvoiceProvisionalRow, keep: (field: ProductPriceUpdateField) => boolean) {
+  const division = row.priceDivision;
+  if (!division) return undefined;
+  const base: Partial<ProductPriceValues> = {};
+  for (const { key } of priceUpdateFields) {
+    if (division.base[key] !== undefined && keep(key)) base[key] = division.base[key];
+  }
+  return Object.keys(base).length ? { divisor: division.divisor, base } : undefined;
+}
+
+export function applyInvoicePriceDivision(
+  row: InvoiceProvisionalRow,
+  divisor: number,
+  fields: readonly ProductPriceUpdateField[],
+): InvoiceProvisionalRow | null {
+  if (!Number.isFinite(divisor) || divisor <= 0) return null;
+  const prices = invoicePriceDivisionSource(row);
+  const base: Partial<ProductPriceValues> = {};
+  if (divisor !== 1) {
+    const available = invoicePriceDivisionFields(row);
+    if (!fields.length || fields.some(field => !available.includes(field))) return null;
+    for (const { key, origin, amount } of previewPriceUpdate(prices, divisor, fields)) {
+      if (origin === null || amount === null) return null;
+      base[key] = origin;
+      prices[key] = amount;
+    }
+  }
+  return {
+    ...row, ...prices, priceDivision: divisor === 1 ? undefined : { divisor, base },
+    priceDiff: calculatePriceDiff(prices.sale_price, row.historicalProduct?.sale_price),
+  };
+}
+
+export function stageInvoicePriceDivision(
+  row: InvoiceProvisionalRow,
+  divisor: number,
+  fields: readonly ProductPriceUpdateField[],
+  remember: boolean,
+): InvoiceProvisionalRow | null {
+  const adjusted = applyInvoicePriceDivision(row, divisor, fields);
+  if (!adjusted) return null;
+  return {
+    ...adjusted,
+    priceDivisionNeedsReview: false,
+    rememberPriceDivision: remember,
+    ocrPriceDivisionUpdate: remember ? divisor === 1 ? null : { divisor, fields: [...fields] } : undefined,
+  };
+}
+
+function readSavedPriceDivision(value: ProductEntity["ocr_price_division"]): OcrPriceDivision | undefined {
+  return value && Number.isFinite(value.divisor) && value.divisor > 0 && value.divisor !== 1 &&
+    Array.isArray(value.fields) && value.fields.length > 0 &&
+    new Set(value.fields).size === value.fields.length &&
+    value.fields.every(field => priceUpdateFields.some(option => option.key === field))
+    ? value : undefined;
+}
+
+function applySavedInvoicePriceDivision(row: InvoiceProvisionalRow, savedPriceDivision?: OcrPriceDivision): InvoiceProvisionalRow {
+  const current = { ...row, savedPriceDivision, priceDivisionNeedsReview: false };
+  if (!savedPriceDivision) return current;
+  return applyInvoicePriceDivision(current, savedPriceDivision.divisor, savedPriceDivision.fields)
+    ?? { ...current, priceDivisionNeedsReview: true };
+}
+
+/** The comparison and the binding must use the same prices for the selected product. */
+export function invoiceRowForMatch(row: InvoiceProvisionalRow, product: ProductEntity): InvoiceProvisionalRow {
+  const savedPriceDivision = readSavedPriceDivision(product.ocr_price_division);
+  if (row.id === product.id || (!row.id && row.rememberPriceDivision !== undefined)) return { ...row, savedPriceDivision };
+  return applySavedInvoicePriceDivision({
+    ...row,
+    ...(row.priceSourceBeforeMatch ?? invoicePriceDivisionSource(row)),
+    manual_match: undefined,
+    priceDivision: undefined,
+    rememberPriceDivision: undefined,
+    ocrPriceDivisionUpdate: undefined,
+  }, savedPriceDivision);
+}
+
 /** New OCR rows use their name; catalog aliases remain independently editable. */
 export function invoiceAliasNeedsReview(row: Partial<InvoiceProvisionalRow>): boolean {
   return row.alias_reviewed !== true || typeof row.alias !== "string" || normalizeProductAlias(row.alias) === null || !productAliasFits(row.alias);
@@ -124,6 +229,7 @@ export function reviewInvoiceSalePrice(row: InvoiceProvisionalRow, salePrice: nu
   }
   const next: InvoiceProvisionalRow = { ...row, sale_price: rounded,
     priceDiff: calculatePriceDiff(rounded, row.historicalProduct?.sale_price),
+    priceDivision: retainInvoicePriceDivision(row, field => field !== "sale_price" || row.sale_price === rounded),
     manual_match: row.manual_match ? { ...row.manual_match, fields: [...new Set([...row.manual_match.fields, "sale_price" as const])] } : undefined };
   return { ...next, ...validateInvoiceRow(next) };
 }
@@ -351,7 +457,7 @@ export const mapExtractedItemsToRows = (
 
     const { errors, isValid } = validateInvoiceRow(rowData);
 
-    return {
+    return applySavedInvoicePriceDivision({
       id: rowData.id,
       code: rowData.code ?? "",
       invoice_code: code,
@@ -372,7 +478,7 @@ export const mapExtractedItemsToRows = (
       priceDiff,
       errors,
       isValid,
-    };
+    }, readSavedPriceDivision(existing?.ocr_price_division));
   });
 
   // Strict sorting: Red/invalid rows ALWAYS at the top!
@@ -397,6 +503,7 @@ export function updateInvoiceProductRevision(row: InvoiceProvisionalRow, product
   return {
     ...row,
     version: product.version,
+    savedPriceDivision: readSavedPriceDivision(product.ocr_price_division),
     stockReview,
     catalogOptions: catalogInvoiceOptions(product),
     historicalProduct: {
@@ -415,14 +522,16 @@ export function updateInvoiceProductRevision(row: InvoiceProvisionalRow, product
 }
 
 export function bindInvoiceRow(row: InvoiceProvisionalRow, product: ProductEntity, fields: readonly InvoiceUpdateField[], businessId: string): InvoiceProvisionalRow {
-  if (!canBindInvoiceProduct(product, businessId) || fields.some(field => !INVOICE_UPDATE_FIELDS.includes(field)) ||
-    fields.some(field => !invoiceFieldCanBeSelected(row, field)) ||
+  if (!canBindInvoiceProduct(product, businessId)) throw new Error(i18n.t('business:invoice_match_invalid_product'));
+  const proposal = invoiceRowForMatch(row, product);
+  if (fields.some(field => !INVOICE_UPDATE_FIELDS.includes(field)) ||
+    fields.some(field => !invoiceFieldCanBeSelected(proposal, field)) ||
     fields.includes("offer_price") !== fields.includes("is_offer_enabled")) {
     throw new Error(i18n.t('business:invoice_match_invalid_product'));
   }
   const selected = [...new Set(fields)];
   const next: InvoiceProvisionalRow = {
-    ...row, id: product.id, code: product.code ?? '', name: product.name,
+    ...proposal, id: product.id, code: product.code ?? '', name: product.name,
     alias: typeof product.alias === 'string' && product.alias.trim() ? product.alias.trim() : null,
     alias_reviewed: typeof product.alias === 'string' && !!product.alias.trim() && productAliasFits(product.alias),
     cost_price: Number(product.cost_price), cost_price_tax: Number(product.cost_price_tax), sale_price: Number(product.sale_price),
@@ -430,13 +539,17 @@ export function bindInvoiceRow(row: InvoiceProvisionalRow, product: ProductEntit
     barcode: undefined, measurement_unit: undefined, provider_id: undefined, providerName: undefined, offer_price: undefined, is_offer_enabled: undefined,
     catalogOptions: catalogInvoiceOptions(product),
     manual_match: { product_id: product.id, business_id: businessId, expected_version: Number(product.version), fields: selected },
+    priceDivision: retainInvoicePriceDivision(proposal, field => selected.includes(field)),
+    priceDivisionNeedsReview: proposal.priceDivisionNeedsReview && proposal.savedPriceDivision?.fields.some(field => selected.includes(field)),
+    priceSourceBeforeMatch: row.id === product.id && row.priceSourceBeforeMatch
+      ? row.priceSourceBeforeMatch : invoicePriceDivisionSource(proposal),
     historicalProduct: { id: product.id, code: product.code, name: product.name, alias: product.alias ?? null, cost_price: Number(product.cost_price), cost_price_tax: Number(product.cost_price_tax), sale_price: Number(product.sale_price), controlledStock: product.track_stock === true ? product.stock : undefined, created_at: product.updated_at },
   };
   for (const field of selected) {
-    if (field === 'alias') { next.alias = row.alias; next.alias_reviewed = row.alias_reviewed; }
-    else Object.assign(next, { [field]: row[field] });
+    if (field === 'alias') { next.alias = proposal.alias; next.alias_reviewed = proposal.alias_reviewed; }
+    else Object.assign(next, { [field]: proposal[field] });
   }
-  if (selected.includes("provider_id")) next.providerName = row.providerName;
+  if (selected.includes("provider_id")) next.providerName = proposal.providerName;
   const fieldValidation = validateInvoiceRow(next, false);
   if (!fieldValidation.isValid) throw new Error(fieldValidation.errors.join(', '));
   return { ...next, ...validateInvoiceRow(next), priceDiff: calculatePriceDiff(next.sale_price, Number(product.sale_price)) };

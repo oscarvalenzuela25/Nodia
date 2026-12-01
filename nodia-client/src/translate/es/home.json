@@ -1,6 +1,32 @@
 {
   "welcome": "Nodia reúne tu negocio, tus finanzas y tu aprendizaje",
+  "products": "Productos",
   "general_settings": "Ajustes generales",
+  "demo_workspace": {
+    "title": "Acceso rápido de la demo",
+    "storage_scope": "Los cambios se guardan en este navegador.",
+    "open_shortcut": "Abrir {{destination}}",
+    "destination": "Sección del acceso rápido",
+    "loading": "Cargando datos de la demo",
+    "shortcut_saved": "Acceso rápido guardado",
+    "save_failed": "No pudimos guardar el acceso rápido",
+    "save_current_revision": "Guardar sobre la versión actual",
+    "discard_draft": "Descartar cambio",
+    "reset": "Restablecer demo",
+    "reset_title": "¿Restablecer la demo?",
+    "reset_description": "Se borrarán los cambios de la demo guardados en este navegador y volverán los datos iniciales.",
+    "reset_done": "Demo restablecida",
+    "reset_failed": "No pudimos restablecer la demo",
+    "errors": {
+      "unavailable": "El almacenamiento local no está disponible en este navegador.",
+      "blocked": "Una pestaña abierta bloquea la actualización de los datos. Ciérrala y vuelve a intentarlo.",
+      "version": "Estos datos necesitan una versión más reciente de Nodia. Actualiza la aplicación y vuelve a intentarlo.",
+      "quota": "El navegador no tiene espacio suficiente para guardar los datos de la demo.",
+      "invalid": "Los datos locales de la demo no son válidos. Puedes restablecer la demo para recuperarla.",
+      "conflict": "Otra pestaña cambió el acceso rápido. Tu selección sigue en edición.",
+      "failed": "No se pudo acceder a los datos locales de la demo. Inténtalo de nuevo."
+    }
+  },
   "users_title": "Usuarios",
   "users_desc": "Podrás gestionar a tus usuarios a tu antojo.",
   "roles_title": "Roles",

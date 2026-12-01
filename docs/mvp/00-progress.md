@@ -1,5 +1,19 @@
 # Progreso del MVP — Nodia
 
+**Modo demo — QA DEMO-06 del 2026-11-30.** El candidato local pasó la
+separación visitante/cuenta, el restablecimiento en ocho almacenes y el
+ensayo ON → OFF → ON en el mismo origen. Los bloqueos de visitante se
+verificaron sin tráfico de producto. La adopción espera la matriz del
+primer release, su configuración en CI/CD y la aceptación en
+preproducción. [Resultados](../evidence/demo-06-qa-and-release-rehearsal-20261130.md) ·
+[Plan de activación y reversión](117-browser-demo-mode-plan.md#13-qa-y-preparación-de-la-activación--2026-11-30).
+
+**Modo demo — candidato DEMO-05 del 2026-11-30.** Negocios permite gestionar
+Productos e inventario y confirmar ventas de prueba en POS sin sesión.
+IndexedDB guarda la venta, el stock y el comprobante en la misma transacción.
+Las operaciones complementarias de Negocios siguen pendientes.
+[Plan117 §12](117-browser-demo-mode-plan.md#12-candidato-demo-05--2026-11-30).
+
 **Actividad de conexiones IA — 2026-11-30.** La rama local incorpora los
 interruptores del listado y del detalle y la reasignación transaccional del
 predeterminado. Se comprobó con Edge y PostgreSQL aislado. La adopción en el

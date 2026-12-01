@@ -17,6 +17,7 @@ import FinanceRemoteSelect, {
 } from "../FinanceRemoteSelect";
 import { useFinanceSubmit } from "../FinanceCatalogModal/hooks/useFinanceSubmit";
 import FinanceWriteReview from "../FinanceWriteReview";
+import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
 import {
   obligationSchema,
   createObligationSchema,
@@ -40,6 +41,7 @@ function ObligationFormModal({
   const { t } = useTranslation();
   const formId = useId();
   const mutation = useFinanceMutation("obligations");
+  const expectedRevision = useFinanceEditRevision(initialData);
   const globalBusy = useFinanceBusy();
   const [selection, setSelection] = useState<FinanceSelectionState>({
     busy: true,
@@ -75,6 +77,7 @@ function ObligationFormModal({
         initialData
           ? {
               id: initialData.id,
+              ...(expectedRevision && { expectedRevision }),
               data: { ...common, description: description.trim() || null },
             }
           : {
@@ -130,6 +133,7 @@ function ObligationFormModal({
       }
     >
       <FinanceWriteReview
+        error={mutation.error}
         uncertain={mutation.isUncertain}
         busy={busy}
         onReview={mutation.reviewResult}

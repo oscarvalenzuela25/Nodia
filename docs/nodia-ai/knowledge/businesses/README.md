@@ -4,7 +4,7 @@
   "document_id": "businesses",
   "product_id": "businesses",
   "kind": "product",
-  "revision": 76,
+  "revision": 79,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -316,6 +316,17 @@
 
 Las rutas de `ops/lab/artifacts/` citadas debajo identifican originales locales ignorados por Git; no se distribuyen con un checkout ni con el paquete productivo. Se conservan sus nombres, hechos y fuentes portables ya enlazadas, sin copiar originales, alterar evidencias o ampliar aprobación/publicación. Esta revisión sólo corrige su presentación documental y sigue draft/unregistered, con approval:null.
 # Negocios — contexto de producto para NodiaAI
+
+## Productos, inventario y POS sin sesión — candidato 2026-11-30
+
+En la demo de Client es posible crear negocios de prueba, gestionar productos
+y ajustar su stock. Las ventas manuales del POS actualizan el inventario y
+guardan el comprobante con la venta. El historial y los reportes consultan
+los registros de ese navegador. El visitante puede borrar los datos desde
+Inicio. Facturas, OCR y Colaboradores requieren sesión en este alcance. Los
+pagos del POS son registros de prueba de un medio de pago.
+[Plan117 §12](../../../mvp/117-browser-demo-mode-plan.md#12-candidato-demo-05--2026-11-30) ·
+[Modo demo](../general-settings/features/browser-demo-mode.md).
 
 ## Cabecera y búsqueda del catálogo — 2026-11-25
 
@@ -873,3 +884,24 @@ admiten código de barras, unidad, proveedor y precio alternativo en la
 confirmación nativa. El stock conserva una revisión separada y el
 resumen de factura alinea la categoría de egreso con los demás
 controles. [Plan94 §50](../../../mvp/94-business-point-of-sale-and-product-refactor.md#50-edición-y-vinculación-de-productos-del-ocr--2026-11-28).
+
+## División de precios por fila OCR — 2026-11-30
+
+La revisión nativa permite dividir precios de catálogo en una fila,
+por ejemplo al convertir precios por caja a precios por unidad.
+El borrador muestra qué filas tienen un ajuste y la confirmación
+comercial conserva los importes base de la factura.
+[Ficha candidata](features/product-price-calculator-and-invoice-binding.md#división-de-precios-por-fila-ocr--2026-11-30) ·
+[Plan94 §52](../../../mvp/94-business-point-of-sale-and-product-refactor.md#52-división-de-precios-por-fila-ocr--2026-11-30).
+
+Para próximos OCR, la confirmación de la factura puede guardar el divisor
+y los campos por producto. La revisión de una factura posterior recupera
+esa preferencia sobre sus nuevos importes base.
+[Ficha candidata](features/product-price-calculator-and-invoice-binding.md#división-ocr-guardada-por-producto--2026-11-30) ·
+[Plan94 §53](../../../mvp/94-business-point-of-sale-and-product-refactor.md#53-división-ocr-guardada-por-producto--2026-11-30).
+
+El menú de acciones en Productos permite **Configurar división OCR** en
+una fila o tarjeta móvil. El guardado modifica la preferencia para las
+próximas facturas y conserva los precios y el stock del catálogo.
+[Ficha candidata](features/product-price-calculator-and-invoice-binding.md#configurar-la-división-ocr-desde-productos--2026-11-30) ·
+[Plan94 §54](../../../mvp/94-business-point-of-sale-and-product-refactor.md#54-configurar-la-división-ocr-desde-productos--2026-11-30).

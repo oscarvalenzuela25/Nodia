@@ -1,4 +1,9 @@
 {
+  "demo": {
+    "duplicate": "Duplicar calendario",
+    "copy_title": "Copia de {{title}}",
+    "copy_json_format": "Copiar formato JSON"
+  },
   "title": "Pegar plan de estudio",
   "instructions": "Pega el JSON del plan para revisar sus jornadas, actividades y categorías antes de crear el calendario.",
   "input_label": "Plan en JSON",

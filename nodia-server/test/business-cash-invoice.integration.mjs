@@ -19,6 +19,7 @@ import { LinkInvoiceUploadsToCashAttempts1793720000000 } from '../dist/migration
 import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000-TrackProductStock.js';
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
+import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
 import { ProductModule } from '../dist/product/product.module.js';
 import { withBusinessCashHttpLab } from './fixtures/business-cash-http.fixture.mjs';
 
@@ -117,6 +118,11 @@ async function setup(source) {
     );
     CREATE UNIQUE INDEX uq_products_business_barcode ON products(business_id, barcode)
       WHERE barcode IS NOT NULL;
+    CREATE TABLE product_images(
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), product_id bigint NOT NULL REFERENCES products(id),
+      storage_key text NOT NULL, mime_type text NOT NULL, width int NOT NULL, height int NOT NULL,
+      byte_size int NOT NULL, is_current boolean NOT NULL DEFAULT false, status text NOT NULL
+    );
     CREATE TABLE product_logs(
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), product_id bigint NOT NULL REFERENCES products(id),
       code varchar(255), barcode varchar(255), name varchar(255) NOT NULL, alias varchar(255),
@@ -132,7 +138,7 @@ async function setup(source) {
     "INSERT INTO invoices(business_id,code) VALUES($1,'pre-migration') RETURNING id",
     [business],
   );
-  assert.equal((await source.runMigrations()).length, 8);
+  assert.equal((await source.runMigrations()).length, 9);
   const [migrated] = await source.query(
     'SELECT version,code FROM invoices WHERE id=$1',
     [legacy.id],
@@ -578,6 +584,10 @@ async function ocrRows(source, send, recorder, cash) {
   `,
     [business, providers[0].id],
   );
+  const newProduct = productInput('create', 'new');
+  newProduct.line_cost_divisor = 12;
+  newProduct.product.cost_price = 25;
+  newProduct.product.cost_price_tax = 30;
   const command = {
     request_key: randomUUID(),
     business_id: business,
@@ -595,7 +605,7 @@ async function ocrRows(source, send, recorder, cash) {
         track_stock: true,
         stock_action: { mode: 'replace', quantity: 0 },
       }),
-      productInput('create', 'new'),
+      newProduct,
       productInput('update', 'auto', {
         product_id: products[0].id,
         expected_version: 1,
@@ -605,6 +615,11 @@ async function ocrRows(source, send, recorder, cash) {
   };
   response(await send('POST', ocr, '2', multipart(command)), 404, notFound);
   const beforePuts = recorder.fetched.length;
+  const incorrectCost = structuredClone(command);
+  incorrectCost.items[1].product.cost_price = 26;
+  response(await send('POST', ocr, '1', multipart(incorrectCost)), 400,
+    'business:cash_invalid_command');
+  assert.equal(recorder.fetched.length, beforePuts);
   const entered = Promise.withResolvers();
   const release = Promise.withResolvers();
   recorder.storage.beforePut = async (key) => {
@@ -675,6 +690,12 @@ async function ocrRows(source, send, recorder, cash) {
   changedAction.items[2].stock_action.mode = 'replace';
   response(await send('POST', ocr, '1', multipart(changedAction)), 409,
     'business:cash_request_key_conflict');
+  const changedDivisor = structuredClone(command);
+  // Both 12 and 12.1 round the purchase cost to 25. The reviewed divisor
+  // still participates in the receipt identity.
+  changedDivisor.items[1].line_cost_divisor = 12.1;
+  response(await send('POST', ocr, '1', multipart(changedDivisor)), 409,
+    'business:cash_request_key_conflict');
   response(
     await send(
       'POST',
@@ -693,6 +714,8 @@ async function ocrRows(source, send, recorder, cash) {
   const invoice = response(await send('GET', '/invoices/' + invoiceId), 200);
   assert.equal(invoice.data.items_count, 3);
   assert.equal(invoice.data.extracted_items[0].quantity, 1.25);
+  assert.equal(invoice.data.extracted_items[1].cost_price, 300);
+  assert.equal(invoice.data.extracted_items[1].quantity, 1.25);
   assert.equal(
     invoice.data.extracted_items[0].matched_product_id,
     products[1].id,
@@ -724,7 +747,7 @@ async function ocrRows(source, send, recorder, cash) {
     sale_price: 680,
   });
   const [created] = await source.query(
-    'SELECT provider_id, has_stock, track_stock, stock::float8 AS stock, sale_price FROM products WHERE id=$1',
+    'SELECT provider_id, has_stock, track_stock, stock::float8 AS stock, cost_price, cost_price_tax, sale_price FROM products WHERE id=$1',
     [saved[1].id],
   );
   assert.deepEqual(created, {
@@ -732,6 +755,8 @@ async function ocrRows(source, send, recorder, cash) {
     has_stock: null,
     track_stock: true,
     stock: 0,
+    cost_price: 25,
+    cost_price_tax: 30,
     sale_price: 690,
   });
   const [updated] = await source.query(
@@ -1181,6 +1206,127 @@ async function catalogSearch(source, send) {
   response(await list({ 'q[catalog_search]': 'x'.repeat(256) }), 400);
 }
 
+async function rememberOcrPriceDivision(source, send) {
+  const [provider] = await source.query(
+    "SELECT id FROM providers WHERE business_id=$1 AND name='Reviewed'",
+    [business],
+  );
+  const preference = { divisor: 12, fields: ['cost_price', 'cost_price_tax'] };
+  const create = productInput('create', 'remembered-division', {
+    line_cost_divisor: 12,
+    ocr_price_division: preference,
+  });
+  create.product.cost_price = 25;
+  create.product.cost_price_tax = 30;
+  const command = (item, code) => ({
+    request_key: randomUUID(),
+    business_id: business,
+    invoice: { provider_id: provider.id, code, total_amount: 1200 },
+    items: [item],
+  });
+  const first = command(create, 'remember-division');
+  const saved = response(await send('POST', ocr, '1', multipart(first)), 201);
+  const [target] = saved.result.products;
+  const read = async () => response(await send('GET', '/products/' + target.id, '1'), 200);
+  assert.deepEqual((await read()).ocr_price_division, preference);
+  const query = new URLSearchParams({ includes: 'false', 'q[id_in]': target.id });
+  assert.deepEqual(response(await send('GET', '/products?' + query, '1'), 200).data[0].ocr_price_division, preference);
+  const edited = structuredClone(first);
+  edited.items[0].ocr_price_division.divisor = 6;
+  response(await send('POST', ocr, '1', multipart(edited)), 409);
+  const reordered = structuredClone(first);
+  reordered.items[0].ocr_price_division.fields.reverse();
+  assert.deepEqual(response(await send('POST', ocr, '1', multipart(reordered)), 201), saved);
+
+  const nextItem = {
+    kind: 'update',
+    product_id: target.id,
+    expected_version: target.version,
+    line: { ...create.line, cost_price: 360 },
+    product: { ...create.product, cost_price: 30, cost_price_tax: 36 },
+    line_cost_divisor: 12,
+  };
+  const savedNext = response(await send('POST', ocr, '1', multipart(command(nextItem, 'reuse-division'))), 201);
+  const [afterReuse] = await source.query('SELECT cost_price, ocr_price_division FROM products WHERE id=$1', [target.id]);
+  assert.deepEqual(afterReuse, { cost_price: 30, ocr_price_division: preference });
+  const [invoice] = await source.query('SELECT data FROM invoices WHERE id=$1', [savedNext.result.invoice_id]);
+  assert.equal(invoice.data.extracted_items[0].cost_price, 360);
+  assert.equal(invoice.data.extracted_items[0].ocr_price_division, undefined);
+
+  const nextPreference = { divisor: 6, fields: ['cost_price'] };
+  const updated = response(await send('POST', ocr, '1', multipart(command({
+    ...nextItem,
+    expected_version: savedNext.result.products[0].version,
+    ocr_price_division: nextPreference,
+  }, 'update-division'))), 201);
+  assert.deepEqual((await read()).ocr_price_division, nextPreference);
+
+  const forget = productInput('manual_match', 'forget-division', {
+    product_id: target.id,
+    expected_version: updated.result.products[0].version,
+    changes: {},
+    ocr_price_division: null,
+  });
+  response(await send('POST', ocr, '1', multipart(command({ ...forget, expected_version: target.version }, 'stale-division'))), 409);
+  assert.deepEqual((await read()).ocr_price_division, nextPreference);
+  const cleared = response(await send('POST', ocr, '1', multipart(command(forget, 'forget-division'))), 201);
+  assert.equal((await read()).ocr_price_division, null);
+  const [snapshot] = await source.query(
+    'SELECT ocr_price_division, changed_fields FROM product_logs WHERE product_id=$1 AND product_version=$2',
+    [target.id, cleared.result.products[0].version],
+  );
+  assert.equal(snapshot.ocr_price_division, null);
+  assert.ok(snapshot.changed_fields.includes('ocr_price_division'));
+}
+
+async function configureCatalogOcrDivision(source, send) {
+  const base = {
+    business_id: business, cost_price: 2400, cost_price_tax: 2856,
+    sale_price: 3000, stock: 3, track_stock: true,
+  };
+  const target = response(await send('POST', '/products', '1', {
+    ...base, code: 'CATALOG-RULE-TARGET', name: 'Linked target',
+  }), 201);
+  const price_update_rule = { target_product_id: target.id, fields: ['sale_price'] };
+  const origin = response(await send('POST', '/products', '1', {
+    ...base, code: 'CATALOG-OCR-PREFERENCE', name: 'Product with preference',
+    price_update_rule, price_update_divisor: 3,
+  }), 201);
+  const path = '/products/' + origin.id;
+  const ocr_price_division = { divisor: 12, fields: ['cost_price', 'sale_price'] };
+  const command = { expected_version: origin.version, ocr_price_division };
+  response(await send('PUT', path, '2', command), 404);
+  response(await send('PUT', path, '1', { ocr_price_division }), 400, 'product:version_required');
+  response(await send('PUT', '/products/bulk', '1', { items: [{ id: origin.id, ...command }] }), 400);
+  assert.equal(response(await send('GET', path, '1'), 200).version, origin.version);
+  const configured = response(await send('PUT', path, '1', command), 200);
+  const preference = { divisor: 12, fields: ['sale_price', 'cost_price'] };
+  assert.deepEqual(configured.ocr_price_division, preference);
+  assert.equal(configured.version, origin.version + 1);
+  assert.equal(configured.cost_price, origin.cost_price);
+  assert.equal(configured.cost_price_tax, origin.cost_price_tax);
+  assert.equal(configured.sale_price, origin.sale_price);
+  assert.equal(configured.stock, origin.stock);
+  assert.deepEqual(configured.price_update_rule, price_update_rule);
+  assert.equal(configured.price_update_divisor, 3);
+  assert.equal(response(await send('GET', '/products/' + target.id, '1'), 200).version, target.version);
+  const query = new URLSearchParams({ includes: 'false', 'q[id_in]': origin.id });
+  assert.deepEqual(response(await send('GET', '/products?' + query, '1'), 200).data[0].ocr_price_division, preference);
+  const [log] = await source.query(
+    'SELECT ocr_price_division, changed_fields FROM product_logs WHERE product_id=$1 AND product_version=$2',
+    [origin.id, configured.version],
+  );
+  assert.deepEqual(log, { ocr_price_division: preference, changed_fields: ['ocr_price_division'] });
+  const renamed = response(await send('PUT', path, '1', { name: 'Still remembers OCR division' }), 200);
+  assert.deepEqual(renamed.ocr_price_division, preference);
+  response(await send('PUT', path, '1', { ...command, ocr_price_division: null }), 409, 'product:version_conflict');
+  const cleared = response(await send('PUT', path, '1', {
+    expected_version: renamed.version, ocr_price_division: null,
+  }), 200);
+  assert.equal(cleared.ocr_price_division, null);
+  assert.equal(cleared.cost_price, origin.cost_price);
+}
+
 await withBusinessCashHttpLab(
   {
     database: 'cash04_test',
@@ -1195,6 +1341,7 @@ await withBusinessCashHttpLab(
       TrackProductStock1794030000000,
       AllowZeroStockProductSales1794160000000,
       LinkProductPriceUpdateRules1794170000000,
+      RememberProductOcrPriceDivision1794180000000,
     ],
     business,
     otherBusiness,
@@ -1214,6 +1361,8 @@ await withBusinessCashHttpLab(
     await catalogSearch(source, send);
     await priceRules(source, send);
     await ocrCatalogFields(source, send, replacement);
+    await rememberOcrPriceDivision(source, send);
+    await configureCatalogOcrDivision(source, send);
     console.log(
       JSON.stringify({
         task: 'business_cash_invoice',
@@ -1223,6 +1372,9 @@ await withBusinessCashHttpLab(
           'real_scoped_http_legacy_compatibility_and_identified_invoice_receipts',
           'single_link_sync_activity_withdraw_restore_history_version_and_totals',
           'atomic_ocr_create_update_and_manual_match_with_logs',
+          'ocr_line_cost_preserved_with_divided_catalog_cost_and_exact_receipt_identity',
+          'ocr_remembers_product_division_across_invoices_and_clears_it_with_exact_revision',
+          'catalog_sets_and_clears_ocr_division_without_changing_prices_stock_or_linked_target',
           'ocr_reviewed_catalog_fields_scope_uniqueness_offer_and_unit_balance',
           'stock_add_replace_and_tracked_native_http_filters',
           'native_and_ocr_price_rules_persist_independent_scopes_and_apply_one_hop_with_exact_target_revision',

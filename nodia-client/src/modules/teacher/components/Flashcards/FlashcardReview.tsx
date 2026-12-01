@@ -8,6 +8,7 @@ import { isAxiosError } from "axios";
 import { useTranslation } from "react-i18next";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
+import { demoStorageErrorKey } from "../../../../demo/demoQuerySync";
 import { flashcardGeneralDeck, flashcardPageSize, type Flashcard, type FlashcardDeck } from "../../infrastructure/flashcards";
 import { useFlashcards } from "../../infrastructure/useFlashcards";
 import TeacherLoading from "../TeacherLoading";
@@ -20,13 +21,14 @@ type Props = {
   deckId: string;
   decks: readonly FlashcardDeck[];
   active: boolean;
+  demo?: boolean;
   busy: boolean;
   rateCard: RateCard;
   onSelectDeck: (id: string) => void;
   onClose: () => void;
 };
 
-export default function FlashcardReview({ deckId, decks, active, busy, rateCard, onSelectDeck, onClose }: Props) {
+export default function FlashcardReview({ deckId, decks, active, demo = false, busy, rateCard, onSelectDeck, onClose }: Props) {
   const { t } = useTranslation();
   const headingId = useId();
   const doneHeading = useRef<HTMLHeadingElement>(null);
@@ -45,6 +47,7 @@ export default function FlashcardReview({ deckId, decks, active, busy, rateCard,
   const loading = !pastLast && repeat === undefined && !result && !cards.isError;
   const done = total !== undefined && total > 0 && index >= total;
   const locked = busy || rating;
+  const localError = demo && cards.error ? demoStorageErrorKey(cards.error) : undefined;
 
   useEffect(() => {
     if (done && active) doneHeading.current?.focus();
@@ -69,7 +72,9 @@ export default function FlashcardReview({ deckId, decks, active, busy, rateCard,
     <SelectSingleInput label={t("teacher:flashcards.deck")} value={deckId} clearable={false}
       disabled={locked} onChange={id => { if (id && id !== deckId) onSelectDeck(id); }}
       options={decks.map(deck => ({ value: deck.id, label: deck.id === flashcardGeneralDeck ? t("teacher:flashcards.general") : deck.title }))} />
-    {repeat === undefined && <QueryErrorAlert retryVariant="outlined" isError={cards.isError} isFetching={cards.isFetching} onRetry={cards.refetch} />}
+    {repeat === undefined && !demo && <QueryErrorAlert retryVariant="outlined" isError={cards.isError} isFetching={cards.isFetching} onRetry={cards.refetch} />}
+    {repeat === undefined && localError && <Alert severity="error" action={<Button variant="outlined" color="inherit" disabled={cards.isFetching}
+      onClick={() => { void cards.refetch(); }}>{t("core:retry")}</Button>}>{t(localError)}</Alert>}
     <TeacherLoading loading={loading}>
       {card && !done && total !== undefined && total > 0 && <Stack spacing={2}>
         <Stack spacing={0.75}>
@@ -81,7 +86,7 @@ export default function FlashcardReview({ deckId, decks, active, busy, rateCard,
             sx={{ height: 6, borderRadius: 999 }} />
         </Stack>
         <ReviewQuestion key={index + ":" + card.id} card={card} busy={locked || (repeat === undefined && cards.isFetching)}
-          active={active} rateCard={rateCard} onRating={setRating} onRated={known => {
+          active={active} demo={demo} rateCard={rateCard} onRating={setRating} onRated={known => {
             if (known) setRemembered(count => count + 1);
             else setMissed(items => [...items, card]);
             setLastTotal(total);
@@ -110,13 +115,14 @@ export default function FlashcardReview({ deckId, decks, active, busy, rateCard,
 type ReviewQuestionProps = {
   card: Flashcard;
   active: boolean;
+  demo: boolean;
   busy: boolean;
   rateCard: RateCard;
   onRating: (rating: boolean) => void;
   onRated: (remembered: boolean) => void;
 };
 
-function ReviewQuestion({ card, active, busy, rateCard, onRating, onRated }: ReviewQuestionProps) {
+function ReviewQuestion({ card, active, demo, busy, rateCard, onRating, onRated }: ReviewQuestionProps) {
   const { t } = useTranslation();
   const [revealed, setRevealed] = useState(false);
   const [uncertain, setUncertain] = useState(false);
@@ -142,7 +148,7 @@ function ReviewQuestion({ card, active, busy, rateCard, onRating, onRated }: Rev
       }
     } catch (error) {
       const status = isAxiosError(error) ? error.response?.status : undefined;
-      const acknowledgementLost = status === undefined || status === 408 || status >= 500;
+      const acknowledgementLost = !demo && (status === undefined || status === 408 || status >= 500);
       if (!acknowledgementLost) intent.current = null;
       setUncertain(acknowledgementLost);
     } finally {

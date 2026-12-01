@@ -1,7 +1,7 @@
 import { businessKeys, productKeys, providerKeys, invoiceKeys, productLogKeys, normalizeProductParams, normalizeProviderParams } from "./queryKeys";
 export { businessKeys, productKeys, providerKeys, invoiceKeys, productLogKeys } from "./queryKeys";
 import useAuth from "../../../hooks/useAuth";
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 import { claimHttpErrorNotification, getHttpErrorMessage, notifyHttpError } from "../../../config/httpFeedback";
 import { invoiceAiAnalysisMessageKey } from "./invoiceAiFailure";
 import type { AxiosError } from "axios";
@@ -14,6 +14,9 @@ import {
 } from "@tanstack/react-query";
 import { sileo } from "sileo";
 import i18n from "../../../translate";
+import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
+import { DemoStorageError } from "../../../demo/demoStorage";
+import { BusinessDemoCatalogContext, type BusinessDemoCatalog } from "./demoBusinessCatalogContext";
 import {
   getBusinesses,
   getBusinessById,
@@ -168,12 +171,19 @@ export const useProducts = (
   options?: { enabled?: boolean }
 ) => {
   const { isSessionActive } = useAuth();
+  const local = useContext(BusinessDemoCatalogContext);
   const normalizedParams = normalizeProductParams(params);
+  const localScope = local && params?.q?.business_id_eq === local.businessId;
   return useQuery({
-    queryKey: productKeys.list(normalizedParams),
-    queryFn: () => getProducts(normalizedParams),
-    placeholderData: keepPreviousData,
-    enabled: isSessionActive && (options?.enabled ?? true),
+    queryKey: local ? ["demo", "business-products", local.businessId, normalizedParams] : productKeys.list(normalizedParams),
+    queryFn: ({ signal }) => {
+      if (!local) return getProducts(normalizedParams);
+      if (normalizedParams?.q?.business_id_eq !== local.businessId) throw new DemoStorageError("conflict");
+      return local.list(normalizedParams, signal);
+    },
+    placeholderData: local ? (data, previous) => previous?.queryKey[2] === local.businessId ? data : undefined : keepPreviousData,
+    enabled: (local ? Boolean(localScope) && canUseDemoData() : isSessionActive) && (options?.enabled ?? true),
+    ...(local && { networkMode: "always" as const, retry: false, meta: { errorNotification: "handled-locally" } }),
   });
 };
 
@@ -186,18 +196,29 @@ export const useProductAvailability = (businessId: string) => {
 
 export const useCreateProduct = () => {
   const queryClient = useQueryClient();
+  const local = useContext(BusinessDemoCatalogContext);
 
   return useMutation({
-    mutationFn: (payload: import("./types").CreateProductPayload) =>
-      createProduct(payload),
+    ...(local && { networkMode: "always" as const }),
+    mutationFn: (payload: import("./types").CreateProductPayload) => {
+      if (!local) return createProduct(payload);
+      if (payload.business_id !== local.businessId) throw new DemoStorageError("conflict");
+      return local.create(payload);
+    },
     onSuccess: async () => {
+      if (local) {
+        await notifyDemoChange(queryClient);
+        if (canUseDemoData()) sileo.success({ title: i18n.t("business:product_created_success") });
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: productKeys.all });
       await queryClient.invalidateQueries({ queryKey: businessKeys.all });
       sileo.success({
         title: i18n.t("business:product_created_success"),
       });
     },
-    onError: (error: AxiosError<{ message?: string; error?: string }>) => {
+    onError: (error: unknown) => {
+      if (local) { notifyCatalogError(local, error); return; }
       const serverMessage = getHttpErrorMessage(error);
       sileo.error({
         title: i18n.t("core:server_error_toast"),
@@ -209,26 +230,34 @@ export const useCreateProduct = () => {
 
 export const useUpdateProduct = () => {
   const queryClient = useQueryClient();
+  const local = useContext(BusinessDemoCatalogContext);
 
   return useMutation({
+    ...(local && { networkMode: "always" as const }),
     mutationFn: ({
       id,
       payload,
     }: {
       id: string;
       payload: import("./types").UpdateProductPayload;
-    }) => updateProduct(id, payload),
+    }) => local ? local.update(local.businessId, id, payload) : updateProduct(id, payload),
     onSuccess: async (_product, { payload }) => {
+      if (local) {
+        await notifyDemoChange(queryClient);
+        if (canUseDemoData()) sileo.success({ title: i18n.t("business:product_updated_success") });
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: productKeys.all });
       await queryClient.invalidateQueries({ queryKey: businessKeys.all });
-      if (payload.price_update_target_expected_version !== undefined) {
+      if (payload.price_update_target_expected_version !== undefined || payload.ocr_price_division !== undefined) {
         await queryClient.invalidateQueries({ queryKey: productLogKeys.all });
       }
       sileo.success({
         title: i18n.t("business:product_updated_success"),
       });
     },
-    onError: (error: AxiosError<{ message?: string; error?: string }>) => {
+    onError: (error: unknown) => {
+      if (local) { notifyCatalogError(local, error); return; }
       const serverMessage = getHttpErrorMessage(error);
       sileo.error({
         title: i18n.t("core:server_error_toast"),
@@ -237,6 +266,12 @@ export const useUpdateProduct = () => {
     },
   });
 };
+
+function notifyCatalogError(catalog: BusinessDemoCatalog, error: unknown) {
+  if (!canUseDemoData()) return;
+  const key = catalog.errorKey(error) ?? demoStorageErrorKey(error);
+  if (key) sileo.error({ title: i18n.t(key) });
+}
 
 export const useBulkCreateProducts = () => {
   const queryClient = useQueryClient();

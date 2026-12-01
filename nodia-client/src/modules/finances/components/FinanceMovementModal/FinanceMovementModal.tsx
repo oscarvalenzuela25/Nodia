@@ -18,6 +18,7 @@ import FinanceRemoteSelect, {
 } from "../FinanceRemoteSelect";
 import { useFinanceSubmit } from "../FinanceCatalogModal/hooks/useFinanceSubmit";
 import FinanceWriteReview from "../FinanceWriteReview";
+import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
 import { movementSchema, normalizedStatus, type MovementForm } from "./schema";
 import { FinanceFormRow, FormContainer, ModalActions } from "./styles";
 
@@ -39,6 +40,7 @@ function MovementFormModal({
   const { t } = useTranslation();
   const formId = useId();
   const mutation = useFinanceMutation("movements");
+  const expectedRevision = useFinanceEditRevision(initialData);
   const globalBusy = useFinanceBusy();
   const [categorySelection, setCategorySelection] =
     useState<FinanceSelectionState>({ busy: true, invalid: false });
@@ -113,6 +115,7 @@ function MovementFormModal({
         initialData
           ? {
               id: initialData.id,
+              ...(expectedRevision && { expectedRevision }),
               data: {
                 ...common,
                 ...(initialMovement ? {} : { amount: data.amount }),
@@ -183,6 +186,7 @@ function MovementFormModal({
       }
     >
       <FinanceWriteReview
+        error={mutation.error}
         uncertain={mutation.isUncertain}
         busy={busy}
         onReview={mutation.reviewResult}

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { formatStock } from "../../infrastructure/productStock";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import LinkOutlined from "@mui/icons-material/LinkOutlined";
+import CalculateOutlined from "@mui/icons-material/CalculateOutlined";
 import BlockOutlined from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlined from "@mui/icons-material/CheckCircleOutlined";
 import ContactsOutlined from "@mui/icons-material/ContactsOutlined";
@@ -236,6 +237,7 @@ export function ProductMobileCard({
   onToggle,
   onImage,
   onPriceRule,
+  onOcrDivision,
 }: {
   product: ProductEntity;
   historical?: ProductLogEntity | null;
@@ -247,9 +249,16 @@ export function ProductMobileCard({
   onToggle: (product: ProductEntity) => void;
   onImage?: (product: ProductEntity) => void;
   onPriceRule?: (product: ProductEntity) => void;
+  onOcrDivision?: (product: ProductEntity) => void;
 }) {
   const { t, i18n } = useTranslation("business");
   const actions = useRecordActions(product, onEdit, onToggle);
+  if (onOcrDivision && product.version !== undefined) actions.push({
+    key: "ocr-division",
+    label: t("invoice_price_division.catalog_action"),
+    icon: <CalculateOutlined />,
+    onClick: () => onOcrDivision(product),
+  });
   if (onPriceRule) actions.push({
     key: "price-rule",
     label: t("price_update.action"),

@@ -78,6 +78,7 @@ export interface FinanceTableProps<
   isLoading?: boolean;
   isFetching?: boolean;
   isError?: boolean;
+  errorKey?: string;
   onRetry: () => void;
   disabled?: boolean;
   titleKey?: string;
@@ -107,6 +108,7 @@ const FinanceTable = <
   isLoading = false,
   isFetching = false,
   isError = false,
+  errorKey = "finance:load_error",
   onRetry,
   disabled = false,
   titleKey,
@@ -179,7 +181,7 @@ const FinanceTable = <
             </Button>
           }
         >
-          {t("finance:load_error")}
+          {t(errorKey)}
         </Alert>
       )}
       <TablePanel

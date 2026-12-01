@@ -1,10 +1,17 @@
-import { useEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sileo } from "sileo";
 import { notifyHttpError } from "../../../config/httpFeedback";
+import { canUseDemoData, demoStorageErrorKey, notifyDemoChange, refreshDemoQueries } from "../../../demo/demoQuerySync";
+import { DemoStorageError } from "../../../demo/demoStorage";
 import useAuthStore, { hasActiveSession } from "../../../store/authStore";
 import i18n from "../../../translate";
-import { useTeacherQuery } from "./useServices";
+import { readTeacherData } from "./services";
+import {
+  demoCardPage, demoDecks, demoFlashcardImageKey, demoSets, executeDemoFlashcard, readDemoFlashcards, readDemoFlashcardImage,
+  type FlashcardWrite,
+} from "./demoFlashcards";
+import type { ZodType } from "zod";
 import type { FlashcardImportBatch } from "./flashcardImport";
 import {
   flashcardDecksSchema, flashcardPageSchema, flashcardSetsSchema,
@@ -16,48 +23,92 @@ import {
 } from "./flashcardServices";
 
 const imageKey = "flashcards/image";
+export const FlashcardDemoContext = createContext(false);
+const demoKey = ["demo", "teacher-flashcards"] as const;
+type DemoLibrary = Awaited<ReturnType<typeof readDemoFlashcards>>;
+const notifiedDemoErrors = new WeakSet<object>();
 
-export const useFlashcardDecks = (enabled = true) =>
-  useTeacherQuery(flashcardDecksPath, flashcardDecksSchema, undefined, enabled);
+function notifyDemoFlashcardError(error: unknown) {
+  const key = demoStorageErrorKey(error);
+  if (!key) return;
+  if (error && typeof error === "object") {
+    if (notifiedDemoErrors.has(error)) return;
+    notifiedDemoErrors.add(error);
+  }
+  sileo.error({ title: i18n.t(key) });
+}
 
-export const useFlashcardSets = (enabled = true) =>
-  useTeacherQuery(flashcardSetsPath, flashcardSetsSchema, undefined, enabled);
+function useFlashcardQuery<T>(path: string, schema: ZodType<T>, params: Record<string, unknown> | undefined,
+  enabled: boolean, readLocal: (library: DemoLibrary) => T) {
+  const demo = useContext(FlashcardDemoContext);
+  const user = useAuthStore(state => state.user?.id);
+  const session = useAuthStore(state => state.sessionVersion);
+  const authenticated = useAuthStore(state => state.sessionStatus === "authenticated");
+  const select = useCallback((data: unknown) => demo ? readLocal(data as DemoLibrary) : schema.parse(data), [demo, readLocal, schema]);
+  const query = useQuery({
+    queryKey: demo ? [...demoKey, "library"] : ["teacher", user, session, path, params],
+    queryFn: ({ signal }) => demo ? readDemoFlashcards(signal) : readTeacherData(path, signal, params),
+    select,
+    enabled: enabled && (demo || Boolean(user && authenticated)),
+    networkMode: demo ? "always" : undefined,
+    meta: demo ? { errorNotification: "handled-locally" } : undefined,
+    refetchOnReconnect: demo ? false : undefined,
+    retry: false,
+  });
+  useEffect(() => {
+    if (query.error) (demo ? notifyDemoFlashcardError : notifyHttpError)(query.error);
+  }, [demo, query.error]);
+  return query;
+}
 
-export const useFlashcards = (deckId: string, page: number, enabled = true) =>
-  useTeacherQuery(flashcardsPath, flashcardPageSchema, { deck_id: deckId, page }, Boolean(deckId && enabled));
+export const useFlashcardDecks = (enabled = true) => useFlashcardQuery(flashcardDecksPath, flashcardDecksSchema, undefined, enabled, demoDecks);
+
+export const useFlashcardSets = (enabled = true) => useFlashcardQuery(flashcardSetsPath, flashcardSetsSchema, undefined, enabled, demoSets);
+
+export function useFlashcards(deckId: string, page: number, enabled = true) {
+  const readLocal = useCallback((library: DemoLibrary) => demoCardPage(library, deckId, page), [deckId, page]);
+  return useFlashcardQuery(flashcardsPath, flashcardPageSchema, { deck_id: deckId, page }, Boolean(deckId && enabled), readLocal);
+}
 
 export function useFlashcardImage(card: Flashcard | undefined, enabled = true) {
+  const demo = useContext(FlashcardDemoContext);
   const user = useAuthStore(state => state.user?.id);
   const session = useAuthStore(state => state.sessionVersion);
   const active = useAuthStore(hasActiveSession);
   const id = card?.id;
-  const query = useQuery({
-    queryKey: ["teacher", user, session, imageKey, id, card?.revision],
+  const localId = demo ? demoFlashcardImageKey(card) : undefined;
+  const [preview, setPreview] = useState<{ blob: Blob; url: string }>();
+  const query = useQuery<string | Blob>({
+    queryKey: demo ? [...demoKey, "image", localId] : ["teacher", user, session, imageKey, id, card?.revision],
     queryFn: ({ signal }) => {
+      if (demo) {
+        if (!localId) throw new DemoStorageError("invalid");
+        return readDemoFlashcardImage(localId, signal);
+      }
       if (!id) throw new Error("flashcard_identity_missing");
       return readFlashcardImage(id, signal);
     },
-    enabled: Boolean(user && active && id && card?.image && enabled),
+    enabled: enabled && (demo ? Boolean(localId) : Boolean(user && active && id && card?.image)),
+    networkMode: demo ? "always" : undefined,
+    meta: demo ? { errorNotification: "handled-locally" } : undefined,
+    refetchOnReconnect: demo ? false : undefined,
     staleTime: 300_000,
     gcTime: 60_000,
     retry: false,
   });
-  useEffect(() => { if (query.error) notifyHttpError(query.error); }, [query.error]);
-  return { src: query.data ?? null, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch };
+  const blob = demo && enabled && !query.isError && query.data instanceof Blob ? query.data : undefined;
+  useEffect(() => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const show = window.setTimeout(() => setPreview({ blob, url }), 0);
+    return () => { window.clearTimeout(show); URL.revokeObjectURL(url); };
+  }, [blob]);
+  useEffect(() => { if (query.error) (demo ? notifyDemoFlashcardError : notifyHttpError)(query.error); }, [demo, query.error]);
+  const src = demo ? blob && preview?.blob === blob ? preview.url : null : typeof query.data === "string" ? query.data : null;
+  return { src, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch };
 }
 
-type Intent =
-  | { kind: "deck"; fields: FlashcardDeckFields }
-  | { kind: "edit-deck"; id: string; fields: FlashcardDeckFields }
-  | { kind: "set"; title: string }
-  | { kind: "delete-deck" | "delete-set"; id: string }
-  | { kind: "import"; batch: FlashcardImportBatch; requestKey: string }
-  | { kind: "create"; draft: FlashcardDraft; requestKey: string }
-  | { kind: "update"; id: string; patch: FlashcardUpdate }
-  | { kind: "delete"; id: string }
-  | { kind: "review"; id: string; remembered: boolean; requestKey: string };
-
-async function execute(intent: Intent) {
+async function execute(intent: FlashcardWrite) {
   switch (intent.kind) {
     case "deck": return { kind: intent.kind, data: await createFlashcardDeck(intent.fields) } as const;
     case "edit-deck": return { kind: intent.kind, data: await updateFlashcardDeck(intent.id, intent.fields) } as const;
@@ -92,11 +143,23 @@ const successKey = {
 } as const;
 
 export function useFlashcardWrites() {
+  const demo = useContext(FlashcardDemoContext);
   const client = useQueryClient();
   const user = useAuthStore(state => state.user?.id);
   const session = useAuthStore(state => state.sessionVersion);
   const active = useAuthStore(hasActiveSession);
-  const { isPending, mutateAsync } = useMutation({ mutationFn: execute, retry: false });
+  const lifetime = useRef<AbortController | null>(null);
+  useEffect(() => {
+    if (!demo) return;
+    const scope = new AbortController();
+    lifetime.current = scope;
+    return () => { scope.abort(); lifetime.current = null; };
+  }, [demo]);
+  const { isPending, mutateAsync } = useMutation({
+    mutationFn: async ({ intent, signal }: { intent: FlashcardWrite; signal?: AbortSignal }) => demo ? executeDemoFlashcard(intent, signal) : execute(intent),
+    networkMode: demo ? "always" : undefined,
+    retry: false,
+  });
   const inFlight = useRef(false);
   const ownerKey = ["teacher", user, session] as const;
   const cardsKey = [...ownerKey, flashcardsPath] as const;
@@ -108,11 +171,19 @@ export function useFlashcardWrites() {
     return Boolean(user && state.user?.id === user && state.sessionVersion === session && hasActiveSession(state));
   };
 
-  const write = async (intent: Intent) => {
-    if (inFlight.current || !currentOwner()) return null;
+  const write = async (intent: FlashcardWrite) => {
+    const signal = lifetime.current?.signal;
+    const currentContext = () => demo ? Boolean(signal && !signal.aborted && canUseDemoData()) : currentOwner();
+    if (inFlight.current || !currentContext()) return null;
     inFlight.current = true;
     try {
-      const result = await mutateAsync(intent);
+      const result = await mutateAsync({ intent, signal });
+      if (demo) {
+        await notifyDemoChange(client);
+        if (!currentContext()) return null;
+        sileo.success({ title: i18n.t(successKey[result.kind]) });
+        return result;
+      }
       if (!currentOwner()) return null;
       if (intent.kind === "delete") {
         const image = { queryKey: [...ownerKey, imageKey, intent.id] };
@@ -179,8 +250,11 @@ export function useFlashcardWrites() {
       sileo.success({ title: i18n.t(successKey[result.kind]) });
       return result;
     } catch (error) {
-      if (!currentOwner()) return null;
-      notifyHttpError(error);
+      if (!currentContext()) return null;
+      if (demo) {
+        notifyDemoFlashcardError(error);
+        if (demoStorageErrorKey(error) === "core:demo_storage_errors.conflict") await refreshDemoQueries(client);
+      } else notifyHttpError(error);
       throw error;
     } finally {
       inFlight.current = false;
@@ -188,7 +262,7 @@ export function useFlashcardWrites() {
   };
 
   return {
-    busy: isPending || !active,
+    busy: isPending || (!demo && !active),
     createDeck: async (fields: FlashcardDeckFields) => {
       const result = await write({ kind: "deck", fields });
       return result?.kind === "deck" ? result.data : null;

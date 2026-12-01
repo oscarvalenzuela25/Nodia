@@ -1,5 +1,7 @@
 {
   "menu_news": "News",
+  "demo_mode": "Demo mode",
+  "main_navigation": "Main navigation",
   "mobile_nav": {
     "navigation": "Mobile shortcuts",
     "home": "Go to Home",

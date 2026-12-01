@@ -9,8 +9,13 @@ import {
   type ProductMeasurementUnit,
 } from './product-measurement-unit.js';
 import { roundProductSalePrice } from './product-sale-price.js';
+import { normalizeOcrPriceDivision, type OcrPriceDivision } from './product-ocr-price-division.js';
 import type { ProductStockAction } from './product-stock.js';
-import { normalizeProductPriceUpdateIntent, type ProductPriceUpdateIntent } from './product-price-update-rule.js';
+import {
+  divideProductPriceUpdate,
+  normalizeProductPriceUpdateIntent,
+  type ProductPriceUpdateIntent,
+} from './product-price-update-rule.js';
 
 const maxInteger = 2147483647;
 const maxItems = 500;
@@ -66,7 +71,14 @@ type OcrStockIntent = {
   stock_action?: ProductStockAction;
 };
 
-export type OcrProductItem = { line: OcrLine; price_update_rule?: ProductPriceUpdateIntent } & OcrStockIntent & (
+export type { OcrPriceDivision } from './product-ocr-price-division.js';
+
+export type OcrProductItem = {
+  line: OcrLine;
+  line_cost_divisor?: number;
+  ocr_price_division?: OcrPriceDivision | null;
+  price_update_rule?: ProductPriceUpdateIntent;
+} & OcrStockIntent & (
   | { kind: 'create'; product: OcrProductFields & { code: string } }
   | ({ kind: 'update'; product: OcrProductFields } & OcrProductTarget)
   | ({ kind: 'manual_match'; changes: CatalogChanges } & OcrProductTarget)
@@ -225,10 +237,32 @@ function normalizeChanges(value: unknown, hasStockIntent: boolean): CatalogChang
   };
 }
 
-function assertMatchesLine(product: CatalogChanges, line: OcrLine): void {
-  for (const field of ['name', 'alias', 'cost_price'] as const)
+function normalizeLineCostDivisor(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0)
+    throw invalid();
+  return value;
+}
+
+function assertMatchesLine(
+  product: CatalogChanges,
+  line: OcrLine,
+  divisor?: number,
+): void {
+  for (const field of ['name', 'alias'] as const)
     if (product[field] !== undefined && product[field] !== line[field])
       throw invalid();
+
+  if (divisor === undefined && product.cost_price === undefined) return;
+  let expectedCost = line.cost_price;
+  if (divisor !== undefined) {
+    try {
+      expectedCost = divideProductPriceUpdate('cost_price', line.cost_price, divisor);
+    } catch (error) {
+      if (error instanceof BadRequestException) throw invalid();
+      throw error;
+    }
+  }
+  if (product.cost_price !== expectedCost) throw invalid();
 }
 
 const stockIntentFields = ['track_stock', 'allow_zero_stock_sales', 'stock_action'] as const;
@@ -253,31 +287,46 @@ function normalizeStockIntent(row: Record<string, unknown>): OcrStockIntent {
   return intent;
 }
 
+const ocrLineFields = [
+  'kind',
+  'line',
+  'line_cost_divisor',
+  'ocr_price_division',
+  'price_update_rule',
+  ...stockIntentFields,
+] as const;
+
 function normalizeItem(value: unknown): OcrProductItem {
   const row = fields(value, [
-    'kind',
-    'line',
+    ...ocrLineFields,
     'product',
     'product_id',
     'expected_version',
     'changes',
-    'price_update_rule',
-    ...stockIntentFields,
   ]);
   const line = normalizeLine(row.line);
+  const divisor = Object.hasOwn(row, 'line_cost_divisor')
+    ? normalizeLineCostDivisor(row.line_cost_divisor)
+    : undefined;
+  const lineIntent = divisor === undefined ? {} : { line_cost_divisor: divisor };
+  const divisionIntent = Object.hasOwn(row, 'ocr_price_division')
+    ? { ocr_price_division: normalizeOcrPriceDivision(row.ocr_price_division, 'business:cash_invalid_command') }
+    : {};
   const stockIntent = normalizeStockIntent(row);
   const priceIntent = Object.hasOwn(row, 'price_update_rule')
     ? { price_update_rule: normalizeProductPriceUpdateIntent(row.price_update_rule) }
     : {};
   if (row.kind === 'create') {
-    fields(row, ['kind', 'line', 'product', 'price_update_rule', ...stockIntentFields]);
+    fields(row, [...ocrLineFields, 'product']);
     const product = normalizeProductFields(row.product);
     if (product.code === null) throw invalid();
-    assertMatchesLine(product, line);
+    assertMatchesLine(product, line, divisor);
     return {
       kind: row.kind,
       line,
       product: { ...product, code: product.code },
+      ...lineIntent,
+      ...divisionIntent,
       ...stockIntent,
       ...priceIntent,
     };
@@ -289,20 +338,22 @@ function normalizeItem(value: unknown): OcrProductItem {
     product_id,
     expected_version: integer(row.expected_version, 1),
   };
-  const common = ['kind', 'line', 'product_id', 'expected_version', 'price_update_rule', ...stockIntentFields];
+  const common = [...ocrLineFields, 'product_id', 'expected_version'];
   if (row.kind === 'manual_match') {
     fields(row, [...common, 'changes']);
     const changes = normalizeChanges(
       row.changes,
-      priceIntent.price_update_rule !== undefined || stockIntentFields.some((field) => stockIntent[field] !== undefined),
+      divisionIntent.ocr_price_division !== undefined ||
+        priceIntent.price_update_rule !== undefined ||
+        stockIntentFields.some((field) => stockIntent[field] !== undefined),
     );
-    assertMatchesLine(changes, line);
-    return { kind: row.kind, line, ...target, changes, ...stockIntent, ...priceIntent };
+    assertMatchesLine(changes, line, divisor);
+    return { kind: row.kind, line, ...target, changes, ...lineIntent, ...divisionIntent, ...stockIntent, ...priceIntent };
   }
   fields(row, [...common, 'product']);
   const product = normalizeProductFields(row.product);
-  assertMatchesLine(product, line);
-  return { kind: row.kind, line, ...target, product, ...stockIntent, ...priceIntent };
+  assertMatchesLine(product, line, divisor);
+  return { kind: row.kind, line, ...target, product, ...lineIntent, ...divisionIntent, ...stockIntent, ...priceIntent };
 }
 
 export function normalizeOcrProducts(value: unknown): OcrProductItem[] {
