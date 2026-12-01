@@ -4,7 +4,7 @@
   "document_id": "reservations",
   "product_id": "reservations",
   "kind": "product",
-  "revision": 9,
+  "revision": 10,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -95,6 +95,16 @@
 ---
 
 # Reservas — contexto de producto para NodiaAI
+
+## Arriendos sin sesión — candidato 2026-11-30
+
+En la demo, el visitante puede crear alojamientos y reservas desde Client.
+La agenda y la disponibilidad consultan los registros de ese navegador.
+La escritura local vuelve a comprobar los conflictos de fechas y mantiene
+el historial de la visita en IndexedDB. Las operaciones de cuenta, los
+colaboradores y las acciones sobre plataformas externas requieren su propio
+acceso. [Plan117 §11](../../../mvp/117-browser-demo-mode-plan.md#11-candidato-demo-04--2026-11-30) ·
+[Modo demo](../general-settings/features/browser-demo-mode.md).
 
 Metadatos canónicos migrados en [AI-06](../../../mvp/52-nodia-ai-ai06-knowledge-publication-contract.md); este resumen conserva aprobación pendiente y no se publica; las secciones funcionales de lectura publicadas se identifican debajo.
 

@@ -7,6 +7,22 @@ import i18n from "../../../../../translate";
 
 const values = { ...emptyProfile, profile_name: "Frontend", full_name: "Alex López" };
 
+it("preserves editable profile fields after a confirmed local write failure", async () => {
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockRejectedValueOnce(new Error("quota")).mockResolvedValueOnce(undefined);
+  render(<ProfileEditor title="Perfil local" values={values} onClose={vi.fn()} onSave={onSave}
+    describeFailure={() => ({ message: "Almacenamiento lleno" })} />);
+
+  const field = screen.getByRole("textbox", { name: /^Nombre del perfil/ });
+  await user.type(field, " local");
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Almacenamiento lleno");
+  expect(field).toHaveValue("Frontend local");
+  expect(field).toBeEnabled();
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
+  await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
+});
+
 describe("ProfileEditor field help", () => {
   it("dismisses help with Escape before triggering the profile discard prompt", async () => {
     const user = userEvent.setup();

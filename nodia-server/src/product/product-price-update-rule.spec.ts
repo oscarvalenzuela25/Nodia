@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { CreateProductDto } from './dto/create-product.dto.js';
+import { BulkUpdateProductDto } from './dto/bulk-update-product.dto.js';
 import { UpdateProductDto } from './dto/update-product.dto.js';
 import {
   divideProductPriceUpdate,
@@ -108,5 +109,32 @@ describe('native product price rule requests', () => {
     { price_update_target_expected_version: 0 },
   ])('rejects malformed native input %j', async (value) => {
     await expect(update(value)).rejects.toThrow();
+  });
+
+  it('accepts a remembered OCR preference and its explicit clear only for a single product', async () => {
+    const ocr_price_division = { divisor: 12, fields: ['cost_price', 'sale_price'] };
+    expect(await update({ expected_version: 7, ocr_price_division }))
+      .toMatchObject({ expected_version: 7, ocr_price_division });
+    expect(await update({ expected_version: 7, ocr_price_division: null }))
+      .toMatchObject({ expected_version: 7, ocr_price_division: null });
+    expect((await update({ expected_version: 7 })).ocr_price_division).toBeUndefined();
+    const bulk = pipe.transform({
+      items: [{ id: target, expected_version: 7, ocr_price_division }],
+    }, { type: 'body', metatype: BulkUpdateProductDto });
+    await expect(bulk).rejects.toThrow();
+  });
+
+  it.each([
+    { divisor: 1, fields: ['cost_price'] },
+    { divisor: '12', fields: ['cost_price'] },
+    { divisor: 12, fields: [] },
+    { divisor: 12, fields: ['cost_price', 'cost_price'] },
+    { divisor: 12, fields: ['offer_price'] },
+    { divisor: 12, fields: ['cost_price'], target_product_id: target },
+  ])('rejects invalid OCR preference %j in the single product DTO', async (ocr_price_division) => {
+    const invalid = update({ expected_version: 7, ocr_price_division });
+    await expect(invalid).rejects.toMatchObject({
+      response: { message: ['product:invalid_ocr_price_division'] },
+    });
   });
 });

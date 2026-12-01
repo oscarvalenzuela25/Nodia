@@ -19,7 +19,7 @@ vi.mock("../../../../src/layouts/components/MobileBottomNav", () => ({ default: 
 vi.mock("../../../pwa/PwaUpdateNotice", () => ({ default: () => <div data-testid="mock-pwa-update" /> }));
 vi.mock("../../../pwa/useConnectionStatus", () => ({ useConnectionStatus: vi.fn(), retryConnection: vi.fn() }));
 beforeEach(() => { vi.mocked(useConnectionStatus).mockReturnValue({ status: "available", checking: false }); });
-afterEach(() => { vi.restoreAllMocks(); useAuthStore.getState().logout(); });
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); useAuthStore.getState().logout(); });
 
 describe("BaseLayout", () => {
   it("mounts the bottom navigation only on an authenticated mobile screen", () => {
@@ -32,6 +32,20 @@ describe("BaseLayout", () => {
     vi.spyOn(window, "matchMedia").mockImplementation(query => ({ matches: query.includes("max-width:599.95px"), media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() }));
     useAuthStore.getState().logout(); render(<BaseLayout>Visitor</BaseLayout>);
     expect(screen.queryByTestId("mock-mobile-nav")).not.toBeInTheDocument();
+  });
+  it("mounts demo shortcuts despite an unavailable server and keeps a restoring account out of demo", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    vi.spyOn(window, "matchMedia").mockImplementation(query => ({ matches: query.includes("max-width:599.95px"), media: query, onchange: null, addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn() }));
+    vi.mocked(useConnectionStatus).mockReturnValue({ status: "server-unavailable", checking: false });
+    useAuthStore.getState().logout();
+    const { rerender } = render(<BaseLayout>Demo</BaseLayout>);
+    expect(screen.getByTestId("mock-mobile-nav")).toBeInTheDocument();
+    expect(screen.getByRole("main").querySelector("[data-connection-notice]")).not.toBeInTheDocument();
+
+    useAuthStore.getState().setSessionStatus("restoring");
+    rerender(<BaseLayout>Restoring</BaseLayout>);
+    expect(screen.queryByTestId("mock-mobile-nav")).not.toBeInTheDocument();
+    expect(screen.getByRole("main").querySelector("[data-connection-notice]")).toBeInTheDocument();
   });
   it("should render Sidenav, Topbar and children", () => {
     render(

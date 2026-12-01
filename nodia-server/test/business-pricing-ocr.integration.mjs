@@ -17,6 +17,7 @@ import { LinkBusinessCashInvoiceExpenses1793710000000 } from '../dist/migrations
 import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000-TrackProductStock.js';
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
+import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
 import { ProductService } from '../dist/product/product.service.js';
 import { Product } from '../dist/product/entities/product.entity.js';
 import { ProductLog } from '../dist/product/entities/product-log.entity.js';
@@ -102,6 +103,7 @@ try {
     await new TrackProductStock1794030000000().up(stockRunner);
     await new AllowZeroStockProductSales1794160000000().up(stockRunner);
     await new LinkProductPriceUpdateRules1794170000000().up(stockRunner);
+    await new RememberProductOcrPriceDivision1794180000000().up(stockRunner);
     await stockRunner.commitTransaction();
   } finally {
     if (stockRunner.isTransactionActive) await stockRunner.rollbackTransaction();
@@ -113,6 +115,12 @@ try {
   assert.deepEqual(await db.query(
     'SELECT has_stock,track_stock,stock FROM product_logs WHERE id=$1', [legacyLog.id],
   ), [{ has_stock: true, track_stock: null, stock: '-2' }]);
+  assert.deepEqual(await db.query(
+    'SELECT ocr_price_division FROM products WHERE id=$1', [legacyProduct.id],
+  ), [{ ocr_price_division: null }]);
+  assert.deepEqual(await db.query(
+    'SELECT ocr_price_division FROM product_logs WHERE id=$1', [legacyLog.id],
+  ), [{ ocr_price_division: null }]);
   await assert.rejects(() => db.query('UPDATE products SET track_stock=true WHERE id=$1', [legacyProduct.id]),
     /ck_products_stock_balance/);
   await assert.rejects(() => db.query('UPDATE products SET stock=1.0001 WHERE id=$1', [legacyProduct.id]),

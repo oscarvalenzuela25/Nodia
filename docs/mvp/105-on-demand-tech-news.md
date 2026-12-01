@@ -1073,6 +1073,12 @@ permisos y OAuth de §18.8.
 
 ## 19. Noticias con sesión y ajuste de Inicio — 2026-11-19
 
+El candidato [DEMO-01 del 2026-11-30](117-browser-demo-mode-plan.md#8-candidato-demo-01--2026-11-30)
+muestra el enlace y una vista bloqueada en `/news` cuando se activa el modo demo.
+El acceso a Mis noticias y sus fuentes personales requiere una sesión validada.
+La redirección y la ocultación que se describen abajo se aplican con el interruptor
+apagado.
+
 El usuario solicita retirar Noticias de la experiencia sin sesión. El enlace
 debajo de Inicio y la ruta `/news` requieren una sesión validada con identidad.
 Una visita anónima a `/news` redirige a `/login`. Una sesión en restauración o

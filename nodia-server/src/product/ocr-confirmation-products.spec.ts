@@ -72,6 +72,40 @@ describe('Reviewed product confirmation command', () => {
     expect(reviewed).toMatchObject({ changes: {}, allow_zero_stock_sales: false });
   });
 
+  it('canonicalizes the preference independently from the invoice price intent', () => {
+    const preference = { divisor: 12, fields: ['cost_price_tax', 'cost_price', 'sale_price'] };
+    const [created, updated, cleared] = normalizeOcrProducts([
+      { ...initial, ocr_price_division: preference },
+      { ...update, product: { ...product, code: 'CAT-12' } },
+      { ...manual, changes: {}, ocr_price_division: null },
+    ]);
+    expect(created.ocr_price_division).toEqual({
+      divisor: 12,
+      fields: ['sale_price', 'cost_price', 'cost_price_tax'],
+    });
+    expect(created).not.toHaveProperty('line_cost_divisor');
+    expect(updated).not.toHaveProperty('ocr_price_division');
+    expect(cleared).toMatchObject({ changes: {}, ocr_price_division: null });
+    expect(buildOcrInvoiceData([cleared], [{ id: '15', version: 5 }]).extracted_items[0])
+      .not.toHaveProperty('ocr_price_division');
+  });
+
+  it.each([
+    undefined,
+    { divisor: 1, fields: ['sale_price'] },
+    { divisor: 0, fields: ['sale_price'] },
+    { divisor: -12, fields: ['sale_price'] },
+    { divisor: Infinity, fields: ['sale_price'] },
+    { divisor: '12', fields: ['sale_price'] },
+    { divisor: 12, fields: [] },
+    { divisor: 12, fields: ['sale_price', 'sale_price'] },
+    { divisor: 12, fields: ['offer_price'] },
+    { divisor: 12, fields: ['cost_price'], target_product_id: '8' },
+  ])('rejects an invalid saved division intent %#', (preference) => {
+    expect(() => normalizeOcrProducts([{ ...initial, ocr_price_division: preference }]))
+      .toThrow('business:cash_invalid_command');
+  });
+
   it('normalizes canonical intent and keeps supplier code and fractional quantity in the invoice snapshot', () => {
     const items = normalizeOcrProducts([manual, initial]);
     expect(items[0]).toMatchObject({
@@ -115,6 +149,48 @@ describe('Reviewed product confirmation command', () => {
         { ...update, product: { ...product, code: '   ' } },
       ]),
     ).toMatchObject([{ product: { code: null } }]);
+  });
+
+  it('preserves the purchase cost while saving the divided catalog cost for each item kind', () => {
+    const division = { line_cost_divisor: 32 };
+    const dividedProduct = { ...product, cost_price: 14 };
+    const items = normalizeOcrProducts([
+      { ...initial, ...division, product: dividedProduct },
+      { ...update, ...division, product: { ...dividedProduct, code: 'CAT-12' } },
+      { ...manual, ...division, changes: { cost_price: 14 } },
+    ]);
+
+    expect(items).toMatchObject([
+      { ...division, kind: 'create', product: { cost_price: 14 } },
+      { ...division, kind: 'update', product: { cost_price: 14 } },
+      { ...division, kind: 'manual_match', changes: { cost_price: 14 } },
+    ]);
+    const invoice = buildOcrInvoiceData(items, [
+      { id: '11', version: 1 },
+      { id: '12', version: 4 },
+      { id: '15', version: 5 },
+    ]);
+    for (const item of invoice.extracted_items) {
+      expect(item).toMatchObject({ cost_price: 440, quantity: 1.25 });
+      expect(item).not.toHaveProperty('line_cost_divisor');
+    }
+  });
+
+  it.each([
+    { ...initial, line_cost_divisor: 0 },
+    { ...initial, line_cost_divisor: -2 },
+    { ...initial, line_cost_divisor: '2' },
+    { ...initial, line_cost_divisor: null },
+    { ...initial, line_cost_divisor: undefined },
+    { ...initial, line_cost_divisor: Number.NaN },
+    { ...initial, line_cost_divisor: Infinity },
+    { ...initial, line_cost_divisor: Number.MIN_VALUE },
+    { ...initial, line_cost_divisor: 2, product: { ...product, cost_price: 221 } },
+    { ...initial, line_cost_divisor: 2, product: { ...product, name: 'Different', cost_price: 220 } },
+    { ...manual, line_cost_divisor: 2 },
+    { ...manual, line_cost_divisor: 2, changes: { alias: 'Different', cost_price: 220 } },
+  ])('rejects an invalid divisor or a mismatched catalog change %#', (item) => {
+    expect(() => normalizeOcrProducts([item])).toThrow('business:cash_invalid_command');
   });
 
   it('preserves reviewed catalog options without adding them to invoice line values', () => {

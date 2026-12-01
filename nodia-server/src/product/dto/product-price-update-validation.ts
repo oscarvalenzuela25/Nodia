@@ -1,4 +1,5 @@
 import { ValidateBy } from 'class-validator';
+import { normalizeOcrPriceDivision } from '../product-ocr-price-division.js';
 import {
   normalizeProductPriceUpdateDivisor,
   normalizeProductPriceUpdateRule,
@@ -34,6 +35,23 @@ export function IsProductPriceUpdateDivisor(): PropertyDecorator {
         }
       },
       defaultMessage: () => 'product:invalid_price_update_divisor',
+    },
+  });
+}
+
+export function IsOcrPriceDivision(): PropertyDecorator {
+  return ValidateBy({
+    name: 'isOcrPriceDivision',
+    validator: {
+      validate(value: unknown) {
+        try {
+          normalizeOcrPriceDivision(value);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      defaultMessage: () => 'product:invalid_ocr_price_division',
     },
   });
 }

@@ -187,6 +187,7 @@
     "deck_example": "Un mazo",
     "set_example": "Un set",
     "copy_format": "Copiar formato para IA",
+    "copy_json_format": "Copiar formato JSON",
     "load_example": "Cargar ejemplo",
     "example_loaded": "Ejemplo cargado",
     "copy_manual": "Selecciona y copia este formato manualmente.",

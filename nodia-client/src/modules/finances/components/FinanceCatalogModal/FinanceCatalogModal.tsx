@@ -14,6 +14,7 @@ import FinanceActiveSwitch from "../FinanceActiveSwitch";
 import { catalogSchema, type CatalogForm } from "./schema";
 import { useFinanceSubmit } from "./hooks/useFinanceSubmit";
 import FinanceWriteReview from "../FinanceWriteReview";
+import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
 import { FormContainer, ModalActions } from "./styles";
 
 export type FinanceCatalogModalProps = {
@@ -32,6 +33,7 @@ function CatalogFormModal({
   const { t } = useTranslation();
   const formId = useId();
   const mutation = useFinanceMutation("categories");
+  const expectedRevision = useFinanceEditRevision(initialData);
   const globalBusy = useFinanceBusy();
   const {
     control,
@@ -51,7 +53,7 @@ function CatalogFormModal({
   const submit = useFinanceSubmit<CatalogForm>(
     (data) =>
       mutation.mutateAsync(
-        initialData ? { id: initialData.id, data } : { data },
+        initialData ? { id: initialData.id, data, ...(expectedRevision && { expectedRevision }) } : { data },
       ),
     onClose,
     onSaved,
@@ -88,6 +90,7 @@ function CatalogFormModal({
       }
     >
       <FinanceWriteReview
+        error={mutation.error}
         uncertain={mutation.isUncertain}
         busy={busy}
         onReview={mutation.reviewResult}

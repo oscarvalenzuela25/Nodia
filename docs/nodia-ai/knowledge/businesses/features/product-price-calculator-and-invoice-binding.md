@@ -4,7 +4,7 @@
   "document_id": "businesses.product-price-calculator-and-invoice-binding",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 19,
+  "revision": 22,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -38,7 +38,19 @@
       "kind": "implementation"
     },
     {
+      "path": "nodia-server/src/product/dto/update-product.dto.ts",
+      "kind": "implementation"
+    },
+    {
       "path": "nodia-server/src/product/product.service.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/product/ocr-confirmation-products.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "nodia-client/src/modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrConfirmation.ts",
       "kind": "implementation"
     },
     {
@@ -450,3 +462,70 @@ de reemplazo. [Plan94 §50](../../../../mvp/94-business-point-of-sale-and-produc
 La capacidad publicada de comparación de facturas en NodiaAI conserva
 su alcance. La cabecera compacta, la alineación y los mensajes de acceso
 son cambios de presentación que conservan las reglas de autoridad.
+
+## División de precios por fila OCR — 2026-11-30
+
+Desde la revisión nativa en Productos, cada fila permite dividir el
+costo neto, el costo con impuestos y el precio de venta que se seleccionen.
+El divisor parte en 1. Guardar actualiza la fila y muestra una marca con el
+divisor aplicado. Los cambios posteriores se calculan sobre los importes
+base y volver a 1 los restaura. Costos y venta mantienen su redondeo
+respectivo a pesos y decenas.
+
+La confirmación comercial aplica los precios preparados al catálogo y
+conserva el costo base de la línea, las cantidades y el total de la factura.
+En este primer corte, el ajuste vivía en el borrador actual. Los vínculos manuales limitan la
+división a los campos de precio incluidos en su revisión. Una edición manual
+sustituye la división del campo editado y los cambios de importes que usa
+**Actualizar otro producto** requieren revisar ese destino.
+
+La etiqueta **Método de conexión** se trunca cuando falta espacio. El
+nombre accesible sigue completo. La división ofrece una revisión nativa
+posterior a la extracción y utiliza la confirmación comercial existente.
+[Plan94 §52](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#52-división-de-precios-por-fila-ocr--2026-11-30).
+
+## División OCR guardada por producto — 2026-11-30
+
+La ampliación permite guardar en el producto un divisor y los campos de
+costo neto, costo con impuestos o venta elegidos. Ante «divide estas cajas
+por 12 en próximas facturas», dirigir a **Dividir precios de la fila** y
+confirmar qué importes se dividen. Con **Recordar para próximas facturas**
+marcado, el borrador aplica el cálculo y la confirmación de la factura
+guarda la preferencia. Desmarcar limita el ajuste a la factura actual.
+Confirmar con divisor 1 y el control marcado elimina la preferencia.
+
+El importador aplica la división sobre los importes base de la nueva
+factura cuando reconoce el código en el mismo negocio o se confirma el
+vínculo manual. La identidad y revisión del destino se conservan. En un
+vínculo manual se usan sólo los campos revisados. Cambiar el producto
+recupera la preferencia del nuevo destino. Si falta un importe requerido
+o el resultado está fuera de rango, se avisa para revisión y se conservan
+los importes base. La cantidad, el costo de compra y el total pertenecen
+a la factura. La regla de actualización entre productos conserva su
+configuración propia.
+
+En la confirmación nativa, omitir `ocr_price_division` conserva la
+preferencia y `null` la elimina. El comando comprueba la autoridad sobre
+el negocio y la revisión del producto. La confirmación de Facturas OCR
+es una entrada para guardar la preferencia. Las herramientas publicadas
+conservan sus operaciones y la verificación de la ampliación se registra
+por separado.
+[Plan94 §53](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#53-división-ocr-guardada-por-producto--2026-11-30).
+
+## Configurar la división OCR desde Productos — 2026-11-30
+
+Para «quiero que esta caja se divida por 12 en el próximo OCR», cuando
+el producto ya existe, dirigir a **Productos → acciones del producto →
+Configurar división OCR**. Esa entrada está disponible en la fila de
+escritorio y la tarjeta móvil. Se eligen el costo neto, el costo con
+impuestos o el precio de venta y se indica el divisor. Guardar con **1**
+elimina la preferencia. El guardado versionado afecta la configuración
+del producto autorizado. Sus precios vigentes, stock y regla de
+actualización vinculada se conservan.
+
+Cuando ya hay una factura en revisión, usar **Dividir precios de la
+fila** para ajustar su borrador. La casilla **Recordar para próximas
+facturas** incorpora la preferencia a la confirmación de esa factura.
+Los dos flujos nativos comparten la preferencia por producto y negocio.
+El guardado del catálogo utiliza la edición versionada de Productos.
+[Plan94 §54](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#54-configurar-la-división-ocr-desde-productos--2026-11-30).

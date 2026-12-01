@@ -5,9 +5,9 @@ import { getPageRelease } from "../pwa/updateRegistration";
  * Wraps dynamic imports with automatic recovery in case of stale asset hashes
  * after a production deployment.
  */
-export function lazyWithRetry<T extends ComponentType>(
-  factory: () => Promise<{ default: T }>,
-): LazyExoticComponent<T> {
+export function lazyWithRetry<Props extends object>(
+  factory: () => Promise<{ default: ComponentType<Props> }>,
+): LazyExoticComponent<ComponentType<Props>> {
   return lazy(async () => {
     try {
       return await factory();

@@ -119,6 +119,7 @@ export function productSnapshot(
     allow_zero_stock_sales: product.allow_zero_stock_sales ?? null,
     price_update_rule: product.price_update_rule ?? null,
     price_update_divisor: product.price_update_divisor ?? null,
+    ocr_price_division: product.ocr_price_division ?? null,
     product_version: product.version,
     source,
     event_type: source,

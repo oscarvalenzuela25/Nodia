@@ -1,7 +1,7 @@
 import useAuthStore from "../../../../../store/authStore";
 import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { MemoryRouter } from "react-router";
 import Home from "../../../../../modules/home/pages/Home";
 import MUIProvider from "../../../../../providers/MUIProvider";
@@ -12,9 +12,14 @@ import i18n from "../../../../../translate";
 vi.mock("../../../../../services/authorizationService", () => ({
   useAuthorizationContext: vi.fn(),
 }));
+vi.mock("../../../../../modules/home/pages/Home/components/DemoWorkspacePanel", () => ({
+  default: () => <h2>Demo workspace fixture</h2>,
+}));
 
 describe("Home", () => {
   const mockRefetch = vi.fn();
+
+  afterEach(() => vi.unstubAllEnvs());
 
   beforeEach(() => {
     useAuthStore.getState().logout();
@@ -35,6 +40,7 @@ describe("Home", () => {
   });
 
   it("renders the localized headline and module groups from the current authorization context", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
     act(() => {
       useGeneralSettingsStore.getState().setContext({
         roles: ["admin"],
@@ -82,6 +88,19 @@ describe("Home", () => {
     expect(screen.getByText("Roles")).toBeInTheDocument();
     expect(screen.getByTestId("card-icon-users")).toBeInTheDocument();
     expect(screen.getByTestId("card-icon-roles")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Demo workspace fixture" })).not.toBeInTheDocument();
+  });
+
+  it("uses public demo links without opening authorization queries", () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    useAuthStore.getState().logout();
+    render(<MemoryRouter><MUIProvider><Home /></MUIProvider></MemoryRouter>);
+
+    expect(screen.getByRole("link", { name: i18n.t("modules:routes.business") })).toHaveAttribute("href", "/business");
+    expect(screen.getByRole("link", { name: i18n.t("modules:routes.nodia_ai") })).toHaveAttribute("href", "/nodia-ai");
+    expect(screen.getByRole("link", { name: i18n.t("notifications:title") })).toHaveAttribute("href", "/notifications");
+    expect(screen.getByRole("heading", { name: "Demo workspace fixture" })).toBeInTheDocument();
+    expect(authService.useAuthorizationContext).not.toHaveBeenCalled();
   });
 
   it("renders error alert with retry button when isError is true", async () => {

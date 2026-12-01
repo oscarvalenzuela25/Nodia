@@ -10,13 +10,16 @@ import {
 import { isAxiosError } from "axios";
 import { ZodError } from "zod";
 import { sileo } from "sileo";
+import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
 import useAuthStore from "../../../store/authStore";
 import { notifyHttpError } from "../../../config/httpFeedback";
 import i18n from "../../../translate";
 import type {
   FinanceActive,
   FinanceMutationInput,
+  FinancePage,
   FinanceQuery,
+  FinanceRecordMap,
   FinanceResource,
 } from "../types";
 import {
@@ -27,6 +30,13 @@ import {
   saveFinanceRecord,
   deleteFinanceRecord,
 } from "./services";
+import { financeLocalErrorKey } from "./financeDemoFeedback";
+
+const demoScope = ["demo", "finance"] as const;
+const localQueries = {
+  networkMode: "always",
+  meta: { errorNotification: "handled-locally" },
+} as const;
 
 function sameScope(
   key: readonly unknown[] | undefined,
@@ -55,12 +65,16 @@ export const financeKeys = {
 };
 
 function useFinanceActor() {
-  const { ownerId } = useContext(FinanceOwnerContext);
+  const { ownerId, demo } = useContext(FinanceOwnerContext);
   const userId = useAuthStore((state) => state.user?.id);
-  const authenticated = useAuthStore(
-    (state) => state.sessionStatus === "authenticated",
-  );
-  return { userId, ownerId, enabled: Boolean(userId && authenticated) };
+  const status = useAuthStore((state) => state.sessionStatus);
+  return {
+    userId,
+    ownerId,
+    demo,
+    scope: demo ? demoScope : financeKeys.scope(userId),
+    enabled: demo ? status === "anonymous" : Boolean(userId && status === "authenticated"),
+  };
 }
 
 export function useFinanceList<R extends FinanceResource>(
@@ -69,20 +83,21 @@ export function useFinanceList<R extends FinanceResource>(
   options: { enabled?: boolean } = {},
 ) {
   const actor = useFinanceActor();
-  return useQuery({
-    queryKey: financeKeys.list(actor.userId, resource, {
+  return useQuery<FinancePage<FinanceRecordMap[R]>>({
+    ...(actor.demo && localQueries),
+    queryKey: actor.demo ? [...demoScope, "list", resource, query] : financeKeys.list(actor.userId, resource, {
       ...query,
       ...(actor.ownerId ? { owner_id: actor.ownerId } : {}),
     }),
     queryFn: ({ signal }) =>
-      getFinanceList(
+      actor.demo ? actor.demo.getFinanceList(resource, query, signal) : getFinanceList(
         resource,
         { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) },
         signal,
       ),
     enabled: actor.enabled && options.enabled !== false,
     placeholderData: (previous, previousQuery) =>
-      sameScope(previousQuery?.queryKey, actor.userId, actor.ownerId)
+      (actor.demo ? previousQuery?.queryKey[0] === "demo" : sameScope(previousQuery?.queryKey, actor.userId, actor.ownerId))
         ? previous
         : undefined,
   });
@@ -94,13 +109,14 @@ export function useFinanceRecord<R extends FinanceResource>(
   enabled = true,
 ) {
   const actor = useFinanceActor();
-  return useQuery({
-    queryKey: [
+  return useQuery<FinanceRecordMap[R]>({
+    ...(actor.demo && localQueries),
+    queryKey: actor.demo ? [...demoScope, "detail", resource, id] : [
       ...financeKeys.detail(actor.userId, resource, id),
       ...(actor.ownerId ? ["owner", actor.ownerId] : []),
     ],
     queryFn: ({ signal }) =>
-      getFinanceRecord(resource, id!, signal, actor.ownerId),
+      actor.demo ? actor.demo.getFinanceRecord(resource, id!, signal) : getFinanceRecord(resource, id!, signal, actor.ownerId),
     enabled: actor.enabled && Boolean(id) && enabled,
   });
 }
@@ -113,7 +129,8 @@ export function useFinanceOptions(
 ) {
   const actor = useFinanceActor();
   return useInfiniteQuery({
-    queryKey: [
+    ...(actor.demo && localQueries),
+    queryKey: actor.demo ? [...demoScope, "options", resource, search, active] : [
       "finance",
       actor.userId,
       "options",
@@ -123,18 +140,11 @@ export function useFinanceOptions(
       ...(actor.ownerId ? ["owner", actor.ownerId] : []),
     ],
     initialPageParam: 1,
-    queryFn: ({ pageParam, signal }) =>
-      getFinanceList(
-        resource,
-        {
-          page: pageParam,
-          ...(actor.ownerId ? { owner_id: actor.ownerId } : {}),
-          limit: 20,
-          active,
-          ...(search.trim() ? { q: { name_cont: search.trim() } } : {}),
-        },
-        signal,
-      ),
+    queryFn: ({ pageParam, signal }) => {
+      const query = { page: pageParam, limit: 20, active, ...(search.trim() ? { q: { name_cont: search.trim() } } : {}) };
+      return actor.demo ? actor.demo.getFinanceList(resource, query, signal)
+        : getFinanceList(resource, { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) }, signal);
+    },
     getNextPageParam: (last) =>
       last.meta.page < last.meta.total_pages ? last.meta.page + 1 : undefined,
     enabled: actor.enabled && enabled,
@@ -144,20 +154,21 @@ export function useFinanceOptions(
 export function useFinanceOverview(query: FinanceQuery) {
   const actor = useFinanceActor();
   return useQuery({
-    queryKey: [
+    ...(actor.demo && localQueries),
+    queryKey: actor.demo ? [...demoScope, "overview", query] : [
       "finance",
       actor.userId,
       "overview",
       { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) },
     ],
     queryFn: ({ signal }) =>
-      getFinanceOverview(
+      actor.demo ? actor.demo.getFinanceOverview(query, signal) : getFinanceOverview(
         { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) },
         signal,
       ),
     enabled: actor.enabled,
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === actor.userId ? previous : undefined,
+      previousQuery?.queryKey[1] === (actor.demo ? "finance" : actor.userId) ? previous : undefined,
   });
 }
 
@@ -167,7 +178,8 @@ export function useFinanceSummary(
 ) {
   const actor = useFinanceActor();
   return useQuery({
-    queryKey: [
+    ...(actor.demo && localQueries),
+    queryKey: actor.demo ? [...demoScope, "summary", kind, query] : [
       "finance",
       actor.userId,
       "summary",
@@ -175,14 +187,14 @@ export function useFinanceSummary(
       { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) },
     ],
     queryFn: ({ signal }) =>
-      getFinanceSummary(
+      actor.demo ? actor.demo.getFinanceSummary(kind, query, signal) : getFinanceSummary(
         kind,
         { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) },
         signal,
       ),
     enabled: actor.enabled,
     placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === actor.userId ? previous : undefined,
+      previousQuery?.queryKey[1] === (actor.demo ? "finance" : actor.userId) ? previous : undefined,
   });
 }
 
@@ -197,9 +209,11 @@ export function useFinanceMutation<R extends FinanceResource>(resource: R) {
   const actor = useFinanceActor();
   const client = useQueryClient();
   const mutation = useMutation({
-    mutationKey: financeKeys.scope(actor.userId),
+    mutationKey: actor.scope,
     retry: false,
-    mutationFn: (input: FinanceMutationInput<R>) => {
+    ...(actor.demo && { networkMode: "always" as const }),
+    mutationFn: (input: FinanceMutationInput<R>): Promise<FinanceRecordMap[R]> => {
+      if (actor.demo) return actor.demo.saveFinanceRecord(resource, input);
       if (!actor.enabled || useAuthStore.getState().user?.id !== actor.userId)
         throw new Error("finance:session_changed");
       return actor.ownerId
@@ -207,7 +221,11 @@ export function useFinanceMutation<R extends FinanceResource>(resource: R) {
         : saveFinanceRecord(resource, input);
     },
     onSuccess: async (_record, input) => {
-      if (useAuthStore.getState().user?.id !== actor.userId) return;
+      if (actor.demo) {
+        if (!canUseDemoData()) return;
+        await notifyDemoChange(client);
+        if (!canUseDemoData()) return;
+      } else if (useAuthStore.getState().user?.id !== actor.userId) return;
       sileo.success({
         title: i18n.t(
           input.id === undefined
@@ -215,11 +233,14 @@ export function useFinanceMutation<R extends FinanceResource>(resource: R) {
             : "finance:updated_success",
         ),
       });
-      await client.invalidateQueries({
-        queryKey: financeKeys.scope(actor.userId),
-      });
+      if (!actor.demo) await client.invalidateQueries({ queryKey: actor.scope });
     },
     onError: (error) => {
+      if (actor.demo) {
+        const key = financeLocalErrorKey(error) ?? demoStorageErrorKey(error);
+        if (canUseDemoData() && key) sileo.error({ title: i18n.t(key) });
+        return;
+      }
       if (useAuthStore.getState().user?.id !== actor.userId) return;
       if (isFinanceWriteUncertain(error))
         sileo.error({
@@ -230,9 +251,10 @@ export function useFinanceMutation<R extends FinanceResource>(resource: R) {
     },
   });
   const review = useMutation({
-    mutationKey: financeKeys.scope(actor.userId),
+    mutationKey: actor.scope,
     retry: false,
     mutationFn: async () => {
+      if (actor.demo) return;
       if (useAuthStore.getState().user?.id !== actor.userId)
         throw new Error("finance:session_changed");
       await client.invalidateQueries(
@@ -245,18 +267,18 @@ export function useFinanceMutation<R extends FinanceResource>(resource: R) {
   });
   return {
     ...mutation,
-    isUncertain: isFinanceWriteUncertain(mutation.error),
+    isUncertain: !actor.demo && isFinanceWriteUncertain(mutation.error),
     isReviewing: review.isPending,
     reviewResult: review.mutateAsync,
   };
 }
 
 export function useFinanceBusy(): boolean {
-  const actor = useFinanceActor();
-  return useIsMutating({ mutationKey: financeKeys.scope(actor.userId) }) > 0;
+  const { scope } = useFinanceActor();
+  return useIsMutating({ mutationKey: scope }) > 0;
 }
 
-export function useFinanceDelete(resource: FinanceResource) {
+export function useFinanceDelete(resource: FinanceResource, expectedRevision?: string) {
   const actor = useFinanceActor();
   const client = useQueryClient();
   const requireActor = () => {
@@ -264,13 +286,15 @@ export function useFinanceDelete(resource: FinanceResource) {
       throw new Error("finance:session_changed");
   };
   const invalidate = () =>
-    client.invalidateQueries({ queryKey: financeKeys.scope(actor.userId) });
+    client.invalidateQueries({ queryKey: actor.scope });
   const success = () =>
     sileo.success({ title: i18n.t("finance:deleted_success") });
   const mutation = useMutation({
-    mutationKey: financeKeys.scope(actor.userId),
+    mutationKey: actor.scope,
     retry: false,
+    ...(actor.demo && { networkMode: "always" as const }),
     mutationFn: async (id: string) => {
+      if (actor.demo) return actor.demo.deleteFinanceRecord(resource, id, expectedRevision);
       requireActor();
       await (actor.ownerId
         ? deleteFinanceRecord(resource, id, actor.ownerId)
@@ -278,10 +302,21 @@ export function useFinanceDelete(resource: FinanceResource) {
       requireActor();
     },
     onSuccess: async () => {
+      if (actor.demo) {
+        if (!canUseDemoData()) return;
+        await notifyDemoChange(client);
+        if (canUseDemoData()) success();
+        return;
+      }
       success();
       await invalidate();
     },
     onError: (error) => {
+      if (actor.demo) {
+        const key = financeLocalErrorKey(error) ?? demoStorageErrorKey(error);
+        if (canUseDemoData() && key) sileo.error({ title: i18n.t(key) });
+        return;
+      }
       if (useAuthStore.getState().user?.id !== actor.userId) return;
       if (isFinanceWriteUncertain(error))
         sileo.error({
@@ -292,9 +327,10 @@ export function useFinanceDelete(resource: FinanceResource) {
     },
   });
   const review = useMutation({
-    mutationKey: financeKeys.scope(actor.userId),
+    mutationKey: actor.scope,
     retry: false,
     mutationFn: async (id: string) => {
+      if (actor.demo) return false;
       requireActor();
       let deleted = false;
       try {
@@ -319,7 +355,7 @@ export function useFinanceDelete(resource: FinanceResource) {
   });
   return {
     ...mutation,
-    isUncertain: isFinanceWriteUncertain(mutation.error),
+    isUncertain: !actor.demo && isFinanceWriteUncertain(mutation.error),
     isReviewing: review.isPending,
     reviewResult: review.mutateAsync,
   };

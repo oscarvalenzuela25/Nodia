@@ -12,7 +12,7 @@ import type {
   cashSummarySchema,
   cashWriteResultSchema,
 } from "./cashSchemas";
-import type { CreateInvoicePayload, UpdateInvoicePayload } from "./types";
+import type { CreateInvoicePayload, OcrPriceDivision, UpdateInvoicePayload } from "./types";
 
 export type CashCategory = z.infer<typeof cashCategorySchema>;
 export type CashMovement = z.infer<typeof cashMovementSchema>;
@@ -91,6 +91,8 @@ export type OcrPriceUpdateRule = import("./types").ProductPriceUpdateRule & {
 
 export type OcrConfirmationItem = {
   line: OcrConfirmationLine;
+  line_cost_divisor?: number;
+  ocr_price_division?: OcrPriceDivision | null;
   track_stock?: boolean;
   allow_zero_stock_sales?: boolean;
   stock_action?: OcrStockAction;

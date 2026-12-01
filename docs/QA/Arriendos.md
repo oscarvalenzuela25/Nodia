@@ -6,6 +6,7 @@ agenda, reservas y caja. Las consultas con IA se prueban desde [NodiaAI](nodiaAI
 
 En producción se limitan las acciones a las lecturas solicitadas. Usar un
 entorno aislado para mutaciones, simulación de errores y control de reloj.
+Los casos `ARR-DEMO` usan un perfil de navegador de laboratorio sin sesión.
 
 ## Preparación
 
@@ -32,6 +33,8 @@ entorno aislado para mutaciones, simulación de errores y control de reloj.
 | ARR-06 · Cancelación y devolución | Aislado | En una reserva directa confirmada con CLP 40.000 recibidos, abrir la vista previa de cancelación con la fecha de aviso válida para el tramo del 50 %. Confirmar la cancelación y registrar una devolución real sintética de CLP 12.000. | El preview calcula CLP 20.000 sin cambiar caja. Cancelar libera disponibilidad y deja CLP 20.000 por devolver. Después de registrar la devolución quedan CLP 8.000 pendientes, saldo de estadía 0 y caja neta de la reserva CLP 28.000. Guardar IDs y resumen del ledger. |
 | ARR-07 · Caja y liquidación de plataforma | Aislado | Preparar otra reserva con canal Airbnb, importe bruto CLP 200.000, comisión CLP 6.000, referencia y condiciones sintéticas. Confirmar, registrar la liquidación neta de CLP 194.000 y sumar un gasto pendiente de CLP 10.000. Marcarlo pagado dentro del mismo período. | La caja parte de CLP 194.000 para este conjunto, sin duplicar bruto ni comisión. El gasto pendiente se muestra separado y el total queda en CLP 184.000 cuando se paga. Comparar con fechas efectivas y registros de origen. |
 | ARR-08 · Recuperación de guardado | Aislado | Provocar un rechazo controlado al guardar un borrador y corregirlo. Con el transporte del laboratorio, descartar la respuesta de un registro monetario después de su confirmación en Server. Desde el mismo contexto, usar la opción de consultar el resultado de esa intención. | Ante el rechazo se conserva el formulario. Recuperar la intención consulta el resultado previo con la misma clave y el actor original. Verificar una sola operación monetaria y su recibo. |
+| ARR-DEMO-01 · Propiedades, reservas y agenda local | Manual | Con la demo activa y sin sesión, crear un alojamiento y un borrador de dos noches con datos sintéticos. Registrar el abono requerido, confirmar y recargar. Comparar Agenda y calendario y volver a seleccionar el alojamiento. | El borrador guarda registros. La confirmación ocupa sus noches sin incluir la de salida. Tras recargar se conservan el alojamiento, la reserva, su estado y el saldo. Las gestiones privadas de colaboradores muestran el acceso con sesión. Registrar cero solicitudes a API o plataformas. |
+| ARR-DEMO-02 · Disponibilidad en dos pestañas | Aislado | Abrir dos pestañas del mismo perfil, preparar borradores que coincidan para el mismo alojamiento y confirmar desde ambas. Probar otra reserva contra un bloqueo y una entrada que use la fecha de salida anterior. | Se conserva una sola ocupación ante el conflicto concurrente. Una reserva que cruza el bloqueo no se confirma. La entrada del día de salida se rige por horarios y recambio del alojamiento. Los intervalos se comprueban en la escritura local. |
 
 ## Fuentes
 

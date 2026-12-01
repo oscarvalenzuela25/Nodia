@@ -16,6 +16,7 @@ import { ProductLog } from './product-log.entity.js';
 import type { ProductMeasurementUnit } from '../product-measurement-unit.js';
 import { stockQuantityTransformer } from '../../common/utils/stock-quantity.js';
 import type { ProductPriceUpdateRule } from '../product-price-update-rule.js';
+import type { OcrPriceDivision } from '../ocr-confirmation-products.js';
 
 @Entity({
   name: 'products',
@@ -85,6 +86,9 @@ export class Product {
 
   @Column({ type: 'double precision', default: 1 })
   price_update_divisor: number;
+
+  @Column({ type: 'jsonb', nullable: true })
+  ocr_price_division: OcrPriceDivision | null;
 
   @Column({ type: 'integer', default: 1 })
   version: number;

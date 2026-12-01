@@ -77,6 +77,13 @@ anónima. La restauración usa el flujo común de sesión. El endpoint históric
 `GET /api/v1/news` conserva la lista vacía de compatibilidad.
 [Plan105 §19](105-on-demand-tech-news.md#19-noticias-con-sesión-y-ajuste-de-inicio--2026-11-19).
 
+El candidato [DEMO-01](117-browser-demo-mode-plan.md#8-candidato-demo-01--2026-11-30)
+añade una rama de presentación exclusiva de `anonymous` con `VITE_DEMO_MODE=true`.
+Los destinos canónicos ofrecen navegación y vistas bloqueadas con un retorno
+validado desde Login. Los componentes privados se montan después de validar
+sesión y autoridad con el guard correspondiente. Con el interruptor apagado se
+aplican las redirecciones descritas en esta sección.
+
 Requisito confirmado el 2026-09-12: separar la navegación estricta de la navegación que admite demo.
 
 | Guard | Regla | Uso actual |

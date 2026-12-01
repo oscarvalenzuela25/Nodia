@@ -3,6 +3,7 @@ import { roundSalePrice } from "../../../../../../../../utils/salePrice";
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import InvoiceAliasReview from "./InvoiceAliasReview";
 import InvoicePriceReview from "./InvoicePriceReview";
+import InvoicePriceDivision, { InvoicePriceDivisionBadge } from "./InvoicePriceDivision";
 import InvoiceStockCell from "./InvoiceStockCell";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import InvoiceProductMatch from "./InvoiceProductMatch";
@@ -76,6 +77,7 @@ import {
 import type {
   ProductLogEntity,
   ProductEntity,
+  ProductPriceUpdateField,
   VerifyIaProviderItem,
 } from "../../../../../../infrastructure/types";
 import { DropzoneBox, ValidBadge, ErrorBadge } from "../../../../styles";
@@ -92,6 +94,8 @@ import {
 import {
   type InvoiceProvisionalRow,
   type InvoiceUpdateField,
+  stageInvoicePriceDivision,
+  retainInvoicePriceDivision,
   invoiceRowEditPrice,
   invoiceOptionError,
   invoiceStockUnitChanged,
@@ -173,6 +177,7 @@ function ScopedProductInvoiceImport({
   const [matchingRow, setMatchingRow] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [aliasReview, setAliasReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [priceReview, setPriceReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
+  const [priceDivision, setPriceDivision] = useState<{ row: InvoiceProvisionalRow; trigger: HTMLElement | null } | null>(null);
   const [priceRuleRow, setPriceRuleRow] = useState<InvoiceProvisionalRow | null>(null);
   const [reviewedPriceRules, setReviewedPriceRules] = useState<string | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<{
@@ -350,9 +355,11 @@ function ScopedProductInvoiceImport({
 
   const stockResults = useMemo(() => rows.map((row) =>
     evaluateInvoiceStock(row.stockReview, row.quantity, invoiceStockUnitChanged(row))), [rows]);
-  const stockErrors = rows.map((row, index) => {
+  const rowErrors = rows.map((row, index) => {
+    if (row.priceDivisionNeedsReview) return "business:invoice_price_division.review_required";
     const result = stockResults[index];
     return result.error ?? (row.manual_match?.fields.length === 0 && !result.action && !row.priceUpdate &&
+      row.ocrPriceDivisionUpdate === undefined &&
       invoiceStockTrackingChange(row.stockReview) === undefined && invoiceZeroSalesChange(row.stockReview) === undefined ? "business:ocr_stock_manual_change_required" : undefined);
   });
   const priceRuleReview = rows.map(row => {
@@ -366,7 +373,7 @@ function ScopedProductInvoiceImport({
   const preparedPriceRules = rows.flatMap(row => row.priceUpdate ? [[row.priceUpdate.rule, row.priceUpdate.reviewedSource]] : []);
   const priceReviewKey = preparedPriceRules.length ? JSON.stringify(preparedPriceRules) : null;
   const allPricesReviewed = !priceReviewKey || priceReviewKey === reviewedPriceRules;
-  const hasErrors = priceRuleOverlap || rows.some((row, index) => !row.isValid || stockErrors[index] || priceRuleReview[index]);
+  const hasErrors = priceRuleOverlap || rows.some((row, index) => !row.isValid || rowErrors[index] || priceRuleReview[index]);
   const sourceChanged = !reviewSource || reviewSource.file !== file || reviewSource.providerId !== selectedProviderId ||
     reviewSource.businessId !== businessId;
   const invalidFile = !file || !canConfirmInvoiceFile(file);
@@ -642,6 +649,21 @@ function ScopedProductInvoiceImport({
     return true;
   };
 
+  const closePriceDivision = () => {
+    const trigger = priceDivision?.trigger;
+    setPriceDivision(null);
+    if (trigger) requestAnimationFrame(() => { if (trigger.isConnected) trigger.focus({ preventScroll: true }); });
+  };
+
+  const handleApplyPriceDivision = (divisor: number, fields: readonly ProductPriceUpdateField[], remember: boolean) => {
+    if (isBusy || sourceChanged || analysisIntent.current || !priceDivision || !rows.includes(priceDivision.row)) return false;
+    const adjusted = stageInvoicePriceDivision(priceDivision.row, divisor, fields, remember);
+    if (!adjusted) return false;
+    setRows(previous => validateInvoiceRows(previous.map(row => row === priceDivision.row ? adjusted : row)));
+    sileo.success({ title: t(divisor === 1 ? "business:invoice_price_division.restored" : "business:invoice_price_division.saved") });
+    return true;
+  };
+
   const handleSaveEdit = () => {
     if (editingIndex === null || isBusy || analysisIntent.current) return;
 
@@ -677,6 +699,7 @@ function ScopedProductInvoiceImport({
       quantity: editFormData.quantity ?? Number.NaN,
       version: currentRow.version,
       manual_match: reviewedPrice.manual_match,
+      priceDivision: retainInvoicePriceDivision(currentRow, field => currentRow[field] === edited[field]),
       is_active: editFormData.is_active ?? true,
       isUpdate: Boolean(currentRow.id),
       isLocked: currentRow.isLocked ?? false,
@@ -844,28 +867,39 @@ function ScopedProductInvoiceImport({
 
                   {/* Mode Selector (shown whenever selected provider has active modes) */}
                   {activeModes.length > 0 && (
-                    <Box sx={{ minWidth: 0 }}>
-                      <SelectSingleInput
-                        id="ai-mode-select"
-                        label={t("business:select_ai_mode_label", "Método de Conexión")}
-                        options={activeModes}
-                        value={selectedAiMode}
-                        onChange={(val) => {
-                          if (isBusy || analysisIntent.current) return;
-                          if (currentAiProvider && isInvoiceAiMode(val)) {
-                            setSelectedAiProviderId(currentAiProvider.id);
-                            setModeSelection({ providerId: currentAiProvider.id, mode: val });
-                          }
-                        }}
-                        placeholder={t(
-                          "business:select_ai_mode_placeholder",
-                          "Seleccionar modo..."
-                        )}
-                        disabled={isBusy}
-                        dataTestId="ai-mode-select"
-                        clearable={false}
-                      />
-                    </Box>
+                    <Tooltip title={t("business:select_ai_mode_label")} placement="top" describeChild
+                      slotProps={{ tooltip: { "aria-hidden": true } }}>
+                      <Box sx={{
+                        minInlineSize: 0,
+                        '& label[for="ai-mode-select"]': {
+                          minInlineSize: 0,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                        },
+                      }}>
+                        <SelectSingleInput
+                          id="ai-mode-select"
+                          label={t("business:select_ai_mode_label")}
+                          options={activeModes}
+                          value={selectedAiMode}
+                          onChange={(val) => {
+                            if (isBusy || analysisIntent.current) return;
+                            if (currentAiProvider && isInvoiceAiMode(val)) {
+                              setSelectedAiProviderId(currentAiProvider.id);
+                              setModeSelection({ providerId: currentAiProvider.id, mode: val });
+                            }
+                          }}
+                          placeholder={t(
+                            "business:select_ai_mode_placeholder",
+                            "Seleccionar modo..."
+                          )}
+                          disabled={isBusy}
+                          dataTestId="ai-mode-select"
+                          clearable={false}
+                        />
+                      </Box>
+                    </Tooltip>
                   )}
                   <SelectSingleInput
                     id="ai-model-select" dataTestId="ai-model-select" label={t("business:select_ai_model_label")}
@@ -1364,7 +1398,7 @@ function ScopedProductInvoiceImport({
                   <Fragment key={`${row.code}-${idx}`}>
                     <TableRow
                       sx={{
-                        backgroundColor: !row.isValid || stockErrors[idx]
+                        backgroundColor: !row.isValid || rowErrors[idx]
                           ? "rgba(211, 47, 47, 0.05)"
                           : "inherit",
                         transition: "background-color 0.2s ease",
@@ -1375,15 +1409,15 @@ function ScopedProductInvoiceImport({
                       <TableCell align="center">
                         <Tooltip
                           title={
-                            row.isValid && !stockErrors[idx]
+                            row.isValid && !rowErrors[idx]
                               ? t("business:row_valid_tooltip")
                               : t("business:row_error_tooltip", {
-                                  errors: [...row.errors, ...(stockErrors[idx] ? [t(stockErrors[idx])] : [])].join(", "),
+                                  errors: [...row.errors, ...(rowErrors[idx] ? [t(rowErrors[idx])] : [])].join(", "),
                                 })
                           }
                         >
                           <Box sx={{ display: "inline-flex" }}>
-                            {row.isValid && !stockErrors[idx] ? (
+                            {row.isValid && !rowErrors[idx] ? (
                               <ValidBadge data-testid={`valid-dot-${idx}`} />
                             ) : (
                               <ErrorBadge data-testid={`error-dot-${idx}`} />
@@ -1486,12 +1520,21 @@ function ScopedProductInvoiceImport({
                       </TableCell>
 
                       <TableCell align="right">
-                        <InvoiceRowActions index={idx} disabled={isBusy}
-                          onMatch={() => { if (!isBusy && !analysisIntent.current) setMatchingRow({ businessId, row }); }}
-                          onPriceRule={!sourceChanged ? () => {
-                            if (!isBusy && !analysisIntent.current) setPriceRuleRow(row);
-                          } : undefined}
-                          onEdit={() => handleOpenEdit(idx)} onRemove={(trigger) => requestRemoveRow(row, trigger)} />
+                        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                          {row.priceDivision && <InvoicePriceDivisionBadge divisor={row.priceDivision.divisor} />}
+                          <InvoiceRowActions index={idx} disabled={isBusy}
+                            onMatch={() => { if (!isBusy && !analysisIntent.current) setMatchingRow({ businessId, row }); }}
+                            onPriceRule={!sourceChanged ? () => {
+                              if (!isBusy && !analysisIntent.current) setPriceRuleRow(row);
+                            } : undefined}
+                            onDividePrices={!sourceChanged ? trigger => {
+                              if (!isBusy && !analysisIntent.current) setPriceDivision({ row, trigger });
+                            } : undefined}
+                            onEdit={() => handleOpenEdit(idx)} onRemove={(trigger) => requestRemoveRow(row, trigger)} />
+                        </Box>
+                        {row.priceDivisionNeedsReview && <Typography variant="caption" sx={{ display: "block" }} color="error.main">
+                          {t("business:invoice_price_division.review_required")}
+                        </Typography>}
                         {priceRuleReview[idx] && <Typography variant="caption" sx={{ display: "block" }} color="error.main">
                           {t("business:price_update.review_again")}
                         </Typography>}
@@ -1605,6 +1648,9 @@ function ScopedProductInvoiceImport({
       {priceReview && priceReview.businessId === businessId && rows.includes(priceReview.row) && <InvoicePriceReview key={`${businessId}:${rows.indexOf(priceReview.row)}`}
         price={priceReview.row.sale_price} disabled={isBusy}
         onApply={handleApplyPrice} onClose={() => setPriceReview(null)} />}
+
+      {!sourceChanged && priceDivision && rows.includes(priceDivision.row) && <InvoicePriceDivision row={priceDivision.row}
+        disabled={isBusy} onApply={handleApplyPriceDivision} onClose={closePriceDivision} />}
 
       {removal && <ConfirmDialog
         open

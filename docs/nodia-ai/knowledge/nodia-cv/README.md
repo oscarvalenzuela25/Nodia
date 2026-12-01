@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -56,6 +56,10 @@ vínculo al PDF exacto que se revisó. Las versiones nuevas conservan también
 el análisis de requisitos y su evidencia de esa misma revisión.
 **Editar una copia** en **CV guardados** lleva el contenido archivado a
 **Generar CV** para pedir cambios con una selección de IA aplicada.
+
+En la demo de Client, **Perfiles** permite probar el editor con datos
+guardados en IndexedDB. **Generar CV** y **CV guardados** requieren sesión.
+[Perfiles en demo](features/profiles.md#perfiles-en-demo--candidato-2026-11-30).
 
 ## Conceptos y relaciones
 

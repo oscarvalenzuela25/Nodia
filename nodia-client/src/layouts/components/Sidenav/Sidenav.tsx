@@ -1,7 +1,7 @@
-import type { FC } from "react";
+import type { FC, MouseEvent } from "react";
 import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useLocation } from "react-router";
+import { Link, useNavigate, useLocation } from "react-router";
 import {
   List,
   ListItem,
@@ -39,6 +39,8 @@ import {
 } from "./styles";
 import type { SidenavItem } from "./types";
 import { activeNavigationItem } from "../../../routes/activeNavigationItem";
+import { isDemoPreviewEnabled } from "../../../routes/demoPolicy";
+import { demoNavigationGroups, getDemoDestinationIcon } from "../../demoNavigation";
 
 const getTranslatedLabel = (
   translates: TranslateItem[] | undefined,
@@ -76,45 +78,37 @@ type Props = {
   desktopCollapsed?: boolean;
 };
 
-const Sidenav: FC<Props> = ({
-  mobileOpen,
-  onDrawerToggle,
-  desktopCollapsed = false,
-}) => {
+const homeItem: SidenavItem = {
+  id: "inicio",
+  nameKey: "menu_home",
+  path: "/",
+  icon: <HomeOutlinedIcon />,
+};
+
+const demoMenuItems: SidenavItem[] = [homeItem, ...demoNavigationGroups.map(group => ({
+  id: group.id,
+  nameKey: group.labelKey,
+  icon: getGroupIcon(group.id),
+  subModules: group.destinations.map(destination => ({
+    id: destination.key,
+    nameKey: destination.labelKey,
+    path: destination.path,
+    icon: getDemoDestinationIcon(destination),
+  })),
+}))];
+
+function Sidenav(props: Props) {
+  const { isDemo, isSessionValid, user } = useAuth();
+  if (isDemoPreviewEnabled(isDemo)) return <NavigationDrawer {...props} menuItems={demoMenuItems} demo />;
+  return <SessionSidenav {...props} canOpenNews={isSessionValid && Boolean(user?.id)} />;
+}
+
+const SessionSidenav: FC<Props & { canOpenNews: boolean }> = ({ canOpenNews, ...props }) => {
   const { t, i18n } = useTranslation("layout");
-  const navigate = useNavigate();
-  const location = useLocation();
-  const theme = useTheme();
-  const isLgUp = useMediaQuery(theme.breakpoints.up("lg"));
-  const { isSessionValid, user } = useAuth();
-  const canOpenNews = isSessionValid && Boolean(user?.id);
   const userModules = useVisibleModules();
   const lang = i18n.language || "es";
 
-  const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
-
-  const handleNavigate = (path?: string) => {
-    if (!path) return;
-    navigate(path);
-    if (!isLgUp) {
-      onDrawerToggle();
-    }
-  };
-
-  const toggleModule = (moduleId: string) => {
-    setOpenModules((prev) => ({
-      ...prev,
-      [moduleId]: !(prev[moduleId] ?? true),
-    }));
-  };
-
   const menuItems = useMemo<SidenavItem[]>(() => {
-    const homeItem: SidenavItem = {
-      id: "inicio",
-      nameKey: "menu_home",
-      path: "/",
-      icon: <HomeOutlinedIcon />,
-    };
     const fixedItems = [homeItem];
     if (canOpenNews) {
       fixedItems.push({
@@ -160,6 +154,44 @@ const Sidenav: FC<Props> = ({
     return [...fixedItems, ...dynamicGroups];
   }, [canOpenNews, userModules, lang, t]);
 
+  return <NavigationDrawer {...props} menuItems={menuItems} />;
+};
+
+const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }> = ({
+  mobileOpen, onDrawerToggle, desktopCollapsed = false, menuItems, demo = false,
+}) => {
+  const { t } = useTranslation("layout");
+  const navigate = useNavigate();
+  const location = useLocation();
+  const theme = useTheme();
+  const isLgUp = useMediaQuery(theme.breakpoints.up("lg"));
+  const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
+
+  function destinationProps(path?: string) {
+    if (demo && path) {
+      return {
+        component: Link, to: path,
+        onClick: (event: MouseEvent) => {
+          if (!isLgUp && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+            onDrawerToggle();
+          }
+        },
+      };
+    }
+    return { onClick: () => {
+      if (!path) return;
+      navigate(path);
+      if (!isLgUp) onDrawerToggle();
+    } };
+  }
+
+  const toggleModule = (moduleId: string) => {
+    setOpenModules((prev) => ({
+      ...prev,
+      [moduleId]: !(prev[moduleId] ?? true),
+    }));
+  };
+
   const activeItem = activeNavigationItem(location.pathname,
     menuItems.flatMap(item => item.subModules?.length ? item.subModules : [item]));
 
@@ -173,8 +205,9 @@ const Sidenav: FC<Props> = ({
       open={isLgUp ? true : mobileOpen}
       onClose={onDrawerToggle}
       collapsed={isCollapsed}
+      demo={demo}
     >
-      <Box sx={{ display: "flex", flexDirection: "column", gap: "32px" }}>
+      <Box component="nav" aria-label={t("main_navigation")} sx={{ display: "flex", flexDirection: "column", gap: "32px" }}>
         {!isCollapsed && (
           <LogoContainer>
             <LogoTitle>Nodia</LogoTitle>
@@ -224,9 +257,11 @@ const Sidenav: FC<Props> = ({
                           transform: isModuleOpen
                             ? "rotate(180deg)"
                             : "rotate(0deg)",
-                          transition: theme.transitions.create("transform", {
-                            duration: theme.transitions.duration.shorter,
-                          }),
+                          "@media (prefers-reduced-motion: no-preference)": {
+                            transition: theme.transitions.create("transform", {
+                              duration: theme.transitions.duration.shorter,
+                            }),
+                          },
                           color: "inherit",
                         }}
                       />
@@ -256,7 +291,7 @@ const Sidenav: FC<Props> = ({
                                 isSubItem={!isCollapsed}
                                 selected={activeItem === subItem}
                                 aria-current={activeItem === subItem ? "page" : undefined}
-                                onClick={() => handleNavigate(subItem.path)}
+                                {...destinationProps(subItem.path)}
                                 sx={{
                                   justifyContent: isCollapsed
                                     ? "center"
@@ -303,7 +338,7 @@ const Sidenav: FC<Props> = ({
                     aria-label={displayName}
                     selected={activeItem === moduleItem}
                     aria-current={activeItem === moduleItem ? "page" : undefined}
-                    onClick={() => handleNavigate(moduleItem.path)}
+                    {...destinationProps(moduleItem.path)}
                     sx={{ justifyContent: isCollapsed ? "center" : "initial" }}
                   >
                     {moduleItem.icon && (

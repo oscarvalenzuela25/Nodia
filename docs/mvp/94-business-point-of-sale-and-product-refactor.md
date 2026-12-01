@@ -1,5 +1,9 @@
 # Negocios — punto de venta, ventas y refactor de productos
 
+> Ampliación del 2026-11-30. [§53](#53-división-ocr-guardada-por-producto--2026-11-30)
+> agrega la preferencia por producto para reusar la división de
+> [§52](#52-división-de-precios-por-fila-ocr--2026-11-30) en próximas facturas.
+
 > Stock opcional planificado el 2026-11-25 en [§45](#47-stock-opcional-por-producto).
 > El corte descrito allí sustituirá la disponibilidad manual `has_stock`.
 
@@ -2018,3 +2022,183 @@ La [verificación local](../evidence/product-price-rules-and-zero-stock-20261129
 registra las comprobaciones de Client, Server y PostgreSQL. Las migraciones
 están aplicadas en la base local. La aceptación y adopción en otros entornos
 quedan pendientes.
+
+## 52. División de precios por fila OCR — 2026-11-30
+
+Este apartado registra el primer corte. [§53](#53-división-ocr-guardada-por-producto--2026-11-30)
+amplía la vigencia de la división a próximas facturas.
+
+En **Negocios → Market → Productos**, el menú de cada fila de la revisión
+de Facturas OCR ofrece dividir los precios del producto, por ejemplo para
+obtener el precio por unidad a partir de una caja. El diálogo permite elegir
+costo neto, costo con impuestos y precio de venta, con una vista previa de los
+importes resultantes. El divisor comienza en 1 y debe ser finito y mayor que
+cero. Los costos se redondean al peso entero y la venta a la decena más
+cercana, según las reglas del catálogo.
+
+**Guardar** aplica los importes seleccionados al borrador y muestra una
+marca de división en la fila. Cambiar el divisor vuelve a calcular desde
+los importes base. Volver a 1 restaura esos importes y quita la marca.
+Cancelar conserva el borrador previo. El ajuste pertenece a la factura
+en revisión. La confirmación comercial aplica los importes al catálogo y
+conserva el costo base de la línea, las cantidades y el total de la factura.
+Al dividir el costo neto, la confirmación incluye `line_cost_divisor`.
+Server comprueba que el costo de catálogo corresponde al costo base de la
+línea dividido y redondeado al peso. Los comandos previos que omiten el campo
+siguen exigiendo el mismo costo neto en ambos lugares. La adopción de este
+corte requiere el Server compatible antes de habilitar el Client nuevo.
+
+Si la fila está vinculada manualmente, la división se ofrece para los
+precios incluidos en la revisión del vínculo. Editar manualmente un precio
+sustituye la división de ese campo. Si un precio ajustado alimenta la regla
+**Actualizar otro producto** de §51, el destino y sus nuevos valores deben
+revisarse de nuevo antes de confirmar.
+
+En Codex se calculó la división equivalente desde los importes base y se
+revisaron los resultados antes de incorporarlos como referencia en QA.
+Facturas OCR sigue esa secuencia dentro de la tabla después de la
+extracción. La edición y la vista previa funcionan localmente, y el catálogo
+se escribe con la confirmación comercial existente.
+
+En la barra de análisis, la etiqueta **Método de conexión** usa puntos
+suspensivos si el espacio resulta insuficiente. El selector conserva el nombre
+completo accesible y la alineación con los demás controles. La evaluación de
+este ajuste visual abarca legibilidad y navegación por teclado.
+
+[Caso NEG-17](../QA/Negocios.md#casos) ·
+[Ficha candidata de precios](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md#división-de-precios-por-fila-ocr--2026-11-30).
+
+**Verificación local.** Edge, Firefox y WebKit completaron un borrador de dos
+filas con una respuesta OCR sintética. Se comprobaron el divisor inicial 1,
+la actualización ÷12 → ÷6, Cancelar, la restauración con 1 y el modal a
+320 px. El comando del navegador pasó por el validador compilado de Server.
+Para la línea de CLP 12.000 × 2, éste conservó costo y cantidad de compra y
+aceptó los precios de catálogo CLP 1.000, 1.190 y 1.550. Rechazó un costo
+modificado de CLP 1.001. La división conservó la otra fila e hizo cero
+peticiones adicionales de análisis. La etiqueta de conexión se comprobó
+en los tres motores a 320, 768 y 1280 px, en ES/EN, con lectura del nombre
+completo por teclado y puntero.
+
+La integración HTTP con Nest y PostgreSQL 16 desechable pasó 13
+comprobaciones. Para una línea de CLP 300 y cantidad 1,25, guardó costo de
+catálogo CLP 25 y preservó la línea. Rechazó un importe incoherente con 400
+antes de subir el archivo. Repitió el mismo recibo con 201 y rechazó con 409
+el uso de la misma clave con otro divisor que producía el mismo importe.
+Pasaron los builds, el tipado, 3.768 pruebas de Client en 479 archivos y
+109 pruebas focales de Server. La ronda utilizó datos sintéticos y quedó
+en la rama local.
+
+## 53. División OCR guardada por producto — 2026-11-30
+
+La división del producto guarda el divisor y la selección de costo
+neto, costo con impuestos o venta. Para una nueva factura, el
+importador recupera la preferencia del producto reconocido por código
+dentro del mismo negocio o del producto elegido al confirmar un vínculo
+manual. En un vínculo manual sólo divide los campos de precio incluidos
+en la revisión. Si cambia el destino, el importador utiliza la
+preferencia del producto elegido y recalcula desde los importes base de
+esa factura. La fila muestra los importes propuestos y la marca del
+divisor. Si falta un importe seleccionado o el cálculo queda fuera de
+rango, la fila conserva los importes base y pide revisar el ajuste antes
+de confirmar.
+
+En **Dividir precios de la fila**, **Recordar para próximas facturas**
+está marcado al abrir. **Guardar** cambia la fila en el borrador.
+Al confirmar la factura, el importador guarda la preferencia en el
+producto, incluso si se crea durante esa confirmación. Desmarcar
+**Recordar para próximas facturas** limita el cambio a la factura
+actual y conserva la preferencia de catálogo. Guardar con divisor **1**
+y el control marcado restaura los importes base y elimina la preferencia
+al confirmar. Cancelar el diálogo conserva el estado anterior de la
+fila. Abandonar el borrador conserva la preferencia que ya existía.
+
+La preferencia `ocr_price_division` pertenece al producto identificado
+por su ID y negocio. En el comando de confirmación, el objeto contiene
+`divisor` finito, positivo y distinto de 1 y `fields` con una selección
+no vacía y sin repetidos entre `cost_price`, `cost_price_tax` y
+`sale_price`. Omitir la propiedad conserva el valor actual y enviarla
+como `null` lo elimina. Los productos históricos parten sin
+preferencia. La escritura forma parte de la misma confirmación y
+recibo, con la revisión y autoridad del producto.
+
+La división sigue las reglas de redondeo de §52. El costo base de
+compra, las cantidades y el total se conservan en la factura. El
+catálogo recibe los importes revisados. **Actualizar otro producto**
+conserva su destino, divisor y revisión propios. La preferencia de
+esta fila se aplica en la revisión nativa después de obtener el OCR.
+La referencia en Codex es revisar el cálculo y la identidad del
+producto antes de aplicarlo. En Facturas OCR, esa revisión ocurre
+dentro del borrador sin un nuevo despacho al proveedor.
+
+[Caso NEG-18](../QA/Negocios.md#casos) ·
+[Ficha candidata](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md#división-ocr-guardada-por-producto--2026-11-30).
+
+**Verificación local.** Las pruebas de Client comprobaron la marca y los
+importes en una nueva extracción antes de abrir el modal, el cambio de
+producto durante el vínculo manual, la edición para una sola factura y
+la advertencia ante un divisor guardado que dejaría el importe fuera de
+rango. Un recorrido con Edge y transporte sintético confirmó CLP 1.200 ÷ 12
+en la primera factura. Al abrir otra página con un monto de CLP 2.400,
+el importador propuso CLP 200 automáticamente. Una excepción de ÷6
+conservó la preferencia ÷12. Al confirmar con 1, la siguiente factura
+mostró el importe original. Hubo un análisis por factura. Edge también
+verificó la casilla y la ayuda del diálogo a 320 px en español y 1280 px
+en inglés. En Nest con PostgreSQL 16 desechable, 14
+comprobaciones HTTP verificaron guardar, leer en catálogo y por ID,
+conservar al omitir la propiedad, borrar con revisión vigente y rechazar
+una revisión o intención de recibo incompatible. Pasaron el build de
+Client, 3.773 pruebas de Client en 479 archivos, 193 pruebas focales de
+Server y nueve comprobaciones adicionales de precios y compatibilidad
+con datos legados. Se utilizaron datos sintéticos.
+
+La migración aditiva `1794180000000` incorpora la preferencia en
+Productos y su historial. La publicación requiere aplicar la migración y
+adoptar Server antes de Client. Una reversión de código conserva las
+columnas. El descenso de la migración se bloquea si se perdería alguna
+preferencia o su historial.
+
+## 54. Configurar la división OCR desde Productos — 2026-11-30
+
+En **Negocios → Market → Productos**, el menú de acciones de la fila o
+tarjeta móvil ofrece **Configurar división OCR**. El diálogo abre con la
+preferencia vigente de ese producto. El valor inicial es **1** cuando el
+producto carece de preferencia. La persona puede indicar un divisor
+finito mayor que cero y elegir el costo neto, el costo con impuestos o
+el precio de venta. Para un divisor distinto de 1 se requiere al menos
+un campo. Guardar con **1** elimina la preferencia.
+
+**Guardar** desde el catálogo actualiza únicamente la preferencia mediante
+`PUT /api/v1/products/:id` con `expected_version`. Se aplica la autoridad
+actual de edición sobre ese producto y negocio. El guardado conserva los
+precios de catálogo, el stock y la regla **Actualizar otro producto**.
+Los fallos de guardado muestran el motivo y conservan el borrador del
+diálogo para revisión. El operador puede revisar la preferencia tras recargar
+y verificar su aplicación al procesar la siguiente factura.
+
+La lista del OCR conserva **Dividir precios de la fila** y la casilla
+**Recordar para próximas facturas**. En esa entrada, el cambio primero
+actualiza el borrador de la factura. Si se marca la casilla, la preferencia
+forma parte de la confirmación transaccional de §53. Ambas entradas usan
+`ocr_price_division` del mismo producto y la migración `1794180000000`.
+El catálogo configura un cálculo para futuras revisiones. Facturas OCR
+aplica el cálculo a sus importes base después de la extracción. La edición
+corresponde a Negocios con sesión y acceso de escritura al producto.
+
+[Caso NEG-19](../QA/Negocios.md#casos) ·
+[Ficha candidata](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md#configurar-la-división-ocr-desde-productos--2026-11-30).
+
+**Verificación local.** Edge con transporte sintético guardó ÷12 desde
+Productos a 1280 px. Entró al OCR desde el menú de Productos y un costo
+extraído de CLP 2.400 apareció como CLP 200 y con su marca en la fila.
+A 390 px, el menú de la tarjeta abrió la preferencia guardada y permitió
+retirarla con 1. Se ejecutó un solo análisis, al abrir la factura.
+El test de Client confirmó que un error de guardado deja el modal y su
+borrador disponibles para reintentar.
+
+Pasaron 237 pruebas focales de Server y 15 escenarios HTTP de Nest con
+PostgreSQL 16 desechable. La prueba de catálogo comprobó autoridad,
+control de versión, persistencia, historial y eliminación con `null`.
+El comando de configuración conservó los precios, el stock y la regla
+vinculada. Pasaron 3.775 pruebas de Client en 479 archivos, el tipado,
+la compilación de Client y del Server de producción y la verificación
+del conocimiento.

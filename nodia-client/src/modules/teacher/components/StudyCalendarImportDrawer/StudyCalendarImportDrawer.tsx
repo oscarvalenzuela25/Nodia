@@ -17,6 +17,7 @@ import { Actions, ActivityList, Body, CopyFallback, Heading, ImportDrawer, Paste
 
 type Props = {
   open: boolean;
+  demo?: boolean;
   onClose: () => void;
   categories: readonly { name: string; active: boolean }[];
   categoriesReady?: boolean;
@@ -50,7 +51,7 @@ export function StudyCalendarImportDrawer({ open, onClose, ...props }: Props) {
 }
 
 function ImportEditor({
-  categories, categoriesReady = true, isBusy, uncertain = false, onConfirm, onRetry, onClose,
+  categories, categoriesReady = true, demo = false, isBusy, uncertain = false, onConfirm, onRetry, onClose,
 }: Omit<Props, "open">) {
   const { t } = useTranslation(namespace);
   const inputId = useId();
@@ -99,6 +100,7 @@ function ImportEditor({
   const writeLocked = isBusy || uncertain;
   const canConfirm = review && categoriesReady && !writeLocked && !categoriesChanged && !tooLarge && review.categories.inactive.length === 0;
   const preparedDayCount = review?.plan.days?.length ?? 0;
+  const copyLabel = t(demo ? "demo.copy_json_format" : "copy_template");
 
   function changeInput(value: string) {
     setInput(value);
@@ -125,7 +127,7 @@ function ImportEditor({
 
   async function copyTemplate() {
     if (copying.current) return;
-    const template = t("agent_template", { example });
+    const template = demo ? example : t("agent_template", { example });
     copying.current = true;
     setCopyBusy(true);
     try {
@@ -187,11 +189,11 @@ function ImportEditor({
         <Tools>
           <Button variant="outlined" size="small" disabled={writeLocked} onClick={() => changeInput(example)}>{t("load_example")}</Button>
           <Button variant="outlined" size="small" startIcon={<ContentCopyOutlined />} loading={copyBusy} disabled={isBusy}
-            onClick={() => void copyTemplate()}>{t("copy_template")}</Button>
+            onClick={() => void copyTemplate()}>{copyLabel}</Button>
         </Tools>
         {copyFallback && <Stack spacing={1}>
           <Typography variant="body2">{t("copy_manual")}</Typography>
-          <CopyFallback tabIndex={0} aria-label={t("copy_template")}>{copyFallback}</CopyFallback>
+          <CopyFallback tabIndex={0} aria-label={copyLabel}>{copyFallback}</CopyFallback>
         </Stack>}
       </>}
     </Body>

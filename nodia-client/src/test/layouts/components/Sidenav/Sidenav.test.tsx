@@ -1,7 +1,7 @@
 import useAuthStore from "../../../../store/authStore";
 import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Sidenav from "../../../../../src/layouts/components/Sidenav/Sidenav";
 import useGeneralSettingsStore from "../../../../../src/store/generalSettings/generalSettingsStore";
 
@@ -16,6 +16,7 @@ vi.mock("../../../../services/authorizationService", () => ({
 }));
 
 describe("Sidenav", () => {
+  afterEach(() => vi.unstubAllEnvs());
   beforeEach(() => {
     useAuthStore.getState().logout();
     useAuthStore.getState().login({ token: "jwt", expiresAt: Date.now() + 900_000, user: { id: "42", name: "Test" } });
@@ -59,6 +60,21 @@ describe("Sidenav", () => {
     expect(buttons[1]).toHaveAttribute("aria-current", "page");
     act(() => useAuthStore.getState().logout());
     expect(screen.queryByRole("button", { name: "Noticias" })).not.toBeInTheDocument();
+  });
+
+  it("exposes visitor routes as links and closes the demo drawer on entry", async () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    useAuthStore.getState().logout();
+    const toggle = vi.fn();
+    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={toggle} /> }]);
+    render(<RouterProvider router={router} />);
+    expect(screen.getByRole("link", { name: "Noticias" })).toHaveAttribute("href", "/news");
+    expect(screen.getByRole("link", { name: "Proveedores de IA" })).toHaveAttribute("href", "/ai-providers");
+    const teacher = screen.getByRole("link", { name: "Nodia Teacher" });
+    await userEvent.click(teacher);
+    expect(router.state.location.pathname).toBe("/nodia-teacher");
+    expect(toggle).toHaveBeenCalledOnce();
+    expect(teacher).toHaveAttribute("aria-current", "page");
   });
 
   it("retains the canonical parent selection on internal pages and selects only a more specific module when present", async () => {

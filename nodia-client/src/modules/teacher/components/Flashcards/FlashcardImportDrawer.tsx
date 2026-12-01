@@ -24,6 +24,7 @@ import CalendarDrawer from "../StudyCalendar/CalendarDrawer";
 import { FlashcardActions } from "./styles";
 
 type Props = {
+  demo?: boolean;
   decks: readonly FlashcardDeck[];
   sets: readonly FlashcardSet[];
   setsUnavailable?: boolean;
@@ -49,7 +50,7 @@ const previewPageSize = 6;
 const withoutSetChoice = "without-set";
 const allDecksChoice = "all-decks";
 
-export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, initialSetId, newDeckOnly = false, busy, save, onImported, onClose }: Props) {
+export default function FlashcardImportDrawer({ decks, demo = false, sets, setsUnavailable, initialSetId, newDeckOnly = false, busy, save, onImported, onClose }: Props) {
   const { t } = useTranslation("teacher");
   const pasteId = useId();
   const instructionsId = useId();
@@ -139,9 +140,10 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
     });
   };
 
+  const copyFormatLabel = t(demo ? "flashcard_import.copy_json_format" : "flashcard_import.copy_format");
   const copyFormat = async () => {
     if (copying) return;
-    const prompt = t("flashcard_import.prompt_" + exampleMode, {
+    const prompt = demo ? example : t("flashcard_import.prompt_" + exampleMode, {
       example, limit: flashcardImportLimit, titleLimit: flashcardDeckTitleLimit, categoryLimit: flashcardCategoryLimit,
       textLimit: flashcardTextLimit, sourceLimit: flashcardSourceLabelLimit,
       deckLimit: flashcardSetImportDeckLimit, cardsPerDeck: flashcardSetImportCardsPerDeck, totalLimit: flashcardSetImportCardLimit,
@@ -208,7 +210,7 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
       onImported(receipt);
     } catch (error) {
       const status = isAxiosError(error) ? error.response?.status : undefined;
-      const possiblySaved = status === undefined || status === 408 || status >= 500;
+      const possiblySaved = !demo && (status === undefined || status === 408 || status >= 500);
       if (!possiblySaved) currentWrite.current = null;
       setUncertain(possiblySaved);
     } finally {
@@ -352,7 +354,7 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
         </Typography>}
         <FlashcardActions>
           <Button variant="outlined" startIcon={<ContentCopyOutlined />} disabled={requestInProgress} loading={copying}
-            onClick={() => void copyFormat()}>{t("flashcard_import.copy_format")}</Button>
+            onClick={() => void copyFormat()}>{copyFormatLabel}</Button>
           <Button variant="outlined" disabled={requestInProgress} onClick={() => {
             changeInput(example);
             confirm("example_loaded");
@@ -365,7 +367,7 @@ export default function FlashcardImportDrawer({ decks, sets, setsUnavailable, in
         </Box>
         {clipboardFallback && <Box>
           <Typography variant="body2">{t("flashcard_import.copy_manual")}</Typography>
-          <Box component="pre" tabIndex={0} aria-label={t("flashcard_import.copy_format")}
+          <Box component="pre" tabIndex={0} aria-label={copyFormatLabel}
             sx={{ m: 0, p: 1, whiteSpace: "pre-wrap", overflowWrap: "anywhere", bgcolor: "action.hover", borderRadius: 1 }}>
             {clipboardFallback}
           </Box>

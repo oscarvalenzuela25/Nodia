@@ -10,6 +10,7 @@ import {
   useFinanceOverview,
 } from "../../infrastructure/useServices";
 import { formatFinanceAmount } from "../../utils/money";
+import { financeLocalErrorKey } from "../../infrastructure/financeDemoFeedback";
 import type { FinanceQuery } from "../../types";
 import FinanceSummaryTable from "./FinanceSummaryTable";
 import {
@@ -77,7 +78,7 @@ const FinanceOverview = ({ query, onQueryChange, onViewMovements }: Props) => {
             </Button>
           }
         >
-          {t("finance:overview.summary_error")}
+          {t(financeLocalErrorKey(overview.error) ?? "finance:overview.summary_error")}
         </Alert>
       )}
       {(data || overview.isLoading) && (

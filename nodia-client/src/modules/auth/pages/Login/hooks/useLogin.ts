@@ -4,12 +4,12 @@ import type { CredentialResponse } from "@react-oauth/google";
 import { isAxiosError } from "axios";
 import { useGoogleSignIn } from "../../../infrastructure/useServices";
 import { notifyAuthError } from "../../../../../services/authFeedback";
-import { businessReturnPath } from "../../../../../routes/businessReturnPath";
+import { loginReturnPath } from "../../../../../routes/loginReturnPath";
 
 const useLogin = () => {
   const navigate = useNavigate();
   const { state } = useLocation();
-  const destination = businessReturnPath(state);
+  const destination = loginReturnPath(state);
   const mutation = useGoogleSignIn();
   const submitting = useRef(false);
   const handleError = () => notifyAuthError(undefined, "auth:google_failed");

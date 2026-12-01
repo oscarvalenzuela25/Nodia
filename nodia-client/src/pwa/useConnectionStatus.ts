@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { isAxiosError } from "axios";
 import { restoreSession } from "../config/api";
 import { queryClient } from "../config/reactQuery";
+import { isDemoPreviewEnabled } from "../routes/demoPolicy";
 import useAuthStore from "../store/authStore";
 import { connectionMonitor, getConnectionIssue, isBrowserOffline } from "./connectionMonitor";
 
@@ -22,11 +23,21 @@ export function useConnectionMonitor(): void {
   useEffect(() => {
     if (isBrowserOffline()) connectionMonitor.offline();
     const onOnline = () => {
-      if (connectionMonitor.getSnapshot().status !== "available") void retryConnection();
+      if (isDemoPreviewEnabled(useAuthStore.getState().sessionStatus === "anonymous")) {
+        connectionMonitor.browserOnline();
+      } else if (connectionMonitor.getSnapshot().status !== "available") {
+        void retryConnection();
+      }
     };
+    const unsubscribe = useAuthStore.subscribe((next, previous) => {
+      if (previous.sessionStatus !== "anonymous" && isDemoPreviewEnabled(next.sessionStatus === "anonymous")) {
+        connectionMonitor.cancelRetry();
+      }
+    });
     window.addEventListener("offline", connectionMonitor.offline);
     window.addEventListener("online", onOnline);
     return () => {
+      unsubscribe();
       window.removeEventListener("offline", connectionMonitor.offline);
       window.removeEventListener("online", onOnline);
     };

@@ -11,8 +11,8 @@ export const DRAWER_WIDTH = 272;
 export const DRAWER_COLLAPSED_WIDTH = 88;
 
 export const SidenavDrawer = styled(Drawer, {
-  shouldForwardProp: (prop) => prop !== "collapsed",
-})<{ collapsed?: boolean }>(({ theme, collapsed }) => ({
+  shouldForwardProp: (prop) => prop !== "collapsed" && prop !== "demo",
+})<{ collapsed?: boolean; demo?: boolean }>(({ theme, collapsed, demo }) => ({
   width: collapsed ? DRAWER_COLLAPSED_WIDTH : DRAWER_WIDTH,
   flexShrink: 0,
   "& .MuiDrawer-paper": {
@@ -21,6 +21,25 @@ export const SidenavDrawer = styled(Drawer, {
     padding: collapsed ? "16px 8px" : "16px",
     overflowX: "hidden",
     backgroundImage: "none",
+    ...(demo && {
+      overflowY: "auto",
+      maxWidth: "85vw",
+      scrollbarWidth: "thin",
+      scrollbarColor: `${alpha(theme.palette.mode === "dark" ? "#fff" : "#000", 0.2)} transparent`,
+      "&::-webkit-scrollbar": { width: 6, height: 6 },
+      "&::-webkit-scrollbar-track": { background: "transparent !important" },
+      "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
+      "&::-webkit-scrollbar-thumb": {
+        borderRadius: 9999,
+        backgroundColor: alpha(theme.palette.mode === "dark" ? "#fff" : "#000", 0.2),
+        "&:hover": { backgroundColor: alpha(theme.palette.mode === "dark" ? "#fff" : "#000", 0.35) },
+      },
+      "& .MuiListItemButton-root": { minHeight: 44 },
+      "& .MuiListItemButton-root:focus-visible": {
+        outline: `2px solid ${theme.palette.primary.main}`,
+        outlineOffset: 2,
+      },
+    }),
     "@media (prefers-reduced-motion: no-preference)": {
       transition: theme.transitions.create("width", {
         easing: theme.transitions.easing.sharp,

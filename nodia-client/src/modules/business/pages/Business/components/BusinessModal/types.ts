@@ -4,6 +4,6 @@ export interface BusinessModalProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (data: BusinessFormData) => void;
-  initialData?: BusinessEntity | null;
+  initialData?: Pick<BusinessEntity, "id" | "name" | "is_active" | "translates"> | null;
   isSubmitting?: boolean;
 }

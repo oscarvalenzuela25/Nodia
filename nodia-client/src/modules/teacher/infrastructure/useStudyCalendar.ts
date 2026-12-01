@@ -1,42 +1,65 @@
-import { useRef, useState } from "react";
-import { useMutation, useQueryClient, type QueryClient, type QueryFilters, type QueryKey } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryFilters, type QueryKey } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { sileo } from "sileo";
+import type { z } from "zod";
 import useAuthStore, { hasActiveSession } from "../../../store/authStore";
 import { notifyHttpError } from "../../../config/httpFeedback";
+import { demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
+import { isDemoPreviewEnabled } from "../../../routes/demoPolicy";
 import i18n from "../../../translate";
-import { useTeacherQuery } from "./useServices";
+import { readTeacherData } from "./services";
 import {
   calendarCategoriesSchema, calendarDaySchema, calendarPlanSchema, calendarPlansSchema, calendarSummarySchema,
   type CalendarCategory, type CalendarPlan, type CalendarPlanStatus, type CalendarPlanUpdate, type CalendarSummary, type DayUpdate,
 } from "./studyCalendar";
 import {
   createCalendarCategory, createStudyCalendar, deleteStudyCalendar, updateCalendarCategory, updateCalendarPlan, updateStudyDay,
-  type CalendarCategoryUpdate, type CalendarCreate,
+  type CalendarCreate,
 } from "./studyCalendarServices";
+import {
+  demoCalendarRuleKey, listDemoCalendars, listDemoCalendarCategories, readDemoCalendar, readDemoCalendarDay,
+  writeDemoCalendar, type CalendarWriteIntent,
+} from "./studyCalendarDemo";
 import type { StudyCalendarImportPlan } from "./studyCalendarImport";
 
 const plansPath = "calendar/plans";
 const planPath = (planId?: string) => "calendar/plans/" + planId;
 const dayPath = (planId?: string, dayId?: string) => planPath(planId) + "/days/" + dayId;
+const demoCalendarScope = ["demo", "teacher-calendar"] as const;
 
-export const useStudyCalendarPlans = (page: number, categoryId: string, status: CalendarPlanStatus, enabled: boolean) =>
-  useTeacherQuery(plansPath, calendarPlansSchema, { page, category_id: categoryId || undefined, status }, enabled);
-export const useStudyCalendarPlan = (planId: string | undefined, enabled: boolean) =>
-  useTeacherQuery(planPath(planId), calendarPlanSchema, undefined, Boolean(enabled && planId));
-export const useStudyCalendarDay = (planId: string | undefined, dayId: string | undefined, enabled: boolean) =>
-  useTeacherQuery(dayPath(planId, dayId), calendarDaySchema, undefined, Boolean(enabled && planId && dayId));
-export const useStudyCalendarCategories = (enabled: boolean) => useTeacherQuery("calendar/categories", calendarCategoriesSchema, undefined, enabled);
+function useCalendarQuery<T>(
+  path: string, schema: z.ZodType<T>, params: Record<string, unknown> | undefined,
+  enabled: boolean, demo: boolean, readDemo: (signal: AbortSignal) => Promise<T>,
+) {
+  const userId = useAuthStore(state => state.user?.id);
+  const sessionVersion = useAuthStore(state => state.sessionVersion);
+  const status = useAuthStore(state => state.sessionStatus);
+  const query = useQuery({
+    queryKey: demo ? [...demoCalendarScope, path, params] : ["teacher", userId, sessionVersion, path, params],
+    queryFn: ({ signal }) => demo ? readDemo(signal) : readTeacherData(path, signal, params),
+    select: data => schema.parse(data),
+    enabled: enabled && (demo ? isDemoPreviewEnabled(status === "anonymous") : Boolean(userId && status === "authenticated")),
+    retry: false,
+    ...(demo && { networkMode: "always" as const, meta: { errorNotification: "handled-locally" } }),
+  });
+  useEffect(() => { if (query.error && !demo) notifyHttpError(query.error); }, [query.error, demo]);
+  return query;
+}
 
-type WriteIntent =
-  | { kind: "create"; payload: CalendarCreate }
-  | { kind: "plan-update"; id: string; update: CalendarPlanUpdate }
-  | { kind: "plan-delete"; id: string }
-  | { kind: "day"; planId: string; dayId: string; update: DayUpdate }
-  | { kind: "category-create"; payload: Pick<CalendarCategory, "name" | "color"> }
-  | { kind: "category-update"; id: string; payload: CalendarCategoryUpdate };
+export const useStudyCalendarPlans = (page: number, categoryId: string, status: CalendarPlanStatus, enabled: boolean, demo = false) =>
+  useCalendarQuery(plansPath, calendarPlansSchema, { page, category_id: categoryId || undefined, status }, enabled, demo,
+    signal => listDemoCalendars(page, categoryId, status, signal));
+export const useStudyCalendarPlan = (planId: string | undefined, enabled: boolean, demo = false) =>
+  useCalendarQuery(planPath(planId), calendarPlanSchema, undefined, Boolean(enabled && planId), demo,
+    signal => readDemoCalendar(planId ?? "", signal));
+export const useStudyCalendarDay = (planId: string | undefined, dayId: string | undefined, enabled: boolean, demo = false) =>
+  useCalendarQuery(dayPath(planId, dayId), calendarDaySchema, undefined, Boolean(enabled && planId && dayId), demo,
+    signal => readDemoCalendarDay(planId ?? "", dayId ?? "", signal));
+export const useStudyCalendarCategories = (enabled: boolean, demo = false) =>
+  useCalendarQuery("calendar/categories", calendarCategoriesSchema, undefined, enabled, demo, listDemoCalendarCategories);
 
-async function writeCalendar(intent: WriteIntent) {
+async function writeCalendar(intent: Exclude<CalendarWriteIntent, { kind: "duplicate" }>) {
   switch (intent.kind) {
     case "create": return { kind: intent.kind, data: await createStudyCalendar(intent.payload) } as const;
     case "plan-update": return { kind: intent.kind, data: await updateCalendarPlan(intent.id, intent.update) } as const;
@@ -75,12 +98,20 @@ function uncertainCreateError(error: unknown) {
   return !isAxiosError(error) || !error.response || error.response.status === 408 || error.response.status >= 500;
 }
 
-export function useStudyCalendarWrites() {
+export function useStudyCalendarWrites(demo = false) {
   const cache = useQueryClient();
   const userId = useAuthStore(state => state.user?.id);
   const sessionVersion = useAuthStore(state => state.sessionVersion);
-  const active = useAuthStore(hasActiveSession);
-  const mutation = useMutation({ mutationFn: writeCalendar, retry: false });
+  const active = useAuthStore(state => demo ? isDemoPreviewEnabled(state.sessionStatus === "anonymous") : hasActiveSession(state));
+  const mutation = useMutation({
+    mutationFn: (intent: CalendarWriteIntent) => {
+      if (demo) return writeDemoCalendar(intent);
+      if (intent.kind === "duplicate") throw new Error("invalid_calendar_action");
+      return writeCalendar(intent);
+    },
+    retry: false,
+    ...(demo && { networkMode: "always" as const }),
+  });
   const inFlight = useRef(false);
   const pendingCreate = useRef<CalendarCreate>(null);
   const [uncertain, setUncertain] = useState(false);
@@ -88,15 +119,22 @@ export function useStudyCalendarWrites() {
   const listKey = [...writeOwner, plansPath] as const;
   const currentActor = () => {
     const state = useAuthStore.getState();
-    return state.user?.id === userId && state.sessionVersion === sessionVersion;
+    return state.sessionVersion === sessionVersion && (demo ? isDemoPreviewEnabled(state.sessionStatus === "anonymous") : state.user?.id === userId);
   };
+  const canWrite = () => !inFlight.current && currentActor() && (demo || hasActiveSession(useAuthStore.getState()));
 
-  const write = async (intent: WriteIntent) => {
-    if (inFlight.current || !currentActor() || !hasActiveSession(useAuthStore.getState())) return null;
+  const write = async (intent: CalendarWriteIntent) => {
+    if (!canWrite()) return null;
     inFlight.current = true;
     try {
       const result = await mutation.mutateAsync(intent);
       if (!currentActor()) return null;
+      if (demo) {
+        await notifyDemoChange(cache);
+        if (!currentActor()) return null;
+        sileo.success({ title: i18n.t(result.kind === "plan-delete" ? "teacher:calendar.plan_deleted" : "teacher:calendar.saved") });
+        return result;
+      }
       if (result.kind === "create") {
         pendingCreate.current = null;
         setUncertain(false);
@@ -136,6 +174,11 @@ export function useStudyCalendarWrites() {
       return result;
     } catch (error) {
       if (!currentActor()) return null;
+      if (demo) {
+        const key = demoCalendarRuleKey(error) ?? demoStorageErrorKey(error);
+        if (key) sileo.error({ title: i18n.t(key) });
+        throw error;
+      }
       if (intent.kind === "create") {
         const unknown = uncertainCreateError(error);
         if (!unknown) pendingCreate.current = null;
@@ -149,8 +192,12 @@ export function useStudyCalendarWrites() {
   };
 
   const create = async (plan: StudyCalendarImportPlan, newCategories: string[] = []) => {
-    if (inFlight.current || !currentActor() || !hasActiveSession(useAuthStore.getState())) return null;
+    if (!canWrite()) return null;
     const payload = { plan, new_categories: newCategories };
+    if (demo) {
+      const result = await write({ kind: "create", payload: { ...payload, request_key: crypto.randomUUID() } });
+      return result?.kind === "create" ? result.data : null;
+    }
     const existing = pendingCreate.current;
     if (existing && JSON.stringify({ plan: existing.plan, new_categories: existing.new_categories }) !== JSON.stringify(payload)) {
       sileo.error({ title: i18n.t("teacher:calendar.uncertain") });
@@ -166,6 +213,11 @@ export function useStudyCalendarWrites() {
     busy: mutation.isPending || !active,
     uncertain,
     create,
+    duplicate: async (id: string, title: string) => {
+      if (!demo) return null;
+      const result = await write({ kind: "duplicate", id, title });
+      return result?.kind === "duplicate" ? result.data : null;
+    },
     retryCreate: async () => {
       const request = pendingCreate.current;
       if (!request) return null;

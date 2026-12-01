@@ -6,7 +6,7 @@ import BaseModal from "../../../../../../../../../components/BaseModal";
 import SelectSingleInput from "../../../../../../../../../components/inputs/SelectSingleInput";
 import QueryErrorAlert from "../../../../../../../../../components/QueryErrorAlert";
 import type { ProductEntity } from "../../../../../../../infrastructure/types";
-import { invoiceFieldCanBeSelected, INVOICE_OFFER_FIELDS, INVOICE_UPDATE_FIELDS, type InvoiceProvisionalRow, type InvoiceUpdateField } from "../helpers";
+import { invoiceFieldCanBeSelected, invoiceRowForMatch, INVOICE_OFFER_FIELDS, INVOICE_UPDATE_FIELDS, type InvoiceProvisionalRow, type InvoiceUpdateField } from "../helpers";
 import { useInvoiceMatchProducts } from "./infrastructure/useServices";
 import { Comparison } from "./styles";
 
@@ -23,7 +23,7 @@ const labels = {
 export default function InvoiceProductMatch({ businessId, row, disabled, onClose, onApply }: Props) {
   const { t, i18n } = useTranslation(["business", "product", "core"]);
   const [productId, setProductId] = useState<string | null>(null);
-  const [fields, setFields] = useState<InvoiceUpdateField[]>(defaultFields);
+  const [fields, setFields] = useState<InvoiceUpdateField[] | null>(null);
   const { products, selected, options, setSearch, canInteract, scopeKey } = useInvoiceMatchProducts(businessId, productId);
   const [openedScope] = useState(scopeKey);
   const staleScope = openedScope !== scopeKey;
@@ -31,8 +31,10 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
   const loading = disabled || !canInteract || staleScope || selected.isFetching;
   const lookupBusy = loading || products.isFetching;
   const canApply = !loading && !selected.isError && product !== undefined;
-  const invalid = (field: InvoiceUpdateField) => !invoiceFieldCanBeSelected(row, field);
-  const chosen = fields.filter(field => !invalid(field));
+  const proposal = product ? invoiceRowForMatch(row, product) : row;
+  const invalid = (field: InvoiceUpdateField) => !invoiceFieldCanBeSelected(proposal, field);
+  const requestedFields = fields ?? [...new Set([...defaultFields, ...(proposal.savedPriceDivision?.fields ?? [])])];
+  const chosen = requestedFields.filter(field => !invalid(field));
   const display = (value: unknown) => value === null || value === undefined || value === "" || typeof value === "number" && !Number.isFinite(value)
     ? t("business:invoice_match_no_value") : String(value);
   const translateActive = (active: boolean | undefined) => active === undefined ? display(active) : t(active ? "business:active_label" : "business:status_inactive");
@@ -50,7 +52,7 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
   };
   const toggleField = (field: keyof typeof labels, checked: boolean) => {
     const group: readonly InvoiceUpdateField[] = field === "offer_price" ? INVOICE_OFFER_FIELDS : [field];
-    setFields(previous => checked ? [...new Set([...previous, ...group])] : previous.filter(value => !group.includes(value)));
+    setFields(checked ? [...new Set([...requestedFields, ...group])] : requestedFields.filter(value => !group.includes(value)));
   };
   const optionsList = options.map(item => ({ value: item.id, label: `${item.alias?.trim() || item.name} (${item.code?.trim() || t("business:invoice_match_no_code")})` }));
   return <BaseModal open onClose={onClose} title={t("business:invoice_match_title")} subtitle={t("business:invoice_match_help")} size="md" actions={<Stack direction={{ xs: "column-reverse", sm: "row" }} sx={{ gap: 2, width: "100%", justifyContent: "flex-end" }}>
@@ -59,10 +61,12 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
   </Stack>}>
     <Stack sx={{ gap: 2, minWidth: 0 }}>
       <SelectSingleInput label={t("business:invoice_match_select")} placeholder={t("business:invoice_match_search")} options={optionsList} value={productId}
-        onChange={id => { setProductId(id); setFields(defaultFields); }} onSearchChange={setSearch} loadingOptions={products.isFetching}
+        onChange={id => { setProductId(id); setFields(null); }} onSearchChange={setSearch} loadingOptions={products.isFetching}
         hasMore={products.hasNextPage} onLoadMore={() => { if (canInteract && !staleScope) void products.fetchNextPage(); }} disabled={disabled || !canInteract || staleScope || products.isLoading || selected.isFetching} />
       {staleScope && <Alert severity="warning">{t("business:invoice_match_scope_changed")}</Alert>}
       <QueryErrorAlert isError={products.isError || selected.isError} isFetching={lookupBusy} onRetry={() => { if (!lookupBusy) { void products.refetch(); if (productId) void selected.refetch(); } }} />
+      {product && proposal.priceDivisionNeedsReview && chosen.some(field => proposal.savedPriceDivision?.fields.some(price => price === field)) &&
+        <Alert severity="warning">{t("business:invoice_price_division.review_required")}</Alert>}
       {productId && <Box sx={{ minWidth: 0 }}>
         {selected.isFetching && !selected.isLoading && <LinearProgress />}
         <Skeleton loading={selected.isLoading}>
@@ -83,7 +87,7 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
                 <Typography aria-hidden sx={{ pt: 2 }}>→</Typography>
                 <Box><Typography variant="caption" color="text.secondary">{t("business:invoice_match_invoice")}</Typography>
                   <Typography variant="body2" color={proposed ? "text.primary" : "text.secondary"}>{proposed
-                    ? present(field, row, row.providerName) : t("business:invoice_match_no_proposal")}</Typography></Box>
+                    ? present(field, proposal, proposal.providerName) : t("business:invoice_match_no_proposal")}</Typography></Box>
               </Box>
             </Box>;
           })}
