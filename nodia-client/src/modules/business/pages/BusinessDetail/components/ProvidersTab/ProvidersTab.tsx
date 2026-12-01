@@ -6,7 +6,9 @@ import { useMediaQuery, useTheme } from "@mui/material";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import type { FC, MouseEvent } from "react";
 import { useState } from "react";
+import { Link } from "react-router";
 import useProviderContactsOpening from "./hooks/useProviderContactsOpening";
+import useDemoSuppliers from "./hooks/useDemoSuppliers";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -55,6 +57,7 @@ import {
   useExportProvidersCsv,
 } from "../../../../infrastructure/useServices";
 import type { ProviderEntity } from "../../../../infrastructure/types";
+import { demoSupplierErrorKey } from "../../../../infrastructure/demoSuppliers";
 import ProviderModal, {
   type ProviderFormData,
 } from "./components/ProviderModal";
@@ -68,27 +71,32 @@ interface Props {
   businessId: string;
   isCreateModalOpenDirectly?: boolean;
   onCloseDirectCreateModal?: () => void;
+  demoLoginState?: { demoReturnPath: string };
 }
+
+type ProviderSelection = ProviderEntity & { revision?: number };
 
 export const ProvidersTab: FC<Props> = ({
   businessId,
   isCreateModalOpenDirectly = false,
   onCloseDirectCreateModal,
+  demoLoginState,
 }) => {
   const { t, i18n } = useTranslation(["business", "core", "provider_contacts"]);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const demo = Boolean(demoLoginState);
 
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"active" | "inactive" | null>("active");
   const [contactsProvider, setContactsProvider] =
     useState<ProviderEntity | null>(null);
   const { Component: ProviderContacts, open: openContacts, loadingProviderId, failedProvider } =
-    useProviderContactsOpening(businessId, setContactsProvider);
+    useProviderContactsOpening(businessId, setContactsProvider, undefined, demo);
   const [page, setPage] = useState<number>(0);
   const [rowsPerPage, setRowsPerPage] = useState<number>(50);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedProvider, setSelectedProvider] =
-    useState<ProviderEntity | null>(null);
+    useState<ProviderSelection | null>(null);
   const [isBulkMode, setIsBulkMode] = useState(false);
   const [manageMenuAnchorEl, setManageMenuAnchorEl] =
     useState<null | HTMLElement>(null);
@@ -101,38 +109,34 @@ export const ProvidersTab: FC<Props> = ({
 
   // Confirm Dialog state
   const [confirmToggleProvider, setConfirmToggleProvider] =
-    useState<ProviderEntity | null>(null);
+    useState<ProviderSelection | null>(null);
 
-  const {
-    data: providersData,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useProviders({
+  const active = status === null ? undefined : status === "active";
+  const accountProviders = useProviders({
     page: page + 1,
     limit: rowsPerPage,
     q: {
       business_id_eq: businessId,
       name_cont: search.trim() || undefined,
-      is_active_eq: status === null ? undefined : status === "active",
+      is_active_eq: active,
       s: "created_at desc",
     },
-  });
+  }, { enabled: !demo });
+  const localProviders = useDemoSuppliers(businessId, { page: page + 1, limit: rowsPerPage, search, active }, demo);
+  const { data: providersData, isLoading, isFetching, isError, refetch } = demo ? localProviders.query : accountProviders;
   const providers = providersData?.data ?? [];
+  const visiblePage = demo && providersData && !localProviders.query.isPlaceholderData ? providersData.meta.page - 1 : page;
   const showInvoiceMappings = providers.some(provider => provider.use_ocr === true);
 
   const createMutation = useCreateProvider();
   const updateMutation = useUpdateProvider();
   const exportMutation = useExportProvidersCsv();
-  const isBusy =
-    isLoading ||
-    isFetching ||
-    createMutation.isPending ||
-    updateMutation.isPending || exportMutation.isPending;
+  const isWriting = demo ? localProviders.write.isPending : createMutation.isPending || updateMutation.isPending || exportMutation.isPending;
+  const isBusy = isLoading || isFetching || isWriting;
   const isExporting = exportMutation.isPending;
 
   const handleDownloadCurrentView = async () => {
+    if (demo) return;
     setDownloadMenuAnchorEl(null);
     if (providers.length === 0) {
       sileo.warning({
@@ -155,6 +159,7 @@ export const ProvidersTab: FC<Props> = ({
   };
 
   const handleDownloadAll = async () => {
+    if (demo) return;
     setDownloadMenuAnchorEl(null);
     try {
       const csvData = await exportMutation.mutateAsync({
@@ -198,10 +203,9 @@ export const ProvidersTab: FC<Props> = ({
   const handleConfirmToggle = async () => {
     if (!confirmToggleProvider) return;
     try {
-      await updateMutation.mutateAsync({
-        id: confirmToggleProvider.id,
-        payload: { is_active: !confirmToggleProvider.is_active },
-      });
+      const values = { is_active: !confirmToggleProvider.is_active };
+      if (demo) await localProviders.write.mutateAsync({ previous: confirmToggleProvider, values });
+      else await updateMutation.mutateAsync({ id: confirmToggleProvider.id, payload: values });
       setConfirmToggleProvider(null);
     } catch {
       // Do not close confirm dialog on error
@@ -210,7 +214,10 @@ export const ProvidersTab: FC<Props> = ({
 
   const handleFormSubmit = async (data: ProviderFormData) => {
     try {
-      if (selectedProvider) {
+      if (demo) {
+        const { name, tax, is_active } = data;
+        await localProviders.write.mutateAsync({ previous: selectedProvider ?? undefined, values: { name, tax, is_active } });
+      } else if (selectedProvider) {
         await updateMutation.mutateAsync({
           id: selectedProvider.id,
           payload: data,
@@ -231,7 +238,7 @@ export const ProvidersTab: FC<Props> = ({
   };
 
   // If bulk import view is active
-  if (isBulkMode) {
+  if (!demo && isBulkMode) {
     return (
       <ProviderBulkImport
         key={businessId}
@@ -251,6 +258,7 @@ export const ProvidersTab: FC<Props> = ({
           key={contactsProvider.id}
           providerId={contactsProvider.id}
           providerName={contactsProvider.name}
+          demoBusinessId={demo ? businessId : undefined}
           onBack={() => setContactsProvider(null)}
         />
     );
@@ -258,17 +266,23 @@ export const ProvidersTab: FC<Props> = ({
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <ProviderVisitPreference key={businessId} businessId={businessId} />
+      {demoLoginState ? (
+        <Alert severity="info" action={<Button component={Link} to="/login" state={demoLoginState}>{t("auth:login_title")}</Button>}>
+          {t("business:demo_supplier_reminders_locked")}
+        </Alert>
+      ) : <ProviderVisitPreference key={businessId} businessId={businessId} />}
       {loadingProviderId !== null && <LinearProgress aria-label={t("provider_contacts:loading")} />}
       {failedProvider && <Alert severity="error" action={<Button variant="outlined" disabled={loadingProviderId !== null || isBusy}
         onClick={() => { if (!isBusy) void openContacts(failedProvider); }}>{t("core:retry")}</Button>}>
         {t("provider_contacts:load_error")}
       </Alert>}
-      <QueryErrorAlert
+      {demo ? isError && <Alert severity="error" action={<Button variant="outlined" disabled={isFetching} onClick={() => void refetch()}>{t("core:retry")}</Button>}>
+        {t(demoSupplierErrorKey(localProviders.query.error) ?? "core:demo_storage_errors.failed")}
+      </Alert> : <QueryErrorAlert
         isError={isError}
         isFetching={isFetching}
         onRetry={refetch}
-      />
+      />}
       <BusinessStatusFilter
         layout="stacked"
         value={status}
@@ -314,6 +328,9 @@ export const ProvidersTab: FC<Props> = ({
             },
           }}
         >
+          {demo ? <Button variant="contained" startIcon={<AddIcon />} onClick={handleOpenCreate} disabled={isBusy}>
+            {t("business:add_single_provider")}
+          </Button> : <>
           <Button
             variant="outlined"
             startIcon={<FileDownloadOutlinedIcon />}
@@ -395,6 +412,7 @@ export const ProvidersTab: FC<Props> = ({
               <ListItemText>{t("business:add_bulk_providers")}</ListItemText>
             </MenuItem>
           </Menu>
+          </>}
         </Box>
       </Box>
 
@@ -503,6 +521,7 @@ export const ProvidersTab: FC<Props> = ({
                             fontFamily: "monospace",
                             color: "text.secondary",
                             fontSize: "0.8rem",
+                            overflowWrap: "anywhere",
                           }}
                         >
                           {prov.id}
@@ -727,7 +746,7 @@ export const ProvidersTab: FC<Props> = ({
         <BusinessPagination
           component="div"
           count={providersData?.meta?.total_items ?? providers.length}
-          page={page}
+          page={visiblePage}
           onPageChange={(_, newPage) => setPage(newPage)}
           rowsPerPage={rowsPerPage}
           onRowsPerPageChange={(e) => {
@@ -843,12 +862,13 @@ export const ProvidersTab: FC<Props> = ({
             : t("business:action_activate")
         }
         cancelText={t("core:cancel")}
-        isLoading={updateMutation.isPending}
+        isLoading={demo ? localProviders.write.isPending : updateMutation.isPending}
       />
 
       {/* Create / Edit Modal */}
       {(isModalOpen || isCreateModalOpenDirectly) && (
         <ProviderModal
+          demo={demo}
           open={isModalOpen || isCreateModalOpenDirectly}
           onClose={() => {
             setIsModalOpen(false);

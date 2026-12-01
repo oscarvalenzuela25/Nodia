@@ -25,9 +25,14 @@ import type { BusinessFormData } from "../../infrastructure/types";
 import BusinessModal from "../Business/components/BusinessModal";
 import { BusinessCard, BusinessName, CardFooter, CardHeader, CardsGrid, DescriptionLine, PageTitle } from "../Business/styles";
 import { StyledTab, StyledTabs } from "../BusinessDetail/styles";
+import DemoBusinessOverview from "./DemoBusinessOverview";
 import { BusinessFilters, BusinessNotice, BusinessToolbar } from "./styles";
 
+const DemoProvidersTab = lazy(() => import("../BusinessDetail/components/ProvidersTab"));
 const DemoProductsTab = lazy(() => import("../BusinessDetail/components/ProductsTab/DemoProductsTab"));
+const DemoInvoicesTab = lazy(() => import("../BusinessDetail/components/InvoicesTab"));
+const DemoListsTab = lazy(() => import("../BusinessDetail/components/ListsTab/DemoListsTab"));
+const DemoCashSection = lazy(async () => ({ default: (await import("../BusinessDetail/CashSection")).DemoCashSection }));
 const DemoSalesWorkspace = lazy(() => import("../BusinessDetail/components/SalesWorkspace/DemoSalesWorkspace"));
 
 type LoginState = { demoReturnPath: string };
@@ -36,11 +41,14 @@ const queryKey = ["demo", "business"] as const;
 const linkButton = { alignSelf: { xs: "stretch", sm: "flex-start" }, minHeight: 44 };
 const sections = [
   { key: "overview", label: "business:tab_overview" },
+  { key: "cash", label: "business:tab_cash" },
+  { key: "providers", label: "business:tab_providers" },
   { key: "products", label: "business:tab_products" },
+  { key: "invoices", label: "business:tab_invoices" },
+  { key: "lists", label: "business:market_lists.title" },
   { key: "pos", label: "business:pos.title" },
   { key: "sales", label: "business:pos.sales" },
   { key: "reports", label: "business:pos.reports" },
-  { key: "invoices", label: "business:tab_invoices" },
   { key: "collaborators", label: "business:tab_collaborators" },
 ] as const;
 const queryOptions = { networkMode: "always", retry: false, meta: { errorNotification: "handled-locally" } } as const;
@@ -206,13 +214,16 @@ function DemoBusinessDetail({ id, loginState }: { id: string; loginState: LoginS
       <Box role={mobile ? "region" : "tabpanel"} id={`${region}-panel`} aria-label={mobile ? t(selected.label) : undefined}
         aria-labelledby={mobile ? undefined : `${region}-tab-${selected.key}`} sx={{ minWidth: 0 }}>
         <Suspense fallback={<RouteLoader />}>
-          {selected.key === "overview" && <BusinessNotice variant="outlined">
-            <Typography component="h2" variant="h6">{t("business:products_count", { count: business.productsCount })}</Typography>
-            <Button variant="outlined" onClick={() => select("products")} sx={linkButton}>{t("business:manage_products")}</Button>
-          </BusinessNotice>}
+          {selected.key === "overview" && <DemoBusinessOverview businessId={id} onOpenInvoices={() => select("invoices")} />}
+          {selected.key === "cash" && <DemoCashSection businessId={id} />}
+          {selected.key === "providers" && <DemoProvidersTab businessId={id} demoLoginState={loginState} />}
           {selected.key === "products" && <DemoProductsTab businessId={id} />}
+          {selected.key === "invoices" && <Stack spacing={2}>
+            <BlockedBusinessSection loginState={loginState} message="business:demo_invoice_locked" />
+            <DemoInvoicesTab businessId={id} demo />
+          </Stack>}
+          {selected.key === "lists" && <DemoListsTab businessId={id} />}
           {saleSection && <DemoSalesWorkspace businessId={id} businessName={business.name} section={saleSection} />}
-          {selected.key === "invoices" && <BlockedBusinessSection loginState={loginState} message="business:demo_invoice_locked" />}
           {selected.key === "collaborators" && <BlockedBusinessSection loginState={loginState} message="core:demo_preview.function_locked" />}
         </Suspense>
       </Box>

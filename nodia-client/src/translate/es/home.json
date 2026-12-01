@@ -4,7 +4,7 @@
   "general_settings": "Ajustes generales",
   "demo_workspace": {
     "title": "Acceso rápido de la demo",
-    "storage_scope": "Los cambios se guardan en este navegador.",
+    "storage_scope": "Los datos de la demo se guardan en este navegador y quedan separados de tu cuenta.",
     "open_shortcut": "Abrir {{destination}}",
     "destination": "Sección del acceso rápido",
     "loading": "Cargando datos de la demo",

@@ -18,6 +18,7 @@ import BusinessPagination from "../../../../../components/BusinessPagination";
 import { formatStock, parseStockQuantity } from "../../../../../infrastructure/productStock";
 import type { GetProductsParams, ProductEntity } from "../../../../../infrastructure/types";
 import { useCreateProduct, useProducts, useUpdateProduct } from "../../../../../infrastructure/useServices";
+import type { DemoProductImageChange } from "../../../../../infrastructure/demoProductImage";
 import PriceRuleEditor from "../components/PriceRuleEditor";
 import ProductModal, { type ProductFormData } from "../components/ProductModal";
 import type { ProductSaveTarget } from "../components/ProductModal/hooks/useDeferredProductSave";
@@ -58,13 +59,13 @@ export default function DemoProductsTab({ businessId }: { businessId: string }) 
   const writing = create.isPending || update.isPending;
   const busy = products.isPending || products.isFetching || products.isError || writing;
   const close = () => setEditor(undefined);
-  const save = (data: ProductFormData, target?: ProductSaveTarget) => {
+  const save = (data: ProductFormData, target?: ProductSaveTarget, demoPhoto?: DemoProductImageChange) => {
     const { expected_version, price_update_target_expected_version, ...fields } = data;
-    if (target) return update.mutateAsync({ id: target.id, payload: {
+    if (target) return update.mutateAsync({ id: target.id, demoPhoto, payload: {
       ...fields, expected_version: target.version ?? expected_version,
       ...(price_update_target_expected_version !== undefined && { price_update_target_expected_version }),
     } });
-    return create.mutateAsync({ ...fields, business_id: businessId });
+    return create.mutateAsync({ ...fields, business_id: businessId, demoPhoto });
   };
   const presenceOptions = (["all", "present", "missing"] as const).map(value => (
     { value, label: t(`business:product_presence_${value}`) }

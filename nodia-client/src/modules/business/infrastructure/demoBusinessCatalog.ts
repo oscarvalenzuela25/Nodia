@@ -1,9 +1,12 @@
 import { z } from "zod";
+import { canUseDemoData } from "../../../demo/demoQuerySync";
 import { DemoStorageError } from "../../../demo/demoStorage";
+import useAuthStore from "../../../store/authStore";
 import { roundSalePrice, SALE_PRICE_MAX } from "../../../utils/salePrice";
 import {
   readBusinessDemo, requireDemoBusiness, writeBusinessDemo, type BusinessDemoState,
 } from "./demoBusinessState";
+import { validateDemoProductImage, type DemoProductImageChange } from "./demoProductImage";
 import { MEASUREMENT_UNITS } from "./measurementUnits";
 import { changedPriceUpdateFields, previewPriceUpdate } from "./priceUpdate";
 import { normalizeProductAlias, productAliasFits } from "./productAliases";
@@ -60,7 +63,7 @@ const productFields = z.strictObject({
   allow_zero_stock_sales: z.boolean().optional(),
   stock: z.number().refine(isStockQuantity).optional(),
   is_active: z.boolean().optional(),
-  provider_id: z.null().optional(),
+  provider_id: z.uuidv4().nullable().optional(),
 });
 const createSchema = productFields.extend({ business_id: z.uuidv4() });
 const updateSchema = productFields.partial().extend({
@@ -111,6 +114,12 @@ function verifyUnique(state: BusinessDemoState, product: ProductEntity) {
 
 function requireProduct(state: BusinessDemoState, businessId: string, id: string): ProductEntity {
   return state.products.find(row => row.id === id && row.business_id === businessId) ?? conflict("product:not_found");
+}
+
+function verifyProviderScope(state: BusinessDemoState, businessId: string, providerId?: string | null) {
+  if (providerId && !state.suppliers.some(row => row.business_id === businessId && row.id === providerId)) {
+    invalid("product:demo_provider_unavailable");
+  }
 }
 
 function pushSnapshot(state: BusinessDemoState, product: ProductEntity, now: string) {
@@ -173,6 +182,7 @@ function nextVersion(product: ProductEntity) {
 export function applyDemoProductCreate(state: BusinessDemoState, payload: CreateProductPayload, now: string) {
   const { business_id, ...data } = readFields(createSchema, payload);
   requireDemoBusiness(state, business_id);
+  verifyProviderScope(state, business_id, data.provider_id);
   validateStock(undefined, data);
   const product = projectPrice({
     ...data,
@@ -205,6 +215,7 @@ export function applyDemoProductUpdate(state: BusinessDemoState, businessId: str
   const { expected_version, price_update_target_expected_version, ...fields } = readFields(updateSchema, payload);
   const before = requireProduct(state, businessId, id);
   if (before.version !== expected_version) conflict("product:version_conflict");
+  verifyProviderScope(state, businessId, fields.provider_id);
   validateStock(before, fields);
   const updated = projectPrice({ ...before, ...fields, version: nextVersion(before), updated_at: now });
   verifyUnique(state, updated);
@@ -276,8 +287,30 @@ export function projectDemoProducts(state: BusinessDemoState, params: GetProduct
 export const getDemoProducts = async (params: GetProductsParams, signal?: AbortSignal) =>
   projectDemoProducts(await readBusinessDemo(signal), params);
 
-export const getDemoProduct = async (businessId: string, id: string, signal?: AbortSignal) =>
-  requireProduct(await readBusinessDemo(signal), businessId, id);
+export async function getDemoProduct(businessId: string, id: string, signal?: AbortSignal) {
+  const state = await readBusinessDemo(signal);
+  const product = requireProduct(state, businessId, id);
+  const supplier = state.suppliers.find(row => row.id === product.provider_id && row.business_id === businessId);
+  return supplier ? { ...product, provider: supplier } : product;
+}
+
+export async function getDemoProductImage(businessId: string, id: string, signal?: AbortSignal): Promise<Blob | null> {
+  const sessionVersion = useAuthStore.getState().sessionVersion;
+  const state = await readBusinessDemo(signal);
+  requireProduct(state, businessId, id);
+  const image = state.productImages?.[id];
+  if (image) await validateDemoProductImage(image);
+  signal?.throwIfAborted();
+  assertPhotoContext(sessionVersion);
+  return image?.blob ?? null;
+}
+
+export async function getDemoProductProviderOptions(businessId: string, selectedId?: string | null, signal?: AbortSignal) {
+  const state = await readBusinessDemo(signal);
+  requireDemoBusiness(state, businessId);
+  return state.suppliers.filter(row => row.business_id === businessId && (row.is_active || row.id === selectedId))
+    .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+}
 
 export async function getDemoProductByBarcode(businessId: string, value: string, signal?: AbortSignal) {
   const barcode = readFields(z.string().refine(value => !/\p{Cc}/u.test(value) && value.trim() === value && value.length <= 255 && value.length > 0), value);
@@ -285,8 +318,34 @@ export async function getDemoProductByBarcode(businessId: string, value: string,
   return data[0] ?? null;
 }
 
-export const createDemoProduct = (payload: CreateProductPayload) =>
-  writeBusinessDemo(state => applyDemoProductCreate(state, payload, new Date().toISOString()));
+function applyDemoProductImage(state: BusinessDemoState, product: ProductEntity, photo?: DemoProductImageChange): ProductEntity {
+  if (photo?.kind === "replace") {
+    const images = state.productImages ??= {};
+    images[product.id] = photo.image;
+  } else if (photo?.kind === "remove" && state.productImages) {
+    delete state.productImages[product.id];
+  }
+  return product;
+}
 
-export const updateDemoProduct = (businessId: string, id: string, payload: UpdateProductPayload) =>
-  writeBusinessDemo(state => applyDemoProductUpdate(state, businessId, id, payload, new Date().toISOString()));
+function assertPhotoContext(sessionVersion: number): void {
+  if (!canUseDemoData() || useAuthStore.getState().sessionVersion !== sessionVersion) {
+    throw new DOMException("Visitor context ended", "AbortError");
+  }
+}
+
+export async function createDemoProduct(payload: CreateProductPayload, photo?: DemoProductImageChange): Promise<ProductEntity> {
+  const sessionVersion = useAuthStore.getState().sessionVersion;
+  assertPhotoContext(sessionVersion);
+  if (photo?.kind === "replace") await validateDemoProductImage(photo.image);
+  assertPhotoContext(sessionVersion);
+  return writeBusinessDemo(state => applyDemoProductImage(state, applyDemoProductCreate(state, payload, new Date().toISOString()), photo));
+}
+
+export async function updateDemoProduct(businessId: string, id: string, payload: UpdateProductPayload, photo?: DemoProductImageChange): Promise<ProductEntity> {
+  const sessionVersion = useAuthStore.getState().sessionVersion;
+  assertPhotoContext(sessionVersion);
+  if (photo?.kind === "replace") await validateDemoProductImage(photo.image);
+  assertPhotoContext(sessionVersion);
+  return writeBusinessDemo(state => applyDemoProductImage(state, applyDemoProductUpdate(state, businessId, id, payload, new Date().toISOString()), photo));
+}

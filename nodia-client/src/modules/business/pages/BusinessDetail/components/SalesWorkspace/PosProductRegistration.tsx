@@ -4,6 +4,7 @@ import { useCreateProduct, useUpdateProduct } from "../../../../infrastructure/u
 import { usePagedProviderOptions } from "../../../../infrastructure/usePagedOptions";
 import { useDemoSalePort } from "../../../../infrastructure/demoSalePort";
 import type { ProductEntity } from "../../../../infrastructure/types";
+import type { DemoProductImageChange } from "../../../../infrastructure/demoProductImage";
 
 type Props = { businessId: string; barcode: string; onClose: () => void; onRegistered: (product: ProductEntity) => void | Promise<void> };
 
@@ -13,10 +14,11 @@ export default function PosProductRegistration({ businessId, barcode, onClose, o
   const create = useCreateProduct();
   const update = useUpdateProduct();
   const providers = usePagedProviderOptions(businessId, !demo);
-  const save = async (data: ProductFormData, target?: ProductSaveTarget): Promise<ProductEntity> => {
+  const save = async (data: ProductFormData, target?: ProductSaveTarget, demoPhoto?: DemoProductImageChange): Promise<ProductEntity> => {
     const { expected_version, ...fields } = data;
-    if (target) return update.mutateAsync({ id: target.id, payload: { ...fields, expected_version: target.version ?? expected_version } });
-    return create.mutateAsync({ ...fields, business_id: businessId });
+    if (target) return update.mutateAsync({ id: target.id, payload: { ...fields, expected_version: target.version ?? expected_version },
+      ...(demoPhoto && { demoPhoto }) });
+    return create.mutateAsync({ ...fields, business_id: businessId, ...(demoPhoto && { demoPhoto }) });
   };
   return <ProductModal open businessId={businessId} initialBarcode={barcode} onClose={onClose} onSubmit={save} onSaved={onRegistered}
     providers={demo ? [] : providers.providers} isSubmitting={create.isPending || update.isPending}

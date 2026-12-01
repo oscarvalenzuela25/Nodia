@@ -1,17 +1,24 @@
 # Progreso del MVP — Nodia
 
+**Modo demo — candidato de activación del 2026-12-01.** Negocios incorpora
+Proveedores y Contactos, visitas, Listas, facturas manuales con adjuntos,
+fotos de producto y Caja manual con Resumen. La prueba de sesión creó
+marcadores separados, cerró sesión en dos pestañas y recuperó los datos
+de demo. El interruptor se verificó con dos builds compatibles y su
+adopción pública se ejecuta por CI/CD. [Resultados locales](../evidence/demo-activation-local-20261201.md).
+
 **Modo demo — QA DEMO-06 del 2026-11-30.** El candidato local pasó la
 separación visitante/cuenta, el restablecimiento en ocho almacenes y el
 ensayo ON → OFF → ON en el mismo origen. Los bloqueos de visitante se
-verificaron sin tráfico de producto. La adopción espera la matriz del
-primer release, su configuración en CI/CD y la aceptación en
-preproducción. [Resultados](../evidence/demo-06-qa-and-release-rehearsal-20261130.md) ·
+verificaron sin tráfico de producto. Se confirmó un primer lanzamiento con
+la matriz completa y separación permanente entre demo y cuenta. El usuario
+indicó validar en laboratorio y promover a producción para ese lanzamiento.
+La ronda correspondió al alcance disponible al cierre de DEMO-06. [Resultados](../evidence/demo-06-qa-and-release-rehearsal-20261130.md) ·
 [Plan de activación y reversión](117-browser-demo-mode-plan.md#13-qa-y-preparación-de-la-activación--2026-11-30).
 
 **Modo demo — candidato DEMO-05 del 2026-11-30.** Negocios permite gestionar
 Productos e inventario y confirmar ventas de prueba en POS sin sesión.
 IndexedDB guarda la venta, el stock y el comprobante en la misma transacción.
-Las operaciones complementarias de Negocios siguen pendientes.
 [Plan117 §12](117-browser-demo-mode-plan.md#12-candidato-demo-05--2026-11-30).
 
 **Actividad de conexiones IA — 2026-11-30.** La rama local incorpora los

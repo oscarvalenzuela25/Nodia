@@ -43,6 +43,17 @@ describe("ProviderModal Component", () => {
     expect(screen.getByTestId("provider-active-switch")).toBeInTheDocument();
   });
 
+  it("keeps the demo supplier form editable and omits OCR and reminder settings", async () => {
+    render(<ProviderModal open demo onClose={mockOnClose} onSubmit={mockOnSubmit} />);
+
+    expect(screen.queryByTestId("provider-use-ocr-checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Hora de alarma de visitas" })).not.toBeInTheDocument();
+    const name = screen.getByRole("textbox", { name: /Nombre de Empresa \/ Proveedor/ });
+    await user.type(name, "Proveedor local");
+    await user.click(screen.getByTestId("save-provider-btn"));
+    await waitFor(() => expect(mockOnSubmit).toHaveBeenCalledWith(expect.objectContaining({ name: "Proveedor local", use_ocr: false })));
+  });
+
   it("progressively discloses instructions input when primary column input is typed into", async () => {
     render(
       <ProviderModal

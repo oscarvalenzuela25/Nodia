@@ -10,6 +10,8 @@ import type { CashMutationOutcome, CashScope } from "../../../../../../infrastru
 import { formatCashAmount } from "../../../../../../infrastructure/cashValues";
 import { invoiceKeys } from "../../../../../../infrastructure/queryKeys";
 import { getInvoiceEditSource, type InvoiceEditSource } from "../../../../../../infrastructure/services";
+import { getDemoInvoiceEditSource } from "../../../../../../infrastructure/demoBusinessAccountingReads";
+import { isDemoPreviewEnabled } from "../../../../../../../../routes/demoPolicy";
 import { useCashMutation } from "../../../../../../infrastructure/useCashServices";
 import { usePagedProviderOptions } from "../../../../../../infrastructure/usePagedOptions";
 import { CashMutationFeedback } from "../../../CashTab/CashEditors/CashMutationFeedback";
@@ -18,6 +20,7 @@ import InvoiceModal from "./InvoiceModal";
 import { buildInvoiceCommand, toInvoiceFormData, type InvoiceFormSubmitData } from "./invoiceCommands";
 
 function matchesScope(scope: CashScope, auth: ReturnType<typeof useAuthStore.getState>): boolean {
+  if (scope.local) return auth.sessionVersion === scope.sessionVersion && isDemoPreviewEnabled(auth.sessionStatus === "anonymous");
   return auth.user?.id === scope.actorId &&
     auth.sessionVersion === scope.sessionVersion &&
     hasActiveSession(auth);
@@ -34,20 +37,21 @@ export default function InvoiceEditor({ scope, invoiceId, onClose }: {
   const [latest, setLatest] = useState<InvoiceEditSource>();
   const mutation = useCashMutation(scope);
   const source = useQuery({
-    queryKey: [...invoiceKeys.all, "edit-source", scope, invoiceId],
+    queryKey: [...(scope.local ? ["demo", "business-invoices"] : invoiceKeys.all), "edit-source", scope, invoiceId],
     queryFn: async ({ signal }) => {
       if (!invoiceId || !matchesScope(scope, useAuthStore.getState())) {
         throw new Error("Unexpected invoice scope");
       }
       try {
-        return await getInvoiceEditSource(scope.businessId, invoiceId, signal);
+        return await (scope.local ? getDemoInvoiceEditSource : getInvoiceEditSource)(scope.businessId, invoiceId, signal);
       } catch (error) {
-        if (!signal.aborted && matchesScope(scope, useAuthStore.getState())) notifyHttpError(error);
+        if (!scope.local && !signal.aborted && matchesScope(scope, useAuthStore.getState())) notifyHttpError(error);
         throw error;
       }
     },
     refetchOnMount: "always",
     enabled: Boolean(invoiceId && !invoice && active),
+    ...(scope.local ? { networkMode: "always" as const, retry: false, meta: { errorNotification: "handled-locally" } } : {}),
   });
 
   // Freeze the exact source presented in the form. A background fetch must
@@ -56,7 +60,7 @@ export default function InvoiceEditor({ scope, invoiceId, onClose }: {
     setInvoice(source.data);
   }
   const providers = usePagedProviderOptions(scope.businessId, active && (!invoiceId || Boolean(invoice)), {
-    actorScope: [scope.actorId, scope.sessionVersion],
+    ...(scope.local ? { demo: true } : { actorScope: [scope.actorId, scope.sessionVersion] }),
   });
 
   if (invoiceId && !invoice) {

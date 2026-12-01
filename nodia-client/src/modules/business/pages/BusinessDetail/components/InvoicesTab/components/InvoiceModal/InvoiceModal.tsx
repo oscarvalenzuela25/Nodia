@@ -604,7 +604,7 @@ export const InvoiceModal: FC<Props> = ({
             </Grid>
           )}
 
-          <Grid size={{ xs: 12 }}>
+          {!cash?.scope.local && <Grid size={{ xs: 12 }}>
             <Controller
               name="path_storage"
               control={control}
@@ -624,7 +624,7 @@ export const InvoiceModal: FC<Props> = ({
                 />
               )}
             />
-          </Grid>
+          </Grid>}
 
 
           <Grid size={{ xs: 12 }}>

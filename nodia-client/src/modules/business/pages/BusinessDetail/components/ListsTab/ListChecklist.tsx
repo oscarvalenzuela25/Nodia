@@ -10,10 +10,9 @@ import type { FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
-import { notifyHttpError } from "../../../../../../config/httpFeedback";
-import { isShoppingListScopeError, isUncertainListWrite, shoppingListHttpStatus, updateListCheck } from "./infrastructure/services";
+import { isShoppingListScopeError, isUncertainListWrite, shoppingListStatus } from "./infrastructure/services";
 import type { ShoppingListDetail, ShoppingListItem, ShoppingListSummary } from "./infrastructure/services";
-import { shoppingListKeys, useHasListScope, useListScopeGuard, useShoppingListDetail } from "./infrastructure/useServices";
+import { invalidateShoppingListWrite, notifyShoppingListError, shoppingListKeys, shoppingListTransport, useHasListScope, useListScopeGuard, useShoppingListDetail } from "./infrastructure/useServices";
 import type { ShoppingListScope } from "./infrastructure/useServices";
 import { formatListQuantity } from "./listDraft";
 import { mergeListMark } from "./listMarks";
@@ -165,7 +164,7 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
   const mark = useMutation({
     retry: false,
     mutationFn: (payload: { checked: boolean; check_version: number }) =>
-      updateListCheck(scope.businessId, listId, item.id, payload),
+      shoppingListTransport(scope).updateListCheck(scope.businessId, listId, item.id, payload),
   });
 
   const recheck = async (wanted: boolean) => {
@@ -197,11 +196,12 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
       queryClient.setQueryData<ShoppingListDetail>(shoppingListKeys.detail(scope, listId), old => old && ({
         ...old, items: old.items.map(entry => mergeListMark(entry, result)),
       }));
+      if (scope.demo) invalidateShoppingListWrite(queryClient, scope, listId);
       sileo.success({ title: t("business:market_lists.check_saved") });
     } catch (error) {
       if (!canUseResult()) return;
-      notifyHttpError(error);
-      const status = shoppingListHttpStatus(error);
+      notifyShoppingListError(scope, error);
+      const status = shoppingListStatus(error);
       if (status === 401 || status === 403) {
         pauseAccess();
         void queryClient.invalidateQueries({ queryKey: shoppingListKeys.list(scope) });

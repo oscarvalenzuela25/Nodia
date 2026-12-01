@@ -326,7 +326,8 @@ Orden por componente: captura del checkout limpio **antes** de npm/build → lin
 streaming → upload. Server añade una instalación Linux limpia de dependencias
 productivas con scripts deshabilitados y verifica módulos nativos; no recompila
 TypeScript. Client empaqueta el `dist` que ya contiene sus variables públicas de
-producción. El hash de esa configuración también queda vinculado al paquete.
+producción. El hash de esa configuración y el estado efectivo del modo demo
+quedan vinculados al paquete.
 
 `artifact-release.mjs` expone capture, package y verify. Ejemplo Linux para Server
 en el runner, situándose en la raíz (las fases intermedias siguen en ci.yml):
@@ -343,8 +344,8 @@ Cada artefacto `client|server-<SHA>-<run_id>-<run_attempt>` contiene exactamente
 | Archivo | Función |
 | --- | --- |
 | Release `.tar.gz` | Assets Client o runtime completo API/worker/CLI de recuperación |
-| Release `.manifest.json` | Inventario y hashes; contrato v1 compatible con staging |
-| `build-metadata.json` | Componente, commit, repositorio, evento, ref, run e intento |
+| Release `.manifest.json` | Inventario y hashes, con el booleano `demo_mode_enabled` para Client |
+| `build-metadata.json` | Componente, commit, repositorio, evento, ref, run e intento. Client incluye `demo_mode_enabled` y la huella pública |
 | `artifact-result.json` | Nombres y hashes que enlazan los tres anteriores |
 
 Los ZIP nuevos se conservan **14 días para Server** y **un día para Client**.
@@ -433,6 +434,44 @@ selecciona sus artefactos en el siguiente CI. Si faltan refs, permisos o una
 version confirmada, falla cerrado. El gateway antiguo de solo identidad no
 acredita una version desplegada. Development/PR validan sin secretos productivos.
 
+### Interruptor de modo demo
+
+`VITE_DEMO_MODE` es una variable pública del environment `production`. CI
+incorpora su estado al compilar Client junto a `VITE_API_URL` y
+`VITE_GOOGLE_CLIENT_ID`. Ausencia, cadena vacía y `false` producen OFF. El
+valor exacto `true` produce ON. Los demás valores se rechazan. La huella de
+configuración usa el booleano normalizado `demo_mode_enabled` y lo vincula
+al manifiesto y al metadata del artefacto. CD verifica ese estado y la
+huella esperada antes de efectos de publicación. Un marcador de Pages
+anterior a la inclusión del estado se considera una configuración distinta
+y selecciona un nuevo artefacto de Client con el estado efectivo actual.
+
+1. Adoptar primero el contrato de entrega con OFF. Antes de activar, cerrar
+   toda la matriz de [Plan117](../../docs/mvp/117-browser-demo-mode-plan.md#13-qa-y-preparación-de-la-activación--2026-11-30),
+   verificar ON y OFF en un mismo origen aislado y conservar la identificación
+   de sus artefactos y del Server compatible. Para este lanzamiento el usuario
+   indicó usar el laboratorio local y comprobar luego la entrega productiva.
+2. Para activar, fijar `VITE_DEMO_MODE=true` antes del merge de activación a
+   `master`. Mantener ese valor durante CI y CD. El `push` resultante ejecuta
+   `Nodia CI`, que selecciona Client cuando detecta la configuración pública
+   distinta incluso con contenido de Client y Server idéntico. El cambio de
+   variable requiere ese `push` para generar un artefacto de producción.
+3. Confirmar el CI exitoso y la entrega verificada desde su SHA e intento
+   exactos. Registrar la huella, el estado efectivo, el ID de despliegue de
+   Pages y la versión PWA. Comprobar una sesión de visitante limpia y el
+   recorrido de cuenta descrito en el plan.
+4. Para revertir, fijar `VITE_DEMO_MODE=false` y hacer el merge de reversión
+   a `master`. El nuevo `push` reconstruye Client con el mismo esquema de datos
+   y contrato de API. Confirmar el nuevo run de entrega y la versión PWA
+   publicada. Mantener el almacenamiento de la demo y recargar las pestañas
+   para que adopten el build OFF.
+
+El CD admite artefactos de un `push` exitoso al `master` vigente. El `run`
+y su intento se conservan como evidencia de entrega. La ruta de recuperación
+usa un nuevo build OFF con ese origen de CI y la aceptación previa del
+artefacto compatible. La retención de artefactos se mantiene según la tabla
+anterior.
+
 cd-release.mjs descarga el ZIP original de Actions por ID, comprueba su digest
 oficial, repositorio/run/attempt y cuatro archivos permitidos. artifact-release
 verify valida fuente, manifiesto y contenido; no repite build ni TypeScript.
@@ -444,8 +483,8 @@ entre VPS y Pages ni rollback automatico de la base por fallar el frontend.
 Client usa la API oficial Pages: assets estaticos, BLAKE3 y MIME con versiones
 fijadas en pages-assets/package-lock.json. Solo envia dist y sus cabeceras o
 redirecciones; rechaza Functions, _worker.js, _routes.json, configuracion Wrangler,
-enlaces y archivos operativos. El marcador fija SHA, arbol, hash de las dos
-variables publicas y CI run/attempt. Los secretos Cloudflare/SSH se inyectan en
+enlaces y archivos operativos. El marcador fija SHA, arbol, huella de
+configuración pública y CI run/attempt. Los secretos Cloudflare/SSH se inyectan en
 pasos separados. El protocolo se contrasto con Wrangler 4.161.0 publicado;
 se usa la API directamente para evitar sus reintentos internos de escrituras.
 

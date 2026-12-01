@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { DemoStorageError, readDemoRecord, writeDemoAggregate } from "../../../demo/demoStorage";
+import { accountingMatchesBusinesses, demoBusinessAccountingSchema, type DemoBusinessAccounting } from "./demoBusinessAccountingSchema";
+import { demoProductImageSchema, type DemoProductImage } from "./demoProductImage";
+import { demoShoppingListsSchema, type DemoShoppingList } from "./demoShoppingListsSchema";
+import { demoSupplierContactSchema, demoSupplierSchema, type DemoSupplier, type DemoSupplierContact } from "./demoSupplierSchemas";
 import { editableQuantitySchema, measurementUnitSchema, saleSchema } from "./salesSchemas";
 import type { Sale } from "./salesTypes";
 import type { ProductEntity, ProductLogEntity } from "./types";
@@ -55,7 +59,7 @@ const productHistory = productData.extend({
 const product = productData.extend({
   id,
   business_id: id,
-  provider_id: z.null().optional(),
+  provider_id: id.nullable().optional(),
   is_offer_enabled: z.boolean().optional(),
   track_stock: z.boolean().optional(),
   allow_zero_stock_sales: z.boolean().optional(),
@@ -78,6 +82,11 @@ const schema = z.strictObject({
   sales: z.array(saleSchema),
   saleReceipts: z.record(receiptKey, z.object({ businessId: id, fingerprint: z.string().regex(/^[a-f0-9]{64}$/u), sale: saleSchema })),
   productLogs: z.array(productHistory),
+  productImages: z.record(id, demoProductImageSchema).optional(),
+  accounting: demoBusinessAccountingSchema.optional(),
+  shoppingLists: demoShoppingListsSchema.optional(),
+  suppliers: z.array(demoSupplierSchema).default([]),
+  supplierContacts: z.array(demoSupplierContactSchema).default([]),
 });
 
 export type DemoBusiness = z.infer<typeof business>;
@@ -88,6 +97,11 @@ export type BusinessDemoState = {
   sales: Sale[];
   saleReceipts: Record<string, { businessId: string; fingerprint: string; sale: Sale }>;
   productLogs: ProductLogEntity[];
+  productImages?: Record<string, DemoProductImage>;
+  accounting?: DemoBusinessAccounting;
+  shoppingLists?: DemoShoppingList[];
+  suppliers: DemoSupplier[];
+  supplierContacts: DemoSupplierContact[];
 };
 
 export class DemoBusinessError extends DemoStorageError {
@@ -107,20 +121,30 @@ function toUniqueSet(rows: readonly { id: string }[]): Set<string> {
 }
 
 export function parseBusinessDemo(value: unknown): BusinessDemoState {
-  if (value === undefined) return { version: 1, businesses: [], products: [], sales: [], saleReceipts: {}, productLogs: [] };
+  if (value === undefined) return { version: 1, businesses: [], products: [], sales: [], saleReceipts: {}, productLogs: [],
+    suppliers: [], supplierContacts: [] };
   const saved = schema.safeParse(value);
   if (!saved.success) throw new DemoStorageError("invalid", saved.error);
-  const { businesses, products, sales, saleReceipts, productLogs } = saved.data;
+  const { businesses, products, sales, saleReceipts, productLogs, productImages, accounting, shoppingLists, suppliers, supplierContacts } = saved.data;
   const businessIds = toUniqueSet(businesses);
   const productIds = toUniqueSet(products);
   const productScopes = new Map(products.map(item => [item.id, item.business_id]));
   const saleIds = toUniqueSet(sales);
+  const supplierIds = toUniqueSet(suppliers);
+  const supplierScopes = new Map(suppliers.map(row => [row.id, row.business_id]));
+  toUniqueSet(supplierContacts);
   const matchesScope = (sale: Sale) => businessIds.has(sale.business_id) &&
     sale.items.every(item => productScopes.get(item.product_id) === sale.business_id);
   toUniqueSet(productLogs);
-  if (products.some(row => !businessIds.has(row.business_id)) ||
+  if (suppliers.some(row => !businessIds.has(row.business_id)) || supplierContacts.some(row => !supplierIds.has(row.provider_id)) ||
+    products.some(row => !businessIds.has(row.business_id) || (row.provider_id && supplierScopes.get(row.provider_id) !== row.business_id)) ||
     sales.some(sale => !matchesScope(sale)) ||
     productLogs.some(log => !productIds.has(log.product_id)) ||
+    (productImages && Object.keys(productImages).some(productId => !productIds.has(productId))) ||
+    (accounting && (!accountingMatchesBusinesses(accounting, businessIds) || accounting.invoices.some(row =>
+      row.provider_id !== null && supplierScopes.get(row.provider_id) !== row.business_id))) ||
+    shoppingLists?.some(list => !businessIds.has(list.business_id) ||
+      [...list.items, ...list.initial.items].some(item => productScopes.get(item.product_id) !== list.business_id)) ||
     Object.entries(saleReceipts).some(([key, receipt]) =>
       !key.startsWith(`${receipt.businessId}:`) || receipt.sale.business_id !== receipt.businessId ||
       !saleIds.has(receipt.sale.id) || !matchesScope(receipt.sale))) {

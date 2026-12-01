@@ -1,5 +1,6 @@
 import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useTranslation } from "react-i18next";
@@ -15,12 +16,12 @@ import { roundSalePrice } from "../../../../../../../../utils/salePrice";
 import SelectSingleInput from "../../../../../../../../components/inputs/SelectSingleInput";
 import type { SelectSingleInputProps } from "../../../../../../../../components/inputs/SelectSingleInput/types";
 import type { ProductEntity, ProviderEntity } from "../../../../../../infrastructure/types";
-import ProductImageDraft from "./ProductImageDraft";
+import ProductImageDraft, { type ProductPhotoDraft } from "./ProductImageDraft";
 import ProductAliasInput from "../../../../../../components/ProductAliasInput";
 import { normalizeProductAlias, productAliasFits, productAliasUsesName, resolveProductAlias } from "../../../../../../infrastructure/productAliases";
 import PriceSuggestion from "../PriceSuggestion";
 import { useDeferredProductSave } from "./hooks/useDeferredProductSave";
-import type { ProductImageChange, ProductSaveTarget } from "./hooks/useDeferredProductSave";
+import type { ProductSaveTarget } from "./hooks/useDeferredProductSave";
 import { MEASUREMENT_UNITS } from "../../../../../../infrastructure/measurementUnits";
 import { productCodeFits } from "../../../../../../infrastructure/productCodes";
 import { parseStockQuantity } from "../../../../../../infrastructure/productStock";
@@ -36,6 +37,8 @@ import PriceUpdatePreview from "../../../../../../components/PriceUpdatePreview"
 import { changedPriceUpdateFields, previewPriceUpdate, priceUpdateRule } from "../../../../../../infrastructure/priceUpdate";
 import { useInvoiceMatchProduct } from "../ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices";
 import { BusinessDemoCatalogContext } from "../../../../../../infrastructure/demoBusinessCatalogContext";
+import { getDemoProductProviderOptions } from "../../../../../../infrastructure/demoBusinessCatalog";
+import type { DemoProductImageChange } from "../../../../../../infrastructure/demoProductImage";
 import { FormContainer, SwitchWrapper, StyledFormControlLabel, StyledSwitch, ModalActionsContainer } from "./styles";
 import { calculateProductPricing, PRODUCT_PRICE_MAX, validProductTaxRate, type ProductPricingField } from "./productPricing";
 
@@ -71,7 +74,8 @@ export type ProductFormData = Omit<ProductFormValues, "track_stock" | "allow_zer
 };
 type ProductFormInput = z.input<typeof productSchema>;
 interface Props {
-  open: boolean; onClose: () => void; onSubmit: (data: ProductFormData, target?: ProductSaveTarget) => Promise<ProductEntity>;
+  open: boolean; onClose: () => void;
+  onSubmit: (data: ProductFormData, target?: ProductSaveTarget, demoPhoto?: DemoProductImageChange) => Promise<ProductEntity>;
   onSaved?: (product: ProductEntity) => void | Promise<void>;
   businessId: string;
   initialData?: ProductEntity | null; providers?: ProviderEntity[];
@@ -94,7 +98,8 @@ const initialTaxRate = (product?: ProductEntity | null) => {
   const derived = Math.round((product.cost_price_tax / product.cost_price - 1) * 100);
   return derived >= 0 ? derived : 19;
 };
-type Saving = Pick<ReturnType<typeof useDeferredProductSave>, "save" | "busy" | "adoptReviewed"> &
+type Saving = { save: (data: ProductFormData, image: ProductPhotoDraft) => Promise<ProductEntity> } &
+  Pick<ReturnType<typeof useDeferredProductSave>, "busy" | "adoptReviewed"> &
   Partial<Pick<ReturnType<typeof useDeferredProductSave>, "savedProduct" | "phase" | "pendingIntent" | "reconcile" | "cancel">>;
 
 function SessionProductModal(props: Props) {
@@ -106,32 +111,46 @@ function LocalProductModal(props: Props) {
   const [reviewed, setReviewed] = useState<ProductEntity>();
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const save: Saving["save"] = async (data) => {
+  const supplierId = (reviewed ?? props.initialData)?.provider_id;
+  const { data: supplierOptions, isFetching, error, refetch } = useQuery({ queryKey: ["demo", "product-providers", props.businessId, supplierId],
+    queryFn: ({ signal }) => getDemoProductProviderOptions(props.businessId, supplierId, signal),
+    enabled: props.open && canUseDemoData(), networkMode: "always", retry: false,
+    meta: { errorNotification: "handled-locally" } });
+  const save: Saving["save"] = async (data, image) => {
     if (pending.current) throw new Error("product_save_pending");
     const current = reviewed ?? props.initialData;
     if (current && current.version === undefined) throw new DemoStorageError("invalid");
     const target = current && { id: current.id, version: current.version! };
+    let demoPhoto: DemoProductImageChange | undefined;
+    if (image.kind === "replace") {
+      if (!image.prepared) throw new DemoStorageError("invalid");
+      demoPhoto = { kind: "replace", image: image.prepared };
+    } else if (image.kind === "remove") demoPhoto = { kind: "remove" };
     pending.current = true;
     setBusy(true);
     try {
-      return await props.onSubmit(data, target ?? undefined);
+      return await props.onSubmit(data, target ?? undefined, demoPhoto);
     } finally {
       pending.current = false;
       setBusy(false);
     }
   };
-  return <ProductEditor {...props} saving={{ save, busy, savedProduct: reviewed, adoptReviewed: setReviewed }} />;
+  return <ProductEditor {...props} providers={supplierOptions} providerSearch={{ loadingOptions: isFetching }}
+    localProviderQuery={{ isFetching, error, refetch }} saving={{ save, busy, savedProduct: reviewed, adoptReviewed: setReviewed }} />;
 }
 
 export const ProductModal = (props: Props) => (
   useContext(BusinessDemoCatalogContext) ? <LocalProductModal {...props} /> : <SessionProductModal {...props} />
 );
 
-function ProductEditor({ open, onClose, onSaved, businessId, initialData, initialBarcode, providers = [], providerSearch, isSubmitting: submitting = false, saving }: Props & { saving: Saving }) {
+type LocalProviderQuery = { isFetching: boolean; error: Error | null; refetch: () => Promise<unknown> };
+
+function ProductEditor({ open, onClose, onSaved, businessId, initialData, initialBarcode, providers = [], providerSearch,
+  isSubmitting: submitting = false, localProviderQuery, saving }: Props & { saving: Saving; localProviderQuery?: LocalProviderQuery }) {
   const { t, i18n } = useTranslation(["business", "core", "product"]);
   const catalog = useContext(BusinessDemoCatalogContext);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
-  const [imageChange, setImageChange] = useState<ProductImageChange>({ kind: "keep" });
+  const [imageChange, setImageChange] = useState<ProductPhotoDraft>({ kind: "keep" });
   const [restoredProduct] = useState(() => saving.savedProduct ?? initialData);
   const [openingBarcode] = useState(initialBarcode);
   const focusProductName = Boolean(openingBarcode && !initialData && !restoredProduct);
@@ -402,11 +421,17 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
             } />
           </SwitchWrapper>} />
         </Grid>
-        {!catalog && <Grid size={{ xs: 12, sm: 6 }}><Controller name="provider_id" control={control} render={({ field }) => <SelectSingleInput id="product-provider" label={t("business:product_provider")} labelAdornment={help("provider_id", t("business:product_provider"))} {...providerSearch}
-          options={options.map((provider) => ({ value: provider.id, label: provider.name }))} value={field.value ?? null} onChange={field.onChange} disabled={isSubmitting} data-testid="product-provider-select" /> } /></Grid>}
+        <Grid size={{ xs: 12, sm: 6 }}>
+          <Controller name="provider_id" control={control} render={({ field }) => <SelectSingleInput id="product-provider" label={t("business:product_provider")} labelAdornment={help("provider_id", t("business:product_provider"))} {...providerSearch}
+            options={options.map((provider) => ({ value: provider.id, label: provider.name }))} value={field.value ?? null} onChange={field.onChange}
+            disabled={isSubmitting || Boolean(localProviderQuery?.isFetching || localProviderQuery?.error)} data-testid="product-provider-select" /> } />
+          {localProviderQuery?.error && <Alert severity="error" action={<Button disabled={localProviderQuery.isFetching} onClick={() => void localProviderQuery.refetch()}>
+            {t("core:retry")}</Button>}>{t(demoStorageErrorKey(localProviderQuery.error) ?? "product:demo_provider_unavailable")}</Alert>}
+        </Grid>
         <Grid size={12}><Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:active_label")}</Typography>{help("is_active", t("business:active_label"))}</Box><Controller name="is_active" control={control} render={({ field }) => <SwitchWrapper data-testid="product-active-switch"><StyledFormControlLabel labelPlacement="start" label={t("business:active_label")} control={<StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting} />} /></SwitchWrapper>} /></Grid>
       </Grid>
-      {!catalog && <ProductImageDraft businessId={businessId} productId={currentProduct?.id} value={imageChange} onChange={setImageChange} disabled={isSubmitting} onBusyChange={setImageBusy} />}
+      <ProductImageDraft businessId={businessId} productId={currentProduct?.id} value={imageChange} onChange={setImageChange}
+        disabled={isSubmitting} onBusyChange={setImageBusy} readLocal={catalog?.readImage} />
       {currentProduct && <Button disabled={isSubmitting} onClick={() => void inspectCurrent()}>{t("business:pos.inspect_product")}</Button>}
     </FormContainer>
     <ConfirmDialog open={Boolean(latest)} size="lg" onClose={() => setLatest(null)} confirmDisabled={!latest?.version || saving.phase === "fields_unknown" || Boolean(saving.pendingIntent && !saving.pendingIntent.needsReview)} onConfirm={() => {

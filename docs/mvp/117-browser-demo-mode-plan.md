@@ -1,7 +1,8 @@
 # Plan117 — Modo demo de Nodia con IndexedDB
 
 > Propuesta R01 · 2026-11-30 · `codex/demo-mode` desde `origin/development` (`c74511da5`).
-> DEMO-01 a DEMO-04 y el alcance solicitado de DEMO-05 implementados en Client como candidato local. Las operaciones complementarias de Negocios y la activación pública siguen pendientes.
+> DEMO-01 a DEMO-06 y las operaciones complementarias de Negocios están en el candidato local. La activación pública sigue el circuito verificado de CI/CD.
+> El usuario eligió un solo lanzamiento público con la matriz completa de §3 y confirmó la separación permanente entre los datos de demo y de cuenta. El 2026-12-01 indicó verificar en laboratorio local y continuar a producción para este lanzamiento.
 
 ## 1. Experiencia de visita
 
@@ -33,9 +34,10 @@ quedan bloqueadas en demo.
    correspondiente cuando el destino sea interno y reconocido, y volver a
    comprobar su autoridad. Mantener el retorno autenticado vigente de Negocios
    y su validación. Para un ID de demo, devolver al listado o tab equivalente
-   del producto autenticado. Al cerrar sesión, volver a demo y
-   recuperar su conjunto de datos separado. Inicio de sesión y salida conservan
-   los recorridos y el aprovisionamiento de cuentas existentes.
+   del producto autenticado. Al iniciar sesión se abre el conjunto de datos de
+   la cuenta. Al cerrar sesión se muestra la demo y se recuperan sus registros
+   del mismo origen y perfil del navegador. Ambos recorridos conservan el
+   aprovisionamiento de cuentas existente.
 
 La vista bloqueada ocupa el área de contenido bajo el topbar. El fondo usa
 componentes de presentación o una composición liviana con datos sintéticos y
@@ -182,10 +184,11 @@ menús de tarjeta, atajos, links a lecciones, uploads y reportes.
   el visitante en su navegador. Las semillas con imagen usan recursos públicos
   propios. Tratar imports, enlaces y datos almacenados como entrada no confiable.
 - El restablecimiento confirma el alcance, reinicia datos y semillas de demo de
-  forma coherente y avisa a otras pestañas. Dedicar un mecanismo de borrado
-  únicamente a la demo. Login/logout no migran, sincronizan, copian ni borran esta
-  base. Preferencias visuales globales vigentes y datos de cuenta tienen ciclos
-  de vida propios.
+  forma coherente y avisa a otras pestañas. El borrado de esa operación se limita
+  a la base de demo. Iniciar o cerrar sesión conserva las dos bases y sólo cambia
+  el contexto activo. Se excluyen la importación, sincronización, copia,
+  promoción y borrado de registros entre demo y cuenta. Las preferencias
+  visuales globales vigentes tienen su propio ciclo de vida.
 
 IndexedDB persiste según la política del navegador. Sus datos pueden perderse
 al limpiar el sitio, en navegación privada o por presión de almacenamiento.
@@ -274,10 +277,13 @@ release, navegador, caso, resultado, bloqueos y limpieza de recursos de QA.
   [Alcance del corte](#11-candidato-demo-04--2026-11-30).
 - [x] DEMO-05 · Productos, inventario, POS, Ventas y Reportes de Negocios.
   [Alcance del corte](#12-candidato-demo-05--2026-11-30).
-- [ ] **Primer pendiente de la matriz original.** Proveedores y contactos,
-  facturas manuales, adjuntos locales, Listas y Caja manual de Negocios.
+- [x] Listas de Market implementadas y verificadas por alcance en el candidato
+  local. [Plan110 §12](110-market-shopping-lists-plan.md#12-listas-de-market-en-modo-demo--2026-12-01).
+- [x] Proveedores, Contactos, horarios y fechas de visita, facturas manuales,
+  adjuntos admitidos, fotos de producto y Caja manual con Resumen incorporados
+  al candidato local. [Resultados del candidato](../evidence/demo-activation-local-20261201.md).
 - [x] DEMO-06 · [QA local, ensayo de reversión y plan de activación](#13-qa-y-preparación-de-la-activación--2026-11-30).
-- [ ] Adopción pública conforme a las condiciones del primer release.
+- [ ] Adopción pública por CI/CD y comprobaciones de la entrega de §13.
 
 La revisión documental pasó `git diff --check`, la comprobación de enlaces y
 `knowledge:check`. El build aislado de conocimiento validó 48 documentos,
@@ -628,6 +634,24 @@ tipado, build, lint con exclusión de experimentos preexistentes en
 `.tmp/`, verificación UTF-8/LF y `knowledge:check`. El identificador de
 release de conocimiento conservó el mismo valor.
 
+### Fotos manuales de productos — 2026-12-01
+
+El editor de Productos admite JPEG, PNG y WebP en demo. Client verifica
+los bytes y dimensiones antes de decodificar. Conserva sólo la foto
+normalizada a JPEG de hasta 1.024 píxeles por lado y 2 MiB, sin los metadatos
+del archivo de origen. El guardado persiste los campos del producto y su foto
+en una transacción de IndexedDB. Reemplazar o retirar participa en ese mismo
+guardado. La previsualización del editor usa una URL local revocable. Las fotos
+de cuenta siguen su propio flujo de almacenamiento autenticado.
+
+`NEG-DEMO-05` recorrió en Edge el alta con PNG, la persistencia después de
+recargar, el reemplazo por WebP y la revocación de la URL anterior. Comprobó
+la entrada JPEG válida, el rechazo de contenido inválido conservando la vista
+previa y la retirada de la foto tras otra recarga. La traza del recorrido
+careció de solicitudes a la API o a almacenamiento remoto. Las regresiones
+focales cubren límites, revisión obsoleta, fallo de escritura y ámbitos.
+[QA de Negocios](../QA/Negocios.md).
+
 ## 13. QA y preparación de la activación — 2026-11-30
 
 La ronda se realiza sobre los flujos locales implementados de DEMO-01 a
@@ -641,18 +665,24 @@ de Server.
 
 ### Preparación del release
 
-1. Cerrar las operaciones complementarias de la matriz original o acordar y
-   documentar una matriz explícita para el primer release. Verificar en esa
-   versión todos los flujos declarados locales y sus bloqueos.
-2. En una entrega de infraestructura previa a la activación, incorporar
-   `VITE_DEMO_MODE` al contrato público de configuración de Client. Hoy
-   `ci.yml`, `cd.yml` y `publicConfiguration` sólo transportan y
-   verifican `VITE_API_URL` y `VITE_GOOGLE_CLIENT_ID`. Validar ausencia
-   como apagado, `false` y `true`, rechazar otros valores y vincular el
-   estado al manifiesto y a la huella de configuración que compara el
-   preflight de Pages. Demostrar la selección de Client cuando sólo cambia
-   el interruptor, con una prueba que rechace un artefacto ON al solicitar
-   OFF y viceversa. Configurar inicialmente OFF.
+1. Cerrar y verificar la matriz completa de §3 para el primer lanzamiento
+   público. En Negocios, guardar horarios y fechas de visita en el navegador,
+   incluido el día con hora por confirmar. Los envíos de recordatorios siguen
+   requiriendo sesión. Las facturas manuales y los adjuntos permitidos usan
+   datos y archivos locales. Revisar el egreso vinculado con la factura, los
+   agregados de Resumen y los filtros de Caja. Listas incluye cantidades,
+   checklist, copiado local y actividad. La matriz conserva los bloqueos de
+   IA, OCR, servicios externos y operaciones sobre datos de cuenta.
+2. Incorporar `VITE_DEMO_MODE` al contrato público de configuración de Client
+   en una entrega de infraestructura con OFF. La variable del environment
+   `production` acepta ausencia, cadena vacía y `false` como OFF. El valor
+   exacto `true` activa ON. Los demás valores se rechazan. El build registra
+   `demo_mode_enabled` en el manifiesto y en los metadatos del artefacto. La
+   huella de configuración incluye ese booleano y permite que el preflight
+   de Pages rechace el estado contrario al solicitado. El primer marcador de
+   Pages emitido con esta huella actualiza la referencia anterior. Comprobar la
+   selección de Client cuando sólo cambia el interruptor y el rechazo ON → OFF
+   y OFF → ON. [Contrato operativo de CI/CD](../../ops/ci/README.md#interruptor-de-modo-demo).
 3. Identificar y custodiar los builds ON y OFF compatibles, con la misma
    versión de esquema y el mismo contrato de API. Registrar el SHA de cada
    fuente, estado efectivo, hash del artefacto, versión PWA, origen y
@@ -660,28 +690,35 @@ de Server.
    selección exacta de ejecución e intento de CI del
    [plan de producción](99-production-deployment-and-cicd-plan.md).
    Preparar la ruta de recuperación en ese flujo antes de publicar ON.
-4. En el origen de preproducción designado para la ronda, verificar el
-   candidato con el Server compatible, Google OAuth y cookies reales,
-   una cuenta de QA `super_admin` y perfiles de navegador separados.
-   Repetir los casos de sesión, trazas de visitante, actualización PWA y
-   ON → OFF → ON en ese mismo origen. Incluir Safari real y al menos un
-   móvil físico. Conservar el resultado de aceptación asociado a esos
-   artefactos. La matriz de inferencia del release se aplica sólo a los
-   casos autenticados que correspondan a su alcance.
+4. Para este lanzamiento, servir ON y OFF en el mismo origen del laboratorio
+   local y usar el Server compatible aislado. Verificar toda la matriz,
+   sesiones y autoridad con una cuenta de QA `super_admin`, perfiles
+   separados, trazas de visitante, actualización PWA y ON → OFF → ON.
+   Crear marcadores distintos desde la UI de demo y desde la cuenta. Confirmar
+   que cada marcador reaparece en su contexto después de iniciar y cerrar
+   sesión. Registrar los mecanismos de autenticación, navegadores y
+   dispositivos efectivamente utilizados. Las pruebas con OAuth sintético,
+   WebKit automatizado, emulación móvil o HTTP loopback tienen alcance local.
+   Registrar Google OAuth con cookies HTTPS, Safari real y móvil físico por
+   separado cuando exista evidencia de esos entornos. La matriz de inferencia
+   aplica a los casos autenticados correspondientes a su alcance.
 
 ### Activación y comprobación
 
-1. El responsable del release confirma la matriz aprobada, la evidencia
-   y el artefacto OFF recuperable. Configura ON en el entorno de entrega
-   autorizado y promueve el artefacto con `cd.yml` tras el preflight y
-   la validación del Server compatible. El primer corte es para ese origen
-   completo. El interruptor se compila en Client.
+1. El responsable del release confirma la matriz completa, la evidencia
+   local y la ruta de recuperación a OFF. Fija `VITE_DEMO_MODE=true` en
+   `production` antes del merge de activación a `master`. El push activa CI.
+   Tras el CI exitoso, `cd-dispatch.yml` solicita `cd.yml` para ese SHA,
+   ejecución e intento. CD publica el artefacto verificado tras el preflight y
+   la validación del Server compatible. Este lanzamiento abarca todo el origen.
 2. En Pages, comprobar despliegue, HTML, `pwa-release.json` y
    `service-worker.js` con la misma versión. En visitante limpio,
    comprobar Inicio, una escritura y recarga local, restablecimiento y
-   los bloqueos con cero peticiones de producto. En otra sesión, comprobar
-   Login/refresh, autoridad y una lectura privada. Conservar recibo,
-   identidad y resultados.
+   los bloqueos con cero peticiones de producto. Verificar también la respuesta
+   de una ruta privada sin sesión. Si una cuenta de QA está disponible para
+   la comprobación en ese origen, verificar Login/refresh, salida a demo,
+   autoridad y una lectura privada. Mantener el resultado por navegador y
+   entorno junto al recibo y la identidad del release.
 3. Detener la promoción o iniciar la reversión ante cualquier filtración de
    datos, petición privada de visitante, acceso a IA, regresión de sesión,
    fallo que comprometa persistencia/restablecimiento, o discrepancia
@@ -689,11 +726,11 @@ de Server.
 
 ### Reversión
 
-1. Volver a OFF en la configuración de entrega y publicar el artefacto
-   compatible por el procedimiento de recuperación validado. El flujo
-   actual de CD exige una ejecución exitosa de CI por push en `master`.
-   Preparar el corte OFF con esa procedencia y registrar ID de Pages,
-   hashes y versión PWA adoptada.
+1. Fijar `VITE_DEMO_MODE=false` en `production` antes del merge de reversión a
+   `master`. El push genera un artefacto OFF de Client compatible con el
+   Server y el esquema de IndexedDB del lanzamiento. Entregar con el mismo
+   circuito de CI/CD y registrar el SHA, la ejecución e intento, el ID de
+   Pages, los hashes y la versión PWA adoptada.
 2. Confirmar las rutas privadas hacia Login desde una pestaña nueva y desde
    otra actualizada, y comprobar el acceso de la cuenta. Mantener
    `nodia-demo`, la copia cifrada de Teacher y los datos de cuenta. Evitar
@@ -703,5 +740,5 @@ de Server.
    Una pestaña que siga abierta puede conservar el documento ON hasta
    que aplique la actualización. Mantener las comprobaciones de autoridad
    del API durante la convivencia de versiones. Verificar el estado OFF en
-   el navegador actualizado y, en preproducción, volver a ON para confirmar
-   que se recuperan los registros guardados.
+   el navegador actualizado y volver a ON en el mismo origen del laboratorio
+   para confirmar que se recuperan los registros guardados.

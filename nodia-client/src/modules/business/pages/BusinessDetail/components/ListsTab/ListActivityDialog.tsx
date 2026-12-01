@@ -5,10 +5,9 @@ import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
-import { notifyHttpError } from "../../../../../../config/httpFeedback";
-import { isUncertainListWrite, shoppingListHttpStatus, updateListActivity } from "./infrastructure/services";
+import { isUncertainListWrite, shoppingListStatus } from "./infrastructure/services";
 import type { ShoppingListSummary } from "./infrastructure/services";
-import { shoppingListKeys, useHasListScope, useListScopeGuard, useShoppingListDetail } from "./infrastructure/useServices";
+import { invalidateShoppingListWrite, notifyShoppingListError, shoppingListKeys, shoppingListTransport, useHasListScope, useListScopeGuard, useShoppingListDetail } from "./infrastructure/useServices";
 import type { ShoppingListScope } from "./infrastructure/useServices";
 
 export default function ListActivityDialog({ scope, selected, onClose }: {
@@ -27,7 +26,7 @@ export default function ListActivityDialog({ scope, selected, onClose }: {
   const actionLabel = t(desired ? "business:market_lists.activate" : "business:market_lists.deactivate");
   const mutation = useMutation({
     retry: false,
-    mutationFn: (version: number) => updateListActivity(scope.businessId, selected.id, { version, is_active: desired }),
+    mutationFn: (version: number) => shoppingListTransport(scope).updateListActivity(scope.businessId, selected.id, { version, is_active: desired }),
   });
 
   const confirm = async () => {
@@ -36,14 +35,13 @@ export default function ListActivityDialog({ scope, selected, onClose }: {
     try {
       await mutation.mutateAsync(current.data.version);
       if (!canUseResult()) return;
-      void client.invalidateQueries({ queryKey: shoppingListKeys.list(scope) });
-      void client.invalidateQueries({ queryKey: shoppingListKeys.detail(scope, selected.id) });
+      invalidateShoppingListWrite(client, scope, selected.id);
       sileo.success({ title: t(desired ? "business:market_lists.activated" : "business:market_lists.deactivated") });
       onClose();
     } catch (error) {
       if (!canUseResult()) return;
-      notifyHttpError(error);
-      const status = shoppingListHttpStatus(error);
+      notifyShoppingListError(scope, error);
+      const status = shoppingListStatus(error);
       if (status === 409 || status === 404 || status === 401 || status === 403 || isUncertainListWrite(error)) {
         void client.invalidateQueries({ queryKey: shoppingListKeys.list(scope) });
         await current.refetch();

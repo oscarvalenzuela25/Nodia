@@ -19,11 +19,11 @@ import BaseModal from "../../../../../../components/BaseModal";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { TableSkeleton } from "../../../../../../components/skeletons";
-import { notifyHttpError } from "../../../../../../config/httpFeedback";
 import BusinessPagination from "../../../../components/BusinessPagination";
 import { isShoppingListScopeError } from "./infrastructure/services";
 import type { ShoppingListSummary } from "./infrastructure/services";
 import {
+  notifyShoppingListError,
   shoppingListDetailOptions,
   shoppingListKeys,
   useHasListScope,
@@ -117,7 +117,7 @@ export default function ListsTab(scope: ShoppingListScope) {
       }
     } catch (error) {
       if (!canUseResult()) return;
-      notifyHttpError(error);
+      notifyShoppingListError(scope, error);
       if (isShoppingListScopeError(error)) void client.invalidateQueries({ queryKey: shoppingListKeys.list(scope) });
     } finally {
       copyBusy.current = false;

@@ -81,6 +81,26 @@ describe("demo product catalog", () => {
     rejects(() => applyDemoProductUpdate(state, businessB, product.id, { expected_version: 3, stock: 2 }, now), "product:not_found");
   });
 
+  it("links a local supplier only within the business and preserves the historical catalog", () => {
+    const state = makeState();
+    const supplier = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const other = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    state.suppliers = [[businessA, supplier], [businessB, other]].map(([business_id, id]) => ({
+      id, business_id, name: "proveedor", is_active: true, tax: 19, use_ocr: false, revision: 1,
+      created_at: now, updated_at: now,
+    }));
+
+    rejects(() => add(state, { provider_id: other }), "product:demo_provider_unavailable");
+    const product = add(state, { provider_id: supplier });
+    expect(parseBusinessDemo(state).products[0].provider_id).toBe(supplier);
+    rejects(() => applyDemoProductUpdate(state, businessA, product.id,
+      { expected_version: 1, provider_id: other }, now), "product:demo_provider_unavailable");
+    expect(state.productLogs).toHaveLength(1);
+    const unlinked = applyDemoProductUpdate(state, businessA, product.id, { expected_version: 1, provider_id: null }, now);
+    expect(unlinked).toMatchObject({ provider_id: null, version: 2 });
+    expect(parseBusinessDemo({ ...state, suppliers: undefined, supplierContacts: undefined }).products).toHaveLength(1);
+  });
+
   it("requires a reviewed destination and applies one price rule without cascading", () => {
     const state = makeState();
     const origin = add(state, { sale_price: 1500 });

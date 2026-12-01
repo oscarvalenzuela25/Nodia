@@ -7,50 +7,72 @@ import {
 import { sileo } from "sileo";
 import useAuth from "../../../../../../../../../hooks/useAuth";
 import { notifyHttpError } from "../../../../../../../../../config/httpFeedback";
+import { canUseDemoData, notifyDemoChange } from "../../../../../../../../../demo/demoQuerySync";
 import i18n from "../../../../../../../../../translate";
+import {
+  createDemoSupplierContact,
+  listDemoSupplierContacts,
+  toggleDemoSupplierContact,
+  updateDemoSupplierContact,
+} from "../../../../../../../infrastructure/demoSupplierContacts";
+import { demoSupplierErrorKey } from "../../../../../../../infrastructure/demoSuppliers";
+import type { PaginationMeta } from "../../../../../../../infrastructure/types";
 import {
   createContact,
   getContacts,
   toggleContact,
   updateContact,
 } from "./services";
-import type { ContactListParams, CreateContact, UpdateContact } from "../types";
+import type { ContactListParams, CreateContact, ProviderContactRow, UpdateContact } from "../types";
 export const contactKeys = {
   provider: (userId: string, providerId: string) =>
     ["provider-contacts", userId, providerId] as const,
 };
-export function useContacts(providerId: string, params: ContactListParams) {
+export function useContacts(providerId: string, params: ContactListParams, demoBusinessId?: string) {
   const { isSessionActive, user } = useAuth();
-  return useQuery({
-    queryKey: [...contactKeys.provider(user?.id ?? "", providerId), params],
-    queryFn: ({ signal }) => getContacts(providerId, params, signal),
-    enabled: isSessionActive,
+  return useQuery<{ data: ProviderContactRow[]; meta: PaginationMeta }>({
+    queryKey: demoBusinessId ? ["demo", "business", demoBusinessId, "supplierContacts", providerId, params] :
+      [...contactKeys.provider(user?.id ?? "", providerId), params],
+    queryFn: ({ signal }) => demoBusinessId ? listDemoSupplierContacts(demoBusinessId, providerId, params, signal) :
+      getContacts(providerId, params, signal),
+    enabled: demoBusinessId ? canUseDemoData() : isSessionActive,
+    ...(demoBusinessId && { networkMode: "always", retry: false, meta: { errorNotification: "handled-locally" } }),
     placeholderData: keepPreviousData,
   });
 }
-export function useContactMutations(providerId: string) {
+type VisitDate = { visit_date?: string | null };
+
+export function useContactMutations(providerId: string, demoBusinessId?: string) {
   const client = useQueryClient();
   const { user } = useAuth();
   const success = async () => {
+    if (demoBusinessId && !canUseDemoData()) return;
     sileo.success({ title: i18n.t("provider_contacts:saved") });
-    await client.invalidateQueries({
+    if (demoBusinessId) await notifyDemoChange(client);
+    else await client.invalidateQueries({
       queryKey: contactKeys.provider(user?.id ?? "", providerId),
     });
   };
+  const failure = (error: unknown) => {
+    if (!demoBusinessId) return notifyHttpError(error);
+    const key = demoSupplierErrorKey(error);
+    if (key && canUseDemoData()) sileo.error({ title: i18n.t("core:server_error_toast"), description: i18n.t(key) });
+  };
+  const options = { ...(demoBusinessId && { networkMode: "always" as const }), retry: false, onSuccess: success, onError: failure };
   const create = useMutation({
-    mutationFn: (payload: CreateContact) => createContact(providerId, payload),
-    retry: false,
-    onSuccess: success,
-    onError: notifyHttpError,
+    ...options,
+    mutationFn: ({ visit_date, ...payload }: CreateContact & VisitDate): Promise<ProviderContactRow> => demoBusinessId ?
+      createDemoSupplierContact(demoBusinessId, providerId, { ...payload, visit_date: visit_date ?? null }, payload.request_key) :
+      createContact(providerId, payload),
   });
   const update = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: UpdateContact }) =>
+    ...options,
+    mutationFn: ({ id, payload: { visit_date, ...payload } }: { id: string; payload: UpdateContact & VisitDate }): Promise<ProviderContactRow> => demoBusinessId ?
+      updateDemoSupplierContact(demoBusinessId, providerId, id, payload.version, { ...payload, visit_date: visit_date ?? null }) :
       updateContact(providerId, id, payload),
-    retry: false,
-    onSuccess: success,
-    onError: notifyHttpError,
   });
   const toggle = useMutation({
+    ...options,
     mutationFn: ({
       id,
       version,
@@ -59,10 +81,8 @@ export function useContactMutations(providerId: string) {
       id: string;
       version: number;
       active: boolean;
-    }) => toggleContact(providerId, id, version, active),
-    retry: false,
-    onSuccess: success,
-    onError: notifyHttpError,
+    }): Promise<ProviderContactRow> => demoBusinessId ?
+      toggleDemoSupplierContact(demoBusinessId, providerId, id, version, active) : toggleContact(providerId, id, version, active),
   });
   return { create, update, toggle };
 }

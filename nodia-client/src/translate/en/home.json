@@ -4,7 +4,7 @@
   "general_settings": "General settings",
   "demo_workspace": {
     "title": "Demo shortcut",
-    "storage_scope": "Changes are saved in this browser.",
+    "storage_scope": "Demo data stays in this browser, separate from your account.",
     "open_shortcut": "Open {{destination}}",
     "destination": "Shortcut destination",
     "loading": "Loading demo data",

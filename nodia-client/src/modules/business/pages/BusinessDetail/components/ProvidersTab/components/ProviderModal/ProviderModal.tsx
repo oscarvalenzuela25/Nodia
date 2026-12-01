@@ -67,6 +67,7 @@ interface Props {
   onSubmit: (data: ProviderFormData) => Promise<void>;
   initialData?: ProviderEntity | null;
   isSubmitting?: boolean;
+  demo?: boolean;
 }
 
 const defaultFieldMapping = { value: "", instructions: "" };
@@ -93,6 +94,7 @@ export const ProviderModal: FC<Props> = ({
   onSubmit,
   initialData,
   isSubmitting = false,
+  demo = false,
 }) => {
   const { t } = useTranslation(["business", "core"]);
 
@@ -290,7 +292,7 @@ export const ProviderModal: FC<Props> = ({
           )}
         />
 
-        <Controller
+        {!demo && <><Controller
           name="visit_alarm_time"
           control={control}
           render={({ field, fieldState }) => (
@@ -314,8 +316,9 @@ export const ProviderModal: FC<Props> = ({
             label={t("business:provider_use_ocr_label")} sx={{ m: 0, minHeight: 44 }} />} />
           <Typography variant="body2" color="text.secondary">{t("business:provider_use_ocr_help")}</Typography>
         </Box>
+        </>}
 
-        {useOcr && <><Divider sx={{ my: 0.5 }} />
+        {!demo && useOcr && <><Divider sx={{ my: 0.5 }} />
 
         {/* Invoice Columns Mapping Section */}
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>

@@ -20,12 +20,14 @@ import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import ExpandMoreOutlinedIcon from "@mui/icons-material/ExpandMoreOutlined";
 import type { CountryCode } from "libphonenumber-js/max";
 import BaseModal from "../../../../../../../../components/BaseModal";
+import DateInput from "../../../../../../../../components/inputs/DateInput";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
 import PhoneCountryInput from "../../../../../../../../components/inputs/PhoneCountryInput";
+import { DemoBusinessError } from "../../../../../../infrastructure/demoBusinessState";
 import {
   CONTACT_DAYS,
   type ContactValues,
-  type ProviderContact,
+  type ProviderContactRow,
 } from "../ProviderContacts/types";
 import {
   contactFormSchema,
@@ -46,15 +48,17 @@ import {
 
 type Props = {
   providerName: string;
-  contact?: ProviderContact;
+  contact?: ProviderContactRow;
   busy: boolean;
+  demo?: boolean;
   onClose: () => void;
-  onSave: (values: ContactValues, requestKey: string) => Promise<unknown>;
+  onSave: (values: ContactValues, requestKey: string, visitDate?: string | null) => Promise<unknown>;
 };
 export default function ContactModal({
   providerName,
   contact,
   busy,
+  demo = false,
   onClose,
   onSave,
 }: Props) {
@@ -63,7 +67,7 @@ export default function ContactModal({
   const [expanded, setExpanded] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [conflict, setConflict] = useState(false);
-  const request = useRef<{ key: string; values: ContactValues } | null>(null);
+  const request = useRef<{ key: string; values: ContactValues; visitDate?: string | null } | null>(null);
   const submitting = useRef(false);
   const {
     control,
@@ -72,7 +76,7 @@ export default function ContactModal({
     formState: { errors, isSubmitting },
   } = useForm<ContactForm>({
     resolver: zodResolver(contactFormSchema),
-    defaultValues: defaultContactForm(contact),
+    defaultValues: { ...defaultContactForm(contact), ...(demo ? { visit_date: contact?.visit_date ?? "" } : {}) },
   });
   const { fields, append, remove } = useFieldArray({ control, name: "phone" });
   const phones = useWatch({ control, name: "phone" });
@@ -92,16 +96,17 @@ export default function ContactModal({
       request.current = {
         key: request.current?.key ?? crypto.randomUUID(),
         values: contactPayload(form, contact?.schedule),
+        visitDate: demo ? form.visit_date || null : undefined,
       };
     try {
-      await onSave(request.current.values, request.current.key);
+      if (demo) await onSave(request.current.values, request.current.key, request.current.visitDate);
+      else await onSave(request.current.values, request.current.key);
       onClose();
     } catch (error) {
       const status = isAxiosError(error) ? error.response?.status : undefined;
-      const definiteRejection =
-        status !== undefined && status >= 400 && status < 500 && status !== 408;
+      const definiteRejection = demo || (status !== undefined && status >= 400 && status < 500 && status !== 408);
       setUncertain(!definiteRejection);
-      setConflict(status === 409);
+      setConflict(status === 409 || (error instanceof DemoBusinessError && error.key === "business:demo_supplier_contact_conflict"));
       if (definiteRejection) request.current = null;
     } finally {
       submitting.current = false;
@@ -244,6 +249,9 @@ export default function ContactModal({
             />
           )}
         />
+        {demo && <Controller name="visit_date" control={control} render={({ field, fieldState }) => <DateInput
+          {...field} label={t("provider_contacts:demo_visit_date")} value={field.value ?? ""} disabled={disabled}
+          error={fieldState.invalid} helperText={errorText(fieldState.error?.message)} />} />}
         <Accordion
           disabled={locked}
           expanded={expanded || !!errors.schedule}

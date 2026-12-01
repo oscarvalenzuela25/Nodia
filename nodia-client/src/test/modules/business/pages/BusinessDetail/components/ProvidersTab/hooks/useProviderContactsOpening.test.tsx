@@ -19,9 +19,32 @@ beforeEach(() => {
   useAuthStore.setState({ user: { id: "actor-1", name: "Synthetic" }, token: "synthetic-token", sessionVersion: 1,
     sessionStatus: "authenticated", isRefreshing: false, expiresAt: Date.now() + 3600000 });
 });
-afterEach(() => { vi.clearAllMocks(); document.body.replaceChildren(); });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); document.body.replaceChildren(); });
 
 describe("provider contacts opening", () => {
+  it("opens demo contacts only for an anonymous actor and discards an import that finishes after login", async () => {
+    vi.stubEnv("VITE_DEMO_MODE", "true");
+    useAuthStore.getState().logout();
+    const pending = deferred();
+    const load = vi.fn().mockReturnValueOnce(pending.promise).mockResolvedValue(contactsModule);
+    const ready = vi.fn();
+    const { result } = renderHook(() => useProviderContactsOpening("business-1", ready, load, true));
+    await act(async () => { await result.current.open({ ...provider, business_id: "business-2" }); });
+    expect(load).not.toHaveBeenCalled();
+
+    let stale!: Promise<void>;
+    act(() => { stale = result.current.open(provider); });
+    expect(result.current.loadingProviderId).toBe(provider.id);
+    act(() => useAuthStore.getState().login({ token: "synthetic", user: { id: "actor-2", name: "Account" } }));
+    await act(async () => { pending.resolve(contactsModule); await stale; });
+    expect(ready).not.toHaveBeenCalled();
+    expect(result.current.Component).toBeNull();
+
+    act(() => useAuthStore.getState().logout());
+    await act(async () => { await result.current.open(provider); });
+    expect(ready).toHaveBeenCalledExactlyOnceWith(provider);
+  });
+
   it("loads only on demand, serializes opening and reuses the loaded component", async () => {
     const pending = deferred();
     const load = vi.fn(() => pending.promise);
