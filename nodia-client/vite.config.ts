@@ -38,6 +38,8 @@ export default defineConfig(({ mode }) => {
     },
     test: {
       environment: 'jsdom',
+      // Tests opt into demo explicitly, independently of the release build.
+      env: { VITE_DEMO_MODE: 'false' },
       setupFiles: './src/test/setup.ts',
       include: ['src/test/**/*.test.{ts,tsx}'],
       testTimeout: 15000,
