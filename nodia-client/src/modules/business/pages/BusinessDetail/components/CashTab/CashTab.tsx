@@ -6,6 +6,7 @@ import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import useAuth from "../../../../../../hooks/useAuth";
+import { isDemoPreviewEnabled } from "../../../../../../routes/demoPolicy";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import BusinessPagination from "../../../../components/BusinessPagination";
@@ -24,6 +25,7 @@ import { CashLayout, CashRecordsPanel, CashToolbar, CashToolbarActions, SearchAr
 interface CashTabProps {
   businessId: string;
   onEditInvoice: (invoiceId: string) => void;
+  demo?: boolean;
 }
 type Editor =
   | { mode: "create"; type: CashMovementType }
@@ -33,8 +35,9 @@ const MAX_PAGE = 100_000;
 
 export default function CashTab(props: CashTabProps) {
   const auth = useAuth();
-  const scope = { businessId: props.businessId, actorId: auth.user?.id ?? "", sessionVersion: auth.sessionVersion };
-  return <ScopedCashTab key={JSON.stringify(scope)} scope={scope} active={auth.isSessionActive} onEditInvoice={props.onEditInvoice} />;
+  const scope = { businessId: props.businessId, actorId: auth.user?.id ?? "", sessionVersion: auth.sessionVersion, ...(props.demo ? { local: true as const } : {}) };
+  const active = props.demo ? isDemoPreviewEnabled(auth.isDemo) : auth.isSessionActive;
+  return <ScopedCashTab key={JSON.stringify(scope)} scope={scope} active={active} onEditInvoice={props.onEditInvoice} />;
 }
 
 function ScopedCashTab({

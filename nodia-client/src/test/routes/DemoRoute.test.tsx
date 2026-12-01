@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { AxiosAdapter } from "axios";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -7,13 +8,23 @@ import { RouterProvider } from "react-router/dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mainInstance } from "../../config/api";
 import { queryClient } from "../../config/reactQuery";
+import { readDemoWorkspace } from "../../demo/demoStorage";
+import Topbar from "../../layouts/components/Topbar/Topbar";
+import { useGoogleSignIn } from "../../modules/auth/infrastructure/useServices";
 import router from "../../routes";
 import useAuthStore from "../../store/authStore";
-// Keep the lazy route's first transformation outside the navigation assertions.
+// Keep the lazy routes' first transformation outside the navigation assertions.
 import "../../components/DemoRoutePreview";
+import "../../modules/home/pages/Home";
 
 vi.mock("../../layouts/BaseLayout", () => ({
-  default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
+  default: ({ children }: { children: ReactNode }) => <><Topbar onDrawerToggle={() => undefined} /><main>{children}</main></>,
+}));
+vi.mock("../../layouts/components/Topbar/components/AiProviderIndicators", () => ({ default: () => null }));
+vi.mock("@react-oauth/google", () => ({ googleLogout: vi.fn() }));
+vi.mock("../../demo/demoStorage", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../demo/demoStorage")>(),
+  readDemoWorkspace: vi.fn(),
 }));
 vi.mock("../../modules/nodiaAi/pages/NodiaAI", () => ({ default: () => <p>Private chat</p> }));
 vi.mock("../../modules/finances/pages/DemoPersonalFinance", () => ({ default: () => <h1>Local finance</h1> }));
@@ -26,10 +37,15 @@ vi.mock("../../modules/rentals/pages/RentalReservations", () => ({ default: () =
 vi.mock("../../modules/teacher/pages/Teacher", () => ({ default: () => <p>Private Teacher</p> }));
 vi.mock("../../modules/teacher/pages/TeacherNew", () => ({ default: () => <p>Private generator</p> }));
 vi.mock("../../modules/news/pages/News", () => ({ default: () => <p>Private news</p> }));
-vi.mock("../../modules/auth/pages/Login", () => ({ default: () => <h1>Login fixture</h1> }));
+vi.mock("../../modules/auth/pages/Login", () => ({
+  default: function LoginFixture() {
+    const signIn = useGoogleSignIn();
+    return <><h1>Login fixture</h1><button type="button" onClick={() => signIn.mutate("synthetic-credential")}>Sign in fixture</button></>;
+  },
+}));
 
 const originalAdapter = mainInstance.defaults.adapter;
-const transport = vi.fn(async config => ({
+const transport = vi.fn<AxiosAdapter>(async config => ({
   config,
   data: { roles: [] as string[], actions: [], modules: [] },
   status: 200,
@@ -48,6 +64,7 @@ beforeEach(() => {
   vi.stubEnv("VITE_DEMO_MODE", "true");
   transport.mockClear();
   mainInstance.defaults.adapter = transport;
+  vi.mocked(readDemoWorkspace).mockReset().mockResolvedValue({ shortcutKey: "business", revision: "a".repeat(32) });
 });
 
 afterEach(() => {
@@ -58,6 +75,44 @@ afterEach(() => {
 });
 
 describe("public demo route boundary", () => {
+  it("restores the saved browser shortcut after signing out from the account menu", async () => {
+    transport.mockImplementationOnce(async config => ({
+      config, status: 200, statusText: "OK", headers: {},
+      data: { token: "synthetic", expiresAt: Date.now() + 900_000, user: { id: "isolation-test", name: "Synthetic account" } },
+    })).mockImplementationOnce(async config => ({
+      config, status: 200, statusText: "OK", headers: {},
+      data: {
+        roles: ["super_admin"], actions: [], modules: [{ module_group_key: "account-qa", translates: [], modules: [{
+          key: "business", link: "/business", translates: [{ key: "name", es: "Negocios de la cuenta", en: "Account businesses" }],
+        }] }],
+      },
+    }));
+
+    const user = userEvent.setup();
+    openRoute("/");
+    expect(await screen.findByRole("link", { name: "Abrir Negocios" })).toHaveAttribute("href", "/business");
+    expect(screen.queryByRole("link", { name: "Negocios de la cuenta" })).not.toBeInTheDocument();
+    expect(transport).not.toHaveBeenCalled();
+    const readsBeforeLogin = vi.mocked(readDemoWorkspace).mock.calls.length;
+
+    await user.click(screen.getByRole("button", { name: "Ingresar" }));
+    await user.click(await screen.findByRole("button", { name: "Sign in fixture" }));
+    expect(await screen.findByRole("link", { name: "Negocios de la cuenta" })).toHaveAttribute("href", "/business");
+    expect(screen.queryByRole("link", { name: "Abrir Negocios" })).not.toBeInTheDocument();
+    expect(readDemoWorkspace).toHaveBeenCalledTimes(readsBeforeLogin);
+
+    await user.click(screen.getByRole("button", { name: "Abrir menú de cuenta" }));
+    await user.click(screen.getByRole("menuitem", { name: "Cerrar sesión" }));
+    expect(await screen.findByRole("link", { name: "Abrir Negocios" })).toHaveAttribute("href", "/business");
+    expect(screen.queryByRole("link", { name: "Negocios de la cuenta" })).not.toBeInTheDocument();
+    expect(vi.mocked(readDemoWorkspace).mock.calls.length).toBeGreaterThan(readsBeforeLogin);
+    await waitFor(() => expect(transport.mock.calls.map(([request]) => [request.method, request.url])).toEqual([
+      ["post", expect.stringMatching(/\/auth\/login$/u)],
+      ["get", expect.stringMatching(/\/authorization\/context$/u)],
+      ["post", expect.stringMatching(/\/auth\/logout$/u)],
+    ]));
+  });
+
   it("opens a demo business directly and removes its local identifier upon account entry", async () => {
     openRoute("/business/demo-58db1490-7836-4d21-9837-1f10c27416fb?section=pos");
     expect(await screen.findByRole("heading", { name: "Local business" })).toBeVisible();

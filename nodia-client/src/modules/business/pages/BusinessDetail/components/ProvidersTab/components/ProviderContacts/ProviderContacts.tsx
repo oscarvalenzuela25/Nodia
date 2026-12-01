@@ -37,37 +37,41 @@ import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
 import InputSearch from "../../../../../../../../components/inputs/InputSearch";
 import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
+import { demoSupplierErrorKey } from "../../../../../../infrastructure/demoSuppliers";
 import { useContactMutations, useContacts } from "./infrastructure/useServices";
 import {
   CONTACT_DAYS,
   type ContactValues,
-  type ProviderContact,
+  type ProviderContactRow,
 } from "./types";
 import ContactModal from "../ContactModal";
 import { ContactPanel, ContactTableContainer, ContactToolbar } from "./styles";
 
-export type ProviderContactsProps = { providerId: string; providerName: string; onBack: () => void };
+export type ProviderContactsProps = { providerId: string; providerName: string; onBack: () => void; demoBusinessId?: string };
 export default function ProviderContacts({
   providerId,
   providerName,
   onBack,
+  demoBusinessId,
 }: ProviderContactsProps) {
-  const { t } = useTranslation(["provider_contacts", "core"]);
+  const { t, i18n } = useTranslation(["provider_contacts", "core"]);
+  const demo = Boolean(demoBusinessId);
+  const visitDateFormatter = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeZone: "UTC" });
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
   const [page, setPage] = useState(0);
   const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<ProviderContact | null | undefined>(
+  const [editing, setEditing] = useState<ProviderContactRow | null | undefined>(
     undefined,
   );
-  const [toggling, setToggling] = useState<ProviderContact | null>(null);
+  const [toggling, setToggling] = useState<ProviderContactRow | null>(null);
   const [actionMenuAnchorEl, setActionMenuAnchorEl] =
     useState<null | HTMLElement>(null);
-  const [menuContact, setMenuContact] = useState<ProviderContact | null>(null);
+  const [menuContact, setMenuContact] = useState<ProviderContactRow | null>(null);
 
   const handleOpenActionMenu = (
     e: MouseEvent<HTMLElement>,
-    contact: ProviderContact,
+    contact: ProviderContactRow,
   ) => {
     e.stopPropagation();
     setActionMenuAnchorEl(e.currentTarget);
@@ -79,27 +83,28 @@ export default function ProviderContacts({
     setMenuContact(null);
   };
   const saving = useRef(false);
-  const query = useContacts(providerId, { page: page + 1, limit, search });
-  const mutations = useContactMutations(providerId);
+  const query = useContacts(providerId, { page: page + 1, limit, search }, demoBusinessId);
+  const mutations = useContactMutations(providerId, demoBusinessId);
   const busy =
     query.isLoading ||
     query.isFetching ||
     mutations.create.isPending ||
     mutations.update.isPending ||
     mutations.toggle.isPending;
-  async function save(values: ContactValues, requestKey: string) {
+  async function save(values: ContactValues, requestKey: string, visitDate?: string | null) {
     if (saving.current) return;
     saving.current = true;
     try {
       if (editing)
         await mutations.update.mutateAsync({
           id: editing.id,
-          payload: { ...values, version: editing.version },
+          payload: { ...values, version: editing.version, ...(demo ? { visit_date: visitDate } : {}) },
         });
       else
         await mutations.create.mutateAsync({
           ...values,
           request_key: requestKey,
+          ...(demo ? { visit_date: visitDate } : {}),
         });
     } finally {
       saving.current = false;
@@ -145,7 +150,7 @@ export default function ProviderContacts({
       </Tooltip>
     );
   }
-  const renderName = (contact: ProviderContact) => (
+  const renderName = (contact: ProviderContactRow) => (
     <>
       <Typography variant="body2" sx={{ fontWeight: 600 }}>
         {contact.name}
@@ -165,7 +170,7 @@ export default function ProviderContacts({
       )}
     </>
   );
-  const renderPhones = (contact: ProviderContact) => (
+  const renderPhones = (contact: ProviderContactRow) => (
     <>
       {contact.phone.length ? (
         contact.phone.map((phone) => (
@@ -189,7 +194,7 @@ export default function ProviderContacts({
             >
               <ContentCopyOutlinedIcon fontSize="small" />
             </IconButton>
-            {linkButton(
+            {!demo && linkButton(
               t("provider_contacts:whatsapp", {
                 number: phone.number,
               }),
@@ -205,7 +210,7 @@ export default function ProviderContacts({
       )}
     </>
   );
-  const renderEmail = (contact: ProviderContact) => (
+  const renderEmail = (contact: ProviderContactRow) => (
     <>
       {contact.email ? (
         <Box
@@ -226,7 +231,7 @@ export default function ProviderContacts({
           >
             <ContentCopyOutlinedIcon fontSize="small" />
           </IconButton>
-          {linkButton(
+          {!demo && linkButton(
             t("provider_contacts:send_email"),
             `mailto:${encodeURIComponent(contact.email)}`,
             <MailOutlinedIcon fontSize="small" />,
@@ -239,8 +244,11 @@ export default function ProviderContacts({
       )}
     </>
   );
-  const renderSchedule = (contact: ProviderContact) => (
+  const renderSchedule = (contact: ProviderContactRow) => (
     <>
+      {contact.visit_date && <Typography variant="caption" sx={{ display: "block", fontWeight: 600 }}>
+        {t("provider_contacts:demo_visit_date_value", { date: visitDateFormatter.format(new Date(contact.visit_date)) })}
+      </Typography>}
       {CONTACT_DAYS.some((day) => contact.schedule[day]?.length) ? (
         CONTACT_DAYS.flatMap((day) =>
           (contact.schedule[day] ?? []).map((range) => (
@@ -275,7 +283,7 @@ export default function ProviderContacts({
       )}
     </>
   );
-  const renderStatus = (contact: ProviderContact) => (
+  const renderStatus = (contact: ProviderContactRow) => (
     <>
       <Chip
         size="small"
@@ -341,7 +349,7 @@ export default function ProviderContacts({
             </Button>
           }
         >
-          {t("provider_contacts:load_error")}
+          {t(demo ? demoSupplierErrorKey(query.error) ?? "provider_contacts:load_error" : "provider_contacts:load_error")}
         </Alert>
       )}
       <ContactPanel elevation={0}>
@@ -524,6 +532,7 @@ export default function ProviderContacts({
           providerName={providerName}
           contact={editing ?? undefined}
           busy={busy}
+          demo={demo}
           onSave={save}
           onClose={() => setEditing(undefined)}
         />

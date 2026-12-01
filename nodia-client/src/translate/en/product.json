@@ -1,6 +1,7 @@
 {
   "barcode_conflict": "The barcode is already linked to another product in this business.",
   "code_conflict": "The invoice/supplier code already exists in this business.",
+  "demo_provider_unavailable": "The supplier is unavailable in this demo business.",
   "availability_required": "Select product availability manually.",
   "invalid_availability": "Product availability is invalid.",
   "invalid_stock": "Enter a valid stock quantity between 0 and 2,147,483,647 with up to three decimal places.",

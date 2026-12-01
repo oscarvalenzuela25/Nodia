@@ -11,6 +11,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sileo } from "sileo";
 import { getServerErrorCode } from "../../../config/axiosInstance";
 import { getHttpErrorMessage, notifyHttpError } from "../../../config/httpFeedback";
+import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
 import useAuthStore, { hasActiveSession } from "../../../store/authStore";
 import i18n from "../../../translate";
 import { cashUuidSchema } from "./cashSchemas";
@@ -36,9 +37,13 @@ import type {
 } from "./cashTypes";
 import { trimCashText } from "./cashValues";
 import { businessKeys, invoiceKeys, productKeys, productLogKeys } from "./queryKeys";
+import { DemoBusinessError } from "./demoBusinessState";
+import { readDemoCashReceipt, writeDemoCash } from "./demoBusinessAccounting";
+import { getDemoCashCategories, getDemoCashCategory, getDemoCashMonthlySummary, getDemoCashMovement, getDemoCashMovements } from "./demoBusinessAccountingReads";
 
-const cashScopeKey = ({ actorId, sessionVersion, businessId }: CashScope) =>
-  ["business-cash", actorId, sessionVersion, businessId] as const;
+const cashScopeKey = ({ actorId, sessionVersion, businessId, local }: CashScope) => local
+  ? ["demo", "business-cash", sessionVersion, businessId] as const
+  : ["business-cash", actorId, sessionVersion, businessId] as const;
 
 export const cashKeys = {
   categories: (scope: CashScope) => [...cashScopeKey(scope), "categories"] as const,
@@ -47,13 +52,17 @@ export const cashKeys = {
 };
 
 const hasCashScope = (scope: CashScope, auth = useAuthStore.getState()) =>
-  Boolean(scope.actorId) &&
   cashUuidSchema.safeParse(scope.businessId).success &&
-  auth.user?.id === scope.actorId &&
-  auth.sessionVersion === scope.sessionVersion;
+  auth.sessionVersion === scope.sessionVersion && (scope.local
+    ? auth.sessionStatus === "anonymous" && canUseDemoData()
+    : Boolean(scope.actorId) && auth.user?.id === scope.actorId);
 
 const canRequest = (scope: CashScope, auth = useAuthStore.getState()) =>
-  hasCashScope(scope, auth) && hasActiveSession(auth);
+  hasCashScope(scope, auth) && (scope.local || hasActiveSession(auth));
+
+const demoQueryOptions = (scope: CashScope) => scope.local
+  ? { networkMode: "always" as const, retry: false, meta: { errorNotification: "handled-locally" } }
+  : {};
 
 function assertRequestScope(scope: CashScope): void {
   if (!canRequest(scope)) throw new CanceledError("Cash scope changed");
@@ -70,11 +79,12 @@ function previousPage<T>(
 export function useCashMonthlySummary(scope: CashScope, enabled = true) {
   const active = useAuthStore((auth) => canRequest(scope, auth));
   return useQuery({
+    ...demoQueryOptions(scope),
     queryKey: cashKeys.monthly(scope),
     enabled: active && enabled,
     queryFn: ({ signal }) => {
       assertRequestScope(scope);
-      return getCashMonthlySummary(scope.businessId, signal);
+      return (scope.local ? getDemoCashMonthlySummary : getCashMonthlySummary)(scope.businessId, signal);
     },
   });
 }
@@ -84,11 +94,12 @@ export function useCashMovements(scope: CashScope, { page, search, ...fields }: 
   const criteria = { ...fields, search: trimCashText(search ?? "") || undefined };
   const queryKey = [...cashKeys.movements(scope), "list", criteria, page];
   return useQuery({
+    ...demoQueryOptions(scope),
     queryKey,
     enabled: active,
     queryFn: ({ signal }) => {
       assertRequestScope(scope);
-      return getCashMovements(scope.businessId, { ...criteria, page }, signal);
+      return (scope.local ? getDemoCashMovements : getCashMovements)(scope.businessId, { ...criteria, page }, signal);
     },
     placeholderData: (data, previous) => previousPage(data, previous?.queryKey, queryKey),
   });
@@ -103,11 +114,12 @@ export function useCashCategories(
   const criteria = { ...fields, search: trimCashText(search ?? "") || undefined };
   const queryKey = [...cashKeys.categories(scope), "list", criteria, page];
   return useQuery({
+    ...demoQueryOptions(scope),
     queryKey,
     enabled: active && enabled,
     queryFn: ({ signal }) => {
       assertRequestScope(scope);
-      return getCashCategories(scope.businessId, { ...criteria, page }, signal);
+      return (scope.local ? getDemoCashCategories : getCashCategories)(scope.businessId, { ...criteria, page }, signal);
     },
     placeholderData: (data, previous) => previousPage(data, previous?.queryKey, queryKey),
   });
@@ -117,6 +129,7 @@ export function useCashCategoryOptions(scope: CashScope, filters: CashCategoryOp
   const active = useAuthStore((auth) => canRequest(scope, auth));
   const options = { ...filters, page: 1, limit: 25 };
   return useInfiniteQuery({
+    ...demoQueryOptions(scope),
     queryKey: [
       ...cashKeys.categories(scope),
       "options",
@@ -126,7 +139,7 @@ export function useCashCategoryOptions(scope: CashScope, filters: CashCategoryOp
     enabled: active && enabled,
     queryFn: ({ pageParam, signal }) => {
       assertRequestScope(scope);
-      return getCashCategories(scope.businessId, { ...options, page: pageParam }, signal);
+      return (scope.local ? getDemoCashCategories : getCashCategories)(scope.businessId, { ...options, page: pageParam }, signal);
     },
     getNextPageParam: ({ meta }) =>
       meta.page < Math.min(meta.total_pages, 100000) ? meta.page + 1 : undefined,
@@ -136,11 +149,12 @@ export function useCashCategoryOptions(scope: CashScope, filters: CashCategoryOp
 export function useCashCategory(scope: CashScope, id?: string, enabled = true) {
   const active = useAuthStore((auth) => canRequest(scope, auth));
   return useQuery({
+    ...demoQueryOptions(scope),
     queryKey: [...cashKeys.categories(scope), "detail", id],
     enabled: active && enabled && !!id,
     queryFn: ({ signal }) => {
       assertRequestScope(scope);
-      return getCashCategory(scope.businessId, id ?? "", signal);
+      return (scope.local ? getDemoCashCategory : getCashCategory)(scope.businessId, id ?? "", signal);
     },
   });
 }
@@ -148,11 +162,12 @@ export function useCashCategory(scope: CashScope, id?: string, enabled = true) {
 export function useCashMovement(scope: CashScope, id?: string, enabled = true) {
   const active = useAuthStore((auth) => canRequest(scope, auth));
   return useQuery({
+    ...demoQueryOptions(scope),
     queryKey: [...cashKeys.movements(scope), "detail", id],
     enabled: active && enabled && !!id,
     queryFn: ({ signal }) => {
       assertRequestScope(scope);
-      return getCashMovement(scope.businessId, id ?? "", signal);
+      return (scope.local ? getDemoCashMovement : getCashMovement)(scope.businessId, id ?? "", signal);
     },
   });
 }
@@ -249,8 +264,9 @@ export function useCashMutation(scope: CashScope) {
     mutationKey: [...cashScopeKey(scope), "mutation"],
     mutationFn: ({ scope, requestKey, command }: CashIntent) => {
       assertRequestScope(scope);
-      return sendCashMutation(scope.businessId, requestKey, command);
+      return (scope.local ? writeDemoCash : sendCashMutation)(scope.businessId, requestKey, command);
     },
+    ...(scope.local ? { networkMode: "always" as const, meta: { errorNotification: "handled-locally" } } : {}),
     retry: false,
   });
 
@@ -281,13 +297,15 @@ export function useCashMutation(scope: CashScope) {
     };
     const accept = (receipt: CashReceipt) => {
       if (receipt.status === "committed" && hasCashScope(entry.scope)) {
-        invalidateCash(client, entry.scope, entry.command.operation);
+        if (entry.scope.local) void notifyDemoChange(client);
+        else invalidateCash(client, entry.scope, entry.command.operation);
       }
       if (!isCurrent()) return;
       notifyReceipt(receipt, cashCrud);
       return finish(receipt);
     };
-    const readReceipt = () => getCashReceipt(entry.scope.businessId, entry.requestKey, entry.command);
+    const readReceipt = () => entry.scope.local ? readDemoCashReceipt(entry.scope.businessId, entry.requestKey)
+      : getCashReceipt(entry.scope.businessId, entry.requestKey, entry.command);
     const verifyWrite = async (): Promise<CashReceipt | undefined> => {
       if (!isCurrent() || !canRequest(entry.scope)) return;
       try {
@@ -303,6 +321,15 @@ export function useCashMutation(scope: CashScope) {
         : receipt);
     } catch (error) {
       if (!isCurrent()) return;
+      if (entry.scope.local) {
+        const message = error instanceof DemoBusinessError ? error.key : demoStorageErrorKey(error);
+        if (!message) { intent.current = null; setState(undefined); return; }
+        sileo.error({ title: i18n.t(message) });
+        return finish({
+          request_key: entry.requestKey, operation: entry.command.operation, status: "rejected",
+          error: { status_code: error instanceof DemoBusinessError && error.code === "conflict" ? 409 : 400, message },
+        });
+      }
       const invalidCommand = error instanceof CashCommandValidationError ? error : undefined;
       const response = isAxiosError<{ message?: unknown }>(error) ? error.response : undefined;
       const status = invalidCommand?.statusCode ?? response?.status;

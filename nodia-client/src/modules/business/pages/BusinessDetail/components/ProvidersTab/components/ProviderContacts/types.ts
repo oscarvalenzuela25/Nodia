@@ -53,6 +53,7 @@ export const contactListSchema = z.object({
   }),
 });
 export type ProviderContact = z.infer<typeof contactSchema>;
+export type ProviderContactRow = ProviderContact & { visit_date?: string | null };
 export type ContactValues = z.infer<typeof contactValuesSchema>;
 export type ContactSchedule = ContactValues["schedule"];
 export type ContactListParams = { page: number; limit: number; search: string };

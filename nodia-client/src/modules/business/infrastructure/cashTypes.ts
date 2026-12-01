@@ -30,6 +30,7 @@ export type CashScope = {
   businessId: string;
   actorId: string;
   sessionVersion: number;
+  local?: true;
 };
 
 type CashPage = { page: number; limit: number };

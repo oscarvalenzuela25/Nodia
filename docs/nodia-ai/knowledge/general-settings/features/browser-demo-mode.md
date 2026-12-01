@@ -4,11 +4,11 @@
   "document_id": "general-settings.browser-demo-mode",
   "product_id": "general-settings",
   "kind": "feature",
-  "revision": 6,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
-    "status": "partial",
-    "notes": "Client ofrece navegación sin sesión, acceso rápido y restablecimiento en IndexedDB. El candidato local incluye Teacher, CV, Finanzas, Arriendos y el alcance de Productos, inventario y POS de Negocios."
+    "status": "implemented",
+    "notes": "Client ofrece navegación sin sesión, acceso rápido y restablecimiento en IndexedDB. El candidato local incluye Teacher, CV, Finanzas, Arriendos y las operaciones manuales de Negocios documentadas en Plan117."
   },
   "integration_status": "not_applicable",
   "maintainer": "Mantenimiento de Client y Ajustes Generales conforme AGENTS",
@@ -24,12 +24,16 @@
     {
       "path": "docs/mvp/14-authentication.md",
       "kind": "specification"
+    },
+    {
+      "path": "docs/mvp/110-market-shopping-lists-plan.md",
+      "kind": "specification"
     }
   ],
   "verification": {
-    "checked_on": "2026-11-30",
-    "evidence_paths": ["docs/mvp/117-browser-demo-mode-plan.md"],
-    "notes": "Plan117 §8 a §12 registran el alcance local y la verificación de navegación, sesión, IndexedDB y adaptadores por producto. Adopción pendiente."
+    "checked_on": "2026-12-01",
+    "evidence_paths": ["docs/mvp/117-browser-demo-mode-plan.md", "docs/evidence/demo-activation-local-20261201.md"],
+    "notes": "La evidencia local registra navegación, sesión, persistencia, operaciones por producto y el ensayo de reversión. Adopción pública por CI/CD."
   },
   "approval": null
 }
@@ -44,8 +48,10 @@ visita anónima pueda recorrer Nodia y probar operaciones manuales en un conjunt
 de datos local del navegador. Las funciones privadas o de IA muestran una
 previsualización bloqueada. El candidato de Client permite recorrer la app,
 guardar un acceso rápido, crear calendarios y tarjetas, gestionar perfiles de
-CV, registrar movimientos, deudas y reservas, operar Productos y el POS de
-un negocio de prueba y restablecer los datos locales.
+CV, registrar movimientos, deudas y reservas, operar Productos con fotos del
+navegador, Proveedores y Contactos con visitas, Listas de Market, facturas
+manuales con adjuntos, Caja y POS de un negocio de prueba. Inicio permite
+restablecer los datos locales.
 
 ## Solicitudes en lenguaje natural
 
@@ -54,11 +60,15 @@ un negocio de prueba y restablecer los datos locales.
 | «Quiero probar el calendario de estudio». | Probar un caso manual. | Perfil del navegador. | Abrir Nodia Teacher y elegir Calendario de estudio. Puede crear uno o importar un plan JSON. |
 | «Quiero dejar Noticias como acceso rápido». | Cambiar la sección enlazada en Inicio demo. | Sesión visitante y almacenamiento disponible. | En Inicio seleccionar Noticias y guardar. La lectura de Noticias requiere sesión. |
 | «¿Dónde quedó mi negocio de ejemplo?». | Encontrar un registro. | Si se creó en demo o en una cuenta. | Aclarar el contexto. En demo, abrir Negocios en el mismo perfil del navegador. |
-| «Pasa estos datos a mi cuenta». | Trasladar datos locales. | Alcance del origen y destino. | Informar el alcance local del demo y dirigir al flujo autenticado correspondiente. |
+| «Pasa estos datos a mi cuenta». | Trasladar datos locales. | Alcance del origen y destino. | Explicar que los datos se quedan en su contexto. Una operación en la cuenta crea su propio registro autenticado. |
 | «Genera las tarjetas en demo». | Solicitar una generación. | La acción es de IA. | Remitir a iniciar sesión para generación. La biblioteca manual se abre en la pestaña Tarjetas. |
 | «Quiero probar una deuda y ver el saldo». | Probar un registro manual de Finanzas. | Categoría, monto y pagos de prueba. | Abrir Finanzas personales y elegir Préstamos y deudas. Los movimientos vinculados se consultan en el navegador que los guardó. |
 | «¿Puedo probar una reserva en demo?». | Probar el flujo manual de Arriendos. | Alojamiento de ejemplo, fechas y datos de prueba. | Abrir Reservas de alojamiento y crear un alojamiento local. La disponibilidad se calcula con las reservas y bloqueos del navegador. |
 | «Quiero hacer una venta de prueba». | Usar el POS manual. | Negocio, producto, cantidad y medio de pago de prueba. | Abrir el negocio de la demo y elegir Punto de venta. El comprobante y el stock se guardan al confirmar. |
+| «Quiero preparar una lista de compras de prueba». | Crear y marcar una lista manual. | Negocio, catálogo de productos y cantidades. | Abrir Listas en el negocio de demo. La lista y su checklist se guardan localmente y el texto se puede copiar. |
+| «Quiero agregar una foto a un producto en demo». | Guardar una imagen local desde Productos. | Producto, negocio y archivo JPEG, PNG o WebP. | Abrir el editor de producto, seleccionar o retirar la imagen, revisar la vista previa y guardar. La foto queda en el navegador con el producto. |
+| «Quiero probar una factura manual y ver el egreso». | Registrar una factura local ligada a Caja. | Negocio, importe, fecha y categoría de egreso. | Abrir Facturas y registrar manualmente. El adjunto admitido queda en el navegador y Caja muestra el egreso vinculado. |
+| «Quiero dejar agendada una visita en demo». | Guardar un horario o una fecha local. | Negocio, proveedor y contacto. | Abrir Proveedores y elegir Contactos. Los envíos de recordatorios requieren sesión. |
 
 ## Operaciones y contratos
 
@@ -83,8 +93,10 @@ La propuesta se aplica al estado `anonymous`. Restauración y fallos de sesión
 siguen la recuperación de [Autenticación](../../../../mvp/14-authentication.md).
 NodiaAI, Noticias, los generadores de IA y CV guardados requieren sesión.
 Las operaciones manuales de Teacher, CV, Finanzas y Arriendos dependen de
-IndexedDB. Inicio y cierre
-de sesión conservan los datos separados. Las secciones bloqueadas incluyen una
+IndexedDB. Iniciar sesión abre los datos de cuenta y salir recupera los datos
+de demo del mismo origen y perfil del navegador. Cada contexto conserva sus
+registros. Se excluyen las transferencias y la sincronización entre ambos.
+Las secciones bloqueadas incluyen una
 entrada al Login y comprobación de autoridad después de validar la sesión.
 El navegador guarda el acceso rápido para ese origen y perfil. El
 restablecimiento solo abre la base local de la demo y preserva cuentas,
@@ -119,3 +131,5 @@ La ficha consta como borrador y el QA sigue el checklist del Plan117.
 | 4 | DEMO-03 habilita Calendario, Tarjetas y perfiles de CV en Client. | Operaciones manuales por visitante, sin herramienta conversacional registrada. |
 | 5 | DEMO-04 añade Finanzas y Arriendos en IndexedDB. | Saldos y disponibilidad calculados sobre el conjunto local del visitante. |
 | 6 | DEMO-05 añade Productos, inventario y ventas del POS. | Historial, comprobantes y reportes de prueba. [Negocios](../../businesses/README.md#productos-inventario-y-pos-sin-sesión--candidato-2026-11-30). |
+| 7 | Precisa la separación permanente entre demo y cuenta en Plan117 y añade Listas del candidato de Negocios. | Cambiar de sesión conserva ambos ámbitos. Las listas, cantidades y marcas de demo se guardan en IndexedDB. [Plan110](../../../../mvp/110-market-shopping-lists-plan.md#12-listas-de-market-en-modo-demo--2026-12-01). |
+| 8 | Completa las operaciones manuales de Negocios de la matriz Plan117 y verifica el cambio entre demo y cuenta. | Proveedores, contactos, visitas, facturas, fotos, adjuntos y Caja se guardan por negocio en el navegador. [Evidencia local](../../../../evidence/demo-activation-local-20261201.md). |

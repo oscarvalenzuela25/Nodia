@@ -1,17 +1,13 @@
 import { z } from "zod";
 import {
   maxListItems,
-  maxListName,
   normalizeListQuantity,
-} from "./infrastructure/services";
+  normalizableShoppingListName,
+} from "../../../../infrastructure/shoppingListRules";
 import type { ShoppingListDetail, ShoppingListDraft } from "./infrastructure/services";
 
 export const listDraftSchema = z.object({
-  name: z.string().refine(name => {
-    const points = Array.from(name.trim());
-    return points.length > 0 && points.length <= maxListName &&
-      points.every(character => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127);
-  }),
+  name: normalizableShoppingListName,
   items: z.array(z.object({
     item_id: z.string().optional(),
     product_id: z.string(),

@@ -17,6 +17,7 @@ import i18n from "../../../translate";
 import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
 import { DemoStorageError } from "../../../demo/demoStorage";
 import { BusinessDemoCatalogContext, type BusinessDemoCatalog } from "./demoBusinessCatalogContext";
+import type { DemoProductImageChange } from "./demoProductImage";
 import {
   getBusinesses,
   getBusinessById,
@@ -200,10 +201,13 @@ export const useCreateProduct = () => {
 
   return useMutation({
     ...(local && { networkMode: "always" as const }),
-    mutationFn: (payload: import("./types").CreateProductPayload) => {
-      if (!local) return createProduct(payload);
+    mutationFn: ({ demoPhoto, ...payload }: import("./types").CreateProductPayload & { demoPhoto?: DemoProductImageChange }) => {
+      if (!local) {
+        if (demoPhoto) throw new DemoStorageError("conflict");
+        return createProduct(payload);
+      }
       if (payload.business_id !== local.businessId) throw new DemoStorageError("conflict");
-      return local.create(payload);
+      return local.create(payload, demoPhoto);
     },
     onSuccess: async () => {
       if (local) {
@@ -237,10 +241,16 @@ export const useUpdateProduct = () => {
     mutationFn: ({
       id,
       payload,
+      demoPhoto,
     }: {
       id: string;
       payload: import("./types").UpdateProductPayload;
-    }) => local ? local.update(local.businessId, id, payload) : updateProduct(id, payload),
+      demoPhoto?: DemoProductImageChange;
+    }) => {
+      if (local) return local.update(local.businessId, id, payload, demoPhoto);
+      if (demoPhoto) throw new DemoStorageError("conflict");
+      return updateProduct(id, payload);
+    },
     onSuccess: async (_product, { payload }) => {
       if (local) {
         await notifyDemoChange(queryClient);
