@@ -89,6 +89,20 @@
   "data_owner": "Data owner",
   "search_owner_email": "Search by email",
   "invalid_input": "The submitted data is invalid.",
+  "demo_preview": {
+    "section_locked": "This section is only available to signed-in users.",
+    "function_locked": "This feature is only available to signed-in users.",
+    "local_pending": "The local demo for this section is not available yet."
+  },
+  "demo_storage_errors": {
+    "unavailable": "Demo storage is unavailable in this browser.",
+    "blocked": "An open tab is blocking the update. Close it and try again.",
+    "version": "This data needs a newer version of Nodia.",
+    "invalid": "The local data is invalid. Check the fields or reset the demo from Home.",
+    "conflict": "The data changed after you opened it. Reload the record before saving.",
+    "quota": "The browser doesn’t have enough space to save demo data.",
+    "failed": "The local demo data could not be accessed. Try again."
+  },
   "message_composer": {
     "dictation": {
       "start": "Dictate message",

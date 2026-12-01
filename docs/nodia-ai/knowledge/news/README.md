@@ -4,11 +4,11 @@
   "document_id": "news",
   "product_id": "news",
   "kind": "product",
-  "revision": 14,
+  "revision": 15,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Acceso de Client restringido a sesión validada según Plan105 §19. DEV y el piloto daily.dev conservan sus verificaciones por entorno. La primera versión RSS queda como antecedente."
+    "notes": "Los datos de Noticias requieren sesión validada según Plan105 §19. DEMO-01 incorpora una presentación bloqueada para visitantes en el candidato optativo de Client. DEV y el piloto daily.dev conservan sus verificaciones por entorno. La primera versión RSS queda como antecedente."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -57,11 +57,15 @@
 
 ## Acceso con sesión — 2026-11-19
 
-El menú autenticado muestra el destino canónico `/news`. Una visita anónima
-al enlace directo lleva a Login. El usuario con sesión validada puede entrar
+El menú autenticado muestra el destino canónico `/news`. Con demo apagada,
+una visita anónima por URL directa lleva a Login. El usuario con sesión validada puede entrar
 a la vista personal y conectar su propia API key o PAT para una fuente
 habilitada. El GET histórico de compatibilidad devuelve una lista vacía.
 [Plan105 §19](../../../mvp/105-on-demand-tech-news.md#19-noticias-con-sesión-y-ajuste-de-inicio--2026-11-19).
+
+Con DEMO-01 activo, el visitante puede abrir `/news` y ver una presentación
+bloqueada con acceso a Login. La presentación solo contiene la estructura
+visual. [Modo demo](../general-settings/features/browser-demo-mode.md).
 
 ## Noticias personales — 2026-11-18
 

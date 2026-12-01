@@ -1,4 +1,8 @@
 {
+  "demo": {
+    "property_missing": "This property is no longer saved in the demo. Select another or create one.",
+    "collaborator_locked": "Sign in to manage collaborators."
+  },
   "configuration_view": {
     "title": "Your house, your way.",
     "subtitle": "Property details, suggested values and conditions for future reservations.",

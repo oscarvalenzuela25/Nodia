@@ -6,16 +6,18 @@ import LabelOutlined from "@mui/icons-material/LabelOutlined";
 import { useTranslation } from "react-i18next";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
+import { demoStorageErrorKey } from "../../../../demo/demoQuerySync";
 import TeacherLoading from "../TeacherLoading";
 import { StudyCalendarImportDrawer } from "../StudyCalendarImportDrawer/StudyCalendarImportDrawer";
 import {
   useStudyCalendarCategories, useStudyCalendarDay, useStudyCalendarPlan, useStudyCalendarPlans, useStudyCalendarWrites,
 } from "../../infrastructure/useStudyCalendar";
 import {
-  calendarDayLabel, type CalendarDaySummary, type CalendarPlan, type CalendarPlanStatus,
+  calendarDayLabel, calendarMaxTitle, type CalendarDaySummary, type CalendarPlan, type CalendarPlanStatus,
   type CalendarPlanUpdate, type CalendarSummary, type DayUpdate,
 } from "../../infrastructure/studyCalendar";
 import type { StudyCalendarImportPlan } from "../../infrastructure/studyCalendarImport";
+import { DemoCalendarRuleError, demoCalendarRuleKey } from "../../infrastructure/studyCalendarDemo";
 import CalendarBoard, { type CalendarView } from "./CalendarBoard";
 import CalendarCategoryDrawer from "./CalendarCategoryDrawer";
 import CalendarCreateForm from "./CalendarCreateForm";
@@ -33,7 +35,23 @@ type DrawerView =
 type Confirmation = { action: "toggle" | "delete"; plan: CalendarSummary };
 const statuses = ["all", "active", "inactive"] satisfies CalendarPlanStatus[];
 
-export default function StudyCalendar({ active }: { active: boolean }) {
+function CalendarQueryError({ demo, query }: {
+  demo: boolean;
+  query: { isError: boolean; isFetching: boolean; error: unknown; refetch: () => unknown };
+}) {
+  const { t } = useTranslation();
+  if (!demo) {
+    return <QueryErrorAlert isError={query.isError} isFetching={query.isFetching} onRetry={query.refetch} retryVariant="outlined" />;
+  }
+  if (!query.isError) return null;
+  const key = demoCalendarRuleKey(query.error) ?? demoStorageErrorKey(query.error);
+  if (!key) return null;
+  return <Alert severity="error" action={
+    <Button variant="outlined" color="inherit" disabled={query.isFetching} onClick={() => { void query.refetch(); }}>{t("core:retry")}</Button>
+  }>{t(key)}</Alert>;
+}
+
+export default function StudyCalendar({ active, demo = false }: { active: boolean; demo?: boolean }) {
   const { t, i18n } = useTranslation();
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<CalendarPlanStatus>("active");
@@ -44,13 +62,17 @@ export default function StudyCalendar({ active }: { active: boolean }) {
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const filterGroup = useRef<HTMLDivElement>(null);
   const restoreFilterFocus = useRef(false);
-  const plans = useStudyCalendarPlans(page, category, status, active);
-  const chosenId = selected ?? plans.data?.data[0]?.id;
-  const plan = useStudyCalendarPlan(chosenId, active);
-  const categories = useStudyCalendarCategories(active);
+  const plans = useStudyCalendarPlans(page, category, status, active, demo);
+  const selectedWasRemoved = demo && selected && plans.data && !plans.isPlaceholderData &&
+    !plans.data.data.some(entry => entry.id === selected);
+  const chosenId = (selectedWasRemoved ? undefined : selected) ?? plans.data?.data[0]?.id;
+  const plan = useStudyCalendarPlan(chosenId, active, demo);
+  const planMissing = demo && plan.error instanceof DemoCalendarRuleError && plan.error.rule === "not_found";
+  const visiblePlan = planMissing ? undefined : plan.data;
+  const categories = useStudyCalendarCategories(active, demo);
   const dayDrawer = drawer?.kind === "day" ? drawer : undefined;
-  const day = useStudyCalendarDay(dayDrawer?.plan.id, dayDrawer?.day.id, active);
-  const mutations = useStudyCalendarWrites();
+  const day = useStudyCalendarDay(dayDrawer?.plan.id, dayDrawer?.day.id, active, demo);
+  const mutations = useStudyCalendarWrites(demo);
   const fetching = plans.isFetching || categories.isFetching || plan.isFetching;
   const busy = mutations.busy || fetching;
   const blockCreate = busy || categories.isError || !categories.data || mutations.uncertain;
@@ -86,6 +108,15 @@ export default function StudyCalendar({ active }: { active: boolean }) {
       // Transient errors keep the original request available.
     }
   };
+  const duplicate = async (entry: CalendarSummary) => {
+    const title = t("teacher_study_calendar_import:demo.copy_title", { title: entry.title })
+      .slice(0, calendarMaxTitle).replace(/\p{Surrogate}$/u, "");
+    try {
+      settleCreated(await mutations.duplicate(entry.id, title));
+    } catch {
+      // Leave the original selected while the storage layer presents the error.
+    }
+  };
   const saveDay = async (update: DayUpdate) => {
     if (!dayDrawer) return;
     const saved = await mutations.updateDay(dayDrawer.plan.id, dayDrawer.day.id, update);
@@ -111,6 +142,7 @@ export default function StudyCalendar({ active }: { active: boolean }) {
   };
   const selectPlanAction = (entry: CalendarSummary, action: CalendarPlanAction) => {
     if (action === "edit") setDrawer({ kind: "plan-edit", plan: entry });
+    else if (action === "duplicate") void duplicate(entry);
     else setConfirmation({ action, plan: entry });
   };
   const confirmPlanAction = async () => {
@@ -150,7 +182,7 @@ export default function StudyCalendar({ active }: { active: boolean }) {
           </Button>
         </CalendarActions>
       </Stack>
-      <QueryErrorAlert isError={categories.isError} isFetching={categories.isFetching} onRetry={categories.refetch} retryVariant="outlined" />
+      <CalendarQueryError demo={demo} query={categories} />
       <ToggleButtonGroup ref={filterGroup} size="small" exclusive value={status} disabled={busy}
         aria-label={t("teacher:calendar.plan_status_filter")} onChange={(_, value: CalendarPlanStatus | null) => {
           if (!value) return;
@@ -180,18 +212,18 @@ export default function StudyCalendar({ active }: { active: boolean }) {
       {mutations.uncertain && !drawer && <Alert severity="warning" action={
         <Button variant="outlined" color="inherit" disabled={mutations.busy} onClick={() => { void retryCreate(); }}>{t("core:retry")}</Button>
       }>{t("teacher:calendar.uncertain")}</Alert>}
-      <QueryErrorAlert isError={plans.isError} isFetching={plans.isFetching} onRetry={plans.refetch} retryVariant="outlined" />
+      <CalendarQueryError demo={demo} query={plans} />
       {fetching && !plans.isLoading && <LinearProgress aria-label={t("core:loading_route")} sx={{ height: 2 }} />}
       <TeacherLoading loading={plans.isLoading && !plans.data}>
         {plans.data?.data.length === 0 && (
           <CalendarPanel variant="outlined"><Typography color="text.secondary">{t("teacher:calendar." + emptyPlanMessage)}</Typography></CalendarPanel>
         )}
-        {(plans.data?.data.length || plan.data) ? (
+        {(plans.data?.data.length || visiblePlan) ? (
           <CalendarWorkspace>
             <Stack component="section" aria-label={t("teacher:calendar.my_calendars")} spacing={1} sx={{ minWidth: 0 }}>
               <Typography component="h2" variant="subtitle1" sx={{ fontWeight: 650 }}>{t("teacher:calendar.my_calendars")}</Typography>
               <Stack component="ul" role="list" spacing={1} sx={{ p: 0, m: 0, listStyle: "none", minWidth: 0 }}>
-                {plans.data?.data.map(entry => <CalendarPlanCard key={entry.id} plan={entry} selected={entry.id === chosenId}
+                {plans.data?.data.map(entry => <CalendarPlanCard key={entry.id} plan={entry} selected={entry.id === chosenId} canDuplicate={demo}
                   disabled={busy} onSelect={() => setSelected(entry.id)} onAction={action => selectPlanAction(entry, action)} />)}
               </Stack>
               {plans.data && plans.data.meta.total_pages > 1 && (
@@ -201,10 +233,10 @@ export default function StudyCalendar({ active }: { active: boolean }) {
               )}
             </Stack>
             <Stack spacing={1} sx={{ minWidth: 0 }}>
-              <QueryErrorAlert isError={plan.isError} isFetching={plan.isFetching} onRetry={plan.refetch} retryVariant="outlined" />
+              <CalendarQueryError demo={demo} query={plan} />
               <TeacherLoading loading={plan.isLoading && !plan.data}>
-                {plan.data && <CalendarBoard plan={plan.data} view={view} onView={setView} disabled={busy}
-                  onDay={value => { if (plan.data) setDrawer({ kind: "day", plan: plan.data, day: value }); }} />}
+                {visiblePlan && <CalendarBoard plan={visiblePlan} view={view} onView={setView} disabled={busy || (demo && plan.isError)}
+                  onDay={value => setDrawer({ kind: "day", plan: visiblePlan, day: value })} />}
               </TeacherLoading>
             </Stack>
           </CalendarWorkspace>
@@ -214,7 +246,7 @@ export default function StudyCalendar({ active }: { active: boolean }) {
         <CalendarCreateForm categories={categories.data ?? []} busy={mutations.busy || categories.isFetching} uncertain={mutations.uncertain}
           onSave={entry => { void create(entry); }} onRetry={() => { void retryCreate(); }} onCancel={onClose} />
       </CalendarDrawer>}
-      {drawer?.kind === "import" && <StudyCalendarImportDrawer open onClose={onClose}
+      {drawer?.kind === "import" && <StudyCalendarImportDrawer open demo={demo} onClose={onClose}
         categories={categories.data ?? []} categoriesReady={categories.isSuccess && !categories.isFetching}
         uncertain={mutations.uncertain} onRetry={() => { void retryCreate(); }}
         isBusy={mutations.busy} onConfirm={(entry, newCategories) => { void create(entry, newCategories); }} />}
@@ -222,7 +254,7 @@ export default function StudyCalendar({ active }: { active: boolean }) {
         busy={mutations.busy || categories.isFetching} onClose={onClose} onSave={mutations.saveCategory} onToggle={mutations.setCategoryActive} />}
       {drawer?.kind === "plan-edit" && <CalendarDrawer title={t("teacher:calendar.update_plan_title")} busy={mutations.busy} onClose={onClose}>
         <Stack spacing={2}>
-          <QueryErrorAlert isError={categories.isError} isFetching={categories.isFetching} onRetry={categories.refetch} retryVariant="outlined" />
+          <CalendarQueryError demo={demo} query={categories} />
           <CalendarPlanUpdateForm plan={drawer.plan} categories={categories.data ?? []}
             busy={mutations.busy || categories.isFetching || !categories.isSuccess}
             onSave={update => savePlan(drawer.plan, update)} onCancel={onClose} />
@@ -236,9 +268,9 @@ export default function StudyCalendar({ active }: { active: boolean }) {
         title={calendarDayLabel(dayDrawer.day, language, ordinal => t("teacher:calendar.number_label", { ordinal }))}
         description={dayDrawer.plan.title} busy={mutations.busy} onClose={onClose}>
         <Stack spacing={1.5}>
-          <QueryErrorAlert isError={day.isError} isFetching={day.isFetching} onRetry={day.refetch} retryVariant="outlined" />
+          <CalendarQueryError demo={demo} query={day} />
           <TeacherLoading loading={day.isLoading && !day.data}>
-            {day.data && <CalendarDayEditor key={day.data.id} day={day.data} busy={mutations.busy || day.isFetching}
+            {day.data && <CalendarDayEditor key={day.data.id} day={day.data} busy={mutations.busy || day.isFetching || (demo && day.isError)}
               onCancel={onClose} onSave={saveDay} onReload={async () => {
                 const fresh = await day.refetch();
                 return fresh.isSuccess ? fresh.data : undefined;

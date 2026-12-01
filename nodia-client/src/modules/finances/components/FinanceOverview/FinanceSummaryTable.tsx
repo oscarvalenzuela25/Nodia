@@ -15,6 +15,7 @@ import {
   useFinanceSummary,
 } from "../../infrastructure/useServices";
 import { formatFinanceAmount } from "../../utils/money";
+import { financeLocalErrorKey } from "../../infrastructure/financeDemoFeedback";
 import type { FinanceQuery, FinanceSummary } from "../../types";
 import { OverviewStack } from "./styles";
 
@@ -44,6 +45,7 @@ const FinanceSummaryTable = ({ kind, query }: Props) => {
   });
   const detail = useFinanceRecord(kind, editId, Boolean(editId));
   const mutation = useFinanceMutation(kind);
+  const mutationError = financeLocalErrorKey(mutation.error);
   const financeBusy = useFinanceBusy();
   const lastPage = Math.max(1, summary.data?.meta.total_pages ?? page);
   useEffect(() => {
@@ -131,6 +133,7 @@ const FinanceSummaryTable = ({ kind, query }: Props) => {
       await mutation.mutateAsync({
         id: toggleRow.id,
         data: { is_active: !toggleRow.is_active },
+        ...(toggleRow.updated_at && { expectedRevision: toggleRow.updated_at }),
       });
       setToggleRow(null);
       setPage(1);
@@ -173,7 +176,7 @@ const FinanceSummaryTable = ({ kind, query }: Props) => {
             </Button>
           }
         >
-          {t("finance:overview.summary_error")}
+          {t(financeLocalErrorKey(detail.error) ?? "finance:overview.summary_error")}
         </Alert>
       )}
       <FinanceTable
@@ -240,6 +243,7 @@ const FinanceSummaryTable = ({ kind, query }: Props) => {
         isLoading={summary.isLoading}
         isFetching={summary.isFetching}
         isError={summary.isError}
+        errorKey={financeLocalErrorKey(summary.error)}
         onRetry={() => void summary.refetch()}
         disabled={busy}
       />
@@ -268,7 +272,10 @@ const FinanceSummaryTable = ({ kind, query }: Props) => {
       <ConfirmDialog
         open={Boolean(toggleRow)}
         onClose={() => {
-          if (!busy && !mutation.isReviewing) setToggleRow(null);
+          if (!busy && !mutation.isReviewing) {
+            if (mutationError) mutation.reset();
+            setToggleRow(null);
+          }
         }}
         onConfirm={() =>
           void (mutation.isUncertain ? reviewToggle() : confirmToggle())
@@ -287,6 +294,7 @@ const FinanceSummaryTable = ({ kind, query }: Props) => {
             {t("finance:uncertain_description")}
           </Alert>
         )}
+        {mutationError && <Alert severity="error" sx={{ mt: 2 }}>{t(mutationError)}</Alert>}
       </ConfirmDialog>
       {deleteRow && (
         <FinanceDeleteDialog

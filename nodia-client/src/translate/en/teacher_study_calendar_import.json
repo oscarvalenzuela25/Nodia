@@ -1,4 +1,9 @@
 {
+  "demo": {
+    "duplicate": "Duplicate calendar",
+    "copy_title": "Copy of {{title}}",
+    "copy_json_format": "Copy JSON format"
+  },
   "title": "Paste study plan",
   "instructions": "Paste the plan JSON to review its days, activities, and categories before creating the calendar.",
   "input_label": "JSON plan",

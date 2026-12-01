@@ -4,7 +4,7 @@
   "document_id": "studies",
   "product_id": "studies",
   "kind": "product",
-  "revision": 58,
+  "revision": 59,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -633,6 +633,17 @@ La [evidencia VM](../../../evidence/teacher-agentic-vm-20261101-r01.json) regist
 
 
 # Nodia Teacher — contexto de producto para NodiaAI
+
+## Calendario y Tarjetas sin sesión — candidato 2026-11-30
+
+En la demo, **Calendario de estudio** permite gestionar planes manuales,
+importar JSON y guardar avance. **Tarjetas de repaso** permite mantener
+sets, mazos y tarjetas, importar JSON, añadir imágenes locales y registrar
+resultados de repaso. El visitante usa IndexedDB de la demo para ambas
+pestañas. **Mis planes**, la generación y regeneración de Tarjetas y las
+copias del lector privado requieren iniciar sesión. La ficha candidata
+describe este contexto de Client. [Plan117 §10](../../../mvp/117-browser-demo-mode-plan.md#10-candidato-demo-03--2026-11-30) ·
+[Modo demo](../general-settings/features/browser-demo-mode.md).
 
 ## Alta y primera generación — candidato local, 2026-11-14
 

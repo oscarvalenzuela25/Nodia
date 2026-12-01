@@ -18,6 +18,7 @@ import {
 } from "../FinanceRemoteSelect";
 import { useFinanceSubmit } from "../FinanceCatalogModal/hooks/useFinanceSubmit";
 import FinanceWriteReview from "../FinanceWriteReview";
+import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
 import { groupSchema, type GroupForm } from "./schema";
 import { FormContainer, ModalActions } from "./styles";
 
@@ -37,6 +38,7 @@ function GroupFormModal({
   const { t } = useTranslation();
   const formId = useId();
   const mutation = useFinanceMutation("category-groups");
+  const expectedRevision = useFinanceEditRevision(initialData);
   const globalBusy = useFinanceBusy();
   const [selection, setSelection] = useState<FinanceSelectionState>({
     busy: true,
@@ -62,7 +64,7 @@ function GroupFormModal({
   const submit = useFinanceSubmit<GroupForm>(
     (data) =>
       mutation.mutateAsync(
-        initialData ? { id: initialData.id, data } : { data },
+        initialData ? { id: initialData.id, data, ...(expectedRevision && { expectedRevision }) } : { data },
       ),
     onClose,
     onSaved,
@@ -103,6 +105,7 @@ function GroupFormModal({
       }
     >
       <FinanceWriteReview
+        error={mutation.error}
         uncertain={mutation.isUncertain}
         busy={busy}
         onReview={mutation.reviewResult}

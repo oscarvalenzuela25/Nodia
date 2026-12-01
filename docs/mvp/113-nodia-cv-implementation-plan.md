@@ -806,7 +806,9 @@ Por solicitud del usuario, la conexión productiva ChatGPT `2` incorpora
 `0.171.0` y la comprobación del host de CV confirmaron ese ID en Medio.
 Se guardó el modelo descubierto mediante el caso de uso de configuración,
 en el release `backend-1239145f21a8-d29282c456cd`. GPT-6.2 Sol en Alto
-conservó su asignación principal. [Contrato del catálogo](ai-provider-feature-contract.md#gpt-61-sol-en-agentic--2026-11-26).
+conservó su asignación principal.
+[Contrato del catálogo](ai-provider-feature-contract.md#gpt-61-sol-en-agentic--2026-11-26) ·
+[Política del catálogo por conexión](ai-provider-feature-contract.md#catálogos-de-agentic-por-conexión--2026-11-24).
 
 La ampliación generó una configuración nueva. El worker de producción
 emitió un recibo con un intercambio, borrador válido, cierre y ACK para
@@ -981,7 +983,8 @@ sin la salida estructurada de CV. Véase la evidencia con alcance exacto
 en la sección 18.
 
 [Guía UI](../features/nodia-cv/ui-design.md) ·
-[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md) ·
+[Verificación en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#limpiar-campos-y-editar-una-copia-guardada).
 
 ## 24. Oferta extensa y entrega de Gemini Agentic — 2026-11-26
 

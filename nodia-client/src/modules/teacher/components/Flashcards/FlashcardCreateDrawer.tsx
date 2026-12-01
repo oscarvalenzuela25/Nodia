@@ -5,6 +5,7 @@ import FlashcardEditor, { type FlashcardEditorProps } from "./FlashcardEditor";
 
 type Props = {
   decks: readonly FlashcardDeck[];
+  demo?: boolean;
   initialValues?: FlashcardDraft;
   mode?: "create" | "lesson";
   title?: string;
@@ -20,7 +21,7 @@ type Props = {
 type CreateIntent = { draft: FlashcardDraft; key: string };
 
 export default function FlashcardCreateDrawer({
-  decks, initialValues, mode, title, busy, status, textRequest, libraryRequest, createCard, onCreated, onClose,
+  decks, demo = false, initialValues, mode, title, busy, status, textRequest, libraryRequest, createCard, onCreated, onClose,
 }: Props) {
   const intent = useRef<CreateIntent | null>(null);
   const sending = useRef(false);
@@ -45,7 +46,7 @@ export default function FlashcardCreateDrawer({
       return true;
     } catch (error) {
       const status = isAxiosError(error) ? error.response?.status : undefined;
-      const possiblySaved = status === undefined || status === 408 || status >= 500;
+      const possiblySaved = !demo && (status === undefined || status === 408 || status >= 500);
       if (!possiblySaved) intent.current = null;
       setUncertain(possiblySaved);
       return false;

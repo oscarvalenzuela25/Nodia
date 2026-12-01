@@ -23,3 +23,20 @@ export const TopbarRoot = styled("header")(({ theme }) => ({
   [theme.breakpoints.up("md")]: { paddingInline: theme.spacing(4) },
   [theme.breakpoints.up("lg")]: { gridTemplateColumns: "40px minmax(0, 1fr) auto" },
 }));
+
+export const DemoIndicator = styled("span")(({ theme }) => ({
+  ...theme.typography.caption,
+  width: "fit-content",
+  color: theme.palette.text.secondary,
+  backgroundColor: theme.palette.action.hover,
+  border: `1px solid ${theme.palette.divider}`,
+  borderRadius: 999,
+  padding: theme.spacing(0.25, 1.25),
+  fontWeight: 600,
+  gridRow: 2,
+  gridColumn: "1 / -1",
+  [theme.breakpoints.up("sm")]: {
+    gridRow: 1,
+    gridColumn: 2,
+  },
+}));

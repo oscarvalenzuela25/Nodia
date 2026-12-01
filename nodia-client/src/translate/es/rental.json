@@ -24,6 +24,10 @@
     "preparation_for": "Preparación · Reserva {{id}}"
   },
   "title": "Reservas de alojamiento",
+  "demo": {
+    "property_missing": "Este alojamiento ya no está guardado en la demo. Selecciona otro o crea uno.",
+    "collaborator_locked": "Gestionar colaboradores requiere iniciar sesión."
+  },
   "section": "Sección",
   "saved": "Cambios guardados",
   "search": "Buscar",

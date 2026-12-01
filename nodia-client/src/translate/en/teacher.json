@@ -187,6 +187,7 @@
     "deck_example": "A deck",
     "set_example": "A set",
     "copy_format": "Copy format for AI",
+    "copy_json_format": "Copy JSON format",
     "load_example": "Load example",
     "example_loaded": "Example loaded",
     "copy_manual": "Select and copy this format manually.",

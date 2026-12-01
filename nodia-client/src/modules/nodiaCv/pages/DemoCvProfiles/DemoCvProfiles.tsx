@@ -1,0 +1,190 @@
+import { useId, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Alert, Box, Button, LinearProgress, Paper, Stack, Tab, Typography, useMediaQuery, useTheme } from "@mui/material";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
+import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
+import LockOutlined from "@mui/icons-material/LockOutlined";
+import PersonOutline from "@mui/icons-material/PersonOutlineOutlined";
+import { Skeleton } from "boneyard-js/react";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router";
+import { sileo } from "sileo";
+import ConfirmDialog from "../../../../components/ConfirmDialog";
+import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
+import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../../demo/demoQuerySync";
+import { ProductHeading } from "../../../../theme/productBrand";
+import ProfileEditor from "../../components/ProfileEditor/ProfileEditor";
+import ProfilesList from "../../components/ProfilesList/ProfilesList";
+import { DemoProfileError, readDemoProfile, readDemoProfiles, writeDemoProfile } from "../../infrastructure/demoProfiles";
+import { emptyProfile, profileEditorValues, profilesPageSize, type ProfileInput, type ProfileRecord, type ProfileSummary } from "../../infrastructure/profileSchema";
+import { DemoPage, DemoTabs, ProfileNotice, ProfilesHeader, profileAction } from "./styles";
+
+const tabs = [
+  { value: "profiles", icon: PersonOutline },
+  { value: "generate", icon: AutoAwesomeOutlined },
+  { value: "saved", icon: ArticleOutlined },
+] as const;
+type Panel = (typeof tabs)[number]["value"];
+type EditorTarget = { kind: "create" } | { kind: "edit" | "copy"; profile: ProfileRecord };
+type LoginState = { demoReturnPath: string };
+
+const listKey = ["demo", "cv-profiles"] as const;
+
+function failureKey(error: unknown) {
+  return error instanceof DemoProfileError ? error.key : demoStorageErrorKey(error);
+}
+
+function DemoProfileList() {
+  const { t } = useTranslation("nodiaCv");
+  const client = useQueryClient();
+  const [page, setPage] = useState(1);
+  const [editor, setEditor] = useState<EditorTarget>();
+  const [removing, setRemoving] = useState<ProfileSummary>();
+  const deleting = useRef(false);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const profiles = useQuery({
+    queryKey: listKey, queryFn: ({ signal }) => readDemoProfiles(signal),
+    gcTime: 0, networkMode: "always", retry: false,
+    meta: { errorNotification: "handled-locally" },
+  });
+  const write = useMutation({
+    // React Query passes its own context as a second argument to mutationFn.
+    mutationFn: (command: Parameters<typeof writeDemoProfile>[0]) => writeDemoProfile(command),
+    gcTime: 0, networkMode: "always", retry: false,
+    onSuccess: async (_result, command) => {
+      await notifyDemoChange(client);
+      if (canUseDemoData()) sileo.success({ title: t(command.kind === "delete" ? "profile_deleted" : "profile_saved") });
+    },
+    onError: async error => {
+      const key = failureKey(error);
+      if (!canUseDemoData() || !key) return;
+      sileo.error({ title: t(key) });
+      if (error instanceof DemoProfileError && error.code === "conflict") {
+        await client.invalidateQueries({ queryKey: listKey });
+      }
+    },
+  });
+
+  const count = profiles.data?.length ?? 0;
+  const pageCount = Math.max(1, Math.ceil(count / profilesPageSize));
+  if (profiles.data && page > pageCount) setPage(pageCount);
+  const currentPage = Math.min(page, pageCount);
+  const busy = profiles.isPending || profiles.isFetching || profiles.isError || write.isPending;
+  const pageItems = (profiles.data ?? []).slice((currentPage - 1) * profilesPageSize, currentPage * profilesPageSize);
+  const cancel = () => { setEditor(undefined); setRemoving(undefined); write.reset(); };
+  const create = () => setEditor({ kind: "create" });
+  const open = (kind: "edit" | "copy", summary: ProfileSummary) => {
+    const profile = profiles.data?.find(record => record.id === summary.id);
+    if (profile) setEditor({ kind, profile });
+  };
+  const describeFailure = (error: unknown) => ({
+    message: t(failureKey(error) ?? "core:demo_storage_errors.failed"),
+    conflict: error instanceof DemoProfileError && error.key === "nodiaCv:stale_profile",
+  });
+  const save = async (input: ProfileInput, intent: { requestKey: string } | Pick<ProfileRecord, "id" | "revision">) => {
+    if ("requestKey" in intent) {
+      await write.mutateAsync({ kind: "create", requestKey: intent.requestKey, input });
+      setPage(1);
+    } else {
+      await write.mutateAsync({ kind: "update", ...intent, input });
+    }
+    cancel();
+  };
+  const remove = async () => {
+    if (!removing || deleting.current) return;
+    deleting.current = true;
+    try {
+      await write.mutateAsync({ kind: "delete", id: removing.id, revision: removing.revision });
+      cancel();
+      requestAnimationFrame(() => titleRef.current?.focus());
+    } catch {
+      // Keep the confirmation and describe the mutation error in its content.
+    } finally {
+      deleting.current = false;
+    }
+  };
+  const editorTitle = editor?.kind === "edit" ? t("edit_profile") : editor?.kind === "copy" ? t("duplicate_profile") : t("new_profile");
+  const copying = editor?.kind === "copy" ? t("copy_name", { name: Array.from(editor.profile.profile_name).slice(0, 95).join("") }) : undefined;
+  const editing = editor?.kind === "edit" ? editor.profile : undefined;
+  const deleteError = removing && failureKey(write.error);
+  const deleteConflict = write.error instanceof DemoProfileError && write.error.code === "conflict";
+  const readError = profiles.isError && failureKey(profiles.error);
+
+  return (
+    <>
+      <ProfilesHeader>
+        <Box>
+          <Typography ref={titleRef} tabIndex={-1} component="h2" variant="h6" sx={{ fontWeight: 700 }}>{t("profiles_title")}</Typography>
+          <Typography color="text.secondary" variant="body2">{t("demo_profiles_description")}</Typography>
+        </Box>
+        <Button variant="contained" startIcon={<AddOutlined />} disabled={busy} sx={profileAction} onClick={create}>
+          {t("new_profile")}
+        </Button>
+      </ProfilesHeader>
+      {readError && (
+        <Alert severity="error" action={<Button variant="outlined" color="inherit" disabled={profiles.isFetching} onClick={() => { void profiles.refetch(); }}>
+          {t("core:retry")}
+        </Button>}>{t(readError)}</Alert>
+      )}
+      {profiles.isLoading && <Skeleton loading name="demo-cv-profiles"><Paper variant="outlined" sx={{ height: 168 }} /></Skeleton>}
+      {profiles.data && profiles.isFetching && <LinearProgress aria-label={t("updating_profiles")} />}
+      {profiles.data && count === 0 && !profiles.isError &&
+        <ProfileNotice variant="outlined">
+          <PersonOutline color="primary" sx={{ alignSelf: "center" }} />
+          <Typography component="h3" variant="h6">{t("empty_profiles")}</Typography>
+          <Typography color="text.secondary">{t("demo_empty_profiles")}</Typography>
+        </ProfileNotice>}
+      {count > 0 && <ProfilesList data={pageItems} page={currentPage} pages={pageCount} disabled={busy}
+        onChangePage={setPage} onEdit={profile => open("edit", profile)} onCopy={profile => open("copy", profile)}
+        onDelete={setRemoving} />}
+      {editor && <ProfileEditor title={editorTitle} values={editor.kind === "create" ? emptyProfile : profileEditorValues(editor.profile, copying)}
+        editing={editing} onClose={cancel} onSave={save} onReload={editing ? () => readDemoProfile(editing.id) : undefined}
+        describeFailure={describeFailure} />}
+      {removing && <ConfirmDialog open title={t("delete_profile")} message={t("demo_delete_profile_message", { name: removing.profile_name })}
+        confirmText={t("delete_profile")} onClose={cancel} onConfirm={remove} autoFocusCancel
+        isLoading={write.isPending} confirmDisabled={deleteConflict}>
+        {deleteError && <Alert severity="error" sx={{ mt: 1.5 }}>
+          {t(deleteError)}
+          {deleteConflict && <Typography variant="body2">{t("review_delete_again")}</Typography>}
+        </Alert>}
+      </ConfirmDialog>}
+    </>
+  );
+}
+
+export default function DemoCvProfiles({ loginState }: { loginState: LoginState }) {
+  const { t } = useTranslation("nodiaCv");
+  const theme = useTheme();
+  const narrow = useMediaQuery(theme.breakpoints.down("sm"));
+  const id = useId();
+  const [tab, setTab] = useState<Panel>("profiles");
+  const changeTab = (next: string | null) => {
+    if (next === "profiles" || next === "generate" || next === "saved") setTab(next);
+  };
+  return (
+    <DemoPage aria-labelledby={`${id}-title`}>
+      <ProductHeading id={`${id}-title`}>{t("title")}</ProductHeading>
+      {narrow ? <SelectSingleInput label={t("navigation")} value={tab} onChange={changeTab} clearable={false}
+        options={tabs.map(({ value }) => ({ value, label: t(`tabs.${value}`) }))} /> :
+        <DemoTabs value={tab} onChange={(_event, value: string) => changeTab(value)} aria-label={t("navigation")}>
+          {tabs.map(({ value, icon: Icon }) => (
+            <Tab key={value} value={value} type="button" label={t(`tabs.${value}`)} icon={<Icon fontSize="small" />} iconPosition="start"
+              id={`${id}-tab-${value}`} aria-controls={`${id}-panel-${value}`} />
+          ))}
+        </DemoTabs>}
+      {tabs.map(({ value }) => (
+        <Box key={value} hidden={value !== tab} id={`${id}-panel-${value}`} role={narrow ? "region" : "tabpanel"}
+          aria-label={narrow ? t(`tabs.${value}`) : undefined} aria-labelledby={narrow ? undefined : `${id}-tab-${value}`}>
+          {value === tab && (value === "profiles" ? <Stack spacing={2.5}><DemoProfileList /></Stack> :
+            <ProfileNotice variant="outlined">
+              <LockOutlined color="primary" sx={{ alignSelf: "center" }} />
+              <Typography component="h2" variant="h6">{t(`tabs.${value}`)}</Typography>
+              <Typography color="text.secondary">{t("core:demo_preview.function_locked")}</Typography>
+              <Button component={Link} to="/login" state={loginState} variant="contained" sx={profileAction}>{t("auth:login_title")}</Button>
+            </ProfileNotice>)}
+        </Box>
+      ))}
+    </DemoPage>
+  );
+}

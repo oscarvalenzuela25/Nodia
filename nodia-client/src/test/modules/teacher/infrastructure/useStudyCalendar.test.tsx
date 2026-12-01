@@ -1,7 +1,7 @@
 import type { PropsWithChildren } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStudyCalendarPlans, useStudyCalendarWrites } from "../../../../modules/teacher/infrastructure/useStudyCalendar";
 import type { CalendarPlanStatus, CalendarSummary } from "../../../../modules/teacher/infrastructure/studyCalendar";
 import type { StudyCalendarImportPlan } from "../../../../modules/teacher/infrastructure/studyCalendarImport";
@@ -9,6 +9,7 @@ import type { StudyCalendarImportPlan } from "../../../../modules/teacher/infras
 const stub = vi.hoisted(() => ({
   actor: { user: { id: "1" }, sessionVersion: 1, sessionStatus: "authenticated", active: true },
   read: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn(), success: vi.fn(), notifyError: vi.fn(),
+  readDemo: vi.fn(), writeDemo: vi.fn(),
 }));
 vi.mock("../../../../store/authStore", () => ({
   default: Object.assign(<T,>(selector: (state: typeof stub.actor) => T) => selector(stub.actor), { getState: () => stub.actor }),
@@ -20,13 +21,20 @@ vi.mock("../../../../modules/teacher/infrastructure/services", () => ({
 }));
 vi.mock("sileo", () => ({ sileo: { success: stub.success, error: vi.fn() } }));
 vi.mock("../../../../config/httpFeedback", () => ({ notifyHttpError: stub.notifyError }));
+vi.mock("../../../../demo/demoStorage", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../../demo/demoStorage")>(),
+  readDemoRecord: stub.readDemo,
+  writeDemoAggregate: stub.writeDemo,
+}));
 
 beforeEach(() => {
   vi.resetAllMocks();
   stub.actor.user.id = "1";
   stub.actor.sessionVersion = 1;
+  stub.actor.sessionStatus = "authenticated";
   stub.actor.active = true;
 });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 const planId = "10000000-0000-4000-8000-000000000001";
 const siblingId = "10000000-0000-4000-8000-000000000002";
@@ -78,6 +86,34 @@ describe("study calendar plan reads", () => {
     expect(client.getQueryData(listKey("active", categoryId))).toEqual(page([summary]));
     expect(client.getQueryData(listKey("inactive", categoryId))).toEqual(page([]));
   });
+});
+
+it("saves in the demo transport without dispatching any private calendar request", async () => {
+  vi.stubEnv("VITE_DEMO_MODE", "true");
+  stub.actor.sessionStatus = "anonymous";
+  stub.actor.active = false;
+  let stored: unknown;
+  stub.readDemo.mockImplementation(() => Promise.resolve(stored));
+  stub.writeDemo.mockImplementation((_store: string, update: (raw: unknown) => { data: unknown; result: unknown }) => {
+    const next = update(stored);
+    stored = next.data;
+    return Promise.resolve(next.result);
+  });
+  const { client, wrapper } = setup();
+  const hook = renderHook(() => ({
+    plans: useStudyCalendarPlans(1, "", "active", true, true),
+    mutations: useStudyCalendarWrites(true),
+  }), { wrapper });
+  await waitFor(() => expect(hook.result.current.plans.data?.data).toEqual([]));
+  await act(async () => {
+    await hook.result.current.mutations.create({ version: 1, title: "Calendario local", schedule: { kind: "numbered", days: 2 } });
+  });
+  await waitFor(() => expect(hook.result.current.plans.data?.data[0]).toMatchObject({ title: "Calendario local", day_count: 2 }));
+  expect(stub.writeDemo).toHaveBeenCalledOnce();
+  expect(stub.readDemo).toHaveBeenCalledWith("teacherCalendars", "current", expect.any(AbortSignal));
+  expect(client.getQueryCache().findAll({ queryKey: ["demo", "teacher-calendar"] })).toHaveLength(1);
+  expect(stub.read).not.toHaveBeenCalled();
+  expect(stub.post).not.toHaveBeenCalled();
 });
 
 describe("study calendar plan changes", () => {

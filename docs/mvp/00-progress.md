@@ -1,5 +1,19 @@
 # Progreso del MVP — Nodia
 
+**Modo demo — QA DEMO-06 del 2026-11-30.** El candidato local pasó la
+separación visitante/cuenta, el restablecimiento en ocho almacenes y el
+ensayo ON → OFF → ON en el mismo origen. Los bloqueos de visitante se
+verificaron sin tráfico de producto. La adopción espera la matriz del
+primer release, su configuración en CI/CD y la aceptación en
+preproducción. [Resultados](../evidence/demo-06-qa-and-release-rehearsal-20261130.md) ·
+[Plan de activación y reversión](117-browser-demo-mode-plan.md#13-qa-y-preparación-de-la-activación--2026-11-30).
+
+**Modo demo — candidato DEMO-05 del 2026-11-30.** Negocios permite gestionar
+Productos e inventario y confirmar ventas de prueba en POS sin sesión.
+IndexedDB guarda la venta, el stock y el comprobante en la misma transacción.
+Las operaciones complementarias de Negocios siguen pendientes.
+[Plan117 §12](117-browser-demo-mode-plan.md#12-candidato-demo-05--2026-11-30).
+
 **Actividad de conexiones IA — 2026-11-30.** La rama local incorpora los
 interruptores del listado y del detalle y la reasignación transaccional del
 predeterminado. Se comprobó con Edge y PostgreSQL aislado. La adopción en el
@@ -65,9 +79,10 @@ release anterior.
 [Verificación en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#oferta-extensa-y-gemini-agentic).
 
 **Nodia CV — copia editable y limpieza del formulario, 2026-11-26.**
-La versión guardada puede aportar el contenido de una copia para editar
-con IA. **Limpiar campos** permite empezar con los insumos vacíos y la
-selección puede cambiarse ante una generación de resultado incierto.
+Producción verificó el regreso al formulario limpio, la edición de una
+copia guardada, el PDF original intacto y la generación con otra
+selección después de un resultado incierto de Hydrogen Alto.
+[Verificación en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md#limpiar-campos-y-editar-una-copia-guardada) ·
 [Plan113 §23](113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26).
 
 **Nodia CV — borrador editable con IA, 2026-11-26.** Producción verificó
@@ -75,6 +90,12 @@ el desbloqueo con una referencia antigua, guardado y descarte al salir,
 edición aplicada con GPT-6.1 Sol Agentic y conservación del original
 con GPT-6.1 Terra por API key. Se reabrió el PDF de la revisión editada.
 [Pruebas en producción](../evidence/nodia-cv-draft-workflow-production-20261126.md).
+
+**FreeLLMAPI después de OpenCode — 2026-11-26.** El
+[plan116](116-freellmapi-integration-plan.md) define ocho pruebas de piloto
+y la integración posterior por API key. La primera comprobación exige una
+ruta explícita y un solo envío al destino ante éxito y fallos. La versión
+actual se evaluó mediante lectura de código y documentación.
 
 **Nodia CV — primera generación con selección compatible, 2026-11-26.**
 El primer borrador puede usar el modelo elegido sin un recibo previo de
@@ -94,13 +115,20 @@ y verificó la lectura del PDF con 6.1 Sol.
 `1239145f` procesó la calificación de ChatGPT y el navegador generó,
 guardó, reabrió y descargó un CV con GPT-6.2 Sol en Alto. La prueba de
 Gemini Hydrogen en Alto cerró con resultado remoto incierto al faltar
-la finalización estructurada. El selector de Gemini quedó bloqueado en esa entrega.
+la finalización estructurada. El selector de Gemini quedó bloqueado en ese release.
 [Verificación por selección](113-nodia-cv-implementation-plan.md#publicación-y-prueba-en-navegador).
 
 **Pagos combinados y filtro de Ventas — 2026-11-25.** Client y Server
 incorporan el diseño aprobado en la rama local. El POS admite hasta tres
 medios en un checkout y Ventas muestra sus importes por medio.
 [Plan94 §49](94-business-point-of-sale-and-product-refactor.md#49-pagos-combinados-y-total-filtrado-en-ventas--2026-11-25).
+
+**Incorporación de OpenCode — 2026-11-25.** El
+[catastro de modelos](114-ai-model-usage-inventory.md) reúne los recorridos
+de QA al incorporar un proveedor o selección. El
+[plan de OpenCode](115-opencode-provider-implementation-plan.md) cubre Agentic
+y API key. El primer ensayo gratuito devolvió HTTP 429. La implementación,
+la inferencia válida y la adopción por entorno quedan pendientes.
 
 **Punto de venta y búsqueda de Productos — 2026-11-25.** Client implementa
 el diseño aprobado del POS con carritos laterales, cobro compacto y el último

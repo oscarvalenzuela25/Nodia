@@ -4,7 +4,7 @@
   "document_id": "general-settings",
   "product_id": "general-settings",
   "kind": "product",
-  "revision": 34,
+  "revision": 37,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento de Ajustes Generales y NodiaAI conforme AGENTS",
   "sources": [
+    {
+      "path": "docs/mvp/117-browser-demo-mode-plan.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/108-user-theme-presets.md",
       "kind": "specification"
@@ -220,6 +224,7 @@ Rutas de destino trazadas al inventario/catálogo: `/settings/users`, `/settings
 
 | Función | Ficha | Implementación | Integración NodiaAI | Destino |
 |---|---|---|---|---|
+| Modo demo sin sesión | [browser-demo-mode](features/browser-demo-mode.md) | Inicio y operaciones manuales de Teacher, CV, Finanzas, Arriendos y Negocios en IndexedDB. | No aplicable, función de Client | Inicio y destinos de producto en demo |
 | Temas personales y modo claro/oscuro | [interface-theme-presets](features/interface-theme-presets.md) | Implementado; THEME-001 cerrado por QA/aceptación humana108§9 | Sin herramienta IA; ficha draft/unregistered | Topbar, preferencia local |
 | Usuarios, acceso y sesión propia | [users](features/users.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/settings/users` |
 | Roles y asociaciones de acciones | [roles](features/roles.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/settings/roles` |

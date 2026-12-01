@@ -75,6 +75,16 @@ describe("ProductMobileCard image access with the real MobileRecordCard", () => 
     expect(screen.queryByText(product.barcode!)).not.toBeInTheDocument();
   });
 
+  it("opens the OCR division settings for the product selected from the mobile menu", async () => {
+    const onOcrDivision = vi.fn();
+    const user = userEvent.setup();
+    render(<ProductMobileCard product={product} expanded={false} disabled={false} formatDate={formatDate}
+      onOcrDivision={onOcrDivision} {...callbacks()} />);
+    await user.click(screen.getByRole("button", { name: actionsLabel() }));
+    await user.click(await screen.findByRole("menuitem", { name: i18n.t("business:invoice_price_division.catalog_action") }));
+    expect(onOcrDivision).toHaveBeenCalledExactlyOnceWith(product);
+  });
+
   it("uses the same enabled zero-offer summary on mobile without displaying a separate alternate-price field", () => {
     render(<ProductMobileCard product={{ ...product, is_offer_enabled: true }} expanded={false} disabled={false} formatDate={formatDate} {...callbacks()} />);
     expect(screen.getByText(i18n.t("business:product_offer_price", { price: "$0 x unidad" }))).toBeInTheDocument();

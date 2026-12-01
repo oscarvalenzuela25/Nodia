@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bindInvoiceRow, canBindInvoiceProduct, mapExtractedItemsToRows, validateInvoiceRows, reviewInvoiceAlias, reviewInvoiceSalePrice, invoiceAliasNeedsReview, invoiceRowEditPrice, updateInvoiceProductRevision } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers';
+import { applyInvoicePriceDivision, bindInvoiceRow, canBindInvoiceProduct, invoicePriceDivisionFields, invoiceRowForMatch, mapExtractedItemsToRows, stageInvoicePriceDivision, validateInvoiceRows, reviewInvoiceAlias, reviewInvoiceSalePrice, invoiceAliasNeedsReview, invoiceRowEditPrice, updateInvoiceProductRevision } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers';
 import { invoiceConfirmationItem, prepareInvoiceConfirmation } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrConfirmation';
 import { evaluateInvoiceStock, observeInvoiceStock, setInvoiceStockTracking } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock';
 import type { ProductEntity } from '../../../../../../../../../modules/business/infrastructure/types';
@@ -35,6 +35,93 @@ const product: ProductEntity = { id: '12', business_id: 'business', provider_id:
   barcode: '000123', offer_price: 950, is_offer_enabled: true, measurement_unit: 'kg' };
 const invoice = { providerId: '9', code: '  Folio ', total: 119, issueDate: '' };
 const sourceRow = () => mapExtractedItemsToRows([{ code: 'INV-9', name: 'Invoice label', quantity: 6, cost_price: 900, cost_price_tax: 1071 }], [])[0];
+
+describe('OCR row price division', () => {
+  it('uses the same base when changing the divisor or fields and restores it with 1', () => {
+    const row = sourceRow();
+    const divided = applyInvoicePriceDivision(row, 6, ['cost_price', 'cost_price_tax', 'sale_price'])!;
+    expect(divided).toMatchObject({ cost_price: 150, cost_price_tax: 179, sale_price: 230, priceDivision: { divisor: 6 } });
+    const changed = applyInvoicePriceDivision(divided, 3, ['cost_price'])!;
+    expect(changed).toMatchObject({ cost_price: 300, cost_price_tax: row.cost_price_tax, sale_price: row.sale_price });
+    expect(changed.priceDivision?.base).toEqual({ cost_price: 900 });
+    const restored = applyInvoicePriceDivision(changed, 1, ['cost_price'])!;
+    expect(restored).toMatchObject({ cost_price: 900, cost_price_tax: 1071, sale_price: row.sale_price });
+    expect(restored.priceDivision).toBeUndefined();
+  });
+
+  it('rejects missing or out-of-range prices and divides only included fields of a manually matched row', () => {
+    const row = sourceRow();
+    expect(applyInvoicePriceDivision(row, 0, ['cost_price'])).toBeNull();
+    expect(applyInvoicePriceDivision(row, Infinity, ['cost_price'])).toBeNull();
+    expect(applyInvoicePriceDivision(row, 0.00000001, ['cost_price'])).toBeNull();
+    expect(applyInvoicePriceDivision({ ...row, cost_price: NaN }, 4, ['cost_price'])).toBeNull();
+
+    const bound = bindInvoiceRow(row, product, ['cost_price'], 'business');
+    expect(invoicePriceDivisionFields(bound)).toEqual(['cost_price']);
+    expect(applyInvoicePriceDivision(bound, 3, ['sale_price'])).toBeNull();
+    const divided = applyInvoicePriceDivision(bound, 3, ['cost_price'])!;
+    const item = invoiceConfirmationItem(divided, 'business');
+    expect(item).toMatchObject({ kind: 'manual_match', line_cost_divisor: 3, line: { cost_price: 900, quantity: 6 }, changes: { cost_price: 300 } });
+    expect(item).not.toHaveProperty('changes.sale_price');
+  });
+
+  it('keeps document values and lets independent review replace the selected sale division', () => {
+    const divided = applyInvoicePriceDivision(sourceRow(), 3, ['cost_price', 'sale_price'])!;
+    const reviewed = reviewInvoiceSalePrice(divided, 590);
+    expect(reviewed.priceDivision?.base).toEqual({ cost_price: 900 });
+    expect(prepareInvoiceConfirmation([reviewed], 'business', invoice)).toMatchObject({
+      invoice: { total_amount: 119 },
+      items: [{ line: { cost_price: 900, quantity: 6 }, product: { cost_price: 300, cost_price_tax: 1071, sale_price: 590 } }],
+    });
+  });
+
+  it('uses the preference only for the recognized product and calculates from the new invoice amounts', () => {
+    const catalog = { ...product, code: 'INV-9', ocr_price_division: { divisor: 6, fields: ['cost_price' as const, 'sale_price' as const] } };
+    const matched = { code: ' inv-9 ', name: 'Recognized item', quantity: 2, cost_price: 1200, cost_price_tax: 1428 };
+    const [known, other] = mapExtractedItemsToRows([matched, { ...matched, code: 'OTHER' }], [catalog]);
+    expect(known).toMatchObject({ id: product.id, cost_price: 200, cost_price_tax: 1428, sale_price: 310, priceDivision: { divisor: 6 } });
+    expect(other).toMatchObject({ cost_price: 1200, cost_price_tax: 1428, sale_price: 1860 });
+    expect(other.priceDivision).toBeUndefined();
+    const confirmation = invoiceConfirmationItem(known, 'business');
+    expect(confirmation).toMatchObject({ line_cost_divisor: 6, line: { cost_price: 1200, quantity: 2 }, product: { cost_price: 200 } });
+    expect(confirmation).not.toHaveProperty('ocr_price_division');
+  });
+
+  it('stages create, invoice-only override and removal as distinct confirmation intents', () => {
+    const remembered = stageInvoicePriceDivision(sourceRow(), 6, ['cost_price_tax', 'cost_price'], true)!;
+    expect(invoiceConfirmationItem(remembered, 'business')).toMatchObject({
+      kind: 'create', ocr_price_division: { divisor: 6, fields: ['cost_price_tax', 'cost_price'] },
+    });
+    const override = stageInvoicePriceDivision(remembered, 3, ['cost_price'], false)!;
+    expect(override.rememberPriceDivision).toBe(false);
+    expect(invoiceConfirmationItem(override, 'business')).not.toHaveProperty('ocr_price_division');
+    const removed = stageInvoicePriceDivision(override, 1, [], true)!;
+    expect(invoiceConfirmationItem(removed, 'business')).toMatchObject({ ocr_price_division: null, product: { cost_price: 900 } });
+  });
+
+  it('previews and uses just the new product preference when rebinding a matched row', () => {
+    const first = { ...product, ocr_price_division: { divisor: 3, fields: ['cost_price' as const, 'cost_price_tax' as const] } };
+    const second = { ...product, id: '21', ocr_price_division: { divisor: 6, fields: ['cost_price_tax' as const] } };
+    const bound = bindInvoiceRow(sourceRow(), first, ['cost_price'], 'business');
+    expect(bound).toMatchObject({ id: '12', cost_price: 300, cost_price_tax: 952, priceDivision: { divisor: 3 } });
+    const edited = stageInvoicePriceDivision(bound, 9, ['cost_price'], true)!;
+    const preview = invoiceRowForMatch(edited, second);
+    expect(preview).toMatchObject({ cost_price: 900, cost_price_tax: 179, priceDivision: { divisor: 6 } });
+    const rebound = bindInvoiceRow(edited, second, ['cost_price', 'cost_price_tax'], 'business');
+    expect(rebound).toMatchObject({ id: '21', cost_price: 900, cost_price_tax: 179, priceDivision: { divisor: 6 } });
+    expect(rebound.ocrPriceDivisionUpdate).toBeUndefined();
+  });
+
+  it('requires a review when the saved divisor cannot be applied to the new amounts', () => {
+    const catalog = { ...product, code: 'INV-9', ocr_price_division: { divisor: 1e-8, fields: ['cost_price' as const] } };
+    const [row] = mapExtractedItemsToRows([{ code: 'INV-9', name: 'Invoice label', quantity: 1, cost_price: 900, cost_price_tax: 1071 }], [catalog]);
+    expect(row).toMatchObject({ cost_price: 900, priceDivisionNeedsReview: true });
+    expect(() => invoiceConfirmationItem(row, 'business')).toThrow('business:invoice_price_division.review_required');
+    const resolved = stageInvoicePriceDivision(row, 1, [], false)!;
+    expect(invoiceConfirmationItem(resolved, 'business')).toMatchObject({ product: { cost_price: 900 } });
+    expect(invoiceConfirmationItem(resolved, 'business')).not.toHaveProperty('ocr_price_division');
+  });
+});
 
 describe('OCR stock review', () => {
   it('adds decimal quantities exactly and distinguishes a blank amount from replacement zero', () => {

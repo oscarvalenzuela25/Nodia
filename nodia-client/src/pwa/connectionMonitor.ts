@@ -36,9 +36,13 @@ export function createConnectionMonitor({ isOffline, probe }: Dependencies) {
     for (const listener of listeners) listener();
   }
 
-  function offline() {
+  function clearPending() {
     pending?.controller.abort();
     pending = undefined;
+  }
+
+  function offline() {
+    clearPending();
     publish("offline", false);
   }
 
@@ -96,6 +100,14 @@ export function createConnectionMonitor({ isOffline, probe }: Dependencies) {
     },
     observeFailure,
     offline,
+    cancelRetry() {
+      if (!pending) return;
+      clearPending();
+      publish(snapshot.status, false);
+    },
+    browserOnline() {
+      if (snapshot.status === "offline") publish("available", false);
+    },
     retry,
   };
 }

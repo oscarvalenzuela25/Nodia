@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, FormHelperText, Grid, IconButton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { isAxiosError } from "axios";
 import { Skeleton } from "boneyard-js/react";
+import { sileo } from "sileo";
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import BaseModal from "../../../../../../../../components/BaseModal";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
@@ -27,11 +28,14 @@ import { formatQuantity } from "../../../../../../infrastructure/saleQuantities"
 import { barcodeValue } from "../../../../../../infrastructure/salesPolicies";
 import { getProduct } from "../../../../../../infrastructure/salesServices";
 import { notifyHttpError } from "../../../../../../../../config/httpFeedback";
+import { canUseDemoData, demoStorageErrorKey } from "../../../../../../../../demo/demoQuerySync";
+import { DemoStorageError } from "../../../../../../../../demo/demoStorage";
 import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
 import QueryErrorAlert from "../../../../../../../../components/QueryErrorAlert";
 import PriceUpdatePreview from "../../../../../../components/PriceUpdatePreview";
 import { changedPriceUpdateFields, previewPriceUpdate, priceUpdateRule } from "../../../../../../infrastructure/priceUpdate";
 import { useInvoiceMatchProduct } from "../ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices";
+import { BusinessDemoCatalogContext } from "../../../../../../infrastructure/demoBusinessCatalogContext";
 import { FormContainer, SwitchWrapper, StyledFormControlLabel, StyledSwitch, ModalActionsContainer } from "./styles";
 import { calculateProductPricing, PRODUCT_PRICE_MAX, validProductTaxRate, type ProductPricingField } from "./productPricing";
 
@@ -90,11 +94,44 @@ const initialTaxRate = (product?: ProductEntity | null) => {
   const derived = Math.round((product.cost_price_tax / product.cost_price - 1) * 100);
   return derived >= 0 ? derived : 19;
 };
-export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, initialData, initialBarcode, providers = [], providerSearch, isSubmitting: submitting = false }: Props) => {
+type Saving = Pick<ReturnType<typeof useDeferredProductSave>, "save" | "busy" | "adoptReviewed"> &
+  Partial<Pick<ReturnType<typeof useDeferredProductSave>, "savedProduct" | "phase" | "pendingIntent" | "reconcile" | "cancel">>;
+
+function SessionProductModal(props: Props) {
+  const saving = useDeferredProductSave({ businessId: props.businessId, initialProduct: props.initialData ?? null, persistFields: props.onSubmit });
+  return <ProductEditor {...props} saving={saving} />;
+}
+
+function LocalProductModal(props: Props) {
+  const [reviewed, setReviewed] = useState<ProductEntity>();
+  const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
+  const save: Saving["save"] = async (data) => {
+    if (pending.current) throw new Error("product_save_pending");
+    const current = reviewed ?? props.initialData;
+    if (current && current.version === undefined) throw new DemoStorageError("invalid");
+    const target = current && { id: current.id, version: current.version! };
+    pending.current = true;
+    setBusy(true);
+    try {
+      return await props.onSubmit(data, target ?? undefined);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  };
+  return <ProductEditor {...props} saving={{ save, busy, savedProduct: reviewed, adoptReviewed: setReviewed }} />;
+}
+
+export const ProductModal = (props: Props) => (
+  useContext(BusinessDemoCatalogContext) ? <LocalProductModal {...props} /> : <SessionProductModal {...props} />
+);
+
+function ProductEditor({ open, onClose, onSaved, businessId, initialData, initialBarcode, providers = [], providerSearch, isSubmitting: submitting = false, saving }: Props & { saving: Saving }) {
   const { t, i18n } = useTranslation(["business", "core", "product"]);
+  const catalog = useContext(BusinessDemoCatalogContext);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
   const [imageChange, setImageChange] = useState<ProductImageChange>({ kind: "keep" });
-  const saving = useDeferredProductSave({ businessId, initialProduct: initialData ?? null, persistFields: onSubmit });
   const [restoredProduct] = useState(() => saving.savedProduct ?? initialData);
   const [openingBarcode] = useState(initialBarcode);
   const focusProductName = Boolean(openingBarcode && !initialData && !restoredProduct);
@@ -208,10 +245,18 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
       }
     }} error={Boolean(errors[name]) || invalidSale} helperText={errors[name] || invalidSale ? t("business:pos.invalid_price") : undefined} disabled={isSubmitting} />; } } />;
   const options = initialData?.provider && !providers.some((provider) => provider.id === initialData.provider?.id) ? [initialData.provider, ...providers] : providers;
+  const notifyError = (error: unknown) => {
+    if (!catalog) { notifyHttpError(error); return; }
+    if (!canUseDemoData()) return;
+    const key = catalog.errorKey(error) ?? demoStorageErrorKey(error);
+    if (key) sileo.error({ title: t(key) });
+  };
   const inspectCurrent = async () => {
     if (!currentProduct || isSubmitting) return;
     setChecking(true);
-    try { setLatest(await getProduct(currentProduct.id)); } catch (error) { notifyHttpError(error); } finally { setChecking(false); }
+    try {
+      setLatest(await (catalog ? catalog.read(businessId, currentProduct.id) : getProduct(currentProduct.id)));
+    } catch (error) { notifyError(error); } finally { setChecking(false); }
   };
   const reviewValue = (field: keyof ProductFormData, value: unknown) => {
     if (value === null || value === undefined || value === "") return t("business:pos.value_not_set");
@@ -253,7 +298,8 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
       alias: resolveProductAlias(data.name, data.alias, aliasUsesName), expected_version: version,
     }, imageChange); }
     catch (error) {
-      if (needsPriceReview && isAxiosError(error) && error.response?.status === 409) {
+      const localKey = catalog?.errorKey(error);
+      if (needsPriceReview && (localKey === "product:price_update_target_conflict" || (isAxiosError(error) && error.response?.status === 409))) {
         setReviewedPriceUpdate(null);
         void priceTargetQuery.refetch();
       }
@@ -264,11 +310,11 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
     // Persistence and image recovery have finished. Failure in a consumer must
     // never return to a form that could repeat the already confirmed creation.
     try { await onSaved?.(product); }
-    catch (error) { notifyHttpError(error); }
+    catch (error) { notifyError(error); }
     finally { onClose(); setCompleting(false); }
   };
-  return <BaseModal open={open} onClose={() => { if (!isSubmitting) { saving.cancel(); onClose(); } }} title={t(currentProduct ? "business:pos.edit_product" : "business:add_single_product")} size="md" actions={<ModalActionsContainer>
-    <Button disabled={isSubmitting} onClick={() => { saving.cancel(); onClose(); }}>{t("business:cancel")}</Button>
+  return <BaseModal open={open} onClose={() => { if (!isSubmitting) { saving.cancel?.(); onClose(); } }} title={t(currentProduct ? "business:pos.edit_product" : "business:add_single_product")} size="md" actions={<ModalActionsContainer>
+    <Button disabled={isSubmitting} onClick={() => { saving.cancel?.(); onClose(); }}>{t("business:cancel")}</Button>
     <Button variant="contained" disabled={isSubmitting || saving.phase === "fields_unknown" || Boolean(pricingError) || !validProductTaxRate(taxRate) || !validSalePrice || !priceReviewed} type="submit" form="product-form" data-testid="save-product-btn">{t("business:save")}</Button>
   </ModalActionsContainer>}>
     <FormContainer ref={form} id="product-form" onSubmit={event => {
@@ -277,7 +323,7 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
     }}>
       {saving.phase === "fields_unknown" && <Alert severity="warning">{t("business:pos.product_save_unknown")}</Alert>}
       {saving.savedProduct && imageChange.kind !== "keep" && <Alert severity="info">{t("business:pos.product_saved_image_pending")}</Alert>}
-      {(saving.pendingIntent || saving.phase === "image_pending" || saving.phase === "image_conflict") && <Alert severity="warning" action={<Button disabled={isSubmitting} onClick={() => void saving.reconcile().catch(() => undefined)}>{t("business:pos.reconcile")}</Button>}>{t(saving.phase === "image_conflict" ? "business:pos.image_review_before_retry" : "business:pos.image_pending")}</Alert>}
+      {(saving.pendingIntent || saving.phase === "image_pending" || saving.phase === "image_conflict") && <Alert severity="warning" action={<Button disabled={isSubmitting} onClick={() => void saving.reconcile?.().catch(() => undefined)}>{t("business:pos.reconcile")}</Button>}>{t(saving.phase === "image_conflict" ? "business:pos.image_review_before_retry" : "business:pos.image_pending")}</Alert>}
       {pricingError && <Alert severity="error">{t("business:product_price_calculation_invalid")}</Alert>}
       <Grid container spacing={2}>
         <Grid size={12}><Controller name="name" control={control} render={({ field }) => <TextInput id="product-name" name="name" label={t("business:product_name")} labelAdornment={help("name", t("business:product_name"))}
@@ -356,11 +402,11 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
             } />
           </SwitchWrapper>} />
         </Grid>
-        <Grid size={{ xs: 12, sm: 6 }}><Controller name="provider_id" control={control} render={({ field }) => <SelectSingleInput id="product-provider" label={t("business:product_provider")} labelAdornment={help("provider_id", t("business:product_provider"))} {...providerSearch}
-          options={options.map((provider) => ({ value: provider.id, label: provider.name }))} value={field.value ?? null} onChange={field.onChange} disabled={isSubmitting} data-testid="product-provider-select" /> } /></Grid>
+        {!catalog && <Grid size={{ xs: 12, sm: 6 }}><Controller name="provider_id" control={control} render={({ field }) => <SelectSingleInput id="product-provider" label={t("business:product_provider")} labelAdornment={help("provider_id", t("business:product_provider"))} {...providerSearch}
+          options={options.map((provider) => ({ value: provider.id, label: provider.name }))} value={field.value ?? null} onChange={field.onChange} disabled={isSubmitting} data-testid="product-provider-select" /> } /></Grid>}
         <Grid size={12}><Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:active_label")}</Typography>{help("is_active", t("business:active_label"))}</Box><Controller name="is_active" control={control} render={({ field }) => <SwitchWrapper data-testid="product-active-switch"><StyledFormControlLabel labelPlacement="start" label={t("business:active_label")} control={<StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting} />} /></SwitchWrapper>} /></Grid>
       </Grid>
-      <ProductImageDraft businessId={businessId} productId={currentProduct?.id} value={imageChange} onChange={setImageChange} disabled={isSubmitting} onBusyChange={setImageBusy} />
+      {!catalog && <ProductImageDraft businessId={businessId} productId={currentProduct?.id} value={imageChange} onChange={setImageChange} disabled={isSubmitting} onBusyChange={setImageBusy} />}
       {currentProduct && <Button disabled={isSubmitting} onClick={() => void inspectCurrent()}>{t("business:pos.inspect_product")}</Button>}
     </FormContainer>
     <ConfirmDialog open={Boolean(latest)} size="lg" onClose={() => setLatest(null)} confirmDisabled={!latest?.version || saving.phase === "fields_unknown" || Boolean(saving.pendingIntent && !saving.pendingIntent.needsReview)} onConfirm={() => {
@@ -377,7 +423,7 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
         if (sendStockBalance) setValue("stock", draftValues.stock, { shouldDirty: true });
         if (dirtyFields.measurement_unit) setValue("measurement_unit", draftValues.measurement_unit, { shouldDirty: true });
         setLatest(null);
-      } catch (error) { notifyHttpError(error); }
+      } catch (error) { notifyError(error); }
     }} title={t("business:pos.inspect_product")} message={t("business:pos.inspect_product_explanation")}>
       {saving.pendingIntent && !saving.pendingIntent.needsReview && <Alert severity="warning" sx={{ mt: 2 }}>{t("business:pos.image_pending")}</Alert>}
       {latest && (mobile ? <Box sx={{ display: "grid", gap: 1.5, mt: 2 }}>{reviewRows.map(row => <Box key={row.field} sx={{ p: 1.5, border: "1px solid", borderColor: row.changed ? "primary.main" : "divider", borderRadius: 1 }}>
@@ -393,5 +439,5 @@ export const ProductModal = ({ open, onClose, onSubmit, onSaved, businessId, ini
       </TableRow>)}</TableBody></Table></TableContainer>)}
     </ConfirmDialog>
   </BaseModal>;
-};
+}
 export default ProductModal;

@@ -1,5 +1,5 @@
-import { useFinanceScopeLock } from "../../infrastructure/FinanceOwnerContext";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { FinanceOwnerContext, useFinanceScopeLock } from "../../infrastructure/FinanceOwnerContext";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Chip, Typography } from "@mui/material";
@@ -31,6 +31,7 @@ import type {
 import { formatFinanceAmount } from "../../utils/money";
 import { formatFinanceDate } from "../../utils/dates";
 import { ResourceContent } from "./styles";
+import { financeLocalErrorKey } from "../../infrastructure/financeDemoFeedback";
 
 export interface FinanceResourceTabProps {
   resource: FinanceResource;
@@ -80,6 +81,7 @@ function ResourceView<R extends FinanceResource>({
   canPay,
 }: ResourceViewProps<R>) {
   const { t } = useTranslation();
+  const { demo } = useContext(FinanceOwnerContext);
   const [localQuery, setLocalQuery] = useState<FinanceQuery>({ limit });
   const currentQuery: FinanceQuery = useMemo(
     () =>
@@ -98,6 +100,7 @@ function ResourceView<R extends FinanceResource>({
     onQueryChange ? onQueryChange(next) : setLocalQuery(next);
   const listing = useFinanceList(resource, currentQuery);
   const mutation = useFinanceMutation(resource);
+  const mutationError = financeLocalErrorKey(mutation.error);
   const globalBusy = useFinanceBusy();
   const [modal, setModal] = useState<{ id?: string } | null>(null);
   const [toToggle, setToToggle] = useState<FinanceRecordMap[R] | null>(null);
@@ -159,6 +162,7 @@ function ResourceView<R extends FinanceResource>({
       await mutation.mutateAsync({
         id: toToggle.id,
         data: { is_active: !toToggle.is_active },
+        ...(demo && { expectedRevision: toToggle.updated_at }),
       });
       setToToggle(null);
     } catch {
@@ -204,7 +208,7 @@ function ResourceView<R extends FinanceResource>({
             </Button>
           }
         >
-          {t("finance:load_error")}
+          {t(financeLocalErrorKey(selected.error) ?? "finance:load_error")}
         </Alert>
       )}
       <FinanceTable
@@ -248,6 +252,7 @@ function ResourceView<R extends FinanceResource>({
         isLoading={listing.isLoading && !listing.data}
         isFetching={listing.isFetching}
         isError={listing.isError}
+        errorKey={financeLocalErrorKey(listing.error)}
         onRetry={() => void listing.refetch()}
         disabled={busy}
         titleKey={titleKey}
@@ -278,8 +283,10 @@ function ResourceView<R extends FinanceResource>({
       <ConfirmDialog
         open={Boolean(toToggle)}
         onClose={() => {
-          if (!busy && !mutation.isPending && !mutation.isReviewing)
+          if (!busy && !mutation.isPending && !mutation.isReviewing) {
+            if (mutationError) mutation.reset();
             setToToggle(null);
+          }
         }}
         onConfirm={() =>
           void (mutation.isUncertain ? reviewToggle() : toggle())
@@ -298,6 +305,7 @@ function ResourceView<R extends FinanceResource>({
             {t("finance:uncertain_description")}
           </Alert>
         )}
+        {mutationError && <Alert severity="error" sx={{ mt: 2 }}>{t(mutationError)}</Alert>}
       </ConfirmDialog>
     </ResourceContent>
   );

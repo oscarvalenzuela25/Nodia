@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useBlocker, useSearchParams } from "react-router";
 import { Alert, Button, LinearProgress } from "@mui/material";
 import HolidayVillageOutlined from "@mui/icons-material/HolidayVillageOutlined";
@@ -14,6 +14,9 @@ import {
   useRentalProperty,
 } from "../../infrastructure/useServices";
 import { idSchema } from "../../infrastructure/schemas";
+import { DemoRentalError } from "../../infrastructure/demoRentalError";
+import { RentalDemoContext } from "../../infrastructure/scope";
+import { demoStorageErrorKey } from "../../../../demo/demoQuerySync";
 import PropertyModal from "../../components/PropertyModal";
 import RentalPropertySelect from "../../components/RentalPropertySelect";
 import RentalWorkspace from "../../components/RentalWorkspace";
@@ -27,16 +30,18 @@ export default function RentalReservations() {
 }
 function RentalPage() {
   const { t } = useTranslation();
+  const demo = useContext(RentalDemoContext) !== null;
   const [params, setParams] = useSearchParams();
-  const rawId = params.get("property");
+  const propertyParam = demo ? "demoProperty" : "property";
+  const rawId = params.get(propertyParam);
   const propertyId = idSchema.safeParse(rawId).success ? rawId! : undefined;
   const property = useRentalProperty(propertyId);
   const busy = useRentalBusy();
   const pending = useRentalPendingCount();
   const accessRejected =
     property.isError &&
-    isAxiosError(property.error) &&
-    [401, 403, 404].includes(property.error.response?.status ?? 0);
+    (demo ? property.error instanceof DemoRentalError && property.error.key === "rental:not_found" :
+      isAxiosError(property.error) && [401, 403, 404].includes(property.error.response?.status ?? 0));
   const [creating, setCreating] = useState(false);
   const client = useQueryClient();
   const actorId = useAuthStore((state) => state.user?.id);
@@ -55,14 +60,14 @@ function RentalPage() {
   }, [blocker, pending]);
   const select = (id: string | null) => {
     if (busy || pending) return;
-    if (propertyId)
+    if (propertyId && !demo)
       void client.cancelQueries({
         queryKey: rentalKeys.scope(actorId, propertyId),
       });
     setParams((previous) => {
       const next = new URLSearchParams(previous);
-      if (id) next.set("property", id);
-      else next.delete("property");
+      if (id) next.set(propertyParam, id);
+      else next.delete(propertyParam);
       next.delete("reservation");
       return next;
     });
@@ -76,7 +81,7 @@ function RentalPage() {
         </PageTitle>
         <PagePropertyTools>
           <RentalPropertySelect
-            value={propertyId ?? null}
+            value={demo && accessRejected ? null : propertyId ?? null}
             label={property.data?.name}
             onChange={select}
             onCreate={() => setCreating(true)}
@@ -114,8 +119,8 @@ function RentalPage() {
         >
           {t(
             accessRejected
-              ? "rental:property_inaccessible"
-              : "rental:load_error",
+              ? demo ? "rental:demo.property_missing" : "rental:property_inaccessible"
+              : demo ? (demoStorageErrorKey(property.error) ?? "rental:load_error") : "rental:load_error",
           )}
         </Alert>
       )}
@@ -137,7 +142,7 @@ function RentalPage() {
             setCreating(false);
             setParams((previous) => {
               const next = new URLSearchParams(previous);
-              next.set("property", ack.resource_id);
+              next.set(propertyParam, ack.resource_id);
               next.set("tab", "configuration");
               return next;
             });

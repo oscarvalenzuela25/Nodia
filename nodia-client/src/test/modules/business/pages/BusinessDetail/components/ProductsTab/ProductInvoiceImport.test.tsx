@@ -538,6 +538,75 @@ describe("ProductInvoiceImport Component", () => {
     })));
   });
 
+  it("divides the selected row prices, shows the marker, and preserves the invoice line at confirmation", async () => {
+    setupCashBusiness();
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PRICE-DIVISION"));
+    mockConfirmation();
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+    const actions = await screen.findByTestId("invoice-row-actions-0");
+    const openDivision = async () => {
+      await user.click(actions);
+      await user.click(screen.getByRole("menuitem", { name: "Dividir precios de la fila" }));
+      return within(await screen.findByRole("dialog", { name: "Dividir precios de la fila" }));
+    };
+    const first = await openDivision();
+    const input = first.getByRole("textbox", { name: i18n.t("business:price_division.divisor") });
+    expect(input).toHaveValue("1");
+    expect(first.getByRole("checkbox", { name: "Recordar para próximas facturas" })).toBeChecked();
+    await waitFor(() => expect(input).toHaveFocus());
+    const save = first.getByRole("button", { name: "Guardar" });
+    fireEvent.change(input, { target: { value: "0" } });
+    expect(save).toBeDisabled();
+    fireEvent.change(input, { target: { value: "2" } });
+    await user.click(first.getByRole("checkbox", { name: i18n.t("business:product_cost_tax") }));
+    await user.click(save);
+    const row = within(screen.getByTestId("invoice-row-0"));
+    expect(row.getByText("$50")).toBeInTheDocument();
+    expect(row.getByText("$119")).toBeInTheDocument();
+    expect(row.getByText("$80")).toBeInTheDocument();
+    expect(row.getByRole("img", { name: "Esta fila tiene precios divididos por 2" })).toHaveTextContent("÷2");
+    await waitFor(() => expect(actions).toHaveFocus());
+    const reopened = await openDivision();
+    expect(reopened.getByRole("textbox", { name: i18n.t("business:price_division.divisor") })).toHaveValue("2");
+    await user.click(reopened.getByRole("button", { name: "Cancelar" }));
+    expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId("submit-invoice-products"));
+    await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledWith(cashBusinessId, expect.any(String), expect.objectContaining({
+      operation: "invoice_ocr_confirm",
+      fields: expect.objectContaining({ items: [expect.objectContaining({
+        line_cost_divisor: 2,
+        ocr_price_division: { divisor: 2, fields: ["sale_price", "cost_price"] },
+        line: expect.objectContaining({ cost_price: 100 }),
+        product: expect.objectContaining({ cost_price: 50, cost_price_tax: 119, sale_price: 80 }),
+      })] }),
+    })));
+  });
+
+  it("uses a remembered division in the OCR results before opening the row editor", async () => {
+    setupCashBusiness();
+    vi.mocked(businessServices.getProducts).mockResolvedValueOnce({ data: [{
+      id: "12", business_id: cashBusinessId, code: "PACK", name: "Caja anterior", alias: "Caja",
+      cost_price: 5, cost_price_tax: 6, sale_price: 30, stock: 0, is_active: true, version: 2,
+      ocr_price_division: { divisor: 2, fields: ["cost_price", "sale_price"] },
+    }], meta: cashPage });
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PRICE-REMEMBERED", "PACK"));
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+    const row = within(await screen.findByTestId("invoice-row-0"));
+    expect(row.getByRole("img", { name: "Esta fila tiene precios divididos por 2" })).toHaveTextContent("÷2");
+    expect(row.getByText("$50")).toBeInTheDocument();
+    expect(row.getByText("$119")).toBeInTheDocument();
+    expect(row.getByText("$80")).toBeInTheDocument();
+    expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(1);
+    expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
+  });
+
   it("prevalidates a missing update version before the invoice POST and retains the reviewed row", async () => {
     vi.mocked(businessServices.getProducts).mockResolvedValueOnce({ data: [{ id: "12", business_id: "biz-123", code: "SKU-CAS",
       name: "Catalog original", alias: "Preserved catalog alias", cost_price: 100, cost_price_tax: 119, sale_price: 130, stock: 0,

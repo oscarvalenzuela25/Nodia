@@ -1,21 +1,25 @@
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import useAuthStore from "../../../store/authStore";
+import { notifyDemoChange } from "../../../demo/demoQuerySync";
+import { useDemoSalePort } from "./demoSalePort";
 import { SaleWorkspaceEngine } from "./saleWorkspaceEngine";
 import type { SalePayment } from "./salesTypes";
 import type { ProductEntity } from "./types";
 
 /** One mounted engine owns every local cart and its durable request identity. */
 export function useSaleDraft(businessId: string) {
+  const demo = useDemoSalePort();
   const actorId = useAuthStore((state) => state.user?.id ?? "");
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const queryClient = useQueryClient();
   const engine = useMemo(() => new SaleWorkspaceEngine(actorId, businessId, sessionVersion, async () => {
+    if (demo) { await notifyDemoChange(queryClient); return; }
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["business-sales", businessId] }),
       queryClient.invalidateQueries({ queryKey: ["products"] }),
     ]);
-  }), [actorId, businessId, sessionVersion, queryClient]);
+  }, demo), [actorId, businessId, sessionVersion, queryClient, demo]);
   useEffect(() => engine.mount(), [engine]);
   const state = useSyncExternalStore(engine.subscribe, engine.getSnapshot, engine.getSnapshot);
   const { workspace } = state;

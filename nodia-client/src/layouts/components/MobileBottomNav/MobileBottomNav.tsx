@@ -17,6 +17,8 @@ import { shortcutIdentity } from "../../../store/mobileNavigationStore";
 import type { ShortcutReference } from "../../../store/mobileNavigationStore";
 import { buildShortcutCatalog } from "./catalog";
 import { activeNavigationItem } from "../../../routes/activeNavigationItem";
+import { DEMO_DESTINATIONS } from "../../../routes/demoPolicy";
+import { getDemoDestinationIcon } from "../../demoNavigation";
 import useMobileNavigation from "./hooks/useMobileNavigation";
 import useShortcutDialog from "./hooks/useShortcutDialog";
 import { Dock, EditBadge, HomeLink, LockButton, MOBILE_NAV_RESERVED_HEIGHT, NavRoot, RoundButton, RoundLink, Slot, SlotLabel } from "./styles";
@@ -41,7 +43,71 @@ const subscribeKeyboard = (notify: () => void) => {
     document.removeEventListener("focusout", notify);
   };
 };
-export default function MobileBottomNav() {
+
+const demoShortcutKeys = new Set(["nodia_teacher", "business", "personal_finance", "rental_reservations"]);
+const demoShortcuts = DEMO_DESTINATIONS.filter(destination => demoShortcutKeys.has(destination.key));
+
+function MobileHomeShortcut({ active }: { active: boolean }) {
+  const { t } = useTranslation("layout");
+  return (
+    <Slot>
+      <HomeLink to="/" aria-label={t("mobile_nav.home")} aria-current={active ? "page" : undefined}>
+        <HomeOutlined />
+      </HomeLink>
+      <SlotLabel sx={{ color: "primary.main", fontWeight: 600 }}>{t("menu_home")}</SlotLabel>
+    </Slot>
+  );
+}
+
+function DemoShortcuts({ keyboardOpen }: { keyboardOpen: boolean }) {
+  const { t } = useTranslation("layout");
+  const { pathname } = useLocation();
+  const active = activeNavigationItem(pathname, demoShortcuts);
+
+  const renderShortcut = (destination: (typeof demoShortcuts)[number]) => {
+    const label = t(destination.labelKey);
+    return (
+      <Slot key={destination.key}>
+        <RoundLink to={destination.path} data-configured="true" aria-label={t("mobile_nav.go", { section: label })}
+          aria-current={destination === active ? "page" : undefined}>
+          {getDemoDestinationIcon(destination)}
+        </RoundLink>
+        <SlotLabel>{label}</SlotLabel>
+      </Slot>
+    );
+  };
+
+  return (
+    <NavRoot sx={keyboardOpen ? { display: "none" } : undefined} data-testid="mobile-bottom-nav">
+      <Dock aria-label={t("mobile_nav.navigation")}>
+        {demoShortcuts.slice(0, 2).map(renderShortcut)}
+        <MobileHomeShortcut active={pathname === "/"} />
+        {demoShortcuts.slice(2).map(renderShortcut)}
+      </Dock>
+    </NavRoot>
+  );
+}
+
+export default function MobileBottomNav({ demo = false }: { demo?: boolean }) {
+  const keyboardInset = useSyncExternalStore(subscribeKeyboard, keyboardInsetSnapshot, () => 0);
+  const keyboardOpen = keyboardInset > 0;
+
+  return <>
+    <GlobalStyles styles={theme => ({ [theme.breakpoints.down("sm")]: {
+      html: {
+        "--nodia-keyboard-inset": `${keyboardInset}px`,
+        "--nodia-dock-reserve": keyboardOpen ? "0px" : MOBILE_NAV_RESERVED_HEIGHT,
+        scrollPaddingBottom: keyboardOpen ? `${keyboardInset}px` : MOBILE_NAV_RESERVED_HEIGHT,
+      },
+      "[data-sileo-viewport][data-position^=bottom]": {
+        bottom: `calc(${theme.spacing(2)} + ${keyboardOpen ? `${keyboardInset}px` : MOBILE_NAV_RESERVED_HEIGHT})`,
+      },
+    } })} />
+    {demo ? <DemoShortcuts keyboardOpen={keyboardOpen} /> : <SessionShortcuts keyboardOpen={keyboardOpen} />}
+  </>;
+}
+
+function SessionShortcuts({ keyboardOpen }: { keyboardOpen: boolean }) {
   const { t, i18n } = useTranslation();
   const auth = useAuth();
   const context = useAuthorizationContext({ enabled: auth.isSessionActive });
@@ -55,8 +121,6 @@ export default function MobileBottomNav() {
   const editorLoading = loadingSlot !== null;
   const [editing, setEditing] = useState<{ slotIndex: number; ownerId: string; sessionVersion: number } | null>(null);
   const returnFocus = useRef<{ element: HTMLButtonElement; ownerId: string; sessionVersion: number; navigationKey: string } | null>(null);
-  const keyboardInset = useSyncExternalStore(subscribeKeyboard, keyboardInsetSnapshot, () => 0);
-  const keyboardOpen = keyboardInset > 0;
   const busy = !ready || !isLoaded || context.isFetching || context.isError;
   const currentEditing = editing && editing.ownerId === ownerId && editing.sessionVersion === sessionVersion ? editing.slotIndex : null;
   useEffect(() => {
@@ -100,16 +164,6 @@ export default function MobileBottomNav() {
     </Slot>;
   };
   return <>
-    <GlobalStyles styles={theme => ({ [theme.breakpoints.down("sm")]: {
-      html: {
-        "--nodia-keyboard-inset": `${keyboardInset}px`,
-        "--nodia-dock-reserve": keyboardOpen ? "0px" : MOBILE_NAV_RESERVED_HEIGHT,
-        scrollPaddingBottom: keyboardOpen ? `${keyboardInset}px` : MOBILE_NAV_RESERVED_HEIGHT,
-      },
-      "[data-sileo-viewport][data-position^=bottom]": {
-        bottom: `calc(${theme.spacing(2)} + ${keyboardOpen ? `${keyboardInset}px` : MOBILE_NAV_RESERVED_HEIGHT})`,
-      },
-    } })} />
     <NavRoot sx={keyboardOpen ? { display: "none" } : undefined} data-testid="mobile-bottom-nav">
       {(editorLoading || editorFailed || readError || context.isError || busy || !preferences.locked) && (
         <Typography role={editorFailed ? "alert" : editorLoading ? "status" : undefined} variant="caption" sx={{ position: "absolute", top: 18, left: 16, maxWidth: "calc(100% - 80px)", color: readError || editorFailed ? "error.main" : "text.secondary", bgcolor: "background.default", borderRadius: 1, px: .5 }}>
@@ -122,7 +176,7 @@ export default function MobileBottomNav() {
       </LockButton>
       <Dock aria-label={t("layout:mobile_nav.navigation")}>
         {renderSlot(0)}{renderSlot(1)}
-        <Slot><HomeLink to="/" aria-label={t("layout:mobile_nav.home")} aria-current={location.pathname === "/" ? "page" : undefined}><HomeOutlined /></HomeLink><SlotLabel sx={{ color: "primary.main", fontWeight: 600 }}>{t("layout:menu_home")}</SlotLabel></Slot>
+        <MobileHomeShortcut active={location.pathname === "/"} />
         {renderSlot(2)}{renderSlot(3)}
       </Dock>
     </NavRoot>

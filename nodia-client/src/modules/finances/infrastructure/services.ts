@@ -36,12 +36,14 @@ export function serializeFinanceQuery(query: FinanceQuery): string {
   return params.toString();
 }
 
-const schemas: { [R in FinanceResource]: z.ZodType<FinanceRecordMap[R]> } =
+type SessionRecord<R extends FinanceResource> = FinanceRecordMap[R] & { user_id: string };
+
+const schemas: { [R in FinanceResource]: z.ZodType<SessionRecord<R>> } =
   financeRecordSchemas;
 
 function recordSchema<R extends FinanceResource>(
   resource: R,
-): z.ZodType<FinanceRecordMap[R]> {
+): z.ZodType<SessionRecord<R>> {
   return schemas[resource];
 }
 

@@ -1,6 +1,6 @@
 # Catastro de usos de modelos de IA y recorridos de QA
 
-**Corte del código:** `development@dfd792bf`, revisión documental del 2026-11-29. **Estado:** en revisión. El catastro identifica los puntos donde Nodia invoca un modelo o decide si puede hacerlo. Aplicar con las [suites funcionales y matriz de IA](../QA/README.md#matriz-de-ia), la [matriz obligatoria del plan 91](91-ai-provider-onboarding-verification.md) y el [contrato de proveedores](ai-provider-feature-contract.md). El [plan 115](https://github.com/oscarvalenzuela25/Nodia/blob/development/docs/mvp/115-opencode-provider-implementation-plan.md) aplica estos recorridos a OpenCode con aceptación propia.
+**Corte del código:** `development@dfd792bf`, revisión documental del 2026-11-29. **Estado:** en revisión. El catastro identifica los puntos donde Nodia invoca un modelo o decide si puede hacerlo. Aplicar con las [suites funcionales y matriz de IA](../QA/README.md#matriz-de-ia), la [matriz obligatoria del plan 91](91-ai-provider-onboarding-verification.md) y el [contrato de proveedores](ai-provider-feature-contract.md). El [plan 115](115-opencode-provider-implementation-plan.md) aplica estos recorridos a OpenCode con aceptación propia.
 
 ## Cómo ejecutar el catastro
 

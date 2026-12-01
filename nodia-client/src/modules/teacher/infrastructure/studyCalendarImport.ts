@@ -12,12 +12,12 @@ const safeString = z.string().refine(
 const text = (max: number, min = 1) => safeString.transform((value) => value.trim())
   .pipe(z.string().min(min).max(max));
 
-function normalizeCategory(name: string) {
+export function normalizeCalendarCategoryName(name: string) {
   return name.normalize("NFKC").replace(/[\p{White_Space}\uFEFF]+/gu, " ").trim();
 }
 
-function categoryKey(name: string) {
-  return normalizeCategory(name).toLocaleLowerCase("es").normalize("NFKC");
+export function calendarCategoryKey(name: string) {
+  return normalizeCalendarCategoryName(name).toLocaleLowerCase("es").normalize("NFKC");
 }
 
 function isDate(value: string) {
@@ -45,7 +45,7 @@ function isHttpsReference(value: string) {
   }
 }
 
-const category = safeString.transform(normalizeCategory).pipe(z.string().min(1).max(120));
+const category = safeString.transform(normalizeCalendarCategoryName).pipe(z.string().min(1).max(120));
 const civilDate = z.string().refine(isDate);
 const activity = z.strictObject({
   text: text(512),
@@ -130,7 +130,7 @@ export function parseStudyCalendarImport(input: string): StudyCalendarImportResu
 
   const { days, ...header } = parsed.data;
   const names = header.categories ?? [];
-  const keys = names.map(categoryKey);
+  const keys = names.map(calendarCategoryKey);
   if (new Set(keys).size !== keys.length) return failed("duplicate_category");
 
   const { schedule } = header;
@@ -172,10 +172,10 @@ export function classifyStudyCalendarImportCategories(
   names: readonly string[],
   categories: readonly { name: string; active: boolean }[],
 ) {
-  const existing = new Map(categories.map((category) => [categoryKey(category.name), category]));
+  const existing = new Map(categories.map((category) => [calendarCategoryKey(category.name), category]));
   const result = { reused: [] as string[], newCategories: [] as string[], inactive: [] as string[] };
   for (const name of names) {
-    const category = existing.get(categoryKey(name));
+    const category = existing.get(calendarCategoryKey(name));
     if (!category) result.newCategories.push(name);
     else if (category.active) result.reused.push(category.name);
     else result.inactive.push(category.name);

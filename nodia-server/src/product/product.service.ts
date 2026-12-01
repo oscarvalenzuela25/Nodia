@@ -1,4 +1,5 @@
 import { normalizeCatalogSalePrice } from './product-sale-price.js';
+import { normalizeOcrPriceDivision } from './product-ocr-price-division.js';
 import {
   BadRequestException,
   ConflictException,
@@ -84,6 +85,9 @@ type ProductProvider = { business_id: string; provider_id?: string | null };
 type ProductUpdate = UpdateProductDto & { id: string };
 type ProductStage = { candidate: Product; changedFields: string[] };
 type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' };
+type OcrCatalogIntent = Pick<OcrProductItem,
+  'track_stock' | 'stock_action' | 'allow_zero_stock_sales' | 'ocr_price_division'
+>;
 type OcrProductScope = {
   businessId: string;
   references: readonly ProductProvider[];
@@ -563,6 +567,7 @@ export class ProductService {
       allow_zero_stock_sales: dto.allow_zero_stock_sales ?? false,
       price_update_rule,
       price_update_divisor: normalizeProductPriceUpdateDivisor(dto.price_update_divisor),
+      ocr_price_division: null,
       stock: dto.stock ?? 0,
       is_active: dto.is_active ?? true,
       version: 1,
@@ -573,7 +578,7 @@ export class ProductService {
     manager: EntityManager,
     product: Product,
     dto: UpdateProductDto,
-    stockIntent?: Pick<OcrProductItem, 'track_stock' | 'stock_action' | 'allow_zero_stock_sales'>,
+    ocrIntent?: OcrCatalogIntent,
   ): Promise<ProductStage> {
     const {
       expected_version,
@@ -599,34 +604,40 @@ export class ProductService {
       'allow_zero_stock_sales',
       'price_update_rule',
       'price_update_divisor',
+      'ocr_price_division',
       'stock',
     ].some((key) => Object.hasOwn(attributes, key)) ||
-      stockIntent?.track_stock !== undefined ||
-      stockIntent?.stock_action !== undefined ||
-      stockIntent?.allow_zero_stock_sales !== undefined;
+      ocrIntent?.track_stock !== undefined ||
+      ocrIntent?.stock_action !== undefined ||
+      ocrIntent?.allow_zero_stock_sales !== undefined ||
+      ocrIntent?.ocr_price_division !== undefined;
     checkProductVersion(product, expected_version, requiresVersion);
     if (product.version >= 2147483647)
       throw new ConflictException('product:version_conflict');
-    if (stockIntent) {
+    if (ocrIntent) {
       if (
-        stockIntent.stock_action?.mode === 'add' &&
+        ocrIntent.stock_action?.mode === 'add' &&
         attributes.measurement_unit !== undefined &&
         attributes.measurement_unit !== product.measurement_unit
       )
         throw new BadRequestException('product:stock_quantity_required');
       Object.assign(attributes, resolveOcrStockWrite(
         product,
-        stockIntent.track_stock,
-        stockIntent.stock_action,
+        ocrIntent.track_stock,
+        ocrIntent.stock_action,
       ));
-      if (stockIntent.allow_zero_stock_sales !== undefined)
-        attributes.allow_zero_stock_sales = stockIntent.allow_zero_stock_sales;
+      if (ocrIntent.allow_zero_stock_sales !== undefined)
+        attributes.allow_zero_stock_sales = ocrIntent.allow_zero_stock_sales;
+      if (ocrIntent.ocr_price_division !== undefined)
+        attributes.ocr_price_division = ocrIntent.ocr_price_division;
     }
     validateProductStockWrite(product, attributes);
     if (attributes.price_update_rule != null)
       attributes.price_update_rule = normalizeProductPriceUpdateRule(attributes.price_update_rule);
     if (attributes.price_update_divisor !== undefined)
       attributes.price_update_divisor = normalizeProductPriceUpdateDivisor(attributes.price_update_divisor);
+    if (attributes.ocr_price_division !== undefined)
+      attributes.ocr_price_division = normalizeOcrPriceDivision(attributes.ocr_price_division);
     await this.assertMovable(
       manager,
       product,
@@ -788,9 +799,12 @@ export class ProductService {
               ? {}
               : { allow_zero_stock_sales: item.allow_zero_stock_sales }),
           };
+          const preference = item.ocr_price_division === undefined
+            ? {}
+            : { ocr_price_division: item.ocr_price_division };
           staged.push({
-            candidate: products.create(this.productCreation(input)),
-            changedFields: Object.keys(input),
+            candidate: products.create({ ...this.productCreation(input), ...preference }),
+            changedFields: [...Object.keys(input), ...Object.keys(preference)],
             source: 'create',
           });
           continue;

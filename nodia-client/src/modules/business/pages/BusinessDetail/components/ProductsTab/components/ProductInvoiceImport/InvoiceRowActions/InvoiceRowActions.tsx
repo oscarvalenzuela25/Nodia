@@ -4,6 +4,7 @@ import { IconButton, ListItemIcon, ListItemText, MenuItem, Tooltip } from "@mui/
 import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
 import LinkOutlined from "@mui/icons-material/LinkOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import CalculateOutlined from "@mui/icons-material/CalculateOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import { useTranslation } from "react-i18next";
 import { ActionsMenu } from "./styles";
@@ -14,10 +15,11 @@ interface Props {
   onMatch: () => void;
   onEdit: () => void;
   onPriceRule?: () => void;
+  onDividePrices?: (trigger: HTMLElement | null) => void;
   onRemove: (trigger: HTMLElement | null) => void;
 }
 
-export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit, onPriceRule, onRemove }) => {
+export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit, onPriceRule, onDividePrices, onRemove }) => {
   const { t } = useTranslation(["business", "core"]);
   const id = useId();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -61,6 +63,10 @@ export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit,
         <ListItemIcon><EditOutlined fontSize="small" color="primary" /></ListItemIcon>
         <ListItemText>{t("business:edit_row_tooltip")}</ListItemText>
       </MenuItem>
+      {onDividePrices && <MenuItem disabled={disabled} onClick={() => run(() => onDividePrices(anchor))}>
+        <ListItemIcon><CalculateOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:invoice_price_division.action")}</ListItemText>
+      </MenuItem>}
       {onPriceRule && <MenuItem disabled={disabled} onClick={() => run(onPriceRule)}>
         <ListItemIcon><LinkOutlined fontSize="small" /></ListItemIcon>
         <ListItemText>{t("business:price_update.action")}</ListItemText>

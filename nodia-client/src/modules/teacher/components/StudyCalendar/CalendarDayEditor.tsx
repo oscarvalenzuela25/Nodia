@@ -8,6 +8,7 @@ import AddOutlined from "@mui/icons-material/AddOutlined";
 import OpenInNewOutlined from "@mui/icons-material/OpenInNewOutlined";
 import { useTranslation } from "react-i18next";
 import TextInput from "../../../../components/inputs/TextInput";
+import { DemoStorageError } from "../../../../demo/demoStorage";
 import {
   calendarActivityProgress, calendarMaxActivities, calendarMaxActivityText, calendarMaxMinutes, calendarMaxNotes,
   calendarMaxSourceLabel, calendarMaxSourceUrl, calendarMaxTitle, validSourceUrl,
@@ -92,7 +93,8 @@ export default function CalendarDayEditor({ day, busy, onCancel, onSave, onReloa
         })),
       });
     } catch (error) {
-      if (isAxiosError(error) && error.response?.status === 409) setConflict(true);
+      if ((isAxiosError(error) && error.response?.status === 409) ||
+          (error instanceof DemoStorageError && error.code === "conflict")) setConflict(true);
     }
   }, invalid => {
     const index = invalid.activities?.findIndex?.(error => Boolean(error)) ?? -1;
