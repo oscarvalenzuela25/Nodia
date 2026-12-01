@@ -9,6 +9,8 @@ import { mainInstance } from "../../config/api";
 import { queryClient } from "../../config/reactQuery";
 import router from "../../routes";
 import useAuthStore from "../../store/authStore";
+// Keep the lazy route's first transformation outside the navigation assertions.
+import "../../components/DemoRoutePreview";
 
 vi.mock("../../layouts/BaseLayout", () => ({
   default: ({ children }: { children: ReactNode }) => <main>{children}</main>,
