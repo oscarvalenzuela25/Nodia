@@ -61,6 +61,33 @@ describe("ContactModal", () => {
       expect.any(String),
     );
   });
+
+  it("keeps the demo contact and visit date editable after validation or a failed local write", async () => {
+    save.mockRejectedValueOnce(new Error("local storage failure"));
+    const user = userEvent.setup();
+    render(<ContactModal providerName="Proveedor de prueba" demo busy={false} onClose={close} onSave={save} />);
+    const name = screen.getByLabelText(/Nombre del contacto/);
+    const date = screen.getByRole("textbox", { name: "Fecha de próxima visita (opcional)" });
+    const submit = screen.getByRole("button", { name: "Guardar" });
+    await user.type(name, "María Pérez");
+    await user.type(date, "2026-02-29");
+    await user.click(submit);
+    await waitFor(() => expect(date).toHaveAccessibleDescription("Ingresa una fecha válida."));
+    expect(date).toHaveFocus();
+    expect(save).not.toHaveBeenCalled();
+
+    await user.clear(date);
+    await user.type(date, "2028-02-29");
+    await user.click(submit);
+    await waitFor(() => expect(date).toBeEnabled());
+    expect(save).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: "María Pérez" }), expect.any(String), "2028-02-29");
+    expect(close).not.toHaveBeenCalled();
+    expect(date).toHaveValue("2028-02-29");
+    expect(name).toHaveValue("María Pérez");
+
+    await user.click(submit);
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+  });
   it("rejects duplicated phone numbers without sending a request", async () => {
     const user = userEvent.setup();
     mount();

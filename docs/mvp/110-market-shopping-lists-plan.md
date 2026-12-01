@@ -241,3 +241,30 @@ del checklist. Las operaciones de edición y marcado siguen en la app.
 La [ficha publicada](../nodia-ai/knowledge/businesses/features/market-shopping-lists.md#consultas-de-solo-lectura-en-nodiaai)
 y la [evidencia de integración](../evidence/nodia-ai-business-reads-20261119.md)
 documentan el alcance de consulta y las comprobaciones por negocio.
+
+## 12. Listas de Market en modo demo — 2026-12-01
+
+En el candidato del [modo demo](117-browser-demo-mode-plan.md#3-matriz-de-destinos-y-operaciones),
+el detalle de Negocios abre `section=lists` en el mismo listado, editor y
+checklist de Market. El repositorio de visitante valida y guarda los cambios
+en el agregado local `businesses` de IndexedDB. Cada lista pertenece a un
+negocio de la demo y el selector muestra su catálogo activo. Las partidas
+con un producto inactivo conservan el nombre registrado, cantidad y marca.
+
+La revisión de lista protege las ediciones y la actividad. Cada marca tiene su
+propia revisión y conserva su valor ante una edición concurrente de composición.
+El mismo intento de alta recupera el resultado original. Copiar incluye todas
+las partidas y respeta el formato y las alternativas del portapapeles vigente.
+Iniciar y cerrar sesión conserva una lista dentro de su contexto de origen.
+Las consultas publicadas de NodiaAI conservan el alcance autenticado firmado.
+
+En Edge sobre el candidato local se creó un negocio, se agregó un producto y
+se guardó una lista con cantidad 2,25. El checklist conservó la marca tras
+recargar. Copiar devolvió `Cafe Lista QA × 2,25`, incluida la partida marcada.
+La lista desactivada mantuvo sus acciones y el estado visible a 390 × 844,
+sin desbordamiento horizontal. Una reactivación desde una segunda pestaña
+actualizó la primera. El restablecimiento desde Inicio retiró el negocio y su
+lista de la otra pestaña. La traza del recorrido careció de solicitudes a la
+API. Las pruebas de Listas cubren los ámbitos de negocio, el producto inactivo,
+el recibo de alta y los conflictos de versión. La adopción pública depende
+del release de demo completo. [QA Negocios](../QA/Negocios.md).

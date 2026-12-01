@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { sileo } from "sileo";
+import { canUseDemoData } from "../../../../../../../demo/demoQuerySync";
 import useAuth from "../../../../../../../hooks/useAuth";
 import useAuthStore, { hasActiveSession } from "../../../../../../../store/authStore";
 import i18n from "../../../../../../../translate";
@@ -15,9 +16,10 @@ type OpeningRequest = {
   opener: HTMLElement | null;
 };
 
-const isCurrentSession = (actorId: string | undefined, sessionVersion: number) => {
+const isCurrentContext = (actorId: string | undefined, sessionVersion: number, demo: boolean) => {
   const auth = useAuthStore.getState();
-  return Boolean(actorId && auth.user?.id === actorId && auth.sessionVersion === sessionVersion && hasActiveSession(auth));
+  if (auth.sessionVersion !== sessionVersion) return false;
+  return demo ? canUseDemoData() : Boolean(actorId && auth.user?.id === actorId && hasActiveSession(auth));
 };
 
 /** Keep the list mounted until this exact context's requested contact editor is ready. */
@@ -25,10 +27,11 @@ export default function useProviderContactsOpening(
   businessId: string,
   onReady: (provider: ProviderEntity) => void,
   load: ProviderContactsLoader = loadProviderContacts,
+  demo = false,
 ) {
   const { user, sessionVersion, isSessionActive } = useAuth();
   const actorId = user?.id;
-  const scope = JSON.stringify([actorId, sessionVersion, businessId]);
+  const scope = JSON.stringify([demo, actorId, sessionVersion, businessId]);
   const [Component, setComponent] = useState<ComponentType<ProviderContactsProps> | null>(null);
   const [request, setRequest] = useState<OpeningRequest | null>(null);
   const generation = useRef(0);
@@ -43,13 +46,14 @@ export default function useProviderContactsOpening(
   // React has committed the failure state and enabled the control again.
   useLayoutEffect(() => {
     if (request?.failed && request.scope === scope && request.attempt === generation.current
-      && isCurrentSession(actorId, sessionVersion) && request.opener?.isConnected) {
+      && isCurrentContext(actorId, sessionVersion, demo) && request.opener?.isConnected) {
       request.opener.focus();
     }
-  }, [request, scope, actorId, sessionVersion]);
+  }, [request, scope, actorId, sessionVersion, demo]);
 
   const open = async (provider: ProviderEntity): Promise<void> => {
-    if (!isSessionActive || !isCurrentSession(actorId, sessionVersion) || provider.business_id !== businessId || inFlight.current === scope) return;
+    if ((!demo && !isSessionActive) || !isCurrentContext(actorId, sessionVersion, demo) ||
+        provider.business_id !== businessId || inFlight.current === scope) return;
     if (Component) {
       setRequest(null);
       onReady(provider);
@@ -63,14 +67,14 @@ export default function useProviderContactsOpening(
     try {
       module = await load();
     } catch {
-      if (attempt !== generation.current || !isCurrentSession(actorId, sessionVersion)) return;
+      if (attempt !== generation.current || !isCurrentContext(actorId, sessionVersion, demo)) return;
       setRequest({ scope, provider, failed: true, attempt, opener });
       sileo.error({ title: i18n.t("provider_contacts:load_error") });
       return;
     } finally {
       if (attempt === generation.current) inFlight.current = null;
     }
-    if (attempt !== generation.current || !isCurrentSession(actorId, sessionVersion)) return;
+    if (attempt !== generation.current || !isCurrentContext(actorId, sessionVersion, demo)) return;
     setComponent(() => module.default);
     setRequest(null);
     onReady(provider);

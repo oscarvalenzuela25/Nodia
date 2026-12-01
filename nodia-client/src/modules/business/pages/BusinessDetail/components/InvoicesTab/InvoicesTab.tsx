@@ -6,6 +6,7 @@ import { useMediaQuery, useTheme } from "@mui/material";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import type { FC, MouseEvent } from "react";
 import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -47,10 +48,13 @@ import InputSearch from "../../../../../../components/inputs/InputSearch";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import useAuthStore from "../../../../../../store/authStore";
 import { useInvoices, useUpdateInvoice } from "../../../../infrastructure/useServices";
+import { getDemoInvoices } from "../../../../infrastructure/demoBusinessAccountingReads";
+import { useCashMutation } from "../../../../infrastructure/useCashServices";
+import { isDemoPreviewEnabled } from "../../../../../../routes/demoPolicy";
 import { usePagedProviderOptions, usePagedInvoiceCodeOptions } from "../../../../infrastructure/usePagedOptions";
 import type { InvoiceEntity } from "../../../../infrastructure/types";
 import InvoiceEditor from "./components/InvoiceModal/InvoiceEditor";
-import InvoicePreviewModal from "./components/InvoicePreviewModal/InvoicePreviewModal";
+import InvoicePreviewModal, { DemoInvoicePreview } from "./components/InvoicePreviewModal/InvoicePreviewModal";
 import { StatusDot } from "../../styles";
 
 const ActiveFilters = styled(Box)(({ theme }) => ({
@@ -64,17 +68,21 @@ interface Props {
   businessId: string;
   isCreateModalOpenDirectly?: boolean;
   onCloseDirectCreateModal?: () => void;
+  demo?: boolean;
 }
 
 export const InvoicesTab: FC<Props> = ({
   businessId,
   isCreateModalOpenDirectly = false,
   onCloseDirectCreateModal,
+  demo = false,
 }) => {
   const { t, i18n } = useTranslation(["business", "core"]);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
   const actorId = useAuthStore((state) => state.user?.id);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const demoActive = useAuthStore(state => demo && isDemoPreviewEnabled(state.sessionStatus === "anonymous"));
+  const scope = { businessId, actorId: actorId ?? "", sessionVersion, ...(demo ? { local: true as const } : {}) };
 
   const formatDate = (dateStr?: string) => {
     if (!dateStr) return "-";
@@ -139,8 +147,8 @@ export const InvoicesTab: FC<Props> = ({
   const [appliedFilterDateTo, setAppliedFilterDateTo] = useState<string>("");
   const [appliedFilterActive, setAppliedFilterActive] = useState<"active" | "inactive" | null>("active");
 
-  const providerQuery = usePagedProviderOptions(businessId);
-  const codeQuery = usePagedInvoiceCodeOptions(businessId);
+  const providerQuery = usePagedProviderOptions(businessId, true, { demo });
+  const codeQuery = usePagedInvoiceCodeOptions(businessId, true, demo);
   const providers = providerQuery.providers;
   const providerOptions = providerQuery.options;
   const codeOptions = codeQuery.options;
@@ -186,13 +194,7 @@ export const InvoicesTab: FC<Props> = ({
     setAppliedFilterActive("active");
   };
 
-  const {
-    data: invoicesData,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useInvoices({
+  const params = {
     q: {
       business_id_eq: businessId,
       code_cont: search || undefined,
@@ -211,7 +213,17 @@ export const InvoicesTab: FC<Props> = ({
     },
     page: page + 1,
     limit: rowsPerPage,
+  };
+  const accountQuery = useInvoices(params, { enabled: !demo });
+  const demoQuery = useQuery({
+    queryKey: ["demo", "business-invoices", sessionVersion, businessId, params],
+    queryFn: ({ signal }) => getDemoInvoices(businessId, params, signal),
+    enabled: demoActive,
+    networkMode: "always",
+    retry: false,
+    meta: { errorNotification: "handled-locally" },
   });
+  const { data: invoicesData, isLoading, isFetching, isError, refetch } = demo ? demoQuery : accountQuery;
   const lastPage = Math.max(0, Math.ceil((invoicesData?.meta.total_items ?? 0) / rowsPerPage) - 1);
   if (invoicesData && !isFetching && !isError && page > lastPage) setPage(lastPage);
   const invoices = useMemo(() => invoicesData?.data ?? [], [invoicesData?.data]);
@@ -222,7 +234,9 @@ export const InvoicesTab: FC<Props> = ({
   }, [invoices]);
 
   const updateMutation = useUpdateInvoice();
-  const isBusy = isLoading || isFetching || updateMutation.isPending;
+  const demoUpdate = useCashMutation(scope);
+  const updating = demo ? demoUpdate.busy : updateMutation.isPending;
+  const isBusy = isLoading || isFetching || updating || (demo && !demoActive);
 
   const handleOpenCreate = () => {
     setSelectedInvoiceId(undefined);
@@ -248,6 +262,13 @@ export const InvoicesTab: FC<Props> = ({
 
   const handleConfirmToggle = async () => {
     if (!confirmToggleInvoice) return;
+    if (demo) {
+      if (confirmToggleInvoice.version === undefined) return;
+      const outcome = await demoUpdate.submit({ operation: "invoice_update", id: confirmToggleInvoice.id,
+        fields: { expected_version: confirmToggleInvoice.version, is_active: !confirmToggleInvoice.is_active } });
+      if (outcome?.status === "committed") setConfirmToggleInvoice(null);
+      return;
+    }
     try {
       await updateMutation.mutateAsync({
         id: confirmToggleInvoice.id,
@@ -785,14 +806,14 @@ export const InvoicesTab: FC<Props> = ({
             ? t("business:action_deactivate")
             : t("business:action_activate")
         }
-        isLoading={updateMutation.isPending}
+        isLoading={updating}
       />
 
       {/* Modal */}
-      {actorId && (isModalOpen || isCreateModalOpenDirectly) && (
+      {(demoActive || (!demo && actorId)) && (isModalOpen || isCreateModalOpenDirectly) && (
         <InvoiceEditor
           key={`${businessId}:${actorId}:${sessionVersion}:${selectedInvoiceId ?? ""}`}
-          scope={{ businessId, actorId, sessionVersion }}
+          scope={scope}
           invoiceId={selectedInvoiceId}
           onClose={() => {
             setIsModalOpen(false);
@@ -803,11 +824,11 @@ export const InvoicesTab: FC<Props> = ({
       )}
 
       {/* Invoice Preview Modal */}
-      <InvoicePreviewModal
+      {demo ? (previewInvoice && demoActive && <DemoInvoicePreview businessId={businessId} invoice={previewInvoice} onClose={() => setPreviewInvoice(null)} />) : <InvoicePreviewModal
         open={Boolean(previewInvoice)}
         onClose={() => setPreviewInvoice(null)}
         invoice={previewInvoice}
-      />
+      />}
     </Box>
   );
 };

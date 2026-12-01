@@ -1,6 +1,7 @@
 {
   "barcode_conflict": "El código de barras ya está vinculado a otro producto de esta empresa.",
   "code_conflict": "El código de factura/proveedor ya existe en esta empresa.",
+  "demo_provider_unavailable": "El proveedor no está disponible en este negocio de demo.",
   "availability_required": "Seleccione la disponibilidad del producto manualmente.",
   "invalid_availability": "La disponibilidad del producto no es válida.",
   "invalid_stock": "Ingresa un stock válido entre 0 y 2.147.483.647, con hasta tres decimales.",

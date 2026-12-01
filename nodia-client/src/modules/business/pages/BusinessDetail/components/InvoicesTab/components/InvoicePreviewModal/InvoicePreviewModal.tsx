@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Box, Button, Typography, Alert, Tooltip, CircularProgress } from "@mui/material";
 import { alpha } from "@mui/material/styles";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
@@ -13,6 +13,8 @@ import { sileo } from "sileo";
 
 import BaseModal from "../../../../../../../../components/BaseModal";
 import { getInvoiceViewUrl } from "../../../../../../infrastructure/services";
+import { getDemoInvoiceAttachment } from "../../../../../../infrastructure/demoBusinessAccountingReads";
+import { demoStorageErrorKey } from "../../../../../../../../demo/demoQuerySync";
 import type { InvoiceEntity } from "../../../../../../infrastructure/types";
 
 interface InvoicePreviewModalProps {
@@ -283,3 +285,53 @@ export const InvoicePreviewModal: FC<InvoicePreviewModalProps> = ({
 };
 
 export default InvoicePreviewModal;
+
+export function DemoInvoicePreview({ businessId, invoice, onClose }: {
+  businessId: string;
+  invoice: InvoiceEntity;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation(["business", "core"]);
+  const [preview, setPreview] = useState<{ blob: Blob; url: string }>();
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const query = useQuery({
+    queryKey: ["demo", "invoice-attachment", businessId, invoice.id],
+    queryFn: async ({ signal }) => (await getDemoInvoiceAttachment(businessId, invoice.id, signal)) ?? null,
+    networkMode: "always",
+    retry: false,
+    meta: { errorNotification: "handled-locally" },
+  });
+  const attachment = query.data;
+  const blob = attachment?.bytes;
+  const url = blob && preview?.blob === blob ? preview.url : undefined;
+  const isImage = blob?.type.startsWith("image/");
+  useEffect(() => {
+    if (!blob) return;
+    const nextUrl = URL.createObjectURL(blob);
+    const task = window.setTimeout(() => setPreview({ blob, url: nextUrl }), 0);
+    return () => { window.clearTimeout(task); URL.revokeObjectURL(nextUrl); };
+  }, [blob]);
+  useEffect(() => {
+    if (!query.error) return;
+    const key = demoStorageErrorKey(query.error);
+    if (key) sileo.error({ title: t(key) });
+  }, [query.error, t]);
+
+  const actions = <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 1, width: { xs: "100%", sm: "auto" } }}>
+    {url && attachment && <Button variant="outlined" component="a" href={url} download={attachment.name}>{t("business:invoice_download_file")}</Button>}
+    <Button variant="contained" onClick={onClose}>{t("core:close")}</Button>
+  </Box>;
+  return <BaseModal open onClose={onClose} title={t("business:invoice_preview_title")} size="lg" actions={actions}>
+    <Skeleton loading={query.isLoading}>
+      <Box sx={{ minHeight: 80, display: "grid", gap: 2, overflowWrap: "anywhere" }}>
+        {attachment && <Typography variant="body2">{attachment.name}</Typography>}
+        {(query.isError || attachment === null || Boolean(url && failedUrl === url)) && <Alert severity="error" action={query.isError &&
+          <Button onClick={() => { void query.refetch(); }} disabled={query.isFetching} color="inherit">{t("core:retry")}</Button>}>
+          {t("business:invoice_preview_error")}
+        </Alert>}
+        {isImage && url && failedUrl !== url && <Box component="img" src={url} alt={attachment?.name ?? ""} onError={() => setFailedUrl(url)}
+          sx={{ display: "block", objectFit: "contain", maxWidth: "100%", maxHeight: { xs: "45svh", sm: "60svh" }, mx: "auto" }} />}
+      </Box>
+    </Skeleton>
+  </BaseModal>;
+}

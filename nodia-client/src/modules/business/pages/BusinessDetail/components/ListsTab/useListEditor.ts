@@ -2,17 +2,10 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CanceledError } from "axios";
 import { useRef, useState } from "react";
 import { sileo } from "sileo";
-import { notifyHttpError } from "../../../../../../config/httpFeedback";
 import i18n from "../../../../../../translate";
-import {
-  createList,
-  isUncertainListWrite,
-  readListReceipt,
-  shoppingListHttpStatus,
-  updateList,
-} from "./infrastructure/services";
+import { isUncertainListWrite, shoppingListStatus } from "./infrastructure/services";
 import type { ShoppingListCreate, ShoppingListDraft } from "./infrastructure/services";
-import { shoppingListKeys, useListScopeGuard } from "./infrastructure/useServices";
+import { invalidateShoppingListWrite, notifyShoppingListError, shoppingListKeys, shoppingListTransport, useListScopeGuard } from "./infrastructure/useServices";
 import type { ShoppingListScope } from "./infrastructure/useServices";
 
 type Write =
@@ -33,10 +26,11 @@ export function useListEditor(scope: ShoppingListScope, onSaved: () => void) {
     retry: false,
     mutationFn: (write: Write) => {
       if (!canUseResult()) throw new CanceledError("Shopping list scope changed");
+      const transport = shoppingListTransport(scope);
       switch (write.kind) {
-        case "create": return createList(scope.businessId, write.command);
-        case "receipt": return readListReceipt(scope.businessId, write.command.request_key);
-        case "edit": return updateList(scope.businessId, write.id, { ...write.draft, version: write.version });
+        case "create": return transport.createList(scope.businessId, write.command);
+        case "receipt": return transport.readListReceipt(scope.businessId, write.command.request_key);
+        case "edit": return transport.updateList(scope.businessId, write.id, { ...write.draft, version: write.version });
       }
     },
   });
@@ -51,16 +45,13 @@ export function useListEditor(scope: ShoppingListScope, onSaved: () => void) {
         setReceiptMissing(true);
         return;
       }
-      void client.invalidateQueries({ queryKey: shoppingListKeys.list(scope) });
-      if (write.kind === "edit") {
-        void client.invalidateQueries({ queryKey: shoppingListKeys.detail(scope, write.id) });
-      }
+      invalidateShoppingListWrite(client, scope, write.kind === "edit" ? write.id : undefined);
       sileo.success({ title: i18n.t("business:market_lists.saved") });
       onSaved();
     } catch (error) {
       if (!canUseResult()) return;
-      notifyHttpError(error);
-      const status = shoppingListHttpStatus(error);
+      notifyShoppingListError(scope, error);
+      const status = shoppingListStatus(error);
       if (status === 401 || status === 403 || status === 404) {
         setAccessLost(true);
         void client.invalidateQueries({ queryKey: shoppingListKeys.list(scope) });

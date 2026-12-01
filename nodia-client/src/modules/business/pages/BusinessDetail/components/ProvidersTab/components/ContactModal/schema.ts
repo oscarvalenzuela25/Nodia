@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
+import { isCivilDate } from "../../../../../../../../utils/civilDates";
 import { normalizedPhone } from "../../../../../../../../utils/phoneNumbers";
 export { normalizedPhone } from "../../../../../../../../utils/phoneNumbers";
 import {
@@ -39,6 +40,7 @@ export const contactFormSchema = z
         "provider_contacts:invalid_email",
       ),
     schedule: z.record(z.enum(CONTACT_DAYS), daySchema),
+    visit_date: z.string().refine(value => !value || isCivilDate(value), "provider_contacts:demo_visit_date_invalid").optional(),
     description: z.string().max(2000, "provider_contacts:too_long"),
     is_active: z.boolean(),
   })

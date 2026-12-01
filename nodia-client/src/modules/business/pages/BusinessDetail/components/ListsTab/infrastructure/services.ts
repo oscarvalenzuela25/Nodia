@@ -2,21 +2,13 @@ import { isAxiosError } from "axios";
 import { z } from "zod";
 import { mainInstance } from "../../../../../../../config/api";
 import { apiPath } from "../../../../../../../config/apiPath";
+import { DemoStorageError } from "../../../../../../../demo/demoStorage";
 import { cashCatalogIdSchema, cashUuidSchema, cashVersionSchema } from "../../../../../infrastructure/cashSchemas";
+import { DemoShoppingListError } from "../../../../../infrastructure/demoShoppingListsSchema";
+import { maxListItems, shoppingListQuantity } from "../../../../../infrastructure/shoppingListRules";
 import { getProducts } from "../../../../../infrastructure/services";
 
-export const maxListItems = 500;
-export const maxListName = 150;
-
-const decimalQuantity = z.string().regex(/^(?:0|[1-9][0-9]{0,8})(?:\.[0-9]{1,3})?$/).refine(value => /[1-9]/.test(value));
-export const normalizeListQuantity = (value: string) => {
-  const normalized = value.trim().replace(",", ".");
-  const parsed = decimalQuantity.safeParse(normalized);
-  if (!parsed.success) return null;
-  const [whole, fraction] = parsed.data.split(".");
-  const significant = fraction?.replace(/0+$/, "");
-  return significant ? `${whole}.${significant}` : whole;
-};
+export { maxListItems, maxListName, normalizeListQuantity } from "../../../../../infrastructure/shoppingListRules";
 
 const summarySchema = z.object({
   id: cashUuidSchema,
@@ -35,7 +27,7 @@ const markSchema = z.object({
 const itemSchema = markSchema.extend({
   product_id: cashCatalogIdSchema,
   name: z.string().min(1),
-  quantity: decimalQuantity,
+  quantity: shoppingListQuantity,
   position: z.int().min(0).max(maxListItems - 1),
   available: z.boolean(),
 });
@@ -111,14 +103,18 @@ export const updateListCheck = async (businessId: string, listId: string, itemId
     mark.check_version >= payload.check_version).parse(result);
 };
 
-export const shoppingListHttpStatus = (error: unknown) => isAxiosError(error) ? error.response?.status : undefined;
+const shoppingListHttpStatus = (error: unknown) => isAxiosError(error) ? error.response?.status : undefined;
+
+export const shoppingListStatus = (error: unknown) =>
+  error instanceof DemoShoppingListError ? error.status : shoppingListHttpStatus(error);
 
 export const isShoppingListScopeError = (error: unknown) => {
-  const status = shoppingListHttpStatus(error);
+  const status = shoppingListStatus(error);
   return status === 401 || status === 403 || status === 404;
 };
 
 export const isUncertainListWrite = (error: unknown) => {
+  if (error instanceof DemoStorageError) return false;
   const status = shoppingListHttpStatus(error);
   return status === undefined || status === 408 || status >= 500;
 };
@@ -134,3 +130,6 @@ export const readListCatalog = async (businessId: string, page: number, search: 
     data: result.data.filter(product => product.business_id === businessId && product.is_active),
   };
 };
+
+export type ShoppingListTransport = Pick<typeof import("./services"),
+  "readLists" | "readList" | "readListCatalog" | "createList" | "readListReceipt" | "updateList" | "updateListActivity" | "updateListCheck">;
