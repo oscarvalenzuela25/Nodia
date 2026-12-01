@@ -46,6 +46,7 @@ jobs:
           CLOUDFLARE_PAGES_PROJECT_NAME: ${{ vars.CLOUDFLARE_PAGES_PROJECT_NAME }}
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
         run: node ops/ci/cd-pages.mjs baseline
       - name: Read verified running backend source through restricted SSH
         id: server
@@ -174,20 +175,24 @@ jobs:
     outputs:
       api_url: ${{ steps.public.outputs.api_url }}
       google_client_id: ${{ steps.public.outputs.google_client_id }}
+      demo_mode: ${{ steps.public.outputs.demo_mode }}
     steps:
-      - name: Export only the two validated public build variables
+      - name: Export validated public build variables
         id: public
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
         run: |
           python3 - <<'PY'
           import os,re
           api=os.environ['VITE_API_URL']; client=os.environ['VITE_GOOGLE_CLIENT_ID']
+          demo=os.environ['VITE_DEMO_MODE'] or 'false'
           assert api=='https://166.0.112.187/api/v1'
           assert re.fullmatch(r'[A-Za-z0-9_-]+\.apps\.googleusercontent\.com',client)
+          assert demo in ('false', 'true'), 'Invalid VITE_DEMO_MODE'
           with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as f:
-              f.write('api_url='+api+'\ngoogle_client_id='+client+'\n')
+              f.write('api_url='+api+'\ngoogle_client_id='+client+'\ndemo_mode='+demo+'\n')
           PY
 
   client:
@@ -202,6 +207,7 @@ jobs:
     env:
       VITE_API_URL: ${{ needs.production-client-config.outputs.api_url }}
       VITE_GOOGLE_CLIENT_ID: ${{ needs.production-client-config.outputs.google_client_id }}
+      VITE_DEMO_MODE: ${{ needs.production-client-config.outputs.demo_mode || 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
