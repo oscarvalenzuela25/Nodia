@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Modo demo — activación pública del 2026-12-01.** La versión PWA
+`080f1116fa15f9fdd105c07f` permite entrar sin sesión y usar las operaciones
+manuales del catálogo demo. Producción pasó los recorridos de persistencia,
+restablecimiento y bloqueos sin llamadas de producto. El cierre de sesión
+y la separación de la cuenta se comprobaron en el laboratorio.
+[CI/CD y resultados](../evidence/demo-activation-production-20261201.md).
+
 **Modo demo — candidato de activación del 2026-12-01.** Negocios incorpora
 Proveedores y Contactos, visitas, Listas, facturas manuales con adjuntos,
 fotos de producto y Caja manual con Resumen. La prueba de sesión creó
