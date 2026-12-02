@@ -4,11 +4,11 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 17,
+  "revision": 18,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Generación API key, revisión, PDF e historial comprobados en VM. El piloto verificó Agentic con GPT-6.2 Sol y Gemini 4 Hydrogen en Alto. Producción verificó el recorrido de ChatGPT por selección."
+    "notes": "El CV general se prepara desde una revisión guardada del perfil. Generación API key para oferta, revisión, PDF e historial comprobados en VM. El piloto verificó Agentic con GPT-6.2 Sol y Gemini 4 Hydrogen en Alto. Producción verificó el recorrido de ChatGPT por selección."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -271,6 +271,7 @@ requeriría contrato, registro y verificación según el
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 18 | El resumen identifica el origen del CV general y conserva las verificaciones del flujo para oferta. | Ajuste documental. | Se conserva la evidencia por selección y entorno. |
 | 15 | DOI y certificaciones enlazados desde el PDF cuando sus datos están presentes en el contenido seleccionado. [Plan113 §28](../../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | Forma parte de la preparación de PDF existente | Las copias recuperan los enlaces de la versión guardada. Los PDF históricos conservan los bytes de origen |
 | 14 | Profesional como plantilla inicial de un nuevo CV y habilidades técnicas después del resumen. [Plan113 §27](../../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | Cambia la presentación y elección inicial de PDF. Catálogo y autoridad de CV conservan su alcance | Los PDF guardados conservan sus bytes. Importación externa de Profesional pendiente |
 | 12 | Copia editable de una versión guardada, limpieza explícita y cambio de modelo ante resultado incierto. [Plan113 §23](../../../../mvp/113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26) | Sin herramientas registradas o fragmentos publicados | Una versión histórica puede carecer del análisis estructurado |
