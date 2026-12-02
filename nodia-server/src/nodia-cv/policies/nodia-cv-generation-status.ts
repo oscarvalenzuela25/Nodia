@@ -2,6 +2,7 @@ import type { CvGenerationRow } from '../types/nodia-cv-generation.types.js';
 import { minimizeCvText } from '../engine/evidence.js';
 import { analyzeCvTechnologies } from '../engine/technologies.js';
 import { cvGenerationError } from './nodia-cv-generation-errors.js';
+import { isCvProfileDraft } from './nodia-cv-profile-draft.js';
 
 export function cvGenerationProfileId(row: CvGenerationRow) {
   return row.source_version ? row.profile_snapshot?.id : row.profile_id;
@@ -19,13 +20,15 @@ export function requireLiveCvGeneration(row: CvGenerationRow) {
 }
 
 export function visibleGeneration(row: CvGenerationRow) {
-  const technologyOptions = row.draft && row.state === 'ready'
+  const profileOnly = isCvProfileDraft(row);
+  const technologyOptions = !profileOnly && row.draft && row.state === 'ready'
     ? row.draft.technologyOptions ?? analyzeCvTechnologies(
       row.draft, row.profile_snapshot ? minimizeCvText(row.profile_snapshot)(row.offer_text ?? '') : '',
     )
     : undefined;
   return {
     id: row.id,
+    ...(profileOnly ? { kind: 'profile' as const } : {}),
     state: row.state,
     profile_id: requireLiveCvGeneration(row),
     profile_revision: row.profile_revision,
@@ -71,13 +74,13 @@ export function visibleGeneration(row: CvGenerationRow) {
 
 export function recoverableGeneration(row: CvGenerationRow) {
   const visible = visibleGeneration(row);
-  if (row.offer_text === null || !row.profile_snapshot)
+  if ((row.offer_text === null && visible.kind !== 'profile') || !row.profile_snapshot)
     cvGenerationError('request_failed', 500);
   const { pdf_links: _pdfLinks, ...profile } = row.profile_snapshot;
   return {
     ...visible,
     recovery: {
-      offer_text: row.offer_text,
+      offer_text: row.offer_text ?? '',
       profile,
     },
   };

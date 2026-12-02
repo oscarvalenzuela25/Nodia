@@ -4,11 +4,11 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 9,
+  "revision": 10,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Producción verificó el primer borrador con ChatGPT Agentic, ChatGPT API key y Gemini Agentic. También verificó la reapertura de requisitos y del PDF."
+    "notes": "El candidato local incorpora CV general desde un perfil guardado. Producción verificó la adaptación a oferta con ChatGPT Agentic, ChatGPT API key y Gemini Agentic, junto con la reapertura de requisitos y del PDF."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -31,9 +31,9 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-26",
-    "evidence_paths": ["docs/evidence/nodia-cv-pdf-spike-20261124.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-first-use-production-20261126.md"],
-    "notes": "CV-06 verificó API key, lectura de ambos PDF EN por OneATS público y restauración aislada de bajas. Plan113 §18 y §19 registran la verificación productiva de GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto."
+    "checked_on": "2026-12-02",
+    "evidence_paths": ["docs/evidence/nodia-cv-pdf-spike-20261124.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-first-use-production-20261126.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
+    "notes": "Chromium y PostgreSQL aislado comprobaron CV general, plantillas, guardado y reapertura del PDF exacto con cero despachos. CV-06 verificó la lectura de ambos PDF EN por OneATS público y la restauración aislada de bajas. Plan113 §18 y §19 registran la verificación productiva de GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto."
   },
   "approval": null
 }
@@ -44,18 +44,19 @@
 ## Propósito y alcance
 
 Nodia CV permite organizar la trayectoria profesional en perfiles y preparar
-una versión de currículo para una oferta escrita. El flujo parte
-de un perfil guardado, usa Nodia IA desde la interfaz de CV y termina con una
-revisión humana del documento. El usuario decide si guarda la versión. El
+un **CV general** desde los datos guardados o un **CV para oferta** adaptado
+al texto de una vacante con IA. Ambos flujos permiten revisar el documento
+y decidir si guardar una versión. El
 alcance está descrito en el [Plan113](../../../mvp/113-nodia-cv-implementation-plan.md)
 y la [guía UI](../../../features/nodia-cv/ui-design.md).
 
 Las tres secciones son **Perfiles**, **Generar CV** y **CV
 guardados**. La versión guardada conserva una copia de los datos del CV y el
-vínculo al PDF exacto que se revisó. Las versiones nuevas conservan también
-el análisis de requisitos y su evidencia de esa misma revisión.
+vínculo al PDF exacto que se revisó. Las versiones adaptadas conservan
+también el análisis de requisitos y su evidencia de esa misma revisión.
 **Editar una copia** en **CV guardados** lleva el contenido archivado a
-**Generar CV** para pedir cambios con una selección de IA aplicada.
+**Generar CV** para revisar otra plantilla o, en CV para oferta, pedir
+cambios con una selección de IA aplicada.
 
 En la demo de Client, **Perfiles** permite probar el editor con datos
 guardados en IndexedDB. **Generar CV** y **CV guardados** requieren sesión.
@@ -68,7 +69,7 @@ guardados en IndexedDB. **Generar CV** y **CV guardados** requieren sesión.
 | Perfil profesional | Datos base reutilizables para elaborar CV, con experiencias, proyectos y competencias | Puede haber varios perfiles. [Perfiles](features/profiles.md) |
 | Copia de perfil | Formulario de un perfil nuevo con los datos de otro perfil autorizado | Existe como recurso independiente al guardar. [Guía UI](../../../features/nodia-cv/ui-design.md#21-duplicar-y-eliminar) |
 | Oferta | Texto pegado por el usuario que orienta el contenido y la revisión | Se procesa como datos externos. [Preparación y versiones](features/tailoring-and-verified-versions.md) |
-| Borrador de CV | Propuesta temporal derivada de la oferta y del perfil | La generación se inicia en Nodia CV y la versión se guarda con una acción posterior. [ADR119 propuesto](../../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) |
+| Borrador de CV | Documento temporal preparado desde el perfil o adaptado a la oferta | La preparación se inicia en Nodia CV y la versión se guarda con una acción posterior. [Guía UI](../../../features/nodia-cv/ui-design.md#31-preparación-y-requisitos) |
 | Plantilla | Presentación del mismo contenido con estructura de documento definida | Profesional es el formato inicial de los CV nuevos. Una copia abre con la plantilla del original. [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) |
 | Versión guardada | CV de una revisión concreta con su propio contenido y PDF | Se puede volver a abrir una vez guardada. El borrado de perfiles y el de versiones son operaciones independientes. [Guía UI](../../../features/nodia-cv/ui-design.md#5-cv-guardados-y-confirmaciones) |
 
@@ -102,6 +103,7 @@ revalidan en el ámbito autenticado.
 | Gestionar perfiles y copias | [Perfiles profesionales](features/profiles.md) | Implementada en la rama de CV | Sin herramientas registradas | `/nodia-cv` |
 | Preparar, revisar y guardar CV por oferta | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | API key, PDF e historial verificados en VM y [ChatGPT Agentic verificado en producción](features/tailoring-and-verified-versions.md#agentic-en-producción) | Generación desde su interfaz, sin herramientas Chat | `/nodia-cv` |
 | Postular, enviar correos o automatizar portales | Exclusión de [generación y versiones](features/tailoring-and-verified-versions.md#reglas-acceso-y-restricciones) | Fuera del alcance descrito | Sin herramientas registradas | No aplica |
+| Preparar, revisar y guardar un CV general | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | Candidato local desde el perfil, con PDF verificado e historial | Sin herramientas registradas | `/nodia-cv` |
 
 ## Interpretación de solicitudes que combinan funciones
 

@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 15,
+  "revision": 16,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -31,9 +31,9 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-26",
-    "evidence_paths": ["docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/evidence/nodia-cv-agentic-baseline-vm-20261125.md", "docs/evidence/nodia-cv-agentic-delivery-20261125.md", "docs/evidence/nodia-cv-first-use-production-20261126.md"],
-    "notes": "La VM verificó las dos plantillas mediante OneATS público. Plan113 §20 registra cuatro modelos en producción, junto con apertura, descarga y requisitos de versiones."
+    "checked_on": "2026-12-02",
+    "evidence_paths": ["docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/evidence/nodia-cv-agentic-baseline-vm-20261125.md", "docs/evidence/nodia-cv-agentic-delivery-20261125.md", "docs/evidence/nodia-cv-first-use-production-20261126.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
+    "notes": "CV general se comprobó desde el navegador y en integración HTTP con PostgreSQL aislado, con PDF idéntico al reabrir y cero despachos. La VM verificó dos plantillas mediante OneATS público en CV para oferta. Plan113 §20 registra cuatro modelos en producción, junto con apertura, descarga y requisitos de versiones."
   },
   "approval": null
 }
@@ -43,11 +43,13 @@
 
 ## Qué resuelve y qué significa
 
-**Generar CV** prepara un borrador a partir de un [perfil guardado](profiles.md)
-y el texto de una oferta que aporta el usuario. La interfaz permite elegir
-el idioma y aplicar una selección de IA. El flujo muestra qué requisitos
-encuentran respaldo y cuáles requieren revisión. La versión guardada nace
-cuando el usuario revisa y aprueba el resultado con **Guardar versión**.
+**Generar CV** ofrece **CV general** y **CV para oferta**. CV general
+prepara el borrador con los datos de la revisión de un [perfil guardado](profiles.md),
+sin inferencia. El idioma elegido localiza encabezados y fechas. Los textos
+del perfil se conservan y las secciones vacías se omiten. CV para oferta
+usa el perfil, el texto de la vacante y una selección de IA. Muestra qué
+requisitos encuentran respaldo y cuáles requieren revisión. En ambos
+modos, **Guardar versión** fija el documento y el PDF revisados.
 
 La vista del documento ayuda a revisar el contenido. **Texto extraído** y
 **Comprobaciones ATS** muestran evidencia de lectura del PDF exacto según
@@ -114,6 +116,7 @@ mediante la inferencia y el cierre del transporte.
 
 | Solicitud ilustrativa | Intención | Datos faltantes/ambigüedad | Aclaración esperada |
 | --- | --- | --- | --- |
+| «Quiero mi currículum con lo que guardé en el perfil» | Preparar un CV general | Perfil guardado e idioma del documento | Remitir a **Generar CV → CV general** y a la vista previa para elegir plantilla |
 | «Adapta un CV a esta oferta» | Preparar un borrador | Perfil guardado, oferta, idioma y selección válida | Remitir a **Generar CV**. Allí se eligen y revisan los insumos |
 | «Haz clicable la referencia de mi publicación» | Vincular la referencia en el PDF | DOI aportado por la persona y referencia incluida en la revisión | Añadir el DOI a esa línea de **Secciones adicionales** en Perfiles, incluir el contenido y preparar el PDF |
 | «Incluye esta habilidad que olvidé» | Revisar un requisito | Habilidad y respaldo que la persona confirma | Usar **Revisar** o actualizar el perfil conforme al flujo. Mantener el requisito pendiente si falta respaldo |
@@ -128,12 +131,13 @@ registradas para leer la oferta o actuar sobre un borrador o versión.
 
 | Operación semántica | Clase/efecto | Herramienta y estado real | Endpoint/DTO/caso de uso | Resultado público |
 | --- | --- | --- | --- | --- |
+| Preparar CV general | Borrador temporal desde la revisión autorizada del perfil | Sin herramienta registrada | POST /api/v1/nodia-cv/drafts/from-profile con clave de solicitud, perfil, revisión e idioma | Borrador listo para revisar, con tipo `profile` y sin selección de IA |
 | Generar borrador | Preparación temporal con Nodia IA. Puede consumir uso del proveedor | Sin herramienta registrada | POST /api/v1/nodia-cv/generations con recibo recuperable | Identidad y estado del trabajo. Borrador al completarse en el alcance autorizado |
 | Revisar evidencia de un requisito | Escritura de revisión temporal confirmada por el titular | Sin herramienta registrada | PUT /api/v1/nodia-cv/drafts/:id con revisión esperada | Hechos seleccionados y aportes declarados. La vista del contenido refleja el resultado |
 | Preparar PDF y observar sus comprobaciones | Artefacto privado y lectura verificable | Sin herramienta registrada | POST /drafts/:id/pdf y GET /drafts/:id/pdf/:artifactId | Archivo y texto extraído ligados a revisión, plantilla y huella |
 | Guardar versión | Escritura explícita de una copia revisada | Sin herramienta registrada | POST /versions con clave, generación, revisión, artefacto y hash | Identidad propia de la versión guardada |
 | Listar, abrir y descargar versiones | Lectura de metadatos y artefactos privados | Sin herramienta registrada | GET /versions, GET /versions/:id y GET /versions/:id/pdf | Lista del ámbito y versión exacta en su lectura o descarga |
-| Editar una copia de una versión guardada | Preparación temporal privada | Sin herramienta registrada | POST /versions/:id/draft-copy | Copia del contenido y el análisis archivados. La selección de IA se aplica antes de pedir la edición |
+| Editar una copia de una versión guardada | Preparación temporal privada | Sin herramienta registrada | POST /versions/:id/draft-copy | Copia del contenido archivado con su tipo. El CV para oferta puede recuperar su análisis y usar IA para pedir cambios |
 | Eliminar CV guardado | Baja de la versión elegida tras confirmación | Sin herramienta registrada | DELETE /versions/:id | Baja de la versión y del acceso a sus bytes |
 
 El contrato de la UI autentica y autoriza cada operación. Guardar o borrar
@@ -146,8 +150,8 @@ la sesión y el acceso al módulo.
 | Dato/concepto | Obligatorio, condicional u opcional | Significado y fuente contractual | Resolución/aclaración |
 | --- | --- | --- | --- |
 | Perfil guardado | Obligatorio para generar | Fuente revisada de la experiencia. La identidad y revisión proceden de Server | Crear o seleccionar el perfil desde Nodia CV. Con cero perfiles, la generación permanece deshabilitada |
-| Oferta e idioma | Según los datos mínimos de Plan113 | Texto de la oferta y lenguaje del CV. El idioma de interfaz se configura aparte | Conservar el texto del usuario y revisar los campos que falten |
-| Selección de IA aplicada | Obligatoria para usar la generación | Conexión, modo, modelo e intensidad cuando corresponda | Aplicar una selección válida para CV. Distinguir configuración y disponibilidad comprobada |
+| Oferta e idioma | La oferta corresponde al CV adaptado. Ambos modos requieren idioma | Texto de la vacante y lengua de presentación del CV. El idioma de interfaz se configura aparte | Conservar el texto del usuario y revisar los campos que falten |
+| Selección de IA aplicada | Obligatoria para adaptar a una oferta | Conexión, modo, modelo e intensidad cuando corresponda | Aplicar una selección válida para CV. Distinguir configuración y disponibilidad comprobada |
 | Requisito y evidencia | Dependen de la oferta y de los datos confirmados | El respaldo puede proceder de experiencia, proyectos y competencias | Remitir a revisión cuando un requisito quede sin respaldo |
 | Plantilla, PDF e identidad de verificación | Según la revisión u operación solicitada | Presentación, bytes y prueba de lectura de un mismo documento | Usar la vista y estado de la identidad exacta |
 | Identidad de versión | Requerida al abrir, descargar o eliminar | Snapshot guardado con número y datos para distinguirlo de otros CV | Elegir una versión cuando la referencia por cargo sea ambigua |
@@ -166,7 +170,7 @@ la salida. Los esquemas y validaciones se enlazan desde
   generación usa las instrucciones controladas por el dominio. Un
   requisito de una oferta se muestra para revisión cuando falta evidencia
   que permita atribuírselo a la persona.
-- El flujo de CV usa una selección de IA propia de la tarea. Calificación
+- La adaptación a oferta usa una selección de IA propia de la tarea. Calificación
   de una selección en otro producto y un catálogo cargado no acreditan
   inferencia real de CV. La evidencia por selección y entorno sigue
   [Plan91](../../../../mvp/91-ai-provider-onboarding-verification.md)
@@ -174,7 +178,7 @@ la salida. Los esquemas y validaciones se enlazan desde
 - La verificación de lectura cubre lo comprobado del PDF y el verificador
   usado. La compatibilidad con un ATS externo se describe por importador
   probado. La decisión de contratación queda en el proceso de la empresa.
-- El alcance inicial queda en la interfaz de CV, con oferta pegada.
+- La preparación general y la adaptación a oferta se realizan en la interfaz de CV.
   Automatizar portales, postular, enviar a terceros o consultar los datos
   de CV desde Chat son exclusiones de esta revisión.
 - La eliminación de la versión se confirma por su identidad propia. El

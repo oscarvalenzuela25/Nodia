@@ -105,8 +105,17 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
 
 ### 3.1 Preparación y requisitos
 
-- Controles en orden de lectura **Perfil**, **Idioma del CV**, **Cargo de la
-  oferta**, **Oferta de trabajo**, selector de IA y **Generar borrador**.
+- Debajo de **Preparar borrador** y encima de **Perfil**, elegir el tipo de
+  CV con el control **CV general / CV para oferta**. **CV general** es el modo
+  inicial. El perfil y el idioma se comparten. El formulario conserva la
+  oferta y la selección de IA al alternar de modo.
+- **CV general** abre la vista previa al seleccionar un perfil guardado.
+  Nodia compone el documento con el contenido de esa revisión, omite las
+  secciones vacías y localiza los encabezados y el formato de fecha.
+  La preparación funciona sin una conexión de IA. La vista previa, las
+  plantillas, el PDF verificado, la descarga y el guardado usan el flujo de CV.
+- **CV para oferta** muestra **Cargo de la oferta**, **Oferta de trabajo**,
+  el selector de IA y **Generar borrador** después de perfil e idioma.
   Etiquetas persistentes, textos que envuelven y área de pegado con
   `TextInput` multilínea. El idioma del CV es independiente del idioma de
   interfaz. El plan define qué campos son requeridos y sus límites.
@@ -172,10 +181,10 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
 
 ### 3.3 Estado del trabajo
 
-Mostrar vacío inicial con la acción que habilita el recorrido. Si hay un
-borrador listo y sin guardar, pedir una decisión al cambiar de sección,
-salir del módulo o generar un reemplazo. **Seguir editando** conserva el
-trabajo y recibe el foco. **Guardar borrador** prepara y comprueba el
+Mostrar vacío inicial con la acción que habilita el recorrido. Pedir una
+decisión al salir o reemplazar un CV para oferta sin guardar, una copia
+abierta o un CV general cuya plantilla se haya elegido. **Seguir editando**
+conserva el trabajo y recibe el foco. **Guardar borrador** prepara y comprueba el
 PDF de la plantilla elegida y guarda la versión. Continuar solo al
 confirmar el guardado. **Descartar** limpia la vista local del borrador.
 Al salir después de guardar o descartar se limpian el formulario, la

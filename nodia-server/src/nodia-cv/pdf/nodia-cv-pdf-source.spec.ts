@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { indexCvEvidence, minimizeCvText } from '../engine/evidence.js';
 import type { CvEvidenceSection } from '../engine/index.js';
+import { prepareCvProfileDraft } from '../policies/nodia-cv-profile-draft.js';
 import {
   composeCvPdfDocument,
   snapshotCvPdfSource,
@@ -75,6 +76,50 @@ const source: CvPdfSource = {
   },
   review: { included_fact_ids: ['e1', 'e2', 'e3', 'e4'], evidence: [] },
 };
+
+describe('CV PDF from a profile', () => {
+  it('keeps user text and links, localizing the document presentation only', () => {
+    const profile = {
+      ...source.profile,
+      summary: 'La Candidata de prueba publica en https://example.invalid/obra.',
+      experiences: [{
+        id: 'f1d88383-81df-473d-8121-383a38124845',
+        company: 'Estudio Norte', position: 'Desarrolladora', status: 'current' as const,
+        start_month: '2025-01', highlights: ['Mejoré la accesibilidad.'], technologies: [],
+      }],
+      projects: [{
+        id: '3b2f2e3c-4cde-41af-961f-b165c2291fcc',
+        name: 'Portafolio', contributions: [], technologies: [], url: 'https://example.invalid/proyecto',
+      }],
+      certifications: [{
+        id: 'fb996ddf-8846-4206-8fa6-c979ed16144c',
+        name: 'Prueba técnica', credential_id: 'QA-123', verification_url: 'https://example.invalid/certificado',
+      }],
+    };
+    const { draft, review } = prepareCvProfileDraft(profile, 'en');
+    const snapshot = snapshotCvPdfSource({ profile, draft, review, language: 'en', profileOnly: true });
+    const { blocks } = composeCvPdfDocument(snapshot, 'professional');
+    const text = blocks.map((block) => block.text);
+    expect(text).toEqual(expect.arrayContaining([
+      'PROFESSIONAL SUMMARY', profile.summary, 'Mejoré la accesibilidad.', 'QA-123',
+    ]));
+    expect(text.some((line) => /2025.*Present/u.test(line))).toBe(true);
+    expect(blocks).toEqual(expect.arrayContaining([
+      expect.objectContaining({ text: 'https://example.invalid/proyecto', url: 'https://example.invalid/proyecto' }),
+      expect.objectContaining({ text: 'Prueba técnica', url: 'https://example.invalid/certificado' }),
+    ]));
+    expect(text).not.toContain('EDUCATION');
+  });
+
+  it('renders a name-only profile without empty sections', () => {
+    const profile = { ...source.profile, professional_title: undefined, contact: {} };
+    const draft = prepareCvProfileDraft(profile, 'es');
+    const snapshot = snapshotCvPdfSource({ ...draft, profile, language: 'es', profileOnly: true });
+    const document = composeCvPdfDocument(snapshot, 'professional');
+    expect(document.blocks.map((block) => block.text)).toEqual([source.profile.full_name]);
+    expect(document.missing_contact).toBe(true);
+  });
+});
 
 describe('CV PDF section order', () => {
   it('places the selected technical skills just below the summary by default', () => {

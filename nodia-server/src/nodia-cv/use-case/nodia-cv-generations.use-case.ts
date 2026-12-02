@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
 import { ApiTextGenerationService } from '../../ai-generation/api-text-generation.service.js';
@@ -15,6 +15,7 @@ import type {
   UpdateNodiaCvDraftDto,
 } from '../dto/nodia-cv-draft.dto.js';
 import type {
+  CreateNodiaCvProfileDraftDto,
   NodiaCvSelectionDto,
   StartNodiaCvGenerationDto,
 } from '../dto/nodia-cv-generation.dto.js';
@@ -54,6 +55,11 @@ import {
   cvGenerationIntent,
   cvGenerationPrompt,
 } from '../policies/nodia-cv-generation.js';
+import {
+  CV_PROFILE_DRAFT_PURPOSE,
+  isCvProfileDraft,
+  prepareCvProfileDraft,
+} from '../policies/nodia-cv-profile-draft.js';
 import type { CvGenerationRow } from '../types/nodia-cv-generation.types.js';
 
 type Admission =
@@ -136,7 +142,9 @@ export class NodiaCvGenerationsUseCase {
       if (!row || row.qualification)
         cvGenerationError('generation_not_found', 404);
       const visible = visibleGeneration(row);
-      if (visible.state !== 'ready' || !visible.draft || !visible.review)
+      if (
+        isCvProfileDraft(row) || visible.state !== 'ready' || !visible.draft || !visible.review
+      )
         cvGenerationError('draft_not_ready');
       if (visible.review.revision !== input.revision)
         cvGenerationError('stale_draft');
@@ -163,6 +171,42 @@ export class NodiaCvGenerationsUseCase {
     return this.admit(actor, { kind: 'generate', input, qualification: false });
   }
 
+  fromProfile(actor: ActorReference, input: CreateNodiaCvProfileDraftDto) {
+    const profileId = input.profile_id.toLowerCase();
+    const revision = input.profile_revision;
+    const language = input.language;
+    const reference = { key: input.request_key.toLowerCase() };
+    const requestHash = createHash('sha256')
+      .update(JSON.stringify([CV_PROFILE_DRAFT_PURPOSE, profileId, revision, language]))
+      .digest('hex');
+
+    return this.scope.transaction(async (manager) => {
+      const current = await this.scope.authorize(manager, actor);
+      const previous = await this.store.status(
+        manager, current.actorId, reference,
+      );
+      if (previous) return this.replay(previous, requestHash, false);
+
+      const profile = await this.profiles.find(manager, profileId, current.actorId, 'read');
+      if (!profile) cvGenerationError('profile_not_found', 404);
+      if (profile.revision !== revision) cvGenerationError('stale_profile');
+
+      const snapshot = { ...profileSummary(profile), ...profile.data };
+      const row = await this.store.createProfileDraft(manager, {
+        ...prepareCvProfileDraft(snapshot, language),
+        id: randomUUID(),
+        owner: current.actorId,
+        sessionId: current.sessionId,
+        requestKey: reference.key,
+        requestHash,
+        profile: snapshot,
+      });
+      const result = row ?? (await this.store.status(manager, current.actorId, reference));
+      if (!result) cvGenerationError('request_failed', 500);
+      return this.replay(result, requestHash, false);
+    });
+  }
+
   /** Internal admin-only canary with designated synthetic inputs. */
   startProbe(actor: ActorReference, input: StartNodiaCvGenerationDto) {
     return this.admit(actor, { kind: 'generate', input, qualification: true });
@@ -170,6 +214,17 @@ export class NodiaCvGenerationsUseCase {
 
   startEdit(actor: ActorReference, id: string, input: StartNodiaCvAiEditDto) {
     return this.admit(actor, { kind: 'edit', input, baseId: id.toLowerCase() });
+  }
+
+  private replay(
+    row: CvGenerationRow,
+    requestHash: string,
+    qualification: boolean,
+  ) {
+    const visible = visibleGeneration(row);
+    if (row.request_hash !== requestHash || row.qualification !== qualification)
+      cvGenerationError('request_key_conflict');
+    return visible;
   }
 
   private async admissionContext(
@@ -187,14 +242,10 @@ export class NodiaCvGenerationsUseCase {
       key: request.input.request_key,
     });
     if (previous) {
-      const visible = visibleGeneration(previous);
-      if (
-        previous.request_hash !== requestHash ||
-        previous.qualification !== qualification
-      ) {
-        cvGenerationError('request_key_conflict');
-      }
-      return { state: 'previous', visible } as const;
+      return {
+        state: 'previous',
+        visible: this.replay(previous, requestHash, qualification),
+      } as const;
     }
 
     let base = null;
@@ -365,27 +416,31 @@ export class NodiaCvGenerationsUseCase {
               observation,
             )
           : await this.selections.configure(input.selection, manager);
-      return visibleGeneration(
-        await this.store.admit(manager, {
-          id: randomUUID(),
-          owner: current.actorId,
-          sessionId: current.sessionId,
-          input,
-          profile: snapshot,
-          config,
-          scopeHash: this.selections.scopeHash(input.selection, config),
-          requestHash,
-          purposeVersion: editInput ? CV_EDIT_PURPOSE : CV_TAILORING_PURPOSE,
-          promptVersion: editInput
-            ? CV_EDIT_PROMPT_VERSION
-            : CV_TAILORING_PROMPT_VERSION,
-          qualification,
-          waitSeconds: this.policy.queue.wait_seconds,
-          editInput,
-          baseExpiresAt: base?.expires_at ?? null,
-          sourceVersion: base?.source_version ?? null,
-        }),
-      );
+      const row = await this.store.admit(manager, {
+        id: randomUUID(),
+        owner: current.actorId,
+        sessionId: current.sessionId,
+        input,
+        profile: snapshot,
+        config,
+        scopeHash: this.selections.scopeHash(input.selection, config),
+        requestHash,
+        purposeVersion: editInput ? CV_EDIT_PURPOSE : CV_TAILORING_PURPOSE,
+        promptVersion: editInput
+          ? CV_EDIT_PROMPT_VERSION
+          : CV_TAILORING_PROMPT_VERSION,
+        qualification,
+        waitSeconds: this.policy.queue.wait_seconds,
+        editInput,
+        baseExpiresAt: base?.expires_at ?? null,
+        sourceVersion: base?.source_version ?? null,
+      });
+      if (row) return visibleGeneration(row);
+      const previous = await this.store.status(manager, current.actorId, {
+        key: input.request_key,
+      });
+      if (!previous) cvGenerationError('request_failed', 500);
+      return this.replay(previous, requestHash, qualification);
     }, true);
   }
 }

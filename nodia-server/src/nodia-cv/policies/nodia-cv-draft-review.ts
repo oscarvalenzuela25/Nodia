@@ -8,6 +8,7 @@ import type {
 } from '../types/nodia-cv-generation.types.js';
 import { cvGenerationError } from './nodia-cv-generation-errors.js';
 import { requireLiveCvGeneration } from './nodia-cv-generation-status.js';
+import { isCvProfileDraft } from './nodia-cv-profile-draft.js';
 
 export function prepareCvDraftReview(
   draft: CvTailoringDraft,
@@ -66,6 +67,7 @@ export function requireCvEditBase(
   const profileId = requireLiveCvGeneration(row);
   if (
     row.state !== 'ready' ||
+    isCvProfileDraft(row) ||
     !row.profile_snapshot ||
     row.offer_text === null ||
     !row.draft ||

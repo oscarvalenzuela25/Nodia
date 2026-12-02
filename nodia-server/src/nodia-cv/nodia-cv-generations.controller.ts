@@ -29,6 +29,7 @@ import {
   UpdateNodiaCvDraftDto,
 } from './dto/nodia-cv-draft.dto.js';
 import {
+  CreateNodiaCvProfileDraftDto,
   NodiaCvSelectionDto,
   StartNodiaCvGenerationDto,
 } from './dto/nodia-cv-generation.dto.js';
@@ -83,6 +84,24 @@ export class NodiaCvGenerationsController {
   })
   start(@Req() request: AuthRequest, @Body() body: StartNodiaCvGenerationDto) {
     return this.generations.start(actorReference(request.auth), body);
+  }
+
+  @Post('drafts/from-profile')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({
+    description: 'Ready CV draft from the specified profile revision.',
+  })
+  @ApiConflictResponse({
+    description: 'The profile revision or request key has changed.',
+  })
+  @ApiGoneResponse({ description: 'The previously created draft has expired.' })
+  @ApiNotFoundResponse()
+  fromProfile(
+    @Req() request: AuthRequest,
+    @Body() body: CreateNodiaCvProfileDraftDto,
+  ) {
+    return this.generations.fromProfile(actorReference(request.auth), body);
   }
 
   @Get('generations/requests/:key')

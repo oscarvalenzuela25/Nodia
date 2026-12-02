@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { mainInstance } from "../../../config/api";
 import { apiPath } from "../../../config/apiPath";
-import { cvPdfTemplateSchema as template, cvSavedAnalysisSchema } from "./generationSchema";
+import { cvDraftKindSchema, cvPdfTemplateSchema as template, cvSavedAnalysisSchema } from "./generationSchema";
 
 const root = apiPath("/nodia-cv");
 const language = z.enum(["es", "en"]);
@@ -24,6 +24,7 @@ const artifactSchema = pdfDetails.extend({
 });
 const versionSummarySchema = z.object({
   id: z.uuidv4(),
+  kind: cvDraftKindSchema.optional(),
   version_number: z.int().positive(),
   profile_name: z.string().min(1).max(240),
   vacancy_title: z.string().nullable(),
@@ -31,11 +32,11 @@ const versionSummarySchema = z.object({
   language,
   template,
   created_at: z.iso.datetime(),
-});
-const versionDetailSchema = versionSummarySchema.extend({
+}).refine(version => version.kind !== "profile" || (version.vacancy_title === null && version.vacancy_company === null));
+const versionDetailSchema = versionSummarySchema.safeExtend({
   ...pdfDetails.shape,
   analysis: cvSavedAnalysisSchema.nullish().transform((analysis) => analysis ?? null),
-});
+}).refine(version => version.kind !== "profile" || version.analysis === null);
 const pageSchema = z.object({
   items: z.array(versionSummarySchema).max(10),
   page: z.int().positive(),

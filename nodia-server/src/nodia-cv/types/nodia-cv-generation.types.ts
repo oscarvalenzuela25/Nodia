@@ -52,11 +52,14 @@ export interface CvEditInput {
   instructions: string;
 }
 
-export interface CvSourceVersion {
+export type CvSourceVersion = {
   id: string;
   template: CvPdfTemplate;
-  offer_sha256: string;
-}
+} & CvDraftOrigin;
+
+export type CvDraftOrigin =
+  | { kind: 'profile'; offer_sha256?: never }
+  | { kind?: never; offer_sha256: string };
 
 export interface CvGenerationRow {
   id: string;

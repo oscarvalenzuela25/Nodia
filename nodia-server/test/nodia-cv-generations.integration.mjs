@@ -297,6 +297,7 @@ try {
     revision: 1,
     included_fact_ids: ready.draft.selectedFacts.map(({ id }) => id),
     evidence: [],
+    technologies: { included: ['TypeScript'], additions: [] },
   });
   assert.deepEqual(
     ready.draft.requirements.map((r) => r.coverage),
