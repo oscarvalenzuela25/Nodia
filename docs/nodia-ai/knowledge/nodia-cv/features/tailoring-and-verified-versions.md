@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 16,
+  "revision": 17,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -50,6 +50,12 @@ del perfil se conservan y las secciones vacías se omiten. CV para oferta
 usa el perfil, el texto de la vacante y una selección de IA. Muestra qué
 requisitos encuentran respaldo y cuáles requieren revisión. En ambos
 modos, **Guardar versión** fija el documento y el PDF revisados.
+
+El PDF del **CV general** y de sus copias editables admite hasta 12
+páginas. El PDF de **CV para oferta** admite hasta cuatro páginas.
+El CV general incluye las referencias laborales habilitadas en la
+revisión del perfil. Al guardar, la versión fija los contactos que se
+incluyeron. Sus copias editables los recuperan de esa versión.
 
 La vista del documento ayuda a revisar el contenido. **Texto extraído** y
 **Comprobaciones ATS** muestran evidencia de lectura del PDF exacto según

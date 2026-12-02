@@ -2,7 +2,7 @@ import type { FieldArray, FieldArrayPath } from "react-hook-form";
 import type { ProfileForm } from "../../infrastructure/profileSchema";
 
 export type ProfileCollection = FieldArrayPath<ProfileForm>;
-type FieldKind = "text" | "area" | "lines" | "month" | "year" | "email" | "tel" | "url" | "status";
+type FieldKind = "text" | "area" | "lines" | "month" | "year" | "email" | "tel" | "url" | "status" | "checkbox";
 export type ProfileField = { name: string; kind?: FieldKind; required?: boolean };
 
 export const personalFields: ProfileField[] = [
@@ -48,5 +48,9 @@ export const collections = [
   ]),
   collection("additional_sections", { title: "", lines: [] }, [
     { name: "title", required: true }, { name: "lines", kind: "lines" },
+  ]),
+  collection("work_references", { full_name: "", phone: "", include_in_general_cv: false }, [
+    { name: "full_name", required: true }, { name: "phone", kind: "tel", required: true },
+    { name: "relationship" }, { name: "include_in_general_cv", kind: "checkbox" },
   ]),
 ] as const;

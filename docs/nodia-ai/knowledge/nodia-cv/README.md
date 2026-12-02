@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 10,
+  "revision": 11,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -66,7 +66,7 @@ guardados en IndexedDB. **Generar CV** y **CV guardados** requieren sesión.
 
 | Concepto | Significado para el usuario | Relación y fuente |
 | --- | --- | --- |
-| Perfil profesional | Datos base reutilizables para elaborar CV, con experiencias, proyectos y competencias | Puede haber varios perfiles. [Perfiles](features/profiles.md) |
+| Perfil profesional | Datos base reutilizables para elaborar CV, con experiencias, proyectos, competencias y contactos de referencia | Puede haber varios perfiles. [Perfiles](features/profiles.md) |
 | Copia de perfil | Formulario de un perfil nuevo con los datos de otro perfil autorizado | Existe como recurso independiente al guardar. [Guía UI](../../../features/nodia-cv/ui-design.md#21-duplicar-y-eliminar) |
 | Oferta | Texto pegado por el usuario que orienta el contenido y la revisión | Se procesa como datos externos. [Preparación y versiones](features/tailoring-and-verified-versions.md) |
 | Borrador de CV | Documento temporal preparado desde el perfil o adaptado a la oferta | La preparación se inicia en Nodia CV y la versión se guarda con una acción posterior. [Guía UI](../../../features/nodia-cv/ui-design.md#31-preparación-y-requisitos) |

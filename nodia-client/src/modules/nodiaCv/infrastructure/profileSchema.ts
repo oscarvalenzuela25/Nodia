@@ -19,6 +19,11 @@ const text = (max = 160) => optionalValue(lengthLimited(z.string(), max));
 const month = optionalValue(z.string().regex(/^(?!0000)\d{4}-(0[1-9]|1[0-2])$/, invalidDate));
 const year = optionalValue(z.string().regex(/^(?!0000)\d{4}$/, invalidDate));
 const optionalEmail = optionalValue(z.email("nodiaCv:validation.email").max(254, maxLength));
+const referencePhone = name(60).refine(value => {
+  if (!value) return true;
+  const digits = value.replace(/[^0-9]/g, "").length;
+  return /^\+?[0-9(). -]+$/.test(value) && digits >= 6 && digits <= 20;
+}, "nodiaCv:validation.phone");
 const url = optionalValue(z.url({ protocol: /^https?$/, message: invalidUrl }).max(2048, maxLength)
   .refine(value => /^https?:\/\//i.test(value) && !/^https?:\/\/[^/?#]*@/i.test(value), invalidUrl));
 const experienceStatus = z.union([z.literal(""), z.enum(["current", "finished"])]).optional().transform(value => value || undefined);
@@ -69,6 +74,10 @@ function profileSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<s
     certifications: collection(z.object({ ...entry, name: name(200), issuer: text(200), year, credential_id: text(), verification_url: url })),
     languages: collection(z.object({ ...entry, language: name(100), level: text(120), usage: text(4000) })),
     additional_sections: collection(z.object({ ...entry, title: name(), lines })),
+    work_references: collection(z.object({
+      ...entry, full_name: name(), relationship: text(), phone: referencePhone,
+      include_in_general_cv: z.boolean().default(false),
+    })).optional().transform(rows => rows?.length ? rows : undefined),
   });
 }
 
@@ -99,7 +108,7 @@ export type ProfileSummary = z.output<typeof profileSummarySchema>;
 
 export const emptyProfile: ProfileForm = {
   profile_name: "", full_name: "", main_stack: [], contact: {},
-  experiences: [], projects: [], skill_areas: [], education: [], certifications: [], languages: [], additional_sections: [],
+  experiences: [], projects: [], skill_areas: [], education: [], certifications: [], languages: [], additional_sections: [], work_references: [],
 };
 
 const withoutIds = <T extends { id?: string }>(rows: T[]) => rows.map(row => {
@@ -117,5 +126,6 @@ export function profileEditorValues(record: ProfileRecord, copyName?: string): P
     skill_areas: withoutIds(profile.skill_areas), education: withoutIds(profile.education),
     certifications: withoutIds(profile.certifications), languages: withoutIds(profile.languages),
     additional_sections: withoutIds(profile.additional_sections),
+    work_references: profile.work_references && withoutIds(profile.work_references),
   };
 }

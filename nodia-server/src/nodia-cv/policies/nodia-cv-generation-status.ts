@@ -76,12 +76,21 @@ export function recoverableGeneration(row: CvGenerationRow) {
   const visible = visibleGeneration(row);
   if ((row.offer_text === null && visible.kind !== 'profile') || !row.profile_snapshot)
     cvGenerationError('request_failed', 500);
-  const { pdf_links: _pdfLinks, ...profile } = row.profile_snapshot;
+  const {
+    pdf_links: _pdfLinks,
+    work_references,
+    ...profile
+  } = row.profile_snapshot;
   return {
     ...visible,
     recovery: {
       offer_text: row.offer_text ?? '',
-      profile,
+      profile: {
+        ...profile,
+        ...(visible.kind === 'profile' && work_references?.length
+          ? { work_references }
+          : {}),
+      },
     },
   };
 }

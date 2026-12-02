@@ -93,7 +93,7 @@
   "pdf_stale": "The PDF review changed. Refresh the draft and prepare the PDF again.",
   "pdf_busy": "The renderer is busy. Wait a moment and retry.",
   "pdf_timeout": "Preparing or reading the PDF timed out.",
-  "pdf_limits": "The content exceeds this template’s limit. Review the length of the draft.",
+  "pdf_limits": "The PDF exceeds its content or page limit. Review the length of the draft.",
   "pdf_render_failed": "The PDF could not be prepared. Retry with the same draft.",
   "pdf_read_failed": "The prepared PDF could not be read.",
   "pdf_no_text": "The PDF has no readable text layer.",
@@ -174,6 +174,11 @@
     "additional_sections": {
       "title": "Name the extra section, such as “Volunteering” or “Publications”.",
       "lines": "Add one item per line, with enough context for the reader to understand it."
+    },
+    "work_references": {
+      "full_name": "Enter the name of the person who can speak about your work.",
+      "phone": "Enter their phone number, with the country code if applicable.",
+      "relationship": "Enter their role or how you worked together, such as “Project lead”."
     }
   },
   "move_up": "Move up",
@@ -208,6 +213,7 @@
     "date": "Use the indicated date format.",
     "url": "Enter a link starting with http:// or https://.",
     "email": "Enter a valid email address.",
+    "phone": "Enter a valid phone number with 6 to 20 digits.",
     "rows": "Add up to 25 entries in this section.",
     "lines": "Enter up to 30 items, one per line."
   },
@@ -224,7 +230,8 @@
     "education": "Education",
     "certifications": "Certifications",
     "languages": "Languages",
-    "additional_sections": "Additional sections"
+    "additional_sections": "Additional sections",
+    "work_references": "Professional references"
   },
   "add": {
     "experiences": "Add experience",
@@ -233,7 +240,8 @@
     "education": "Add education",
     "certifications": "Add certification",
     "languages": "Add language",
-    "additional_sections": "Add section"
+    "additional_sections": "Add section",
+    "work_references": "Add reference"
   },
   "items": {
     "experiences": "Experience {{count}}",
@@ -242,7 +250,8 @@
     "education": "Education {{count}}",
     "certifications": "Certification {{count}}",
     "languages": "Language {{count}}",
-    "additional_sections": "Section {{count}}"
+    "additional_sections": "Section {{count}}",
+    "work_references": "Reference {{count}}"
   },
   "fields": {
     "profile_name": "Profile name",
@@ -282,7 +291,9 @@
     "language": "Language",
     "level": "Level",
     "usage": "Language use",
-    "lines": "Section content"
+    "lines": "Section content",
+    "relationship": "Role or relationship",
+    "include_in_general_cv": "Include in general CV"
   },
   "generation_prepare": "Prepare draft",
   "generation_mode_label": "CV type",

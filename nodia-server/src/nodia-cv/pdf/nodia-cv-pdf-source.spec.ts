@@ -6,6 +6,7 @@ import {
   composeCvPdfDocument,
   snapshotCvPdfSource,
   type CvPdfSource,
+  type CvPdfSourceSnapshot,
 } from './nodia-cv-pdf-source.js';
 
 const date = new Date('2026-11-26T12:00:00Z');
@@ -77,7 +78,66 @@ const source: CvPdfSource = {
   review: { included_fact_ids: ['e1', 'e2', 'e3', 'e4'], evidence: [] },
 };
 
+describe('CV PDF composition limits', () => {
+  it.each([
+    { profileOnly: false, maxBlocks: 128 },
+    { profileOnly: true, maxBlocks: 384 },
+  ])('limits profileOnly=$profileOnly to $maxBlocks blocks', ({ profileOnly, maxBlocks }) => {
+    // The name and section heading each consume one block.
+    const snapshot: CvPdfSourceSnapshot = {
+      language: 'es',
+      profile: { full_name: 'Candidata de prueba', contact: {} },
+      evidence: [],
+      facts: Array.from({ length: maxBlocks - 1 }, (_, index) => ({
+        id: `e${index}`,
+        section: 'additional',
+        groupId: 'g1',
+        field: 'lines',
+        text: `Detalle ${index}`,
+      })),
+    };
+    expect(() => composeCvPdfDocument(snapshot, 'classic', profileOnly))
+      .toThrow('pdf_limits');
+    snapshot.facts.pop();
+    expect(composeCvPdfDocument(snapshot, 'classic', profileOnly).blocks)
+      .toHaveLength(maxBlocks);
+  });
+});
+
 describe('CV PDF from a profile', () => {
+  it('appends only opted-in work references to a general CV and its snapshot', () => {
+    const included = {
+      id: '1845a9e5-afa3-4f52-b0cf-f28d8f4ab54a',
+      full_name: 'Nora Referencia',
+      relationship: 'Jefa de equipo',
+      phone: '+1 (212) 555-0160',
+      include_in_general_cv: true,
+    };
+    const excluded = {
+      id: 'de610e9a-9a36-41a5-9e31-1d673a1d2aab',
+      full_name: 'Elena Contacto',
+      phone: '+1 (212) 555-0161',
+      include_in_general_cv: false,
+    };
+    const profile = { ...source.profile, work_references: [included, excluded] };
+    const { draft, review } = prepareCvProfileDraft(profile, 'es');
+    expect(draft.selectedFacts.map(({ text }) => text)).not.toContain(included.full_name);
+
+    const input = { ...source, profile, draft, review };
+    const general = snapshotCvPdfSource({ ...input, profileOnly: true });
+    expect(general.profile.work_references).toEqual([included]);
+    expect(composeCvPdfDocument(general, 'professional', true).blocks.slice(-3))
+      .toMatchObject([
+        { text: 'REFERENCIAS LABORALES' },
+        { text: included.full_name },
+        { text: `${included.relationship} · ${included.phone}` },
+      ]);
+    const offer = snapshotCvPdfSource(input);
+    expect(offer.profile).not.toHaveProperty('work_references');
+    expect(composeCvPdfDocument(offer).blocks.map(({ text }) => text))
+      .not.toContain(included.full_name);
+  });
+
   it('keeps user text and links, localizing the document presentation only', () => {
     const profile = {
       ...source.profile,

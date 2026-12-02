@@ -88,7 +88,12 @@ export class NodiaCvPdfRenderer implements OnModuleDestroy {
 
   render(source: CvPdfSource, template: CvPdfTemplate): Promise<CvPdfResult> {
     return this.renderPrepared(
-      () => composeCvPdfDocument(snapshotCvPdfSource(source), template),
+      () =>
+        composeCvPdfDocument(
+          snapshotCvPdfSource(source),
+          template,
+          source.profileOnly,
+        ),
       template,
     );
   }

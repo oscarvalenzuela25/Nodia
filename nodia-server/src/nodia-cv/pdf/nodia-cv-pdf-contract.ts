@@ -8,6 +8,15 @@ export const CV_PDF_LIMITS = {
   phaseMs: 5_000,
 } as const;
 
+export const CV_GENERAL_PDF_CAPACITY = {
+  blocks: 384,
+  pages: 12,
+} as const;
+
+export function cvPdfCapacity(profileOnly = false) {
+  return profileOnly ? CV_GENERAL_PDF_CAPACITY : CV_PDF_LIMITS;
+}
+
 export const CV_PDF_TEMPLATES = [
   'professional',
   'classic',
@@ -55,6 +64,7 @@ export interface CvPdfDocument {
   language: CvPdfLanguage;
   blocks: CvPdfBlock[];
   missing_contact: boolean;
+  profileOnly?: boolean;
 }
 
 export interface CvPdfDiagnostics {

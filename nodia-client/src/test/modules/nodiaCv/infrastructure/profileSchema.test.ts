@@ -12,6 +12,7 @@ const data = {
   certifications: [{ id: entryId, name: "Example course" }],
   languages: [{ id: entryId, language: "English" }],
   additional_sections: [{ id: entryId, title: "Volunteering", lines: [] }],
+  work_references: [{ id: entryId, full_name: "Ana Referente", phone: "+1 (202) 555-0100" }],
 };
 const recordData = {
   ...data, id: profileId, revision: 4, schema_version: 1,
@@ -52,14 +53,31 @@ describe("CV profile form and transport", () => {
     const edit = profileEditorSchema.parse(profileEditorValues(record));
     const copy = profileEditorSchema.parse(profileEditorValues(record, "Fictional profile (copy)"));
     expect(copy.profile_name).toBe("Fictional profile (copy)");
-    const arrays = ["experiences", "projects", "skill_areas", "education", "certifications", "languages", "additional_sections"] as const;
+    const arrays = ["experiences", "projects", "skill_areas", "education", "certifications", "languages", "additional_sections", "work_references"] as const;
     for (const key of arrays) {
-      expect(edit[key][0].id).toBe(entryId);
-      expect(copy[key][0]).not.toHaveProperty("id");
-      expect(record[key][0].id).toBe(entryId);
+      expect(edit[key]?.[0]?.id).toBe(entryId);
+      expect(copy[key]?.[0]).not.toHaveProperty("id");
+      expect(record[key]?.[0]?.id).toBe(entryId);
     }
     expect(copy).not.toHaveProperty("id");
     expect(copy).not.toHaveProperty("revision");
+  });
+
+  it("keeps references optional for historical profiles and normalizes a formatted phone", () => {
+    const { work_references: references, ...historical } = recordData;
+    const record = profileRecordSchema.parse(historical);
+    expect(record.work_references).toBeUndefined();
+    expect(JSON.stringify(profileEditorSchema.parse({ ...data, work_references: [] }))).not.toContain('"work_references"');
+    expect(profileEditorSchema.parse({
+      ...data, work_references: [{ ...references[0], phone: "  +1 (202) 555-0100  ", relationship: "  " }],
+    }).work_references).toEqual([{ ...references[0], include_in_general_cv: false }]);
+  });
+
+  it.each(["12345", "123456789012345678901", "123456abc"])("rejects malformed reference phone %s on the actual field", phone => {
+    const result = profileEditorSchema.safeParse({ ...data, work_references: [{ ...data.work_references[0], phone }] });
+    expect(result.error?.issues).toEqual([expect.objectContaining({
+      path: ["work_references", 0, "phone"], message: "nodiaCv:validation.phone",
+    })]);
   });
 
   it("rejects malformed detail identity and does not accept links with credentials", () => {
