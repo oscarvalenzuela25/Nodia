@@ -5,6 +5,7 @@ import {
 } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import ActiveStatusSelect from "../../../../../../../components/Filter/components/ActiveStatusSelect";
@@ -23,6 +24,7 @@ import PriceRuleEditor from "../components/PriceRuleEditor";
 import ProductModal, { type ProductFormData } from "../components/ProductModal";
 import type { ProductSaveTarget } from "../components/ProductModal/hooks/useDeferredProductSave";
 import ProductSalePrice from "../components/ProductSalePrice";
+import ProductHistoryDrawer from "../components/ProductHistoryDrawer";
 import { CatalogFilters, CatalogToolbar } from "./styles";
 
 type Editor = { kind: "create" } | { kind: "edit" | "rule"; product: ProductEntity };
@@ -39,6 +41,7 @@ export default function DemoProductsTab({ businessId }: { businessId: string }) 
   const [page, setPage] = useState(0);
   const [limit, setLimit] = useState(10);
   const [editor, setEditor] = useState<Editor>();
+  const [historyProduct, setHistoryProduct] = useState<ProductEntity>();
   const maximum = stock.trim() ? parseStockQuantity(stock) : null;
   const params: GetProductsParams = { page: page + 1, limit, q: {
     business_id_eq: businessId,
@@ -124,7 +127,10 @@ export default function DemoProductsTab({ businessId }: { businessId: string }) 
                   { key: "barcode", label: t("business:product_barcode_presence"), value: product.barcode ?? "—" },
                 ]}
                 primaryAction={{ key: "edit", label: t("business:pos.edit_product"), onClick: () => edit(product), icon: <EditOutlined /> }}
-                actions={[{ key: "rule", label: t("business:price_update.title"), onClick: () => rule(product) }]}
+                actions={[
+                  { key: "history", label: t("business:product_history.action"), icon: <HistoryOutlined />, onClick: () => setHistoryProduct(product) },
+                  { key: "rule", label: t("business:price_update.title"), onClick: () => rule(product) },
+                ]}
               />
             ))}</Stack>
           ) : (
@@ -150,6 +156,7 @@ export default function DemoProductsTab({ businessId }: { businessId: string }) 
                     <TableCell><Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
                       <Button size="small" disabled={busy} onClick={() => edit(product)}>{t("business:pos.edit_product")}</Button>
                       <Button size="small" disabled={busy} onClick={() => rule(product)}>{t("business:price_update.title")}</Button>
+                      <Button size="small" disabled={busy} onClick={() => setHistoryProduct(product)}>{t("business:product_history.action")}</Button>
                     </Box></TableCell>
                   </TableRow>
                 ))}</TableBody>
@@ -162,6 +169,9 @@ export default function DemoProductsTab({ businessId }: { businessId: string }) 
             }} disabled={busy} />}
         </Stack>
       </Skeleton>
+      {historyProduct?.business_id === businessId && (
+        <ProductHistoryDrawer key={historyProduct.id} product={historyProduct} onClose={() => setHistoryProduct(undefined)} />
+      )}
       {editor?.kind === "rule"
         ? <PriceRuleEditor businessId={businessId} source={editor.product} mode="products"
             disabled={writing} onClose={close} onSave={async (rule, divisor) => {

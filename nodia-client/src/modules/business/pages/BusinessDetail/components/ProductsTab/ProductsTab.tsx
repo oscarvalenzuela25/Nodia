@@ -73,6 +73,7 @@ import type {
 } from "../../../../infrastructure/types";
 import ProductModal, { type ProductFormData } from "./components/ProductModal";
 import ProductImageModal from "./components/ProductImageModal";
+import ProductHistoryDrawer from "./components/ProductHistoryDrawer";
 import ProductImageThumbnail from "./components/ProductImageThumbnail";
 import ProductBarcodeIndicator from "./components/ProductBarcodeIndicator";
 import ProductSalePrice from "./components/ProductSalePrice";
@@ -163,6 +164,8 @@ export const ProductsTab: FC<Props> = ({
   const [actionMenuAnchorEl, setActionMenuAnchorEl] =
     useState<null | HTMLElement>(null);
   const [menuProduct, setMenuProduct] = useState<ProductEntity | null>(null);
+  const [historyProduct, setHistoryProduct] = useState<ProductEntity | null>(null);
+  if (historyProduct && historyProduct.business_id !== businessId) setHistoryProduct(null);
 
   // Confirm Dialog state
   const [confirmToggleProduct, setConfirmToggleProduct] =
@@ -845,6 +848,7 @@ export const ProductsTab: FC<Props> = ({
                     formatDate={formatDateTime}
                     onEdit={handleOpenEdit}
                     onImage={setImageProduct}
+                    onHistory={setHistoryProduct}
                     onOcrDivision={setOcrDivisionProduct}
                     onPriceRule={setPriceRuleSource}
                     onToggle={setConfirmToggleProduct}
@@ -1278,6 +1282,16 @@ export const ProductsTab: FC<Props> = ({
         </MenuItem>
 
         {menuProduct && (
+          <MenuItem disabled={isBusy} onClick={() => {
+            setHistoryProduct(menuProduct);
+            handleCloseActionMenu();
+          }} sx={{ borderRadius: 1 }}>
+            <ListItemIcon><HistoryOutlinedIcon fontSize="small" /></ListItemIcon>
+            <ListItemText primary={t("business:product_history.action")} />
+          </MenuItem>
+        )}
+
+        {menuProduct && (
           <MenuItem disabled={isBusy || menuProduct.version === undefined} onClick={() => {
             setOcrDivisionProduct(menuProduct);
             handleCloseActionMenu();
@@ -1326,6 +1340,10 @@ export const ProductsTab: FC<Props> = ({
           </MenuItem>
         )}
       </Menu>
+
+      {historyProduct?.business_id === businessId && (
+        <ProductHistoryDrawer key={historyProduct.id} product={historyProduct} onClose={() => setHistoryProduct(null)} />
+      )}
 
       {/* Confirm Deactivate / Activate Dialog */}
       <ConfirmDialog
