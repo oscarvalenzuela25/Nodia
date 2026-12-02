@@ -13,6 +13,7 @@ export default function PwaUpdateNotice() {
   return (
     <Alert severity={state === "error" ? "warning" : "info"} role="status" sx={{
       mx: { xs: 2, sm: 3, md: 4 }, mt: 2, flexShrink: 0,
+      "& .MuiAlert-icon": { alignItems: { sm: "center" } },
       "& .MuiAlert-message": { width: "100%", minWidth: 0 },
     }}>
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" }, justifyContent: "space-between" }}>
