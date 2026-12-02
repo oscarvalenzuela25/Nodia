@@ -4,11 +4,11 @@
   "document_id": "businesses.product-detail-and-publication",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "Mockup de revisión en docs/features/businesses. Rutas, persistencia y autorización específicas están planificadas."
+    "status": "partial",
+    "notes": "PD-02 incorpora publicación base en Productos, alta compartida con POS y auditoría. La edición de publicación en OCR, la ficha privada y la galería quedan planificadas."
   },
   "integration_status": "not_applicable",
   "maintainer": "Mantenimiento de Negocios y NodiaAI conforme AGENTS",
@@ -26,14 +26,20 @@
       "kind": "implementation"
     },
     {
+      "path": "nodia-server/src/migrations/1794210000000-AddProductPublication.ts",
+      "kind": "implementation"
+    },
+    {
       "path": "nodia-server/src/product-image/entities/product-image.entity.ts",
       "kind": "implementation"
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Prototipo documental; comprobaciones funcionales de Nodia pendientes por etapa."
+    "checked_on": "2026-12-02",
+    "evidence_paths": [
+      "docs/evidence/product-publication-pd02-20261202.md"
+    ],
+    "notes": "PD-02 se comprobó con Nest y PostgreSQL aislados. Se verificaron los cuatro estados de actividad/publicación y el checkout de un carrito previo al cambio editorial."
   },
   "approval": null
 }
@@ -45,7 +51,7 @@
 
 La [propuesta de Negocios](../../../../features/businesses/06-product-detail-publishing-plan.md) sitúa una ficha privada de estilo CMS en Market → Productos. `is_publish` registra una selección editorial del producto para un futuro ecommerce. La actividad, el precio y el stock siguen gobernando su uso en POS. Las altas comienzan en **Prepublicación**. Una edición posterior puede guardar **Publicado** o revertirlo. La galería prevista admite 0–10 fotos privadas ordenadas; la primera es la portada.
 
-El runtime actual de la rama distingue actividad y una imagen vigente; el flag y la galería se encuentran planificados. La ficha candidata documenta un flujo manual de Negocios fuera del alcance de integración NodiaAI de esta entrega.
+PD-02 incorpora la marca en el catálogo y la edición manual. El producto conserva una imagen vigente. La ficha privada y su galería ampliada se encuentran planificadas. Este flujo manual queda fuera de la integración NodiaAI.
 
 ## Solicitudes en lenguaje natural
 
@@ -60,8 +66,8 @@ El runtime actual de la rama distingue actividad y una imagen vigente; el flag y
 | Operación | Clase y efecto | Contrato y estado |
 | --- | --- | --- |
 | Abrir ficha | Lectura privada de un producto, estados y galería | Icono principal de la fila o tarjeta y **Ir al detalle del producto** en su menú. Ambas entradas llegan a `/business/:businessId/products/:productId` con lectura Server autorizada. |
-| Cambiar publicación en Productos | Escritura nativa de la marca editorial | Modal y ficha de Negocios planificados; `expected_version` y booleano estricto en Server. |
-| Editar publicación en facturas OCR | Borrador de fila y efecto al confirmar factura | Alta false. En coincidencias sólo las ediciones de campo intencionales se aplican en el commit comercial, vía contrato existente ampliado. |
+| Cambiar publicación en Productos | Escritura nativa de la marca editorial | Modal implementado en PD-02. Server comprueba booleano estricto, `expected_version` y `expected_publication_version`. Un cambio editorial conserva la revisión que usa POS. |
+| Editar publicación en facturas OCR | Borrador de fila y efecto al confirmar factura | El alta nativa obtiene false. La edición del campo y su confirmación a través de OCR se planifican en PD-03. |
 | Ver historial desde la ficha | Lectura de la misma cronología que muestra la tabla | Drawer lateral compartido, previsto en la ficha. [Formato y consulta existentes](product-history-panel.md). |
 | Cambiar fotos y portada | Guardado nativo compuesto y versionado | Galería, carga, previsualización y recuperación propuestas en el plan y ADR. |
 
@@ -82,11 +88,12 @@ Previsualizar muestra la versión local del borrador, incluida portada y publica
 
 ## Integración y evidencia
 
-- [x] Fuentes y estado planificado trazados al código de partida.
+- [x] Fuentes, implementación de PD-02 y etapas siguientes trazadas.
+- [x] Publicación, actividad, cobro e historial técnico PD-02 comprobados en laboratorio.
 - [ ] Autoridad, persistencia, preview y recuperación comprobadas en Nodia.
 - [ ] Regresiones de catálogo, POS y OCR ejecutadas por etapa.
 
-El HTML de diseño existe en la rama. La verificación de producto comienza cuando sus etapas lleguen a Client y Server.
+La [evidencia PD-02](../../../../evidence/product-publication-pd02-20261202.md) corresponde a la marca editorial del catálogo. La implementación de la ficha y la galería continúa por etapas.
 
 ## Evolución y compatibilidad
 
@@ -95,3 +102,4 @@ El HTML de diseño existe en la rama. La verificación de producto comienza cuan
 | 1 | Propuesta de ficha, prepublicación y galería privada. | Se conserva la publicación vigente. La ficha describe la intención funcional para referencia interna. |
 | 2 | Drawer de historial compartido, acciones en modales y confirmación para retirar una imagen del borrador. | Precisión del flujo nativo planificado. |
 | 3 | Acceso al detalle por icono principal y menú de acciones del catálogo. | Precisión de la navegación nativa planificada. |
+| 4 | PD-02 implementa publicación base, historial nativo y revisión editorial independiente. | El catálogo conversacional conserva sus proyecciones. |

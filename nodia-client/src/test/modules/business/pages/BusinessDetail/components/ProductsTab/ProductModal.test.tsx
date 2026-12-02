@@ -26,6 +26,17 @@ describe("ProductModal", () => {
   const input = (name: string) => screen.getByTestId(`product-${name}-input`).querySelector("input")!;
   const trackStock = () => screen.getByRole("switch", { name: "Usar stock" });
   const stock = () => screen.getByRole("textbox", { name: "Stock" });
+  it("leaves a legacy product's publication untouched when its editorial revision is unavailable", async () => {
+    submit.mockResolvedValueOnce(product);
+    render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={product} />);
+    const publication = screen.getByRole("switch", { name: "Publicado" });
+    expect(publication).toBeDisabled();
+    expect(publication).toHaveAccessibleDescription("Revisa la versión actual del producto para cambiar su publicación.");
+    fireEvent.change(input("name"), { target: { value: "Edited product" } });
+    fireEvent.click(screen.getByTestId("save-product-btn"));
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(submit.mock.calls[0][0]).not.toHaveProperty("publication");
+  });
   it("requires the related price preview and submits the exact reviewed target revision", async () => {
     const target = { ...product, id: "target", name: "Producto destino", version: 5, sale_price: 800 };
     vi.mocked(useInvoiceMatchProduct).mockImplementation((_business, id) => ({

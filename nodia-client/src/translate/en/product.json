@@ -9,6 +9,7 @@
   "stock_tracking_disabled": "Enable Track stock to change the balance.",
   "stock_quantity_required": "Enter the balance in the new measurement unit.",
   "invalid_activity": "Product activity status is invalid.",
+  "invalid_publication": "The product publication change is invalid.",
   "invalid_barcode": "The barcode is invalid. Preserve leading zeroes and remove outer spaces.",
   "invalid_offer": "The alternate price configuration is invalid.",
   "invalid_price": "The price must be a valid whole CLP amount.",

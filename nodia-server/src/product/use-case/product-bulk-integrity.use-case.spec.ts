@@ -24,6 +24,8 @@ const base = {
   track_stock: true,
   has_stock: true,
   is_active: true,
+  is_publish: false as const,
+  publication_version: 1,
 };
 function fixture() {
   const records = new Map(
@@ -206,7 +208,7 @@ describe('Legacy product bulk relation integrity through native use cases', () =
     );
     expect(f.logs.save).toHaveBeenCalledWith(
       expect.arrayContaining([
-        expect.objectContaining({ product_id: result[0].id, stock: 5 }),
+        expect.objectContaining({ product_id: result[0].id, stock: 5, is_publish: false }),
       ]),
     );
     expect(f.globalProduct.save).not.toHaveBeenCalled();
@@ -322,11 +324,84 @@ describe('Legacy product bulk relation integrity through native use cases', () =
     expect(f.products.save).not.toHaveBeenCalled();
     expect(f.logs.save).not.toHaveBeenCalled();
   });
+  it('audits an editorial change while retaining the catalog revision, activity, stock and price', async () => {
+    const f = fixture();
+    const published = await f.service.updateProduct('2', {
+      is_publish: true,
+      expected_version: 1,
+      expected_publication_version: 1,
+    }, f.manager, actor);
+    expect(published).toMatchObject({
+      is_publish: true, publication_version: 2, version: 1, is_active: true, stock: 5, sale_price: 4,
+    });
+    expect(f.logs.save).toHaveBeenCalledWith(expect.objectContaining({
+      is_publish: true, changed_fields: ['is_publish'], source: 'publication', product_version: 1,
+    }));
+    f.records.set('2', published);
+    f.products.save.mockClear();
+    f.logs.save.mockClear();
+    await expect(f.service.updateProduct('2', {
+      is_publish: true, expected_version: 1, expected_publication_version: 2,
+    }, f.manager, actor)).resolves.toMatchObject({ is_publish: true, publication_version: 2, version: 1 });
+    await expect(f.service.updateProduct('2', {
+      is_publish: false, expected_version: 1, expected_publication_version: 1,
+    }, f.manager, actor)).rejects.toThrow('product:version_conflict');
+    await expect(f.service.updateProduct('2', {
+      is_publish: false, expected_version: 1,
+    }, f.manager, actor)).rejects.toThrow('product:version_required');
+    expect(f.products.save).not.toHaveBeenCalled();
+    expect(f.logs.save).not.toHaveBeenCalled();
+  });
+
+  it('advances each relevant revision for combined edits and ignores an unchanged publication value in the field audit', async () => {
+    const f = fixture();
+    const original = f.records.get('2')!;
+    Object.assign(original, { is_publish: true, publication_version: 3 });
+    const deactivated = await f.service.updateProduct('2', {
+      is_active: false, expected_version: 1,
+    }, f.manager, actor);
+    expect(deactivated).toMatchObject({
+      is_active: false, is_publish: true, version: 2, publication_version: 3,
+    });
+    f.records.set('2', deactivated);
+    const unpublished = await f.service.updateProduct('2', {
+      name: 'Unpublished',
+      is_publish: false,
+      expected_version: 2,
+      expected_publication_version: 3,
+    }, f.manager, actor);
+    expect(unpublished).toMatchObject({
+      name: 'Unpublished', is_active: false, is_publish: false, version: 3, publication_version: 4,
+    });
+    expect(f.logs.save).toHaveBeenLastCalledWith(expect.objectContaining({
+      is_publish: false, changed_fields: ['name', 'is_publish'], source: 'update', product_version: 3,
+    }));
+    f.records.set('2', unpublished);
+    await f.service.updateProduct('2', {
+      name: 'Renamed',
+      is_publish: false,
+      expected_version: 3,
+      expected_publication_version: 4,
+    }, f.manager, actor);
+    expect(f.logs.save).toHaveBeenLastCalledWith(expect.objectContaining({
+      is_publish: false, changed_fields: ['name'], source: 'update', product_version: 4,
+    }));
+  });
+
+  it('refuses to publish through a bulk writer even for an internal caller', async () => {
+    const f = fixture();
+    const patch = { id: '2', is_publish: true, expected_version: 1, expected_publication_version: 1 };
+    await expect(f.service.updateBulkProducts({ items: [patch] }, f.manager, actor))
+      .rejects.toThrow('product:invalid_publication');
+    expect(f.products.save).not.toHaveBeenCalled();
+    expect(f.logs.save).not.toHaveBeenCalled();
+  });
+
   it('prepares OCR products and writes derived logs through the supplied transaction in input order', async () => {
     const f = fixture();
     f.providers.push({ id: '9', business_id: businessA });
     const existing = f.records.get('10')!;
-    Object.assign(existing, { has_stock: null, is_active: false });
+    Object.assign(existing, { has_stock: null, is_active: false, is_publish: true, publication_version: 2 });
     const line = { invoice_code: null, name: 'Revisado', alias: 'Alias', alias_reviewed: true, cost_price: 3, quantity: 2.5 };
     const fields = { code: 'New', name: 'Revisado', alias: 'Alias', cost_price: 3, cost_price_tax: 4, sale_price: 15, is_active: true };
     const items = normalizeOcrProducts([
@@ -342,8 +417,8 @@ describe('Legacy product bulk relation integrity through native use cases', () =
     expect(f.logs.save).not.toHaveBeenCalled();
     expect(await write()).toEqual([{ id: '10', version: 2 }, { id: '20', version: 1 }, { id: '2', version: 2 }]);
     expect(f.products.save).toHaveBeenCalledWith([
-      expect.objectContaining({ id: '10', provider_id: '7', is_active: false, has_stock: null, stock: 5, sale_price: 110 }),
-      expect.objectContaining({ id: '20', provider_id: '9', has_stock: null, track_stock: true, allow_zero_stock_sales: false, stock: 0, sale_price: 20 }),
+      expect.objectContaining({ id: '10', provider_id: '7', is_active: false, is_publish: true, publication_version: 2, has_stock: null, stock: 5, sale_price: 110 }),
+      expect.objectContaining({ id: '20', provider_id: '9', is_publish: false, publication_version: 1, has_stock: null, track_stock: true, allow_zero_stock_sales: false, stock: 0, sale_price: 20 }),
       expect.objectContaining({ id: '2', provider_id: '7', has_stock: true, stock: 5, sale_price: 20 }),
     ]);
     expect(f.logs.save).toHaveBeenCalledWith([

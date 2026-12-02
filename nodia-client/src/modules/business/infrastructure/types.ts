@@ -132,6 +132,8 @@ export interface ProductEntity {
   sale_price: number;
   stock: number;
   is_active: boolean;
+  is_publish?: boolean;
+  publication_version?: number;
   created_at?: string;
   updated_at?: string;
   provider?: ProviderEntity | null;
@@ -179,9 +181,11 @@ export interface UpdateProductPayload {
   cost_price_tax?: number;
   sale_price?: number;
   is_active?: boolean;
+  is_publish?: boolean;
+  expected_publication_version?: number;
 }
 
-export interface BulkUpdateProductItemPayload extends Omit<UpdateProductPayload, "ocr_price_division"> {
+export interface BulkUpdateProductItemPayload extends Omit<UpdateProductPayload, "ocr_price_division" | "is_publish" | "expected_publication_version"> {
   id: string;
 }
 
@@ -513,6 +517,7 @@ export interface ProductLogEntity {
   price_update_rule?: ProductPriceUpdateRule | null;
   price_update_divisor?: number | null;
   ocr_price_division?: OcrPriceDivision | null;
+  is_publish?: boolean | null;
   product_version?: number | null;
   event_type?: string;
   source?: string;

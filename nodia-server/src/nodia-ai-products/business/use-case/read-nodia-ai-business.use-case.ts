@@ -410,6 +410,7 @@ export class ReadNodiaAiBusinessUseCase {
         result = await new GetProductLogByIdUseCase(products()).execute(
           String(input.id),
           { userId: context.actor.actorId, sessionId: context.actor.sessionId },
+          'commercial',
         );
         break;
       case 'product_logs_list':
@@ -419,6 +420,7 @@ export class ReadNodiaAiBusinessUseCase {
             q: filters(input, false),
           },
           { userId: context.actor.actorId, sessionId: context.actor.sessionId },
+          'commercial',
         );
         break;
       case 'product_logs_query':
@@ -433,6 +435,7 @@ export class ReadNodiaAiBusinessUseCase {
             ...(input.s ? { s: String(input.s) } : {}),
           },
           { userId: context.actor.actorId, sessionId: context.actor.sessionId },
+          'commercial',
         );
         break;
       case 'providers_get':

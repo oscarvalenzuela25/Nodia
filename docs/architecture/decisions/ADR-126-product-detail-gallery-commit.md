@@ -26,6 +26,8 @@ Proponer B. Añadir `gallery_position` nullable a `product_images` y preservar l
 
 Un intento cargado conserva posición nula. El caso de uso de la ficha reclama únicamente reservas vigentes listas del actor autorizado y del destino exacto. Reutiliza normalización y recuperación de archivos. El commit valora la misma versión para campos y galería, compara la autoridad actual, registra un snapshot y un recibo único por intención y aplica todos los efectos de persistencia en la transacción. La limpieza de archivos fuera de la galería sucede después del commit. El worker coordina sus claims con las filas candidatas y jamás elimina el objeto de un miembro vigente de la galería.
 
+Al cambiar publicación, el commit también comprueba la revisión editorial de [ADR127](ADR-127-product-publication-revision.md). La versión comercial se comparte entre los cambios de catálogo y galería. Una edición exclusivamente editorial conserva esa versión.
+
 El catálogo, POS y los lectores históricos siguen usando la proyección de portada. Los endpoints legacy de completar y quitar preservan secundarias. Si se completa una carga sin portada, se ubica primera. Si se quita la portada, se promueve la siguiente. URLs y claves se mantienen privadas y la proyección de galería requiere autoridad de detalle.
 
 ## Consecuencias

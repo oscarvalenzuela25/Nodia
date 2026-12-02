@@ -463,8 +463,17 @@ export const ProductsTab: FC<Props> = ({
   const handleFormSubmit = async (data: ProductFormData, target?: ProductSaveTarget): Promise<ProductEntity> => {
       const productId = target?.id ?? selectedProduct?.id;
       if (productId) {
+        const expectedVersion = target?.version ?? data.expected_version ?? selectedProduct?.version;
+        const publication = data.publication && {
+          is_publish: data.publication.value,
+          expected_publication_version: data.publication.expectedVersion,
+        };
+        if (data.publication?.only) {
+          return updateMutation.mutateAsync({ id: productId, payload: { ...publication, expected_version: expectedVersion } });
+        }
         const payload: UpdateProductPayload = {
-          expected_version: target?.version ?? data.expected_version ?? selectedProduct?.version,
+          expected_version: expectedVersion,
+          ...publication,
           code: data.code,
           measurement_unit: data.measurement_unit,
           name: data.name,

@@ -85,6 +85,7 @@ type ProductProvider = { business_id: string; provider_id?: string | null };
 type ProductUpdate = UpdateProductDto & { id: string };
 type ProductStage = { candidate: Product; changedFields: string[] };
 type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' };
+export type ProductLogView = 'all' | 'commercial';
 type OcrCatalogIntent = Pick<OcrProductItem,
   'track_stock' | 'stock_action' | 'allow_zero_stock_sales' | 'ocr_price_division'
 >;
@@ -268,7 +269,8 @@ export class ProductService {
       `SELECT DISTINCT ON (pl.product_id) pl.* FROM product_logs pl
         JOIN products p ON p.id=pl.product_id
         WHERE pl.product_id=ANY($1::bigint[]) AND (pl.sale_price,pl.cost_price,pl.cost_price_tax,pl.measurement_unit) IS DISTINCT FROM
-          (p.sale_price,p.cost_price,p.cost_price_tax,p.measurement_unit) AND pl.source<>'manual'
+          (p.sale_price,p.cost_price,p.cost_price_tax,p.measurement_unit)
+          AND pl.source NOT IN ('manual','publication')
         ORDER BY pl.product_id,pl.created_at DESC,pl.id DESC`, [products.map((product) => product.id)],
     );
     const previousByProduct = new Map(previous.map((log) => [
@@ -551,6 +553,8 @@ export class ProductService {
   }
 
   private productCreation(dto: CreateProductDto) {
+    if (dto.is_publish !== undefined && dto.is_publish !== false)
+      throw new BadRequestException('product:invalid_publication');
     const attributes = normalizeCatalogSalePrice(this.catalogFields(dto, true));
     const price_update_rule = dto.price_update_rule == null
       ? null
@@ -570,6 +574,8 @@ export class ProductService {
       ocr_price_division: null,
       stock: dto.stock ?? 0,
       is_active: dto.is_active ?? true,
+      is_publish: false,
+      publication_version: 1,
       version: 1,
     };
   }
@@ -582,6 +588,7 @@ export class ProductService {
   ): Promise<ProductStage> {
     const {
       expected_version,
+      expected_publication_version,
       price_update_target_expected_version: _targetVersion,
       ...suppliedAttributes
     } = dto;
@@ -593,7 +600,10 @@ export class ProductService {
       typeof attributes.has_stock !== 'boolean'
     )
       throw new BadRequestException('product:invalid_availability');
-    const requiresVersion = [
+    const writesPublication = Object.hasOwn(attributes, 'is_publish');
+    if (!writesPublication && expected_publication_version !== undefined)
+      throw new BadRequestException('product:invalid_publication');
+    const requiresVersion = writesPublication || [
       'alias',
       'barcode',
       'offer_price',
@@ -612,6 +622,29 @@ export class ProductService {
       ocrIntent?.allow_zero_stock_sales !== undefined ||
       ocrIntent?.ocr_price_division !== undefined;
     checkProductVersion(product, expected_version, requiresVersion);
+    let publicationVersion = product.publication_version;
+    if (writesPublication) {
+      if (typeof attributes.is_publish !== 'boolean')
+        throw new BadRequestException('product:invalid_publication');
+      checkProductVersion({ version: publicationVersion }, expected_publication_version, true);
+      if (attributes.is_publish === product.is_publish) {
+        delete attributes.is_publish;
+        if (!ocrIntent && Object.keys(attributes).length === 0)
+          return { candidate: product, changedFields: [] };
+      } else {
+        if (publicationVersion >= 2147483647)
+          throw new ConflictException('product:version_conflict');
+        publicationVersion++;
+        if (!ocrIntent && Object.keys(attributes).length === 1) {
+          // The POS uses the catalog version to confirm an open cart.
+          const candidate = Object.assign(new Product(), product, {
+            is_publish: attributes.is_publish,
+            publication_version: publicationVersion,
+          });
+          return { candidate, changedFields: ['is_publish'] };
+        }
+      }
+    }
     if (product.version >= 2147483647)
       throw new ConflictException('product:version_conflict');
     if (ocrIntent) {
@@ -645,6 +678,7 @@ export class ProductService {
     );
     const candidate = Object.assign(new Product(), product, attributes, {
       version: (product.version ?? 1) + 1,
+      publication_version: publicationVersion,
     });
     validateCatalogProduct(candidate);
     return { candidate, changedFields: Object.keys(attributes) };
@@ -986,7 +1020,7 @@ export class ProductService {
         FROM product_logs pl
         WHERE pl.product_id=product.id AND (pl.sale_price,pl.cost_price,pl.cost_price_tax,pl.measurement_unit)
           IS DISTINCT FROM (product.sale_price,product.cost_price,product.cost_price_tax,product.measurement_unit)
-          AND pl.source<>'manual'
+          AND pl.source NOT IN ('manual','publication')
         ORDER BY pl.created_at DESC,pl.id DESC LIMIT 1`;
       const previousPrice = `(price_baseline.value->>'sale_price')::integer`;
 
@@ -1186,12 +1220,15 @@ export class ProductService {
     const locked = await this.lockProductUpdates(
       manager, current, [{ ...updateDto, id }], undefined, reviewedNativeTarget,
     );
-    const stage = await this.productUpdate(manager, locked.get(id)!, updateDto);
-    const derived = await this.stageCatalogPriceUpdates(
+    const previous = locked.get(id)!;
+    const stage = await this.productUpdate(manager, previous, updateDto);
+    if (stage.candidate === previous) return this.productResponse(previous);
+    const source = stage.candidate.version === previous.version ? 'publication' : 'update';
+    const derived = source === 'publication' ? [] : await this.stageCatalogPriceUpdates(
       manager, locked, [stage], [updateDto], reviewedNativeTarget,
     );
     const savedProduct = await this.persist(() => products.save(stage.candidate));
-    const log = logs.create(productSnapshot(savedProduct, 'update', current.userId, stage.changedFields));
+    const log = logs.create(productSnapshot(savedProduct, source, current.userId, stage.changedFields));
     if (derived.length) {
       const savedTargets = await this.persist(() => products.save(derived.map(({ candidate }) => candidate)));
       await logs.save([log, ...savedTargets.map((product, index) => logs.create(
@@ -1211,6 +1248,8 @@ export class ProductService {
     reviewedNativeTarget = false,
   ): Promise<Product[]> {
     const current = this.actor(actor);
+    if (bulkDto.items.some((item) => 'is_publish' in item || 'expected_publication_version' in item))
+      throw new BadRequestException('product:invalid_publication');
     if (!manager)
       return this.productRepository.manager.transaction((tx) =>
         this.updateBulkProducts(bulkDto, tx, current, reviewedNativeTarget),
@@ -1251,6 +1290,7 @@ export class ProductService {
       q,
     }: GetProductLogsDto,
     actor?: ActorReference,
+    view: ProductLogView = 'all',
   ): Promise<GetProductLogsResponse> {
     const scope = await resolveBusinessAccess(
       this.productLogRepository.manager,
@@ -1264,6 +1304,7 @@ export class ProductService {
       qb.leftJoinAndSelect('product_log.product', 'product');
     } else qb.innerJoin('product_log.product', 'product');
 
+    if (view === 'commercial') qb.andWhere("product_log.event_type <> 'publication'");
     applyRansack(qb, q, 'product_log', RANSACK_POLICIES.product_log);
     if (!/^id(?:\s|$)/i.test(q?.s?.trim() ?? ''))
       qb.addOrderBy('product_log.id', 'ASC');
@@ -1300,7 +1341,7 @@ export class ProductService {
     };
   }
 
-  async findOneLog(id: string, actor?: ActorReference): Promise<ProductLog> {
+  async findOneLog(id: string, actor?: ActorReference, view: ProductLogView = 'all'): Promise<ProductLog> {
     const scope = await resolveBusinessAccess(
       this.productLogRepository.manager,
       this.actor(actor),
@@ -1310,6 +1351,7 @@ export class ProductService {
       .createQueryBuilder('product_log')
       .innerJoinAndSelect('product_log.product', 'product')
       .where('product_log.id = :logId', { logId: this.logId(id) });
+    if (view === 'commercial') qb.andWhere("product_log.event_type <> 'publication'");
     scopeBusinessQuery(qb, 'product.business_id', scope);
     const log = await qb.getOne();
     if (!log) {

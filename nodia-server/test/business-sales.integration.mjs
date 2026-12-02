@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 import { DataSource } from 'typeorm';
+import qs from 'qs';
 import { Global, Module, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD, NestFactory, Reflector } from '@nestjs/core';
 import {
@@ -23,8 +24,10 @@ import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
+import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
 import { AddCombinedSalePayments1794050000000 } from '../dist/migrations/1794050000000-AddCombinedSalePayments.js';
 import { verifyDirectSaleCheckout } from './business-sales-checkout.integration.mjs';
+import { verifyProductPublication } from './business-product-publication.integration.mjs';
 import { CheckModuleAccessUseCase } from '../dist/authorization/use-case/check-module-access.use-case.js';
 import { ModuleAccessGuard } from '../dist/authorization/module-access.guard.js';
 import { SaleService } from '../dist/sale/sale.service.js';
@@ -33,6 +36,8 @@ import { ReadSalesUseCase } from '../dist/sale/use-case/read-sales.use-case.js';
 import { SaleController } from '../dist/sale/sale.controller.js';
 import { SaleModule } from '../dist/sale/sale.module.js';
 import { ProductModule } from '../dist/product/product.module.js';
+import { ProductController } from '../dist/product/product.controller.js';
+import { ProductLogController } from '../dist/product/product-log.controller.js';
 import { ProductService } from '../dist/product/product.service.js';
 import { ProductImageModule } from '../dist/product-image/product-image.module.js';
 import { ProductImageService } from '../dist/product-image/product-image.service.js';
@@ -257,6 +262,24 @@ try {
     );
   });
   await migration(new RememberProductOcrPriceDivision1794180000000(), 'up');
+  await check('publication migration defaults historical products to false and preserves unknown audit state', async () => {
+    const [inactive] = await db.query(`INSERT INTO products(business_id,name,cost_price,cost_price_tax,sale_price,is_active)
+      VALUES($1,'Legacy inactive',800,952,1500,false) RETURNING id`, [business]);
+    const [legacy] = await db.query(`INSERT INTO product_logs(product_id,name,cost_price,cost_price_tax,sale_price)
+      VALUES($1,'Legacy inactive',800,952,1500) RETURNING id`, [inactive.id]);
+    const publication = new AddProductPublication1794210000000();
+    await migration(publication, 'up');
+    await migration(publication, 'down');
+    await migration(publication, 'up');
+    assert.deepEqual(await db.query(`SELECT is_active,is_publish,version,publication_version,sale_price,stock
+      FROM products WHERE id IN (1,$1) ORDER BY id`, [inactive.id]), [
+      { is_active: true, is_publish: false, version: 1, publication_version: 1, sale_price: 1500, stock: '0' },
+      { is_active: false, is_publish: false, version: 1, publication_version: 1, sale_price: 1500, stock: '0' },
+    ]);
+    assert.deepEqual(await db.query('SELECT is_publish FROM product_logs WHERE id=$1', [legacy.id]), [{ is_publish: null }]);
+    await db.query('DELETE FROM product_logs WHERE id=$1', [legacy.id]);
+    await db.query('DELETE FROM products WHERE id=$1', [inactive.id]);
+  });
   const combinedPayments = new AddCombinedSalePayments1794050000000();
   await check('combined payment migration preserves previous data and can revert before use', async () => {
     const legacy = randomUUID();
@@ -599,21 +622,28 @@ try {
       }
     },
   );
+  let httpPrincipal = principal;
   await check(
     'HTTP DTOs and module policy reject invented price and retroactive date',
     async () => {
       class TestAuthenticationGuard {
         canActivate(context) {
-          context.switchToHttp().getRequest().auth = principal;
+          context.switchToHttp().getRequest().auth = httpPrincipal;
           return true;
         }
       }
       class TestModule {}
+      const productControllers = [ProductController, ProductLogController];
       Module({
-        controllers: [SaleController],
+        controllers: [SaleController, ...productControllers],
         providers: [
           { provide: MutateSaleUseCase, useValue: mutate },
           { provide: ReadSalesUseCase, useValue: read },
+          ...productControllers.flatMap(controller =>
+            Reflect.getMetadata('design:paramtypes', controller).map(provide => ({
+              provide, useValue: domainContext.get(provide),
+            })),
+          ),
           { provide: APP_GUARD, useClass: TestAuthenticationGuard },
           {
             provide: APP_GUARD,
@@ -632,6 +662,7 @@ try {
           forbidNonWhitelisted: true,
         }),
       );
+      app.set('query parser', value => qs.parse(value, { allowDots: true, comma: true }));
       await app.listen(0, '127.0.0.1');
       const base = await app.getUrl();
       for (const extra of [
@@ -649,6 +680,18 @@ try {
       assert.equal(response.status, 200);
     },
   );
+  httpPrincipal = businessAccessTestPrincipal('3');
+  try {
+    await verifyProductPublication({ db, check, httpBase: await app.getUrl() });
+  } finally {
+    httpPrincipal = principal;
+  }
+  await check('publication migration refuses rollback after real editorial changes', async () => {
+    await assert.rejects(
+      () => migration(new AddProductPublication1794210000000(), 'down'),
+      /product:publication_rollback_would_lose_data/,
+    );
+  });
   await verifyDirectSaleCheckout({
     db,
     mutate,

@@ -9,6 +9,7 @@
   "stock_tracking_disabled": "Activa Usar stock para cambiar el saldo.",
   "stock_quantity_required": "Ingresa el saldo en la nueva unidad de medida.",
   "invalid_activity": "El estado de actividad del producto no es válido.",
+  "invalid_publication": "El cambio de publicación del producto no es válido.",
   "invalid_barcode": "El código de barras no es válido. Conserve los ceros y quite espacios exteriores.",
   "invalid_offer": "La configuración del precio alternativo no es válida.",
   "invalid_price": "El precio debe ser un importe entero CLP válido.",

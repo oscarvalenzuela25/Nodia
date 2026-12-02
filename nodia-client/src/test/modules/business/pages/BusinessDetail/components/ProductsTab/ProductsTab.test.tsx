@@ -2,11 +2,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError } from "axios";
 import type { ReactElement } from "react";
 import ProductsTab from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/ProductsTab";
 import * as businessServices from "../../../../../../../modules/business/infrastructure/services";
 import type { ProductEntity, ProviderEntity, ProductLogEntity } from "../../../../../../../modules/business/infrastructure/types";
 import { sileo } from "sileo";
+import useAuthStore from "../../../../../../../store/authStore";
 
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductImageModal", () => ({
   default: ({ product, businessId, onClose }: { product: ProductEntity; businessId: string; onClose: () => void }) => <div role="dialog" aria-label="Image viewer boundary"><span>{businessId}:{product.id}</span><button onClick={onClose}>Close image viewer</button></div>,
@@ -461,6 +463,60 @@ describe("ProductsTab Component", () => {
     await waitFor(() => {
       expect(screen.getByText(/Editar Producto/i)).toBeInTheDocument();
     });
+  });
+
+  it("publishes and unpublishes with only editorial fields while preserving a legacy sale price", async () => {
+    const auth = useAuthStore.getState();
+    useAuthStore.setState({ user: { id: "publication-test", name: "QA" }, token: "synthetic-session",
+      expiresAt: Date.now() + 60000, sessionStatus: "authenticated" });
+    try {
+      let product: ProductEntity = {
+        ...mockProducts[0], sale_price: 8333, version: 3, publication_version: 8, is_publish: false,
+        price_update_rule: { target_product_id: "prod-2", fields: ["sale_price"] },
+      };
+      vi.mocked(businessServices.getProducts).mockImplementation(async () => ({
+        data: [product], meta: { total_items: 1, page: 1, limit: 25, total_pages: 1 },
+      }));
+      vi.mocked(businessServices.updateProduct)
+        .mockRejectedValueOnce(Object.assign(new AxiosError("Synthetic version rejection"), { response: { status: 409 } }))
+        .mockImplementation(async (_, payload) => {
+          product = { ...product, is_publish: payload.is_publish, publication_version: product.publication_version! + 1 };
+          return product;
+        });
+      renderWithClient(<ProductsTab businessId="biz-123" />);
+      const open = async () => {
+        await user.click(await screen.findByTestId("product-actions-btn-prod-1"));
+        await user.click(await screen.findByTestId("menu-item-edit-product"));
+        const publication = await screen.findByRole("switch", { name: "Publicado" });
+        await waitFor(() => expect(publication).toBeEnabled());
+        return publication;
+      };
+
+      const publication = await open();
+      expect(publication).not.toBeChecked();
+      await user.click(publication);
+      await user.click(screen.getByTestId("save-product-btn"));
+      await waitFor(() => expect(sileo.error).toHaveBeenCalled());
+      expect(publication).toBeChecked();
+      expect(screen.getByRole("dialog")).toBeVisible();
+      expect(businessServices.updateProduct).toHaveBeenLastCalledWith(product.id, {
+        expected_version: 3, expected_publication_version: 8, is_publish: true,
+      });
+      await user.click(screen.getByTestId("save-product-btn"));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(product.sale_price).toBe(8333);
+      const savedPublication = await open();
+      expect(savedPublication).toBeChecked();
+      await user.click(savedPublication);
+      await user.click(screen.getByTestId("save-product-btn"));
+      await waitFor(() => expect(businessServices.updateProduct).toHaveBeenLastCalledWith(product.id, {
+        expected_version: 3, expected_publication_version: 9, is_publish: false,
+      }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    } finally {
+      useAuthStore.setState(auth);
+      sessionStorage.clear();
+    }
   });
 
   it("opens confirm dialog when clicking toggle in 3-dots menu and calls updateProduct on confirm", async () => {
