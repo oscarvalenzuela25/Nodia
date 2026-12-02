@@ -509,7 +509,15 @@ export interface ProductLogEntity {
   is_offer_enabled?: boolean | null;
   has_stock?: boolean | null;
   track_stock?: boolean | null;
+  allow_zero_stock_sales?: boolean | null;
+  price_update_rule?: ProductPriceUpdateRule | null;
+  price_update_divisor?: number | null;
+  ocr_price_division?: OcrPriceDivision | null;
   product_version?: number | null;
+  event_type?: string;
+  source?: string;
+  changed_fields?: string[];
+  image_id?: string | null;
   name: string;
   alias?: string | null;
   cost_price: number;

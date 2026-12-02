@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DemoStorageError } from "../../../../demo/demoStorage";
 import {
-  applyDemoProductCreate, applyDemoProductUpdate, demoCatalogErrorKey, projectDemoProducts,
+  applyDemoProductCreate, applyDemoProductUpdate, demoCatalogErrorKey, projectDemoProductHistory, projectDemoProducts,
 } from "../../../../modules/business/infrastructure/demoBusinessCatalog";
 import { parseBusinessDemo, type BusinessDemoState } from "../../../../modules/business/infrastructure/demoBusinessState";
 import type { CreateProductPayload } from "../../../../modules/business/infrastructure/types";
@@ -36,6 +36,20 @@ function rejects(action: () => unknown, key: string) {
 }
 
 describe("demo product catalog", () => {
+  it("pages the selected product's saved snapshots in reverse order without crossing businesses", () => {
+    const state = makeState();
+    const original = add(state, { stock: 0 });
+    add(state, { business_id: businessB });
+    applyDemoProductUpdate(state, businessA, original.id, { expected_version: 1, stock: 1 }, now);
+
+    const first = projectDemoProductHistory(state, businessA, original.id, 1, 1);
+    expect(first.meta).toMatchObject({ total_items: 2, total_pages: 2 });
+    expect(first.data[0]).toMatchObject({ product_version: 2, stock: 1 });
+    expect(projectDemoProductHistory(state, businessA, original.id, 2, 1).data[0])
+      .toMatchObject({ product_version: 1, stock: 0 });
+    rejects(() => projectDemoProductHistory(state, businessB, original.id, 1, 1), "product:not_found");
+  });
+
   it("stores tracking defaults and derives the effective price from the chosen price", () => {
     const state = makeState();
     const regular = add(state);

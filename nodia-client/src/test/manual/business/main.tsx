@@ -24,6 +24,7 @@ import type {
   BusinessEntity,
   ProviderEntity,
   ProductEntity,
+  ProductLogEntity,
   InvoiceEntity,
 } from "../../../modules/business/infrastructure/types";
 const params = new URLSearchParams(location.search);
@@ -224,6 +225,31 @@ mainInstance.defaults.adapter = async (request) => {
     }
     business = { ...business, ...JSON.parse(String(request.data)) };
     return response(business);
+  }
+  if (url.endsWith("/product-logs") && q.product_id_eq && request.params?.limit === 20) {
+    if (params.get("error") === "product-logs" && !failed) {
+      failed = true;
+      fail();
+    }
+    const page = Number(request.params.page ?? 1);
+    const history: ProductLogEntity[] = q.product_id_eq === products[0].id
+      ? Array.from({ length: 22 }, (_, index) => {
+        const version = 22 - index;
+        const timestamp = new Date(Date.UTC(2026, 11, 1, 2, 35 + (version - 20) * 15)).toISOString();
+        return {
+          id: `history-${version}`, product_id: products[0].id, code: products[0].code,
+          name: products[0].name, measurement_unit: "unit", product_version: version,
+          cost_price: 1000, cost_price_tax: 1190, sale_price: 1500 + version * 100,
+          stock: version === 22 ? 0 : 5, event_type: version === 1 ? "create" : version === 21 ? "price_rule" : "update",
+          changed_fields: version === 22 ? ["sale_price", "stock"] : ["sale_price"],
+          created_at: timestamp, updated_at: timestamp,
+        };
+      })
+      : [];
+    return response({
+      data: history.slice((page - 1) * 20, page * 20),
+      meta: { page, limit: 20, total_items: history.length, total_pages: Math.ceil(history.length / 20) },
+    });
   }
   if (
     url.endsWith("/product-logs") ||

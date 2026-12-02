@@ -251,7 +251,7 @@ export const useUpdateProduct = () => {
       if (demoPhoto) throw new DemoStorageError("conflict");
       return updateProduct(id, payload);
     },
-    onSuccess: async (_product, { payload }) => {
+    onSuccess: async () => {
       if (local) {
         await notifyDemoChange(queryClient);
         if (canUseDemoData()) sileo.success({ title: i18n.t("business:product_updated_success") });
@@ -259,9 +259,7 @@ export const useUpdateProduct = () => {
       }
       await queryClient.invalidateQueries({ queryKey: productKeys.all });
       await queryClient.invalidateQueries({ queryKey: businessKeys.all });
-      if (payload.price_update_target_expected_version !== undefined || payload.ocr_price_division !== undefined) {
-        await queryClient.invalidateQueries({ queryKey: productLogKeys.all });
-      }
+      await queryClient.invalidateQueries({ queryKey: productLogKeys.all });
       sileo.success({
         title: i18n.t("business:product_updated_success"),
       });
@@ -317,6 +315,7 @@ export const useBulkUpdateProducts = () => {
     onSuccess: async (data) => {
       await queryClient.invalidateQueries({ queryKey: productKeys.all });
       await queryClient.invalidateQueries({ queryKey: businessKeys.all });
+      await queryClient.invalidateQueries({ queryKey: productLogKeys.all });
       sileo.success({
         title: i18n.t("business:products_bulk_updated_success", {
           count: data.length,
