@@ -4,7 +4,7 @@
   "document_id": "businesses.product-detail-and-publication",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -59,7 +59,7 @@ El runtime actual de la rama distingue actividad y una imagen vigente; el flag y
 
 | Operación | Clase y efecto | Contrato y estado |
 | --- | --- | --- |
-| Abrir ficha | Lectura privada de un producto, estados y galería | Ruta propuesta `/business/:businessId/products/:productId`; lectura Server autorizada. |
+| Abrir ficha | Lectura privada de un producto, estados y galería | Icono principal de la fila o tarjeta y **Ir al detalle del producto** en su menú. Ambas entradas llegan a `/business/:businessId/products/:productId` con lectura Server autorizada. |
 | Cambiar publicación en Productos | Escritura nativa de la marca editorial | Modal y ficha de Negocios planificados; `expected_version` y booleano estricto en Server. |
 | Editar publicación en facturas OCR | Borrador de fila y efecto al confirmar factura | Alta false. En coincidencias sólo las ediciones de campo intencionales se aplican en el commit comercial, vía contrato existente ampliado. |
 | Ver historial desde la ficha | Lectura de la misma cronología que muestra la tabla | Drawer lateral compartido, previsto en la ficha. [Formato y consulta existentes](product-history-panel.md). |
@@ -94,3 +94,4 @@ El HTML de diseño existe en la rama. La verificación de producto comienza cuan
 | --- | --- | --- |
 | 1 | Propuesta de ficha, prepublicación y galería privada. | Se conserva la publicación vigente. La ficha describe la intención funcional para referencia interna. |
 | 2 | Drawer de historial compartido, acciones en modales y confirmación para retirar una imagen del borrador. | Precisión del flujo nativo planificado. |
+| 3 | Acceso al detalle por icono principal y menú de acciones del catálogo. | Precisión de la navegación nativa planificada. |
