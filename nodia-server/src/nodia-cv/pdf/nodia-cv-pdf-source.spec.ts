@@ -105,6 +105,39 @@ describe('CV PDF composition limits', () => {
 });
 
 describe('CV PDF from a profile', () => {
+  it('appends only opted-in work references to a general CV and its snapshot', () => {
+    const included = {
+      id: '1845a9e5-afa3-4f52-b0cf-f28d8f4ab54a',
+      full_name: 'Nora Referencia',
+      relationship: 'Jefa de equipo',
+      phone: '+1 (212) 555-0160',
+      include_in_general_cv: true,
+    };
+    const excluded = {
+      id: 'de610e9a-9a36-41a5-9e31-1d673a1d2aab',
+      full_name: 'Elena Contacto',
+      phone: '+1 (212) 555-0161',
+      include_in_general_cv: false,
+    };
+    const profile = { ...source.profile, work_references: [included, excluded] };
+    const { draft, review } = prepareCvProfileDraft(profile, 'es');
+    expect(draft.selectedFacts.map(({ text }) => text)).not.toContain(included.full_name);
+
+    const input = { ...source, profile, draft, review };
+    const general = snapshotCvPdfSource({ ...input, profileOnly: true });
+    expect(general.profile.work_references).toEqual([included]);
+    expect(composeCvPdfDocument(general, 'professional', true).blocks.slice(-3))
+      .toMatchObject([
+        { text: 'REFERENCIAS LABORALES' },
+        { text: included.full_name },
+        { text: `${included.relationship} · ${included.phone}` },
+      ]);
+    const offer = snapshotCvPdfSource(input);
+    expect(offer.profile).not.toHaveProperty('work_references');
+    expect(composeCvPdfDocument(offer).blocks.map(({ text }) => text))
+      .not.toContain(included.full_name);
+  });
+
   it('keeps user text and links, localizing the document presentation only', () => {
     const profile = {
       ...source.profile,

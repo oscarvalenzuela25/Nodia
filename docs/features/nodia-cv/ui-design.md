@@ -80,6 +80,10 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
    validación, llevar al primer campo inválido y conservar los campos
    restantes. Un conflicto de revisión ofrece recuperar la revisión actual
    con aviso y preserva la edición pendiente para revisión.
+7. **Referencias laborales** admite contactos repetibles. Cada contacto
+   requiere su nombre y teléfono y admite un cargo o relación opcional.
+   **Incluir en el CV general** empieza desmarcado. Al activarlo, los datos
+   de ese contacto aparecen en la vista previa y en el PDF del CV general.
 
 ### 2.1 Duplicar y eliminar
 

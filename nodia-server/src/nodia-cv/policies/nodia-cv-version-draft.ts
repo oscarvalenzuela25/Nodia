@@ -27,6 +27,7 @@ export type CvSavedDraftSource = NodiaCvVersionSummaryDto & {
 
 export function prepareCvVersionDraft(version: CvSavedDraftSource) {
   const { snapshot, analysis } = version;
+  const { work_references, ...archivedProfile } = snapshot.profile;
   const included = new Set(snapshot.facts.map(({ id }) => id));
   // Keep the archived PDF's selections and order, with only saved analysis facts
   // available as further, verified evidence. Never restore from a mutable profile.
@@ -49,7 +50,10 @@ export function prepareCvVersionDraft(version: CvSavedDraftSource) {
       : {}),
   };
   const profile: NodiaCvGenerationProfileSnapshot = {
-    ...snapshot.profile,
+    ...archivedProfile,
+    ...(snapshot.kind === 'profile' && work_references?.length
+      ? { work_references }
+      : {}),
     id: snapshot.profile_id,
     revision: snapshot.profile_revision,
     schema_version: 1,

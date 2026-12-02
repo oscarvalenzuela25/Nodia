@@ -29,6 +29,9 @@ export default function CvDraftDocument({ view, presentation, activeRequirement 
     profile.contact.portfolio_url,
   ].filter(Boolean);
   const showTechnologies = presentation.technologies.length > 0;
+  const workReferences = receipt.kind === "profile"
+    ? (profile.work_references ?? []).filter(reference => reference.include_in_general_cv)
+    : [];
   return (
     <Stack
       component={Paper}
@@ -120,6 +123,21 @@ export default function CvDraftDocument({ view, presentation, activeRequirement 
               <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
                 {detail}
               </Typography>
+            </Box>
+          ))}
+        </Stack>
+      )}
+      {workReferences.length > 0 && (
+        <Stack component="section" spacing={1}>
+          <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
+            {t("sections.work_references")}
+          </Typography>
+          {workReferences.map(({ id, full_name, relationship, phone }) => (
+            <Box key={id}>
+              <Typography component="h5" variant="body2" sx={{ fontWeight: 700 }}>
+                {full_name}
+              </Typography>
+              <Typography variant="body2">{relationship ? `${relationship} · ${phone}` : phone}</Typography>
             </Box>
           ))}
         </Stack>

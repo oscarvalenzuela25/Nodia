@@ -70,11 +70,18 @@ const selections = new NodiaCvSelectionService(
 );
 const okStatus = (status, pattern) => ({ status, message: pattern });
 const model = 'cv-test-model';
+const workReference = {
+  full_name: 'Rita Referente QA',
+  relationship: 'Laboratorio privado de QA',
+  phone: '+1 202-555-0111',
+  include_in_general_cv: true,
+};
 const profileInput = {
   profile_name: 'Synthetic CV',
   full_name: CV_PROBE_CANDIDATE,
   main_stack: ['TypeScript'],
   contact: { email: 'private-qa@example.invalid' },
+  work_references: [workReference],
   experiences: [
     {
       company: 'Synthetic Studio',
@@ -191,6 +198,8 @@ try {
     },
     async execute(context) {
       assert.ok(!context.prompt.includes('private-qa@example.invalid'));
+      for (const sensitive of [workReference.full_name, workReference.relationship, workReference.phone])
+        assert.ok(!context.prompt.includes(sensitive));
       await context.beforeExchange();
       calls++;
       await context.checkLease();
@@ -282,11 +291,12 @@ try {
   );
   assert.equal('recovery' in first, false);
   assert.equal('recovery' in replayed, false);
+  const { work_references: _references, ...offerProfile } = ownerProfile;
   assert.deepEqual(await command.statusByRequest(owner, request.request_key), {
     ...first,
     recovery: {
       offer_text: request.offer_text,
-      profile: JSON.parse(JSON.stringify(ownerProfile)),
+      profile: JSON.parse(JSON.stringify(offerProfile)),
     },
   });
   const competed = await Promise.all([run(), run()]);
@@ -392,8 +402,7 @@ try {
   const editRequest = {
     request_key: randomUUID(),
     revision: base.review.revision,
-    instructions:
-      'Poner competencias primero. Email: private-qa@example.invalid',
+    instructions: `Poner competencias primero. Email: private-qa@example.invalid. Referencia: ${workReference.full_name}, ${workReference.phone}.`,
     selection,
   };
   const edit = (options = {}) =>
@@ -428,7 +437,7 @@ try {
   assert.equal(editReadback.recovery.offer_text, request.offer_text);
   assert.deepEqual(
     editReadback.recovery.profile,
-    JSON.parse(JSON.stringify(ownerProfile)),
+    JSON.parse(JSON.stringify(offerProfile)),
   );
   assert.ok(!JSON.stringify(editReadback.edit).includes('instructions'));
   const [privateEdit] = await db.query(
@@ -439,6 +448,8 @@ try {
     privateEdit.edit_input.instructions.includes('private-qa@example.invalid'),
     false,
   );
+  assert.ok(!privateEdit.edit_input.instructions.includes(workReference.full_name));
+  assert.ok(!privateEdit.edit_input.instructions.includes(workReference.phone));
   assert.equal(privateEdit.expires_at.getTime(), base.expires_at.getTime());
   behavior = 'valid';
   assert.equal(await run(), true);

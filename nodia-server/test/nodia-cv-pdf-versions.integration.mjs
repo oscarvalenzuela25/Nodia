@@ -1171,19 +1171,46 @@ try {
       `Validé el flujo sintético ${index + 1}.${highlight + 1} en laboratorio.`,
     ),
   }));
-  const generalProfile = await json(
-    request('POST', '/profiles', owner, {
-      request_key: randomUUID(),
-      profile: {
-        profile_name: 'Perfil general QA',
-        full_name: 'Martina Peña',
-        summary: 'Conservo el texto escrito en el perfil.',
-        main_stack: ['TypeScript'],
-        experiences: generalExperiences,
-      },
-    }),
-    201,
-  );
+  const publishedReference = {
+    full_name: 'Eva Ejemplo QA',
+    relationship: 'Jefatura de proyectos',
+    phone: '+1 202-555-0113',
+    include_in_general_cv: true,
+  };
+  const privateReference = {
+    full_name: 'Inés Privada QA',
+    phone: '+1 202-555-0123',
+  };
+  const generalProfileInput = {
+    profile_name: 'Perfil general QA',
+    full_name: 'Martina Peña',
+    summary: 'Conservo el texto escrito en el perfil.',
+    main_stack: ['TypeScript'],
+    experiences: generalExperiences,
+    work_references: [publishedReference, privateReference],
+  };
+  await json(request('POST', '/profiles', owner, {
+    request_key: randomUUID(),
+    profile: {
+      ...generalProfileInput,
+      work_references: [{ ...publishedReference, phone: 'Sin teléfono' }],
+    },
+  }), 400);
+  const generalProfile = await json(request('POST', '/profiles', owner, {
+    request_key: randomUUID(),
+    profile: generalProfileInput,
+  }), 201);
+  const generalProfilePath = `/profiles/${generalProfile.id}`;
+  assert.deepEqual(await json(request('GET', generalProfilePath), 200), generalProfile);
+  await json(request('GET', generalProfilePath, other), 404);
+  const [savedPublished, savedPrivate] = generalProfile.work_references;
+  assert.match(savedPublished.id, /^[a-f0-9-]{36}$/);
+  assert.notEqual(savedPublished.id, savedPrivate.id);
+  assert.equal(savedPublished.include_in_general_cv, true);
+  assert.equal(savedPrivate.include_in_general_cv ?? false, false);
+  const profilePage = await json(request('GET', '/profiles'), 200);
+  const generalSummary = profilePage.items.find(({ id }) => id === generalProfile.id);
+  assert.ok(generalSummary && !('work_references' in generalSummary));
   const fromProfile = '/drafts/from-profile';
   const generalIntent = {
     request_key: randomUUID(),
@@ -1211,6 +1238,7 @@ try {
   assert.equal(general.vacancy_title, null);
   assert.equal(general.vacancy_company, null);
   assert.deepEqual(general.draft.requirements, []);
+  assert.ok(!JSON.stringify(general.draft).includes(publishedReference.phone));
   await json(
     request('POST', fromProfile, owner, { ...generalIntent, language: 'es' }),
     409,
@@ -1231,6 +1259,11 @@ try {
     normalized(generalPdf.extracted_text).replace(/\s+/gu, ''),
     parsedGeneral.text.replace(/\s+/gu, ''),
   );
+  assert.match(parsedGeneral.text, /Professional references/i);
+  for (const field of [publishedReference.full_name, publishedReference.relationship, publishedReference.phone])
+    assert.ok(parsedGeneral.text.includes(field), field);
+  assert.ok(!parsedGeneral.text.includes(privateReference.full_name));
+  assert.ok(!parsedGeneral.text.includes(privateReference.phone));
   const generalVersion = await save(bodyFor(generalPdf));
   assert.equal(generalVersion.kind, 'profile');
   assert.equal(generalVersion.analysis, null);
@@ -1244,6 +1277,23 @@ try {
     db.transaction(({ queryRunner }) => pdfCapacityMigration.down(queryRunner)),
     /Preserve Nodia CV PDFs with more than four pages before reverting/,
   );
+  const modifiedProfile = await json(request('PUT', generalProfilePath, owner, {
+    revision: generalProfile.revision,
+    profile: {
+      ...generalProfileInput,
+      work_references: [{ ...savedPublished, include_in_general_cv: false }, savedPrivate],
+    },
+  }), 200);
+  assert.equal(modifiedProfile.work_references[0].id, savedPublished.id);
+  assert.equal(modifiedProfile.work_references[0].include_in_general_cv ?? false, false);
+  const updatedGeneral = await json(request('POST', fromProfile, owner, {
+    ...generalIntent,
+    request_key: randomUUID(),
+    profile_revision: modifiedProfile.revision,
+  }), 200);
+  const updatedPdf = await prepare(updatedGeneral.id, 'compact', updatedGeneral.review.revision);
+  assert.doesNotMatch(updatedPdf.extracted_text, /Professional references/i);
+  assert.ok(!updatedPdf.extracted_text.includes(publishedReference.phone));
   const generalCopy = await json(
     request('POST', generalVersionPath + '/draft-copy', owner, { request_key: randomUUID() }),
     200,
@@ -1251,6 +1301,7 @@ try {
   assert.equal(generalCopy.kind, 'profile');
   assert.equal(generalCopy.selection, null);
   assert.deepEqual(generalCopy.draft.requirements, []);
+  assert.deepEqual(generalCopy.recovery.profile.work_references, [savedPublished]);
   await json(
     request('POST', '/drafts/' + generalCopy.id + '/ai-edits', owner, { ...editRequest, request_key: randomUUID() }),
     409,
@@ -1259,6 +1310,8 @@ try {
   const generalCopyPdf = await prepare(generalCopy.id, 'professional', generalCopy.review.revision);
   const lastHighlight = generalExperiences.at(-1).highlights.at(-1);
   assert.ok(generalCopyPdf.extracted_text.includes(lastHighlight));
+  assert.ok(generalCopyPdf.extracted_text.includes(publishedReference.phone));
+  assert.ok(!generalCopyPdf.extracted_text.includes(privateReference.phone));
   assert.equal((await save(bodyFor(generalCopyPdf))).kind, 'profile');
   await assert.rejects(
     db.transaction(({ queryRunner }) => profileDraftMigration.down(queryRunner)),

@@ -37,7 +37,7 @@ export interface CvPdfSourceSnapshot {
   language: CvPdfLanguage;
   profile: Pick<
     NodiaCvGenerationProfileSnapshot,
-    'full_name' | 'professional_title' | 'contact'
+    'full_name' | 'professional_title' | 'contact' | 'work_references'
   >;
   facts: CvEvidenceFact[];
   links?: CvPdfFactLinks;
@@ -58,6 +58,7 @@ const headings = {
     language: 'Idiomas',
     additional: 'Información adicional',
     evidence: 'Aportes confirmados',
+    workReferences: 'Referencias laborales',
   },
   en: {
     profile: 'Professional summary',
@@ -70,6 +71,7 @@ const headings = {
     language: 'Languages',
     additional: 'Additional information',
     evidence: 'Confirmed additions',
+    workReferences: 'Professional references',
   },
 } as const;
 const chronology = {
@@ -147,11 +149,21 @@ export function snapshotCvPdfSource(
   } = profile;
   const technologies = snapshotTechnologies(review.technologies);
   const links = includeLinks ? cvPdfLinksForFacts(profile, facts, source.profileOnly) : {};
+  const workReferences = source.profileOnly
+    ? profile.work_references?.filter(
+        ({ include_in_general_cv }) => include_in_general_cv === true,
+      )
+    : undefined;
   return {
     language: source.language,
     profile: {
       full_name,
       ...(professional_title ? { professional_title } : {}),
+      ...(workReferences?.length
+        ? {
+            work_references: workReferences.map((reference) => ({ ...reference })),
+          }
+        : {}),
       contact: {
         location,
         email,
@@ -414,6 +426,21 @@ export function composeCvPdfDocument(
       );
     }
     blocks.push(...technologyEvidence);
+  }
+
+  if (profileOnly && profile.work_references?.length) {
+    blocks.push(heading(labels.workReferences));
+    for (const reference of profile.work_references) {
+      blocks.push(
+        { kind: 'group', text: reference.full_name, keepWithNext: true },
+        {
+          kind: 'body',
+          text: [reference.relationship, reference.phone]
+            .filter(Boolean)
+            .join(' · '),
+        },
+      );
+    }
   }
 
   for (const block of blocks) {

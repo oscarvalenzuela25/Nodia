@@ -71,6 +71,23 @@ function documentFor(view: CvGenerationView, activeRequirement: Parameters<typeo
 const headings = () => screen.getAllByRole("heading", { level: 4 }).map(({ textContent }) => textContent);
 
 describe("CV draft document", () => {
+  it("prints only opted-in references at the end of a general CV", () => {
+    const profile = profileRecordSchema.parse({
+      ...view.profile,
+      work_references: [
+        { id: "2ca0ebb7-b4c2-4ecd-ad21-61cfebb03275", full_name: "Visible Referent", relationship: "Project lead", phone: "+1 202 555 0100", include_in_general_cv: true },
+        { id: "f424c928-c93a-47ef-a280-4151efee5df5", full_name: "Private Referent", phone: "+1 202 555 0101" },
+      ],
+    });
+    const { rerender } = render(documentFor({ ...view, profile }));
+    expect(screen.queryByText("Visible Referent")).not.toBeInTheDocument();
+    rerender(documentFor({ ...view, profile, receipt: { ...view.receipt, kind: "profile", selection: null } }));
+    expect(headings().at(-1)).toBe("Professional references");
+    expect(screen.getByText("Visible Referent").closest("section")).toHaveTextContent("Project lead · +1 202 555 0100");
+    expect(screen.queryByText("Private Referent")).not.toBeInTheDocument();
+    expect(screen.queryByText("+1 202 555 0101")).not.toBeInTheDocument();
+  });
+
   it("puts technical skills after the summary and preserves explicitly proposed section order", () => {
     const { rerender } = render(documentFor(view));
     expect(headings()).toEqual(["Professional summary", "Technical skills", "Professional experience", "Education"]);

@@ -35,14 +35,24 @@ function escapePattern(value: string): string {
 }
 
 export function minimizeCvText(profile: NodiaCvProfileDetail) {
-  const knownValues = [profile.full_name, ...Object.values(profile.contact)]
+  const references = profile.work_references ?? [];
+  const knownValues = [
+    profile.full_name,
+    ...Object.values(profile.contact),
+    ...references.flatMap(({ full_name, phone }) => [full_name, phone]),
+  ]
     .filter((value): value is string => typeof value === 'string')
     .map(normalizeCvText)
     .filter(Boolean)
     .sort((first, second) => second.length - first.length);
-  const known = knownValues.length
+  const referencePhones = references.map(({ phone }) => {
+    const digits = phone.replace(/[^0-9]/g, '');
+    return `\\+?\\(?${Array.from(digits).join('[\\s().-]*')}`;
+  });
+  const knownPatterns = [...knownValues.map(escapePattern), ...referencePhones];
+  const known = knownPatterns.length
     ? new RegExp(
-        `(?<![\\p{L}\\p{N}])(?:${knownValues.map(escapePattern).join('|')})(?![\\p{L}\\p{N}])`,
+        `(?<![\\p{L}\\p{N}])(?:${knownPatterns.join('|')})(?![\\p{L}\\p{N}])`,
         'giu',
       )
     : undefined;

@@ -23,6 +23,36 @@ it("preserves editable profile fields after a confirmed local write failure", as
   await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2));
 });
 
+it("adds an optional reference with an accessible phone error and an unchecked PDF setting", async () => {
+  await i18n.changeLanguage("es");
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(<ProfileEditor title="Perfil de prueba" values={values} onClose={vi.fn()} onSave={onSave} />);
+
+  const references = within(screen.getByRole("region", { name: "Referencias laborales" }));
+  await user.click(references.getByRole("button", { name: "Agregar referencia" }));
+  const name = references.getByRole("textbox", { name: /^Nombre y apellidos/ });
+  await waitFor(() => expect(name).toHaveFocus());
+  await user.type(name, "Persona de referencia");
+  const phone = references.getByRole("textbox", { name: /^Teléfono/ });
+  const include = references.getByRole("checkbox", { name: "Incluir en el CV general" });
+  expect(phone).toHaveAttribute("type", "tel");
+  expect(include).not.toBeChecked();
+  await user.type(phone, "123");
+  expect(phone).not.toHaveAttribute("aria-invalid", "true");
+  await user.tab();
+  expect(phone).toHaveAttribute("aria-invalid", "true");
+  expect(phone).toHaveAccessibleDescription("Escribe un teléfono válido de 6 a 20 dígitos.");
+
+  await user.clear(phone);
+  await user.type(phone, "+1 (202) 555-0100");
+  await user.click(include);
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+    work_references: [{ full_name: "Persona de referencia", phone: "+1 (202) 555-0100", include_in_general_cv: true }],
+  }), expect.objectContaining({ requestKey: expect.any(String) }));
+});
+
 describe("ProfileEditor field help", () => {
   it("dismisses help with Escape before triggering the profile discard prompt", async () => {
     const user = userEvent.setup();

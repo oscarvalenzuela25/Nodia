@@ -61,6 +61,7 @@ export function readNodiaCvProfile(input: NodiaCvProfileInputDto) {
     certifications,
     languages,
     additional_sections,
+    work_references,
   } = input;
   const profile = {
     profile_name,
@@ -94,6 +95,16 @@ export function readNodiaCvProfile(input: NodiaCvProfileInputDto) {
       additional_sections: (additional_sections ?? []).map((row) =>
         normalizedFields({ ...row, lines: row.lines ?? [] }),
       ),
+      ...(work_references?.length
+        ? {
+            work_references: work_references.map((row) =>
+              normalizedFields({
+                ...row,
+                include_in_general_cv: row.include_in_general_cv ?? false,
+              }),
+            ),
+          }
+        : {}),
     }),
   };
 
@@ -140,8 +151,9 @@ export function withNodiaCvEntryIds(
   previous?: NodiaCvProfileData,
   newId = randomUUID,
 ): NodiaCvProfileData {
+  const { work_references, ...profile } = data;
   return {
-    ...data,
+    ...profile,
     experiences: assignIds(
       data.experiences,
       previous?.experiences ?? [],
@@ -184,5 +196,15 @@ export function withNodiaCvEntryIds(
       'additional_sections',
       newId,
     ),
+    ...(work_references
+      ? {
+          work_references: assignIds(
+            work_references,
+            previous?.work_references ?? [],
+            'work_references',
+            newId,
+          ),
+        }
+      : {}),
   };
 }

@@ -4,6 +4,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsEmail,
   IsIn,
   IsInt,
@@ -26,6 +27,7 @@ const MAX_LINES = 30;
 const MAX_REVISION = 2_147_483_647;
 const month = /^(?!0000)\d{4}-(?:0[1-9]|1[0-2])$/;
 const year = /^(?!0000)\d{4}$/;
+const referencePhone = /^\+?(?:[(). -]*[0-9]){6,20}[(). -]*$/;
 const validText =
   // oxlint-disable-next-line eslint/no-control-regex -- Reject controls that PostgreSQL and PDF text cannot safely preserve.
   /^[^\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uD800-\uDFFF]*$/u;
@@ -210,6 +212,20 @@ export class CvAdditionalSectionDto extends CvProfileEntryDto {
   @lines() lines?: string[];
 }
 
+export class CvWorkReferenceDto extends CvProfileEntryDto {
+  @requiredText() full_name!: string;
+  @optionalText() relationship?: string;
+
+  @requiredText(60)
+  @Matches(referencePhone)
+  phone!: string;
+
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @present
+  @IsBoolean()
+  include_in_general_cv?: boolean;
+}
+
 export class NodiaCvProfileInputDto {
   @requiredText(120) profile_name!: string;
   @requiredText() full_name!: string;
@@ -233,6 +249,8 @@ export class NodiaCvProfileInputDto {
   @collection(() => CvLanguageDto) languages?: CvLanguageDto[];
   @collection(() => CvAdditionalSectionDto)
   additional_sections?: CvAdditionalSectionDto[];
+  @collection(() => CvWorkReferenceDto)
+  work_references?: CvWorkReferenceDto[];
 }
 
 export class CreateNodiaCvProfileDto {
