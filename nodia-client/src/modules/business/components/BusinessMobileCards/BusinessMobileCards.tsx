@@ -236,6 +236,7 @@ export function ProductMobileCard({
   onEdit,
   onToggle,
   onImage,
+  onHistory,
   onPriceRule,
   onOcrDivision,
 }: {
@@ -248,11 +249,18 @@ export function ProductMobileCard({
   onEdit: (product: ProductEntity) => void;
   onToggle: (product: ProductEntity) => void;
   onImage?: (product: ProductEntity) => void;
+  onHistory?: (product: ProductEntity) => void;
   onPriceRule?: (product: ProductEntity) => void;
   onOcrDivision?: (product: ProductEntity) => void;
 }) {
   const { t, i18n } = useTranslation("business");
   const actions = useRecordActions(product, onEdit, onToggle);
+  if (onHistory) actions.push({
+    key: "product-history",
+    label: t("product_history.action"),
+    icon: <HistoryOutlined />,
+    onClick: () => onHistory(product),
+  });
   if (onOcrDivision && product.version !== undefined) actions.push({
     key: "ocr-division",
     label: t("invoice_price_division.catalog_action"),

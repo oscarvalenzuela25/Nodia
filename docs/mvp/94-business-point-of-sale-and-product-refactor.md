@@ -2202,3 +2202,52 @@ El comando de configuración conservó los precios, el stock y la regla
 vinculada. Pasaron 3.775 pruebas de Client en 479 archivos, el tipado,
 la compilación de Client y del Server de producción y la verificación
 del conocimiento.
+
+## 55. Historial de cambios desde Productos — 2026-12-01
+
+En **Negocios → Market → Productos**, elegir **Ver historial** en el menú
+de una fila o tarjeta móvil abre un panel a la derecha con el nombre del
+producto seleccionado. Los registros aparecen del más reciente al más antiguo,
+agrupados por día en `America/Santiago`. El panel indica la hora de cada evento
+y permite consultar registros anteriores por páginas.
+
+El panel muestra los valores registrados y presenta **Antes** y **Después**
+cuando existen instantáneas comparables para el campo. Los registros antiguos
+o incompletos conservan sólo los datos disponibles. Un campo sin evidencia
+histórica suficiente se distingue de un valor registrado como cero o sin
+asignar. El historial refleja lo que se registró sobre el producto. Los
+movimientos de inventario y las ventas tienen sus propias fuentes.
+
+Con sesión se consulta `GET /api/v1/product-logs` con el ID del producto
+seleccionado y la autorización de Negocios. En modo demo se consultan
+los registros de ese producto en IndexedDB. El panel muestra la carga
+inicial, informa si no hay historial y permite reintentar si falla la
+lectura. Se cierra con el control visible o con Escape y devuelve el foco
+al botón del menú que lo abrió.
+
+El acceso desde la tabla añade una consulta nativa. Los contratos de Server
+y las lecturas publicadas en NodiaAI mantienen su alcance.
+
+[Caso NEG-20 y variante NEG-DEMO-08](../QA/Negocios.md#casos) ·
+[Ficha candidata del panel](../nodia-ai/knowledge/businesses/features/product-history-panel.md).
+
+### 55.1 Verificación local
+
+Edge recorrió la entrada de Negocios con transporte sintético, un perfil de
+prueba con rol `super_admin` y 22 registros de un producto. En escritorio
+se comprobó la apertura con teclado, el orden de los días a ambos lados
+de medianoche en Santiago, el stock 5 → 0, la carga de la página 2 y el
+foco de regreso al botón de acciones al cerrar con Escape. Un 503 inicial
+mostró el estado de error y el reintento recuperó la cronología. El segundo
+producto mostró el estado vacío, con su propia consulta. Se verificaron
+1440 px en español y oscuro, y 390 y 320 px en inglés y claro.
+
+En el modo demo local se creó un producto con código `00042` y precio
+CLP 1.800. Tras editar el precio a CLP 2.300 y recargar, el panel recuperó
+el alta y la comparación desde IndexedDB. La recarga y apertura observadas
+hicieron cero solicitudes a `/api/v1/`. Se usó un origen local aislado.
+
+Client pasó el tipado y la compilación, lint y la suite de 3.799 pruebas
+en 486 archivos. Se repitieron 31 pruebas focalizadas del catálogo y de
+la consulta de historial con el código final. `knowledge:check` conservó
+48 documentos y 50 fragmentos publicados.

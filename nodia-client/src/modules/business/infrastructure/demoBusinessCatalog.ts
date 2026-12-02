@@ -14,7 +14,7 @@ import { productCodeFits } from "./productCodes";
 import { isStockQuantity } from "./productStock";
 import { barcodeValue } from "./salesPolicies";
 import type {
-  CreateProductPayload, GetProductsParams, GetProductsResponse, ProductEntity, ProductLogEntity,
+  CreateProductPayload, GetProductLogsResponse, GetProductsParams, GetProductsResponse, ProductEntity, ProductLogEntity,
   ProductPriceUpdateRule, UpdateProductPayload,
 } from "./types";
 
@@ -286,6 +286,26 @@ export function projectDemoProducts(state: BusinessDemoState, params: GetProduct
 
 export const getDemoProducts = async (params: GetProductsParams, signal?: AbortSignal) =>
   projectDemoProducts(await readBusinessDemo(signal), params);
+
+export function projectDemoProductHistory(
+  state: BusinessDemoState, businessId: string, productId: string, page: number, limit: number,
+): GetProductLogsResponse {
+  requireProduct(state, businessId, productId);
+  if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
+    throw new DemoStorageError("invalid");
+  }
+  const history = state.productLogs.filter(log => log.product_id === productId)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) ||
+      (b.product_version ?? 0) - (a.product_version ?? 0) || a.id.localeCompare(b.id));
+  return {
+    data: history.slice((page - 1) * limit, page * limit),
+    meta: { page, limit, total_items: history.length, total_pages: Math.ceil(history.length / limit) },
+  };
+}
+
+export async function getDemoProductHistory(businessId: string, productId: string, page: number, limit: number, signal?: AbortSignal) {
+  return projectDemoProductHistory(await readBusinessDemo(signal), businessId, productId, page, limit);
+}
 
 export async function getDemoProduct(businessId: string, id: string, signal?: AbortSignal) {
   const state = await readBusinessDemo(signal);

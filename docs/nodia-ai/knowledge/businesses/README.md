@@ -4,7 +4,7 @@
   "document_id": "businesses",
   "product_id": "businesses",
   "kind": "product",
-  "revision": 79,
+  "revision": 80,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -316,6 +316,12 @@
 
 Las rutas de `ops/lab/artifacts/` citadas debajo identifican originales locales ignorados por Git; no se distribuyen con un checkout ni con el paquete productivo. Se conservan sus nombres, hechos y fuentes portables ya enlazadas, sin copiar originales, alterar evidencias o ampliar aprobación/publicación. Esta revisión sólo corrige su presentación documental y sigue draft/unregistered, con approval:null.
 # Negocios — contexto de producto para NodiaAI
+
+## Historial de cambios desde Productos — 2026-12-01
+
+La [ficha candidata del panel](features/product-history-panel.md) recoge la
+consulta nativa por producto, la comparación de valores registrados y el
+ámbito local en modo demo. [Plan94 §55](../../../mvp/94-business-point-of-sale-and-product-refactor.md#55-historial-de-cambios-desde-productos--2026-12-01).
 
 ## Productos, inventario y POS sin sesión — candidato 2026-11-30
 
@@ -656,7 +662,7 @@ Los modos operativos son Agentic y API key conforme90/92. Function calling API n
 | Stock opcional de productos | [product-stock-tracking](features/product-stock-tracking.md) | Implementación local de altas y ventas con stock cero en [Plan94 §51](../../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29) | Ficha candidata. El catálogo publicado conserva sus contratos de lectura. | `/business` |
 | Actualización de precios entre productos | [Reglas de precios](features/product-price-calculator-and-invoice-binding.md#reglas-de-precios-entre-productos) | Reglas en flujos nativos de Productos y Facturas OCR | Ficha candidata, validación local en curso | `/business` |
 | Calculadora local y vinculación OCR revisada | [product-price-calculator-and-invoice-binding](features/product-price-calculator-and-invoice-binding.md) | Rev15: redondeo/división, use_ocr y folio opcional locales; QA final común registrada en evidencia2026-11-17. Cortes VM previos conservados en cuerpo | Draft/partial/unregistered/approval:null; sin nueva publicación | `/business` |
-| Historial de productos | [product-logs](features/product-logs.md) | Backend existente/parcial; gates en ficha | Sólo lecturas AI-15 publicadas; resto pendiente | `/tools/business` |
+| Historial de productos | [Registros](features/product-logs.md) y [panel nativo](features/product-history-panel.md) | Lectura paginada por producto | Sólo lecturas AI-15 publicadas; el panel pertenece a Client | `/tools/business` |
 | Punto de venta, ventas y reportes | [point-of-sale-and-sales](features/point-of-sale-and-sales.md) | POS manual desplegado por los recibos previos; ampliación local R24 pendiente de su integración/adopción | Rev5 conserva su aprobación histórica; R17 limita ventas a dos lecturas/cero escritores. Fichas R24 draft sin publicación nueva | `/tools/business`, y módulo NodiaAI para chat |
 | Ajustes de precio por partida — R24 | [sale-line-price-adjustments](features/sale-line-price-adjustments.md) | Implementación local; integración global/SQL/adopción pendientes del recibo R24 | Draft/unregistered/approval:null; dos lecturas de ventas, cero escritores | `/tools/business` |
 | Confirmación e impresión manual80mm — R24 | [manual-sale-ticket-printing](features/manual-sale-ticket-printing.md) | R20–R23 adoptados por sus recibos; cambios locales R24 con integración/adopción pendientes | Draft/unregistered/approval:null; sin herramientas IA ni publicación | `/tools/business` |

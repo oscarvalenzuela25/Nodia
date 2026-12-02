@@ -3,6 +3,11 @@
 Consultar las [suites de QA por producto](../QA/README.md) para ejecutar y
 documentar las verificaciones funcionales de este MVP.
 
+**Historial de cambios de Productos — 2026-12-01.** Desde el menú de una
+fila o tarjeta móvil se puede abrir el historial del producto, agrupado
+por día, con los valores anteriores y posteriores cuando están registrados.
+[Plan94 §55](94-business-point-of-sale-and-product-refactor.md#55-historial-de-cambios-desde-productos--2026-12-01).
+
 **Actividad de conexiones IA — 2026-11-30.** Ajustes permite activar y
 desactivar conexiones desde el listado y el detalle. Server reasigna el
 predeterminado al desactivar la conexión que lo tiene. Los selectores
