@@ -178,9 +178,12 @@ export const cvSavedAnalysisSchema = z.object({
     evidence.every((item) => requirementIds.has(item.requirement_id));
 });
 
+export const cvDraftKindSchema = z.enum(["profile", "offer"]);
+
 export const cvGenerationSchema = z
   .object({
     id: z.uuidv4(),
+    kind: cvDraftKindSchema.optional(),
     state: z.enum(["queued", "running", "ready", "failed", "unknown"]),
     profile_id: z.uuidv4(),
     profile_revision: z.int().positive(),
@@ -205,8 +208,10 @@ export const cvGenerationSchema = z
   })
   .refine((result) => {
     if (result.edit?.base_generation_id === result.id) return false;
+    if (result.kind === "profile" && (result.selection !== null || result.vacancy_title !== null ||
+        result.vacancy_company !== null || result.draft?.requirements.length || result.review?.evidence.length)) return false;
     if (result.selection === null &&
-        (!result.source_version || result.state !== "ready" || !result.review || result.edit)) return false;
+        ((!result.source_version && result.kind !== "profile") || result.state !== "ready" || !result.review || result.edit)) return false;
     if (!result.draft) return result.state !== "ready" && !result.review;
     if (result.state !== "ready" || result.language !== result.draft.locale) return false;
     const facts = [...result.draft.selectedFacts, ...result.draft.remainingFacts];
@@ -257,9 +262,11 @@ export type CvGenerationIntent = CvOffer & {
   profile_id: string;
   profile_revision: number;
   selection: NodiaAiSelection | null;
+  kind?: CvGeneration["kind"];
   source_version?: CvGeneration["source_version"];
 };
 export type CvGenerationInput = CvGenerationIntent & { selection: NodiaAiSelection };
+export type CvProfileDraftInput = Pick<CvGenerationIntent, "request_key" | "profile_id" | "profile_revision" | "language">;
 
 export function sameCvSelection(a: NodiaAiSelection | null, b: NodiaAiSelection | null) {
   return (
@@ -290,6 +297,7 @@ export function cvInputIdentity(input: Omit<CvGenerationIntent, "request_key">) 
     selection?.effort_id,
     input.source_version?.id,
     input.source_version?.template,
+    input.kind === "profile",
   ]);
 }
 
@@ -298,6 +306,7 @@ export function receivedCvIntent(receipt: CvGeneration, input: CvGenerationInten
     receipt.profile_id === input.profile_id &&
     receipt.profile_revision === input.profile_revision &&
     receipt.language === input.language &&
+    (receipt.kind === "profile") === (input.kind === "profile") &&
     receipt.vacancy_title === (input.vacancy_title || null) &&
     receipt.vacancy_company === (input.vacancy_company || null) &&
     receipt.source_version?.id === input.source_version?.id &&

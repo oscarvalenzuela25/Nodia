@@ -20,6 +20,7 @@ import type { StartNodiaCvGenerationDto } from './dto/nodia-cv-generation.dto.js
 import { cvGenerationDispatchSeconds } from './policies/nodia-cv-generation-deadline.js';
 import { cvGenerationError } from './policies/nodia-cv-generation-errors.js';
 import { cvGenerationProfileId } from './policies/nodia-cv-generation-status.js';
+import { CV_PROFILE_DRAFT_PURPOSE } from './policies/nodia-cv-profile-draft.js';
 import {
   CV_VERSION_COPY_PURPOSE,
   type prepareCvVersionDraft,
@@ -55,12 +56,17 @@ type Admission = {
   sourceVersion: CvSourceVersion | null;
 };
 
-type VersionCopy = ReturnType<typeof prepareCvVersionDraft> & {
+type ReadyDraft = {
   id: string;
   owner: string;
   sessionId: string;
   requestKey: string;
   requestHash: string;
+  profile: NodiaCvProfileDetail;
+  draft: CvTailoringDraft;
+  review: CvDraftReviewContent;
+};
+type VersionCopy = ReadyDraft & ReturnType<typeof prepareCvVersionDraft> & {
   vacancyTitle: string | null;
   vacancyCompany: string | null;
 };
@@ -122,31 +128,45 @@ export class NodiaCvGenerationStore {
     return row ?? null;
   }
 
-  async copyVersion(manager: EntityManager, a: VersionCopy) {
+  copyVersion(manager: EntityManager, copy: VersionCopy) {
+    return this.insertReady(manager, copy, copy);
+  }
+
+  createProfileDraft(manager: EntityManager, draft: ReadyDraft) {
+    return this.insertReady(manager, draft);
+  }
+
+  private async insertReady(
+    manager: EntityManager,
+    a: ReadyDraft,
+    copy?: Pick<VersionCopy, 'source' | 'vacancyTitle' | 'vacancyCompany'>,
+  ) {
     const [row] = await manager.query<CvGenerationRow[]>(
-      `INSERT INTO nodia_cv_generations (id,owner_user_id,auth_session_public_id,profile_revision,
+      `INSERT INTO nodia_cv_generations (id,owner_user_id,auth_session_public_id,profile_id,profile_revision,
          request_key,request_hash,state,language,purpose_version,prompt_version,profile_snapshot,offer_text,
          vacancy_title,vacancy_company,configuration_generation,session_generation,resource_key,scope_hash,
          draft,review,review_revision,queue_expires_at,expires_at,source_version)
-       VALUES ($1,$2,$3,$4,$5,$6,'ready',$7,$8,'',$9::jsonb,'',$10,$11,'','','',$6,
-         $12::jsonb,$13::jsonb,1,clock_timestamp(),clock_timestamp()+interval '24 hours',$14::jsonb)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'ready',$8,$9,'',$10::jsonb,$11,$12,$13,'','','',$7,
+         $14::jsonb,$15::jsonb,1,clock_timestamp(),clock_timestamp()+interval '24 hours',$16::jsonb)
        ON CONFLICT (owner_user_id,request_key) DO NOTHING
        RETURNING *`,
       [
         a.id,
         a.owner,
         a.sessionId,
+        copy ? null : a.profile.id,
         a.profile.revision,
         a.requestKey,
         a.requestHash,
         a.draft.locale,
-        CV_VERSION_COPY_PURPOSE,
+        copy ? CV_VERSION_COPY_PURPOSE : CV_PROFILE_DRAFT_PURPOSE,
         JSON.stringify(a.profile),
-        a.vacancyTitle,
-        a.vacancyCompany,
+        copy && copy.source.kind !== 'profile' ? '' : null,
+        copy?.vacancyTitle ?? null,
+        copy?.vacancyCompany ?? null,
         JSON.stringify(a.draft),
         JSON.stringify(a.review),
-        JSON.stringify(a.source),
+        copy ? JSON.stringify(copy.source) : null,
       ],
     );
     return row ?? null;
@@ -161,6 +181,7 @@ export class NodiaCvGenerationStore {
        VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',$8,$9,$10,$11::jsonb,$12,$13,$14,$15::jsonb,$16,$17,
          $18,$19,$20,clock_timestamp()+$21*interval '1 second',
          least(clock_timestamp()+interval '24 hours',$22::timestamptz),$23::jsonb,$24::jsonb)
+       ON CONFLICT (owner_user_id,request_key) DO NOTHING
        RETURNING *`,
       [
         a.id,
@@ -189,7 +210,7 @@ export class NodiaCvGenerationStore {
         a.sourceVersion ? JSON.stringify(a.sourceVersion) : null,
       ],
     );
-    return row;
+    return row ?? null;
   }
 
   async hasUnresolvedEdit(

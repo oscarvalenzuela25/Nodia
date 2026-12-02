@@ -16,6 +16,7 @@ import {
   type CvGeneration,
   type CvGenerationInput,
   type CvGenerationIntent,
+  type CvProfileDraftInput,
   type CvReviewSave,
 } from "./generationSchema";
 import type { CvVersionSummary } from "./pdfVersions";
@@ -40,6 +41,19 @@ export async function startCvGeneration(intent: CvGenerationInput, version: numb
   return verifiedReceipt(response.data, intent);
 }
 
+export async function prepareCvProfileDraft(input: CvProfileDraftInput, version: number) {
+  const response = await mainInstance.post<unknown>(`${root}/drafts/from-profile`, input, scopeHeaders(version));
+  const intent: CvGenerationIntent = {
+    ...input,
+    kind: "profile",
+    selection: null,
+    offer_text: "",
+    vacancy_title: "",
+    vacancy_company: "",
+  };
+  return { intent, receipt: verifiedReceipt(response.data, intent) };
+}
+
 const recoverySchema = z.object({
   recovery: z.object({ offer_text: z.string(), profile: profileRecordSchema }),
 });
@@ -51,7 +65,8 @@ function parseCvRecovery(data: unknown, requestKey: string) {
   if (profile.id !== receipt.profile_id || profile.revision !== receipt.profile_revision)
     throw new Error("Unexpected recovered CV profile revision");
   const archive = receipt.source_version;
-  const offerSchema = archive ? cvOfferSchema.extend({ offer_text: z.literal("") }) : cvOfferSchema;
+  const offerSchema = archive || receipt.kind === "profile"
+    ? cvOfferSchema.extend({ offer_text: z.literal("") }) : cvOfferSchema;
   const offer = offerSchema.parse({
     offer_text: recovery.offer_text,
     language: receipt.language,
@@ -64,6 +79,7 @@ function parseCvRecovery(data: unknown, requestKey: string) {
     profile_id: profile.id,
     profile_revision: profile.revision,
     selection: receipt.selection,
+    kind: receipt.kind,
     source_version: archive,
   };
   return { input, profile, receipt };
@@ -85,6 +101,7 @@ export async function copySavedCvDraft(saved: CvVersionSummary, requestKey: stri
   );
   const { input: intent, profile, receipt } = parseCvRecovery(data, requestKey);
   if (receipt.selection !== null || receipt.source_version?.id !== saved.id ||
+      (receipt.kind === "profile") !== (saved.kind === "profile") ||
       receipt.source_version.template !== saved.template || receipt.language !== saved.language ||
       receipt.vacancy_title !== saved.vacancy_title || receipt.vacancy_company !== saved.vacancy_company) {
     throw new Error("Unexpected archived Nodia CV source");

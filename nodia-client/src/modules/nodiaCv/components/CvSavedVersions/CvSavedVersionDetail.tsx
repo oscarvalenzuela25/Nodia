@@ -140,7 +140,7 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDel
           )}
           <CvPdfReview key={data.id + ":" + data.sha256} description={data} bytes={file.data ?? null}
             filename={`nodia-cv-${data.version_number}.pdf`} showTextOnOpen />
-          <CvRequirements analysis={data.analysis} />
+          {data.kind !== "profile" && <CvRequirements analysis={data.analysis} />}
         </Stack>
       )}
     </BaseModal>

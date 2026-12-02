@@ -47,7 +47,7 @@ export class NodiaCvSelectionDto implements AiSelection {
   effort_id: string | null = null;
 }
 
-export class StartNodiaCvGenerationDto {
+export class CreateNodiaCvProfileDraftDto {
   @ApiProperty({ type: String, format: 'uuid' })
   @IsUUID('4')
   request_key!: string;
@@ -65,7 +65,9 @@ export class StartNodiaCvGenerationDto {
   @ApiProperty({ enum: ['es', 'en'] })
   @IsIn(['es', 'en'])
   language!: 'es' | 'en';
+}
 
+export class StartNodiaCvGenerationDto extends CreateNodiaCvProfileDraftDto {
   @ApiProperty({ type: String, maxLength: CV_MAX_OFFER_BYTES })
   @trim
   @IsString()

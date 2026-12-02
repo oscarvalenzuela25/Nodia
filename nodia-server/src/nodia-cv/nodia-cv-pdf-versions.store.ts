@@ -28,7 +28,8 @@ type CvSavedPdfBytes = {
   sha256: string;
   version_number: number;
 };
-type CvVersionSummaryJson = Omit<NodiaCvVersionSummaryDto, 'created_at'> & {
+type CvVersionRow<T> = Omit<T, 'kind'> & { kind: 'profile' | null };
+type CvVersionSummaryJson = CvVersionRow<Omit<NodiaCvVersionSummaryDto, 'created_at'>> & {
   created_at: string;
 };
 
@@ -36,6 +37,7 @@ const selection = `id,generation_id,review_revision AS revision,template,languag
   format,renderer,sha256,page_count,extracted_text,missing_contact`;
 const summary = `v.id,v.version_number,v.profile_name,v.vacancy_title,v.vacancy_company,
   v.language,v.template,v.created_at`;
+const kindProjection = `CASE WHEN v.snapshot->>'kind'='profile' THEN 'profile' END AS kind`;
 const diagnostic =
   'format,renderer,sha256,page_count,extracted_text,missing_contact';
 
@@ -112,15 +114,16 @@ export class NodiaCvPdfVersionsStore {
       `SELECT
         (SELECT count(*)::int FROM nodia_cv_versions WHERE owner_user_id=$1) AS total,
         ARRAY(SELECT row_to_json(page) FROM (
-          SELECT ${summary} FROM nodia_cv_versions v WHERE v.owner_user_id=$1
+          SELECT ${summary},${kindProjection} FROM nodia_cv_versions v WHERE v.owner_user_id=$1
           ORDER BY v.version_number DESC OFFSET $2 LIMIT $3
         ) page) AS items`,
       [owner, (page - 1) * limit, limit],
     );
     return {
-      items: result.items.map((item) => ({
+      items: result.items.map(({ kind, ...item }) => ({
         ...item,
         created_at: new Date(item.created_at),
+        ...(kind ? { kind } : {}),
       })),
       total: result.total,
       page,
@@ -129,14 +132,16 @@ export class NodiaCvPdfVersionsStore {
   }
 
   async detail(manager: EntityManager, owner: string, id: string) {
-    const [row] = await manager.query<NodiaCvVersionDetailDto[]>(
-      `SELECT ${summary},p.format,p.renderer,p.sha256,p.page_count,p.extracted_text,p.missing_contact,v.analysis
+    const [row] = await manager.query<CvVersionRow<NodiaCvVersionDetailDto>[]>(
+      `SELECT ${summary},${kindProjection},p.format,p.renderer,p.sha256,p.page_count,p.extracted_text,p.missing_contact,v.analysis
        FROM nodia_cv_versions v JOIN nodia_cv_version_pdfs p
          ON p.version_id=v.id AND p.owner_user_id=v.owner_user_id
        WHERE v.owner_user_id=$1 AND v.id=$2`,
       [owner, id],
     );
-    return row;
+    if (!row) return undefined;
+    const { kind, ...detail } = row;
+    return kind ? { ...detail, kind } : detail;
   }
 
   async draftSource(manager: EntityManager, owner: string, id: string) {
@@ -216,7 +221,7 @@ export class NodiaCvPdfVersionsStore {
       id: string;
       profileName: string;
       snapshot: unknown;
-      analysis: NodiaCvVersionAnalysisDto;
+      analysis: NodiaCvVersionAnalysisDto | null;
     },
   ) {
     await manager.query(
@@ -238,7 +243,7 @@ export class NodiaCvPdfVersionsStore {
         draft.language,
         pdf.template,
         JSON.stringify(version.snapshot),
-        JSON.stringify(version.analysis),
+        version.analysis ? JSON.stringify(version.analysis) : null,
       ],
     );
     await manager.query(

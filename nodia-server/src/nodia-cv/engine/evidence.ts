@@ -112,7 +112,7 @@ export function cvPresentationSectionOrder(explicit?: CvEvidenceSection[]) {
 
 export function indexCvEvidence(
   profile: NodiaCvProfileDetail,
-  minimize: (value: string) => string,
+  minimize: ((value: string) => string) | null,
   observe?: EvidenceSourceObserver,
 ): CvEvidenceFact[] {
   const facts: CvEvidenceFact[] = [];
@@ -125,8 +125,9 @@ export function indexCvEvidence(
     const groupId = `g${++groupIndex}`;
     for (const [field, value] of fields) {
       for (const item of typeof value === 'string' ? [value] : (value ?? [])) {
-        const text = minimize(item);
-        const fact = /[\p{L}\p{N}]/u.test(text)
+        const text = minimize ? minimize(item) : item;
+        const hasText = minimize ? /[\p{L}\p{N}]/u.test(text) : Boolean(text.trim());
+        const fact = hasText
           ? { id: `e${facts.length + 1}`, section, groupId, field, text }
           : undefined;
         if (fact) facts.push(fact);
@@ -162,6 +163,7 @@ export function indexCvEvidence(
       ['end_month', row.end_month],
       ['contributions', row.contributions],
       ['technologies', row.technologies],
+      ...(!minimize ? [['url', row.url] as const] : []),
     ]);
   for (const row of profile.skill_areas)
     addGroup('skills', [
@@ -179,7 +181,10 @@ export function indexCvEvidence(
   for (const row of profile.certifications)
     addGroup(
       'certification',
-      [['name', row.name], ['issuer', row.issuer], ['year', row.year]],
+      [
+        ['name', row.name], ['issuer', row.issuer], ['year', row.year],
+        ...(!minimize ? [['credential_id', row.credential_id] as const] : []),
+      ],
       row.verification_url,
     );
   for (const row of profile.languages)
