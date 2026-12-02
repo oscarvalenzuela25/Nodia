@@ -17,7 +17,7 @@ export async function verifyProductDetailSave({ source, send, recorder, business
   const galleryUploads = path + '/image-uploads';
   const legacyUploads = `/businesses/${business}/product-image-uploads`;
   const legacyCover = `/businesses/${business}/products/${productId}/image`;
-  const get = (actor = '1') => send('GET', path, actor);
+  const get = (actor = '1') => send('GET', path + '?gallery=full', actor);
   const commit = (command, actor = '1') => send('PUT', path, actor, command);
   const recover = (key, actor = '1') => send('GET', path + '/changes/' + key, actor);
   const command = (version, changes, imageIds) => ({
@@ -111,11 +111,19 @@ export async function verifyProductDetailSave({ source, send, recorder, business
   assert.deepEqual(response(await recover(winner.request_key), 200), winningReceipt);
   assert.deepEqual(response(await commit(winner), 200), winningReceipt);
   response(await commit({ ...winner, changes: { name: 'Edited request with same identity' } }), 409);
+  const signaturesBeforeFull = recorder.signatures.length;
   const saved = response(await get(), 200);
+  assert.equal(recorder.signatures.length - signaturesBeforeFull, 10);
   assert.equal(saved.product.name, winner.changes.name);
   assert.equal(saved.product.version, 2);
   assert.equal(saved.product.publication_version, 2);
   assert.deepEqual(saved.images.map((image) => [image.id, image.position]), order.map((id, index) => [id, index + 1]));
+  const signaturesBeforeCover = recorder.signatures.length;
+  const previousClient = response(await send('GET', path), 200);
+  assert.deepEqual(previousClient, { ...saved, images: saved.images.slice(0, 1) });
+  assert.equal(recorder.signatures.length - signaturesBeforeCover, 1);
+  assert.deepEqual(response(await send('GET', path + '?gallery=unknown'), 200), previousClient);
+  response(await get('2'), 404);
   assert.equal(response(await send('GET', legacyCover), 200).id, order[0]);
   const noChange = response(await commit(command(2, { name: saved.product.name }, order)), 200);
   assert.deepEqual(noChange.result, winningReceipt.result);

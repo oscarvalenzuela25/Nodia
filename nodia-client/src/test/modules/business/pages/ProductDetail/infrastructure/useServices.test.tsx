@@ -58,7 +58,7 @@ describe("private product detail query", () => {
     await waitFor(() => expect(result.current.data).toEqual(detail));
     expect(mainInstance.get).toHaveBeenCalledWith(
       expect.stringMatching(new RegExp(`/businesses/${scope.businessId}/products/${scope.productId}/detail$`)),
-      { signal: expect.any(AbortSignal) },
+      { signal: expect.any(AbortSignal), params: { gallery: "full" } },
     );
 
     await act(async () => { await result.current.refetch(); });

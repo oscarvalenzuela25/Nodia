@@ -71,8 +71,18 @@ export class GetProductDetailUseCase {
     private readonly storage: StorageService,
   ) {}
 
-  async execute(businessId: string, productId: string, actor: ActorReference) {
-    const initial = await this.readSnapshot(businessId, productId, actor);
+  async execute(
+    businessId: string,
+    productId: string,
+    actor: ActorReference,
+    includeGallery = false,
+  ) {
+    const initial = await this.readSnapshot(
+      businessId,
+      productId,
+      actor,
+      includeGallery,
+    );
     if (!initial.gallery.length) return projectDetail(initial.product, []);
 
     const signed = new Map(
@@ -87,7 +97,12 @@ export class GetProductDetailUseCase {
     );
     // Signing can outlive a change of owner, session, permission or gallery.
     // Only the latest authorized gallery can be associated with this version.
-    const current = await this.readSnapshot(businessId, productId, actor);
+    const current = await this.readSnapshot(
+      businessId,
+      productId,
+      actor,
+      includeGallery,
+    );
     return projectDetail(
       current.product,
       current.gallery.map(({ storage_key, ...image }) => {
@@ -103,6 +118,7 @@ export class GetProductDetailUseCase {
     businessId: string,
     productId: string,
     actor: ActorReference,
+    includeGallery: boolean,
   ) {
     return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
       await assertProductDetailAccess(
@@ -139,7 +155,12 @@ export class GetProductDetailUseCase {
 
       return {
         product,
-        gallery: await readProductGallery(manager, businessId, productId),
+        gallery: await readProductGallery(
+          manager,
+          businessId,
+          productId,
+          includeGallery,
+        ),
       };
     });
   }

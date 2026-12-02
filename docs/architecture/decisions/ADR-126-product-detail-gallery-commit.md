@@ -28,7 +28,7 @@ Un intento cargado conserva posición nula. El caso de uso de la ficha reclama �
 
 Al cambiar publicación, el commit también comprueba la revisión editorial de [ADR127](ADR-127-product-publication-revision.md). La versión comercial se comparte entre los cambios de catálogo y galería. Una edición exclusivamente editorial conserva esa versión.
 
-El catálogo, POS y los lectores históricos siguen usando la proyección de portada. Los endpoints legacy de completar y quitar preservan secundarias. Si se completa una carga sin portada, se ubica primera. Si se quita la portada, se promueve la siguiente. URLs y claves se mantienen privadas y la proyección de galería requiere autoridad de detalle.
+El catálogo, POS y los lectores históricos siguen usando la proyección de portada. El Client anterior también conserva la respuesta singular de la ficha. El Client actual solicita `gallery=full`. Los endpoints legacy de completar y quitar preservan secundarias. Si se completa una carga sin portada, se ubica primera. Si se quita la portada, se promueve la siguiente. URLs y claves se mantienen privadas y la proyección de galería requiere autoridad de detalle.
 
 ## Consecuencias
 

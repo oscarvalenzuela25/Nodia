@@ -312,7 +312,7 @@ mainInstance.defaults.adapter = async (request) => {
         updated_at: new Date(product.updated_at ?? createdAt).toISOString(),
       },
       provider: provider ? { id: provider.id, name: provider.name } : null,
-      images: existingImages,
+      images: request.params?.gallery === "full" ? existingImages : existingImages.slice(0, 1),
     });
   }
   const commerce = salesFixture(request, products, business.id);

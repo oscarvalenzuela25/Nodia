@@ -1,6 +1,6 @@
 # Ficha de producto, publicación y galería
 
-> Plan del 2026-12-02. Prototipo entregado. PD-02 a PD-05 implementadas en la rama de trabajo.
+> Plan del 2026-12-02. Prototipo entregado. PD-02 a PD-06 verificadas en la rama de trabajo.
 > Base del relevamiento: `origin/development` en `a9bc571af`.
 
 [Abrir prototipo navegable](product-detail-mockup.html) · [Ficha funcional candidata](../../nodia-ai/knowledge/businesses/features/product-detail-and-publication.md) · [ADR de galería y commit](../../architecture/decisions/ADR-126-product-detail-gallery-commit.md) · [ADR de revisión editorial](../../architecture/decisions/ADR-127-product-publication-revision.md)
@@ -50,7 +50,7 @@ En esta fase, mantener filtros y exportación CSV existentes. Si BulkUpdate here
 - **Client** abre `/business/:businessId/products/:productId` desde el icono principal de la primera columna de la fila y desde **Ir al detalle del producto** en el menú de acciones. La tarjeta móvil ofrece los mismos accesos. Usa `renderModule(BUSINESS_ROUTE, …)`, una carga diferida y el destino canónico `/business` de [ADR092](../../architecture/decisions/ADR-092-stable-module-navigation-routes.md). Las dos entradas se muestran con autoridad informada por Server. Atrás conserva la vista anterior cuando parte del catálogo, incluidos filtros y página. El enlace directo tiene retorno seguro a `/business/:businessId?section=products`, sin aceptar una URL arbitraria del navegador. No crear módulos ni asignaciones nuevos.
 - **Server** expone `GET /api/v1/businesses/:businessId/products/:productId/detail`. Devuelve `{ product, business, provider, images }` con una proyección explícita del producto, revisiones comercial y editorial, negocio y proveedor con ID y nombre, y `provider=null` si no existe un proveedor del mismo negocio. Los IDs bigint se mantienen como texto y el par de IDs debe pertenecer a la misma fila. Las respuestas de lectura llevan `Cache-Control: private, no-store`.
 - Resolver primero sesión vigente y módulo Negocios para el dueño. Releer el propietario del negocio desde la base, con bypass de módulo y ámbito para `super_admin` activo según la autoridad común. Colaborador, ajeno, ID inexistente y par producto/negocio incorrecto obtienen una respuesta uniforme `404` tras el guard, sin proyección ni enlaces de medios. La falta de sesión conserva la respuesta de autenticación existente y la falta de módulo sigue la política HTTP común. Retirar el acceso impide nuevas lecturas, persistencia y renovación de URLs. Una URL firmada previamente emitida conserva su vencimiento existente.
-- La ficha devuelve hasta diez imágenes listas en orden de galería. Firma URLs por 300 segundos y relee sesión, módulo, propiedad, par de IDs y galería antes de responder. Un medio nuevo durante la firma, o un fallo del firmador, se trata como indisponibilidad temporal. La ficha se relee para renovar URLs.
+- El Client actual solicita `GET …/detail?gallery=full` para recibir hasta diez imágenes listas y ordenadas. La lectura sin ese valor conserva la proyección de portada del Client anterior. Server firma sólo los medios solicitados por 300 segundos y relee sesión, módulo, propiedad, par de IDs y medios antes de responder. Un medio nuevo durante la firma, o un fallo del firmador, se trata como indisponibilidad temporal. La ficha se relee para renovar URLs.
 - `PUT …/detail`, la consulta del recibo y las reservas, carga y observación de imágenes aplican la autoridad vigente de la ficha. Las acciones existentes conservan sus contratos de catálogo.
 - Aislar las claves de TanStack por sesión, negocio y producto. Ante identidad distinta, cambio de negocio o denegación definitiva, retirar los datos y archivos locales de la ficha anterior. Un fallo transitorio conserva la edición de la sesión actual.
 
@@ -60,7 +60,7 @@ Rutas relativas al prefijo HTTP actual. `detalle` en esta tabla representa `/bus
 
 | Operación | Entrada | Resultado |
 | --- | --- | --- |
-| `GET detalle` | Negocio y producto, sesión vigente. | `images=[]` para galería vacía, o hasta diez imágenes ordenadas con ID, URL temporal, dimensiones, tipo y tamaño en bytes. La portada ocupa la posición 1. |
+| `GET detalle` | Negocio y producto, sesión vigente. Parámetro opcional `gallery=full`. | `images=[]` para ficha sin portada. La lectura predeterminada devuelve una portada como máximo. Al solicitar la galería completa se obtienen hasta diez imágenes ordenadas con ID, URL temporal, dimensiones, tipo y tamaño en bytes. La portada ocupa la posición 1. |
 | `PUT detalle` | `request_key` UUID v4, `expected_version` entero positivo, `expected_publication_version` cuando se envía publicación, `changes?` con los campos editables y `image_ids?` con el orden final de UUID. Las relaciones y precios conservan las validaciones de producto. | `{request_key,status:"committed",result:{product_id,version,publication_version}}`. La UI relee la ficha autorizada. Una versión obsoleta o la misma intención con contenido distinto producen conflicto. |
 | `GET detalle/changes/:intentId` | Misma autoridad, actor e IDs para recuperar la escritura. | El mismo recibo confirmado o `{request_key,status:"unconfirmed"}`. Consultar el estado no reenvía el comando ni renueva URLs. |
 | `POST detalle/image-uploads`, `PUT detalle/image-uploads/:id/content`, `GET detalle/image-uploads/:id` | Reservar con `request_key` UUID v4 y `expected_product_version`, cargar un único archivo multipart `file`, y consultar el intento del producto y actor exactos. | ID y estado de la reserva. La URL sólo se entrega después de incorporar el medio mediante el guardado de la ficha. |
@@ -120,7 +120,7 @@ El visor antiguo puede seguir reemplazando o quitando la portada según su contr
 | **PD-03 · Publicación en OCR** | Client: diálogo de edición, borrador, armado de comandos y vínculo manual. Server: parser y persistencia transaccional de confirmación. Enviar el campo en filas existentes si hubo un cambio explícito. | Confirmación, omisión, alta, recuperación, huella histórica y rechazo atómico por revisión obsoleta comprobados localmente. El microservicio OCR y sus proveedores conservan su contrato. [Evidencia](../../evidence/ocr-product-publication-pd03-20261202.md). |
 | **PD-04 · Detalle privado y lectura** | Server: proyección, endpoint de lectura, política HTTP y autorización específica. Client: ruta lazy y guard de módulo, icono principal y enlace en menú desde tabla y tarjeta, retorno al catálogo, portada de lectura, drawer de historial compartido y modales existentes. | Propietario y `super_admin` autorizados. Colaborador, actor ajeno, recurso inexistente, ID cruzado, falta de módulo/sesión y revocación comprobados en HTTP local. [Evidencia de la ficha y controles](../../evidence/product-detail-pd04-20261202.md). |
 | **PD-05 · Galería durable y edición** | Server: migración y backfill, almacenamiento, worker, portada compatible, PUT versionado y recibo. Client: editor, vista previa, carga múltiple, orden, retiro confirmado y salida protegida. | Límite de diez, portada, concurrencia, fallo de storage y recuperación comprobados en laboratorio. [Evidencia PD-05](../../evidence/product-detail-pd05-20261202.md). |
-| **PD-06 · Integración y entrega** | `docs/QA/Negocios.md`, Client y Server. Actualizar conocimiento candidato con resultados reales. Comprobar migración sobre un snapshot aislado, release coordinada, regresión POS/OCR, navegación, accesibilidad, responsive y limpieza. | Recibo por commit, entorno y caso con suite y evidencia. Integraciones Server/PostgreSQL y Client desde entradas reales. Adoptar por entorno según procedimiento habitual y documentar la versión efectiva. |
+| **PD-06 · Integración y entrega** | `docs/QA/Negocios.md`, Client y Server. Ensayo de migración y reversión, compatibilidad de portada, regresión POS/OCR, navegación y reintento local. | Cierre de laboratorio con snapshot restaurado, Nest/PostgreSQL y Edge. La adopción compartida se registra por entorno según el procedimiento de corte. [Recibo PD-06](../../evidence/product-detail-pd06-20261202.md). |
 
 Orden de dependencias: PD-01 → PD-02. PD-03 y PD-04 pueden avanzar en paralelo con ámbitos claros una vez fijado el contrato común. PD-05 depende de PD-04 y usa el campo de PD-02. PD-06 integra todo. Proyectos afectados: `nodia-client`, `nodia-server` y documentación. El storage y sus credenciales siguen el contrato existente.
 
@@ -136,7 +136,7 @@ Orden de dependencias: PD-01 → PD-02. PD-03 y PD-04 pueden avanzar en paralelo
 | Galería | Set vacío y máximo, orden/portada, nombre largo, archivo inválido, objeto ausente, versiones concurrentes, doble clic, reintento tras respuesta perdida, idempotencia con payload distinto, abandono y limpieza sin retirar fotos activas. Abrir **Quitar**, cancelar por botón y Escape, y confirmar sólo una imagen con otros cambios pendientes. Verificar portada y foco tras confirmar y que el guardado es el único punto de persistencia. Además, reemplazo/retiro de portada por la ruta singular. |
 | UI | Escritorio 1440, tablet 768 y móvil 390/320, ES/EN, ambos temas, teclado y foco. Probar guardado, cancelar modal, salir/volver, recargar con borrador, deshacer hasta limpio, estado vacío y errores. Medir la carga de imágenes sólo en rutas afectadas y fallos de carga diferida con reintento local. |
 
-El entregable inicial verifica el HTML con fotos ficticias. Los checks de Nodia, roles, persistencia y POS pertenecen a las etapas de implementación. El conocimiento candidato permanece fuera del catálogo publicado de NodiaAI.
+El entregable inicial verifica el HTML con fotos ficticias. Los resultados de Nodia, roles, persistencia y POS figuran en el recibo de integración y las evidencias por etapa. El conocimiento candidato permanece fuera del catálogo publicado de NodiaAI.
 
 ### Verificación de PD-01
 
@@ -145,3 +145,32 @@ El entregable inicial verifica el HTML con fotos ficticias. Los checks de Nodia,
 - Se comprobó el drawer de historial a la derecha en escritorio y a ancho completo en móvil, y la apertura de las demás acciones como modales. En el retiro de imágenes se comprobó Cancelar, Escape, retorno de foco y confirmación conservando nombre y publicación editados.
 - Se comprobó que el icono de la primera columna y el menú abren la misma ficha. Enter activa el icono. La expansión de precios sigue disponible y volver restaura su estado y el foco. Se verificó el listado a 1440, 768 y 600 px, y la tarjeta a 390 y 320 px.
 - El compilador de conocimiento validó la ficha de referencia como excluida del bundle publicado.
+
+## 9. Corte y recuperación de la entrega
+
+La unidad de corte de PD-06 abarca el Server, su worker de imágenes y el
+Client. Ambos binarios de Server deben conocer la posición de galería
+antes de aceptar secundarias. Usar el mecanismo de releases de Negocios
+con backup verificable, mantenimiento, drenaje y un recibo por entorno.
+[Procedimiento de producción](../../../ops/production/README.md) ·
+[Orden de adopción y recuperación](../../mvp/99-production-deployment-and-cicd-plan.md).
+
+1. Verificar la restauración de un snapshot aislado y registrar la base,
+   la versión instalada y las operaciones de imagen pendientes. Drenar API
+   y worker anteriores antes de aplicar las migraciones del candidato.
+2. Aplicar la publicación base, el backfill de posición y la tabla de
+   recibos en ese orden. Comprobar conteos, identidad de portada, intentos,
+   revisiones comerciales y datos históricos antes de reabrir escrituras.
+3. Arrancar API y worker del candidato, comprobar lectura del Client
+   previo y activar el Client nuevo. El listado, POS y el Client anterior
+   consumen sólo portada. La galería completa requiere la solicitud
+   explícita del Client nuevo y conserva la autoridad de la ficha.
+4. Confirmar los casos NEG-21 a NEG-24 con las interfaces disponibles en
+   ese entorno, verificar recibos y retirar recursos de prueba. Registrar
+   los componentes y el commit efectivos. [Suite Negocios](../../QA/Negocios.md).
+
+Si el corte se interrumpe después de registrar una galería o un recibo,
+mantener el esquema y usar un binario compatible con el orden de galería y
+su limpieza. Las migraciones de reversión protegen la edición registrada.
+Una restauración requiere un snapshot verificado y conciliación de cambios
+posteriores al respaldo. [ADR126](../../architecture/decisions/ADR-126-product-detail-gallery-commit.md).

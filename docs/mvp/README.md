@@ -7,7 +7,8 @@ documentar las verificaciones funcionales de este MVP.
 independiente de POS, PD-03 la integra a la confirmación OCR y PD-04
 incorpora la ficha privada con historial y acciones del catálogo. PD-05
 añade edición en la ficha, vista previa, galería de hasta diez imágenes y
-guardado transaccional. [Plan por etapas](../features/businesses/06-product-detail-publishing-plan.md).
+guardado transaccional. PD-06 verifica el corte y la compatibilidad de
+portada con Clients anteriores. [Plan por etapas](../features/businesses/06-product-detail-publishing-plan.md).
 
 **Historial de cambios de Productos — 2026-12-01.** Desde el menú de una
 fila o tarjeta móvil se puede abrir el historial del producto, agrupado

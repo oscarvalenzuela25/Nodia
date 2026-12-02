@@ -181,7 +181,7 @@ export function isProductDetailUnavailable(error: unknown) {
 export async function getProductDetail(businessId: string, productId: string, signal: AbortSignal): Promise<ProductDetailData> {
   const { data } = await mainInstance.get<unknown>(
     detailPath(businessId, productId),
-    { signal },
+    { signal, params: { gallery: "full" } },
   );
   const detail = detailSchema.parse(data);
   if (detail.business.id !== businessId || detail.product.business_id !== businessId || detail.product.id !== productId ||

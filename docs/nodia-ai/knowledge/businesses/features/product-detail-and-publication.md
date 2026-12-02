@@ -4,11 +4,11 @@
   "document_id": "businesses.product-detail-and-publication",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "PD-02 a PD-04 incorporan publicación base, confirmación OCR y ficha privada. PD-05 implementa edición en la ficha, galería de hasta diez imágenes, vista previa, confirmaciones y guardado versionado con recibo por intención en laboratorio. PD-06 cubre adopción y corte por entorno."
+    "notes": "PD-02 a PD-05 incorporan publicación, confirmación OCR, ficha privada, galería y edición versionada. PD-06 verifica el corte en un snapshot aislado y mantiene la lectura de portada del Client previo. El recibo de adopción corresponde a cada entorno."
   },
   "integration_status": "not_applicable",
   "maintainer": "Mantenimiento de Negocios y NodiaAI conforme AGENTS",
@@ -52,9 +52,10 @@
       "docs/evidence/product-publication-pd02-20261202.md",
       "docs/evidence/ocr-product-publication-pd03-20261202.md",
       "docs/evidence/product-detail-pd04-20261202.md",
-      "docs/evidence/product-detail-pd05-20261202.md"
+      "docs/evidence/product-detail-pd05-20261202.md",
+      "docs/evidence/product-detail-pd06-20261202.md"
     ],
-    "notes": "Con Nest y PostgreSQL aislados se verificaron actividad/publicación en POS, confirmación OCR, autoridad privada y el guardado atómico de la ficha. El recorrido de interfaz usa datos sintéticos del fixture de Negocios."
+    "notes": "Con Nest y PostgreSQL aislados se verificaron POS, confirmación OCR, autoridad, guardado atómico y compatibilidad entre lectores. PD-06 verificó migración sobre un snapshot restaurado y controles de reversión."
   },
   "approval": null
 }
@@ -109,9 +110,10 @@ No se prevén herramientas, bindings, proyecciones nuevas o permisos conversacio
 - [x] Confirmación OCR, conservación por omisión y conflicto editorial PD-03 comprobados en laboratorio.
 - [x] Lectura, autoridad, portada e historial de PD-04 comprobados en laboratorio.
 - [x] Escritura de galería y recuperación de PD-05 comprobadas en laboratorio.
-- [ ] Corte coordinado y aceptación por entorno en PD-06.
+- [x] Corte coordinado y compatibilidad entre lectores comprobados en laboratorio.
+- [ ] Adopción y aceptación registradas por entorno.
 
-La [evidencia PD-05](../../../../evidence/product-detail-pd05-20261202.md) distingue los controles de persistencia en HTTP de la verificación visual en el fixture de Negocios.
+La [evidencia PD-06](../../../../evidence/product-detail-pd06-20261202.md) registra la persistencia en HTTP, el ensayo de migración y las comprobaciones de interfaz.
 
 ## Evolución y compatibilidad
 
@@ -124,3 +126,4 @@ La [evidencia PD-05](../../../../evidence/product-detail-pd05-20261202.md) disti
 | 5 | PD-03 incorpora edición de publicación en el borrador de factura y confirmación con revisión editorial. | El tramo de extracción y las proyecciones conversacionales conservan su contrato. |
 | 6 | PD-04 incorpora la ficha, la autoridad de lectura y las acciones nativas en drawer y modales. | La ficha opera en Negocios con acceso propio. Los contratos de herramientas de NodiaAI conservan su alcance. |
 | 7 | PD-05 incorpora edición, galería, vista previa y recibo por intención. | Operación en la ficha nativa. Las herramientas conversacionales conservan sus contratos. |
+| 8 | PD-06 verifica compatibilidad de la portada, el corte de migraciones y la recuperación. | La ficha sigue siendo una operación nativa de Negocios. |

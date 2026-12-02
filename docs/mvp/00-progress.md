@@ -1,5 +1,10 @@
 # Progreso del MVP — Nodia
 
+**Negocios — integración de ficha de producto, 2026-12-02.** PD-06
+integra la migración, el worker, el Server y el Client de la ficha. La
+versión anterior sigue leyendo una portada. El Client actual solicita
+la galería completa. [Evidencia y procedimiento](../evidence/product-detail-pd06-20261202.md).
+
 **Negocios — edición y galería de producto, 2026-12-02.** PD-05 añade
 edición en la ficha, vista previa local, hasta diez imágenes y confirmaciones
 al quitar una foto o salir con cambios. Campos y galería se guardan juntos

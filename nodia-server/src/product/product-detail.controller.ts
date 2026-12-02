@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Header, Param, Put, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  Param,
+  Put,
+  Query,
+  Req,
+} from '@nestjs/common';
 import type { AuthRequest } from '../auth/types/auth.types.js';
 import { actorReference } from '../authorization/authority-transaction.js';
 import { UpdateProductDetailDto } from './dto/update-product-detail.dto.js';
@@ -17,12 +26,14 @@ export class ProductDetailController {
   findOne(
     @Param('businessId') businessId: string,
     @Param('productId') productId: string,
+    @Query('gallery') gallery: unknown,
     @Req() request: AuthRequest,
   ) {
     return this.getProductDetail.execute(
       businessId,
       productId,
       actorReference(request.auth),
+      gallery === 'full',
     );
   }
 

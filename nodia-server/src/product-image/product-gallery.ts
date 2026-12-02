@@ -20,16 +20,18 @@ export function readProductGallery(
   manager: EntityManager,
   businessId: string,
   productId: string,
+  includeGallery: boolean,
 ) {
   return manager.query<ProductGalleryMedia[]>(
     `SELECT id::text, gallery_position AS position, storage_key, mime_type,
        width, height, byte_size
      FROM product_images
      WHERE business_id=$1 AND product_id=$2 AND gallery_position IS NOT NULL
+       AND ($3::boolean OR gallery_position=1)
        AND mime_type IS NOT NULL AND width IS NOT NULL
        AND height IS NOT NULL AND byte_size IS NOT NULL
      ORDER BY gallery_position`,
-    [businessId, productId],
+    [businessId, productId, includeGallery],
   );
 }
 

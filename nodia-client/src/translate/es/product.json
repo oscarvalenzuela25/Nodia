@@ -65,6 +65,7 @@
     "actions": "Acciones del producto",
     "price_rule": "Regla de precios",
     "unavailable": "El producto no está disponible.",
+    "page_unavailable": "No se pudo abrir la ficha del producto.",
     "error": "No se pudo cargar el detalle del producto.",
     "loading": "Cargando el detalle del producto",
     "refreshing": "Actualizando el detalle del producto",

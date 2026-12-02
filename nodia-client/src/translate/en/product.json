@@ -65,6 +65,7 @@
     "actions": "Product actions",
     "price_rule": "Price rule",
     "unavailable": "This product is unavailable.",
+    "page_unavailable": "Could not open the product page.",
     "error": "Could not load product details.",
     "loading": "Loading product details",
     "refreshing": "Refreshing product details",
