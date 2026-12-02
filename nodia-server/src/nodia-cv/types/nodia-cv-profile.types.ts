@@ -7,6 +7,7 @@ import type {
   CvLanguageDto,
   CvProjectDto,
   CvSkillAreaDto,
+  CvWorkReferenceDto,
 } from '../dto/nodia-cv-profile.dto.js';
 
 export const NODIA_CV_ROUTE = '/nodia-cv';
@@ -35,6 +36,7 @@ export interface NodiaCvProfileData {
     id: string;
     lines: string[];
   })[];
+  work_references?: (CvWorkReferenceDto & { id: string })[];
 }
 
 export interface NodiaCvProfileSummary {

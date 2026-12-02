@@ -4,6 +4,7 @@ import PDFDocument from 'pdfkit';
 import {
   CV_PDF_LIMITS,
   CvPdfError,
+  cvPdfCapacity,
   isCvPdfTemplate,
   type CvPdfBlock,
   type CvPdfBlockKind,
@@ -312,6 +313,7 @@ function layoutPdf(
   blocks: CvPdfBlock[],
   styles: Style[],
   margin: number,
+  maximumPages: number,
 ): CvPdfLayout {
   const maximumWidth = CV_A4_WIDTH - 2 * margin;
   const usableHeight = CV_A4_HEIGHT - 2 * margin;
@@ -367,8 +369,7 @@ function layoutPdf(
     );
     if (minimumHeight > usableHeight) throw new CvPdfError('pdf_limits');
     if (top + minimumHeight > CV_A4_HEIGHT - margin) {
-      if (pages.length >= CV_PDF_LIMITS.pages)
-        throw new CvPdfError('pdf_limits');
+      if (pages.length >= maximumPages) throw new CvPdfError('pdf_limits');
       page = [];
       pages.push(page);
       top = margin;
@@ -512,7 +513,13 @@ export async function renderCvPdfBytes(
   try {
     for (const [name, asset] of Object.entries(fonts))
       doc.registerFont(name, asset.bytes);
-    const layout = layoutPdf(doc, document.blocks, styles, settings.margin);
+    const layout = layoutPdf(
+      doc,
+      document.blocks,
+      styles,
+      settings.margin,
+      cvPdfCapacity(document.profileOnly).pages,
+    );
     const output = readBytes(doc);
     try {
       for (const page of layout.pages) {

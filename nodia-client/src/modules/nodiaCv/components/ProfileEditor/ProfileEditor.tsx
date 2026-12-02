@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Alert, Box, Button, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
@@ -35,6 +35,17 @@ function ProfileInputField({ item, name, group, help, control, disabled, autoFoc
   const id = useId();
   const helpId = `${id}-help`;
   const label = t(`fields.${item.name}`);
+  if (item.kind === "checkbox") {
+    return (
+      <Box sx={{ gridColumn: "1 / -1", minWidth: 0 }}>
+        <Controller name={name} control={control} render={({ field }) => (
+          <FormControlLabel label={label} disabled={disabled} sx={{ minHeight: target.minHeight, ml: 0, mr: 0 }}
+            control={<Checkbox name={field.name} checked={field.value === true} onBlur={field.onBlur}
+              onChange={(_, checked) => field.onChange(checked)} />} />
+        )} />
+      </Box>
+    );
+  }
   const helpOpen = !disabled && help.active?.id === helpId;
   const dismissHelp = (fromMouseLeave = false) => {
     help.setActive(current => current?.id === helpId && !(fromMouseLeave && current.activated) ? null : current);

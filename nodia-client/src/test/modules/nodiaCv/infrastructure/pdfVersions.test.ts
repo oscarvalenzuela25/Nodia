@@ -1,8 +1,13 @@
 import { createHash, webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CvPdfIntegrityError, verifyCvPdfBytes } from "../../../../modules/nodiaCv/infrastructure/pdfVersions";
+import { mainInstance } from "../../../../config/api";
+import {
+  CvPdfIntegrityError, prepareCvPdf, readCvVersion, saveCvVersion, verifyCvPdfBytes,
+} from "../../../../modules/nodiaCv/infrastructure/pdfVersions";
 import { cvPdfErrorMessage } from "../../../../modules/nodiaCv/infrastructure/pdfFeedback";
 import i18n from "../../../../translate";
+
+vi.mock("../../../../config/api", () => ({ mainInstance: { get: vi.fn(), post: vi.fn() } }));
 
 function pdfBytes(content: string) {
   const buffer = new ArrayBuffer(content.length);
@@ -42,4 +47,46 @@ describe("exact PDF delivery", () => {
     expect(cvPdfErrorMessage(error("nodiaCv:pdf_not_found"))).toBe(i18n.t("nodiaCv:pdf_not_found"));
     expect(cvPdfErrorMessage(error("private upstream error"))).toBe(i18n.t("core:server_error_toast"));
   });
+});
+
+it("prepares, saves and reopens a CV general with more than four pages", async () => {
+  const details = {
+    format: "a4",
+    renderer: "nodia-cv/pdfkit/4",
+    sha256: "a".repeat(64),
+    page_count: 12,
+    extracted_text: "Perfil sintético extenso.",
+    missing_contact: false,
+    template: "compact",
+    language: "es",
+  } as const;
+  const artifact = {
+    ...details,
+    id: "ab7b4c38-b968-42e7-aa2e-99d803bddef2",
+    generation_id: "c47ba1ef-abb3-4e99-ab2d-9be5f65a3b73",
+    revision: 1,
+    expires_at: "2026-12-02T13:00:00Z",
+  };
+  const version = {
+    ...details,
+    id: "85412a96-3594-41fb-bcdb-1938b07257a7",
+    kind: "profile",
+    version_number: 1,
+    profile_name: "Perfil sintético",
+    vacancy_title: null,
+    vacancy_company: null,
+    analysis: null,
+    created_at: "2026-12-02T12:00:00Z",
+  };
+  const context = { version: 1 };
+  vi.mocked(mainInstance.post).mockResolvedValueOnce({ data: artifact }).mockResolvedValueOnce({ data: version });
+  const prepared = await prepareCvPdf(artifact.generation_id, artifact, context);
+  expect(prepared.page_count).toBe(12);
+  await expect(saveCvVersion(prepared, "3d215201-5827-48ea-96c4-8eb31714746c", context)).resolves.toEqual(version);
+
+  vi.mocked(mainInstance.get)
+    .mockResolvedValueOnce({ data: version })
+    .mockResolvedValueOnce({ data: { ...version, page_count: 13 } });
+  await expect(readCvVersion(version.id, context)).resolves.toEqual(version);
+  await expect(readCvVersion(version.id, context)).rejects.toThrow();
 });

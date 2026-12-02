@@ -20,6 +20,7 @@ const profileInput = profileEditorSchema.parse({
     { company: "Primera", position: "Ingeniería", highlights: [], technologies: [] },
     { company: "Segunda", position: "Diseño", highlights: [], technologies: [] },
   ],
+  work_references: [{ full_name: "Persona de referencia", phone: "+1 202 555 0100", include_in_general_cv: true }],
 });
 
 let persisted: unknown;
@@ -45,17 +46,24 @@ it("preserves row IDs and order during an edit and assigns different IDs to a co
   if (!created) throw new Error("Expected a profile");
   const edited = await writeDemoProfile({
     kind: "update", id: created.id, revision: created.revision,
-    input: { ...profileInput, experiences: [...created.experiences].reverse() },
+    input: {
+      ...profileInput,
+      experiences: [...created.experiences].reverse(),
+      work_references: created.work_references,
+    },
   });
   if (!edited) throw new Error("Expected an updated profile");
   expect(edited.revision).toBe(2);
   expect((await readDemoProfile(edited.id)).experiences.map(row => row.id)).toEqual(created.experiences.map(row => row.id).reverse());
+  expect(edited.work_references?.[0]?.id).toBe(created.work_references?.[0]?.id);
 
   const copyInput = profileEditorSchema.parse(profileEditorValues(edited, "Copia local"));
   const copied = await writeDemoProfile({ kind: "create", requestKey: copyRequest, input: copyInput });
   expect(copied?.id).not.toBe(edited.id);
   expect(copied?.experiences.map(row => row.company)).toEqual(["Segunda", "Primera"]);
   expect(copied?.experiences.every(row => !edited.experiences.some(source => source.id === row.id))).toBe(true);
+  expect(copied?.work_references?.[0]).toMatchObject({ full_name: "Persona de referencia", include_in_general_cv: true });
+  expect(copied?.work_references?.[0]?.id).not.toBe(edited.work_references?.[0]?.id);
 });
 
 it("keeps create idempotent across retries and refuses a stale delete or replay after removal", async () => {

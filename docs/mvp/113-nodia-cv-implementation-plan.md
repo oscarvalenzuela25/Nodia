@@ -432,6 +432,10 @@ la reversión se detiene para preservar datos y evitar reabrir altas.
   un máximo de 128 bloques, 24.000 unidades de texto, cuatro páginas y
   256 KiB. Render y lectura disponen de cinco segundos cada uno. Un
   vencimiento termina el worker y devuelve el cupo.
+  La ampliación para CV general y sus copias permite 384 bloques y 12
+  páginas. La migración `1794200000000` amplía la capacidad de guardar
+  esos PDF y protege los registros extensos al revertir. La [guía UI](../features/nodia-cv/ui-design.md#41-plantillas-y-documentos-de-postulación)
+  indica los límites por tipo de documento.
 - `POST /drafts/:id/pdf` acepta `revision` y `template`. Responde 200
   con la identidad del PDF y el diagnóstico de lectura. La preparación
   reclama la identidad por generación, revisión, plantilla y renderer.
@@ -1178,3 +1182,29 @@ suite global de Server registró 6.758 pruebas aprobadas, una omisión
 y un timeout en la comprobación de contratos de Finanzas y Negocios.
 Ese caso pasó al ejecutarlo por separado con el límite habitual.
 La validación corresponde al candidato local.
+
+## 29. Referencias laborales en el perfil — 2026-12-02
+
+El editor de **Perfiles** guarda hasta 25 referencias laborales en el
+agregado privado de una ficha. Cada entrada tiene nombre y teléfono,
+cargo o relación opcional e identidad estable al editar. La colección
+`work_references` es opcional y los perfiles históricos siguen siendo
+editables. Los contactos quedan privados al crearlos.
+
+Con **Incluir en el CV general**, el contacto aparece al final de la
+vista previa y del PDF en cualquiera de las plantillas. El perfil
+conserva la selección y cada versión guardada fija los contactos
+incluidos en su propia revisión. Los datos estructurados de referencia
+se excluyen de las instrucciones para el proveedor, del CV para oferta
+y de los resúmenes del listado de perfiles.
+
+La prueba HTTP local con PostgreSQL generó un PDF Compacta de cinco
+páginas con 150 logros y una referencia publicada. Comprobó la huella de
+la descarga, la omisión del contacto privado y la recuperación de la
+referencia original al editar una copia tras cambiar el perfil. La prueba
+del flujo para una oferta usó un proveedor simulado para inspeccionar
+las instrucciones de generación y edición.
+
+[Guía de Perfiles](../features/nodia-cv/ui-design.md#2-perfiles) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/profiles.md) ·
+[Caso CV-14](../QA/nodiaCV.md#casos).

@@ -94,6 +94,23 @@ describe('Nodia CV profile normalization and identity', () => {
     { ...sample, contact: null },
     { ...sample, experiences: [sample.experiences] },
     { ...sample, languages: Array(26).fill({ language: 'Inglés' }) },
+    { ...sample, work_references: [{ full_name: 'Referencia' }] },
+    {
+      ...sample,
+      work_references: [{ full_name: 'Referencia', phone: 'Tel. 2125550110' }],
+    },
+    {
+      ...sample,
+      work_references: [{ full_name: 'Referencia', phone: '+(123)' }],
+    },
+    {
+      ...sample,
+      work_references: [{
+        full_name: 'Referencia',
+        phone: '2125550110',
+        include_in_general_cv: 'false',
+      }],
+    },
   ])(
     'rejects malformed or unauthorized input before normalization',
     async (input) => {
@@ -165,5 +182,38 @@ describe('Nodia CV profile normalization and identity', () => {
         first,
       ),
     ).toThrow('invalid_profile_entry');
+  });
+
+  it('normalizes references without changing old create hashes or opting contacts in', async () => {
+    const normalize = async (profile: unknown) =>
+      readNodiaCvProfile((await parse(profile)).profile);
+    const empty = await normalize({ ...sample, work_references: [] });
+    expect(empty.requestHash).toBe((await normalize(sample)).requestHash);
+    expect(empty.profile.data).not.toHaveProperty('work_references');
+
+    const reference = { full_name: ' Referencia de prueba ', phone: ' +1 (212) 555-0111 ' };
+    const { requestHash, profile: first } = await normalize({
+      ...sample,
+      work_references: [reference],
+    });
+    expect(first.data.work_references).toEqual([{
+      full_name: 'Referencia de prueba',
+      phone: '+1 (212) 555-0111',
+      include_in_general_cv: false,
+    }]);
+    const explicitPrivate = await normalize({
+      ...sample,
+      work_references: [{ ...reference, include_in_general_cv: false }],
+    });
+    expect(explicitPrivate.requestHash).toBe(requestHash);
+
+    const previous = withNodiaCvEntryIds(first.data, undefined, () => other);
+    const edited = await normalize({
+      ...sample,
+      work_references: [{ ...reference, id: other, include_in_general_cv: true }],
+    });
+    expect(withNodiaCvEntryIds(edited.profile.data, previous).work_references)
+      .toEqual([{ ...first.data.work_references![0], id: other, include_in_general_cv: true }]);
+    expect(() => withNodiaCvEntryIds(edited.profile.data)).toThrow('invalid_profile_entry');
   });
 });

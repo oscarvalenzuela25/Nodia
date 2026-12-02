@@ -3,6 +3,7 @@ import type { TextItem } from 'pdfjs-dist/types/src/display/api.js';
 import {
   CV_PDF_LIMITS,
   CvPdfError,
+  cvPdfCapacity,
   normalizeCvPdfText,
   type CvPdfDocument,
 } from './nodia-cv-pdf-contract.js';
@@ -72,7 +73,8 @@ export async function verifyCvPdf(
   let failure: CvPdfError | undefined;
   try {
     const pdf = await task.promise;
-    if (pdf.numPages > CV_PDF_LIMITS.pages) throw new CvPdfError('pdf_limits');
+    if (pdf.numPages > cvPdfCapacity(document.profileOnly).pages)
+      throw new CvPdfError('pdf_limits');
     for (let index = 1; index <= pdf.numPages; index++) {
       const page = await pdf.getPage(index);
       try {

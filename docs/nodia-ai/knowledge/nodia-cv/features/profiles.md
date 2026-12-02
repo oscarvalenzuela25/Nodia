@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.profiles",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -31,9 +31,9 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-30",
-    "evidence_paths": ["docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-ui-readiness-20261124.md", "docs/mvp/117-browser-demo-mode-plan.md"],
-    "notes": "Integración Nest y PostgreSQL aislado en el alcance original. Plan117 documenta la verificación local de CRUD, recarga y bloqueo de funciones privadas sin sesión."
+    "checked_on": "2026-12-02",
+    "evidence_paths": ["docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-ui-readiness-20261124.md", "docs/mvp/117-browser-demo-mode-plan.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
+    "notes": "Integración Nest y PostgreSQL aislado comprobó guardar, editar y proyectar referencias laborales autorizadas. Plan117 documenta la verificación local de CRUD, recarga y bloqueo de funciones privadas sin sesión."
   },
   "approval": null
 }
@@ -58,6 +58,11 @@ al preparar CV. Puede guardar varios perfiles y duplicar uno para conservar
 una base al cambiar el cargo objetivo. La copia adquiere identidad
 independiente al guardarla. El **Resumen profesional** describe la trayectoria
 en el perfil y se incluye en el CV cuando corresponda.
+
+**Referencias laborales** guarda nombres y teléfonos de contactos, con
+un cargo o relación opcional. La casilla **Incluir en el CV general**
+controla cuáles aparecen en un documento nuevo. Las referencias están
+ausentes del flujo para oferta y del catálogo de NodiaAI.
 
 El [Plan113](../../../../mvp/113-nodia-cv-implementation-plan.md) y la
 [guía UI](../../../../features/nodia-cv/ui-design.md#2-perfiles)
@@ -99,6 +104,7 @@ mismos.
 | Identidad y nombres | Según los mínimos de Plan113 | El nombre de perfil distingue su finalidad y el nombre profesional se proyecta al CV | Confirmar cuál perfil se edita sin deducir identidad por texto |
 | Contacto, enlaces y resumen profesional | Opcionales según contrato | Datos elegidos por la persona como contenido del CV, según Plan113 y guía UI | Conservar ausencias. El resumen se edita en el perfil |
 | Trabajos y proyectos | Repetibles según contrato | Experiencias, logros, rol, tecnologías y período que puede confirmar el usuario | Agregar o quitar por registro. Mantener la precisión disponible |
+| Referencias laborales | Opcionales y repetibles | Nombre y teléfono por contacto, con cargo o relación opcional | Elegir cuáles incluir en el CV general desde **Perfiles** |
 | Formación, certificaciones, idiomas y otras secciones | Opcionales según contrato | Formación, credenciales, nivel de idiomas y datos complementarios | Usar la descripción o el dato confirmado. Evitar interpretar un nivel a partir de un nombre |
 | Origen de duplicación | Requerido al pedir una copia | Detalle de perfil guardado y autorizado, según guía UI | Pedir la elección si un nombre identifica varias fichas |
 | Identidad y revisión guardadas | Administradas por Server | Permiten recuperar el recurso correcto y detectar edición concurrente | Mantener la edición ante conflicto y seguir la recuperación del contrato |

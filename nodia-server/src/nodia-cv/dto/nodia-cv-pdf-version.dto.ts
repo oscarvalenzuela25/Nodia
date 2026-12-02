@@ -14,6 +14,7 @@ import {
   Min,
 } from 'class-validator';
 import {
+  CV_GENERAL_PDF_CAPACITY,
   CV_PDF_TEMPLATES,
   type CvPdfTemplate,
 } from '../pdf/nodia-cv-pdf-contract.js';
@@ -91,7 +92,8 @@ export class NodiaCvPdfVerificationDto {
   @ApiProperty({ enum: ['a4'] }) format!: 'a4';
   @ApiProperty({ type: String }) renderer!: string;
   @ApiProperty({ type: String, pattern: '^[0-9a-f]{64}$' }) sha256!: string;
-  @ApiProperty({ type: Number, minimum: 1, maximum: 4 }) page_count!: number;
+  @ApiProperty({ type: Number, minimum: 1, maximum: CV_GENERAL_PDF_CAPACITY.pages })
+  page_count!: number;
   @ApiProperty({ type: String }) extracted_text!: string;
   @ApiProperty({ type: Boolean }) missing_contact!: boolean;
 }

@@ -80,6 +80,10 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
    validación, llevar al primer campo inválido y conservar los campos
    restantes. Un conflicto de revisión ofrece recuperar la revisión actual
    con aviso y preserva la edición pendiente para revisión.
+7. **Referencias laborales** admite contactos repetibles. Cada contacto
+   requiere su nombre y teléfono y admite un cargo o relación opcional.
+   **Incluir en el CV general** empieza desmarcado. Al activarlo, los datos
+   de ese contacto aparecen en la vista previa y en el PDF del CV general.
 
 ### 2.1 Duplicar y eliminar
 
@@ -262,6 +266,11 @@ intención conserva su clave. **Consultar estado** actualiza su recibo y
 - El selector de PDF empieza en Profesional para un CV nuevo y también
   ofrece Clásica, Compacta, Editorial y Contemporánea. La revisión,
   extracción y guardado identifican la plantilla elegida.
+- El PDF de **CV general** y sus copias editables admite hasta 12 páginas
+  en cualquiera de las plantillas. El render aplica un máximo de 384
+  bloques, 24.000 unidades de texto y 256 KiB. Si el documento excede esos
+  límites, la vista muestra un aviso para revisar su extensión. **CV para
+  oferta** admite hasta cuatro páginas y cada carta admite una página.
 - **Documentos de la postulación** distingue **Carta de presentación**
   y **Carta de recomendación**. La primera ofrece un borrador editable a
   partir de la oferta y el CV revisado. Para recomendación se puede

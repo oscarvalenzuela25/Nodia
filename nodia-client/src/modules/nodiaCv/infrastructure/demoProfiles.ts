@@ -61,6 +61,7 @@ function nextRecord(input: ProfileInput, previous?: ProfileRecord): ProfileRecor
     certifications: assignEntryIds(input.certifications, previous?.certifications ?? []),
     languages: assignEntryIds(input.languages, previous?.languages ?? []),
     additional_sections: assignEntryIds(input.additional_sections, previous?.additional_sections ?? []),
+    work_references: input.work_references && assignEntryIds(input.work_references, previous?.work_references ?? []),
   };
 }
 

@@ -9,7 +9,7 @@ const pdfDetails = z.object({
   format: z.literal("a4"),
   renderer: z.string().min(1).max(120),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
-  page_count: z.int().min(1).max(4),
+  page_count: z.int().min(1).max(12),
   extracted_text: z.string().min(1).max(64 * 1024).refine((text) => !!text.trim()),
   missing_contact: z.boolean(),
 });

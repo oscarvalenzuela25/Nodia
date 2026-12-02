@@ -25,6 +25,7 @@ import {
 import { CreateNodiaCvGenerations1793970000000 } from '../dist/migrations/1793970000000-CreateNodiaCvGenerations.js';
 import { AttachNodiaCvGenerationLedger1793980000000 } from '../dist/migrations/1793980000000-AttachNodiaCvGenerationLedger.js';
 import { AddNodiaCvDraftReviews1793990000000 } from '../dist/migrations/1793990000000-AddNodiaCvDraftReviews.js';
+import { AllowEditingSavedNodiaCvVersions1794090000000 } from '../dist/migrations/1794090000000-AllowEditingSavedNodiaCvVersions.js';
 import { NodiaCvGenerationStore } from '../dist/nodia-cv/nodia-cv-generation.store.js';
 import { NodiaCvModule } from '../dist/nodia-cv/nodia-cv.module.js';
 
@@ -280,11 +281,12 @@ try {
   );
   await verifyNoAssignment();
 
-  // The profile schema is verified above. The current HTTP delete also invalidates generations.
+  // Review and deletion use the current generation schema after the profile-only rehearsal.
   await db.transaction(async (manager) => {
     await new CreateNodiaCvGenerations1793970000000().up(manager);
     await new AttachNodiaCvGenerationLedger1793980000000().up(manager);
     await new AddNodiaCvDraftReviews1793990000000().up(manager);
+    await new AllowEditingSavedNodiaCvVersions1794090000000().up(manager);
   });
 
   const http = await openHttp(sessions);

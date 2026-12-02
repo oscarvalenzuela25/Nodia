@@ -93,7 +93,7 @@
   "pdf_stale": "La revisión del PDF cambió. Actualiza el borrador y prepara el PDF de nuevo.",
   "pdf_busy": "El renderizador está ocupado. Espera y reintenta.",
   "pdf_timeout": "Se agotó el tiempo para preparar o leer el PDF.",
-  "pdf_limits": "El contenido supera el límite de esta plantilla. Revisa la extensión del borrador.",
+  "pdf_limits": "El PDF supera el límite de contenido o de páginas. Revisa la extensión del borrador.",
   "pdf_render_failed": "No se pudo preparar el PDF. Reintenta con el mismo borrador.",
   "pdf_read_failed": "No se pudo leer el PDF preparado.",
   "pdf_no_text": "El PDF no tiene una capa de texto legible.",
@@ -174,6 +174,11 @@
     "additional_sections": {
       "title": "Pon un título a la sección extra, como «Voluntariado» o «Publicaciones».",
       "lines": "Agrega un elemento de esta sección por línea, con el contexto que ayude a entenderlo."
+    },
+    "work_references": {
+      "full_name": "Escribe el nombre de la persona que puede dar referencias de tu trabajo.",
+      "phone": "Escribe su número de teléfono, con el código de país si corresponde.",
+      "relationship": "Indica su cargo o cómo trabajaron juntos, por ejemplo, «Jefa de proyecto»."
     }
   },
   "move_up": "Subir",
@@ -208,6 +213,7 @@
     "date": "Usa el formato indicado para la fecha.",
     "url": "Escribe un enlace que empiece con http:// o https://.",
     "email": "Escribe una dirección de correo válida.",
+    "phone": "Escribe un teléfono válido de 6 a 20 dígitos.",
     "rows": "Agrega hasta 25 elementos en esta sección.",
     "lines": "Escribe hasta 30 elementos, uno por línea."
   },
@@ -224,7 +230,8 @@
     "education": "Formación",
     "certifications": "Certificaciones",
     "languages": "Idiomas",
-    "additional_sections": "Secciones adicionales"
+    "additional_sections": "Secciones adicionales",
+    "work_references": "Referencias laborales"
   },
   "add": {
     "experiences": "Agregar experiencia",
@@ -233,7 +240,8 @@
     "education": "Agregar formación",
     "certifications": "Agregar certificación",
     "languages": "Agregar idioma",
-    "additional_sections": "Agregar sección"
+    "additional_sections": "Agregar sección",
+    "work_references": "Agregar referencia"
   },
   "items": {
     "experiences": "Experiencia {{count}}",
@@ -242,7 +250,8 @@
     "education": "Formación {{count}}",
     "certifications": "Certificación {{count}}",
     "languages": "Idioma {{count}}",
-    "additional_sections": "Sección {{count}}"
+    "additional_sections": "Sección {{count}}",
+    "work_references": "Referencia {{count}}"
   },
   "fields": {
     "profile_name": "Nombre del perfil",
@@ -282,7 +291,9 @@
     "language": "Idioma",
     "level": "Nivel",
     "usage": "Uso del idioma",
-    "lines": "Contenido de la sección"
+    "lines": "Contenido de la sección",
+    "relationship": "Cargo o relación",
+    "include_in_general_cv": "Incluir en el CV general"
   },
   "generation_prepare": "Preparar borrador",
   "generation_mode_label": "Tipo de CV",
