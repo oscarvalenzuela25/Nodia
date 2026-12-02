@@ -34,3 +34,4 @@ Una comprobación externa de ATS, cuando esté incluida y autorizada, usa sólo 
 
 - [Plan de Nodia CV](../mvp/113-nodia-cv-implementation-plan.md), [guía de interfaz](../features/nodia-cv/ui-design.md) y [catastro de usos IA](../mvp/114-ai-model-usage-inventory.md#u11--nodia-cv).
 - [Integración API key](../../nodia-server/test/nodia-cv-generations.integration.mjs), [integración Agentic](../../nodia-server/test/nodia-cv-agentic-generations.integration.mjs) e [integración de PDF y versiones](../../nodia-server/test/nodia-cv-pdf-versions.integration.mjs).
+- [Ronda de Gemini Agentic en Medio](../evidence/nodia-cv-gemini-agentic-qa-20261202.md).
