@@ -30,6 +30,7 @@ import {
   requireLiveCvGeneration,
 } from '../policies/nodia-cv-generation-status.js';
 import { protectNodiaCvDelete } from '../policies/nodia-cv-protected-delete.js';
+import { isCvProfileDraft } from '../policies/nodia-cv-profile-draft.js';
 import {
   CV_VERSION_COPY_PURPOSE,
   prepareCvVersionDraft,
@@ -37,14 +38,13 @@ import {
 import type { CvGenerationRow } from '../types/nodia-cv-generation.types.js';
 
 type RenderedPdf = Awaited<ReturnType<NodiaCvPdfRenderer['render']>>;
-type CurrentDraft = CvGenerationRow & {
+type CurrentDraft = Omit<CvGenerationRow, 'offer_text'> & {
   profile_id: string;
   profile_snapshot: CvPdfSource['profile'];
   draft: CvPdfSource['draft'];
   review: CvPdfSource['review'];
   review_revision: number;
-  offer_text: string;
-};
+} & ({ kind: 'profile'; offer_text: null } | { kind: 'offer'; offer_text: string });
 type OwnerTransaction<T> = (
   manager: EntityManager,
   owner: string,
@@ -64,6 +64,7 @@ function sourceOf(draft: CurrentDraft): CvPdfSource {
     profile: draft.profile_snapshot,
     draft: draft.draft,
     review: draft.review,
+    profileOnly: draft.kind === 'profile',
   };
 }
 
@@ -209,7 +210,7 @@ export class NodiaCvPdfVersionsUseCase {
         row ??
           (await this.generations.status(manager, current.actorId, request)),
       );
-    }, true);
+    });
   }
 
   versionPdf(actor: ActorReference, id: string) {
@@ -268,7 +269,7 @@ export class NodiaCvPdfVersionsUseCase {
         await this.store.insertVersion(manager, draft, pdf, {
           id,
           profileName: draft.profile_snapshot.profile_name,
-          analysis: {
+          analysis: draft.kind === 'profile' ? null : {
             requirements,
             facts: [...selectedFacts, ...remainingFacts].filter(({ id }) =>
               evidenceIds.has(id),
@@ -288,8 +289,9 @@ export class NodiaCvPdfVersionsUseCase {
             profile_id: draft.profile_id,
             profile_revision: draft.profile_revision,
             review_revision: draft.review_revision,
-            offer_sha256:
-              draft.source_version?.offer_sha256 ?? sha256(draft.offer_text),
+            ...(draft.kind === 'profile'
+              ? { kind: 'profile' }
+              : { offer_sha256: draft.source_version?.offer_sha256 ?? sha256(draft.offer_text) }),
           },
         });
       }
@@ -336,21 +338,22 @@ export class NodiaCvPdfVersionsUseCase {
       !row.profile_snapshot ||
       !row.draft ||
       !row.review ||
-      row.review_revision === null ||
-      row.offer_text === null
+      row.review_revision === null
     )
       cvGenerationError('draft_not_ready');
     if (revision !== undefined && row.review_revision !== revision)
       cvGenerationError('stale_draft');
-    return {
+    const draft = {
       ...row,
       profile_id: profileId,
       profile_snapshot: row.profile_snapshot,
       draft: row.draft,
       review: row.review,
       review_revision: row.review_revision,
-      offer_text: row.offer_text,
     };
+    if (isCvProfileDraft(row)) return { ...draft, kind: 'profile', offer_text: null };
+    if (row.offer_text === null) cvGenerationError('draft_not_ready');
+    return { ...draft, kind: 'offer', offer_text: row.offer_text };
   }
 
   private render(draft: CurrentDraft, template: CvPdfTemplate) {

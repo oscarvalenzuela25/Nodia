@@ -107,6 +107,7 @@ export class NodiaCvPreparedPdfDto extends NodiaCvPdfVerificationDto {
 
 export class NodiaCvVersionSummaryDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
+  @ApiPropertyOptional({ enum: ['profile'] }) kind?: 'profile';
   @ApiProperty({ type: Number, minimum: 1 }) version_number!: number;
   @ApiProperty({ type: String }) profile_name!: string;
   @ApiProperty({ type: String, nullable: true }) vacancy_title!: string | null;

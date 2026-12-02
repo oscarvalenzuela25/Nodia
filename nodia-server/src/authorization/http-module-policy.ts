@@ -32,6 +32,7 @@ const nodiaCvOperations = new Set([
   'POST generations',
   'GET generations/:id',
   'GET generations/requests/:key',
+  'POST drafts/from-profile',
   'PUT drafts/:id',
   'POST drafts/:id/ai-edits',
   'POST drafts/:id/pdf',

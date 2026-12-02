@@ -8,6 +8,7 @@ import {
   cvPollInterval,
   receivedCvIntent,
   type CvGenerationInput,
+  type CvGenerationIntent,
 } from "../../../../modules/nodiaCv/infrastructure/generationSchema";
 
 const input: CvGenerationInput = {
@@ -129,6 +130,23 @@ describe("Nodia CV generation contract", () => {
         },
       }).success,
     ).toBe(false);
+  });
+
+  it("accepts a ready general draft for the requested profile without a model or vacancy analysis", () => {
+    const candidate = {
+      ...receipt, kind: "profile", selection: null, vacancy_title: null,
+      draft: { ...receipt.draft, requirements: [] },
+    };
+    const original: CvGenerationIntent = {
+      ...input, kind: "profile", selection: null, offer_text: "", vacancy_title: "",
+    };
+    const general = cvGenerationSchema.parse(candidate);
+    expect(receivedCvIntent(general, original)).toBe(true);
+    expect(receivedCvIntent(general, { ...original, kind: "offer" })).toBe(false);
+    expect(receivedCvIntent(general, { ...original, profile_revision: 2 })).toBe(false);
+    expect(cvGenerationSchema.safeParse({ ...candidate, state: "queued", draft: null }).success).toBe(false);
+    expect(cvGenerationSchema.safeParse({ ...candidate, selection: input.selection }).success).toBe(false);
+    expect(cvGenerationSchema.safeParse({ ...candidate, draft: receipt.draft }).success).toBe(false);
   });
 
   it("respects the offer byte limit for UTF-8 and trims only on submission", () => {

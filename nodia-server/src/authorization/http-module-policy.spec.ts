@@ -54,6 +54,7 @@ describe('HTTP module policy', () => {
       ['GET', 'versions/:id'],
       ['DELETE', 'versions/:id'],
       ['POST', 'versions/:id/draft-copy'],
+      ['POST', 'drafts/from-profile'],
       ['GET', 'versions/:id/pdf'],
     ]) {
       expect(resolveHttpModulePolicy(controller, [path], method)).toEqual({

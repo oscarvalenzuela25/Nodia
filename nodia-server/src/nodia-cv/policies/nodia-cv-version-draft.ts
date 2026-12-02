@@ -8,6 +8,7 @@ import {
 } from '../engine/index.js';
 import type { CvPdfSourceSnapshot } from '../pdf/nodia-cv-pdf-source.js';
 import type {
+  CvDraftOrigin,
   CvDraftReviewContent,
   CvSourceVersion,
 } from '../types/nodia-cv-generation.types.js';
@@ -20,8 +21,7 @@ export type CvSavedDraftSource = NodiaCvVersionSummaryDto & {
     profile_id: string;
     profile_revision: number;
     review_revision: number;
-    offer_sha256: string;
-  };
+  } & CvDraftOrigin;
   analysis: NodiaCvVersionAnalysisDto | null;
 };
 
@@ -69,7 +69,9 @@ export function prepareCvVersionDraft(version: CvSavedDraftSource) {
   const source: CvSourceVersion = {
     id: version.id,
     template: version.template,
-    offer_sha256: snapshot.offer_sha256,
+    ...(snapshot.kind === 'profile'
+      ? { kind: snapshot.kind }
+      : { offer_sha256: snapshot.offer_sha256 }),
   };
   return { draft, review, profile, source };
 }

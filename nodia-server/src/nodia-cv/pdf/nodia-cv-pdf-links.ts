@@ -77,6 +77,7 @@ function publicationReferences(value: string) {
 export function cvPdfLinksForFacts(
   profile: NodiaCvGenerationProfileSnapshot,
   facts: CvEvidenceFact[],
+  profileOnly = false,
 ): CvPdfFactLinks {
   const archived = profile.pdf_links;
   if (archived)
@@ -85,14 +86,15 @@ export function cvPdfLinksForFacts(
     );
   if (
     !profile.certifications.some(({ verification_url }) => verification_url) &&
-    !profile.additional_sections.length
+    !profile.additional_sections.length &&
+    !(profileOnly && profile.projects.some(({ url }) => url))
   )
     return {};
 
   const selected = new Map(facts.map((fact) => [fact.id, fact]));
   const links: CvPdfFactLinks = {};
   const previousByGroup = new Map<string, CvEvidenceFact>();
-  const minimize = minimizeCvText(profile);
+  const minimize = profileOnly ? null : minimizeCvText(profile);
   const isSelected = (
     fact: CvEvidenceFact | undefined,
   ): fact is CvEvidenceFact => {
@@ -110,6 +112,10 @@ export function cvPdfLinksForFacts(
     profile,
     minimize,
     ({ section, groupId, field, value, verificationUrl, fact }) => {
+      if (section === 'project' && field === 'url' && isSelected(fact)) {
+        const url = presentationUrl(value);
+        if (url) links[fact.id] = { kind: 'verification', url };
+      }
       if (section === 'certification' && field === 'name' && isSelected(fact)) {
         const url = presentationUrl(verificationUrl);
         if (url) links[fact.id] = { kind: 'verification', url };
@@ -130,7 +136,7 @@ export function cvPdfLinksForFacts(
       if (!isSelected(anchor)) return;
       const existing = links[anchor.id];
       const text = fact
-        ? minimize(references.text)
+        ? minimize ? minimize(references.text) : references.text
         : existing?.kind === 'publication'
           ? existing.text
           : anchor.text;
