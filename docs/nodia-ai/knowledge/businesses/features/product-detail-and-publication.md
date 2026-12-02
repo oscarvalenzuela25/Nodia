@@ -4,11 +4,11 @@
   "document_id": "businesses.product-detail-and-publication",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 4,
+  "revision": 5,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "PD-02 incorpora publicación base en Productos, alta compartida con POS y auditoría. La edición de publicación en OCR, la ficha privada y la galería quedan planificadas."
+    "notes": "PD-02 incorpora publicación base en Productos, alta compartida con POS y auditoría. PD-03 guarda la edición de publicación del borrador al confirmar la factura OCR. La ficha privada y la galería quedan planificadas."
   },
   "integration_status": "not_applicable",
   "maintainer": "Mantenimiento de Negocios y NodiaAI conforme AGENTS",
@@ -30,6 +30,10 @@
       "kind": "implementation"
     },
     {
+      "path": "nodia-server/src/product/ocr-confirmation-products.ts",
+      "kind": "implementation"
+    },
+    {
       "path": "nodia-server/src/product-image/entities/product-image.entity.ts",
       "kind": "implementation"
     }
@@ -37,9 +41,10 @@
   "verification": {
     "checked_on": "2026-12-02",
     "evidence_paths": [
-      "docs/evidence/product-publication-pd02-20261202.md"
+      "docs/evidence/product-publication-pd02-20261202.md",
+      "docs/evidence/ocr-product-publication-pd03-20261202.md"
     ],
-    "notes": "PD-02 se comprobó con Nest y PostgreSQL aislados. Se verificaron los cuatro estados de actividad/publicación y el checkout de un carrito previo al cambio editorial."
+    "notes": "Con Nest y PostgreSQL aislados se verificaron los cuatro estados de actividad/publicación en POS, el checkout de un carrito previo al cambio editorial y la confirmación OCR con huella histórica estable."
   },
   "approval": null
 }
@@ -67,7 +72,7 @@ PD-02 incorpora la marca en el catálogo y la edición manual. El producto conse
 | --- | --- | --- |
 | Abrir ficha | Lectura privada de un producto, estados y galería | Icono principal de la fila o tarjeta y **Ir al detalle del producto** en su menú. Ambas entradas llegan a `/business/:businessId/products/:productId` con lectura Server autorizada. |
 | Cambiar publicación en Productos | Escritura nativa de la marca editorial | Modal implementado en PD-02. Server comprueba booleano estricto, `expected_version` y `expected_publication_version`. Un cambio editorial conserva la revisión que usa POS. |
-| Editar publicación en facturas OCR | Borrador de fila y efecto al confirmar factura | El alta nativa obtiene false. La edición del campo y su confirmación a través de OCR se planifican en PD-03. |
+| Editar publicación en facturas OCR | Borrador de fila y efecto al confirmar factura | PD-03 guarda el cambio explícito y comprueba la revisión editorial. El alta obtiene false. [Contrato y evidencia](../../../../features/businesses/06-product-detail-publishing-plan.md#contrato-de-publicación-en-la-confirmación-ocr). |
 | Ver historial desde la ficha | Lectura de la misma cronología que muestra la tabla | Drawer lateral compartido, previsto en la ficha. [Formato y consulta existentes](product-history-panel.md). |
 | Cambiar fotos y portada | Guardado nativo compuesto y versionado | Galería, carga, previsualización y recuperación propuestas en el plan y ADR. |
 
@@ -90,6 +95,7 @@ Previsualizar muestra la versión local del borrador, incluida portada y publica
 
 - [x] Fuentes, implementación de PD-02 y etapas siguientes trazadas.
 - [x] Publicación, actividad, cobro e historial técnico PD-02 comprobados en laboratorio.
+- [x] Confirmación OCR, conservación por omisión y conflicto editorial PD-03 comprobados en laboratorio.
 - [ ] Autoridad, persistencia, preview y recuperación comprobadas en Nodia.
 - [ ] Regresiones de catálogo, POS y OCR ejecutadas por etapa.
 
@@ -103,3 +109,4 @@ La [evidencia PD-02](../../../../evidence/product-publication-pd02-20261202.md) 
 | 2 | Drawer de historial compartido, acciones en modales y confirmación para retirar una imagen del borrador. | Precisión del flujo nativo planificado. |
 | 3 | Acceso al detalle por icono principal y menú de acciones del catálogo. | Precisión de la navegación nativa planificada. |
 | 4 | PD-02 implementa publicación base, historial nativo y revisión editorial independiente. | El catálogo conversacional conserva sus proyecciones. |
+| 5 | PD-03 incorpora edición de publicación en el borrador de factura y confirmación con revisión editorial. | El tramo de extracción y las proyecciones conversacionales conservan su contrato. |

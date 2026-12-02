@@ -428,6 +428,47 @@ describe('Legacy product bulk relation integrity through native use cases', () =
     ]);
     expect(f.transaction).not.toHaveBeenCalled();
   });
+
+  it('shares OCR publication updates, stock and audit with the confirmed catalog writes', async () => {
+    const f = fixture();
+    Object.assign(f.records.get('10')!, { is_publish: true, publication_version: 2 });
+    const line = { invoice_code: null, name: 'Revisado', alias: 'Alias', alias_reviewed: true, cost_price: 3, quantity: 2.5 };
+    const product = { code: 'P-2', name: line.name, alias: line.alias, cost_price: 3, cost_price_tax: 4, sale_price: 15, is_active: true, is_publish: true };
+    const items = normalizeOcrProducts([
+      { kind: 'update', line, product_id: '2', expected_version: 1, expected_publication_version: 1, product },
+      {
+        kind: 'manual_match', line, product_id: '10', expected_version: 1, expected_publication_version: 2,
+        changes: { is_publish: false }, stock_action: { mode: 'add', quantity: 2.5 },
+      },
+    ]);
+    const write = await f.service.prepareOcrConfirmation(f.manager, businessA, '7', items, actor);
+    expect(f.products.save).not.toHaveBeenCalled();
+    expect(f.logs.save).not.toHaveBeenCalled();
+    expect(await write()).toEqual([{ id: '2', version: 2 }, { id: '10', version: 2 }]);
+    expect(f.products.save).toHaveBeenCalledWith([
+      expect.objectContaining({ id: '2', is_publish: true, publication_version: 2, stock: 5 }),
+      expect.objectContaining({ id: '10', is_publish: false, publication_version: 3, stock: 7.5 }),
+    ]);
+    expect(f.logs.save).toHaveBeenCalledWith([
+      expect.objectContaining({ product_id: '2', is_publish: true, changed_fields: expect.arrayContaining(['is_publish']) }),
+      expect.objectContaining({ product_id: '10', is_publish: false, changed_fields: ['is_publish', 'stock'] }),
+    ]);
+  });
+
+  it('rejects a stale editorial revision before saving any staged product or audit row', async () => {
+    const f = fixture();
+    Object.assign(f.records.get('10')!, { is_publish: true, publication_version: 2 });
+    const line = { invoice_code: null, name: 'Product', alias: 'Alias', alias_reviewed: true, cost_price: 1, quantity: 1 };
+    const items = normalizeOcrProducts([
+      { kind: 'manual_match', line, product_id: '2', expected_version: 1, changes: { sale_price: 10 } },
+      { kind: 'manual_match', line, product_id: '10', expected_version: 1, expected_publication_version: 1, changes: { is_publish: false } },
+    ]);
+    await expect(f.service.prepareOcrConfirmation(f.manager, businessA, '7', items, actor))
+      .rejects.toMatchObject({ message: 'product:version_conflict', status: 409 });
+    expect(f.products.save).not.toHaveBeenCalled();
+    expect(f.logs.save).not.toHaveBeenCalled();
+  });
+
   it('propagates derived-log failure to the same transaction', async () => {
     const f = fixture();
     f.logs.save.mockRejectedValue(new Error('derived log unavailable'));

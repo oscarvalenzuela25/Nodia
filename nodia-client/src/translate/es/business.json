@@ -275,7 +275,10 @@
     "published": "Publicado",
     "unpublished": "Prepublicación",
     "create_hint": "El producto se crea en prepublicación. Podrás publicarlo después de guardarlo.",
-    "review_hint": "Revisa la versión actual del producto para cambiar su publicación."
+    "review_hint": "Revisa la versión actual del producto para cambiar su publicación.",
+    "invoice_hint": "El cambio de publicación se aplica al confirmar la factura.",
+    "invoice_conflict": "La publicación cambió en el catálogo. Revisa la versión actual y vuelve a aplicar el cambio en el editor de la fila.",
+    "invoice_review_product": "Usar esta versión y quitar el cambio de publicación"
   },
   "empty_title": "No hay negocios para mostrar",
   "empty_description": "No se encontraron negocios con los filtros aplicados o aún no has creado ninguno.",

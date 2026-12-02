@@ -95,6 +95,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
 
   if (row.id === undefined) {
     if (match || row.isUpdate) invalid("business:invoice_match_invalid_product");
+    if (row.is_publish !== undefined) invalid("product:invalid_publication");
     if (code === null) invalid("business:invoice_validation_code");
     return { kind: "create", line, ...stockFields, ...priceFields, product: { code, name, alias, cost_price: row.cost_price,
       cost_price_tax: row.cost_price_tax, sale_price: changedSale, ...options, is_active: row.is_active } };
@@ -104,10 +105,22 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
   if (!cashCatalogIdSchema.safeParse(row.id).success || !revision.success) {
     invalid("business:invoice_match_invalid_product");
   }
-  const target = { product_id: row.id, expected_version: revision.data };
+  const publication = row.publication;
+  if (row.is_publish !== undefined) {
+    if (typeof row.is_publish !== "boolean" || !publication || publication.productId !== row.id ||
+      publication.businessId !== businessId || typeof publication.value !== "boolean" || publication.value === row.is_publish ||
+      !cashVersionSchema.safeParse(publication.version).success || !submitted("is_publish")) invalid("product:invalid_publication");
+  } else if (match?.fields.includes("is_publish")) {
+    invalid("product:invalid_publication");
+  }
+  const publicationFields = row.is_publish === undefined ? {} : { is_publish: row.is_publish };
+  const target = {
+    product_id: row.id, expected_version: revision.data,
+    ...(row.is_publish !== undefined && publication ? { expected_publication_version: publication.version } : {}),
+  };
   if (!match) {
     return { kind: "update", line, ...target, ...stockFields, ...priceFields, product: { code, name, alias, cost_price: row.cost_price,
-      cost_price_tax: row.cost_price_tax, sale_price: changedSale, ...options, is_active: row.is_active } };
+      cost_price_tax: row.cost_price_tax, sale_price: changedSale, ...options, is_active: row.is_active, ...publicationFields } };
   }
   if (row.id !== match.product_id || businessId !== match.business_id || revision.data !== match.expected_version ||
     match.fields.some((field) => !INVOICE_UPDATE_FIELDS.includes(field)) ||
@@ -128,6 +141,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
     ...(submitted("cost_price") ? { cost_price: row.cost_price } : {}),
     ...(submitted("cost_price_tax") ? { cost_price_tax: row.cost_price_tax } : {}),
     ...(submitted("sale_price") ? { sale_price: changedSale } : {}),
+    ...publicationFields,
   };
   return { kind: "manual_match", line, ...target, ...stockFields, ...priceFields, changes };
 }

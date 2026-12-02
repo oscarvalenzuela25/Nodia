@@ -6,13 +6,13 @@ import BaseModal from "../../../../../../../../../components/BaseModal";
 import SelectSingleInput from "../../../../../../../../../components/inputs/SelectSingleInput";
 import QueryErrorAlert from "../../../../../../../../../components/QueryErrorAlert";
 import type { ProductEntity } from "../../../../../../../infrastructure/types";
-import { invoiceFieldCanBeSelected, invoiceRowForMatch, INVOICE_OFFER_FIELDS, INVOICE_UPDATE_FIELDS, type InvoiceProvisionalRow, type InvoiceUpdateField } from "../helpers";
+import { invoiceFieldCanBeSelected, invoiceRowForMatch, INVOICE_OFFER_FIELDS, INVOICE_MATCH_FIELDS, type InvoiceProvisionalRow, type InvoiceUpdateField } from "../helpers";
 import { useInvoiceMatchProducts } from "./infrastructure/useServices";
 import { Comparison } from "./styles";
 
 type Props = { businessId: string; row: InvoiceProvisionalRow; disabled: boolean; onClose: () => void; onApply: (product: ProductEntity, fields: InvoiceUpdateField[]) => boolean };
 const defaultFields: InvoiceUpdateField[] = ["code", "cost_price", "cost_price_tax"];
-const comparisonFields = INVOICE_UPDATE_FIELDS.filter(field => field !== "is_offer_enabled");
+const comparisonFields = INVOICE_MATCH_FIELDS.filter(field => field !== "is_offer_enabled");
 const labels = {
   code: "business:product_code", name: "business:product_name", alias: "business:product_alias",
   barcode: "business:pos.barcode", measurement_unit: "product:measurement_unit", provider_id: "business:product_provider",

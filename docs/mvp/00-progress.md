@@ -1,9 +1,15 @@
 # Progreso del MVP — Nodia
 
+**Negocios — publicación en Facturas OCR, 2026-12-02.** PD-03 añade
+**Publicado** al borrador de fila. Confirmar la factura guarda el cambio
+tras comprobar la revisión editorial. Nest y PostgreSQL aislados comprobaron
+confirmación, recibo y rechazo atómico de una revisión obsoleta.
+[Evidencia](../evidence/ocr-product-publication-pd03-20261202.md).
+
 **Negocios — publicación de productos, 2026-12-02.** PD-02 incorpora
 `is_publish=false` al alta y la edición editorial con revisión independiente.
 PostgreSQL y HTTP aislados confirmaron un carrito abierto antes de publicar
-el producto. Continúan OCR y ficha privada según el
+el producto. La ficha privada sigue en el
 [plan por etapas](../features/businesses/06-product-detail-publishing-plan.md).
 [Evidencia](../evidence/product-publication-pd02-20261202.md).
 

@@ -2889,7 +2889,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "04d9503ebae1e73fbe3d8ca77a422bdf935a8a47a6d1b5b687b143e9329665ce"
+          "sha256": "3b3028a89bf578b4a71dddc608414a59b0c562130fd67b552d456f01e609d649"
         }
       ],
       "input_schema": {
@@ -2949,7 +2949,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "04d9503ebae1e73fbe3d8ca77a422bdf935a8a47a6d1b5b687b143e9329665ce"
+          "sha256": "3b3028a89bf578b4a71dddc608414a59b0c562130fd67b552d456f01e609d649"
         }
       ],
       "input_schema": {
@@ -3093,7 +3093,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "04d9503ebae1e73fbe3d8ca77a422bdf935a8a47a6d1b5b687b143e9329665ce"
+          "sha256": "3b3028a89bf578b4a71dddc608414a59b0c562130fd67b552d456f01e609d649"
         }
       ],
       "input_schema": {
@@ -3149,7 +3149,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "04d9503ebae1e73fbe3d8ca77a422bdf935a8a47a6d1b5b687b143e9329665ce"
+          "sha256": "3b3028a89bf578b4a71dddc608414a59b0c562130fd67b552d456f01e609d649"
         },
         {
           "path": "nodia-server/src/product/use-case/export-products-csv.use-case.ts",
@@ -3213,7 +3213,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "04d9503ebae1e73fbe3d8ca77a422bdf935a8a47a6d1b5b687b143e9329665ce"
+          "sha256": "3b3028a89bf578b4a71dddc608414a59b0c562130fd67b552d456f01e609d649"
         }
       ],
       "input_schema": {
@@ -3273,7 +3273,7 @@
         },
         {
           "path": "nodia-server/src/product/product.service.ts",
-          "sha256": "04d9503ebae1e73fbe3d8ca77a422bdf935a8a47a6d1b5b687b143e9329665ce"
+          "sha256": "3b3028a89bf578b4a71dddc608414a59b0c562130fd67b552d456f01e609d649"
         }
       ],
       "input_schema": {

@@ -4,7 +4,8 @@ Consultar las [suites de QA por producto](../QA/README.md) para ejecutar y
 documentar las verificaciones funcionales de este MVP.
 
 **Negocios — ficha de producto, 2026-12-02.** PD-02 incorpora publicación
-independiente de POS. El [plan por etapas](../features/businesses/06-product-detail-publishing-plan.md)
+independiente de POS y PD-03 la integra a la confirmación OCR.
+El [plan por etapas](../features/businesses/06-product-detail-publishing-plan.md)
 incluye el prototipo de detalle privado y galería de hasta diez imágenes.
 
 **Historial de cambios de Productos — 2026-12-01.** Desde el menú de una

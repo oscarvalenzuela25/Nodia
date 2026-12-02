@@ -857,6 +857,128 @@ async function counts(source) {
   )[0];
 }
 
+async function ocrPublication(source, send, recorder, cash) {
+  const actor = '3';
+  const [supplier] = await source.query(
+    "INSERT INTO providers(business_id,name) VALUES($1,'PD-03 supplier') RETURNING id",
+    [business],
+  );
+  const [automatic, manual, omitted] = await source.query(
+    `INSERT INTO products(business_id,name,cost_price,cost_price_tax,sale_price,stock,track_stock,is_publish,publication_version)
+     VALUES($1,'PD-03 automatic',100,119,160,5,true,false,1),
+           ($1,'PD-03 manual',102,121,170,8,true,true,4),
+           ($1,'PD-03 omitted',103,123,180,4,true,true,7)
+     RETURNING id`,
+    [business],
+  );
+  const invoice = (items, code) => ({
+    request_key: randomUUID(),
+    business_id: business,
+    invoice: { provider_id: supplier.id, code, total_amount: 8000, issue_date: issueDate, cash_category_id: cash.id },
+    items,
+  });
+  const confirm = async (command, status, message) =>
+    response(await send('POST', ocr, actor, multipart(command)), status, message);
+  const read = async (id) => (await source.query(
+    `SELECT is_publish, publication_version, version, sale_price, stock::float8 AS stock
+       FROM products WHERE id=$1`,
+    [id],
+  ))[0];
+  const request = (key) => send('GET', receipt(key), actor);
+
+  const auto = productInput('update', 'pub-auto', {
+    product_id: automatic.id, expected_version: 1, expected_publication_version: 1,
+    stock_action: { mode: 'add', quantity: 1.25 },
+  });
+  auto.product.is_publish = true;
+  const matched = productInput('manual_match', 'pub-manual', {
+    product_id: manual.id, expected_version: 1, expected_publication_version: 4,
+    changes: { is_publish: false },
+  });
+  const untouched = productInput('update', 'pub-omitted', {
+    product_id: omitted.id, expected_version: 1,
+  });
+  const created = productInput('create', 'pub-new');
+  const command = invoice([auto, matched, untouched, created], 'PD-03-1');
+
+  assert.equal(response(await request(command.request_key), 200).status, 'unconfirmed');
+  assert.equal((await read(automatic.id)).is_publish, false);
+  assert.equal((await read(manual.id)).is_publish, true);
+  const beforeUploads = recorder.fetched.length;
+  for (const invalidEdit of [
+    items => { items[3].product.is_publish = true; },
+    items => { items[1].changes.is_publish = 'false'; },
+    items => { delete items[0].expected_publication_version; },
+    items => { items[2].expected_publication_version = 7; },
+  ]) {
+    const invalid = structuredClone(command);
+    invalidEdit(invalid.items);
+    await confirm(invalid, 400, 'business:cash_invalid_command');
+  }
+  assert.equal(recorder.fetched.length, beforeUploads);
+  const result = await confirm(command, 201);
+  assert.deepEqual(response(await request(command.request_key), 200), result);
+  assert.deepEqual(await confirm(command, 201), result);
+  const conflict = structuredClone(command);
+  conflict.items[0].product.is_publish = false;
+  await confirm(conflict, 409, 'business:cash_request_key_conflict');
+  assert.equal(recorder.fetched.length, beforeUploads + 1);
+
+  const [autoSaved, manualSaved, untouchedSaved, createdSaved] = result.result.products;
+  assert.deepEqual(result.result.products.map(row => Object.keys(row).sort()), Array(4).fill(['id', 'version']));
+  assert.deepEqual([autoSaved.id, manualSaved.id, untouchedSaved.id], [automatic.id, manual.id, omitted.id]);
+  assert.deepEqual(await read(automatic.id), {
+    is_publish: true, publication_version: 2, version: 2, sale_price: 690, stock: 6.25,
+  });
+  assert.deepEqual(await read(manual.id), {
+    is_publish: false, publication_version: 5, version: 1, sale_price: 170, stock: 8,
+  });
+  assert.deepEqual(await read(omitted.id), {
+    is_publish: true, publication_version: 7, version: 2, sale_price: 690, stock: 4,
+  });
+  assert.equal((await read(createdSaved.id)).is_publish, false);
+  const stored = response(await send('GET', '/invoices/' + result.result.invoice_id, actor), 200);
+  assert.deepEqual(stored.data.extracted_items[1].selected_update_fields, ['is_publish']);
+  assert.equal(stored.data.extracted_items[0].quantity, 1.25);
+  assert.equal(stored.data.extracted_items[0].cost_price, 300);
+  assert.ok(stored.data.extracted_items.every(row => !Object.hasOwn(row, 'is_publish')));
+  assert.equal(response(await send('GET', movements + '/' + result.result.cash_movement_id, actor), 200).amount, '8000');
+  const audit = await source.query(
+    "SELECT product_id,is_publish,source,changed_fields ? 'is_publish' AS changed FROM product_logs WHERE product_id=ANY($1::bigint[])",
+    [[automatic.id, manual.id, omitted.id]],
+  );
+  assert.deepEqual(new Set(audit.map(row => `${row.product_id}:${row.is_publish}:${row.changed}:${row.source}`)),
+    new Set([`${automatic.id}:true:true:update`, `${manual.id}:false:true:publication`, `${omitted.id}:true:false:update`]));
+
+  const beforeSameValue = await counts(source);
+  await confirm(invoice([productInput('manual_match', 'pub-same', {
+    product_id: manual.id, expected_version: 1, expected_publication_version: 5, changes: { is_publish: false },
+  })], 'PD-03-SAME'), 201);
+  assert.equal((await counts(source)).logs, beforeSameValue.logs);
+  assert.deepEqual(await read(manual.id), {
+    is_publish: false, publication_version: 5, version: 1, sale_price: 170, stock: 8,
+  });
+
+  const stale = invoice([
+    productInput('manual_match', 'pub-first', {
+      product_id: manual.id, expected_version: 1, expected_publication_version: 5, changes: { is_publish: true },
+    }),
+    productInput('manual_match', 'pub-stale', {
+      product_id: automatic.id, expected_version: 2, expected_publication_version: 2, changes: { is_publish: false },
+    }),
+  ], 'PD-03-STALE');
+  const next = response(await send('PUT', '/products/' + automatic.id, actor, {
+    is_publish: false, expected_version: 2, expected_publication_version: 2,
+  }), 200);
+  assert.deepEqual([next.version, next.publication_version], [2, 3]);
+  const beforeConflict = await counts(source);
+  const beforeConflictedProducts = await Promise.all([read(manual.id), read(automatic.id)]);
+  await confirm(stale, 409, 'product:version_conflict');
+  assert.equal(response(await request(stale.request_key), 200).status, 'rejected');
+  assert.deepEqual(await counts(source), beforeConflict);
+  assert.deepEqual(await Promise.all([read(manual.id), read(automatic.id)]), beforeConflictedProducts);
+}
+
 async function ocrCatalogFields(source, send, cash) {
   const [supplier, invoiceProvider, foreign] = await source.query(
     `INSERT INTO providers(business_id,name)
@@ -1363,6 +1485,7 @@ await withBusinessCashHttpLab(
     await catalogSearch(source, send);
     await priceRules(source, send);
     await ocrCatalogFields(source, send, replacement);
+    await ocrPublication(source, send, recorder, replacement);
     await rememberOcrPriceDivision(source, send);
     await configureCatalogOcrDivision(source, send);
     console.log(
@@ -1378,6 +1501,7 @@ await withBusinessCashHttpLab(
           'ocr_remembers_product_division_across_invoices_and_clears_it_with_exact_revision',
           'catalog_sets_and_clears_ocr_division_without_changing_prices_stock_or_linked_target',
           'ocr_reviewed_catalog_fields_scope_uniqueness_offer_and_unit_balance',
+          'ocr_explicit_publication_create_default_omission_exact_replay_and_atomic_editorial_conflict',
           'stock_add_replace_and_tracked_native_http_filters',
           'native_and_ocr_price_rules_persist_independent_scopes_and_apply_one_hop_with_exact_target_revision',
           'catalog_search_or_filters_four_fields_before_count_and_pagination',

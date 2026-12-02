@@ -275,7 +275,10 @@
     "published": "Published",
     "unpublished": "Unpublished",
     "create_hint": "The product starts unpublished. You can publish it after saving.",
-    "review_hint": "Review the current product version to change its publication status."
+    "review_hint": "Review the current product version to change its publication status.",
+    "invoice_hint": "The publication change takes effect when the invoice is confirmed.",
+    "invoice_conflict": "The publication status changed in the catalog. Review the current version and apply the change again in the row editor.",
+    "invoice_review_product": "Use this version and remove the publication change"
   },
   "empty_title": "No businesses to display",
   "empty_description": "No businesses matched your active filters or you have not created one yet.",

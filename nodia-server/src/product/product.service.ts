@@ -84,10 +84,10 @@ type ProductReference = Pick<Product, 'id' | 'business_id' | 'provider_id'> & {
 type ProductProvider = { business_id: string; provider_id?: string | null };
 type ProductUpdate = UpdateProductDto & { id: string };
 type ProductStage = { candidate: Product; changedFields: string[] };
-type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' };
+type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' | 'publication' };
 export type ProductLogView = 'all' | 'commercial';
 type OcrCatalogIntent = Pick<OcrProductItem,
-  'track_stock' | 'stock_action' | 'allow_zero_stock_sales' | 'ocr_price_division'
+  'track_stock' | 'stock_action' | 'allow_zero_stock_sales' | 'ocr_price_division' | 'price_update_rule'
 >;
 type OcrProductScope = {
   businessId: string;
@@ -603,6 +603,12 @@ export class ProductService {
     const writesPublication = Object.hasOwn(attributes, 'is_publish');
     if (!writesPublication && expected_publication_version !== undefined)
       throw new BadRequestException('product:invalid_publication');
+    const hasOcrCatalogWrite =
+      ocrIntent?.track_stock !== undefined ||
+      ocrIntent?.stock_action !== undefined ||
+      ocrIntent?.allow_zero_stock_sales !== undefined ||
+      ocrIntent?.ocr_price_division !== undefined ||
+      ocrIntent?.price_update_rule !== undefined;
     const requiresVersion = writesPublication || [
       'alias',
       'barcode',
@@ -616,26 +622,23 @@ export class ProductService {
       'price_update_divisor',
       'ocr_price_division',
       'stock',
-    ].some((key) => Object.hasOwn(attributes, key)) ||
-      ocrIntent?.track_stock !== undefined ||
-      ocrIntent?.stock_action !== undefined ||
-      ocrIntent?.allow_zero_stock_sales !== undefined ||
-      ocrIntent?.ocr_price_division !== undefined;
+    ].some((key) => Object.hasOwn(attributes, key)) || hasOcrCatalogWrite;
     checkProductVersion(product, expected_version, requiresVersion);
     let publicationVersion = product.publication_version;
     if (writesPublication) {
+      const editorialOnly = !hasOcrCatalogWrite && Object.keys(attributes).length === 1;
       if (typeof attributes.is_publish !== 'boolean')
         throw new BadRequestException('product:invalid_publication');
       checkProductVersion({ version: publicationVersion }, expected_publication_version, true);
       if (attributes.is_publish === product.is_publish) {
         delete attributes.is_publish;
-        if (!ocrIntent && Object.keys(attributes).length === 0)
+        if (editorialOnly)
           return { candidate: product, changedFields: [] };
       } else {
         if (publicationVersion >= 2147483647)
           throw new ConflictException('product:version_conflict');
         publicationVersion++;
-        if (!ocrIntent && Object.keys(attributes).length === 1) {
+        if (editorialOnly) {
           // The POS uses the catalog version to confirm an open cart.
           const candidate = Object.assign(new Product(), product, {
             is_publish: attributes.is_publish,
@@ -802,6 +805,7 @@ export class ProductService {
           : [{
               id: item.product_id,
               expected_version: item.expected_version,
+              expected_publication_version: item.expected_publication_version,
               ...(item.kind === 'update' ? item.product : item.changes),
               ...this.ocrPriceSettings(item.price_update_rule),
             }],
@@ -843,13 +847,14 @@ export class ProductService {
           });
           continue;
         }
+        const previous = locked.get(item.product_id)!;
         const update = await this.productUpdate(
           manager,
-          locked.get(item.product_id)!,
+          previous,
           updateById.get(item.product_id)!,
           item,
         );
-        staged.push({ ...update, source: 'update' });
+        staged.push({ ...update, source: update.candidate.version === previous.version ? 'publication' : 'update' });
       }
       await this.validatePriceGraphChanges(manager, locked, staged);
       const affected = new Set(updates.map(({ id }) => id));
@@ -864,14 +869,11 @@ export class ProductService {
       return async () => {
         try {
           const saved = await this.persist(() => products.save(allStages.map((entry) => entry.candidate)));
-          await logs.save(saved.map((product, index) => logs.create(
-            productSnapshot(
-              product,
-              allStages[index].source,
-              actor.userId,
-              allStages[index].changedFields,
-            ),
-          )));
+          await logs.save(saved.flatMap((product, index) => {
+            const { source, changedFields } = allStages[index];
+            if (source === 'publication' && !changedFields.length) return [];
+            return [logs.create(productSnapshot(product, source, actor.userId, changedFields))];
+          }));
           return saved.slice(0, staged.length).map(({ id, version }) => ({ id, version }));
         } catch (error) {
           this.rethrowOcrFailure(error);

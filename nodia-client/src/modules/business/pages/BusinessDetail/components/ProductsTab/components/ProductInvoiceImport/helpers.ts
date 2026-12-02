@@ -48,7 +48,8 @@ export interface PriceDiffData {
 }
 
 export const INVOICE_OFFER_FIELDS = ["offer_price", "is_offer_enabled"] as const;
-export const INVOICE_UPDATE_FIELDS = ["code", "name", "alias", "barcode", "measurement_unit", "provider_id", "cost_price", "cost_price_tax", "sale_price", ...INVOICE_OFFER_FIELDS, "is_active"] as const;
+export const INVOICE_MATCH_FIELDS = ["code", "name", "alias", "barcode", "measurement_unit", "provider_id", "cost_price", "cost_price_tax", "sale_price", ...INVOICE_OFFER_FIELDS, "is_active"] as const;
+export const INVOICE_UPDATE_FIELDS = [...INVOICE_MATCH_FIELDS, "is_publish"] as const;
 export type InvoiceUpdateField = typeof INVOICE_UPDATE_FIELDS[number];
 export interface ManualInvoiceMatch {
   product_id: string;
@@ -58,6 +59,7 @@ export interface ManualInvoiceMatch {
 }
 
 type InvoicePriceDivision = { divisor: number; base: Partial<ProductPriceValues> };
+type InvoicePublication = { productId: string; businessId: string; value: boolean; version: number };
 
 export interface InvoiceProvisionalRow extends OcrProductOptions {
   id?: string;
@@ -72,6 +74,8 @@ export interface InvoiceProvisionalRow extends OcrProductOptions {
   sale_price: number;
   quantity: number;
   version?: number;
+  publication?: InvoicePublication;
+  is_publish?: boolean;
   stockReview?: InvoiceStockReview;
   priceUpdate?: PreparedInvoicePriceUpdate | null;
   priceDivision?: InvoicePriceDivision;
@@ -194,6 +198,19 @@ function applySavedInvoicePriceDivision(row: InvoiceProvisionalRow, savedPriceDi
     ?? { ...current, priceDivisionNeedsReview: true };
 }
 
+export function observeInvoicePublication(product?: ProductEntity): InvoicePublication | undefined {
+  if (!product || typeof product.is_publish !== "boolean") return undefined;
+  const version = cashVersionSchema.safeParse(product.publication_version);
+  if (!version.success) return undefined;
+  return { productId: product.id, businessId: product.business_id, value: product.is_publish, version: version.data };
+}
+
+export function invoicePublicationNeedsReview(row: InvoiceProvisionalRow, product: ProductEntity) {
+  const current = observeInvoicePublication(product);
+  return row.publication?.productId !== current?.productId || row.publication?.businessId !== current?.businessId ||
+    row.publication?.version !== current?.version || row.publication?.value !== current?.value;
+}
+
 /** The comparison and the binding must use the same prices for the selected product. */
 export function invoiceRowForMatch(row: InvoiceProvisionalRow, product: ProductEntity): InvoiceProvisionalRow {
   const savedPriceDivision = readSavedPriceDivision(product.ocr_price_division);
@@ -237,8 +254,9 @@ export function reviewInvoiceSalePrice(row: InvoiceProvisionalRow, salePrice: nu
 /** Keep unselected catalog prices intact; only selected or explicitly edited sale fields round. */
 export function invoiceRowEditPrice(row: InvoiceProvisionalRow, edited: Partial<InvoiceProvisionalRow>): Pick<InvoiceProvisionalRow, "sale_price" | "manual_match"> {
   const match = row.manual_match;
-  const fields = match ? new Set([...match.fields, ...INVOICE_UPDATE_FIELDS.filter(field =>
+  const fields = match ? new Set<InvoiceUpdateField>([...match.fields.filter(field => field !== "is_publish"), ...INVOICE_MATCH_FIELDS.filter(field =>
     edited[field] !== undefined && edited[field] !== row[field])]) : new Set<InvoiceUpdateField>();
+  if (match && edited.is_publish !== undefined) fields.add("is_publish");
   if (match && INVOICE_OFFER_FIELDS.some(field => fields.has(field))) {
     INVOICE_OFFER_FIELDS.forEach(field => fields.add(field));
   }
@@ -277,6 +295,7 @@ export function invoiceFieldCanBeSelected(row: InvoiceProvisionalRow, field: Inv
     case "cost_price_tax":
     case "sale_price": return minMoney(row[field]);
     case "is_active": return typeof row.is_active === "boolean";
+    case "is_publish": return typeof row.is_publish === "boolean" && row.publication?.productId === row.id;
     case "offer_price":
     case "is_offer_enabled": return row.offer_price !== undefined && row.is_offer_enabled !== undefined && !invoiceOptionError(row, field);
     default: return row[field] !== undefined && !invoiceOptionError(row, field);
@@ -471,6 +490,7 @@ export const mapExtractedItemsToRows = (
       stockReview: rowData.stockReview,
       catalogOptions: existing && catalogInvoiceOptions(existing),
       version: rowData.version,
+      publication: observeInvoicePublication(existing),
       is_active: rowData.is_active ?? true,
       isUpdate: Boolean(rowData.isUpdate),
       isLocked: false,
@@ -503,6 +523,8 @@ export function updateInvoiceProductRevision(row: InvoiceProvisionalRow, product
   return {
     ...row,
     version: product.version,
+    publication: observeInvoicePublication(product),
+    is_publish: invoicePublicationNeedsReview(row, product) ? undefined : row.is_publish,
     savedPriceDivision: readSavedPriceDivision(product.ocr_price_division),
     stockReview,
     catalogOptions: catalogInvoiceOptions(product),
@@ -524,18 +546,22 @@ export function updateInvoiceProductRevision(row: InvoiceProvisionalRow, product
 export function bindInvoiceRow(row: InvoiceProvisionalRow, product: ProductEntity, fields: readonly InvoiceUpdateField[], businessId: string): InvoiceProvisionalRow {
   if (!canBindInvoiceProduct(product, businessId)) throw new Error(i18n.t('business:invoice_match_invalid_product'));
   const proposal = invoiceRowForMatch(row, product);
-  if (fields.some(field => !INVOICE_UPDATE_FIELDS.includes(field)) ||
-    fields.some(field => !invoiceFieldCanBeSelected(proposal, field)) ||
+  const catalogFields = [...new Set(fields.filter(field => field !== "is_publish"))];
+  if (catalogFields.some(field => !INVOICE_MATCH_FIELDS.includes(field)) ||
+    catalogFields.some(field => !invoiceFieldCanBeSelected(proposal, field)) ||
     fields.includes("offer_price") !== fields.includes("is_offer_enabled")) {
     throw new Error(i18n.t('business:invoice_match_invalid_product'));
   }
-  const selected = [...new Set(fields)];
+  const publication = observeInvoicePublication(product);
+  const is_publish = row.id === product.id && !invoicePublicationNeedsReview(row, product) ? row.is_publish : undefined;
+  const selected: InvoiceUpdateField[] = is_publish === undefined ? catalogFields : [...catalogFields, "is_publish"];
   const next: InvoiceProvisionalRow = {
     ...proposal, id: product.id, code: product.code ?? '', name: product.name,
     alias: typeof product.alias === 'string' && product.alias.trim() ? product.alias.trim() : null,
     alias_reviewed: typeof product.alias === 'string' && !!product.alias.trim() && productAliasFits(product.alias),
     cost_price: Number(product.cost_price), cost_price_tax: Number(product.cost_price_tax), sale_price: Number(product.sale_price),
     version: product.version, stockReview: observeInvoiceStock(product), is_active: product.is_active, isUpdate: true,
+    publication, is_publish,
     barcode: undefined, measurement_unit: undefined, provider_id: undefined, providerName: undefined, offer_price: undefined, is_offer_enabled: undefined,
     catalogOptions: catalogInvoiceOptions(product),
     manual_match: { product_id: product.id, business_id: businessId, expected_version: Number(product.version), fields: selected },
@@ -545,7 +571,7 @@ export function bindInvoiceRow(row: InvoiceProvisionalRow, product: ProductEntit
       ? row.priceSourceBeforeMatch : invoicePriceDivisionSource(proposal),
     historicalProduct: { id: product.id, code: product.code, name: product.name, alias: product.alias ?? null, cost_price: Number(product.cost_price), cost_price_tax: Number(product.cost_price_tax), sale_price: Number(product.sale_price), controlledStock: product.track_stock === true ? product.stock : undefined, created_at: product.updated_at },
   };
-  for (const field of selected) {
+  for (const field of catalogFields) {
     if (field === 'alias') { next.alias = proposal.alias; next.alias_reviewed = proposal.alias_reviewed; }
     else Object.assign(next, { [field]: proposal[field] });
   }
