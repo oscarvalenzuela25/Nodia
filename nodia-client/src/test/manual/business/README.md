@@ -6,3 +6,8 @@ Parámetros: `theme=dark|light`, `lang=es|en`, `list=1`, `empty=1`, `error=produ
 
 En Productos, el primer menú de fila tiene 22 registros con cambios de precio y
 stock. El segundo permite comprobar el historial vacío.
+
+Con `section=products`, abrir la ficha desde la flecha de una fila o su menú
+de acciones. El primer producto tiene portada y la misma cronología en ambos
+lugares. `product=401` abre directamente su ficha, `denyDetail=1` simula una
+denegación y `error=product-detail` permite comprobar el reintento.

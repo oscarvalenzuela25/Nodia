@@ -4,11 +4,13 @@ import { Product } from './entities/product.entity.js';
 import { ProductLog } from './entities/product-log.entity.js';
 import { ProductService } from './product.service.js';
 import { ProductController } from './product.controller.js';
+import { ProductDetailController } from './product-detail.controller.js';
 import { ProductLogController } from './product-log.controller.js';
 
 // Product Use Cases
 import { GetAllProductsUseCase } from './use-case/get-all-products.use-case.js';
 import { GetProductByIdUseCase } from './use-case/get-product-by-id.use-case.js';
+import { GetProductDetailUseCase } from './use-case/get-product-detail.use-case.js';
 import { CreateProductUseCase } from './use-case/create-product.use-case.js';
 import { CreateBulkProductsUseCase } from './use-case/create-bulk-products.use-case.js';
 import { UpdateProductUseCase } from './use-case/update-product.use-case.js';
@@ -30,7 +32,7 @@ import { StorageModule } from '../common/storage/storage.module.js';
 
 @Module({
   imports: [AuthorizationModule, StorageModule, TypeOrmModule.forFeature([Product, ProductLog])],
-  controllers: [ProductController, ProductLogController],
+  controllers: [ProductController, ProductDetailController, ProductLogController],
   providers: [
     ProductService,
     GetProductByBarcodeUseCase,
@@ -38,6 +40,7 @@ import { StorageModule } from '../common/storage/storage.module.js';
     // Products
     GetAllProductsUseCase,
     GetProductByIdUseCase,
+    GetProductDetailUseCase,
     CreateProductUseCase,
     CreateBulkProductsUseCase,
     UpdateProductUseCase,

@@ -164,6 +164,13 @@ function policyForPath(
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
   }
+  if (path === 'businesses/:businessId/products') {
+    return method === 'GET' &&
+      handlerPaths.length === 1 &&
+      normalize(handlerPaths[0]) === ':productId/detail'
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
   if (
     (path === 'ai-provider' || path === 'ai-providers') &&
     method === 'GET' &&

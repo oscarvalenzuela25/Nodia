@@ -5,7 +5,8 @@ import { useMediaQuery, useTheme } from "@mui/material";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { usePagedProviderOptions } from "../../../../infrastructure/usePagedOptions";
 import type { FC, MouseEvent } from "react";
-import { useState, useMemo, Fragment } from "react";
+import { useEffect, useState, useMemo, useRef, Fragment } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -41,6 +42,7 @@ import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import CloudDownloadOutlinedIcon from "@mui/icons-material/CloudDownloadOutlined";
 import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
+import ArrowForwardOutlinedIcon from "@mui/icons-material/ArrowForwardOutlined";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
 import AddRoundedIcon from "@mui/icons-material/AddRounded";
@@ -69,8 +71,13 @@ import type {
   ProductEntity,
   ProductLogEntity,
   CreateProductPayload,
-  UpdateProductPayload,
 } from "../../../../infrastructure/types";
+import { buildCatalogProductUpdate } from "../../../../infrastructure/catalogProductUpdate";
+import {
+  productCatalogueFocusId,
+  type ProductCatalogueNavigation,
+  type ProductCatalogueState,
+} from "../../../../infrastructure/productDetailNavigation";
 import ProductModal, { type ProductFormData } from "./components/ProductModal";
 import ProductImageModal from "./components/ProductImageModal";
 import ProductHistoryDrawer from "./components/ProductHistoryDrawer";
@@ -111,12 +118,14 @@ const AdditionalColumnHeader = styled(TableCell)(({ theme }) => ({
 
 interface Props {
   businessId: string;
+  productNavigation?: ProductCatalogueNavigation;
   isCreateModalOpenDirectly?: boolean;
   onCloseDirectCreateModal?: () => void;
 }
 
 export const ProductsTab: FC<Props> = ({
   businessId,
+  productNavigation,
   isCreateModalOpenDirectly = false,
   onCloseDirectCreateModal,
 }) => {
@@ -141,10 +150,14 @@ export const ProductsTab: FC<Props> = ({
     }
   };
 
-  const [search, setSearch] = useState("");
-  const [showAdditionalColumns, setShowAdditionalColumns] = useState(false);
-  const [page, setPage] = useState<number>(0);
-  const [rowsPerPage, setRowsPerPage] = useState<number>(25);
+  const resume = productNavigation?.resume;
+  const restored = resume?.catalogue;
+  const focusOnReturn = useRef(resume);
+  const catalogueRoot = useRef<HTMLDivElement>(null);
+  const [search, setSearch] = useState(restored?.search ?? "");
+  const [showAdditionalColumns, setShowAdditionalColumns] = useState(restored?.showAdditionalColumns ?? false);
+  const [page, setPage] = useState(restored?.page ?? 0);
+  const [rowsPerPage, setRowsPerPage] = useState(restored?.rowsPerPage ?? 25);
   const [isBulkMode, setIsBulkMode] = useState(false);
   const [isInvoiceMode, setIsInvoiceMode] = useState(false);
   const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
@@ -188,21 +201,21 @@ export const ProductsTab: FC<Props> = ({
   >([]);
 
   // Applied filter state
-  const [codePresence, setCodePresence] = useState<"present" | "missing" | null>(null);
-  const [barcodePresence, setBarcodePresence] = useState<"present" | "missing" | null>(null);
+  const [codePresence, setCodePresence] = useState<"present" | "missing" | null>(restored?.codePresence ?? null);
+  const [barcodePresence, setBarcodePresence] = useState<"present" | "missing" | null>(restored?.barcodePresence ?? null);
   const [appliedFilterProviders, setAppliedFilterProviders] = useState<
     string[]
-  >([]);
-  const [appliedStockMaximum, setAppliedStockMaximum] = useState<number | null>(null);
+  >(restored?.appliedFilterProviders ?? []);
+  const [appliedStockMaximum, setAppliedStockMaximum] = useState<number | null>(restored?.appliedStockMaximum ?? null);
   const [appliedFilterActive, setAppliedFilterActive] = useState<
     "active" | "inactive" | null
-  >("active");
+  >(restored ? restored.appliedFilterActive : "active");
   const [appliedFilterPriceChange, setAppliedFilterPriceChange] = useState<
     PriceChangeStatus[]
-  >([]);
+  >(restored?.appliedFilterPriceChange ?? []);
 
   // Expanded rows state for historical log
-  const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
+  const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>(restored?.expandedRows ?? {});
 
   const handleToggleExpand = (productId: string) => {
     setExpandedRows((prev) => ({
@@ -327,6 +340,59 @@ export const ProductsTab: FC<Props> = ({
     createMutation.isPending ||
     updateMutation.isPending;
   const isExporting = exportMutation.isPending;
+  const detailDisabled = isBusy || productNavigation?.disabled === true;
+
+  useEffect(() => {
+    const origin = focusOnReturn.current;
+    const root = catalogueRoot.current;
+    if (detailDisabled || !origin || !root) return;
+
+    const trigger = root.ownerDocument.getElementById(productCatalogueFocusId(origin.productId, origin.trigger));
+    (trigger ?? root).focus();
+    focusOnReturn.current = undefined;
+  }, [detailDisabled]);
+
+  const catalogueState: ProductCatalogueState = {
+    search,
+    showAdditionalColumns,
+    page,
+    rowsPerPage,
+    codePresence,
+    barcodePresence,
+    appliedFilterProviders,
+    appliedStockMaximum,
+    appliedFilterActive,
+    appliedFilterPriceChange,
+    expandedRows,
+  };
+  const renderProductShortcut = (product: ProductEntity) => {
+    const link = productNavigation?.link(product.id, "shortcut", catalogueState);
+    if (!link) return null;
+
+    const accessibleName = t("business:product_detail_open_for", { name: product.name });
+    return (
+      <Tooltip title={t("business:product_detail_open")} describeChild>
+        <span>
+          {detailDisabled ? (
+            <IconButton disabled aria-label={accessibleName} sx={{ width: 44, height: 44 }}>
+              <ArrowForwardOutlinedIcon fontSize="small" />
+            </IconButton>
+          ) : (
+            <IconButton
+              component={Link}
+              {...link}
+              id={productCatalogueFocusId(product.id, "shortcut")}
+              aria-label={accessibleName}
+              color="primary"
+              sx={{ width: 44, height: 44, "&.Mui-focusVisible": { outline: "2px solid currentColor", outlineOffset: -2 } }}
+            >
+              <ArrowForwardOutlinedIcon fontSize="small" />
+            </IconButton>
+          )}
+        </span>
+      </Tooltip>
+    );
+  };
 
   const handleOpenMenu = (e: MouseEvent<HTMLButtonElement>) => {
     setMenuAnchorEl(e.currentTarget);
@@ -463,36 +529,7 @@ export const ProductsTab: FC<Props> = ({
   const handleFormSubmit = async (data: ProductFormData, target?: ProductSaveTarget): Promise<ProductEntity> => {
       const productId = target?.id ?? selectedProduct?.id;
       if (productId) {
-        const expectedVersion = target?.version ?? data.expected_version ?? selectedProduct?.version;
-        const publication = data.publication && {
-          is_publish: data.publication.value,
-          expected_publication_version: data.publication.expectedVersion,
-        };
-        if (data.publication?.only) {
-          return updateMutation.mutateAsync({ id: productId, payload: { ...publication, expected_version: expectedVersion } });
-        }
-        const payload: UpdateProductPayload = {
-          expected_version: expectedVersion,
-          ...publication,
-          code: data.code,
-          measurement_unit: data.measurement_unit,
-          name: data.name,
-          alias: data.alias,
-          cost_price: data.cost_price,
-          cost_price_tax: data.cost_price_tax,
-          sale_price: data.sale_price,
-          barcode: data.barcode,
-          offer_price: data.offer_price,
-          is_offer_enabled: data.is_offer_enabled,
-          track_stock: data.track_stock,
-          allow_zero_stock_sales: data.allow_zero_stock_sales,
-          stock: data.stock,
-          ...(data.price_update_target_expected_version === undefined ? {} : {
-            price_update_target_expected_version: data.price_update_target_expected_version,
-          }),
-          provider_id: data.provider_id || null,
-          is_active: data.is_active,
-        };
+        const payload = buildCatalogProductUpdate(data, target, selectedProduct?.version);
         return updateMutation.mutateAsync({ id: productId, payload });
       } else {
         const payload: CreateProductPayload = {
@@ -545,8 +582,9 @@ export const ProductsTab: FC<Props> = ({
     );
   }
 
+  const menuDetailLink = menuProduct && productNavigation?.link(menuProduct.id, "menu", catalogueState);
   return (
-    <Box sx={{ display: "flex", flexDirection: "column" }}>
+    <Box ref={catalogueRoot} tabIndex={-1} sx={{ display: "flex", flexDirection: "column" }}>
       <QueryErrorAlert
         isError={isError}
         isFetching={isFetching}
@@ -699,7 +737,7 @@ export const ProductsTab: FC<Props> = ({
             }}
             placeholder={t("business:search_products_placeholder")}
             ariaLabel={t("business:search_products_label")}
-            autoFocus={!isCreateModalOpenDirectly}
+            autoFocus={!isCreateModalOpenDirectly && !resume}
             fullWidth
             disabled={isBusy}
           />
@@ -817,6 +855,7 @@ export const ProductsTab: FC<Props> = ({
           fallback={
             <TableSkeleton
               columns={[
+                ...(productNavigation ? [{ width: 52, align: "center" as const }] : []),
                 { width: 48, align: "center" },
                 { align: "center", header: t("business:pos.barcode") },
                 { header: t("business:product_invoice_code") },
@@ -853,6 +892,12 @@ export const ProductsTab: FC<Props> = ({
                   <ProductMobileCard
                     key={prod.id}
                     product={prod}
+                    detail={productNavigation && {
+                      shortcut: renderProductShortcut(prod),
+                      menuLink: productNavigation.link(prod.id, "menu", catalogueState),
+                      menuTriggerId: productCatalogueFocusId(prod.id, "menu"),
+                      disabled: detailDisabled,
+                    }}
                     disabled={isBusy}
                     formatDate={formatDateTime}
                     onEdit={handleOpenEdit}
@@ -878,6 +923,7 @@ export const ProductsTab: FC<Props> = ({
               <Table>
                 <TableHead>
                   <TableRow>
+                    {productNavigation && <TableCell sx={{ width: 52, p: 0.5 }} align="center" aria-label={t("business:product_detail_open")} />}
                     <TableCell sx={{ width: 48, p: 0.5 }} align="center" />
                     <TableCell align="center">{t("business:pos.barcode")}</TableCell>
                     <TableCell>{t("business:product_invoice_code")}</TableCell>
@@ -925,7 +971,7 @@ export const ProductsTab: FC<Props> = ({
                 <TableBody>
                   {!isLoading && displayedProducts.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={showAdditionalColumns ? 13 : 11} align="center" sx={{ py: 6 }}>
+                      <TableCell colSpan={(showAdditionalColumns ? 13 : 11) + (productNavigation ? 1 : 0)} align="center" sx={{ py: 6 }}>
                         <Typography
                           variant="subtitle1"
                           sx={{ fontWeight: 600, mb: 0.5 }}
@@ -950,6 +996,7 @@ export const ProductsTab: FC<Props> = ({
                       return (
                         <Fragment key={prod.id}>
                           <TableRow hover sx={prod.sale_price === 0 ? zeroSalePriceSx : undefined}>
+                            {productNavigation && <TableCell align="center" sx={{ p: 0.5 }}>{renderProductShortcut(prod)}</TableCell>}
                             <TableCell
                               sx={{ width: 48, p: 0.5 }}
                               align="center"
@@ -1090,6 +1137,7 @@ export const ProductsTab: FC<Props> = ({
                             </>}
                             <TableCell align="right">
                               <IconButton
+                                id={productNavigation ? productCatalogueFocusId(prod.id, "menu") : undefined}
                                 size="small"
                                 onClick={(e) => handleOpenActionMenu(e, prod)}
                                 disabled={isBusy}
@@ -1120,6 +1168,7 @@ export const ProductsTab: FC<Props> = ({
                               }}
                               data-testid={`historical-row-${prod.id}`}
                             >
+                              {productNavigation && <TableCell />}
                               <TableCell align="center">
                                 <HistoryOutlinedIcon
                                   sx={{ fontSize: 16, color: "text.secondary" }}
@@ -1274,6 +1323,17 @@ export const ProductsTab: FC<Props> = ({
           },
         }}
       >
+        {menuDetailLink && (detailDisabled ? (
+          <MenuItem disabled>
+            <ListItemIcon><ArrowForwardOutlinedIcon fontSize="small" /></ListItemIcon>
+            <ListItemText primary={t("business:product_detail_open")} />
+          </MenuItem>
+        ) : (
+          <MenuItem component={Link} {...menuDetailLink} sx={{ borderRadius: 1, minHeight: 44 }}>
+            <ListItemIcon><ArrowForwardOutlinedIcon fontSize="small" /></ListItemIcon>
+            <ListItemText primary={t("business:product_detail_open")} />
+          </MenuItem>
+        ))}
         <MenuItem
           onClick={() => {
             if (menuProduct) {

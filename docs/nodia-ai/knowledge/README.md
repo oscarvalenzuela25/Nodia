@@ -1,9 +1,9 @@
 # Contexto funcional de productos para NodiaAI
 
 La [ficha candidata de detalle de producto](businesses/features/product-detail-and-publication.md)
-registra la publicación base y la confirmación de cambios desde Facturas OCR
-en PD-02 y PD-03. La galería privada sigue planificada. Su alcance es el
-flujo nativo.
+registra la publicación base, la confirmación de cambios desde Facturas OCR
+y la ficha privada con portada vigente en PD-02 a PD-04. La galería múltiple
+y la edición en la ficha forman parte de PD-05. Su alcance es el flujo nativo.
 
 La [ficha candidata de modo demo](general-settings/features/browser-demo-mode.md)
 describe la navegación sin sesión, los datos en IndexedDB y su restablecimiento.

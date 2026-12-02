@@ -85,6 +85,8 @@
   "invoice_sale_price_edit": "Editar precio de venta de {{name}}",
   "invoice_sale_price_default": "Precio Venta (30%)",
   "product_alias": "Alias comercial",
+  "product_detail_open": "Ir al detalle del producto",
+  "product_detail_open_for": "Ir al detalle de {{name}}",
   "product_alias_use_name": "Usar el nombre del producto",
   "product_alias_help": "Nombre opcional para reconocer el producto. El nombre original se conserva.",
   "product_alias_invalid": "El alias debe tener como máximo 255 caracteres.",

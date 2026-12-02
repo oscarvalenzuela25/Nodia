@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError, AxiosHeaders } from "axios";
 import type { ReactElement } from "react";
 import {
   ProductInvoiceImport,
@@ -571,10 +572,12 @@ describe("ProductInvoiceImport Component", () => {
       .mockResolvedValueOnce({ data: [observed], meta: cashPage })
       .mockResolvedValueOnce({ data: [{ ...observed, publication_version: 11 }], meta: cashPage });
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PUBLICATION-CONFLICT", observed.code));
-    vi.mocked(cashServices.sendCashMutation).mockImplementationOnce(async (_, request_key) => ({
-      status: "rejected", request_key, operation: "invoice_ocr_confirm",
-      error: { status_code: 409, message: "product:version_conflict" },
-    }));
+    vi.mocked(cashServices.sendCashMutation).mockRejectedValueOnce(
+      new AxiosError("Request failed with status code 409", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 409, statusText: "Conflict", data: { message: "product:version_conflict" },
+        headers: {}, config: { headers: new AxiosHeaders() },
+      }),
+    );
     mockConfirmation();
     renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
     await selectProvider();

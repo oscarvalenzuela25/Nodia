@@ -28,6 +28,7 @@ import type {
   InvoiceEntity,
 } from "../../../modules/business/infrastructure/types";
 const params = new URLSearchParams(location.search);
+const initialProductId = params.get("product");
 await i18n.changeLanguage(params.get("lang") === "en" ? "en" : "es");
 document.documentElement.lang = i18n.language;
 config.setState({
@@ -54,7 +55,7 @@ const context = {
 };
 settings.getState().setContext(context);
 let business: BusinessEntity = {
-  id: "9007199254740993",
+  id: "11111111-1111-4111-8111-111111111111",
   owner_id: actorId,
   name: "Negocio de prueba con un nombre largo para verificar móvil",
   user_role: "owner",
@@ -148,6 +149,16 @@ const products: ProductEntity[] = Array.from({ length: 28 }, (_, i) => ({
   version: 1,
   stock: i === 0 || i === 3 ? 0 : i === 2 ? 2.5 : 5,
   is_active: i !== 27,
+  is_publish: i === 0,
+  publication_version: 1,
+  image: i === 0 ? {
+    id: "33333333-3333-4333-8333-333333333333",
+    url: "/logo-transparent.png",
+    mime_type: "image/png",
+    width: 107,
+    height: 81,
+    byte_size: 6314,
+  } : null,
   created_at: "2026-10-09",
   updated_at: "2026-10-09",
 }));
@@ -198,6 +209,33 @@ mainInstance.defaults.adapter = async (request) => {
     url,
     JSON.stringify(request.params ?? {}),
   );
+  const detail = /\/businesses\/([^/]+)\/products\/([^/]+)\/detail$/.exec(url);
+  if (detail && request.method === "get") {
+    const found = detail[1] === business.id && products.find(({ id }) => id === detail[2]);
+    if (!found || params.get("denyDetail") === "1") {
+      throw new AxiosError("Detalle no disponible", "ERR_BAD_REQUEST", request, undefined,
+        response({ message: "business:resource_not_found" }, 404));
+    }
+    if (params.get("error") === "product-detail" && !failed) {
+      failed = true;
+      fail();
+    }
+    const { provider, image, ...product } = found;
+    const createdAt = product.created_at ?? "2026-10-09T00:00:00.000Z";
+    return response({
+      business: { id: business.id, name: business.name },
+      product: {
+        ...product,
+        ocr_price_division: product.ocr_price_division ?? null,
+        price_update_rule: product.price_update_rule ?? null,
+        price_update_divisor: product.price_update_divisor ?? 1,
+        created_at: new Date(createdAt).toISOString(),
+        updated_at: new Date(product.updated_at ?? createdAt).toISOString(),
+      },
+      provider: provider ? { id: provider.id, name: provider.name } : null,
+      images: image ? [{ ...image, url: new URL(image.url, window.location.origin).href, position: 1 }] : [],
+    });
+  }
   const commerce = salesFixture(request, products, business.id);
   if (commerce) return commerce;
   if (url.endsWith("/authorization/context")) return response(context);
@@ -384,7 +422,9 @@ const router = createMemoryRouter(productionRouter.routes, {
   initialEntries: [
     params.get("list") === "1"
       ? "/business"
-      : "/business/" + business.id + (params.get("section") ? `?section=${params.get("section")}` : ""),
+      : "/business/" + business.id + (initialProductId
+        ? `/products/${encodeURIComponent(initialProductId)}`
+        : params.get("section") ? `?section=${params.get("section")}` : ""),
   ],
 });
 createRoot(document.getElementById("root")!).render(

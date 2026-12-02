@@ -23,6 +23,7 @@ import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations
 import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
 import { ProductModule } from '../dist/product/product.module.js';
 import { withBusinessCashHttpLab } from './fixtures/business-cash-http.fixture.mjs';
+import { verifyProductDetail } from './business-product-detail.integration.mjs';
 
 const business = randomUUID();
 const otherBusiness = randomUUID();
@@ -120,7 +121,8 @@ async function setup(source) {
     CREATE UNIQUE INDEX uq_products_business_barcode ON products(business_id, barcode)
       WHERE barcode IS NOT NULL;
     CREATE TABLE product_images(
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), product_id bigint NOT NULL REFERENCES products(id),
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(), business_id uuid NOT NULL REFERENCES businesses(id),
+      product_id bigint NOT NULL REFERENCES products(id),
       storage_key text NOT NULL, mime_type text NOT NULL, width int NOT NULL, height int NOT NULL,
       byte_size int NOT NULL, is_current boolean NOT NULL DEFAULT false, status text NOT NULL
     );
@@ -154,9 +156,11 @@ async function setup(source) {
 
 function storageRecorder() {
   const fetched = [];
+  const signatures = [];
   const objects = new Map();
   const storage = {
     beforePut: undefined,
+    beforeSign: undefined,
     async uploadFileOnce(key, bytes, mimetype) {
       fetched.push({ key, mimetype });
       objects.set(key, Buffer.from(bytes));
@@ -168,8 +172,13 @@ function storageRecorder() {
     async deleteFile(key) {
       objects.delete(key);
     },
+    async getSignedFileUrl(key, expiresIn) {
+      signatures.push({ key, expiresIn });
+      await storage.beforeSign?.(key);
+      return 'https://storage.example.test/pd04-signed-cover';
+    },
   };
-  return { fetched, objects, storage };
+  return { fetched, objects, storage, signatures };
 }
 
 function httpOptions(storage) {
@@ -1488,6 +1497,7 @@ await withBusinessCashHttpLab(
     await ocrPublication(source, send, recorder, replacement);
     await rememberOcrPriceDivision(source, send);
     await configureCatalogOcrDivision(source, send);
+    await verifyProductDetail({ source, send, recorder, business, otherBusiness });
     console.log(
       JSON.stringify({
         task: 'business_cash_invoice',
@@ -1509,6 +1519,7 @@ await withBusinessCashHttpLab(
           'multipart_validation_before_external_storage',
           'receipt_failure_rolls_back_products_invoice_cash_and_logs',
           'expired_or_failed_upload_reclaim_uses_new_attempt',
+          'product_detail_owner_super_admin_guards_private_projection_and_owner_revocation',
         ],
         limits: [
           'Compiled HTTP and isolated PostgreSQL 16.',

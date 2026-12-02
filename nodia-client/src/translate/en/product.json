@@ -58,5 +58,31 @@
   "bulk_create_unknown": "We could not confirm whether the new products were saved. Your rows are kept and creating them again is blocked. Manually review the catalogue to check what was saved before closing and importing again.",
   "table_show_additional_columns": "Show last updated and status",
   "table_hide_additional_columns": "Hide last updated and status",
-  "profit_percentage_retired": "Stored margin is no longer supported. Refresh the form and review the sale price again."
+  "profit_percentage_retired": "Stored margin is no longer supported. Refresh the form and review the sale price again.",
+  "detail": {
+    "back": "Back to Products",
+    "edit": "Edit product",
+    "actions": "Product actions",
+    "price_rule": "Price rule",
+    "unavailable": "This product is unavailable.",
+    "error": "Could not load product details.",
+    "loading": "Loading product details",
+    "refreshing": "Refreshing product details",
+    "cover_title": "Cover image",
+    "cover_alt": "Cover image for {{name}}",
+    "no_cover": "This product has no cover image.",
+    "cover_error": "Could not display the cover image.",
+    "recover_cover_in_catalog": "A cover image change is pending. Open the product editor from the catalog to finish it.",
+    "enlarge_cover": "Enlarge image",
+    "status": "Status and publication",
+    "pos_activity": "POS activity",
+    "prices": "Prices",
+    "effective_price": "Current price",
+    "regular_price": "Regular price",
+    "offer_price": "Offer",
+    "no_offer": "No active offer",
+    "identity": "Product information",
+    "inventory": "Inventory",
+    "not_applicable": "Not applicable"
+  }
 }

@@ -1,4 +1,5 @@
 import { Box, Chip } from "@mui/material";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatStock } from "../../infrastructure/productStock";
 import EditOutlined from "@mui/icons-material/EditOutlined";
@@ -10,8 +11,10 @@ import ContactsOutlined from "@mui/icons-material/ContactsOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
+import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
-import type { MobileCardAction } from "../../../../components/MobileRecordCard/MobileRecordCard";
+import type { MobileCardAction, MobileCardLinkAction } from "../../../../components/MobileRecordCard/MobileRecordCard";
+import type { ProductDetailLink } from "../../infrastructure/productDetailNavigation";
 import type {
   ProviderEntity,
   ProductEntity,
@@ -228,6 +231,7 @@ export function InvoiceMobileCard({
 }
 export function ProductMobileCard({
   product,
+  detail,
   historical,
   expanded,
   disabled,
@@ -241,6 +245,7 @@ export function ProductMobileCard({
   onOcrDivision,
 }: {
   product: ProductEntity;
+  detail?: { shortcut: ReactNode; menuLink: ProductDetailLink; menuTriggerId: string; disabled: boolean };
   historical?: ProductLogEntity | null;
   expanded: boolean;
   disabled: boolean;
@@ -254,7 +259,14 @@ export function ProductMobileCard({
   onOcrDivision?: (product: ProductEntity) => void;
 }) {
   const { t, i18n } = useTranslation("business");
-  const actions = useRecordActions(product, onEdit, onToggle);
+  const actions: (MobileCardAction | MobileCardLinkAction)[] = useRecordActions(product, onEdit, onToggle);
+  if (detail) actions.unshift({
+    key: "product-detail",
+    label: t("product_detail_open"),
+    icon: <ArrowForwardOutlined />,
+    link: detail.menuLink,
+    disabled: detail.disabled,
+  });
   if (onHistory) actions.push({
     key: "product-history",
     label: t("product_history.action"),
@@ -303,6 +315,8 @@ export function ProductMobileCard({
     <Box sx={{ display: "grid", gap: 1.5 }}>
       <MobileRecordCard
         title={product.name}
+        leadingAction={detail?.shortcut}
+        actionsTriggerId={detail?.menuTriggerId}
         status={<Status active={product.is_active} />}
         disabled={disabled}
         sx={product.sale_price === 0 ? zeroSalePriceSx : undefined}

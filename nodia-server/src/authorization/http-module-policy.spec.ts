@@ -140,6 +140,22 @@ describe('HTTP module policy', () => {
     ).toEqual({ routes: ['/business'], match: 'all' });
   });
 
+  it('opens only the scoped product detail read under the Business module', () => {
+    const controller = ['businesses/:businessId/products'];
+    expect(
+      resolveHttpModulePolicy(controller, [':productId/detail'], 'GET'),
+    ).toEqual({ routes: ['/business'], match: 'all' });
+    expect(
+      resolveHttpModulePolicy(controller, [':productId/detail'], 'PUT'),
+    ).toBeUndefined();
+    expect(
+      resolveHttpModulePolicy(controller, [':productId'], 'GET'),
+    ).toBeUndefined();
+    expect(
+      resolveHttpModulePolicy(controller, [':productId/detail/images'], 'GET'),
+    ).toBeUndefined();
+  });
+
   it('shares the exact Topbar status GET without opening AI administration', () => {
     const aliases = ['ai-provider', 'ai-providers'];
     expect(resolveHttpModulePolicy(aliases, ['topbar-status'], 'GET')).toEqual({

@@ -11,7 +11,7 @@ import RouteContent from "./RouteContent";
 import { lazyWithRetry } from "./lazyRoute";
 import { PERSONAL_FINANCE_ROUTE } from "../modules/finances/constants/routes";
 import { RENTAL_RESERVATIONS_ROUTE } from "../modules/rentals/constants/routes";
-import { BUSINESS_ROUTE } from "../modules/business/constants/routes";
+import { BUSINESS_ROUTE, PRODUCT_DETAIL_ROUTE } from "../modules/business/constants/routes";
 import { NODIA_AI_ROUTE } from "../modules/nodiaAi/constants/routes";
 import { NODIA_CV_ROUTE } from "../modules/nodiaCv/constants/routes";
 import { NODIA_TEACHER_ROUTE, TEACHER_NEW_ROUTE, TEACHER_SESSION_ROUTE } from "../modules/teacher/constants/routes";
@@ -42,6 +42,9 @@ const Business = lazyWithRetry(
 );
 const BusinessDetail = lazyWithRetry(
   () => import("../modules/business/pages/BusinessDetail"),
+);
+const ProductDetail = lazyWithRetry(
+  () => import("../modules/business/pages/ProductDetail"),
 );
 const Users = lazyWithRetry(
   () => import("../modules/generalSettings/pages/Users"),
@@ -149,6 +152,10 @@ const router = createBrowserRouter([
       {
         path: `${BUSINESS_ROUTE}/:id`,
         element: renderModule(BUSINESS_ROUTE, <BusinessDetail />),
+      },
+      {
+        path: PRODUCT_DETAIL_ROUTE,
+        element: renderModule(BUSINESS_ROUTE, <ProductDetail />),
       },
       {
         path: ADMIN_ROUTES.users,

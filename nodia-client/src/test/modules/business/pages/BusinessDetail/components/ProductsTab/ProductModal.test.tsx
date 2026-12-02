@@ -6,12 +6,13 @@ import type { ProductEntity } from "../../../../../../../modules/business/infras
 import { getProduct } from "../../../../../../../modules/business/infrastructure/salesServices";
 import { useInvoiceMatchProduct } from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices";
 
+const recovery = vi.hoisted(() => ({ imagePending: false }));
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/ProductImageDraft", () => ({ default: () => <div>image boundary</div> }));
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/hooks/useDeferredProductSave", async () => {
   const { useState } = await import("react");
   return { useDeferredProductSave: ({ persistFields, initialProduct }: { persistFields: (data: unknown) => Promise<unknown>; initialProduct: ProductEntity | null }) => {
     const [savedProduct, adoptReviewed] = useState(initialProduct);
-    return { savedProduct, adoptReviewed, save: persistFields, busy: false, phase: "idle", pendingIntent: null, reconcile: vi.fn(), cancel: vi.fn() };
+    return { savedProduct, adoptReviewed, save: persistFields, busy: false, phase: recovery.imagePending ? "image_pending" : "idle", pendingIntent: null, reconcile: vi.fn(), cancel: vi.fn() };
   } };
 });
 vi.mock("../../../../../../../modules/business/infrastructure/salesServices", () => ({ getProduct: vi.fn() }));
@@ -22,10 +23,17 @@ const product: ProductEntity = { id: "product-1", business_id: "business-1", cod
   sale_price: 1547, stock: 0, track_stock: false, barcode: "001234", is_offer_enabled: false, offer_price: 2000, version: 3, is_active: true };
 describe("ProductModal", () => {
   const submit = vi.fn();
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => { vi.clearAllMocks(); recovery.imagePending = false; });
   const input = (name: string) => screen.getByTestId(`product-${name}-input`).querySelector("input")!;
   const trackStock = () => screen.getByRole("switch", { name: "Usar stock" });
   const stock = () => screen.getByRole("textbox", { name: "Stock" });
+  it("leaves pending cover recovery in the catalogue when the private detail opens the field editor", () => {
+    recovery.imagePending = true;
+    render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={product} showImageControls={false} />);
+    expect(screen.queryByText("image boundary")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Hay un cambio de portada pendiente.");
+    expect(screen.getByTestId("save-product-btn")).toBeDisabled();
+  });
   it("leaves a legacy product's publication untouched when its editorial revision is unavailable", async () => {
     submit.mockResolvedValueOnce(product);
     render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={product} />);
