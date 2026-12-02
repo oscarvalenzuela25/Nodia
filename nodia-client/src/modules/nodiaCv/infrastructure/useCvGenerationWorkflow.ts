@@ -37,7 +37,12 @@ export function cvHttpStatus(error: unknown) {
   return isAxiosError(error) ? (error.response?.status ?? null) : null;
 }
 
-export function useCvGenerationWorkflow(active: boolean, onDenial: () => void, initialCopy: CvGenerationView | null = null) {
+export function useCvGenerationWorkflow(
+  active: boolean,
+  onDenial: () => void,
+  initialCopy: CvGenerationView | null = null,
+  observeStatus = active,
+) {
   const queryClient = useQueryClient();
   const { scope } = useProfileScope();
   const actorId = scope[1];
@@ -51,7 +56,7 @@ export function useCvGenerationWorkflow(active: boolean, onDenial: () => void, i
   const mounted = useRef(true);
   const recovering = useRef<AbortController | null>(null);
   const localReceipts = useRef(new Set<string>());
-  const status = useCvGenerationStatus(tracked, active);
+  const status = useCvGenerationStatus(tracked, observeStatus);
   const startRequest = useMutation({
     mutationFn: (input: CvGenerationInput) => startCvGeneration(input, scope[2]),
     retry: false,

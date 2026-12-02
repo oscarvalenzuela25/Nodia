@@ -5,7 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ApiTextGenerationService } from '../../ai-generation/api-text-generation.service.js';
 import type { NodiaAiRuntimePolicy } from '../../nodia-ai-runtime/config/runtime-policy.js';
 import { CV_GEMINI_PROMPT_BYTES } from '../agentic/nodia-cv-agentic-provider.js';
-import type { StartNodiaCvGenerationDto } from '../dto/nodia-cv-generation.dto.js';
+import type {
+  CreateNodiaCvProfileDraftDto,
+  StartNodiaCvGenerationDto,
+} from '../dto/nodia-cv-generation.dto.js';
 import { prepareCvTailoring } from '../engine/index.js';
 import type { NodiaCvGenerationScope } from '../nodia-cv-generation-scope.service.js';
 import type { NodiaCvGenerationStore } from '../nodia-cv-generation.store.js';
@@ -17,6 +20,7 @@ import {
   cvGenerationIntent,
   cvGenerationPrompt,
 } from '../policies/nodia-cv-generation.js';
+import { CV_PROFILE_DRAFT_PURPOSE } from '../policies/nodia-cv-profile-draft.js';
 import type { CvAgenticConfiguration } from '../types/nodia-cv-generation.types.js';
 import type { NodiaCvProfileData } from '../types/nodia-cv-profile.types.js';
 import { NodiaCvGenerationsUseCase } from './nodia-cv-generations.use-case.js';
@@ -99,6 +103,7 @@ function fixture(
   const store = {
     status: vi.fn().mockResolvedValue(null),
     admit: vi.fn().mockResolvedValue(row),
+    createProfileDraft: vi.fn(),
     checkQueue: vi.fn(),
   };
   const selections = {
@@ -114,12 +119,11 @@ function fixture(
     scopeHash: vi.fn(() => 'scope'),
   };
   const measure = vi.fn();
+  const find = vi.fn().mockResolvedValue(profile);
   const useCase = new NodiaCvGenerationsUseCase(
     scope as unknown as NodiaCvGenerationScope,
     store as unknown as NodiaCvGenerationStore,
-    {
-      find: vi.fn().mockResolvedValue(profile),
-    } as unknown as NodiaCvProfilesService,
+    { find } as unknown as NodiaCvProfilesService,
     selections as unknown as NodiaCvSelectionService,
     { measure } as unknown as ApiTextGenerationService,
     {
@@ -131,6 +135,7 @@ function fixture(
     authorize,
     config,
     measure,
+    find,
     profile,
     row,
     selections,
@@ -138,6 +143,72 @@ function fixture(
     useCase,
   };
 }
+
+describe('Nodia CV general', () => {
+  const request: CreateNodiaCvProfileDraftDto = {
+    request_key: input.request_key,
+    profile_id: input.profile_id,
+    profile_revision: input.profile_revision,
+    language: input.language,
+  };
+
+  it('creates a ready profile draft and replays the same request without provider or queue access', async () => {
+    const f = fixture(false);
+    f.store.createProfileDraft.mockImplementation(async (
+      _manager: EntityManager,
+      data: Parameters<NodiaCvGenerationStore['createProfileDraft']>[1],
+    ) => {
+      const row = {
+        ...f.row,
+        id: data.id,
+        state: 'ready',
+        purpose_version: CV_PROFILE_DRAFT_PURPOSE,
+        source_version: null,
+        profile_snapshot: data.profile,
+        request_hash: data.requestHash,
+        selection_snapshot: null,
+        language: data.draft.locale,
+        draft: data.draft,
+        review: data.review,
+        review_revision: 1,
+        offer_text: null,
+        vacancy_title: null,
+        vacancy_company: null,
+      };
+      f.store.status.mockImplementation(async (_manager, _owner, reference: { key?: string; id?: string }) =>
+        reference.key === data.requestKey || reference.id === data.id ? row : null,
+      );
+      return row;
+    });
+
+    const draft = await f.useCase.fromProfile(actor, request);
+    expect(draft).toMatchObject({
+      kind: 'profile', state: 'ready', selection: null, language: 'en',
+      vacancy_title: null, vacancy_company: null,
+      draft: { requirements: [], selectedFacts: [expect.objectContaining({ text: 'TypeScript' })], remainingFacts: [] },
+      review: { revision: 1, evidence: [], included_fact_ids: ['e1'] },
+    });
+    expect(draft).not.toHaveProperty('technology_options');
+    expect(await f.useCase.fromProfile(actor, request)).toEqual(draft);
+    await expect(f.useCase.fromProfile(actor, { ...request, language: 'es' })).rejects.toThrow('request_key_conflict');
+    await expect(f.useCase.startEdit(actor, draft.id, {
+      request_key: randomUUID(), revision: 1, instructions: 'Modificar', selection: input.selection,
+    })).rejects.toThrow('draft_not_ready');
+    expect(f.find).toHaveBeenCalledOnce();
+    expect(f.store.createProfileDraft).toHaveBeenCalledOnce();
+    expect(f.store.checkQueue).not.toHaveBeenCalled();
+    expect(f.selections.observeAgentic).not.toHaveBeenCalled();
+    expect(f.measure).not.toHaveBeenCalled();
+  });
+
+  it('rejects missing profiles and revision conflicts before preparing a draft', async () => {
+    const f = fixture(false);
+    f.find.mockResolvedValueOnce(null);
+    await expect(f.useCase.fromProfile(actor, request)).rejects.toThrow('profile_not_found');
+    await expect(f.useCase.fromProfile(actor, { ...request, profile_revision: 2 })).rejects.toThrow('stale_profile');
+    expect(f.store.createProfileDraft).not.toHaveBeenCalled();
+  });
+});
 
 describe('Nodia CV Agentic admission', () => {
   it('accounts for the Gemini finish framing before admitting an otherwise valid Agentic prompt', async () => {

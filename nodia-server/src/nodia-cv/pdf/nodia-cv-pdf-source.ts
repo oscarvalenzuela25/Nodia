@@ -29,6 +29,7 @@ export interface CvPdfSource {
   profile: NodiaCvGenerationProfileSnapshot;
   draft: CvTailoringDraft;
   review: CvDraftReviewContent;
+  profileOnly?: boolean;
 }
 
 export interface CvPdfSourceSnapshot {
@@ -144,7 +145,7 @@ export function snapshotCvPdfSource(
     },
   } = profile;
   const technologies = snapshotTechnologies(review.technologies);
-  const links = includeLinks ? cvPdfLinksForFacts(profile, facts) : {};
+  const links = includeLinks ? cvPdfLinksForFacts(profile, facts, source.profileOnly) : {};
   return {
     language: source.language,
     profile: {
