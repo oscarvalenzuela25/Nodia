@@ -93,7 +93,7 @@
   "pdf_stale": "La revisión del PDF cambió. Actualiza el borrador y prepara el PDF de nuevo.",
   "pdf_busy": "El renderizador está ocupado. Espera y reintenta.",
   "pdf_timeout": "Se agotó el tiempo para preparar o leer el PDF.",
-  "pdf_limits": "El contenido supera el límite de esta plantilla. Revisa la extensión del borrador.",
+  "pdf_limits": "El PDF supera el límite de contenido o de páginas. Revisa la extensión del borrador.",
   "pdf_render_failed": "No se pudo preparar el PDF. Reintenta con el mismo borrador.",
   "pdf_read_failed": "No se pudo leer el PDF preparado.",
   "pdf_no_text": "El PDF no tiene una capa de texto legible.",

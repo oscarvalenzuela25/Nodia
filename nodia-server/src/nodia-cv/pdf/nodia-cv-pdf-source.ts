@@ -16,6 +16,7 @@ import type {
 import {
   CV_PDF_LIMITS,
   CvPdfError,
+  cvPdfCapacity,
   normalizeCvPdfText,
   type CvPdfBlock,
   type CvPdfDocument,
@@ -278,6 +279,7 @@ function linkedFactBlocks(
 export function composeCvPdfDocument(
   snapshot: CvPdfSourceSnapshot,
   template: CvPdfTemplate = 'classic',
+  profileOnly = false,
 ): CvPdfDocument {
   const {
     language,
@@ -419,7 +421,7 @@ export function composeCvPdfDocument(
     if (!block.text) throw new CvPdfError('pdf_text_mismatch');
   }
   if (
-    blocks.length > CV_PDF_LIMITS.blocks ||
+    blocks.length > cvPdfCapacity(profileOnly).blocks ||
     blocks.reduce((total, block) => total + block.text.length, 0) >
       CV_PDF_LIMITS.textUnits
   )
@@ -428,6 +430,7 @@ export function composeCvPdfDocument(
   return {
     language,
     blocks,
+    ...(profileOnly && { profileOnly }),
     missing_contact: ![
       email,
       phone,

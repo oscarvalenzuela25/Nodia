@@ -51,6 +51,9 @@ usa el perfil, el texto de la vacante y una selección de IA. Muestra qué
 requisitos encuentran respaldo y cuáles requieren revisión. En ambos
 modos, **Guardar versión** fija el documento y el PDF revisados.
 
+El PDF del **CV general** y de sus copias editables admite hasta 12
+páginas. El PDF de **CV para oferta** admite hasta cuatro páginas.
+
 La vista del documento ayuda a revisar el contenido. **Texto extraído** y
 **Comprobaciones ATS** muestran evidencia de lectura del PDF exacto según
 el alcance comprobado. El [Plan113](../../../../mvp/113-nodia-cv-implementation-plan.md),

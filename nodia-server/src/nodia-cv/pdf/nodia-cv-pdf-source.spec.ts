@@ -6,6 +6,7 @@ import {
   composeCvPdfDocument,
   snapshotCvPdfSource,
   type CvPdfSource,
+  type CvPdfSourceSnapshot,
 } from './nodia-cv-pdf-source.js';
 
 const date = new Date('2026-11-26T12:00:00Z');
@@ -76,6 +77,32 @@ const source: CvPdfSource = {
   },
   review: { included_fact_ids: ['e1', 'e2', 'e3', 'e4'], evidence: [] },
 };
+
+describe('CV PDF composition limits', () => {
+  it.each([
+    { profileOnly: false, maxBlocks: 128 },
+    { profileOnly: true, maxBlocks: 384 },
+  ])('limits profileOnly=$profileOnly to $maxBlocks blocks', ({ profileOnly, maxBlocks }) => {
+    // The name and section heading each consume one block.
+    const snapshot: CvPdfSourceSnapshot = {
+      language: 'es',
+      profile: { full_name: 'Candidata de prueba', contact: {} },
+      evidence: [],
+      facts: Array.from({ length: maxBlocks - 1 }, (_, index) => ({
+        id: `e${index}`,
+        section: 'additional',
+        groupId: 'g1',
+        field: 'lines',
+        text: `Detalle ${index}`,
+      })),
+    };
+    expect(() => composeCvPdfDocument(snapshot, 'classic', profileOnly))
+      .toThrow('pdf_limits');
+    snapshot.facts.pop();
+    expect(composeCvPdfDocument(snapshot, 'classic', profileOnly).blocks)
+      .toHaveLength(maxBlocks);
+  });
+});
 
 describe('CV PDF from a profile', () => {
   it('keeps user text and links, localizing the document presentation only', () => {

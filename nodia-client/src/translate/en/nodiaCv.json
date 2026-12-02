@@ -93,7 +93,7 @@
   "pdf_stale": "The PDF review changed. Refresh the draft and prepare the PDF again.",
   "pdf_busy": "The renderer is busy. Wait a moment and retry.",
   "pdf_timeout": "Preparing or reading the PDF timed out.",
-  "pdf_limits": "The content exceeds this template’s limit. Review the length of the draft.",
+  "pdf_limits": "The PDF exceeds its content or page limit. Review the length of the draft.",
   "pdf_render_failed": "The PDF could not be prepared. Retry with the same draft.",
   "pdf_read_failed": "The prepared PDF could not be read.",
   "pdf_no_text": "The PDF has no readable text layer.",
