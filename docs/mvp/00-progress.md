@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Negocios — ficha de producto, 2026-12-02.** Se preparó un prototipo local de
+lectura, edición, vista previa y gestión de imágenes. El
+[plan por etapas](../features/businesses/06-product-detail-publishing-plan.md)
+especifica autorización, migración, POS y OCR. La revisión visual precede a
+la implementación en Client y Server.
+
 **Modo demo — activación pública del 2026-12-01.** La versión PWA
 `080f1116fa15f9fdd105c07f` permite entrar sin sesión y usar las operaciones
 manuales del catálogo demo. Producción pasó los recorridos de persistencia,

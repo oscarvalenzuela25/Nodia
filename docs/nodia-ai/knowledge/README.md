@@ -1,5 +1,9 @@
 # Contexto funcional de productos para NodiaAI
 
+La [ficha candidata de detalle de producto](businesses/features/product-detail-and-publication.md)
+describe la publicación para ecommerce futuro y la galería privada planificadas
+para Negocios. Su alcance es el flujo nativo.
+
 La [ficha candidata de modo demo](general-settings/features/browser-demo-mode.md)
 describe la navegación sin sesión, los datos en IndexedDB y su restablecimiento.
 Incluye Calendario y Tarjetas de Teacher, perfiles de CV, Finanzas,

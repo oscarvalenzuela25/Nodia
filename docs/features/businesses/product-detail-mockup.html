@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Detalle de producto · Prototipo de Nodia</title>
+<style>
+  :root{
+    color-scheme:light;--canvas:#f5f6fa;--paper:#fff;--line:#e2e5ee;--text:#1b2132;
+    --muted:#555e72;--accent:#4f46e5;--accent-ink:#3730a3;--wash:#eeedff;
+    --green:#12663c;--green-wash:#e8f7ee;--amber:#7b4b12;--amber-wash:#fff2d9;
+    --radius:12px;--gutter:16px;font:15px/1.5 system-ui,sans-serif;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  body{margin:0;background:var(--canvas);color:var(--text)}
+  button,input,select{font:inherit}
+  button{cursor:pointer}
+  button:disabled{cursor:default;opacity:.63}
+  :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+  [hidden]{display:none!important}
+  .shell{display:grid;min-height:100vh}
+  .rail{display:none}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:62px;padding:8px var(--gutter);background:var(--paper);border-bottom:1px solid var(--line)}
+  .top strong{font-size:.94rem}
+  .sample{color:var(--muted);font-size:.8rem;border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+  .content{max-width:1430px;margin:auto;padding:16px var(--gutter) 42px}
+  .breadcrumb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:.88rem;margin-bottom:18px}
+  .text-button{border:0;background:none;color:var(--accent-ink);padding:5px 0;font-weight:650;text-align:left;min-height:34px}
+  .eyebrow{font-size:.77rem;letter-spacing:.09em;text-transform:uppercase;color:var(--accent-ink);font-weight:750;margin:0 0 3px}
+  h1,h2,p{margin:0}
+  h1{font-size:clamp(1.75rem,4vw,2.55rem);line-height:1.13;letter-spacing:-.043em;overflow-wrap:anywhere}
+  h2{font-size:1.05rem;letter-spacing:-.013em}
+  .heading{display:flex;flex-direction:column;align-items:stretch;gap:16px;padding-bottom:19px;border-bottom:1px solid var(--line);margin-bottom:24px}
+  .heading p.meta{margin-top:8px;color:var(--muted);font-size:.91rem;overflow-wrap:anywhere}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .actions>.main{flex:1}
+  .button,.icon-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:var(--paper);color:var(--text);font-weight:650}
+  .button:hover,.icon-button:hover{background:var(--wash)}
+  .main{background:var(--accent);color:white;border-color:var(--accent)}
+  .main:hover{background:var(--accent-ink)}
+  .icon-button{width:44px;padding:0}
+  .danger{color:#a31f35}
+  .grid,.side,.below{display:grid;gap:24px 16px;min-width:0}
+  .panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);min-width:0;padding:19px}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:15px}
+  .counter{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+  .photo-frame{position:relative;overflow:hidden;aspect-ratio:3/2;background:#e5dac8;border-radius:8px}
+  .photo{position:absolute;inset:0;background-position:center;background-size:cover;background-repeat:no-repeat}
+  .sheet{background-image:url("product-detail-mockup-coffee.webp");background-size:200% 200%}
+  .angle-front{background-position:0 0}
+  .angle-side{background-position:100% 0}
+  .angle-detail{background-position:0 100%}
+  .angle-beans{background-position:100% 100%}
+  .upload-photo{width:100%;height:100%;object-fit:contain;background:#e5dac8}
+  .cover{position:absolute;top:12px;left:12px;background:#fff;color:#242635;border-radius:6px;padding:4px 8px;font-size:.73rem;font-weight:720}
+  .photo-index{position:absolute;bottom:12px;right:12px;background:#252331;color:#fff;border-radius:6px;padding:3px 8px;font-size:.75rem}
+  .zoom{position:absolute;top:12px;right:12px;width:44px;min-height:44px;background:#fff;color:#242635;border:1px solid #e1d7c9;border-radius:8px;font-size:1.28rem;line-height:1}
+  .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:8px;margin-top:12px}
+  .thumb{position:relative;overflow:hidden;aspect-ratio:3/2;border:1px solid var(--line);border-radius:7px;background:#e5dac8;padding:0;min-height:44px}
+  .thumb[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px}
+  .thin{color:var(--muted);font-size:.85rem}
+  .image-actions{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .image-actions .button{padding-inline:10px;font-size:.83rem}
+  .empty{display:grid;place-content:center;text-align:center;height:100%;padding:16px;color:var(--muted);background:#f5f6fa}
+  .side{align-content:start}
+  .status-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 0}
+  .status-row + .status-row{border-top:1px solid var(--line)}
+  .status-row strong{font-size:.9rem}
+  .pill{font-size:.77rem;line-height:1.4;font-weight:720;padding:4px 9px;border-radius:20px;background:var(--canvas);color:var(--muted);white-space:nowrap}
+  .pill.ok{background:var(--green-wash);color:var(--green)}
+  .pill.draft{background:var(--amber-wash);color:var(--amber)}
+  .help-button{border:0;background:none;color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px;padding:3px 0;min-height:38px;font-size:.82rem}
+  .help-icon{display:inline-grid;place-items:center;width:17px;height:17px;border:1px solid currentColor;border-radius:50%;font:700 .73rem/1 system-ui;margin-right:5px;text-decoration:none}
+  details summary{color:var(--accent-ink);font-size:.86rem;font-weight:650;cursor:pointer;padding:10px 0;min-height:44px}
+  .switches{display:grid;gap:7px}
+  .switches .status-row{padding:7px 10px;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);flex-wrap:nowrap}
+  .switch{appearance:none;width:39px;height:23px;background:#7a8295;position:relative;border-radius:20px;margin:0;vertical-align:middle;cursor:pointer;flex:none}
+  .switch::after{content:"";position:absolute;background:white;width:17px;height:17px;border-radius:50%;top:3px;left:3px}
+  .switch:checked{background:var(--accent)}
+  .switch.active:checked{background:#16824b}
+  .switch:checked::after{left:19px}
+  .switch:disabled{opacity:.58;cursor:default}
+  .amount{display:block;font-size:2rem;letter-spacing:-.055em;line-height:1.12;font-weight:740;margin:3px 0 14px;font-variant-numeric:tabular-nums}
+  .facts{display:grid;gap:12px;margin:0}
+  .facts.twocol{grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 12px}
+  .facts div{min-width:0}
+  .facts dt{color:var(--muted);font-size:.81rem;margin-bottom:2px}
+  .facts dd{margin:0;font-weight:630;overflow-wrap:anywhere}
+  .facts.inline div{display:flex;justify-content:space-between;gap:8px}
+  .mono{font-family:ui-monospace,Consolas,monospace;font-size:.9rem}
+  .divider{border:0;border-top:1px solid var(--line);margin:14px 0}
+  .banner{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--wash);color:var(--accent-ink);border:1px solid #cfccff;border-radius:8px;margin-bottom:16px;padding:10px 13px;font-size:.87rem}
+  .field{display:grid;gap:3px;font-size:.85rem;font-weight:630}
+  .field input,.field select{width:100%;min-height:42px;border:1px solid #adb4c6;border-radius:7px;padding:7px 9px;background:var(--paper);color:var(--text);font-weight:500}
+  .field :invalid:not(:placeholder-shown){border-color:#a31f35}
+  .error{color:#a31f35;font-size:.87rem;margin:8px 0 0}
+  .menu-wrap{position:relative}
+  .menu{position:absolute;right:0;z-index:2;top:calc(100% + 8px);width:min(240px,77vw);padding:5px;background:var(--paper);border:1px solid var(--line);box-shadow:0 10px 30px #20234822;border-radius:9px}
+  .menu button{display:block;width:100%;border:0;background:none;text-align:left;min-height:44px;padding:7px 10px;border-radius:6px;color:var(--text)}
+  .menu button:hover{background:var(--wash)}
+  dialog{border:1px solid var(--line);border-radius:14px;padding:23px;width:min(480px,calc(100% - 32px));max-height:calc(100% - 32px);color:var(--text);background:var(--paper);overscroll-behavior:contain}
+  dialog::backdrop{background:#14193080;overflow:hidden}
+  dialog:has(.photo-frame){width:min(800px,calc(100% - 32px))}
+  dialog .photo-frame{margin-top:12px}
+  dialog p{margin:10px 0 16px;color:var(--muted)}
+  dialog .actions{justify-content:flex-end;margin-top:17px}
+  .list-row{margin-top:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
+  .rail-mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--accent);color:white;font-weight:800}
+  .brand{display:flex;align-items:center;gap:9px;font-weight:780;font-size:1.15rem;letter-spacing:-.02em}
+  .prototypes{display:flex;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:24px;padding-top:10px}
+  .prototypes button{font-size:.81rem}
+  #notice{margin:0 0 14px;min-height:0;color:var(--green);font-size:.86rem}
+  #notice:empty{margin:0}
+  .skip{position:absolute;left:12px;top:8px;z-index:3;transform:translateY(-160%);background:white;padding:8px}
+  .skip:focus{transform:none}
+  @media(min-width:600px){
+    :root{--gutter:24px}
+    .heading{flex-direction:row;justify-content:space-between;align-items:center}
+    .heading .actions{justify-content:flex-end}
+    .thumbs{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+    .switches{grid-template-columns:repeat(2,minmax(0,1fr))}
+  }
+  @media(min-width:900px){
+    :root{--gutter:32px}
+    .shell{grid-template-columns:194px minmax(0,1fr)}
+    .rail{display:flex;flex-direction:column;background:var(--paper);border-right:1px solid var(--line);padding:18px 13px}
+    .brand{padding:0 6px 26px}
+    .rail-label{font-size:.72rem;color:var(--muted);font-weight:720;text-transform:uppercase;letter-spacing:.08em;padding:11px 10px 6px}
+    .rail-row{padding:9px 11px;color:var(--muted);font-size:.9rem;min-height:41px;display:flex;align-items:center;gap:9px}
+    .rail-row.current{border-radius:8px;background:var(--wash);color:var(--accent-ink);font-weight:710}
+    .rail-row span{width:16px;text-align:center;color:inherit}
+    .grid,.below{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);align-items:start}
+    .content .grid + .below{margin-top:24px}
+    .photo-frame{max-height:475px}
+    .facts.twocol{gap:16px}
+    .switches{grid-template-columns:1fr}
+  }
+  @media(min-width:1250px){.switches{grid-template-columns:repeat(2,minmax(0,1fr))}.shell{grid-template-columns:208px minmax(0,1fr)}}
+  @media(max-width:899px){.below{margin-top:24px}}
+  @media(max-width:599px){.top strong{font-size:.86rem}.heading .actions{display:grid;grid-template-columns:1fr auto}.heading .actions.edit{display:flex}.heading .actions.edit .button{flex:1 1 120px}.panel{padding:15px}.breadcrumb{margin-bottom:13px}.switches{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<a class="skip" href="#content">Ir al contenido</a>
+<div class="shell">
+  <aside class="rail" aria-label="Contexto de navegación">
+    <div class="brand"><span class="rail-mark" aria-hidden="true">N</span>Nodia</div>
+    <p class="rail-label">Espacio de trabajo</p>
+    <div class="rail-row"><span aria-hidden="true">⌂</span>Inicio</div>
+    <div class="rail-row current"><span aria-hidden="true">▦</span>Negocios</div>
+    <div class="rail-row"><span aria-hidden="true">✧</span>NodiaAI</div>
+  </aside>
+  <div>
+    <header class="top"><strong>Negocios <span aria-hidden="true">/</span> Market</strong><span class="sample">Prototipo</span></header>
+    <main class="content" id="content">
+      <nav class="breadcrumb" aria-label="Ruta de navegación">
+        <button class="text-button" data-action="catalog">← Productos</button><span aria-hidden="true">/</span><span>Detalle</span>
+      </nav>
+      <div id="screen"></div>
+      <footer class="prototypes" aria-label="Flujos del prototipo">
+        <button class="text-button" data-action="create-example">Simular nuevo producto</button>
+        <button class="text-button" data-action="ocr-example">Simular edición OCR</button>
+      </footer>
+    </main>
+  </div>
+</div>
+<dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+<input id="uploads" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden>
+<script>
+  const initial = {
+    name:"Café Bosque Sur 250 g", alias:"Café Bosque Sur", code:"CAF-0250",
+    barcode:"07801234560219", unit:"Unidad", provider:"Tostaduría Bosque Sur",
+    sale:7490, offer:6990, offerEnabled:false, cost:3185, gross:3790,
+    stock:36, tracking:true, zeroStock:false, active:true, published:false,
+    images:[
+      {id:"front",name:"Frente del envase",angle:"front"},
+      {id:"side",name:"Vista de tres cuartos",angle:"side"},
+      {id:"detail",name:"Lateral y granos",angle:"detail"},
+      {id:"beans",name:"Detalle de la etiqueta",angle:"beans"}
+    ]
+  };
+  let saved=structuredClone(initial), draft=null, selected="front", mode="read", intent=null, modalMode=null;
+  let catalog=false, menuOpen=false, imageError="", message="";
+  const screen=document.querySelector("#screen"), dialog=document.querySelector("#dialog"), upload=document.querySelector("#uploads");
+  const currency=new Intl.NumberFormat("es-CL",{style:"currency",currency:"CLP"});
+  const number=new Intl.NumberFormat("es-CL",{maximumFractionDigits:3});
+  const stockUnits={Unidad:"unidades",Kilogramo:"kilogramos",Litro:"litros"};
+  const safe=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  const labels={name:"Nombre",alias:"Alias",code:"Código de producto",barcode:"Código de barras",unit:"Unidad de medida",provider:"Proveedor",sale:"Precio regular",offer:"Precio de oferta",offerEnabled:"Oferta habilitada",cost:"Costo neto",gross:"Costo con IVA",stock:"Stock",tracking:"Control de stock",zeroStock:"Venta con stock cero",active:"Activo",published:"Publicado",images:"Imágenes"};
+  const publicationHelp="Marca el producto para el futuro ecommerce. Puedes venderlo en POS según las reglas de actividad y stock, con cualquiera de los dos estados de publicación.";
+  const button=(label,action,variant="",extra="")=>`<button type="button" class="button ${variant}" data-action="${action}" ${extra}>${label}</button>`;
+  const dirty=()=>draft!==null&&JSON.stringify(saved)!==JSON.stringify(draft);
+  const info=()=>'<button type="button" class="help-button" data-action="help"><span class="help-icon" aria-hidden="true">i</span>Acerca de la publicación</button>';
+  const publishPill=value=>`<span class="pill ${value?"ok":"draft"}">${value?"Publicado":"Prepublicación"}</span>`;
+  const activePill=value=>`<span class="pill ${value?"ok":""}">${value?"Activo":"Inactivo"}</span>`;
+  const field=(key,value,type="text",extra="")=>`<label class="field">${labels[key]}<input data-field="${key}" type="${type}" value="${safe(value)}" ${extra}></label>`;
+  const toggle=(key,value,{disabled=false,modal=false}={})=>`<label class="status-row"><strong>${labels[key]}</strong><input class="switch ${key==="active"?"active":""}" type="checkbox" role="switch" ${modal?`name="${key}"`:`data-field="${key}"`} ${value?"checked":""} ${disabled?"disabled":""}></label>`;
+  const fact=(label,value,cls="")=>`<div><dt>${label}</dt><dd class="${cls}">${safe(value??"—")}</dd></div>`;
+  const photo=(item,decorative=false)=>item.angle
+    ? `<span class="photo sheet angle-${item.angle}" ${decorative?'aria-hidden="true"':`role="img" aria-label="${safe(item.name)}"`}></span>`
+    : `<img class="upload-photo" src="${safe(item.url)}" alt="${decorative?"":safe(item.name)}">`;
+  const money=value=>value===""?"—":currency.format(value);
+
+  function gallery(data,editable){
+    const image=data.images.find(item=>item.id===selected)??data.images[0];
+    const index=data.images.indexOf(image);
+    const thumbs=data.images.map((item,position)=>`<button type="button" class="thumb" aria-label="${safe(item.name)}${position===0?", portada":""}" aria-pressed="${item===image}" data-action="photo" data-id="${item.id}">${photo(item,true)}</button>`).join("");
+    return `<section class="panel" aria-labelledby="pictures"><div class="panel-head"><h2 id="pictures">Imágenes del producto</h2><span class="counter">${data.images.length} / 10 imágenes</span></div>
+      <div class="photo-frame">${image?`${photo(image)}${index===0?'<span class="cover">Portada</span>':""}<span class="photo-index">${index+1} de ${data.images.length}</span><button type="button" class="zoom" data-action="zoom" aria-label="Ampliar imagen" title="Ampliar imagen">⤢</button>`:'<div class="empty">Este producto aún no tiene imágenes.</div>'}</div>
+      ${thumbs?`<div class="thumbs" aria-label="Miniaturas">${thumbs}</div>`:""}
+      ${editable?`<div class="image-actions">${button("+ Añadir imágenes","upload","",data.images.length===10?"disabled":"")}${image?button("Hacer portada","cover","",index===0?"disabled":"")+button("↑ Subir","up","",index===0?"disabled":"")+button("↓ Bajar","down","",index===data.images.length-1?"disabled":"")+button("Quitar","remove","danger"):""}</div>
+      <p class="thin">La primera imagen será la portada. JPG, PNG o WebP · hasta 8 MB por archivo.</p><p class="error" role="alert">${safe(imageError)}</p>`:""}
+    </section>`;
+  }
+  function heading(data){
+    let buttons;
+    if(mode==="edit"){
+      buttons=button("Cancelar","cancel")+button("Vista previa","preview")+button("Guardar cambios","save","main");
+    }else if(mode==="preview"){
+      buttons=button("Volver a editar","edit")+button("Guardar cambios","save","main");
+    }else{
+      buttons=button("✎ &nbsp; Editar producto","edit","main")+
+        `<div class="menu-wrap"><button type="button" class="icon-button" data-action="menu" aria-label="Más acciones" aria-expanded="${menuOpen}" aria-controls="product-actions">•••</button><div id="product-actions" class="menu" ${menuOpen?"":"hidden"}>
+          <button data-action="history">Historial de cambios</button><button data-action="division">Configurar división OCR</button><button data-action="rule">Regla de precios</button><button data-action="activity">${data.active?"Inactivar":"Activar"} producto</button></div></div>`;
+    }
+    return `<header class="heading"><div><p class="eyebrow">Ficha de producto</p><h1 tabindex="-1">${safe(data.name||"Producto sin nombre")}</h1><p class="meta">Almacén Bosque Sur <span aria-hidden="true">·</span> <span class="mono">${safe(data.code||"Sin código")}</span></p></div><div class="actions ${mode==="read"?"":"edit"}">${buttons}</div></header>`;
+  }
+  function render(){
+    const data=mode==="read"?saved:draft, editable=mode==="edit";
+    document.querySelector(".breadcrumb").hidden=catalog;
+    if(catalog){
+      screen.innerHTML=`<header class="heading"><div><p class="eyebrow">Market</p><h1 tabindex="-1">Productos</h1></div>${button("Nuevo producto","create-example","main")}</header>
+        <div class="panel"><div class="list-row"><div><strong>${safe(saved.name)}</strong><div class="thin mono">${safe(saved.code)}</div></div>${publishPill(saved.published)}${button("Ver detalle","detail")}</div></div>`;
+      return;
+    }
+    const identity=editable
+      ? field("name",data.name,"text",'required maxlength="255"')+field("alias",data.alias)+field("code",data.code)+field("barcode",data.barcode,"text",'inputmode="numeric"')+
+        `<label class="field">Unidad de medida<select data-field="unit">${["Unidad","Kilogramo","Litro"].map(unit=>`<option ${unit===data.unit?"selected":""}>${unit}</option>`).join("")}</select></label>`+field("provider",data.provider)
+      : fact(labels.name,data.name)+fact(labels.alias,data.alias)+fact(labels.code,data.code,"mono")+fact(labels.barcode,data.barcode,"mono")+fact(labels.unit,data.unit)+fact(labels.provider,data.provider);
+    const status=editable
+      ? `<div class="switches">${toggle("active",data.active)}${toggle("published",data.published)}</div>`
+      : `<div class="status-row"><strong>Actividad en POS</strong>${activePill(data.active)}</div><div class="status-row"><strong>Publicación</strong>${publishPill(data.published)}</div>`;
+    const prices=editable
+      ? `<div class="facts twocol">${field("sale",data.sale,"number",'min="0" required')}${field("offer",data.offer,"number",'min="0"')}${field("cost",data.cost,"number",'min="0" required')}${field("gross",data.gross,"number",'min="0" required')}</div><hr class="divider">${toggle("offerEnabled",data.offerEnabled)}`
+      : `<span class="thin">Precio vigente</span><strong class="amount">${money(data.offerEnabled&&data.offer!==""?data.offer:data.sale)}</strong><dl class="facts inline">${fact("Regular",money(data.sale))}${fact("Oferta",data.offerEnabled&&data.offer!==""?money(data.offer):"Sin oferta activa")}${fact("Costo neto",money(data.cost))}${fact("Costo con IVA",money(data.gross))}</dl>`;
+    const stock=editable
+      ? `<div class="switches">${toggle("tracking",data.tracking)}${toggle("zeroStock",data.zeroStock,{disabled:!data.tracking})}</div><hr class="divider">${field("stock",data.stock,"number",`min="0" step="0.001" ${data.tracking?"required":"disabled"}`)}`
+      : `<dl class="facts twocol">${fact("Stock disponible",data.tracking?`${number.format(data.stock)} ${data.stock===1?data.unit.toLowerCase():stockUnits[data.unit]}`:"Sin seguimiento")}${fact("Control de stock",data.tracking?"Activo":"Desactivado")}${fact("Venta con stock cero",data.tracking?(data.zeroStock?"Permitida":"Deshabilitada"):"No aplica")}</dl>`;
+    screen.innerHTML=`${heading(data)}<div id="notice" role="status">${safe(message)}</div>
+      ${mode==="preview"?'<div class="banner"><strong>Vista previa de cambios</strong><span>Revisa la ficha antes de guardar.</span></div>':editable?'<div class="banner"><strong>Editando producto</strong><span id="edit-status"></span></div>':""}
+      <form id="editor"><div class="grid">${gallery(data,editable)}<div class="side">
+        <section class="panel" aria-labelledby="status"><div class="panel-head"><h2 id="status">Estado y publicación</h2></div>${status}${info()}</section>
+        <section class="panel" aria-labelledby="pricing"><div class="panel-head"><h2 id="pricing">Precios</h2><span class="counter">CLP</span></div>${prices}</section>
+      </div></div><div class="below">
+        <section class="panel" aria-labelledby="identity"><div class="panel-head"><h2 id="identity">Información del producto</h2></div>${editable?`<div class="facts twocol">${identity}</div>`:`<dl class="facts twocol">${identity}</dl>`}</section>
+        <section class="panel" aria-labelledby="stock"><div class="panel-head"><h2 id="stock">Inventario</h2></div>${stock}</section>
+      </div></form>`;
+    updateDirty();
+  }
+  function updateDirty(){
+    const label=document.querySelector("#edit-status");
+    if(label)label.textContent=dirty()?"Tienes cambios sin guardar.":"Los cambios se aplican al guardar.";
+    if(dirty()) window.addEventListener("beforeunload",warn);
+    else window.removeEventListener("beforeunload",warn);
+  }
+  function warn(event){event.preventDefault();event.returnValue="";}
+  function focusTitle(){screen.querySelector("h1")?.focus({preventScroll:true});}
+  function refresh(action,id){
+    render();
+    const element=screen.querySelector(id?`[data-action="${action}"][data-id="${id}"]`:`[data-action="${action}"]`);
+    if(element&&!element.disabled)element.focus({preventScroll:true});
+    else screen.querySelector('[data-action="photo"][aria-pressed="true"]')?.focus({preventScroll:true});
+  }
+  function showModal(title,content,actions,kind){
+    modalMode=kind;
+    dialog.innerHTML=`<h2 id="dialog-title">${title}</h2>${content}<div class="actions">${actions}</div>`;
+    if(!dialog.open)dialog.showModal();
+    if(kind==="exit")dialog.querySelector('[data-action="close"]').focus();
+  }
+  function finishExit(next){
+    const retainedIds=new Set(saved.images.map(item=>item.id));
+    for(const image of draft?.images??[]){
+      if(image.url&&!retainedIds.has(image.id))URL.revokeObjectURL(image.url);
+    }
+    draft=null;mode="read";catalog=next==="catalog";selected=saved.images[0]?.id;imageError="";message="";
+    updateDirty();render();focusTitle();scrollTo(0,0);
+  }
+  function requestExit(next){
+    if(!dirty()){finishExit(next);return;}
+    intent=next;
+    showModal("¿Descartar los cambios?","<p>Los cambios de la ficha y las imágenes que agregaste se perderán.</p>",button("Seguir editando","close")+button("Descartar cambios","discard","danger"),"exit");
+  }
+  function validate(){
+    if(mode!=="edit")return true;
+    const form=document.querySelector("#editor");
+    if(draft.offerEnabled&&draft.offer===""){
+      const offer=form.querySelector('[data-field="offer"]');
+      offer.setCustomValidity("Ingresa un precio para habilitar la oferta.");
+    }
+    return form.reportValidity();
+  }
+  function save(){
+    if(!validate())return;
+    if(!dirty()){finishExit("detail");return;}
+    const retainedIds=new Set(draft.images.map(item=>item.id));
+    for(const image of saved.images){
+      if(image.url&&!retainedIds.has(image.id))URL.revokeObjectURL(image.url);
+    }
+    saved=structuredClone(draft);
+    finishExit("detail");message="Cambios guardados en el prototipo.";render();focusTitle();
+  }
+  function editExample(kind){
+    const isCreate=kind==="create-example";
+    const name=isCreate?"":saved.name;
+    showModal(isCreate?"Nuevo producto":"Editar producto de la factura",
+      `<p>${isCreate?"El producto se crea en prepublicación. Podrás publicarlo después de guardarlo.":"Los cambios de la fila se aplican al confirmar la factura."}</p>
+      <form id="example-form"><label class="field">Nombre <input name="name" value="${safe(name)}" required></label><hr class="divider"><div class="switches">${toggle("active",isCreate||saved.active,{modal:true})}${toggle("published",!isCreate&&saved.published,{disabled:isCreate,modal:true})}</div>
+      <details><summary>Acerca de la publicación</summary><p>${publicationHelp}</p></details></form>`,
+      button("Cancelar","close")+button(isCreate?"Crear producto":"Aplicar a la fila","accept-example","main"),kind);
+    dialog.querySelector('[name="name"]').focus();
+  }
+  function handleInput(event){
+    const key=event.target.dataset.field;
+    if(!key||mode!=="edit")return;
+    const node=event.target;
+    draft[key]=node.type==="checkbox"?node.checked:node.type==="number"&&node.value!==""?node.valueAsNumber:node.value;
+    if(key==="offer"||key==="offerEnabled")screen.querySelector('[data-field="offer"]').setCustomValidity("");
+    if(key==="tracking"){
+      screen.querySelector('[data-field="zeroStock"]').disabled=!draft.tracking;
+      screen.querySelector('[data-field="stock"]').disabled=!draft.tracking;
+    }
+    updateDirty();
+  }
+  screen.addEventListener("input",handleInput);
+  document.addEventListener("submit",event=>{event.preventDefault();});
+  dialog.addEventListener("close",()=>{modalMode=null;intent=null;});
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"&&menuOpen){menuOpen=false;refresh("menu");}
+  });
+  document.addEventListener("click",event=>{
+    const trigger=event.target.closest("[data-action]");
+    if(!trigger){if(menuOpen&&!event.target.closest(".menu-wrap")){menuOpen=false;render();}return;}
+    const {action,id}=trigger.dataset;
+    if(action==="edit"){
+      if(!draft)draft=structuredClone(saved);
+      mode="edit";message="";render();focusTitle();return;
+    }
+    if(action==="preview"){
+      if(validate()){mode="preview";render();focusTitle();scrollTo(0,0);}return;
+    }
+    if(action==="save"){save();return;}
+    if(action==="catalog"||action==="cancel"){requestExit(action==="catalog"?"catalog":"detail");return;}
+    if(action==="detail"){finishExit("detail");return;}
+    if(action==="discard"){const next=intent;dialog.close();finishExit(next);return;}
+    if(action==="close"){dialog.close();return;}
+    if(action==="photo"){selected=id;refresh(action,id);return;}
+    if(action==="zoom"){
+      const images=(draft??saved).images;
+      const image=images.find(item=>item.id===selected)??images[0];
+      if(image)showModal(safe(image.name),`<div class="photo-frame">${photo(image)}</div>`,button("Cerrar","close"),"zoom");
+      return;
+    }
+    if(action==="upload"){upload.click();return;}
+    if(action==="help"){
+      showModal("Publicación en ecommerce",`<p>${publicationHelp}</p>`,button("Entendido","close","main"),"help");return;
+    }
+    if(action==="create-example"||action==="ocr-example"){editExample(action);return;}
+    if(action==="accept-example"){
+      const form=dialog.querySelector("form");
+      if(form.reportValidity()){
+        const editingInvoice=modalMode==="ocr-example";
+        const published=new FormData(form).has("published");
+        const text=editingInvoice?`Publicación del borrador OCR: ${published?"Publicado":"Prepublicación"}.`:"Producto de ejemplo creado en prepublicación.";
+        showModal("Resultado de la simulación",`<p>${text}</p>`,button("Cerrar","close","main"),"example-result");
+      }
+      return;
+    }
+    if(action==="menu"){menuOpen=!menuOpen;refresh("menu");return;}
+    if(["history","division","rule","activity"].includes(action)){
+      menuOpen=false;refresh("menu");
+      if(action==="activity"){
+        showModal(saved.active?"¿Inactivar el producto?":"¿Activar el producto?","<p>Esta acción modifica su actividad en el catálogo y POS. El estado de publicación se conserva.</p>",button("Cancelar","close")+button("Confirmar","apply-activity","main"),"activity");
+      }else{
+        const title={history:"Historial de cambios",division:"Configurar división OCR",rule:"Regla de precios"}[action];
+        const copy={history:"Actualización de ejemplo · Precio regular de $7.290 a $7.490.",division:"Desde aquí se abre el editor de la división OCR guardada para el producto.",rule:"Desde aquí se abre el editor de la regla de actualización de precios entre productos."}[action];
+        showModal(title,`<p>${copy}</p>`,button("Cerrar","close","main"),action);
+      }
+      return;
+    }
+    if(action==="apply-activity"){saved.active=!saved.active;dialog.close();message="Actividad actualizada en el prototipo.";render();focusTitle();return;}
+    if(!draft||mode!=="edit")return;
+    const index=draft.images.findIndex(item=>item.id===selected);
+    if(index<0)return;
+    const destination={cover:0,up:index-1,down:index+1}[action];
+    if(action==="remove"){
+      const [removed]=draft.images.splice(index,1);
+      if(removed.url&&!saved.images.some(item=>item.id===removed.id))URL.revokeObjectURL(removed.url);
+      selected=draft.images[Math.min(index,draft.images.length-1)]?.id;
+    }
+    else if(destination>=0&&destination<draft.images.length){const [item]=draft.images.splice(index,1);draft.images.splice(destination,0,item);}
+    else return;
+    imageError="";refresh(action==="remove"?"upload":action);
+  });
+  upload.addEventListener("change",()=>{
+    if(!draft||mode!=="edit")return;
+    const files=[...upload.files];
+    upload.value="";
+    if(!files.length)return;
+    const available=10-draft.images.length;
+    const valid=files.filter(file=>["image/jpeg","image/png","image/webp"].includes(file.type)&&file.size>0&&file.size<=8*1024*1024);
+    const images=valid.slice(0,available).map(file=>({id:crypto.randomUUID(),name:file.name,url:URL.createObjectURL(file)}));
+    draft.images.push(...images);
+    if(images.length)selected=images[0].id;
+    imageError=[files.length>valid.length?"Algunos archivos tienen un formato o tamaño inválido.":"",valid.length>available?"La galería admite hasta 10 imágenes.":""].filter(Boolean).join(" ");
+    refresh("upload");
+  });
+  render();
+</script>
+</body>
+</html>
