@@ -103,8 +103,35 @@
   dialog::backdrop{background:#14193080;overflow:hidden}
   dialog:has(.photo-frame){width:min(800px,calc(100% - 32px))}
   dialog .photo-frame{margin-top:12px}
-  dialog p{margin:10px 0 16px;color:var(--muted)}
+  dialog p{margin:10px 0 16px;color:var(--muted);overflow-wrap:anywhere}
   dialog .actions{justify-content:flex-end;margin-top:17px}
+  .history-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(540px,100%);height:100%;max-width:100%;max-height:none;padding:0;border:0;border-radius:0}
+  .history-drawer[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+  .history-head{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:12px;padding:20px 24px;border-bottom:1px solid var(--line)}
+  .history-head p{margin:2px 0 0;overflow-wrap:anywhere}
+  .history-emblem,.history-glyph{display:grid;place-items:center;border:1px solid var(--line);background:var(--paper);color:var(--accent-ink)}
+  .history-emblem{width:44px;height:44px;border-radius:8px;background:var(--wash);font-size:1.4rem}
+  .history-body{display:grid;align-content:start;gap:24px;overflow-y:auto;overscroll-behavior:contain;padding:20px 24px;background:var(--canvas);scrollbar-width:thin;scrollbar-color:#0003 transparent}
+  .history-body::-webkit-scrollbar{width:6px}
+  .history-body::-webkit-scrollbar-track{background:transparent!important}
+  .history-body::-webkit-scrollbar-button{display:none!important;width:0;height:0}
+  .history-body::-webkit-scrollbar-thumb{background:#0003;border-radius:9999px}
+  .history-body::-webkit-scrollbar-thumb:hover{background:#0006}
+  .history-day{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:.88rem}
+  .history-day::after{content:"";height:1px;flex:1;background:var(--line)}
+  .history-events{position:relative;display:grid;gap:12px;margin:0;padding:0;list-style:none}
+  .history-events::before{content:"";position:absolute;top:20px;bottom:0;left:14px;width:1px;background:var(--line)}
+  .history-events li{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);gap:9px;align-items:start}
+  .history-glyph{width:30px;height:30px;margin-top:10px;border-radius:50%}
+  .history-event{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .history-event>header{display:flex;gap:8px;justify-content:space-between;align-items:baseline}
+  .history-event h4{margin:0;font-size:.9rem}
+  .history-event p{margin:8px 0 0;font-size:.84rem}
+  .history-values{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px;margin-top:6px}
+  .history-values div{border-radius:7px;padding:6px 9px;background:var(--canvas);overflow-wrap:anywhere}
+  .history-values div:last-child{background:var(--wash)}
+  .history-values small{display:block;color:var(--muted)}
+  @media(max-width:599px){.history-drawer{width:100%}.history-head,.history-body{padding-inline:16px}}
   .list-row{margin-top:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center}
   .rail-mark{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--accent);color:white;font-weight:800}
   .brand{display:flex;align-items:center;gap:9px;font-weight:780;font-size:1.15rem;letter-spacing:-.02em}
@@ -222,7 +249,7 @@
     }else{
       buttons=button("✎ &nbsp; Editar producto","edit","main")+
         `<div class="menu-wrap"><button type="button" class="icon-button" data-action="menu" aria-label="Más acciones" aria-expanded="${menuOpen}" aria-controls="product-actions">•••</button><div id="product-actions" class="menu" ${menuOpen?"":"hidden"}>
-          <button data-action="history">Historial de cambios</button><button data-action="division">Configurar división OCR</button><button data-action="rule">Regla de precios</button><button data-action="activity">${data.active?"Inactivar":"Activar"} producto</button></div></div>`;
+          <button data-action="history">Ver historial</button><button data-action="division">Configurar división OCR</button><button data-action="rule">Regla de precios</button><button data-action="activity">${data.active?"Inactivar":"Activar"} producto</button></div></div>`;
     }
     return `<header class="heading"><div><p class="eyebrow">Ficha de producto</p><h1 tabindex="-1">${safe(data.name||"Producto sin nombre")}</h1><p class="meta">Almacén Bosque Sur <span aria-hidden="true">·</span> <span class="mono">${safe(data.code||"Sin código")}</span></p></div><div class="actions ${mode==="read"?"":"edit"}">${buttons}</div></header>`;
   }
@@ -274,9 +301,37 @@
   }
   function showModal(title,content,actions,kind){
     modalMode=kind;
+    dialog.classList.remove("history-drawer");
     dialog.innerHTML=`<h2 id="dialog-title">${title}</h2>${content}<div class="actions">${actions}</div>`;
     if(!dialog.open)dialog.showModal();
-    if(kind==="exit")dialog.querySelector('[data-action="close"]').focus();
+    if(kind==="exit"||kind==="remove-image")dialog.querySelector('[data-action="close"]').focus();
+  }
+  function showHistory(){
+    modalMode="history";
+    dialog.classList.add("history-drawer");
+    dialog.innerHTML=`<header class="history-head"><span class="history-emblem" aria-hidden="true">↶</span>
+      <div><h2 id="dialog-title">Historial del producto</h2><p id="history-product">${safe(saved.name)}</p></div>
+      <button type="button" class="icon-button" data-action="close" aria-label="Cerrar" autofocus>×</button></header>
+      <div class="history-body" role="region" aria-label="Cronología del producto" tabindex="0">
+        <section><h3 class="history-day"><time datetime="2026-12-02">Miércoles, 2 de diciembre de 2026</time></h3>
+          <ol class="history-events">
+            <li><span class="history-glyph" aria-hidden="true">✎</span><article class="history-event">
+              <header><h4>Producto actualizado</h4><time class="thin" datetime="2026-12-02T15:42:00-03:00">15:42</time></header>
+              <p>Precio regular</p><div class="history-values"><div><small>Antes</small>$7.290</div><span aria-hidden="true">→</span><div><small>Después</small><strong>$7.490</strong></div></div>
+            </article></li>
+            <li><span class="history-glyph" aria-hidden="true">▧</span><article class="history-event">
+              <header><h4>Imagen guardada</h4><time class="thin" datetime="2026-12-02T11:08:00-03:00">11:08</time></header>
+            </article></li>
+          </ol>
+        </section>
+        <section><h3 class="history-day"><time datetime="2026-12-01">Martes, 1 de diciembre de 2026</time></h3>
+          <ol class="history-events"><li><span class="history-glyph" aria-hidden="true">+</span><article class="history-event">
+            <header><h4>Producto creado</h4><time class="thin" datetime="2026-12-01T09:16:00-03:00">09:16</time></header>
+          </article></li></ol>
+        </section>
+      </div>`;
+    dialog.setAttribute("aria-describedby","history-product");
+    dialog.showModal();
   }
   function finishExit(next){
     const retainedIds=new Set(saved.images.map(item=>item.id));
@@ -334,7 +389,7 @@
   }
   screen.addEventListener("input",handleInput);
   document.addEventListener("submit",event=>{event.preventDefault();});
-  dialog.addEventListener("close",()=>{modalMode=null;intent=null;});
+  dialog.addEventListener("close",()=>{modalMode=null;intent=null;dialog.removeAttribute("aria-describedby");});
   document.addEventListener("keydown",event=>{
     if(event.key==="Escape"&&menuOpen){menuOpen=false;refresh("menu");}
   });
@@ -379,28 +434,44 @@
     if(action==="menu"){menuOpen=!menuOpen;refresh("menu");return;}
     if(["history","division","rule","activity"].includes(action)){
       menuOpen=false;refresh("menu");
-      if(action==="activity"){
+      if(action==="history"){
+        showHistory();
+      }else if(action==="activity"){
         showModal(saved.active?"¿Inactivar el producto?":"¿Activar el producto?","<p>Esta acción modifica su actividad en el catálogo y POS. El estado de publicación se conserva.</p>",button("Cancelar","close")+button("Confirmar","apply-activity","main"),"activity");
       }else{
-        const title={history:"Historial de cambios",division:"Configurar división OCR",rule:"Regla de precios"}[action];
-        const copy={history:"Actualización de ejemplo · Precio regular de $7.290 a $7.490.",division:"Desde aquí se abre el editor de la división OCR guardada para el producto.",rule:"Desde aquí se abre el editor de la regla de actualización de precios entre productos."}[action];
+        const title={division:"Configurar división OCR",rule:"Regla de precios"}[action];
+        const copy={division:"Desde aquí se abre el editor de la división OCR guardada para el producto.",rule:"Desde aquí se abre el editor de la regla de actualización de precios entre productos."}[action];
         showModal(title,`<p>${copy}</p>`,button("Cerrar","close","main"),action);
       }
       return;
     }
     if(action==="apply-activity"){saved.active=!saved.active;dialog.close();message="Actividad actualizada en el prototipo.";render();focusTitle();return;}
     if(!draft||mode!=="edit")return;
+    if(action==="confirm-remove"){
+      if(modalMode!=="remove-image")return;
+      const position=draft.images.findIndex(item=>item.id===id);
+      if(position<0){dialog.close();return;}
+      const [removed]=draft.images.splice(position,1);
+      if(removed.url&&!saved.images.some(item=>item.id===removed.id))URL.revokeObjectURL(removed.url);
+      selected=draft.images[Math.min(position,draft.images.length-1)]?.id;
+      imageError="";
+      dialog.close();
+      refresh(selected?"photo":"upload",selected);
+      return;
+    }
     const index=draft.images.findIndex(item=>item.id===selected);
     if(index<0)return;
-    const destination={cover:0,up:index-1,down:index+1}[action];
     if(action==="remove"){
-      const [removed]=draft.images.splice(index,1);
-      if(removed.url&&!saved.images.some(item=>item.id===removed.id))URL.revokeObjectURL(removed.url);
-      selected=draft.images[Math.min(index,draft.images.length-1)]?.id;
+      const item=draft.images[index];
+      showModal("¿Quitar esta imagen?",`<p><strong>${safe(item.name)}</strong> se quitará del borrador. El retiro se aplicará al guardar los cambios.</p>`,
+        button("Cancelar","close")+button("Quitar imagen","confirm-remove","danger",`data-id="${item.id}"`),"remove-image");
+      return;
     }
-    else if(destination>=0&&destination<draft.images.length){const [item]=draft.images.splice(index,1);draft.images.splice(destination,0,item);}
-    else return;
-    imageError="";refresh(action==="remove"?"upload":action);
+    const destination={cover:0,up:index-1,down:index+1}[action];
+    if(!(destination>=0&&destination<draft.images.length))return;
+    const [item]=draft.images.splice(index,1);
+    draft.images.splice(destination,0,item);
+    imageError="";refresh(action);
   });
   upload.addEventListener("change",()=>{
     if(!draft||mode!=="edit")return;
