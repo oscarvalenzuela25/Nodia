@@ -11,3 +11,10 @@ Con `section=products`, abrir la ficha desde la flecha de una fila o su menú
 de acciones. El primer producto tiene portada y la misma cronología en ambos
 lugares. `product=401` abre directamente su ficha, `denyDetail=1` simula una
 denegación y `error=product-detail` permite comprobar el reintento.
+
+En la ficha, **Editar producto** permite añadir, ordenar y quitar imágenes,
+previsualizar y guardar. `product=402` inicia sin imágenes.
+`loseDetailSave=1` simula un guardado aplicado cuya respuesta se pierde.
+`conflictDetailSave=1` simula una revisión concurrente antes del primer
+guardado. Los recursos del escenario se conservan mientras la página de
+pruebas sigue cargada.

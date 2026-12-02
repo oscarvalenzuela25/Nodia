@@ -25,6 +25,7 @@ import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
 import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
+import { AddProductImageGallery1794220000000 } from '../dist/migrations/1794220000000-AddProductImageGallery.js';
 import { AddCombinedSalePayments1794050000000 } from '../dist/migrations/1794050000000-AddCombinedSalePayments.js';
 import { verifyDirectSaleCheckout } from './business-sales-checkout.integration.mjs';
 import { verifyProductPublication } from './business-product-publication.integration.mjs';
@@ -279,6 +280,28 @@ try {
     assert.deepEqual(await db.query('SELECT is_publish FROM product_logs WHERE id=$1', [legacy.id]), [{ is_publish: null }]);
     await db.query('DELETE FROM product_logs WHERE id=$1', [legacy.id]);
     await db.query('DELETE FROM products WHERE id=$1', [inactive.id]);
+  });
+  await check('gallery migration preserves old cover, retired images and outstanding attempts', async () => {
+    const live = randomUUID(), retired = randomUUID(), attempt = randomUUID();
+    await db.query(`INSERT INTO product_images(id,business_id,product_id,uploaded_by,storage_key,status,
+      is_current,reserved_product_version,mime_type,width,height,byte_size)
+      VALUES($2,$1,1,1,'legacy-cover','ready',true,1,'image/png',32,32,12),
+            ($3,$1,1,1,'legacy-retired','deleted',false,1,'image/png',32,32,12),
+            ($4,$1,1,1,'legacy-attempt','pending',false,1,null,null,null,null)`,
+    [business, live, retired, attempt]);
+    const gallery = new AddProductImageGallery1794220000000();
+    await migration(gallery, 'up');
+    await migration(gallery, 'down');
+    await migration(gallery, 'up');
+    assert.deepEqual(await db.query(`SELECT storage_key,status,is_current,gallery_position,upload_purpose
+      FROM product_images WHERE id=ANY($1::uuid[]) ORDER BY storage_key`, [[live, retired, attempt]]), [
+      { storage_key: 'legacy-attempt', status: 'pending', is_current: false, gallery_position: null, upload_purpose: 'cover' },
+      { storage_key: 'legacy-cover', status: 'ready', is_current: true, gallery_position: 1, upload_purpose: 'cover' },
+      { storage_key: 'legacy-retired', status: 'deleted', is_current: false, gallery_position: null, upload_purpose: 'cover' },
+    ]);
+    await assert.rejects(() => db.query('UPDATE product_images SET gallery_position=1 WHERE id=$1', [retired]),
+      /ck_product_images_gallery/);
+    await db.query('DELETE FROM product_images WHERE id=ANY($1::uuid[])', [[live, retired, attempt]]);
   });
   const combinedPayments = new AddCombinedSalePayments1794050000000();
   await check('combined payment migration preserves previous data and can revert before use', async () => {

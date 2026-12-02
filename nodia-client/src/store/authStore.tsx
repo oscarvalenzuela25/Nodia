@@ -4,6 +4,7 @@ import { queryClient } from "../config/reactQuery";
 import useGeneralSettingsStore from "./generalSettings/generalSettingsStore";
 import { clearNodiaAiDraftStorage } from "../config/nodiaAiDraftStorage";
 import { clearBusinessSaleRecoveryStorage } from "../config/businessSaleRecoveryStorage";
+import { clearProductDetailRecovery } from "../config/productDetailRecoveryStorage";
 import { clearOfflineStudyGrant, offlineStudyScope } from "../modules/teacher/infrastructure/offlineStudyIdentity";
 
 export type AuthUser = {
@@ -64,6 +65,7 @@ const authStore: StateCreator<AuthState> = (set, get) => ({
     if (get().user?.id !== user?.id) {
       clearNodiaAiDraftStorage();
       clearBusinessSaleRecoveryStorage();
+      clearProductDetailRecovery();
       void queryClient.cancelQueries();
       queryClient.clear();
       useGeneralSettingsStore.getState().clearContext();
@@ -83,6 +85,7 @@ const authStore: StateCreator<AuthState> = (set, get) => ({
     clearOfflineStudyGrant(offlineStudyScope(previous.token, previous.user?.id) ?? undefined);
     clearNodiaAiDraftStorage();
     clearBusinessSaleRecoveryStorage();
+    clearProductDetailRecovery();
     void queryClient.cancelQueries();
     queryClient.clear();
     useGeneralSettingsStore.getState().clearContext();
@@ -115,7 +118,11 @@ const useAuthStore = create<AuthState>()(
       }
       // Initial hydration must preserve the same browser tab's unsent text.
       // A real replacement/removal of a known actor must purge it globally.
-      if (current.user?.id && (!token || current.user.id !== user?.id)) { clearNodiaAiDraftStorage(); clearBusinessSaleRecoveryStorage(); }
+      if (current.user?.id && (!token || current.user.id !== user?.id)) {
+        clearNodiaAiDraftStorage();
+        clearBusinessSaleRecoveryStorage();
+        clearProductDetailRecovery();
+      }
       if (changedUser) {
         void queryClient.cancelQueries();
         queryClient.clear();

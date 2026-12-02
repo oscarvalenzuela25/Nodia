@@ -1,57 +1,13 @@
 import { type ReactNode, useId } from "react";
-import { Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
-import ImageOutlined from "@mui/icons-material/ImageOutlined";
+import { Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
-import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import { useTranslation } from "react-i18next";
-import BaseModal from "../../../../components/BaseModal";
 import { formatStock } from "../../infrastructure/productStock";
 import { formatClp } from "../../infrastructure/salesPolicies";
-import type { DetailCover, ProductDetailData } from "./infrastructure/services";
-import type { ProductCoverState } from "./infrastructure/useProductCover";
-import { CoverFrame, Fact, FactList, Panel, SummaryGrid } from "./styles";
+import type { ProductDetailData } from "./infrastructure/services";
+import { Fact, FactList, Panel, SummaryGrid } from "./styles";
 
-type CoverProps = {
-  cover?: DetailCover;
-  name: string;
-  busy: boolean;
-  state: ProductCoverState;
-};
-
-function CoverContent({ cover, name, busy, state, enlarged }: CoverProps & { enlarged?: boolean }) {
-  const { t } = useTranslation(["business", "core", "product"]);
-
-  if (cover && !state.failed) {
-    return <Box
-      component="img"
-      key={state.imageKey}
-      src={cover.url}
-      alt={t("product:detail.cover_alt", { name })}
-      referrerPolicy="no-referrer"
-      width={cover.width}
-      height={cover.height}
-      onError={state.onImageError}
-      sx={enlarged ? { display: "block", width: "100%", height: "auto", maxHeight: "65dvh", objectFit: "contain" } : undefined}
-    />;
-  }
-
-  return <Stack spacing={1} sx={{ p: 2, alignItems: "center", textAlign: "center" }} role={state.failed ? "status" : undefined}>
-    <ImageOutlined color="disabled" sx={{ fontSize: 38 }} />
-    <Typography variant="body2" color="text.secondary">
-      {t(state.failed ? "product:detail.cover_error" : "product:detail.no_cover")}
-    </Typography>
-    {state.failed && <Button disabled={busy} onClick={() => void state.onRetry()}>{t("core:retry")}</Button>}
-  </Stack>;
-}
-
-export function ProductCoverDialog({ cover, name, busy, state, onClose }: CoverProps & { onClose: () => void }) {
-  const { t } = useTranslation("product");
-  return <BaseModal open onClose={onClose} title={t("detail.cover_title")} size="md">
-    <CoverContent cover={cover} name={name} busy={busy} state={state} enlarged />
-  </BaseModal>;
-}
-
-function ProductPanel({ title, children }: { title: string; children: ReactNode }) {
+export function ProductPanel({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return <Panel aria-labelledby={id}>
     <Typography id={id} component="h2" variant="h6">{title}</Typography>
@@ -66,14 +22,12 @@ function DetailFact({ label, children }: { label: string; children: ReactNode })
   </Fact>;
 }
 
-export function ProductDetailPanels({ data, busy, coverState, onOpenCover }: {
-  data: ProductDetailData;
-  busy: boolean;
-  coverState: ProductCoverState;
-  onOpenCover: () => void;
+export function ProductDetailPanels({ data, gallery }: {
+  data: Pick<ProductDetailData, "product" | "provider">;
+  gallery: ReactNode;
 }) {
   const { t, i18n } = useTranslation(["business", "core", "product"]);
-  const { product, provider, images: [cover] } = data;
+  const { product, provider } = data;
   const publication = t("business:publication.label");
   const valueNotSet = t("business:pos.value_not_set");
   const language = i18n.resolvedLanguage ?? i18n.language;
@@ -86,17 +40,7 @@ export function ProductDetailPanels({ data, busy, coverState, onOpenCover }: {
 
   return <>
     <SummaryGrid>
-      <ProductPanel title={t("product:detail.cover_title")}>
-        <CoverFrame>
-          <CoverContent cover={cover} name={product.name} busy={busy} state={coverState} />
-        </CoverFrame>
-        {cover && !coverState.failed && <Button
-          variant="outlined" startIcon={<OpenInFullOutlined />} onClick={onOpenCover} disabled={busy}
-          sx={{ justifySelf: { xs: "stretch", sm: "start" } }}
-        >
-          {t("product:detail.enlarge_cover")}
-        </Button>}
-      </ProductPanel>
+      {gallery}
       <Stack spacing={3} sx={{ minWidth: 0 }}>
         <ProductPanel title={t("product:detail.status")}>
           <FactList>

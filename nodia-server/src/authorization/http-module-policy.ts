@@ -12,6 +12,15 @@ const MODULES = '/modules';
 const AI = '/ai-providers';
 const BUSINESS = '/business';
 
+const productDetailOperations = new Set([
+  'GET :productId/detail',
+  'PUT :productId/detail',
+  'GET :productId/detail/changes/:intentId',
+  'POST :productId/detail/image-uploads',
+  'GET :productId/detail/image-uploads/:id',
+  'PUT :productId/detail/image-uploads/:id/content',
+]);
+
 const personalNewsOperations = new Set([
   'GET connections',
   'GET articles',
@@ -165,9 +174,8 @@ function policyForPath(
       : undefined;
   }
   if (path === 'businesses/:businessId/products') {
-    return method === 'GET' &&
-      handlerPaths.length === 1 &&
-      normalize(handlerPaths[0]) === ':productId/detail'
+    return handlerPaths.length === 1 &&
+      productDetailOperations.has(`${method} ${normalize(handlerPaths[0])}`)
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
   }

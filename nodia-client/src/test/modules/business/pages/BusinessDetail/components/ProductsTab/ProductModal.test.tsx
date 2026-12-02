@@ -27,12 +27,11 @@ describe("ProductModal", () => {
   const input = (name: string) => screen.getByTestId(`product-${name}-input`).querySelector("input")!;
   const trackStock = () => screen.getByRole("switch", { name: "Usar stock" });
   const stock = () => screen.getByRole("textbox", { name: "Stock" });
-  it("leaves pending cover recovery in the catalogue when the private detail opens the field editor", () => {
+  it("retains pending cover recovery in the catalogue editor", () => {
     recovery.imagePending = true;
-    render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={product} showImageControls={false} />);
-    expect(screen.queryByText("image boundary")).not.toBeInTheDocument();
-    expect(screen.getByRole("alert")).toHaveTextContent("Hay un cambio de portada pendiente.");
-    expect(screen.getByTestId("save-product-btn")).toBeDisabled();
+    render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={product} />);
+    expect(screen.getByText("image boundary")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toContainElement(screen.getByRole("button", { name: "Consultar resultado" }));
   });
   it("leaves a legacy product's publication untouched when its editorial revision is unavailable", async () => {
     submit.mockResolvedValueOnce(product);

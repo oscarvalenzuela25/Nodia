@@ -20,6 +20,7 @@ export type ConfirmDialogProps = {
   size?: ConfirmDialogSize;
   showCloseButton?: boolean;
   disableEscapeKeyDown?: boolean;
+  closeOnEscape?: boolean;
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
 };

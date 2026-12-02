@@ -27,6 +27,7 @@ import type {
   ProductLogEntity,
   InvoiceEntity,
 } from "../../../modules/business/infrastructure/types";
+import type { DetailCover, ProductDetailCommand } from "../../../modules/business/pages/ProductDetail/infrastructure/services";
 const params = new URLSearchParams(location.search);
 const initialProductId = params.get("product");
 await i18n.changeLanguage(params.get("lang") === "en" ? "en" : "es");
@@ -183,6 +184,13 @@ const invoices: InvoiceEntity[] = Array.from({ length: 28 }, (_, i) => ({
   created_at: "2026-10-09",
 }));
 let failed = false;
+let detailSaveFailure = false;
+const detailImages = new Map<string, DetailCover[]>();
+const detailAttempts = new Map<string, { id: string; product_id: string; status: "pending" | "ready" }>();
+const detailReceipts = new Map<string, { request_key: string; status: "committed"; result: {
+  product_id: string; version: number; publication_version: number;
+} }>();
+const absoluteImageUrl = (url: string) => new URL(url, window.location.origin).href;
 mainInstance.defaults.adapter = async (request) => {
   await new Promise<void>((resolve) => setTimeout(resolve, 150));
   const url = request.url ?? "",
@@ -203,24 +211,95 @@ mainInstance.defaults.adapter = async (request) => {
       response({ message: "core:server_error_toast" }, 503),
     );
   };
+  const reject = (status: number, message: string): never => {
+    throw new AxiosError(message, "ERR_BAD_RESPONSE", request, undefined, response({ message }, status));
+  };
   console.info(
     "QA request",
     request.method,
     url,
     JSON.stringify(request.params ?? {}),
   );
-  const detail = /\/businesses\/([^/]+)\/products\/([^/]+)\/detail$/.exec(url);
-  if (detail && request.method === "get") {
-    const found = detail[1] === business.id && products.find(({ id }) => id === detail[2]);
-    if (!found || params.get("denyDetail") === "1") {
-      throw new AxiosError("Detalle no disponible", "ERR_BAD_REQUEST", request, undefined,
-        response({ message: "business:resource_not_found" }, 404));
+  const detail = /\/businesses\/([^/]+)\/products\/([^/]+)\/detail(?:\/(.*))?$/.exec(url);
+  if (detail) {
+    const index = detail[1] === business.id ? products.findIndex(({ id }) => id === detail[2]) : -1;
+    if (index === -1 || params.get("denyDetail") === "1") return reject(404, "business:resource_not_found");
+    const found = products[index];
+    const nested = detail[3] ?? "";
+    const version = found.version ?? 1;
+    const editorial = found.publication_version ?? 1;
+    const imageTemplate = { url: absoluteImageUrl("/logo-transparent.png"), mime_type: "image/png", width: 107, height: 81, byte_size: 6314 };
+    const existingImages = detailImages.get(found.id) ?? (found.image ? [{
+      ...found.image, position: 1, url: absoluteImageUrl(found.image.url),
+    }] : []);
+    if (nested === "image-uploads" && request.method === "post") {
+      const payload = JSON.parse(String(request.data)) as { request_key: string; expected_product_version: number };
+      if (payload.expected_product_version !== version) return reject(409, "product:version_conflict");
+      const attempt = detailAttempts.get(payload.request_key) ?? {
+        id: payload.request_key, product_id: found.id, status: "pending" as const,
+      };
+      detailAttempts.set(attempt.id, attempt);
+      return response(attempt, 201);
+    }
+    const upload = /^image-uploads\/([^/]+)(\/content)?$/.exec(nested);
+    if (upload) {
+      const attempt = detailAttempts.get(upload[1]);
+      if (!attempt || found.id !== attempt.product_id) return reject(404, "product:image_not_found");
+      if (upload[2] && request.method === "put") attempt.status = "ready";
+      return response(attempt);
+    }
+    if (nested.startsWith("changes/") && request.method === "get") {
+      const requestKey = nested.slice("changes/".length);
+      return response(detailReceipts.get(requestKey) ?? { status: "unconfirmed", request_key: requestKey });
+    }
+    if (!nested && request.method === "put") {
+      const command = JSON.parse(String(request.data)) as ProductDetailCommand;
+      const previous = detailReceipts.get(command.request_key);
+      if (previous) return response(previous);
+      if (params.get("conflictDetailSave") === "1" && !detailSaveFailure) {
+        found.version = version + 1;
+        detailSaveFailure = true;
+        return reject(409, "product:version_conflict");
+      }
+      if (command.expected_version !== version ||
+          (command.changes?.is_publish !== undefined && command.expected_publication_version !== editorial)) {
+        return reject(409, "product:version_conflict");
+      }
+      const images = command.image_ids?.map((id, position) => {
+        const existing = existingImages.find((image) => image.id === id);
+        if (!existing && detailAttempts.get(id)?.status !== "ready") return reject(409, "product:image_not_ready");
+        return { ...(existing ?? { ...imageTemplate, id }), position: position + 1 };
+      });
+      const changes = { ...command.changes };
+      delete changes.price_update_target_expected_version;
+      const commercial = images !== undefined || Object.keys(changes).some((key) => key !== "is_publish");
+      const product = products[index] = {
+        ...found, ...changes,
+        version: version + Number(commercial),
+        publication_version: editorial + Number(changes.is_publish !== undefined && changes.is_publish !== found.is_publish),
+        ...(images && { image: images[0] ?? null }),
+      };
+      product.effective_price = String(product.is_offer_enabled ? product.offer_price : product.sale_price);
+      product.price_source = product.is_offer_enabled ? "offer" : "regular";
+      if (images) detailImages.set(found.id, images);
+      const receipt = { request_key: command.request_key, status: "committed" as const, result: {
+        product_id: product.id, version: product.version!, publication_version: product.publication_version!,
+      } };
+      detailReceipts.set(command.request_key, receipt);
+      if (params.get("loseDetailSave") === "1" && !detailSaveFailure) {
+        detailSaveFailure = true;
+        fail();
+      }
+      return response(receipt);
     }
     if (params.get("error") === "product-detail" && !failed) {
       failed = true;
       fail();
     }
-    const { provider, image, ...product } = found;
+    const provider = providers.find(({ id }) => id === found.provider_id);
+    const product = { ...found };
+    delete product.provider;
+    delete product.image;
     const createdAt = product.created_at ?? "2026-10-09T00:00:00.000Z";
     return response({
       business: { id: business.id, name: business.name },
@@ -233,7 +312,7 @@ mainInstance.defaults.adapter = async (request) => {
         updated_at: new Date(product.updated_at ?? createdAt).toISOString(),
       },
       provider: provider ? { id: provider.id, name: provider.name } : null,
-      images: image ? [{ ...image, url: new URL(image.url, window.location.origin).href, position: 1 }] : [],
+      images: existingImages,
     });
   }
   const commerce = salesFixture(request, products, business.id);

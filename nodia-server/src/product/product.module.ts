@@ -11,6 +11,7 @@ import { ProductLogController } from './product-log.controller.js';
 import { GetAllProductsUseCase } from './use-case/get-all-products.use-case.js';
 import { GetProductByIdUseCase } from './use-case/get-product-by-id.use-case.js';
 import { GetProductDetailUseCase } from './use-case/get-product-detail.use-case.js';
+import { MutateProductDetailUseCase } from './use-case/mutate-product-detail.use-case.js';
 import { CreateProductUseCase } from './use-case/create-product.use-case.js';
 import { CreateBulkProductsUseCase } from './use-case/create-bulk-products.use-case.js';
 import { UpdateProductUseCase } from './use-case/update-product.use-case.js';
@@ -41,6 +42,7 @@ import { StorageModule } from '../common/storage/storage.module.js';
     GetAllProductsUseCase,
     GetProductByIdUseCase,
     GetProductDetailUseCase,
+    MutateProductDetailUseCase,
     CreateProductUseCase,
     CreateBulkProductsUseCase,
     UpdateProductUseCase,

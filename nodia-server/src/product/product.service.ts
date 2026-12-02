@@ -51,6 +51,7 @@ import {
 } from './product-catalog.js';
 import { CheckModuleAccessUseCase } from '../authorization/use-case/check-module-access.use-case.js';
 import { StorageService } from '../common/storage/storage.service.js';
+import { applyProductGallery } from '../product-image/product-gallery.js';
 import {
   normalizeProductCode,
   validateProductMeasurementUnit,
@@ -458,8 +459,15 @@ export class ProductService {
     manager: EntityManager,
     actor: ActorReference,
     items: readonly ProductUpdate[],
-    ocr?: OcrProductScope,
-    reviewedNativeTarget = false,
+    {
+      ocr,
+      reviewedNativeTarget = false,
+      detailBusinessId,
+    }: {
+      ocr?: OcrProductScope;
+      reviewedNativeTarget?: boolean;
+      detailBusinessId?: string;
+    } = {},
   ): Promise<Map<string, Product>> {
     await this.authorizeBusinesses(manager, actor, [], { lock: true });
     const ids = items.map((item) => this.referenceId(item.id));
@@ -468,9 +476,10 @@ export class ProductService {
         'A product may appear only once in a bulk update',
       );
     const before = await this.productReferences(manager, ids);
+    const exactBusinessId = ocr?.businessId ?? detailBusinessId;
     for (const id of ids) {
       const product = before.get(id);
-      if (ocr && product?.business_id !== ocr.businessId)
+      if (exactBusinessId && product?.business_id !== exactBusinessId)
         throw new NotFoundException('business:resource_not_found');
       if (!product)
         throw new NotFoundException(`Product with ID "${id}" not found`);
@@ -519,7 +528,7 @@ export class ProductService {
       const product = locked.get(id);
       if (!product)
         throw new NotFoundException(
-          ocr
+          exactBusinessId
             ? 'business:resource_not_found'
             : `Product with ID "${id}" not found`,
         );
@@ -585,6 +594,7 @@ export class ProductService {
     product: Product,
     dto: UpdateProductDto,
     ocrIntent?: OcrCatalogIntent,
+    effectiveDetailPatch = false,
   ): Promise<ProductStage> {
     const {
       expected_version,
@@ -600,6 +610,24 @@ export class ProductService {
       typeof attributes.has_stock !== 'boolean'
     )
       throw new BadRequestException('product:invalid_availability');
+    if (effectiveDetailPatch) {
+      // A unit change requires an explicitly reviewed quantity, even when the
+      // same numeric amount counts as the new unit.
+      validateProductStockWrite(product, attributes);
+      const changingUnit =
+        attributes.measurement_unit !== undefined &&
+        attributes.measurement_unit !== product.measurement_unit;
+      for (const field of Object.keys(attributes) as (keyof typeof attributes)[]) {
+        if (
+          field !== 'is_publish' &&
+          !(field === 'stock' && changingUnit) &&
+          attributes[field] === product[field]
+        )
+          delete attributes[field];
+      }
+      if (Object.keys(attributes).length === 0)
+        return { candidate: product, changedFields: [] };
+    }
     const writesPublication = Object.hasOwn(attributes, 'is_publish');
     if (!writesPublication && expected_publication_version !== undefined)
       throw new BadRequestException('product:invalid_publication');
@@ -684,7 +712,12 @@ export class ProductService {
       publication_version: publicationVersion,
     });
     validateCatalogProduct(candidate);
-    return { candidate, changedFields: Object.keys(attributes) };
+    return {
+      candidate,
+      changedFields: (Object.keys(attributes) as (keyof typeof attributes)[]).filter(
+        (field) => !effectiveDetailPatch || attributes[field] !== product[field],
+      ),
+    };
   }
 
   private async stagePriceUpdate(
@@ -816,9 +849,7 @@ export class ProductService {
           : [],
       );
       const locked = await this.lockProductUpdates(manager, actor, updates, {
-        businessId,
-        references: [invoice, ...explicitCreateProviders],
-        priceIntents,
+        ocr: { businessId, references: [invoice, ...explicitCreateProviders], priceIntents },
       });
       const updateById = new Map(
         updates.map(({ id, ...attributes }) => [id, attributes]),
@@ -1217,10 +1248,8 @@ export class ProductService {
         this.updateProduct(id, updateDto, tx, current, reviewedNativeTarget),
       );
     this.requireTransaction(manager);
-    const products = manager.getRepository(Product);
-    const logs = manager.getRepository(ProductLog);
     const locked = await this.lockProductUpdates(
-      manager, current, [{ ...updateDto, id }], undefined, reviewedNativeTarget,
+      manager, current, [{ ...updateDto, id }], { reviewedNativeTarget },
     );
     const previous = locked.get(id)!;
     const stage = await this.productUpdate(manager, previous, updateDto);
@@ -1229,12 +1258,81 @@ export class ProductService {
     const derived = source === 'publication' ? [] : await this.stageCatalogPriceUpdates(
       manager, locked, [stage], [updateDto], reviewedNativeTarget,
     );
+    return this.persistProductUpdate(manager, stage, derived, source, current);
+  }
+
+  async updateProductDetail({
+    businessId,
+    productId,
+    update,
+    imageIds,
+    manager,
+    actor,
+  }: {
+    businessId: string;
+    productId: string;
+    update: UpdateProductDto;
+    imageIds?: string[];
+    manager: EntityManager;
+    actor: ActorReference;
+  }): Promise<Product> {
+    this.requireTransaction(manager);
+    const locked = await this.lockProductUpdates(manager, actor, [{ ...update, id: productId }], {
+      reviewedNativeTarget: true,
+      detailBusinessId: businessId,
+    });
+    const previous = locked.get(productId)!;
+    checkProductVersion(previous, update.expected_version, true);
+    const stage = await this.productUpdate(manager, previous, update, undefined, true);
+    const gallery = imageIds === undefined
+      ? undefined
+      : await applyProductGallery(manager, { product: previous, imageIds, actorId: actor.userId });
+    if (!gallery?.changed && stage.candidate === previous)
+      return this.productResponse(previous);
+
+    const writesCatalog = stage.candidate.version !== previous.version;
+    const derived = writesCatalog
+      ? await this.stageCatalogPriceUpdates(manager, locked, [stage], [update], true)
+      : [];
+    const source = writesCatalog ? 'update' : gallery?.changed ? 'image' : 'publication';
+    if (gallery?.changed) {
+      if (!writesCatalog) {
+        if (previous.version >= 2147483647)
+          throw new ConflictException('product:version_conflict');
+        stage.candidate = Object.assign(new Product(), stage.candidate, {
+          version: previous.version + 1,
+        });
+      }
+      stage.changedFields.push('image_id');
+    }
+    return this.persistProductUpdate(
+      manager,
+      stage,
+      derived,
+      source,
+      actor,
+      gallery?.changed ? gallery.coverId : undefined,
+    );
+  }
+
+  private async persistProductUpdate(
+    manager: EntityManager,
+    stage: ProductStage,
+    derived: readonly StagedPriceProduct[],
+    source: 'update' | 'publication' | 'image',
+    actor: ActorReference,
+    imageId?: string | null,
+  ): Promise<Product> {
+    const products = manager.getRepository(Product);
+    const logs = manager.getRepository(ProductLog);
     const savedProduct = await this.persist(() => products.save(stage.candidate));
-    const log = logs.create(productSnapshot(savedProduct, source, current.userId, stage.changedFields));
+    const log = logs.create(
+      productSnapshot(savedProduct, source, actor.userId, stage.changedFields, imageId),
+    );
     if (derived.length) {
       const savedTargets = await this.persist(() => products.save(derived.map(({ candidate }) => candidate)));
       await logs.save([log, ...savedTargets.map((product, index) => logs.create(
-        productSnapshot(product, derived[index].source, current.userId, derived[index].changedFields),
+        productSnapshot(product, derived[index].source, actor.userId, derived[index].changedFields),
       ))]);
     } else {
       await logs.save(log);
@@ -1260,7 +1358,7 @@ export class ProductService {
     const products = manager.getRepository(Product);
     const productLogs = manager.getRepository(ProductLog);
     const locked = await this.lockProductUpdates(
-      manager, current, bulkDto.items, undefined, reviewedNativeTarget,
+      manager, current, bulkDto.items, { reviewedNativeTarget },
     );
     const updates: StagedPriceProduct[] = [];
     for (const { id, ...attributes } of bulkDto.items) {

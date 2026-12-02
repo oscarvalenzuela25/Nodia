@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Negocios — edición y galería de producto, 2026-12-02.** PD-05 añade
+edición en la ficha, vista previa local, hasta diez imágenes y confirmaciones
+al quitar una foto o salir con cambios. Campos y galería se guardan juntos
+con control de versiones y recibo por intención.
+[Evidencia](../evidence/product-detail-pd05-20261202.md).
+
 **Negocios — ficha privada de producto, 2026-12-02.** PD-04 incorpora
 el detalle desde la tabla y la tarjeta de Productos, con portada, historial
 en drawer y acciones en modales. Nest y PostgreSQL aislados comprobaron

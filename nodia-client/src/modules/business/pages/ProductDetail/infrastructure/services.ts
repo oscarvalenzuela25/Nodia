@@ -9,9 +9,11 @@ const businessId = z.string().regex(/^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4
 const priceFields = z.array(z.enum(["sale_price", "cost_price", "cost_price_tax"]));
 const nullableText = z.string().nullable();
 const amount = z.number().int().nonnegative();
+const revision = z.number().int().positive();
+export const productGalleryLimit = 10;
 const image = z.object({
-  id: z.string().min(1),
-  position: z.literal(1),
+  id: z.uuid(),
+  position: z.number().int().min(1).max(productGalleryLimit),
   url: z.url({ protocol: /^https?$/ }),
   mime_type: z.string(),
   width: z.number().int().positive(),
@@ -52,11 +54,118 @@ const detailSchema = z.object({
   }),
   business: z.object({ id: businessId, name: z.string() }),
   provider: z.object({ id: entityId, name: z.string() }).nullable(),
-  images: z.array(image).max(1),
+  images: z.array(image).max(productGalleryLimit).refine(
+    (images) => images.every((entry, index) => entry.position === index + 1)
+      && new Set(images.map(({ id }) => id)).size === images.length,
+  ),
 });
 
 export type ProductDetailData = z.infer<typeof detailSchema>;
 export type DetailCover = z.infer<typeof image>;
+
+const changesSchema = z.strictObject({
+  code: nullableText,
+  name: z.string().min(1),
+  alias: nullableText,
+  barcode: nullableText,
+  measurement_unit: z.enum(MEASUREMENT_UNITS),
+  provider_id: entityId.nullable(),
+  cost_price: amount,
+  cost_price_tax: amount,
+  sale_price: amount,
+  offer_price: amount.nullable(),
+  is_offer_enabled: z.boolean(),
+  track_stock: z.boolean(),
+  allow_zero_stock_sales: z.boolean(),
+  stock: z.number(),
+  is_active: z.boolean(),
+  is_publish: z.boolean(),
+  price_update_target_expected_version: revision,
+}).partial();
+
+export type ProductDetailChanges = z.infer<typeof changesSchema>;
+
+export const detailCommandSchema = z.strictObject({
+  request_key: z.uuidv4(),
+  expected_version: revision,
+  expected_publication_version: revision.optional(),
+  changes: changesSchema.optional(),
+  image_ids: z.array(z.uuid()).max(productGalleryLimit).optional(),
+});
+
+export type ProductDetailCommand = z.infer<typeof detailCommandSchema>;
+
+const committed = z.object({
+  request_key: z.uuidv4(),
+  status: z.literal("committed"),
+  result: z.object({ product_id: entityId, version: revision, publication_version: revision }),
+});
+const receiptSchema = z.discriminatedUnion("status", [
+  committed,
+  z.object({ request_key: z.uuidv4(), status: z.literal("unconfirmed") }),
+]);
+
+const attemptSchema = z.object({
+  id: z.uuid(),
+  product_id: entityId,
+  status: z.enum(["pending", "uploading", "ready", "pending_delete", "deleted", "failed"]),
+});
+
+function detailPath(businessId: string, productId: string) {
+  return apiPath(`/businesses/${encodeURIComponent(businessId)}/products/${encodeURIComponent(productId)}/detail`);
+}
+
+function imagePath(businessId: string, productId: string, imageId?: string) {
+  return `${detailPath(businessId, productId)}/image-uploads${imageId ? `/${encodeURIComponent(imageId)}` : ""}`;
+}
+
+function parseAttempt(data: unknown, productId: string, expectedId?: string) {
+  const attempt = attemptSchema.parse(data);
+  if (attempt.product_id !== productId || (expectedId && attempt.id !== expectedId)) {
+    throw new Error("Invalid product gallery upload scope");
+  }
+  return attempt;
+}
+
+export async function reserveDetailImage(businessId: string, productId: string, requestKey: string, expectedVersion: number) {
+  const { data } = await mainInstance.post<unknown>(imagePath(businessId, productId), {
+    request_key: requestKey,
+    expected_product_version: expectedVersion,
+  });
+  return parseAttempt(data, productId);
+}
+
+export async function uploadDetailImage(businessId: string, productId: string, imageId: string, file: File) {
+  const form = new FormData();
+  form.set("file", file);
+  const { data } = await mainInstance.put<unknown>(`${imagePath(businessId, productId, imageId)}/content`, form);
+  return parseAttempt(data, productId, imageId);
+}
+
+export async function observeDetailImage(businessId: string, productId: string, imageId: string) {
+  const { data } = await mainInstance.get<unknown>(imagePath(businessId, productId, imageId));
+  return parseAttempt(data, productId, imageId);
+}
+
+export async function putProductDetail(businessId: string, productId: string, command: ProductDetailCommand) {
+  const { data } = await mainInstance.put<unknown>(detailPath(businessId, productId), command);
+  const receipt = committed.parse(data);
+  if (receipt.request_key !== command.request_key || receipt.result.product_id !== productId) {
+    throw new Error("Invalid product detail commit receipt");
+  }
+  return receipt;
+}
+
+export async function recoverProductDetail(businessId: string, productId: string, requestKey: string) {
+  const { data } = await mainInstance.get<unknown>(
+    `${detailPath(businessId, productId)}/changes/${encodeURIComponent(requestKey)}`,
+  );
+  const receipt = receiptSchema.parse(data);
+  if (receipt.request_key !== requestKey || (receipt.status === "committed" && receipt.result.product_id !== productId)) {
+    throw new Error("Invalid product detail recovery receipt");
+  }
+  return receipt;
+}
 
 export function productDetailTarget(business: string | undefined, product: string | undefined) {
   const validBusiness = businessId.safeParse(business);
@@ -71,7 +180,7 @@ export function isProductDetailUnavailable(error: unknown) {
 
 export async function getProductDetail(businessId: string, productId: string, signal: AbortSignal): Promise<ProductDetailData> {
   const { data } = await mainInstance.get<unknown>(
-    apiPath(`/businesses/${encodeURIComponent(businessId)}/products/${encodeURIComponent(productId)}/detail`),
+    detailPath(businessId, productId),
     { signal },
   );
   const detail = detailSchema.parse(data);

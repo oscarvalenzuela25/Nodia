@@ -19,9 +19,10 @@ export async function verifyProductDetail({ source, send, recorder, business, ot
     [productId, otherId, business, otherBusiness, provider.id],
   );
   await source.query(
-    `INSERT INTO product_images(id,business_id,product_id,storage_key,mime_type,width,height,byte_size,is_current,status)
-     VALUES($1,$2,$3,$4,'image/jpeg',640,480,2048,true,'ready'),
-           ($5,$2,$3,'products/pd04/replaced.jpg','image/jpeg',320,240,512,false,'ready')`,
+    `INSERT INTO product_images(id,business_id,product_id,storage_key,mime_type,width,height,byte_size,
+                               is_current,status,uploaded_by,reserved_product_version,gallery_position)
+     VALUES($1,$2,$3,$4,'image/jpeg',640,480,2048,true,'ready',1,1,1),
+           ($5,$2,$3,'products/pd04/replaced.jpg','image/jpeg',320,240,512,false,'ready',1,1,null)`,
     [coverId, business, productId, key, randomUUID()],
   );
   await source.query(

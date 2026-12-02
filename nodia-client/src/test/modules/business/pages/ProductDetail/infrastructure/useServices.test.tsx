@@ -28,7 +28,7 @@ const detail: ProductDetailData = {
     version: 1, publication_version: 1, created_at: "2026-12-02T16:00:00.000Z", updated_at: "2026-12-02T16:00:00.000Z",
   },
   provider: null,
-  images: [{ id: "1", position: 1, url: "https://images.example/temporary?signature=synthetic",
+  images: [{ id: "85eb127f-ba1c-42f5-b76d-ca40f883a161", position: 1, url: "https://images.example/temporary?signature=synthetic",
     mime_type: "image/webp", width: 640, height: 480, byte_size: 1234 }],
 };
 

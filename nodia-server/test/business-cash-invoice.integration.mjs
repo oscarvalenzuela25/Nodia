@@ -21,9 +21,13 @@ import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
 import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
+import { AddProductImageGallery1794220000000 } from '../dist/migrations/1794220000000-AddProductImageGallery.js';
+import { AddProductDetailMutationRequests1794230000000 } from '../dist/migrations/1794230000000-AddProductDetailMutationRequests.js';
+import { ProductImageModule } from '../dist/product-image/product-image.module.js';
 import { ProductModule } from '../dist/product/product.module.js';
 import { withBusinessCashHttpLab } from './fixtures/business-cash-http.fixture.mjs';
 import { verifyProductDetail } from './business-product-detail.integration.mjs';
+import { verifyProductDetailSave } from './business-product-detail-save.integration.mjs';
 
 const business = randomUUID();
 const otherBusiness = randomUUID();
@@ -122,10 +126,18 @@ async function setup(source) {
       WHERE barcode IS NOT NULL;
     CREATE TABLE product_images(
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), business_id uuid NOT NULL REFERENCES businesses(id),
-      product_id bigint NOT NULL REFERENCES products(id),
-      storage_key text NOT NULL, mime_type text NOT NULL, width int NOT NULL, height int NOT NULL,
-      byte_size int NOT NULL, is_current boolean NOT NULL DEFAULT false, status text NOT NULL
+      product_id bigint, uploaded_by bigint NOT NULL REFERENCES users(id),
+      storage_key varchar(255) NOT NULL UNIQUE, mime_type varchar(80), width int, height int,
+      byte_size int, is_current boolean NOT NULL DEFAULT false, status varchar(24) NOT NULL DEFAULT 'pending',
+      sha256 char(64), product_version integer, reserved_product_version integer NOT NULL,
+      created_at timestamptz NOT NULL DEFAULT clock_timestamp(), ready_at timestamptz,
+      cleanup_after timestamptz NOT NULL DEFAULT clock_timestamp()+interval '10 minutes',
+      retry_after timestamptz NOT NULL DEFAULT clock_timestamp()+interval '10 minutes',
+      cleanup_attempts integer NOT NULL DEFAULT 0,
+      FOREIGN KEY(business_id,product_id) REFERENCES products(business_id,id)
     );
+    CREATE UNIQUE INDEX uq_product_images_current ON product_images(product_id) WHERE is_current;
+    CREATE INDEX idx_product_images_cleanup ON product_images(retry_after,id) WHERE NOT is_current;
     CREATE TABLE product_logs(
       id uuid PRIMARY KEY DEFAULT gen_random_uuid(), product_id bigint NOT NULL REFERENCES products(id),
       code varchar(255), barcode varchar(255), name varchar(255) NOT NULL, alias varchar(255),
@@ -141,7 +153,7 @@ async function setup(source) {
     "INSERT INTO invoices(business_id,code) VALUES($1,'pre-migration') RETURNING id",
     [business],
   );
-  assert.equal((await source.runMigrations()).length, 10);
+  assert.equal((await source.runMigrations()).length, 12);
   const [migrated] = await source.query(
     'SELECT version,code FROM invoices WHERE id=$1',
     [legacy.id],
@@ -172,6 +184,11 @@ function storageRecorder() {
     async deleteFile(key) {
       objects.delete(key);
     },
+    async downloadFile(key) {
+      const bytes = objects.get(key);
+      if (!bytes) throw Object.assign(new Error('Synthetic object missing'), { name: 'NoSuchKey' });
+      return bytes;
+    },
     async getSignedFileUrl(key, expiresIn) {
       signatures.push({ key, expiresIn });
       await storage.beforeSign?.(key);
@@ -200,7 +217,7 @@ function httpOptions(storage) {
       },
     }));
   return {
-    imports: [InvoicePersistenceModule, ProductModule, StorageModule],
+    imports: [InvoicePersistenceModule, ProductModule, ProductImageModule, StorageModule],
     controllers: [InvoiceController],
     providers: [
       GetAllInvoicesUseCase,
@@ -1475,6 +1492,8 @@ await withBusinessCashHttpLab(
       LinkProductPriceUpdateRules1794170000000,
       RememberProductOcrPriceDivision1794180000000,
       AddProductPublication1794210000000,
+      AddProductImageGallery1794220000000,
+      AddProductDetailMutationRequests1794230000000,
     ],
     business,
     otherBusiness,
@@ -1497,6 +1516,7 @@ await withBusinessCashHttpLab(
     await ocrPublication(source, send, recorder, replacement);
     await rememberOcrPriceDivision(source, send);
     await configureCatalogOcrDivision(source, send);
+    await verifyProductDetailSave({ source, send, recorder, business, otherBusiness });
     await verifyProductDetail({ source, send, recorder, business, otherBusiness });
     console.log(
       JSON.stringify({
@@ -1519,6 +1539,7 @@ await withBusinessCashHttpLab(
           'multipart_validation_before_external_storage',
           'receipt_failure_rolls_back_products_invoice_cash_and_logs',
           'expired_or_failed_upload_reclaim_uses_new_attempt',
+          'private_detail_atomic_gallery_save_exact_receipt_concurrency_and_legacy_cover',
           'product_detail_owner_super_admin_guards_private_projection_and_owner_revocation',
         ],
         limits: [

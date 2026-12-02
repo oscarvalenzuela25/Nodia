@@ -7,6 +7,7 @@ import { ProductLog } from '../product/entities/product-log.entity.js';
 import { ProductImage } from './entities/product-image.entity.js';
 import { ProductImageService } from './product-image.service.js';
 import { ProductImageController } from './product-image.controller.js';
+import { ProductGalleryImageController } from './product-gallery-image.controller.js';
 import { ManageProductImageUseCase } from './use-case/manage-product-image.use-case.js';
 import { ProductImageRecoveryWorker } from './product-image-recovery.worker.js';
 
@@ -16,7 +17,7 @@ import { ProductImageRecoveryWorker } from './product-image-recovery.worker.js';
     StorageModule,
     TypeOrmModule.forFeature([Product, ProductLog, ProductImage]),
   ],
-  controllers: [ProductImageController],
+  controllers: [ProductImageController, ProductGalleryImageController],
   providers: [
     ProductImageService,
     ManageProductImageUseCase,

@@ -82,3 +82,39 @@ export const CoverFrame = styled("div")(({ theme }) => ({
     minHeight: 0,
   },
 }));
+
+export const GalleryThumbnails = styled("ul")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fill, minmax(52px, 1fr))",
+  gap: theme.spacing(1),
+  padding: 0,
+  margin: 0,
+  listStyle: "none",
+}));
+
+export const GalleryThumbnail = styled("li")(({ theme }) => ({
+  minWidth: 0,
+  "& button": {
+    background: theme.palette.action.hover,
+    border: `2px solid ${theme.palette.divider}`,
+    aspectRatio: "1",
+    minHeight: 44,
+  },
+  "& button[aria-pressed='true']": { borderColor: theme.palette.primary.main },
+  "& button:focus-visible": { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: 2 },
+  "& img": { display: "block", width: "100%", height: "100%", objectFit: "cover" },
+  "& span": {
+    position: "absolute", insetBlockEnd: 2, insetInlineStart: 2,
+    borderRadius: theme.spacing(0.75), paddingInline: theme.spacing(0.5),
+    background: theme.palette.background.paper, color: theme.palette.text.primary,
+    fontSize: theme.typography.pxToRem(11), fontWeight: 700,
+  },
+}));
+
+export const DraftActions = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  gap: theme.spacing(1),
+  "& button": { minHeight: 44 },
+  [theme.breakpoints.down("sm")]: { "& button": { flexGrow: 1 } },
+}));

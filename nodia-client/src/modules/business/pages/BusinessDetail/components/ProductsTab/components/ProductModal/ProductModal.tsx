@@ -2,7 +2,6 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, FormHelperText, Grid, IconButton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { isAxiosError } from "axios";
@@ -18,16 +17,14 @@ import type { SelectSingleInputProps } from "../../../../../../../../components/
 import type { ProductEntity, ProviderEntity } from "../../../../../../infrastructure/types";
 import ProductImageDraft, { type ProductPhotoDraft } from "./ProductImageDraft";
 import ProductAliasInput from "../../../../../../components/ProductAliasInput";
-import { normalizeProductAlias, productAliasFits, productAliasUsesName, resolveProductAlias } from "../../../../../../infrastructure/productAliases";
+import { productAliasUsesName, resolveProductAlias } from "../../../../../../infrastructure/productAliases";
 import PriceSuggestion from "../PriceSuggestion";
 import { useDeferredProductSave } from "./hooks/useDeferredProductSave";
 import type { ProductSaveTarget } from "./hooks/useDeferredProductSave";
 import { validVersion } from "./hooks/productSaveRecovery";
 import { MEASUREMENT_UNITS } from "../../../../../../infrastructure/measurementUnits";
-import { productCodeFits } from "../../../../../../infrastructure/productCodes";
 import { parseStockQuantity } from "../../../../../../infrastructure/productStock";
 import { formatQuantity } from "../../../../../../infrastructure/saleQuantities";
-import { barcodeValue } from "../../../../../../infrastructure/salesPolicies";
 import { getProduct } from "../../../../../../infrastructure/salesServices";
 import { notifyHttpError } from "../../../../../../../../config/httpFeedback";
 import { canUseDemoData, demoStorageErrorKey } from "../../../../../../../../demo/demoQuerySync";
@@ -41,33 +38,10 @@ import { BusinessDemoCatalogContext } from "../../../../../../infrastructure/dem
 import { getDemoProductProviderOptions } from "../../../../../../infrastructure/demoBusinessCatalog";
 import type { DemoProductImageChange } from "../../../../../../infrastructure/demoProductImage";
 import { FormContainer, SwitchWrapper, StyledFormControlLabel, StyledSwitch, ModalActionsContainer } from "./styles";
-import { calculateProductPricing, PRODUCT_PRICE_MAX, validProductTaxRate, type ProductPricingField } from "./productPricing";
+import { calculateProductPricing, validProductTaxRate, type ProductPricingField } from "./productPricing";
 
-const integerMoney = z.number().int().min(0).max(PRODUCT_PRICE_MAX);
-const productSchema = z.object({
-  code: z.string().trim().refine(productCodeFits).nullable().transform((value) => value || null), name: z.string().trim().min(1).refine(value => [...value].length <= 255),
-  alias: z.string().nullable().refine(productAliasFits).transform(normalizeProductAlias),
-  measurement_unit: z.enum(MEASUREMENT_UNITS),
-  barcode: z.string().nullable().refine((value) => { if (value === null) return true; try { return barcodeValue(value) === value; } catch { return false; } }),
-  cost_price: integerMoney, cost_price_tax: integerMoney, sale_price: integerMoney.transform((value, context) => {
-    const rounded = roundSalePrice(value);
-    if (rounded === null) { context.addIssue({ code: "custom" }); return z.NEVER; }
-    return rounded;
-  }),
-  offer_price: integerMoney.nullable(), is_offer_enabled: z.boolean(),
-  track_stock: z.boolean(), allow_zero_stock_sales: z.boolean(), stock: z.string(),
-  provider_id: z.string().optional().nullable(), is_active: z.boolean(), is_publish: z.boolean(),
-  expected_version: z.number().int().positive().optional(),
-}).refine((value) => !value.is_offer_enabled || value.offer_price !== null, { path: ["offer_price"] })
-  .transform(({ stock, ...data }, context) => {
-    const balance = data.track_stock ? parseStockQuantity(stock) : null;
-    if (data.track_stock && balance === null) {
-      context.addIssue({ code: "custom", path: ["stock"] });
-      return z.NEVER;
-    }
-    return { ...data, ...(balance === null ? {} : { stock: balance }) };
-  });
-type ProductFormValues = z.infer<typeof productSchema>;
+import { productFormDefaults, productFormSchema, type ProductFormInput, type ProductFormValues } from "./productFormSchema";
+
 export type ProductFormData = Omit<ProductFormValues, "track_stock" | "allow_zero_stock_sales" | "is_publish"> & {
   track_stock?: boolean;
   allow_zero_stock_sales?: boolean;
@@ -75,7 +49,6 @@ export type ProductFormData = Omit<ProductFormValues, "track_stock" | "allow_zer
   sale_price_edited?: boolean;
   publication?: { value: boolean; expectedVersion: number; only: boolean };
 };
-type ProductFormInput = z.input<typeof productSchema>;
 interface Props {
   open: boolean; onClose: () => void;
   onSubmit: (data: ProductFormData, target?: ProductSaveTarget, demoPhoto?: DemoProductImageChange) => Promise<ProductEntity>;
@@ -85,18 +58,7 @@ interface Props {
   initialBarcode?: string;
   providerSearch?: Pick<SelectSingleInputProps, "onSearchChange" | "onLoadMore" | "hasMore" | "loadingOptions">;
   isSubmitting?: boolean;
-  showImageControls?: boolean;
 }
-const defaults = (product?: ProductEntity | null, initialBarcode?: string): ProductFormInput => ({
-  code: product?.code ?? null, name: product?.name ?? "", alias: product?.alias ?? null, barcode: product ? product.barcode ?? null : initialBarcode ?? null, measurement_unit: product?.measurement_unit ?? "unit",
-  cost_price: product?.cost_price ?? 0, cost_price_tax: product?.cost_price_tax ?? 0,
-  sale_price: product?.sale_price ?? 0,
-  offer_price: product ? product.offer_price ?? null : 0, is_offer_enabled: product?.is_offer_enabled ?? false,
-  track_stock: product ? product.track_stock === true : true,
-  allow_zero_stock_sales: product?.allow_zero_stock_sales === true,
-  stock: product ? String(product.stock) : "0",
-  provider_id: product?.provider_id ?? null, is_active: product?.is_active ?? true, is_publish: product?.is_publish === true,
-});
 const initialTaxRate = (product?: ProductEntity | null) => {
   if (!product || product.cost_price <= 0) return 19;
   const derived = Math.round((product.cost_price_tax / product.cost_price - 1) * 100);
@@ -150,7 +112,7 @@ export const ProductModal = (props: Props) => (
 type LocalProviderQuery = { isFetching: boolean; error: Error | null; refetch: () => Promise<unknown> };
 
 function ProductEditor({ open, onClose, onSaved, businessId, initialData, initialBarcode, providers = [], providerSearch,
-  isSubmitting: submitting = false, showImageControls = true, localProviderQuery, saving }: Props & { saving: Saving; localProviderQuery?: LocalProviderQuery }) {
+  isSubmitting: submitting = false, localProviderQuery, saving }: Props & { saving: Saving; localProviderQuery?: LocalProviderQuery }) {
   const { t, i18n } = useTranslation(["business", "core", "product"]);
   const catalog = useContext(BusinessDemoCatalogContext);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
@@ -168,7 +130,6 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   const [latest, setLatest] = useState<ProductEntity | null>(null);
   const isSubmitting = submitting || imageBusy || checking || saving.busy || completing;
   const imageRecoveryPending = Boolean(saving.pendingIntent) || saving.phase === "image_pending" || saving.phase === "image_conflict";
-  const imageRecoveryBlocked = !showImageControls && imageRecoveryPending;
   const form = useRef<HTMLFormElement>(null);
   const barcodeFocusPending = useRef(false);
   useEffect(() => { barcodeFocusPending.current = open; }, [open]);
@@ -197,7 +158,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   const publicationVersion = currentProduct?.publication_version;
   const canEditPublication = !catalog && Boolean(initialData) && typeof currentProduct?.is_publish === "boolean" &&
     validVersion(publicationVersion) && validVersion(version);
-  const { control, reset, resetField, handleSubmit, getValues, setValue, formState: { dirtyFields, errors } } = useForm<ProductFormInput, unknown, ProductFormValues>({ resolver: zodResolver(productSchema), defaultValues: defaults(restoredProduct, openingBarcode) });
+  const { control, reset, resetField, handleSubmit, getValues, setValue, formState: { dirtyFields, errors } } = useForm<ProductFormInput, unknown, ProductFormValues>({ resolver: zodResolver(productFormSchema), defaultValues: productFormDefaults(restoredProduct, openingBarcode) });
   const publication = useWatch({ control, name: "is_publish" });
   const publicationChanged = canEditPublication && publication !== currentProduct?.is_publish;
   // The form normalizes prices on commercial saves. An editorial save must leave
@@ -239,7 +200,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   const validSalePrice = Number.isInteger(salePrice) && roundSalePrice(salePrice) !== null;
   useEffect(() => { if (open) {
     const source = initialData ?? restoredProduct;
-    const editorDefaults = defaults(source, openingBarcode);
+    const editorDefaults = productFormDefaults(source, openingBarcode);
     if (restoredProduct?.id === source?.id && validVersion(restoredProduct?.publication_version) &&
         restoredProduct.publication_version > (source?.publication_version ?? 0)) {
       editorDefaults.is_publish = restoredProduct.is_publish === true;
@@ -330,7 +291,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
     return { field, label: field === "measurement_unit" ? t("product:measurement_unit") : t(`business:${fieldLabels[field]}`), saved: reviewValue(field, saved), draft: reviewValue(field, draft), changed: saved !== draft };
   }) : [];
   const submitForm = async ({ track_stock, allow_zero_stock_sales, stock, is_publish, ...data }: ProductFormValues) => {
-    if (savedCompletion.current || isSubmitting || imageRecoveryBlocked || pricingError || !validProductTaxRate(taxRate) || !priceReviewed) return;
+    if (savedCompletion.current || isSubmitting || pricingError || !validProductTaxRate(taxRate) || !priceReviewed) return;
     if (!publicationOnly) setValue("sale_price", data.sale_price, { shouldDirty: true });
     let product: ProductEntity;
     try { product = await saving.save({
@@ -361,7 +322,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   };
   return <BaseModal open={open} onClose={() => { if (!isSubmitting) { saving.cancel?.(); onClose(); } }} title={t(currentProduct ? "business:pos.edit_product" : "business:add_single_product")} size="md" actions={<ModalActionsContainer>
     <Button disabled={isSubmitting} onClick={() => { saving.cancel?.(); onClose(); }}>{t("business:cancel")}</Button>
-    <Button variant="contained" disabled={isSubmitting || imageRecoveryBlocked || saving.phase === "fields_unknown" || Boolean(pricingError) || !validProductTaxRate(taxRate) || !validSalePrice || !priceReviewed} type="submit" form="product-form" data-testid="save-product-btn">{t("business:save")}</Button>
+    <Button variant="contained" disabled={isSubmitting || saving.phase === "fields_unknown" || Boolean(pricingError) || !validProductTaxRate(taxRate) || !validSalePrice || !priceReviewed} type="submit" form="product-form" data-testid="save-product-btn">{t("business:save")}</Button>
   </ModalActionsContainer>}>
     <FormContainer ref={form} id="product-form" onSubmit={event => {
       if (aliasUsesName) setValue("alias", getValues("name"));
@@ -369,8 +330,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
     }}>
       {saving.phase === "fields_unknown" && <Alert severity="warning">{t("business:pos.product_save_unknown")}</Alert>}
       {saving.savedProduct && imageChange.kind !== "keep" && <Alert severity="info">{t("business:pos.product_saved_image_pending")}</Alert>}
-      {imageRecoveryBlocked && <Alert severity="warning">{t("product:detail.recover_cover_in_catalog")}</Alert>}
-      {showImageControls && imageRecoveryPending && <Alert severity="warning" action={<Button disabled={isSubmitting} onClick={() => void saving.reconcile?.().catch(() => undefined)}>{t("business:pos.reconcile")}</Button>}>{t(saving.phase === "image_conflict" ? "business:pos.image_review_before_retry" : "business:pos.image_pending")}</Alert>}
+      {imageRecoveryPending && <Alert severity="warning" action={<Button disabled={isSubmitting} onClick={() => void saving.reconcile?.().catch(() => undefined)}>{t("business:pos.reconcile")}</Button>}>{t(saving.phase === "image_conflict" ? "business:pos.image_review_before_retry" : "business:pos.image_pending")}</Alert>}
       {pricingError && <Alert severity="error">{t("business:product_price_calculation_invalid")}</Alert>}
       <Grid container spacing={2}>
         <Grid size={12}><Controller name="name" control={control} render={({ field }) => <TextInput id="product-name" name="name" label={t("business:product_name")} labelAdornment={help("name", t("business:product_name"))}
@@ -473,9 +433,9 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
           </Grid>}
         </Grid>
       </Grid>
-      {showImageControls && <ProductImageDraft businessId={businessId} productId={currentProduct?.id} value={imageChange} onChange={setImageChange}
-        disabled={isSubmitting} onBusyChange={setImageBusy} readLocal={catalog?.readImage} />}
-      {currentProduct && <Button disabled={isSubmitting || imageRecoveryBlocked} onClick={() => void inspectCurrent()}>{t("business:pos.inspect_product")}</Button>}
+      <ProductImageDraft businessId={businessId} productId={currentProduct?.id} value={imageChange} onChange={setImageChange}
+        disabled={isSubmitting} onBusyChange={setImageBusy} readLocal={catalog?.readImage} />
+      {currentProduct && <Button disabled={isSubmitting} onClick={() => void inspectCurrent()}>{t("business:pos.inspect_product")}</Button>}
     </FormContainer>
     <ConfirmDialog open={Boolean(latest)} size="lg" onClose={() => setLatest(null)} confirmDisabled={!latest?.version || saving.phase === "fields_unknown" || Boolean(saving.pendingIntent && !saving.pendingIntent.needsReview)} onConfirm={() => {
       if (!latest?.version) return;
