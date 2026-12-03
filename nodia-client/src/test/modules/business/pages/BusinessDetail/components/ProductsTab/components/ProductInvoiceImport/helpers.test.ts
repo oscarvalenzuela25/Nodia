@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyInvoicePriceDivision, bindInvoiceRow, canBindInvoiceProduct, invoicePriceDivisionFields, invoiceRowForMatch, mapExtractedItemsToRows, stageInvoicePriceDivision, validateInvoiceRows, reviewInvoiceAlias, reviewInvoiceSalePrice, invoiceAliasNeedsReview, invoiceRowEditPrice, updateInvoiceProductRevision } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers';
+import { applyInvoicePriceDivision, bindInvoiceRow, canBindInvoiceProduct, invoicePriceDivisionFields, invoicePublicationNeedsReview, invoiceRowForMatch, mapExtractedItemsToRows, stageInvoicePriceDivision, validateInvoiceRows, reviewInvoiceAlias, reviewInvoiceSalePrice, invoiceAliasNeedsReview, invoiceRowEditPrice, updateInvoiceProductRevision } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers';
 import { invoiceConfirmationItem, prepareInvoiceConfirmation } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrConfirmation';
 import { evaluateInvoiceStock, observeInvoiceStock, setInvoiceStockTracking } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock';
 import type { ProductEntity } from '../../../../../../../../../modules/business/infrastructure/types';
@@ -35,6 +35,61 @@ const product: ProductEntity = { id: '12', business_id: 'business', provider_id:
   barcode: '000123', offer_price: 950, is_offer_enabled: true, measurement_unit: 'kg' };
 const invoice = { providerId: '9', code: '  Folio ', total: 119, issueDate: '' };
 const sourceRow = () => mapExtractedItemsToRows([{ code: 'INV-9', name: 'Invoice label', quantity: 6, cost_price: 900, cost_price_tax: 1071 }], [])[0];
+
+describe('OCR publication intent', () => {
+  const products = { ...product, code: 'INV-9', is_publish: true, publication_version: 8 };
+  const extracted = { code: 'INV-9', name: 'Invoice label', quantity: 6, cost_price: 900, cost_price_tax: 1071 };
+
+  it('takes publication from the observed product and writes only an explicit transition', () => {
+    const [observed] = mapExtractedItemsToRows([extracted], [products]);
+    expect(observed.publication).toEqual({ productId: '12', businessId: 'business', value: true, version: 8 });
+    const omitted = invoiceConfirmationItem(observed, 'business');
+    expect(omitted).not.toHaveProperty('product.is_publish');
+    expect(omitted).not.toHaveProperty('expected_publication_version');
+    expect(invoiceConfirmationItem({ ...observed, is_publish: false }, 'business')).toMatchObject({
+      kind: 'update', product_id: '12', expected_version: 3, expected_publication_version: 8,
+      product: { is_publish: false }, line: { quantity: 6, cost_price: 900 },
+    });
+    expect(() => invoiceConfirmationItem({ ...observed, is_publish: true }, 'business')).toThrow('product:invalid_publication');
+
+    const create = invoiceConfirmationItem(sourceRow(), 'business');
+    expect(create).not.toHaveProperty('product.is_publish');
+    expect(create).not.toHaveProperty('expected_publication_version');
+    expect(() => invoiceConfirmationItem({ ...sourceRow(), is_publish: false }, 'business')).toThrow('product:invalid_publication');
+    const [legacy] = mapExtractedItemsToRows([extracted], [{ ...products, publication_version: undefined }]);
+    expect(legacy.publication).toBeUndefined();
+    expect(() => invoiceConfirmationItem({ ...legacy, is_publish: false }, 'business')).toThrow('product:invalid_publication');
+  });
+
+  it('adds publication to a manual match only through the row editor and clears it on revert or a new target', () => {
+    const bound = bindInvoiceRow(sourceRow(), products, [], 'business');
+    const draft = { ...bound, is_publish: false };
+    const edited = { ...draft, ...invoiceRowEditPrice(bound, draft) };
+    expect(invoiceConfirmationItem(edited, 'business')).toMatchObject({
+      kind: 'manual_match', expected_publication_version: 8, changes: { is_publish: false },
+    });
+    expect(bindInvoiceRow(edited, products, ['cost_price'], 'business').manual_match?.fields).toEqual(['cost_price', 'is_publish']);
+    expect(invoiceRowEditPrice(edited, { ...edited, is_publish: undefined }).manual_match?.fields).toEqual([]);
+
+    const rebound = bindInvoiceRow(edited, { ...products, id: '21', publication_version: 17 }, ['cost_price'], 'business');
+    expect(rebound.publication).toMatchObject({ productId: '21', version: 17 });
+    expect(rebound.is_publish).toBeUndefined();
+    expect(rebound.manual_match?.fields).toEqual(['cost_price']);
+    expect(invoiceConfirmationItem(rebound, 'business')).not.toHaveProperty('expected_publication_version');
+  });
+
+  it('detects editorial staleness independently of POS and clears stale intent only on explicit review', () => {
+    const [observed] = mapExtractedItemsToRows([extracted], [products]);
+    const edited = { ...observed, is_publish: false };
+    const latest = { ...products, publication_version: 10 };
+    expect(invoicePublicationNeedsReview(edited, latest)).toBe(true);
+    expect(invoiceConfirmationItem(edited, 'business')).toHaveProperty('expected_publication_version', 8);
+    const reviewed = updateInvoiceProductRevision(edited, latest, 'business');
+    expect(reviewed.publication).toMatchObject({ productId: '12', version: 10 });
+    expect(reviewed.is_publish).toBeUndefined();
+    expect(invoiceConfirmationItem(reviewed, 'business')).not.toHaveProperty('expected_publication_version');
+  });
+});
 
 describe('OCR row price division', () => {
   it('uses the same base when changing the divisor or fields and restores it with 1', () => {

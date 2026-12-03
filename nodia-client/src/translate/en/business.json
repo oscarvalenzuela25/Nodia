@@ -85,6 +85,8 @@
   "invoice_sale_price_edit": "Edit sale price for {{name}}",
   "invoice_sale_price_default": "Sale Price (30%)",
   "product_alias": "Commercial alias",
+  "product_detail_open": "Go to product details",
+  "product_detail_open_for": "Go to details for {{name}}",
   "product_alias_use_name": "Use the product name",
   "product_alias_help": "Optional name to recognize the product. The original name is preserved.",
   "product_alias_invalid": "The alias must contain at most 255 characters.",
@@ -270,6 +272,16 @@
   "description_label": "Description",
   "description_placeholder": "Business description...",
   "active_label": "Active",
+  "publication": {
+    "label": "Publication",
+    "published": "Published",
+    "unpublished": "Unpublished",
+    "create_hint": "The product starts unpublished. You can publish it after saving.",
+    "review_hint": "Review the current product version to change its publication status.",
+    "invoice_hint": "The publication change takes effect when the invoice is confirmed.",
+    "invoice_conflict": "The publication status changed in the catalog. Review the current version and apply the change again in the row editor.",
+    "invoice_review_product": "Use this version and remove the publication change"
+  },
   "empty_title": "No businesses to display",
   "empty_description": "No businesses matched your active filters or you have not created one yet.",
   "create_first_business": "Create my first business",
@@ -391,6 +403,7 @@
       "create": "Product created",
       "update": "Product updated",
       "price_rule": "Updated by a price rule",
+      "publication": "Publication updated",
       "image_saved": "Image saved",
       "image_removed": "Image removed",
       "image_record": "Image record",
@@ -415,6 +428,7 @@
       "price_update_divisor": "Price rule divisor",
       "ocr_price_division": "OCR price division",
       "is_active": "Activity status",
+      "is_publish": "Publication",
       "provider_id": "Supplier",
       "business_id": "Business"
     }
@@ -860,7 +874,8 @@
       "is_offer_enabled": "Use the alternative price for new sales. Disabling it preserves the configured amount.",
       "has_stock": "Availability you set manually. It does not count units; only available products can be added to a sale.",
       "provider_id": "Supplier associated with the product. You can leave it unassigned.",
-      "is_active": "Allows use of this product. Inactive products remain in history and cannot be added to new sales."
+      "is_active": "Allows use of this product. Inactive products remain in history and cannot be added to new sales.",
+      "is_publish": "Marks the product for future ecommerce. Publication status does not affect POS sales."
     },
     "image_choose": "Add image",
     "image_change": "Change image",

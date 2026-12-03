@@ -19,7 +19,7 @@ import {
   ReserveProductImageDto,
 } from './dto/product-image.dto.js';
 import { ManageProductImageUseCase } from './use-case/manage-product-image.use-case.js';
-import { PRODUCT_IMAGE_LIMITS } from './product-image-content.js';
+import { PRODUCT_IMAGE_MULTIPART_LIMITS } from './product-image-content.js';
 
 @Controller('businesses/:businessId')
 export class ProductImageController {
@@ -35,14 +35,7 @@ export class ProductImageController {
   @Put('product-image-uploads/:id/content')
   @UseInterceptors(
     FileInterceptor('file', {
-      limits: {
-        fileSize: PRODUCT_IMAGE_LIMITS.sourceBytes,
-        files: 1,
-        fields: 0,
-        // Busboy emits partsLimit as the threshold is reached. files/fields
-        // still enforce exactly one file and no text fields.
-        parts: 2,
-      },
+      limits: PRODUCT_IMAGE_MULTIPART_LIMITS,
     }),
   )
   upload(

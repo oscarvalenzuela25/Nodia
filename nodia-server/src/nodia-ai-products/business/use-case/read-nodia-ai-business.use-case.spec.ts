@@ -224,6 +224,7 @@ describe('AI-15 Negocios reads', () => {
       'product_log.product_id IN (:...ransack_0)',
       { ransack_0: [common.id] },
     );
+    expect(qb.andWhere).toHaveBeenCalledWith("product_log.event_type <> 'publication'");
     expect(result.data).toEqual([
       expect.objectContaining({ id: uuid, product_id: common.id }),
     ]);
@@ -290,16 +291,24 @@ describe('AI-15 Negocios reads', () => {
   });
   it('keeps nullable supplier identifiers and explicit measurement units in product and log reads', async () => {
     const registry = new NodiaAiToolRegistryUseCase([family], 'fixture_v1');
-    const current = harness(Product, { ...product, code: null, measurement_unit: 'kg' });
+    const current = harness(Product, {
+      ...product, code: null, measurement_unit: 'kg', is_publish: true, publication_version: 2,
+    });
     const result = await uc.execute('products_get', { id: common.id }, current.context);
     expect(result.data).toMatchObject({ code: null, measurement_unit: 'kg' });
+    expect(result.data).not.toHaveProperty('is_publish');
+    expect(result.data).not.toHaveProperty('publication_version');
     const tool = registry.get('nodia_products_get')!;
     expect(registry.validateOutput(tool, result)).toEqual(result);
     for (const measurement_unit of [null, 'mg', 'l', 'ml', 'm'])
       expect(() => registry.validateOutput(tool, { data: { ...(result.data as object), measurement_unit } })).toThrow();
-    const historical = harness(ProductLog, { ...product, id: uuid, product_id: common.id, code: null, measurement_unit: 'bundle' });
+    const historical = harness(ProductLog, {
+      ...product, id: uuid, product_id: common.id, code: null, measurement_unit: 'bundle', is_publish: true,
+    });
     const snapshot = await uc.execute('product_logs_get', { id: uuid }, historical.context);
     expect(snapshot.data).toMatchObject({ code: null, measurement_unit: 'bundle' });
+    expect(snapshot.data).not.toHaveProperty('is_publish');
+    expect(historical.qb.andWhere).toHaveBeenCalledWith("product_log.event_type <> 'publication'");
     expect(registry.validateOutput(registry.get('nodia_product_logs_get')!, snapshot)).toEqual(snapshot);
   });
   it('validates UUID identities and bounded query input without coercing numeric strings', () => {

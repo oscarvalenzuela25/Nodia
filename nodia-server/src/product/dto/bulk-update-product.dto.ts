@@ -9,7 +9,10 @@ import {
 } from 'class-validator';
 import { UpdateProductDto } from './update-product.dto.js';
 
-export class BulkUpdateProductItemDto extends OmitType(UpdateProductDto, ['ocr_price_division'] as const) {
+export class BulkUpdateProductItemDto extends OmitType(
+  UpdateProductDto,
+  ['ocr_price_division', 'is_publish', 'expected_publication_version'] as const,
+) {
   @IsNotEmpty()
   @IsString()
   id: string;

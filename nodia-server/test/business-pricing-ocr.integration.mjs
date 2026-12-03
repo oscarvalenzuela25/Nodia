@@ -18,6 +18,7 @@ import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
+import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
 import { ProductService } from '../dist/product/product.service.js';
 import { Product } from '../dist/product/entities/product.entity.js';
 import { ProductLog } from '../dist/product/entities/product-log.entity.js';
@@ -104,6 +105,7 @@ try {
     await new AllowZeroStockProductSales1794160000000().up(stockRunner);
     await new LinkProductPriceUpdateRules1794170000000().up(stockRunner);
     await new RememberProductOcrPriceDivision1794180000000().up(stockRunner);
+    await new AddProductPublication1794210000000().up(stockRunner);
     await stockRunner.commitTransaction();
   } finally {
     if (stockRunner.isTransactionActive) await stockRunner.rollbackTransaction();

@@ -1,5 +1,10 @@
 # Contexto funcional de productos para NodiaAI
 
+La [ficha candidata de detalle de producto](businesses/features/product-detail-and-publication.md)
+registra la publicación base, la confirmación desde Facturas OCR y la ficha
+privada con edición, vista previa y galería en PD-02 a PD-05. Su alcance es
+el flujo nativo de Negocios.
+
 La [ficha candidata de modo demo](general-settings/features/browser-demo-mode.md)
 describe la navegación sin sesión, los datos en IndexedDB y su restablecimiento.
 Incluye Calendario y Tarjetas de Teacher, perfiles de CV, Finanzas,

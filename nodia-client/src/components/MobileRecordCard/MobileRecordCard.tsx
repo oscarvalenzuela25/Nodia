@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { Link, type LinkProps } from "react-router";
 import {
   Box,
   Button,
@@ -24,12 +25,17 @@ export type MobileCardAction = {
   icon?: ReactNode;
   color?: "error";
 };
+export type MobileCardLinkAction = Omit<MobileCardAction, "onClick"> & {
+  link: Pick<LinkProps, "to" | "state" | "onClick">;
+};
 type Props = {
   title: string;
   accessibleTitle?: string;
   status?: ReactNode;
   fields: { key: string; label: string; value: ReactNode; fullWidth?: boolean }[];
-  actions?: MobileCardAction[];
+  actions?: (MobileCardAction | MobileCardLinkAction)[];
+  actionsTriggerId?: string;
+  leadingAction?: ReactNode;
   primaryAction?: MobileCardAction;
   disabled?: boolean;
   sx?: SxProps<Theme>;
@@ -40,6 +46,8 @@ export default function MobileRecordCard({
   status,
   fields,
   actions = [],
+  actionsTriggerId,
+  leadingAction,
   primaryAction,
   disabled = false,
   sx,
@@ -57,7 +65,8 @@ export default function MobileRecordCard({
           gap: 1,
         }}
       >
-        <Box sx={{ minWidth: 0 }}>
+        {leadingAction}
+        <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography
             component="h3"
             variant="body1"
@@ -70,6 +79,7 @@ export default function MobileRecordCard({
         </Box>
         {actions.length > 0 && (
           <IconButton
+            id={actionsTriggerId}
             aria-label={t("layout:mobile_cards.actions", { name: accessibleTitle ?? title })}
             aria-haspopup="menu"
             aria-controls={anchor ? id : undefined}
@@ -126,28 +136,42 @@ export default function MobileRecordCard({
         open={Boolean(anchor)}
         onClose={() => setAnchor(null)}
       >
-        {actions.map((action) => (
-          <MenuItem
-            key={action.key}
-            sx={{
-              minHeight: 44,
-              color: action.color === "error" ? "error.main" : undefined,
-            }}
-            disabled={disabled || action.disabled}
-            onClick={() => {
-              if (disabled || action.disabled) return;
-              setAnchor(null);
-              action.onClick();
-            }}
-          >
-            {action.icon && (
-              <ListItemIcon sx={{ color: "inherit" }}>
-                {action.icon}
-              </ListItemIcon>
-            )}
+        {actions.map((action) => {
+          const actionDisabled = disabled || action.disabled;
+          const sx = { minHeight: 44, color: action.color === "error" ? "error.main" : undefined };
+          const content = <>
+            {action.icon && <ListItemIcon sx={{ color: "inherit" }}>{action.icon}</ListItemIcon>}
             <ListItemText primary={action.label} />
-          </MenuItem>
-        ))}
+          </>;
+          if ("link" in action && !actionDisabled) {
+            return (
+              <MenuItem
+                key={action.key}
+                component={Link}
+                to={action.link.to}
+                state={action.link.state}
+                sx={sx}
+                onClick={(event: MouseEvent<HTMLAnchorElement>) => action.link.onClick?.(event)}
+              >
+                {content}
+              </MenuItem>
+            );
+          }
+          return (
+            <MenuItem
+              key={action.key}
+              sx={sx}
+              disabled={actionDisabled}
+              onClick={() => {
+                if (actionDisabled || "link" in action) return;
+                setAnchor(null);
+                action.onClick();
+              }}
+            >
+              {content}
+            </MenuItem>
+          );
+        })}
       </Menu>
     </CardRoot>
   );

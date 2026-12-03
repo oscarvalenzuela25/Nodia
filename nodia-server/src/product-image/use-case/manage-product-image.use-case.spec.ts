@@ -9,10 +9,14 @@ import { ManageProductImageUseCase } from './manage-product-image.use-case.js';
 import type { StorageService } from '../../common/storage/storage.service.js';
 import type { CheckModuleAccessUseCase } from '../../authorization/use-case/check-module-access.use-case.js';
 import { assertBusinessesAccess } from '../../business-access/business-access.js';
+import { assertProductDetailAccess } from '../../product/product-detail-authority.js';
 
 // Identity/SQL are integration boundaries here; this suite exercises actual lifecycle and content rules.
 vi.mock('../../business-access/business-access.js', () => ({
   assertBusinessesAccess: vi.fn(async () => ({})),
+}));
+vi.mock('../../product/product-detail-authority.js', () => ({
+  assertProductDetailAccess: vi.fn(async () => ({})),
 }));
 const business = '11111111-1111-4111-8111-111111111111';
 const actor = {
@@ -54,17 +58,28 @@ function fixture() {
     findOneBy: async (where: Record<string, unknown>) =>
       imageRepo.findOne({ where }),
     createQueryBuilder: () => {
+      let row: ProductImage | undefined;
+      let update: Partial<ProductImage>;
       const query = {
+        insert: () => query,
+        values: (value: ProductImage) => {
+          row = value;
+          return query;
+        },
+        orIgnore: () => query,
         update: () => query,
-        set: () => query,
+        set: (value: Partial<ProductImage>) => {
+          update = value;
+          return query;
+        },
         where: () => query,
         execute: async () => {
+          if (row) {
+            if (!images.has(row.id)) images.set(row.id, row);
+            return;
+          }
           for (const image of images.values())
-            if (image.is_current)
-              Object.assign(image, {
-                is_current: false,
-                status: 'pending_delete',
-              });
+            if (image.is_current) Object.assign(image, update);
         },
       };
       return query;
@@ -91,7 +106,9 @@ function fixture() {
   } as unknown as EntityManager;
   const dataSource = {
     manager,
-    query: vi.fn(async (_sql: string, _parameters?: unknown[]): Promise<unknown[]> => []),
+    query: vi.fn(
+      async (_sql: string, _parameters?: unknown[]): Promise<unknown[]> => [],
+    ),
     getRepository: manager.getRepository.bind(manager),
     transaction: async (work: (tx: EntityManager) => unknown) => work(manager),
   };
@@ -103,10 +120,13 @@ function fixture() {
       if (loseUploadResponse) throw Error('response lost');
     }),
     downloadFile: vi.fn(async () => {
-      if (!object) throw Object.assign(Error('NoSuchKey'), { name: 'NoSuchKey' });
+      if (!object)
+        throw Object.assign(Error('NoSuchKey'), { name: 'NoSuchKey' });
       return object;
     }),
-    deleteFile: vi.fn(async () => { object = undefined; }),
+    deleteFile: vi.fn(async () => {
+      object = undefined;
+    }),
     getSignedFileUrl: vi.fn(async () => 'https://synthetic.invalid/private'),
   };
   const service = new ProductImageService(
@@ -136,7 +156,9 @@ function fixture() {
 describe('Product image durable lifecycle', () => {
   it('uses SELECT-shaped cleanup claims and stops when the database returns no pending row', async () => {
     const f = fixture();
-    f.query.mockImplementation(async (sql) => sql.includes('WITH claimed AS') ? [] : [[], 0]);
+    f.query.mockImplementation(async (sql) =>
+      sql.includes('WITH pending AS MATERIALIZED') ? [] : [[], 0],
+    );
     expect(await f.useCase.cleanup()).toEqual({ cleaned: 0 });
     expect(f.query).toHaveBeenCalledTimes(1);
     expect(f.storage.deleteFile).not.toHaveBeenCalled();
@@ -145,23 +167,47 @@ describe('Product image durable lifecycle', () => {
     const f = fixture();
     let claimed = false;
     f.query.mockImplementation(async (sql) => {
-      if (sql.includes('WITH claimed AS')) {
+      if (sql.includes('WITH pending AS MATERIALIZED')) {
         if (claimed) return [];
         claimed = true;
-        return [{ id: '33333333-3333-4333-8333-333333333333', storage_key: 'synthetic/key.jpg', cleanup_attempts: 1, status: 'pending_delete' }];
+        return [
+          {
+            id: '33333333-3333-4333-8333-333333333333',
+            storage_key: 'synthetic/key.jpg',
+            cleanup_attempts: 1,
+            status: 'pending_delete',
+          },
+        ];
       }
       return [[], 1]; // PostgreSQL TypeORM UPDATE result is a tuple; not a row.
     });
     expect(await f.useCase.cleanup()).toEqual({ cleaned: 1 });
     expect(f.storage.deleteFile).toHaveBeenCalledOnce();
-    expect(f.query).toHaveBeenCalledWith(expect.stringContaining("status='deleted'"), ['33333333-3333-4333-8333-333333333333']);
+    expect(f.query).toHaveBeenCalledWith(
+      expect.stringContaining("status='deleted'"),
+      ['33333333-3333-4333-8333-333333333333'],
+    );
   });
   it('rejects a revoked module after authority locks and before creating an upload intent', async () => {
     const f = fixture();
-    f.modules.execute.mockRejectedValueOnce(new Error('core:module_access_required'));
-    await expect(f.useCase.reserve(actor, business, { product_id: '9', expected_product_version: 1 })).rejects.toThrow('core:module_access_required');
-    expect(vi.mocked(assertBusinessesAccess)).toHaveBeenLastCalledWith(expect.anything(), actor, [business], { lock: true });
-    expect(vi.mocked(assertBusinessesAccess).mock.invocationCallOrder.at(-1)).toBeLessThan(f.modules.execute.mock.invocationCallOrder[0]);
+    f.modules.execute.mockRejectedValueOnce(
+      new Error('core:module_access_required'),
+    );
+    await expect(
+      f.useCase.reserve(actor, business, {
+        product_id: '9',
+        expected_product_version: 1,
+      }),
+    ).rejects.toThrow('core:module_access_required');
+    expect(vi.mocked(assertBusinessesAccess)).toHaveBeenLastCalledWith(
+      expect.anything(),
+      actor,
+      [business],
+      { lock: true },
+    );
+    expect(
+      vi.mocked(assertBusinessesAccess).mock.invocationCallOrder.at(-1),
+    ).toBeLessThan(f.modules.execute.mock.invocationCallOrder[0]);
     expect(f.images.size).toBe(0);
     expect(f.storage.uploadFileOnce).not.toHaveBeenCalled();
   });
@@ -235,5 +281,56 @@ describe('Product image durable lifecycle', () => {
     ).rejects.toThrow('product:version_conflict');
     expect(f.images.get(attempt.id)?.is_current).toBe(false);
     expect(f.logs).toHaveLength(0);
+  });
+
+  it('keeps staged gallery uploads private and lets the editor replace an expired attempt', async () => {
+    const f = fixture();
+    const request_key = '33333333-3333-4333-8333-333333333333';
+    const attempt = await f.useCase.reserveGallery(actor, business, '9', {
+      request_key,
+      expected_product_version: 1,
+    });
+    expect(attempt).toMatchObject({
+      id: request_key,
+      product_id: '9',
+      status: 'pending',
+    });
+    expect(vi.mocked(assertProductDetailAccess)).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      actor,
+      business,
+      '9',
+      true,
+    );
+    const file = {
+      buffer: await createCanvas(2, 2).encode('png'),
+      mimetype: 'image/png',
+    } as Express.Multer.File;
+    await expect(
+      f.useCase.upload(actor, business, request_key, file),
+    ).rejects.toThrow('product:image_not_found');
+    await expect(
+      f.useCase.status(actor, business, request_key, '10'),
+    ).rejects.toThrow('product:image_not_found');
+    await expect(
+      f.useCase.complete(actor, business, request_key, 1),
+    ).rejects.toThrow('product:image_not_found');
+    expect(f.storage.uploadFileOnce).not.toHaveBeenCalled();
+    const ready = await f.useCase.upload(
+      actor,
+      business,
+      request_key,
+      file,
+      '9',
+    );
+    expect(ready).toMatchObject({ status: 'ready', is_current: false });
+    expect(f.product.version).toBe(1);
+    expect(f.logs).toHaveLength(0);
+    f.images.get(request_key)!.cleanup_after = new Date(Date.now() - 1);
+    expect(
+      await f.useCase.status(actor, business, request_key, '9'),
+    ).toMatchObject({ status: 'failed' });
+    expect(f.storage.uploadFileOnce).toHaveBeenCalledTimes(1);
   });
 });

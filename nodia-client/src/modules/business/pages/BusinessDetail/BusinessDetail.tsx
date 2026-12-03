@@ -49,6 +49,7 @@ import {
 } from "../../infrastructure/useServices";
 import type { BusinessFormData } from "../../infrastructure/types";
 import { getBusinessDescription } from "../../infrastructure/businessDescription";
+import { useProductCatalogueNavigation } from "../../infrastructure/productDetailNavigation";
 
 import OverviewTab from "./components/OverviewTab";
 import ProductsTab from "./components/ProductsTab";
@@ -175,6 +176,7 @@ const BusinessDetail: FC = () => {
   const { data: business, isLoading, isFetching, isError, refetch } = useBusiness(id);
   const updateMutation = useUpdateBusiness();
   const canManageBusiness = business?.user_role === "owner" || (!!user && business?.owner_id === user.id);
+  const productNavigation = useProductCatalogueNavigation(id, !isError && business?.user_role === "owner", isFetching);
 
   // Badge counts (products, providers and collaborators are already available in business entity)
   const { data: invoicesData } = useInvoices(
@@ -445,7 +447,9 @@ const BusinessDetail: FC = () => {
 
           {selectedSection === "products" && (
             <ProductsTab
+              key={business.id}
               businessId={business.id}
+              productNavigation={productNavigation}
               isCreateModalOpenDirectly={directNewProductOpen}
               onCloseDirectCreateModal={() => setDirectNewProductOpen(false)}
             />

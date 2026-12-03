@@ -29,6 +29,7 @@ const historyPage = z.object({
     price_update_rule: z.object({ target_product_id: z.string().min(1), fields: priceFields }).nullish(),
     price_update_divisor: z.number().nullish(),
     ocr_price_division: z.object({ divisor: z.number(), fields: priceFields }).nullish(),
+    is_publish: z.boolean().nullish(),
     product_version: z.int().positive().nullish(),
     event_type: z.string().optional(),
     source: z.string().optional(),

@@ -243,7 +243,11 @@ export function useDeferredProductSave({ businessId, initialProduct = null, pers
     if (!persistFields) throw unconfirmed();
     await recoverPending(change);
     const fingerprint = fieldsFingerprint(data);
-    if (journal.current.fieldsFingerprint !== fingerprint) {
+    const publicationMatches = !data.publication || journal.current.product?.is_publish === data.publication.value;
+    // Publication can acknowledge an unchanged form while leaving a legacy price
+    // unrounded. An explicit edit still has to be compared to the stored price.
+    const salePriceMatches = !data.sale_price_edited || journal.current.product?.sale_price === data.sale_price;
+    if (journal.current.fieldsFingerprint !== fingerprint || !publicationMatches || !salePriceMatches) {
       const existing = journal.current.product;
       const version = existing?.version;
       if (existing && !validVersion(version)) throw unconfirmed();
@@ -259,7 +263,10 @@ export function useDeferredProductSave({ businessId, initialProduct = null, pers
         throw error;
       }
       ensureScope();
-      if (!result || result.business_id !== businessId || !result.id || !validVersion(result.version) || (existing && result.id !== existing.id)) { setPhase("fields_unknown"); throw unconfirmed(); }
+      if (!result || result.business_id !== businessId || !result.id || !validVersion(result.version) || (existing && result.id !== existing.id) ||
+          (data.publication && (result.is_publish !== data.publication.value || !validVersion(result.publication_version)))) {
+        setPhase("fields_unknown"); throw unconfirmed();
+      }
       store({ ...journal.current, product: result, fieldsFingerprint: fingerprint, fieldsUnknown: false });
     }
     await persistImage(change);

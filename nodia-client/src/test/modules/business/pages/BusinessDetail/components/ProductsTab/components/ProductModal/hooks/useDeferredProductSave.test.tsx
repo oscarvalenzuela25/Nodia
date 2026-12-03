@@ -134,6 +134,40 @@ describe("deferred product and image save", () => {
     expect(persist).toHaveBeenCalledExactlyOnceWith(reviewed, { id: product.id, version: product.version });
     expect(http.put).toHaveBeenCalledTimes(1);
   });
+  it("reuses the confirmed publication after image recovery without a second product write", async () => {
+    const initial = { ...product, is_publish: false, publication_version: 2 };
+    const published = { ...initial, is_publish: true, publication_version: 3 };
+    const intention: ProductFormData = { ...form, publication: { value: true, expectedVersion: 2, only: true } };
+    const persist = vi.fn().mockResolvedValue(published);
+    const file = createFile();
+    http.put.mockRejectedValueOnce(new AxiosError("lost content response"));
+    const first = renderHook(() => useDeferredProductSave({ businessId: initial.business_id, initialProduct: initial, persistFields: persist }), { wrapper });
+    await saveAttempt(() => first.result.current.save(intention, { kind: "replace", file }));
+    const id = first.result.current.pendingIntent!.id;
+    first.unmount();
+    http.get.mockResolvedValue({ data: { id, status: "ready", is_current: false, product_id: initial.id } });
+    const reopened = renderHook(() => useDeferredProductSave({ businessId: initial.business_id, initialProduct: initial, persistFields: persist }), { wrapper });
+    await act(async () => { await reopened.result.current.reconcile(); await reopened.result.current.save(form, { kind: "keep" }); });
+    expect(persist).toHaveBeenCalledExactlyOnceWith(intention, { id: initial.id, version: initial.version });
+    expect(reopened.result.current.savedProduct).toMatchObject({ version: 5, is_publish: true, publication_version: 3 });
+  });
+
+  it("persists an explicit legacy price edit even when its normalized form matches an earlier publication", async () => {
+    const initial = { ...product, sale_price: 147, is_publish: false, publication_version: 2 };
+    const published = { ...initial, is_publish: true, publication_version: 3 };
+    const intention: ProductFormData = { ...form, sale_price: 150, publication: { value: true, expectedVersion: 2, only: true } };
+    const edited: ProductFormData = { ...form, sale_price: 150, sale_price_edited: true };
+    const persist = vi.fn().mockResolvedValueOnce(published).mockResolvedValueOnce({ ...published, sale_price: 150, version: 6 });
+    const file = createFile();
+    http.put.mockRejectedValueOnce(new AxiosError("lost content response"));
+    const { result } = renderHook(() => useDeferredProductSave({ businessId: initial.business_id, initialProduct: initial, persistFields: persist }), { wrapper });
+    await saveAttempt(() => result.current.save(intention, { kind: "replace", file }));
+    const id = result.current.pendingIntent!.id;
+    http.get.mockResolvedValue({ data: { id, status: "ready", is_current: false, product_id: initial.id } });
+    await act(async () => { await result.current.reconcile(); await result.current.save(edited, { kind: "keep" }); });
+    expect(persist).toHaveBeenLastCalledWith(edited, { id: initial.id, version: 5 });
+    expect(result.current.savedProduct).toMatchObject({ sale_price: 150, is_publish: true, publication_version: 3 });
+  });
 
   it("never repeats a content attempt whose GET still says pending, including when another File has identical metadata", async () => {
     const file = createFile(); const persist = vi.fn().mockResolvedValue(product);

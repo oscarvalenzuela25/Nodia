@@ -1,5 +1,35 @@
 # Progreso del MVP — Nodia
 
+**Negocios — integración de ficha de producto, 2026-12-02.** PD-06
+integra la migración, el worker, el Server y el Client de la ficha. La
+versión anterior sigue leyendo una portada. El Client actual solicita
+la galería completa. [Evidencia y procedimiento](../evidence/product-detail-pd06-20261202.md).
+
+**Negocios — edición y galería de producto, 2026-12-02.** PD-05 añade
+edición en la ficha, vista previa local, hasta diez imágenes y confirmaciones
+al quitar una foto o salir con cambios. Campos y galería se guardan juntos
+con control de versiones y recibo por intención.
+[Evidencia](../evidence/product-detail-pd05-20261202.md).
+
+**Negocios — ficha privada de producto, 2026-12-02.** PD-04 incorpora
+el detalle desde la tabla y la tarjeta de Productos, con portada, historial
+en drawer y acciones en modales. Nest y PostgreSQL aislados comprobaron
+propiedad, `super_admin`, denegaciones y cambio de dueño durante la firma.
+[Evidencia](../evidence/product-detail-pd04-20261202.md).
+
+**Negocios — publicación en Facturas OCR, 2026-12-02.** PD-03 añade
+**Publicado** al borrador de fila. Confirmar la factura guarda el cambio
+tras comprobar la revisión editorial. Nest y PostgreSQL aislados comprobaron
+confirmación, recibo y rechazo atómico de una revisión obsoleta.
+[Evidencia](../evidence/ocr-product-publication-pd03-20261202.md).
+
+**Negocios — publicación de productos, 2026-12-02.** PD-02 incorpora
+`is_publish=false` al alta y la edición editorial con revisión independiente.
+PostgreSQL y HTTP aislados confirmaron un carrito abierto antes de publicar
+el producto. El detalle y la galería continúan en el
+[plan por etapas](../features/businesses/06-product-detail-publishing-plan.md).
+[Evidencia](../evidence/product-publication-pd02-20261202.md).
+
 **Modo demo — activación pública del 2026-12-01.** La versión PWA
 `080f1116fa15f9fdd105c07f` permite entrar sin sesión y usar las operaciones
 manuales del catálogo demo. Producción pasó los recorridos de persistencia,

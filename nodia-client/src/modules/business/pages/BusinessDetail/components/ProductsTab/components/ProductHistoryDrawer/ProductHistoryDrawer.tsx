@@ -33,6 +33,7 @@ const eventIcons = {
   create: AddOutlined,
   update: EditOutlined,
   price_rule: LinkOutlined,
+  publication: EditOutlined,
   image_saved: ImageOutlined,
   image_removed: ImageOutlined,
   image_record: ImageOutlined,
@@ -68,6 +69,7 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
     if (value === undefined) return t("business:product_history.unavailable");
     if (value === null || value === "") return t("business:product_history.no_value");
     if (typeof value === "boolean") {
+      if (field === "is_publish") return t(value ? "business:publication.published" : "business:publication.unpublished");
       return t(value ? "business:product_history.yes" : "business:product_history.no");
     }
     if (typeof value === "number") {
@@ -178,7 +180,7 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
                               </ValueComparison>}
                             </Typography>
                           </div>)}
-                        </ChangeList> : (event.kind === "update" || event.kind === "price_rule" || event.kind === "record") && (
+                        </ChangeList> : (event.kind === "update" || event.kind === "price_rule" || event.kind === "publication" || event.kind === "record") && (
                           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
                             {t("business:product_history.no_detail")}
                           </Typography>

@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 11,
+  "revision": 12,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -101,9 +101,8 @@ revalidan en el ámbito autenticado.
 | Función | Ficha relativa | Implementación | Integración NodiaAI | Módulos de destino |
 | --- | --- | --- | --- | --- |
 | Gestionar perfiles y copias | [Perfiles profesionales](features/profiles.md) | Implementada en la rama de CV | Sin herramientas registradas | `/nodia-cv` |
-| Preparar, revisar y guardar CV por oferta | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | API key, PDF e historial verificados en VM y [ChatGPT Agentic verificado en producción](features/tailoring-and-verified-versions.md#agentic-en-producción) | Generación desde su interfaz, sin herramientas Chat | `/nodia-cv` |
+| Preparar, revisar y guardar CV | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | CV general desde el perfil con PDF verificado e historial. El modo para oferta adapta el CV con IA desde su interfaz. API key, PDF e historial verificados en VM. [ChatGPT Agentic verificado en producción](features/tailoring-and-verified-versions.md#agentic-en-producción). | Sin herramientas registradas | `/nodia-cv` |
 | Postular, enviar correos o automatizar portales | Exclusión de [generación y versiones](features/tailoring-and-verified-versions.md#reglas-acceso-y-restricciones) | Fuera del alcance descrito | Sin herramientas registradas | No aplica |
-| Preparar, revisar y guardar un CV general | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | Candidato local desde el perfil, con PDF verificado e historial | Sin herramientas registradas | `/nodia-cv` |
 
 ## Interpretación de solicitudes que combinan funciones
 
@@ -140,6 +139,7 @@ para intentar reproducir el flujo en el chat.
 
 | Revisión | Cambio funcional | Fuentes/evidencia | Impacto en fichas y catálogo |
 | --- | --- | --- | --- |
+| 12 | Se reúnen CV general y CV para oferta en una entrada del índice. | [Ficha de generación](features/tailoring-and-verified-versions.md) | Ajuste documental. |
 | 8 | Enlaces del PDF a DOI y páginas de verificación de certificaciones | [Plan113 §28](../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
 | 7 | Plantilla Profesional y habilidades técnicas después del resumen en el orden inicial | [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
 | 6 | Edición de una copia de una versión guardada y limpieza del formulario | [Plan113 §23](../../../mvp/113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
