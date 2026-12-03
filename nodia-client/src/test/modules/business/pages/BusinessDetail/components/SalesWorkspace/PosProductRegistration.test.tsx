@@ -28,7 +28,13 @@ describe("POS product registration", () => {
     renderRegistration(onClose, onRegistered);
     const name = screen.getByRole("textbox", { name: /^Nombre del Producto/ });
     const barcode = screen.getByRole("textbox", { name: "Código de barras" });
+    const published = screen.getByRole("switch", { name: "Publicado" });
+    expect(published).toBeDisabled();
+    expect(published).not.toBeChecked();
+    expect(published).toHaveAccessibleDescription("El producto se crea en prepublicación. Podrás publicarlo después de guardarlo.");
     expect(barcode).toHaveValue("00000123"); await waitFor(() => expect(name).toHaveFocus());
+    await userEvent.click(screen.getByRole("button", { name: "Ayuda sobre Publicación" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("El estado de publicación no afecta las ventas en POS.");
     await userEvent.type(name, "New synthetic product");
     await userEvent.click(screen.getByTestId("save-product-btn"));
     await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1));
@@ -37,6 +43,8 @@ describe("POS product registration", () => {
     await userEvent.click(screen.getByTestId("save-product-btn"));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(mocks.create).toHaveBeenLastCalledWith(expect.objectContaining({ business_id: "business-a", barcode: "00000123", name: "New synthetic product" }));
+    expect(mocks.create.mock.lastCall?.[0]).not.toHaveProperty("is_publish");
+    expect(mocks.create.mock.lastCall?.[0]).not.toHaveProperty("publication");
     expect(mocks.update).not.toHaveBeenCalled();
     expect(onRegistered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "7", version: 1, business_id: "business-a", barcode: "00000123" }));
   });

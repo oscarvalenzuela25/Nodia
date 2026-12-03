@@ -68,6 +68,9 @@ export class ProductLog {
   @Column({ type: 'boolean', nullable: true })
   allow_zero_stock_sales: boolean | null;
 
+  @Column({ type: 'boolean', nullable: true })
+  is_publish: boolean | null;
+
   @Column({ type: 'jsonb', nullable: true })
   price_update_rule: ProductPriceUpdateRule | null;
 

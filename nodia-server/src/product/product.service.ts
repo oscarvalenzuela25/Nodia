@@ -51,6 +51,7 @@ import {
 } from './product-catalog.js';
 import { CheckModuleAccessUseCase } from '../authorization/use-case/check-module-access.use-case.js';
 import { StorageService } from '../common/storage/storage.service.js';
+import { applyProductGallery } from '../product-image/product-gallery.js';
 import {
   normalizeProductCode,
   validateProductMeasurementUnit,
@@ -84,9 +85,10 @@ type ProductReference = Pick<Product, 'id' | 'business_id' | 'provider_id'> & {
 type ProductProvider = { business_id: string; provider_id?: string | null };
 type ProductUpdate = UpdateProductDto & { id: string };
 type ProductStage = { candidate: Product; changedFields: string[] };
-type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' };
+type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' | 'publication' };
+export type ProductLogView = 'all' | 'commercial';
 type OcrCatalogIntent = Pick<OcrProductItem,
-  'track_stock' | 'stock_action' | 'allow_zero_stock_sales' | 'ocr_price_division'
+  'track_stock' | 'stock_action' | 'allow_zero_stock_sales' | 'ocr_price_division' | 'price_update_rule'
 >;
 type OcrProductScope = {
   businessId: string;
@@ -268,7 +270,8 @@ export class ProductService {
       `SELECT DISTINCT ON (pl.product_id) pl.* FROM product_logs pl
         JOIN products p ON p.id=pl.product_id
         WHERE pl.product_id=ANY($1::bigint[]) AND (pl.sale_price,pl.cost_price,pl.cost_price_tax,pl.measurement_unit) IS DISTINCT FROM
-          (p.sale_price,p.cost_price,p.cost_price_tax,p.measurement_unit) AND pl.source<>'manual'
+          (p.sale_price,p.cost_price,p.cost_price_tax,p.measurement_unit)
+          AND pl.source NOT IN ('manual','publication')
         ORDER BY pl.product_id,pl.created_at DESC,pl.id DESC`, [products.map((product) => product.id)],
     );
     const previousByProduct = new Map(previous.map((log) => [
@@ -456,8 +459,15 @@ export class ProductService {
     manager: EntityManager,
     actor: ActorReference,
     items: readonly ProductUpdate[],
-    ocr?: OcrProductScope,
-    reviewedNativeTarget = false,
+    {
+      ocr,
+      reviewedNativeTarget = false,
+      detailBusinessId,
+    }: {
+      ocr?: OcrProductScope;
+      reviewedNativeTarget?: boolean;
+      detailBusinessId?: string;
+    } = {},
   ): Promise<Map<string, Product>> {
     await this.authorizeBusinesses(manager, actor, [], { lock: true });
     const ids = items.map((item) => this.referenceId(item.id));
@@ -466,9 +476,10 @@ export class ProductService {
         'A product may appear only once in a bulk update',
       );
     const before = await this.productReferences(manager, ids);
+    const exactBusinessId = ocr?.businessId ?? detailBusinessId;
     for (const id of ids) {
       const product = before.get(id);
-      if (ocr && product?.business_id !== ocr.businessId)
+      if (exactBusinessId && product?.business_id !== exactBusinessId)
         throw new NotFoundException('business:resource_not_found');
       if (!product)
         throw new NotFoundException(`Product with ID "${id}" not found`);
@@ -517,7 +528,7 @@ export class ProductService {
       const product = locked.get(id);
       if (!product)
         throw new NotFoundException(
-          ocr
+          exactBusinessId
             ? 'business:resource_not_found'
             : `Product with ID "${id}" not found`,
         );
@@ -551,6 +562,8 @@ export class ProductService {
   }
 
   private productCreation(dto: CreateProductDto) {
+    if (dto.is_publish !== undefined && dto.is_publish !== false)
+      throw new BadRequestException('product:invalid_publication');
     const attributes = normalizeCatalogSalePrice(this.catalogFields(dto, true));
     const price_update_rule = dto.price_update_rule == null
       ? null
@@ -570,6 +583,8 @@ export class ProductService {
       ocr_price_division: null,
       stock: dto.stock ?? 0,
       is_active: dto.is_active ?? true,
+      is_publish: false,
+      publication_version: 1,
       version: 1,
     };
   }
@@ -579,9 +594,11 @@ export class ProductService {
     product: Product,
     dto: UpdateProductDto,
     ocrIntent?: OcrCatalogIntent,
+    effectiveDetailPatch = false,
   ): Promise<ProductStage> {
     const {
       expected_version,
+      expected_publication_version,
       price_update_target_expected_version: _targetVersion,
       ...suppliedAttributes
     } = dto;
@@ -593,7 +610,34 @@ export class ProductService {
       typeof attributes.has_stock !== 'boolean'
     )
       throw new BadRequestException('product:invalid_availability');
-    const requiresVersion = [
+    if (effectiveDetailPatch) {
+      // A unit change requires an explicitly reviewed quantity, even when the
+      // same numeric amount counts as the new unit.
+      validateProductStockWrite(product, attributes);
+      const changingUnit =
+        attributes.measurement_unit !== undefined &&
+        attributes.measurement_unit !== product.measurement_unit;
+      for (const field of Object.keys(attributes) as (keyof typeof attributes)[]) {
+        if (
+          field !== 'is_publish' &&
+          !(field === 'stock' && changingUnit) &&
+          attributes[field] === product[field]
+        )
+          delete attributes[field];
+      }
+      if (Object.keys(attributes).length === 0)
+        return { candidate: product, changedFields: [] };
+    }
+    const writesPublication = Object.hasOwn(attributes, 'is_publish');
+    if (!writesPublication && expected_publication_version !== undefined)
+      throw new BadRequestException('product:invalid_publication');
+    const hasOcrCatalogWrite =
+      ocrIntent?.track_stock !== undefined ||
+      ocrIntent?.stock_action !== undefined ||
+      ocrIntent?.allow_zero_stock_sales !== undefined ||
+      ocrIntent?.ocr_price_division !== undefined ||
+      ocrIntent?.price_update_rule !== undefined;
+    const requiresVersion = writesPublication || [
       'alias',
       'barcode',
       'offer_price',
@@ -606,12 +650,32 @@ export class ProductService {
       'price_update_divisor',
       'ocr_price_division',
       'stock',
-    ].some((key) => Object.hasOwn(attributes, key)) ||
-      ocrIntent?.track_stock !== undefined ||
-      ocrIntent?.stock_action !== undefined ||
-      ocrIntent?.allow_zero_stock_sales !== undefined ||
-      ocrIntent?.ocr_price_division !== undefined;
+    ].some((key) => Object.hasOwn(attributes, key)) || hasOcrCatalogWrite;
     checkProductVersion(product, expected_version, requiresVersion);
+    let publicationVersion = product.publication_version;
+    if (writesPublication) {
+      const editorialOnly = !hasOcrCatalogWrite && Object.keys(attributes).length === 1;
+      if (typeof attributes.is_publish !== 'boolean')
+        throw new BadRequestException('product:invalid_publication');
+      checkProductVersion({ version: publicationVersion }, expected_publication_version, true);
+      if (attributes.is_publish === product.is_publish) {
+        delete attributes.is_publish;
+        if (editorialOnly)
+          return { candidate: product, changedFields: [] };
+      } else {
+        if (publicationVersion >= 2147483647)
+          throw new ConflictException('product:version_conflict');
+        publicationVersion++;
+        if (editorialOnly) {
+          // The POS uses the catalog version to confirm an open cart.
+          const candidate = Object.assign(new Product(), product, {
+            is_publish: attributes.is_publish,
+            publication_version: publicationVersion,
+          });
+          return { candidate, changedFields: ['is_publish'] };
+        }
+      }
+    }
     if (product.version >= 2147483647)
       throw new ConflictException('product:version_conflict');
     if (ocrIntent) {
@@ -645,9 +709,15 @@ export class ProductService {
     );
     const candidate = Object.assign(new Product(), product, attributes, {
       version: (product.version ?? 1) + 1,
+      publication_version: publicationVersion,
     });
     validateCatalogProduct(candidate);
-    return { candidate, changedFields: Object.keys(attributes) };
+    return {
+      candidate,
+      changedFields: (Object.keys(attributes) as (keyof typeof attributes)[]).filter(
+        (field) => !effectiveDetailPatch || attributes[field] !== product[field],
+      ),
+    };
   }
 
   private async stagePriceUpdate(
@@ -768,6 +838,7 @@ export class ProductService {
           : [{
               id: item.product_id,
               expected_version: item.expected_version,
+              expected_publication_version: item.expected_publication_version,
               ...(item.kind === 'update' ? item.product : item.changes),
               ...this.ocrPriceSettings(item.price_update_rule),
             }],
@@ -778,9 +849,7 @@ export class ProductService {
           : [],
       );
       const locked = await this.lockProductUpdates(manager, actor, updates, {
-        businessId,
-        references: [invoice, ...explicitCreateProviders],
-        priceIntents,
+        ocr: { businessId, references: [invoice, ...explicitCreateProviders], priceIntents },
       });
       const updateById = new Map(
         updates.map(({ id, ...attributes }) => [id, attributes]),
@@ -809,13 +878,14 @@ export class ProductService {
           });
           continue;
         }
+        const previous = locked.get(item.product_id)!;
         const update = await this.productUpdate(
           manager,
-          locked.get(item.product_id)!,
+          previous,
           updateById.get(item.product_id)!,
           item,
         );
-        staged.push({ ...update, source: 'update' });
+        staged.push({ ...update, source: update.candidate.version === previous.version ? 'publication' : 'update' });
       }
       await this.validatePriceGraphChanges(manager, locked, staged);
       const affected = new Set(updates.map(({ id }) => id));
@@ -830,14 +900,11 @@ export class ProductService {
       return async () => {
         try {
           const saved = await this.persist(() => products.save(allStages.map((entry) => entry.candidate)));
-          await logs.save(saved.map((product, index) => logs.create(
-            productSnapshot(
-              product,
-              allStages[index].source,
-              actor.userId,
-              allStages[index].changedFields,
-            ),
-          )));
+          await logs.save(saved.flatMap((product, index) => {
+            const { source, changedFields } = allStages[index];
+            if (source === 'publication' && !changedFields.length) return [];
+            return [logs.create(productSnapshot(product, source, actor.userId, changedFields))];
+          }));
           return saved.slice(0, staged.length).map(({ id, version }) => ({ id, version }));
         } catch (error) {
           this.rethrowOcrFailure(error);
@@ -986,7 +1053,7 @@ export class ProductService {
         FROM product_logs pl
         WHERE pl.product_id=product.id AND (pl.sale_price,pl.cost_price,pl.cost_price_tax,pl.measurement_unit)
           IS DISTINCT FROM (product.sale_price,product.cost_price,product.cost_price_tax,product.measurement_unit)
-          AND pl.source<>'manual'
+          AND pl.source NOT IN ('manual','publication')
         ORDER BY pl.created_at DESC,pl.id DESC LIMIT 1`;
       const previousPrice = `(price_baseline.value->>'sale_price')::integer`;
 
@@ -1181,21 +1248,91 @@ export class ProductService {
         this.updateProduct(id, updateDto, tx, current, reviewedNativeTarget),
       );
     this.requireTransaction(manager);
-    const products = manager.getRepository(Product);
-    const logs = manager.getRepository(ProductLog);
     const locked = await this.lockProductUpdates(
-      manager, current, [{ ...updateDto, id }], undefined, reviewedNativeTarget,
+      manager, current, [{ ...updateDto, id }], { reviewedNativeTarget },
     );
-    const stage = await this.productUpdate(manager, locked.get(id)!, updateDto);
-    const derived = await this.stageCatalogPriceUpdates(
+    const previous = locked.get(id)!;
+    const stage = await this.productUpdate(manager, previous, updateDto);
+    if (stage.candidate === previous) return this.productResponse(previous);
+    const source = stage.candidate.version === previous.version ? 'publication' : 'update';
+    const derived = source === 'publication' ? [] : await this.stageCatalogPriceUpdates(
       manager, locked, [stage], [updateDto], reviewedNativeTarget,
     );
+    return this.persistProductUpdate(manager, stage, derived, source, current);
+  }
+
+  async updateProductDetail({
+    businessId,
+    productId,
+    update,
+    imageIds,
+    manager,
+    actor,
+  }: {
+    businessId: string;
+    productId: string;
+    update: UpdateProductDto;
+    imageIds?: string[];
+    manager: EntityManager;
+    actor: ActorReference;
+  }): Promise<Product> {
+    this.requireTransaction(manager);
+    const locked = await this.lockProductUpdates(manager, actor, [{ ...update, id: productId }], {
+      reviewedNativeTarget: true,
+      detailBusinessId: businessId,
+    });
+    const previous = locked.get(productId)!;
+    checkProductVersion(previous, update.expected_version, true);
+    const stage = await this.productUpdate(manager, previous, update, undefined, true);
+    const gallery = imageIds === undefined
+      ? undefined
+      : await applyProductGallery(manager, { product: previous, imageIds, actorId: actor.userId });
+    if (!gallery?.changed && stage.candidate === previous)
+      return this.productResponse(previous);
+
+    const writesCatalog = stage.candidate.version !== previous.version;
+    const derived = writesCatalog
+      ? await this.stageCatalogPriceUpdates(manager, locked, [stage], [update], true)
+      : [];
+    const source = writesCatalog ? 'update' : gallery?.changed ? 'image' : 'publication';
+    if (gallery?.changed) {
+      if (!writesCatalog) {
+        if (previous.version >= 2147483647)
+          throw new ConflictException('product:version_conflict');
+        stage.candidate = Object.assign(new Product(), stage.candidate, {
+          version: previous.version + 1,
+        });
+      }
+      stage.changedFields.push('image_id');
+    }
+    return this.persistProductUpdate(
+      manager,
+      stage,
+      derived,
+      source,
+      actor,
+      gallery?.changed ? gallery.coverId : undefined,
+    );
+  }
+
+  private async persistProductUpdate(
+    manager: EntityManager,
+    stage: ProductStage,
+    derived: readonly StagedPriceProduct[],
+    source: 'update' | 'publication' | 'image',
+    actor: ActorReference,
+    imageId?: string | null,
+  ): Promise<Product> {
+    const products = manager.getRepository(Product);
+    const logs = manager.getRepository(ProductLog);
     const savedProduct = await this.persist(() => products.save(stage.candidate));
-    const log = logs.create(productSnapshot(savedProduct, 'update', current.userId, stage.changedFields));
+    const log = logs.create(
+      productSnapshot(savedProduct, source, actor.userId, stage.changedFields, imageId),
+    );
     if (derived.length) {
       const savedTargets = await this.persist(() => products.save(derived.map(({ candidate }) => candidate)));
       await logs.save([log, ...savedTargets.map((product, index) => logs.create(
-        productSnapshot(product, derived[index].source, current.userId, derived[index].changedFields),
+        productSnapshot(product, derived[index].source, actor.userId, derived[index].changedFields),
       ))]);
     } else {
       await logs.save(log);
@@ -1211,6 +1348,8 @@ export class ProductService {
     reviewedNativeTarget = false,
   ): Promise<Product[]> {
     const current = this.actor(actor);
+    if (bulkDto.items.some((item) => 'is_publish' in item || 'expected_publication_version' in item))
+      throw new BadRequestException('product:invalid_publication');
     if (!manager)
       return this.productRepository.manager.transaction((tx) =>
         this.updateBulkProducts(bulkDto, tx, current, reviewedNativeTarget),
@@ -1219,7 +1358,7 @@ export class ProductService {
     const products = manager.getRepository(Product);
     const productLogs = manager.getRepository(ProductLog);
     const locked = await this.lockProductUpdates(
-      manager, current, bulkDto.items, undefined, reviewedNativeTarget,
+      manager, current, bulkDto.items, { reviewedNativeTarget },
     );
     const updates: StagedPriceProduct[] = [];
     for (const { id, ...attributes } of bulkDto.items) {
@@ -1251,6 +1390,7 @@ export class ProductService {
       q,
     }: GetProductLogsDto,
     actor?: ActorReference,
+    view: ProductLogView = 'all',
   ): Promise<GetProductLogsResponse> {
     const scope = await resolveBusinessAccess(
       this.productLogRepository.manager,
@@ -1264,6 +1404,7 @@ export class ProductService {
       qb.leftJoinAndSelect('product_log.product', 'product');
     } else qb.innerJoin('product_log.product', 'product');
 
+    if (view === 'commercial') qb.andWhere("product_log.event_type <> 'publication'");
     applyRansack(qb, q, 'product_log', RANSACK_POLICIES.product_log);
     if (!/^id(?:\s|$)/i.test(q?.s?.trim() ?? ''))
       qb.addOrderBy('product_log.id', 'ASC');
@@ -1300,7 +1441,7 @@ export class ProductService {
     };
   }
 
-  async findOneLog(id: string, actor?: ActorReference): Promise<ProductLog> {
+  async findOneLog(id: string, actor?: ActorReference, view: ProductLogView = 'all'): Promise<ProductLog> {
     const scope = await resolveBusinessAccess(
       this.productLogRepository.manager,
       this.actor(actor),
@@ -1310,6 +1451,7 @@ export class ProductService {
       .createQueryBuilder('product_log')
       .innerJoinAndSelect('product_log.product', 'product')
       .where('product_log.id = :logId', { logId: this.logId(id) });
+    if (view === 'commercial') qb.andWhere("product_log.event_type <> 'publication'");
     scopeBusinessQuery(qb, 'product.business_id', scope);
     const log = await qb.getOne();
     if (!log) {

@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError, AxiosHeaders } from "axios";
 import type { ReactElement } from "react";
 import {
   ProductInvoiceImport,
@@ -478,6 +479,9 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
 
     const form = within(screen.getByRole("dialog"));
+    const newPublication = form.getByRole("switch", { name: "Publicado" });
+    expect(newPublication).toBeDisabled();
+    expect(newPublication).not.toBeChecked();
     await user.type(form.getByRole("textbox", { name: "Código de barras" }), "00042");
     await user.click(form.getByRole("button", { name: "Unidad de medida" }));
     await user.click(await screen.findByRole("option", { name: "Kilos" }));
@@ -505,6 +509,119 @@ describe("ProductInvoiceImport Component", () => {
         kind: "create", allow_zero_stock_sales: true,
         product: { barcode: "00042", measurement_unit: "kg", provider_id: "9", offer_price: 0, is_offer_enabled: true, is_active: false },
       }] },
+    });
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).not.toHaveProperty("fields.items.0.product.is_publish");
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).not.toHaveProperty("fields.items.0.expected_publication_version");
+  });
+
+  it("keeps publication local until invoice confirmation and cancels unaccepted edits", async () => {
+    setupCashBusiness();
+    vi.mocked(businessServices.getProducts).mockResolvedValueOnce({ data: [{
+      id: "21", business_id: cashBusinessId, provider_id: null, code: "OCR-PUBLISHED", name: "Existing", alias: "Existing alias",
+      cost_price: 90, cost_price_tax: 108, sale_price: 150, stock: 0, has_stock: false, track_stock: false,
+      is_active: true, version: 4, is_publish: true, publication_version: 9,
+    }], meta: cashPage });
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PUBLICATION-DRAFT", "OCR-PUBLISHED"));
+    mockConfirmation();
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+
+    const openEditor = async () => {
+      await user.click(await screen.findByTestId("invoice-row-actions-0"));
+      await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
+      return within(await screen.findByRole("dialog"));
+    };
+    let editor = await openEditor();
+    let publication = editor.getByRole("switch", { name: "Publicado" });
+    expect(publication).toBeChecked();
+    expect(publication).toHaveAccessibleDescription(i18n.t("business:publication.invoice_hint"));
+    await user.click(publication);
+    expect(publication).not.toBeChecked();
+    await user.click(editor.getByTestId("cancel-row-edit"));
+    await waitForDraftReady();
+
+    editor = await openEditor();
+    publication = editor.getByRole("switch", { name: "Publicado" });
+    expect(publication).toBeChecked();
+    await user.click(publication);
+    await user.click(editor.getByTestId("save-row-edit"));
+    await waitForDraftReady();
+    expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
+
+    editor = await openEditor();
+    expect(editor.getByRole("switch", { name: "Publicado" })).not.toBeChecked();
+    await user.click(editor.getByTestId("cancel-row-edit"));
+    await waitForDraftReady();
+    await user.click(screen.getByTestId("submit-invoice-products"));
+    await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).toMatchObject({
+      fields: { items: [{ kind: "update", product_id: "21", expected_version: 4, expected_publication_version: 9, product: { is_publish: false } }] },
+    });
+  });
+
+  it("requires explicit review after a publication-only conflict without replaying the invoice", async () => {
+    setupCashBusiness();
+    const observed = {
+      id: "21", business_id: cashBusinessId, provider_id: null, code: "OCR-PUBLICATION-CAS", name: "Existing", alias: "Existing alias",
+      cost_price: 90, cost_price_tax: 108, sale_price: 150, stock: 0, has_stock: false, track_stock: false,
+      is_active: true, version: 4, is_publish: true, publication_version: 9,
+    } satisfies ProductEntity;
+    vi.mocked(businessServices.getProducts)
+      .mockResolvedValueOnce({ data: [observed], meta: cashPage })
+      .mockResolvedValueOnce({ data: [{ ...observed, publication_version: 11 }], meta: cashPage });
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PUBLICATION-CONFLICT", observed.code));
+    vi.mocked(cashServices.sendCashMutation).mockRejectedValueOnce(
+      new AxiosError("Request failed with status code 409", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 409, statusText: "Conflict", data: { message: "product:version_conflict" },
+        headers: {}, config: { headers: new AxiosHeaders() },
+      }),
+    );
+    mockConfirmation();
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+
+    const openEditor = async () => {
+      await user.click(await screen.findByTestId("invoice-row-actions-0"));
+      await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
+      return within(await screen.findByRole("dialog"));
+    };
+    const unpublish = async () => {
+      const editor = await openEditor();
+      const control = editor.getByRole("switch", { name: "Publicado" });
+      expect(control).toBeChecked();
+      await user.click(control);
+      await user.click(editor.getByTestId("save-row-edit"));
+      await waitForDraftReady();
+    };
+    const submit = await screen.findByTestId("submit-invoice-products");
+    await unpublish();
+    await user.click(submit);
+    const review = await screen.findByRole("button", { name: i18n.t("business:publication.invoice_review_product") });
+    expect(submit).toBeDisabled();
+    expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).toMatchObject({
+      fields: { items: [{ expected_version: 4, expected_publication_version: 9 }] },
+    });
+    expect(screen.getByDisplayValue("PUBLICATION-CONFLICT")).toBeInTheDocument();
+
+    const editor = await openEditor();
+    expect(editor.getByRole("switch", { name: "Publicado" })).not.toBeChecked();
+    await user.click(editor.getByTestId("cancel-row-edit"));
+    await waitForDraftReady();
+    await user.click(review);
+    expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(1);
+    await unpublish();
+    await user.click(submit);
+
+    await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(2));
+    const calls = vi.mocked(cashServices.sendCashMutation).mock.calls;
+    expect(calls[1][1]).not.toBe(calls[0][1]);
+    expect(calls[1][2]).toMatchObject({
+      fields: { items: [{ expected_version: 4, expected_publication_version: 11, product: { is_publish: false } }] },
     });
   });
 

@@ -43,6 +43,20 @@ describe("product history timeline", () => {
     });
   });
 
+  it("shows publication transitions without shadowing the commercial version used by price history", () => {
+    const newest = snapshot("price", 3, "2026-12-01T23:00:00Z", {
+      event_type: "update", changed_fields: ["sale_price"], sale_price: 4200, is_publish: true,
+    });
+    const publish = snapshot("publish", 2, "2026-12-01T22:00:00Z", {
+      event_type: "publication", changed_fields: ["is_publish"], is_publish: true,
+    });
+    const legacy = snapshot("legacy", 2, "2026-12-01T21:00:00Z", { is_publish: null });
+    const events = groupProductHistory([newest, publish, legacy], false)[0].events;
+    expect(events[0].changes).toEqual([{ field: "sale_price", before: 3500, after: 4200 }]);
+    expect(events[1]).toMatchObject({ kind: "publication", changes: [{ field: "is_publish", before: false, after: true }] });
+    expect(events[2].changes.some(({ field }) => field === "is_publish")).toBe(false);
+  });
+
   it("does not attribute unrecorded values, gaps, or manually entered snapshots to a product update", () => {
     const newer = snapshot("4", 4, "2026-12-01T22:00:00Z", {
       event_type: "update", changed_fields: ["alias", "provider_id", "has_stock"], alias: null, has_stock: false,

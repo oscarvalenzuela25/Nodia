@@ -1,12 +1,17 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { AxiosError } from "axios";
 import type { ReactElement } from "react";
+import { createMemoryRouter, Link, RouterProvider, useParams } from "react-router";
 import ProductsTab from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/ProductsTab";
 import * as businessServices from "../../../../../../../modules/business/infrastructure/services";
 import type { ProductEntity, ProviderEntity, ProductLogEntity } from "../../../../../../../modules/business/infrastructure/types";
 import { sileo } from "sileo";
+import useAuthStore from "../../../../../../../store/authStore";
+import { useProductCatalogueNavigation, useProductDetailReturn } from "../../../../../../../modules/business/infrastructure/productDetailNavigation";
+import { businessProductsPath, PRODUCT_DETAIL_ROUTE, productDetailPath } from "../../../../../../../modules/business/constants/routes";
 
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductImageModal", () => ({
   default: ({ product, businessId, onClose }: { product: ProductEntity; businessId: string; onClose: () => void }) => <div role="dialog" aria-label="Image viewer boundary"><span>{businessId}:{product.id}</span><button onClick={onClose}>Close image viewer</button></div>,
@@ -150,6 +155,28 @@ const renderWithClient = (ui: ReactElement) => {
   );
 };
 
+const catalogueBusinessId = "9601aa95-dd70-4af3-a5cf-50dd553a4ae9";
+const catalogueProductId = "9381";
+
+function CatalogueFixture() {
+  const navigation = useProductCatalogueNavigation(catalogueBusinessId, true);
+  return <ProductsTab businessId={catalogueBusinessId} productNavigation={navigation} />;
+}
+
+function DetailReturnFixture() {
+  const { businessId, productId } = useParams();
+  const returnLink = useProductDetailReturn(businessId, productId);
+  return <Link {...returnLink}>Volver a Productos</Link>;
+}
+
+function renderCatalogue(initialPath = businessProductsPath(catalogueBusinessId)) {
+  const router = createMemoryRouter([
+    { path: "/business/:id", element: <CatalogueFixture /> },
+    { path: PRODUCT_DETAIL_ROUTE, element: <DetailReturnFixture /> },
+  ], { initialEntries: [initialPath] });
+  renderWithClient(<RouterProvider router={router} />);
+  return router;
+}
 
 const mockMobile = () => vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
   matches: query.includes("599.95"), media: query, onchange: null,
@@ -415,6 +442,106 @@ describe("ProductsTab Component", () => {
     });
   });
 
+  it("returns to the desktop shortcut with its search, filter, page and expanded historical row", async () => {
+    const auth = useAuthStore.getState();
+    useAuthStore.setState({ user: { id: "detail-desktop", name: "QA" }, token: "synthetic-session",
+      expiresAt: Date.now() + 60000, sessionStatus: "authenticated" });
+    const product = { ...mockProducts[0], id: catalogueProductId, business_id: catalogueBusinessId,
+      previous_price_snapshot: { ...mockProductLogs[1], product_id: catalogueProductId } };
+    vi.mocked(businessServices.getProducts).mockImplementation(async (params) => ({
+      data: [product], meta: { total_items: 60, page: params?.page ?? 1, limit: 25, total_pages: 3 },
+    }));
+    try {
+      const router = renderCatalogue();
+      await screen.findByText(product.name);
+      await user.click(screen.getByRole("button", { name: "Abrir filtros" }));
+      await user.click(screen.getByRole("button", { name: "Código de factura" }));
+      await user.click(screen.getByRole("option", { name: "Con código" }));
+      await user.click(screen.getByRole("button", { name: /^Filtrar$/i }));
+      await waitFor(() => expect(screen.getByRole("button", { name: "Abrir filtros" })).toBeEnabled());
+      const search = screen.getByRole("textbox", { name: /buscar productos por código de barras/i });
+      await user.type(search, "café");
+      await waitFor(() => expect(businessServices.getProducts).toHaveBeenLastCalledWith(expect.objectContaining({
+        q: expect.objectContaining({ catalog_search: "café", code_presence: "present" }),
+      })));
+      const next = screen.getByRole("button", { name: /siguiente|next/i });
+      await waitFor(() => expect(next).toBeEnabled());
+      await user.click(next);
+      await waitFor(() => expect(screen.getByText(/26[–-]50\s+de\s+60/i)).toBeVisible());
+      const expand = await screen.findByTestId(`expand-product-btn-${product.id}`);
+      await waitFor(() => expect(expand).toBeEnabled());
+      await user.click(expand);
+      expect(screen.getByTestId(`historical-row-${product.id}`)).toBeVisible();
+      const row = expand.closest<HTMLTableRowElement>("tr")!;
+      const shortcut = within(row).getByRole("link", { name: `Ir al detalle de ${product.name}` });
+      expect(row.cells[0]).toContainElement(shortcut);
+      expect(row.cells[1]).toContainElement(expand);
+      expect(shortcut).toHaveAttribute("href", productDetailPath(catalogueBusinessId, product.id));
+
+      shortcut.focus();
+      await user.keyboard("{Enter}");
+      await user.click(await screen.findByRole("link", { name: "Volver a Productos" }));
+
+      expect(router.state.historyAction).toBe("POP");
+      expect(await screen.findByTestId(`historical-row-${product.id}`)).toBeVisible();
+      expect(screen.getByText(/26[–-]50\s+de\s+60/i)).toBeVisible();
+      expect(screen.getByRole("textbox", { name: /buscar productos por código de barras/i })).toHaveValue("café");
+      expect(screen.getByText("Código de factura: Con código")).toBeVisible();
+      await waitFor(() => expect(screen.getByRole("link", { name: `Ir al detalle de ${product.name}` })).toHaveFocus());
+    } finally {
+      useAuthStore.setState(auth);
+    }
+  });
+
+  it("offers the same real URL from the mobile header and menu and returns focus to the menu button", async () => {
+    mockMobile();
+    const auth = useAuthStore.getState();
+    useAuthStore.setState({ user: { id: "detail-mobile", name: "QA" }, token: "synthetic-session",
+      expiresAt: Date.now() + 60000, sessionStatus: "authenticated" });
+    const product = { ...mockProducts[0], id: catalogueProductId, business_id: catalogueBusinessId };
+    vi.mocked(businessServices.getProducts).mockResolvedValue({
+      data: [product], meta: { total_items: 1, page: 1, limit: 25, total_pages: 1 },
+    });
+    try {
+      const router = renderCatalogue();
+      const shortcut = await screen.findByRole("link", { name: `Ir al detalle de ${product.name}` });
+      const menuName = `Acciones de ${product.name}`;
+      await user.click(screen.getByRole("button", { name: menuName }));
+      const option = screen.getByRole("menuitem", { name: "Ir al detalle del producto" });
+      expect(option).toHaveAttribute("href", shortcut.getAttribute("href"));
+      await user.click(option);
+      await screen.findByRole("link", { name: "Volver a Productos" });
+      await act(() => router.navigate(-1));
+      await waitFor(() => expect(screen.getByRole("button", { name: menuName })).toHaveFocus());
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    } finally {
+      useAuthStore.setState(auth);
+    }
+  });
+
+  it("uses the safe catalogue fallback after the session changes on the detail route", async () => {
+    const auth = useAuthStore.getState();
+    useAuthStore.setState({ user: { id: "detail-first-actor", name: "QA" }, token: "synthetic-session",
+      expiresAt: Date.now() + 60000, sessionStatus: "authenticated", sessionVersion: auth.sessionVersion + 1 });
+    const product = { ...mockProducts[0], id: catalogueProductId, business_id: catalogueBusinessId };
+    vi.mocked(businessServices.getProducts).mockResolvedValue({
+      data: [product], meta: { total_items: 1, page: 1, limit: 25, total_pages: 1 },
+    });
+    try {
+      const router = renderCatalogue(`${businessProductsPath(catalogueBusinessId)}&previous=1`);
+      await user.click(await screen.findByRole("link", { name: `Ir al detalle de ${product.name}` }));
+      const back = await screen.findByRole("link", { name: "Volver a Productos" });
+      expect(back).toHaveAttribute("href", businessProductsPath(catalogueBusinessId));
+      act(() => useAuthStore.setState({ user: { id: "detail-next-actor", name: "QA" }, sessionVersion: auth.sessionVersion + 2 }));
+      await user.click(back);
+
+      expect(router.state.historyAction).toBe("PUSH");
+      expect(router.state.location.search).toBe("?section=products");
+    } finally {
+      useAuthStore.setState(auth);
+    }
+  });
+
   it("focuses when the list is ready and searches exact input text from page one", async () => {
     vi.mocked(businessServices.getProducts).mockImplementation(async (params) => ({
       data: mockProducts,
@@ -461,6 +588,60 @@ describe("ProductsTab Component", () => {
     await waitFor(() => {
       expect(screen.getByText(/Editar Producto/i)).toBeInTheDocument();
     });
+  });
+
+  it("publishes and unpublishes with only editorial fields while preserving a legacy sale price", async () => {
+    const auth = useAuthStore.getState();
+    useAuthStore.setState({ user: { id: "publication-test", name: "QA" }, token: "synthetic-session",
+      expiresAt: Date.now() + 60000, sessionStatus: "authenticated" });
+    try {
+      let product: ProductEntity = {
+        ...mockProducts[0], sale_price: 8333, version: 3, publication_version: 8, is_publish: false,
+        price_update_rule: { target_product_id: "prod-2", fields: ["sale_price"] },
+      };
+      vi.mocked(businessServices.getProducts).mockImplementation(async () => ({
+        data: [product], meta: { total_items: 1, page: 1, limit: 25, total_pages: 1 },
+      }));
+      vi.mocked(businessServices.updateProduct)
+        .mockRejectedValueOnce(Object.assign(new AxiosError("Synthetic version rejection"), { response: { status: 409 } }))
+        .mockImplementation(async (_, payload) => {
+          product = { ...product, is_publish: payload.is_publish, publication_version: product.publication_version! + 1 };
+          return product;
+        });
+      renderWithClient(<ProductsTab businessId="biz-123" />);
+      const open = async () => {
+        await user.click(await screen.findByTestId("product-actions-btn-prod-1"));
+        await user.click(await screen.findByTestId("menu-item-edit-product"));
+        const publication = await screen.findByRole("switch", { name: "Publicado" });
+        await waitFor(() => expect(publication).toBeEnabled());
+        return publication;
+      };
+
+      const publication = await open();
+      expect(publication).not.toBeChecked();
+      await user.click(publication);
+      await user.click(screen.getByTestId("save-product-btn"));
+      await waitFor(() => expect(sileo.error).toHaveBeenCalled());
+      expect(publication).toBeChecked();
+      expect(screen.getByRole("dialog")).toBeVisible();
+      expect(businessServices.updateProduct).toHaveBeenLastCalledWith(product.id, {
+        expected_version: 3, expected_publication_version: 8, is_publish: true,
+      });
+      await user.click(screen.getByTestId("save-product-btn"));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(product.sale_price).toBe(8333);
+      const savedPublication = await open();
+      expect(savedPublication).toBeChecked();
+      await user.click(savedPublication);
+      await user.click(screen.getByTestId("save-product-btn"));
+      await waitFor(() => expect(businessServices.updateProduct).toHaveBeenLastCalledWith(product.id, {
+        expected_version: 3, expected_publication_version: 9, is_publish: false,
+      }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    } finally {
+      useAuthStore.setState(auth);
+      sessionStorage.clear();
+    }
   });
 
   it("opens confirm dialog when clicking toggle in 3-dots menu and calls updateProduct on confirm", async () => {

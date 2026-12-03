@@ -32,10 +32,10 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
   size = "sm",
   showCloseButton = true,
   disableEscapeKeyDown = false,
+  closeOnEscape = false,
   ariaLabelledBy,
   ariaDescribedBy,
 }) => {
-  void disableEscapeKeyDown;
   const { t } = useTranslation();
   const generatedTitleId = useId();
   const generatedDescId = useId();
@@ -48,7 +48,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
     reason: "backdropClick" | "escapeKeyDown",
   ) => {
     if (isLoading || cancelDisabled) return;
-    if (reason === "backdropClick" || reason === "escapeKeyDown") {
+    if (reason === "backdropClick" || (reason === "escapeKeyDown" && (!closeOnEscape || disableEscapeKeyDown))) {
       return;
     }
     onClose();

@@ -111,6 +111,12 @@ export class Product {
   @Column({ type: 'boolean', default: true })
   is_active: boolean;
 
+  @Column({ type: 'boolean', default: false })
+  is_publish: boolean;
+
+  @Column({ type: 'integer', default: 1 })
+  publication_version: number;
+
   @CreateDateColumn({ type: 'timestamp' })
   created_at: Date;
 

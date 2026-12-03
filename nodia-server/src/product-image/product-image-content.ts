@@ -14,6 +14,14 @@ export const PRODUCT_IMAGE_LIMITS = Object.freeze({
   outputEdge: 1024,
   outputBytes: 2 * 1024 * 1024,
 });
+export const PRODUCT_IMAGE_MULTIPART_LIMITS = {
+  fileSize: PRODUCT_IMAGE_LIMITS.sourceBytes,
+  files: 1,
+  fields: 0,
+  // Busboy emits partsLimit on reaching the threshold.
+  parts: 2,
+};
+
 let activeDecoders = 0;
 
 export async function normalizeProductImage(
