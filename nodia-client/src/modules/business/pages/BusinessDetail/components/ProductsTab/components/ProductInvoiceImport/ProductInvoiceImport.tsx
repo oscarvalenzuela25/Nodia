@@ -20,7 +20,7 @@ import { Workspace, WorkspaceGrid } from "../../../../../../components/AnalysisC
 import { getInvoiceAiModes, isInvoiceAiMode, isProviderVisibleInInvoiceImport, resolveInvoiceAiProvider, type InvoiceAiMode } from "./aiSelection";
 import { useInvoiceAiSelection } from "./hooks/useInvoiceAiSelection";
 import type { FC, ChangeEvent, DragEvent } from "react";
-import { useState, useMemo, useRef, useEffect, Fragment } from "react";
+import { useState, useMemo, useRef, useEffect, useId, Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -98,12 +98,14 @@ import {
   retainInvoicePriceDivision,
   invoiceRowEditPrice,
   invoiceOptionError,
+  invoicePublicationNeedsReview,
   invoiceStockUnitChanged,
   bindInvoiceRow,
   invoiceAliasNeedsReview,
   reviewInvoiceAlias,
   reviewInvoiceSalePrice,
   canBindInvoiceProduct,
+  observeInvoicePublication,
   updateInvoiceProductRevision,
   validateInvoiceRow,
   validateInvoiceRows,
@@ -193,6 +195,10 @@ function ScopedProductInvoiceImport({
   const [editFormData, setEditFormData] = useState<Partial<InvoiceProvisionalRow>>({});
   const [editTaxRate, setEditTaxRate] = useState<number>(19);
   const [editValidationShown, setEditValidationShown] = useState(false);
+  const publicationHintId = useId();
+  const editPublication = editFormData.publication;
+  const publicationHint = !editFormData.id ? "business:publication.create_hint"
+    : editPublication ? "business:publication.invoice_hint" : "business:publication.review_hint";
 
   const [modeSelection, setModeSelection] = useState<{ providerId: string; mode: InvoiceAiMode } | null>(null);
   const { data: iaProvidersData, isLoading: isVerifyingProviders, isFetching: isFetchingAiProviders, isError: aiProvidersError, refetch: refetchAiProviders } = useVerifyIaProviders({ mode: modeSelection?.mode });
@@ -308,11 +314,15 @@ function ScopedProductInvoiceImport({
   [businessId, isPlaceholderData, productsData]);
   const catalog = useMemo(() => new Map(existingProducts.map((product) => [product.id, product])), [existingProducts]);
   const ruleSourceProduct = priceRuleRow?.id ? catalog.get(priceRuleRow.id) : undefined;
-  const revisionsToReview = rows.flatMap<{ row: InvoiceProvisionalRow; index: number; latest?: ProductEntity }>((row, index) => {
+  const revisionsToReview = rows.flatMap<{ row: InvoiceProvisionalRow; index: number; latest?: ProductEntity; publicationStale?: boolean }>((row, index) => {
     if (!row.id) return [];
     const latest = catalog.get(row.id);
     if (latest && canBindInvoiceProduct(latest, businessId)) {
-      return row.version === latest.version ? [] : [{ row, index, latest }];
+      const observedPublication = observeInvoicePublication(latest);
+      const publicationStale = row.is_publish !== undefined &&
+        (!observedPublication || observedPublication.version >= (row.publication?.version ?? 0)) &&
+        invoicePublicationNeedsReview(row, latest);
+      return row.version === latest.version && !publicationStale ? [] : [{ row, index, latest, publicationStale }];
     }
     return [{ row, index }];
   });
@@ -563,7 +573,11 @@ function ScopedProductInvoiceImport({
     const row = rows[index];
     if (!row) return;
     setEditingTarget({ businessId, index, row });
-    setEditFormData({ ...row });
+    const latest = row.id ? catalog.get(row.id) : undefined;
+    const observedPublication = latest?.business_id === businessId ? observeInvoicePublication(latest) : undefined;
+    const publication = row.is_publish === undefined && observedPublication &&
+      (!row.publication || observedPublication.version > row.publication.version) ? observedPublication : row.publication;
+    setEditFormData({ ...row, publication });
     setEditValidationShown(false);
     productProviderQuery.setSearch("");
     if (row.cost_price > 0 && row.cost_price_tax >= row.cost_price) {
@@ -1294,7 +1308,7 @@ function ScopedProductInvoiceImport({
               <Alert severity="warning" sx={{ "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}>
                 <Typography variant="body2">{t("business:cash.ocr_review_changed_products")}</Typography>
                 <Box component="ul" sx={{ display: "grid", gap: 1, mb: 0, pl: 2 }}>
-                  {revisionsToReview.map(({ row, index, latest }) => {
+                  {revisionsToReview.map(({ row, index, latest, publicationStale }) => {
                     const applyRevision = () => {
                       if (!latest || isBusy || analysisIntent.current) return;
                       try {
@@ -1322,9 +1336,12 @@ function ScopedProductInvoiceImport({
                               : t("business:ocr_stock_tracking_off")}
                           </Typography>
                         )}
+                        {publicationStale && (
+                          <Typography variant="body2">{t("business:publication.invoice_conflict")}</Typography>
+                        )}
                         {latest && (
                           <Button size="small" color="inherit" disabled={isBusy} onClick={applyRevision} sx={{ minHeight: 44 }}>
-                            {t("business:cash.ocr_use_reviewed_product")}
+                            {t(publicationStale ? "business:publication.invoice_review_product" : "business:cash.ocr_use_reviewed_product")}
                           </Button>
                         )}
                       </li>
@@ -1846,6 +1863,24 @@ function ScopedProductInvoiceImport({
                   control={<StyledSwitch name="is_active" checked={editFormData.is_active ?? true} disabled={isBusy}
                     onChange={(_, active) => updateDraftField("is_active", active)} data-testid="edit-field-active-switch" />} />
               </SwitchWrapper>
+            </Grid>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <SwitchWrapper sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                <StyledFormControlLabel labelPlacement="start" label={t("business:publication.published")} sx={{ flex: 1, minWidth: 0 }}
+                  control={<StyledSwitch name="is_publish" checked={editFormData.is_publish ?? editPublication?.value ?? false}
+                    disabled={isBusy || sourceChanged || !editPublication}
+                    onChange={(_, checked) => {
+                      if (editPublication && !sourceChanged) updateDraftField("is_publish", checked === editPublication.value ? undefined : checked);
+                    }}
+                    slotProps={{ input: { role: "switch", "aria-describedby": publicationHintId } }} />} />
+                <Tooltip title={t("business:pos.field_help.is_publish")}>
+                  <IconButton type="button" aria-label={t("business:pos.field_help_label", { field: t("business:publication.label") })}
+                    sx={{ width: 44, height: 44 }}><InfoOutlinedIcon fontSize="small" /></IconButton>
+                </Tooltip>
+              </SwitchWrapper>
+              <Typography id={publicationHintId} component="p" variant="caption" color="text.secondary" sx={{ mt: 0.5 }}>
+                {t(publicationHint)}
+              </Typography>
             </Grid>
           </Grid>
         </FormContainer>

@@ -1,4 +1,5 @@
 import {
+  Equals,
   IsBoolean,
   IsInt,
   IsNotEmpty,
@@ -111,4 +112,8 @@ export class CreateProductDto {
   @IsOptional()
   @IsBoolean()
   is_active?: boolean;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @Equals(false)
+  is_publish?: false;
 }

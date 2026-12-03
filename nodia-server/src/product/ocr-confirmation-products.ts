@@ -33,6 +33,7 @@ const catalogFields = [
   'is_offer_enabled',
   'is_active',
 ] as const;
+const catalogUpdateFields = [...catalogFields, 'is_publish'] as const;
 
 type OcrLine = {
   invoice_code: string | null;
@@ -61,9 +62,14 @@ type OptionalCatalogFields = {
   is_offer_enabled?: boolean;
 };
 
-type CatalogChanges = Partial<BaseCatalogFields> & OptionalCatalogFields;
+type CatalogPublicationChange = { is_publish?: boolean };
+type CatalogChanges = Partial<BaseCatalogFields> & OptionalCatalogFields & CatalogPublicationChange;
 type OcrProductFields = BaseCatalogFields & OptionalCatalogFields;
-type OcrProductTarget = { product_id: string; expected_version: number };
+type OcrProductTarget = {
+  product_id: string;
+  expected_version: number;
+  expected_publication_version?: number;
+};
 
 type OcrStockIntent = {
   track_stock?: boolean;
@@ -80,7 +86,7 @@ export type OcrProductItem = {
   price_update_rule?: ProductPriceUpdateIntent;
 } & OcrStockIntent & (
   | { kind: 'create'; product: OcrProductFields & { code: string } }
-  | ({ kind: 'update'; product: OcrProductFields } & OcrProductTarget)
+  | ({ kind: 'update'; product: OcrProductFields & CatalogPublicationChange } & OcrProductTarget)
   | ({ kind: 'manual_match'; changes: CatalogChanges } & OcrProductTarget)
 );
 
@@ -200,8 +206,7 @@ function normalizeLine(value: unknown): OcrLine {
   };
 }
 
-function normalizeProductFields(value: unknown): OcrProductFields {
-  const product = fields(value, catalogFields);
+function normalizeProductFields(product: Record<string, unknown>): OcrProductFields {
   return {
     code: code(product.code),
     name: name(product.name),
@@ -214,8 +219,25 @@ function normalizeProductFields(value: unknown): OcrProductFields {
   };
 }
 
+function normalizePublicationChange(catalog: Record<string, unknown>): CatalogPublicationChange {
+  return Object.hasOwn(catalog, 'is_publish')
+    ? { is_publish: boolean(catalog.is_publish) }
+    : {};
+}
+
+function normalizePublicationRevision(
+  row: Record<string, unknown>,
+  catalog: CatalogPublicationChange,
+): Pick<OcrProductTarget, 'expected_publication_version'> {
+  const hasRevision = Object.hasOwn(row, 'expected_publication_version');
+  if (hasRevision !== Object.hasOwn(catalog, 'is_publish')) throw invalid();
+  return hasRevision
+    ? { expected_publication_version: integer(row.expected_publication_version, 1) }
+    : {};
+}
+
 function normalizeChanges(value: unknown, hasStockIntent: boolean): CatalogChanges {
-  const changes = fields(value, catalogFields);
+  const changes = fields(value, catalogUpdateFields);
   if (!hasStockIntent && !Object.keys(changes).length) throw invalid();
   return {
     ...(Object.hasOwn(changes, 'code') ? { code: code(changes.code) } : {}),
@@ -234,6 +256,7 @@ function normalizeChanges(value: unknown, hasStockIntent: boolean): CatalogChang
     ...(Object.hasOwn(changes, 'is_active')
       ? { is_active: boolean(changes.is_active) }
       : {}),
+    ...normalizePublicationChange(changes),
   };
 }
 
@@ -302,6 +325,7 @@ function normalizeItem(value: unknown): OcrProductItem {
     'product',
     'product_id',
     'expected_version',
+    'expected_publication_version',
     'changes',
   ]);
   const line = normalizeLine(row.line);
@@ -318,7 +342,7 @@ function normalizeItem(value: unknown): OcrProductItem {
     : {};
   if (row.kind === 'create') {
     fields(row, [...ocrLineFields, 'product']);
-    const product = normalizeProductFields(row.product);
+    const product = normalizeProductFields(fields(row.product, catalogFields));
     if (product.code === null) throw invalid();
     assertMatchesLine(product, line, divisor);
     return {
@@ -338,7 +362,7 @@ function normalizeItem(value: unknown): OcrProductItem {
     product_id,
     expected_version: integer(row.expected_version, 1),
   };
-  const common = [...ocrLineFields, 'product_id', 'expected_version'];
+  const common = [...ocrLineFields, 'product_id', 'expected_version', 'expected_publication_version'];
   if (row.kind === 'manual_match') {
     fields(row, [...common, 'changes']);
     const changes = normalizeChanges(
@@ -348,12 +372,15 @@ function normalizeItem(value: unknown): OcrProductItem {
         stockIntentFields.some((field) => stockIntent[field] !== undefined),
     );
     assertMatchesLine(changes, line, divisor);
-    return { kind: row.kind, line, ...target, changes, ...lineIntent, ...divisionIntent, ...stockIntent, ...priceIntent };
+    return { kind: row.kind, line, ...target, changes, ...lineIntent, ...divisionIntent, ...stockIntent, ...priceIntent,
+      ...normalizePublicationRevision(row, changes) };
   }
   fields(row, [...common, 'product']);
-  const product = normalizeProductFields(row.product);
+  const reviewed = fields(row.product, catalogUpdateFields);
+  const product = { ...normalizeProductFields(reviewed), ...normalizePublicationChange(reviewed) };
   assertMatchesLine(product, line, divisor);
-  return { kind: row.kind, line, ...target, product, ...lineIntent, ...divisionIntent, ...stockIntent, ...priceIntent };
+  return { kind: row.kind, line, ...target, product, ...lineIntent, ...divisionIntent, ...stockIntent, ...priceIntent,
+    ...normalizePublicationRevision(row, product) };
 }
 
 export function normalizeOcrProducts(value: unknown): OcrProductItem[] {
@@ -398,7 +425,7 @@ export function buildOcrInvoiceData(
           : { matched_product_id: products[index].id }),
         ...(item.kind === 'manual_match'
           ? {
-              selected_update_fields: catalogFields.filter((field) =>
+              selected_update_fields: catalogUpdateFields.filter((field) =>
                 Object.hasOwn(item.changes, field),
               ),
             }

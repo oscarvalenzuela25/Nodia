@@ -2,7 +2,6 @@ import { useContext, useEffect, useId, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { useTranslation } from "react-i18next";
 import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, FormHelperText, Grid, IconButton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material";
 import { isAxiosError } from "axios";
@@ -18,15 +17,14 @@ import type { SelectSingleInputProps } from "../../../../../../../../components/
 import type { ProductEntity, ProviderEntity } from "../../../../../../infrastructure/types";
 import ProductImageDraft, { type ProductPhotoDraft } from "./ProductImageDraft";
 import ProductAliasInput from "../../../../../../components/ProductAliasInput";
-import { normalizeProductAlias, productAliasFits, productAliasUsesName, resolveProductAlias } from "../../../../../../infrastructure/productAliases";
+import { productAliasUsesName, resolveProductAlias } from "../../../../../../infrastructure/productAliases";
 import PriceSuggestion from "../PriceSuggestion";
 import { useDeferredProductSave } from "./hooks/useDeferredProductSave";
 import type { ProductSaveTarget } from "./hooks/useDeferredProductSave";
+import { validVersion } from "./hooks/productSaveRecovery";
 import { MEASUREMENT_UNITS } from "../../../../../../infrastructure/measurementUnits";
-import { productCodeFits } from "../../../../../../infrastructure/productCodes";
 import { parseStockQuantity } from "../../../../../../infrastructure/productStock";
 import { formatQuantity } from "../../../../../../infrastructure/saleQuantities";
-import { barcodeValue } from "../../../../../../infrastructure/salesPolicies";
 import { getProduct } from "../../../../../../infrastructure/salesServices";
 import { notifyHttpError } from "../../../../../../../../config/httpFeedback";
 import { canUseDemoData, demoStorageErrorKey } from "../../../../../../../../demo/demoQuerySync";
@@ -40,59 +38,27 @@ import { BusinessDemoCatalogContext } from "../../../../../../infrastructure/dem
 import { getDemoProductProviderOptions } from "../../../../../../infrastructure/demoBusinessCatalog";
 import type { DemoProductImageChange } from "../../../../../../infrastructure/demoProductImage";
 import { FormContainer, SwitchWrapper, StyledFormControlLabel, StyledSwitch, ModalActionsContainer } from "./styles";
-import { calculateProductPricing, PRODUCT_PRICE_MAX, validProductTaxRate, type ProductPricingField } from "./productPricing";
+import { calculateProductPricing, validProductTaxRate, type ProductPricingField } from "./productPricing";
 
-const integerMoney = z.number().int().min(0).max(PRODUCT_PRICE_MAX);
-const productSchema = z.object({
-  code: z.string().trim().refine(productCodeFits).nullable().transform((value) => value || null), name: z.string().trim().min(1).refine(value => [...value].length <= 255),
-  alias: z.string().nullable().refine(productAliasFits).transform(normalizeProductAlias),
-  measurement_unit: z.enum(MEASUREMENT_UNITS),
-  barcode: z.string().nullable().refine((value) => { if (value === null) return true; try { return barcodeValue(value) === value; } catch { return false; } }),
-  cost_price: integerMoney, cost_price_tax: integerMoney, sale_price: integerMoney.transform((value, context) => {
-    const rounded = roundSalePrice(value);
-    if (rounded === null) { context.addIssue({ code: "custom" }); return z.NEVER; }
-    return rounded;
-  }),
-  offer_price: integerMoney.nullable(), is_offer_enabled: z.boolean(),
-  track_stock: z.boolean(), allow_zero_stock_sales: z.boolean(), stock: z.string(),
-  provider_id: z.string().optional().nullable(), is_active: z.boolean(),
-  expected_version: z.number().int().positive().optional(),
-}).refine((value) => !value.is_offer_enabled || value.offer_price !== null, { path: ["offer_price"] })
-  .transform(({ stock, ...data }, context) => {
-    const balance = data.track_stock ? parseStockQuantity(stock) : null;
-    if (data.track_stock && balance === null) {
-      context.addIssue({ code: "custom", path: ["stock"] });
-      return z.NEVER;
-    }
-    return { ...data, ...(balance === null ? {} : { stock: balance }) };
-  });
-type ProductFormValues = z.infer<typeof productSchema>;
-export type ProductFormData = Omit<ProductFormValues, "track_stock" | "allow_zero_stock_sales"> & {
+import { productFormDefaults, productFormSchema, type ProductFormInput, type ProductFormValues } from "./productFormSchema";
+
+export type ProductFormData = Omit<ProductFormValues, "track_stock" | "allow_zero_stock_sales" | "is_publish"> & {
   track_stock?: boolean;
   allow_zero_stock_sales?: boolean;
   price_update_target_expected_version?: number;
+  sale_price_edited?: boolean;
+  publication?: { value: boolean; expectedVersion: number; only: boolean };
 };
-type ProductFormInput = z.input<typeof productSchema>;
 interface Props {
   open: boolean; onClose: () => void;
   onSubmit: (data: ProductFormData, target?: ProductSaveTarget, demoPhoto?: DemoProductImageChange) => Promise<ProductEntity>;
   onSaved?: (product: ProductEntity) => void | Promise<void>;
   businessId: string;
-  initialData?: ProductEntity | null; providers?: ProviderEntity[];
+  initialData?: ProductEntity | null; providers?: Pick<ProviderEntity, "id" | "name">[];
   initialBarcode?: string;
   providerSearch?: Pick<SelectSingleInputProps, "onSearchChange" | "onLoadMore" | "hasMore" | "loadingOptions">;
   isSubmitting?: boolean;
 }
-const defaults = (product?: ProductEntity | null, initialBarcode?: string): ProductFormInput => ({
-  code: product?.code ?? null, name: product?.name ?? "", alias: product?.alias ?? null, barcode: product ? product.barcode ?? null : initialBarcode ?? null, measurement_unit: product?.measurement_unit ?? "unit",
-  cost_price: product?.cost_price ?? 0, cost_price_tax: product?.cost_price_tax ?? 0,
-  sale_price: product?.sale_price ?? 0,
-  offer_price: product ? product.offer_price ?? null : 0, is_offer_enabled: product?.is_offer_enabled ?? false,
-  track_stock: product ? product.track_stock === true : true,
-  allow_zero_stock_sales: product?.allow_zero_stock_sales === true,
-  stock: product ? String(product.stock) : "0",
-  provider_id: product?.provider_id ?? null, is_active: product?.is_active ?? true,
-});
 const initialTaxRate = (product?: ProductEntity | null) => {
   if (!product || product.cost_price <= 0) return 19;
   const derived = Math.round((product.cost_price_tax / product.cost_price - 1) * 100);
@@ -163,6 +129,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   useEffect(() => { if (open) savedCompletion.current = false; }, [open, initialData]);
   const [latest, setLatest] = useState<ProductEntity | null>(null);
   const isSubmitting = submitting || imageBusy || checking || saving.busy || completing;
+  const imageRecoveryPending = Boolean(saving.pendingIntent) || saving.phase === "image_pending" || saving.phase === "image_conflict";
   const form = useRef<HTMLFormElement>(null);
   const barcodeFocusPending = useRef(false);
   useEffect(() => { barcodeFocusPending.current = open; }, [open]);
@@ -188,7 +155,16 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   if (previousProduct !== initialData) { setPreviousProduct(initialData); setTaxRate(initialTaxRate(initialData)); setPricingError(null); setImageChange({ kind: "keep" }); setAliasUsesName(productAliasUsesName(initialData?.name ?? "", initialData?.alias)); }
   const currentProduct = saving.savedProduct ?? initialData;
   const version = currentProduct?.version;
-  const { control, reset, resetField, handleSubmit, getValues, setValue, formState: { dirtyFields, errors } } = useForm<ProductFormInput, unknown, ProductFormValues>({ resolver: zodResolver(productSchema), defaultValues: defaults(restoredProduct, openingBarcode) });
+  const publicationVersion = currentProduct?.publication_version;
+  const canEditPublication = !catalog && Boolean(initialData) && typeof currentProduct?.is_publish === "boolean" &&
+    validVersion(publicationVersion) && validVersion(version);
+  const { control, reset, resetField, handleSubmit, getValues, setValue, formState: { dirtyFields, errors } } = useForm<ProductFormInput, unknown, ProductFormValues>({ resolver: zodResolver(productFormSchema), defaultValues: productFormDefaults(restoredProduct, openingBarcode) });
+  const publication = useWatch({ control, name: "is_publish" });
+  const publicationChanged = canEditPublication && publication !== currentProduct?.is_publish;
+  // The form normalizes prices on commercial saves. An editorial save must leave
+  // legacy prices, stock and any linked price rule untouched.
+  const publicationOnly = (publicationChanged || dirtyFields.is_publish === true) && Object.keys(dirtyFields).every(field => field === "is_publish") &&
+    aliasUsesName === productAliasUsesName(currentProduct?.name ?? "", currentProduct?.alias);
   const costPrice = useWatch({ control, name: "cost_price" });
   const costPriceTax = useWatch({ control, name: "cost_price_tax" });
   const productName = useWatch({ control, name: "name" });
@@ -201,7 +177,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   const relatedDivisor = currentProduct?.price_update_divisor ?? 1;
   const submittedPrices = { cost_price: costPrice, cost_price_tax: costPriceTax, sale_price: roundSalePrice(salePrice) ?? Number.NaN };
   const relatedFields = currentProduct && relatedRule ? changedPriceUpdateFields(currentProduct, submittedPrices, relatedRule.fields) : [];
-  const needsPriceReview = relatedFields.length > 0;
+  const needsPriceReview = !publicationOnly && relatedFields.length > 0;
   const { selected: priceTargetQuery, canInteract: canReviewPriceTarget, scopeKey: reviewScope } = useInvoiceMatchProduct(
     businessId, open && needsPriceReview ? relatedRule?.target_product_id ?? null : null,
   );
@@ -213,6 +189,9 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   const priceReviewed = !needsPriceReview || (priceReviewKey !== null && reviewedPriceUpdate === priceReviewKey);
   const stockUnitChanged = !!currentProduct && unit !== (currentProduct.measurement_unit ?? "unit");
   const stockHintId = useId();
+  const publicationHintId = useId();
+  const publicationHint = !initialData ? t("business:publication.create_hint")
+    : !canEditPublication ? t("business:publication.review_hint") : undefined;
   const stockError = trackStock && Boolean(errors.stock);
   const stockHint = stockError ? t("business:stock_tracking.invalid")
     : trackStock && stockUnitChanged ? t("business:stock_tracking.unit_changed") : undefined;
@@ -221,7 +200,12 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   const validSalePrice = Number.isInteger(salePrice) && roundSalePrice(salePrice) !== null;
   useEffect(() => { if (open) {
     const source = initialData ?? restoredProduct;
-    reset(defaults(source, openingBarcode));
+    const editorDefaults = productFormDefaults(source, openingBarcode);
+    if (restoredProduct?.id === source?.id && validVersion(restoredProduct?.publication_version) &&
+        restoredProduct.publication_version > (source?.publication_version ?? 0)) {
+      editorDefaults.is_publish = restoredProduct.is_publish === true;
+    }
+    reset(editorDefaults);
   } }, [initialData, restoredProduct, open, reset, openingBarcode]);
   const help = (name: string, label: string) => <Tooltip title={t(name === "code" ? "product:supplier_code_optional_help" : name === "measurement_unit" ? "product:measurement_unit_help" : name === "sale_price" ? "business:product_field_help_sale_price" : `business:pos.field_help.${name}`)} open={activeHelp === name}
     onOpen={() => setActiveHelp(name)} onClose={() => setActiveHelp(null)}>
@@ -277,43 +261,47 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
       setLatest(await (catalog ? catalog.read(businessId, currentProduct.id) : getProduct(currentProduct.id)));
     } catch (error) { notifyError(error); } finally { setChecking(false); }
   };
-  const reviewValue = (field: keyof ProductFormData, value: unknown) => {
+  const reviewValue = (field: keyof ProductFormInput, value: unknown) => {
     if (value === null || value === undefined || value === "") return t("business:pos.value_not_set");
     if (field === "measurement_unit") return t(`product:units.${String(value)}`);
     if (field === "provider_id") return options.find((provider) => provider.id === value)?.name ?? String(value);
+    if (field === "is_publish" && typeof value === "boolean") return t(value ? "business:publication.published" : "business:publication.unpublished");
     if (typeof value === "boolean") return t(value ? "business:pos.yes" : "business:pos.no");
     if (field === "stock" && typeof value === "number") return formatQuantity(value, i18n.language);
     if (["sale_price", "offer_price", "cost_price", "cost_price_tax"].includes(field) && typeof value === "number") return new Intl.NumberFormat(i18n.language, { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(value);
     return String(value);
   };
-  const fieldLabels = { name: "product_name", alias: "product_alias", code: "pos.supplier_code", measurement_unit: "measurement_unit", barcode: "pos.barcode", sale_price: "product_sale_price", offer_price: "pos.alternate_price", is_offer_enabled: "pos.use_alternate", track_stock: "stock_tracking.track", allow_zero_stock_sales: "stock_tracking.allow_zero_sales", stock: "product_stock", is_active: "active_label", cost_price: "product_cost_price", cost_price_tax: "product_cost_tax", provider_id: "product_provider" } as const;
-  const canonicalReviewValue = (field: keyof ProductFormData, value: unknown) => {
+  const fieldLabels = { name: "product_name", alias: "product_alias", code: "pos.supplier_code", measurement_unit: "measurement_unit", barcode: "pos.barcode", sale_price: "product_sale_price", offer_price: "pos.alternate_price", is_offer_enabled: "pos.use_alternate", track_stock: "stock_tracking.track", allow_zero_stock_sales: "stock_tracking.allow_zero_sales", stock: "product_stock", is_active: "active_label", is_publish: "publication.published", cost_price: "product_cost_price", cost_price_tax: "product_cost_tax", provider_id: "product_provider" } as const;
+  const canonicalReviewValue = (field: keyof ProductFormInput, value: unknown) => {
     if (field === "measurement_unit" && value === undefined) return "unit";
     if ((field === "track_stock" || field === "allow_zero_stock_sales") && value === undefined) return false;
     if (field === "stock" && typeof value === "string") return parseStockQuantity(value);
     if (field === "code" && typeof value === "string") return value.trim() || null;
     return value ?? null;
   };
-  const reviewRows = latest ? (Object.keys(fieldLabels) as (keyof typeof fieldLabels)[]).map(field => {
+  const reviewRows = latest ? (Object.keys(fieldLabels) as (keyof typeof fieldLabels)[]).filter(field => field !== "is_publish" || !catalog).map(field => {
     const saved = canonicalReviewValue(field, latest[field]);
-    const untouchedStockField = (field === "track_stock" && !dirtyFields.track_stock)
+    const untouchedField = (field === "is_publish" && !publicationChanged)
+      || (field === "track_stock" && !dirtyFields.track_stock)
       || (field === "allow_zero_stock_sales" && !dirtyFields.allow_zero_stock_sales)
       || (field === "stock" && !sendStockBalance)
       || (field === "measurement_unit" && !dirtyFields.measurement_unit);
-    const draft = untouchedStockField ? saved : canonicalReviewValue(field,
+    const draft = untouchedField ? saved : canonicalReviewValue(field,
       field === "alias" ? resolveProductAlias(getValues("name"), getValues("alias"), aliasUsesName) : getValues(field));
     return { field, label: field === "measurement_unit" ? t("product:measurement_unit") : t(`business:${fieldLabels[field]}`), saved: reviewValue(field, saved), draft: reviewValue(field, draft), changed: saved !== draft };
   }) : [];
-  const submitForm = async ({ track_stock, allow_zero_stock_sales, stock, ...data }: ProductFormValues) => {
+  const submitForm = async ({ track_stock, allow_zero_stock_sales, stock, is_publish, ...data }: ProductFormValues) => {
     if (savedCompletion.current || isSubmitting || pricingError || !validProductTaxRate(taxRate) || !priceReviewed) return;
-    setValue("sale_price", data.sale_price, { shouldDirty: true });
+    if (!publicationOnly) setValue("sale_price", data.sale_price, { shouldDirty: true });
     let product: ProductEntity;
     try { product = await saving.save({
       ...data,
       ...(sendStockTracking ? { track_stock } : {}),
       ...(!currentProduct || dirtyFields.allow_zero_stock_sales ? { allow_zero_stock_sales } : {}),
       ...(sendStockBalance ? { stock } : {}),
+      ...(dirtyFields.sale_price ? { sale_price_edited: true } : {}),
       ...(needsPriceReview ? { price_update_target_expected_version: priceTarget?.version } : {}),
+      ...(publicationChanged ? { publication: { value: is_publish, expectedVersion: publicationVersion, only: publicationOnly } } : {}),
       alias: resolveProductAlias(data.name, data.alias, aliasUsesName), expected_version: version,
     }, imageChange); }
     catch (error) {
@@ -342,7 +330,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
     }}>
       {saving.phase === "fields_unknown" && <Alert severity="warning">{t("business:pos.product_save_unknown")}</Alert>}
       {saving.savedProduct && imageChange.kind !== "keep" && <Alert severity="info">{t("business:pos.product_saved_image_pending")}</Alert>}
-      {(saving.pendingIntent || saving.phase === "image_pending" || saving.phase === "image_conflict") && <Alert severity="warning" action={<Button disabled={isSubmitting} onClick={() => void saving.reconcile?.().catch(() => undefined)}>{t("business:pos.reconcile")}</Button>}>{t(saving.phase === "image_conflict" ? "business:pos.image_review_before_retry" : "business:pos.image_pending")}</Alert>}
+      {imageRecoveryPending && <Alert severity="warning" action={<Button disabled={isSubmitting} onClick={() => void saving.reconcile?.().catch(() => undefined)}>{t("business:pos.reconcile")}</Button>}>{t(saving.phase === "image_conflict" ? "business:pos.image_review_before_retry" : "business:pos.image_pending")}</Alert>}
       {pricingError && <Alert severity="error">{t("business:product_price_calculation_invalid")}</Alert>}
       <Grid container spacing={2}>
         <Grid size={12}><Controller name="name" control={control} render={({ field }) => <TextInput id="product-name" name="name" label={t("business:product_name")} labelAdornment={help("name", t("business:product_name"))}
@@ -428,7 +416,22 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
           {localProviderQuery?.error && <Alert severity="error" action={<Button disabled={localProviderQuery.isFetching} onClick={() => void localProviderQuery.refetch()}>
             {t("core:retry")}</Button>}>{t(demoStorageErrorKey(localProviderQuery.error) ?? "product:demo_provider_unavailable")}</Alert>}
         </Grid>
-        <Grid size={12}><Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:active_label")}</Typography>{help("is_active", t("business:active_label"))}</Box><Controller name="is_active" control={control} render={({ field }) => <SwitchWrapper data-testid="product-active-switch"><StyledFormControlLabel labelPlacement="start" label={t("business:active_label")} control={<StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting} />} /></SwitchWrapper>} /></Grid>
+        <Grid size={12} container spacing={2}>
+          <Grid size={{ xs: 12, sm: catalog ? 12 : 6 }}><Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:active_label")}</Typography>{help("is_active", t("business:active_label"))}</Box><Controller name="is_active" control={control} render={({ field }) => <SwitchWrapper data-testid="product-active-switch"><StyledFormControlLabel labelPlacement="start" label={t("business:active_label")} control={<StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting} />} /></SwitchWrapper>} /></Grid>
+          {!catalog && <Grid size={{ xs: 12, sm: 6 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:publication.label")}</Typography>
+              {help("is_publish", t("business:publication.label"))}
+            </Box>
+            <Controller name="is_publish" control={control} render={({ field }) => <SwitchWrapper>
+              <StyledFormControlLabel labelPlacement="start" label={t("business:publication.published")} control={
+                <StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting || !canEditPublication}
+                  slotProps={{ input: { role: "switch", "aria-describedby": publicationHint ? publicationHintId : undefined } }} />
+              } />
+            </SwitchWrapper>} />
+            {publicationHint && <FormHelperText id={publicationHintId} sx={{ mx: 1.75 }}>{publicationHint}</FormHelperText>}
+          </Grid>}
+        </Grid>
       </Grid>
       <ProductImageDraft businessId={businessId} productId={currentProduct?.id} value={imageChange} onChange={setImageChange}
         disabled={isSubmitting} onBusyChange={setImageBusy} readLocal={catalog?.readImage} />
@@ -443,10 +446,12 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
         resetField("allow_zero_stock_sales", { defaultValue: latest.allow_zero_stock_sales === true });
         resetField("stock", { defaultValue: String(latest.stock) });
         resetField("measurement_unit", { defaultValue: latest.measurement_unit ?? "unit" });
+        if (!catalog) resetField("is_publish", { defaultValue: latest.is_publish === true });
         if (dirtyFields.track_stock) setValue("track_stock", draftValues.track_stock, { shouldDirty: true });
         if (dirtyFields.allow_zero_stock_sales) setValue("allow_zero_stock_sales", draftValues.allow_zero_stock_sales, { shouldDirty: true });
         if (sendStockBalance) setValue("stock", draftValues.stock, { shouldDirty: true });
         if (dirtyFields.measurement_unit) setValue("measurement_unit", draftValues.measurement_unit, { shouldDirty: true });
+        if (publicationChanged) setValue("is_publish", draftValues.is_publish, { shouldDirty: true });
         setLatest(null);
       } catch (error) { notifyError(error); }
     }} title={t("business:pos.inspect_product")} message={t("business:pos.inspect_product_explanation")}>

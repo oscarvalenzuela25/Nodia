@@ -117,6 +117,7 @@ export function productSnapshot(
     has_stock: changedFields.includes('has_stock') ? product.has_stock ?? null : null,
     track_stock: product.track_stock ?? false,
     allow_zero_stock_sales: product.allow_zero_stock_sales ?? null,
+    is_publish: product.is_publish ?? null,
     price_update_rule: product.price_update_rule ?? null,
     price_update_divisor: product.price_update_divisor ?? null,
     ocr_price_division: product.ocr_price_division ?? null,

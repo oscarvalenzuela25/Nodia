@@ -140,6 +140,33 @@ describe('HTTP module policy', () => {
     ).toEqual({ routes: ['/business'], match: 'all' });
   });
 
+  it('assigns only the exact product detail, gallery and recovery handlers to Business', () => {
+    const controller = ['businesses/:businessId/products'];
+    for (const [method, handler] of [
+      ['GET', ':productId/detail'],
+      ['PUT', ':productId/detail'],
+      ['GET', ':productId/detail/changes/:intentId'],
+      ['POST', ':productId/detail/image-uploads'],
+      ['GET', ':productId/detail/image-uploads/:id'],
+      ['PUT', ':productId/detail/image-uploads/:id/content'],
+    ]) {
+      expect(resolveHttpModulePolicy(controller, [handler], method)).toEqual({
+        routes: ['/business'],
+        match: 'all',
+      });
+    }
+    for (const [method, handler] of [
+      ['DELETE', ':productId/detail'],
+      ['PUT', ':productId/detail/changes/:intentId'],
+      ['GET', ':productId'],
+      ['GET', ':productId/detail/images'],
+      ['GET', ':productId/detail/image-uploads/:id/content'],
+      ['POST', ':productId/detail/image-uploads/:id/complete'],
+    ]) {
+      expect(resolveHttpModulePolicy(controller, [handler], method)).toBeUndefined();
+    }
+  });
+
   it('shares the exact Topbar status GET without opening AI administration', () => {
     const aliases = ['ai-provider', 'ai-providers'];
     expect(resolveHttpModulePolicy(aliases, ['topbar-status'], 'GET')).toEqual({

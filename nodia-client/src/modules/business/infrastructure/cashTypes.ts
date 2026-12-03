@@ -78,7 +78,7 @@ export type OcrProductOptions = {
 };
 type OcrProductChanges = OcrProductBase & OcrProductOptions & { is_active?: boolean };
 type OcrProductFields = Required<OcrProductBase> & OcrProductOptions & { is_active: boolean };
-type OcrProductTarget = CashRevision & { product_id: string };
+type OcrProductTarget = CashRevision & { product_id: string; expected_publication_version?: number };
 
 export type OcrStockAction = { mode: "add" | "replace"; quantity: number };
 
@@ -100,8 +100,8 @@ export type OcrConfirmationItem = {
   price_update_rule?: OcrPriceUpdateRule;
 } & (
   | { kind: "create"; product: OcrProductFields & { code: string } }
-  | ({ kind: "update"; product: OcrProductFields } & OcrProductTarget)
-  | ({ kind: "manual_match"; changes: OcrProductChanges } & OcrProductTarget)
+  | ({ kind: "update"; product: OcrProductFields & { is_publish?: boolean } } & OcrProductTarget)
+  | ({ kind: "manual_match"; changes: OcrProductChanges & { is_publish?: boolean } } & OcrProductTarget)
 );
 export type OcrConfirmationInvoice = CashInvoiceCategory & {
   provider_id?: string | null;

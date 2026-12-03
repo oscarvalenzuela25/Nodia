@@ -6,7 +6,7 @@ const recordedFields = [
   "name", "alias", "code", "barcode", "measurement_unit",
   "cost_price", "cost_price_tax", "sale_price", "offer_price", "is_offer_enabled",
   "stock", "track_stock", "allow_zero_stock_sales", "has_stock",
-  "price_update_rule", "price_update_divisor", "ocr_price_division",
+  "price_update_rule", "price_update_divisor", "ocr_price_division", "is_publish",
 ] as const;
 const unrecordedFields = ["is_active", "provider_id", "business_id"] as const;
 const historyFields = [...recordedFields, ...unrecordedFields] as const;
@@ -15,7 +15,7 @@ type RecordedField = typeof recordedFields[number];
 type HistoryField = typeof historyFields[number];
 type FieldValue = ProductLogEntity[RecordedField];
 type HistoryChange = { field: HistoryField; before: FieldValue; after: FieldValue };
-type EventKind = "create" | "update" | "price_rule" | "image_saved" | "image_removed" | "image_record" | "record";
+type EventKind = "create" | "update" | "price_rule" | "publication" | "image_saved" | "image_removed" | "image_record" | "record";
 
 type HistoryEvent = Pick<ProductLogEntity, "id" | "created_at"> & {
   kind: EventKind;
@@ -29,7 +29,7 @@ const isRecordedField = (field: HistoryField): field is RecordedField =>
   recordedFields.some((name) => name === field);
 
 function versionOf(log: ProductLogEntity): number | undefined {
-  return log.event_type === "manual" || log.event_type === "legacy"
+  return log.event_type === "manual" || log.event_type === "legacy" || log.event_type === "publication"
     ? undefined
     : log.product_version ?? undefined;
 }
@@ -39,6 +39,7 @@ function eventKind(log: ProductLogEntity): EventKind {
     case "create":
     case "update":
     case "price_rule":
+    case "publication":
       return log.event_type;
     case "image":
       return log.image_id === undefined ? "image_record" : log.image_id ? "image_saved" : "image_removed";
@@ -53,6 +54,7 @@ function eventValue(log: ProductLogEntity | undefined, field: HistoryField): Fie
   if (!log || !isRecordedField(field)) return undefined;
   // This historical flag was persisted only when included in the write.
   if (field === "has_stock" && log.has_stock == null) return undefined;
+  if (field === "is_publish" && log.is_publish == null) return undefined;
   return log[field];
 }
 
@@ -70,7 +72,10 @@ function changesFor(log: ProductLogEntity, previous: ProductLogEntity | undefine
   const changes: HistoryChange[] = [];
   for (const field of selectedFields) {
     const after = eventValue(log, field);
-    const before = after === undefined ? undefined : eventValue(previous, field);
+    // The server marks is_publish only when the boolean actually changed.
+    const publicationTransition = field === "is_publish" && typeof after === "boolean" &&
+      (kind === "update" || kind === "publication") && log.changed_fields?.includes(field);
+    const before = publicationTransition ? !after : after === undefined ? undefined : eventValue(previous, field);
     if (after === undefined && (kind === "create" || kind === "record" || !log.changed_fields)) continue;
     if ((kind === "create" || kind === "record") && after === null) continue;
     if (after !== undefined && before !== undefined && comparableValue(after) === comparableValue(before)) continue;

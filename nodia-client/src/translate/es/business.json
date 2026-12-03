@@ -85,6 +85,8 @@
   "invoice_sale_price_edit": "Editar precio de venta de {{name}}",
   "invoice_sale_price_default": "Precio Venta (30%)",
   "product_alias": "Alias comercial",
+  "product_detail_open": "Ir al detalle del producto",
+  "product_detail_open_for": "Ir al detalle de {{name}}",
   "product_alias_use_name": "Usar el nombre del producto",
   "product_alias_help": "Nombre opcional para reconocer el producto. El nombre original se conserva.",
   "product_alias_invalid": "El alias debe tener como máximo 255 caracteres.",
@@ -270,6 +272,16 @@
   "description_label": "Descripción",
   "description_placeholder": "Descripción del negocio...",
   "active_label": "Activo",
+  "publication": {
+    "label": "Publicación",
+    "published": "Publicado",
+    "unpublished": "Prepublicación",
+    "create_hint": "El producto se crea en prepublicación. Podrás publicarlo después de guardarlo.",
+    "review_hint": "Revisa la versión actual del producto para cambiar su publicación.",
+    "invoice_hint": "El cambio de publicación se aplica al confirmar la factura.",
+    "invoice_conflict": "La publicación cambió en el catálogo. Revisa la versión actual y vuelve a aplicar el cambio en el editor de la fila.",
+    "invoice_review_product": "Usar esta versión y quitar el cambio de publicación"
+  },
   "empty_title": "No hay negocios para mostrar",
   "empty_description": "No se encontraron negocios con los filtros aplicados o aún no has creado ninguno.",
   "create_first_business": "Crear mi primer negocio",
@@ -391,6 +403,7 @@
       "create": "Producto creado",
       "update": "Producto actualizado",
       "price_rule": "Actualización por regla de precios",
+      "publication": "Publicación actualizada",
       "image_saved": "Imagen guardada",
       "image_removed": "Imagen quitada",
       "image_record": "Registro de imagen",
@@ -415,6 +428,7 @@
       "price_update_divisor": "Divisor de la regla de precios",
       "ocr_price_division": "División OCR",
       "is_active": "Estado de actividad",
+      "is_publish": "Publicación",
       "provider_id": "Proveedor",
       "business_id": "Negocio"
     }
@@ -860,7 +874,8 @@
       "is_offer_enabled": "Activa el uso del precio alternativo en nuevas ventas. Desactivarlo conserva el importe configurado.",
       "has_stock": "Disponibilidad que eliges manualmente. No cuenta unidades; sólo los productos disponibles pueden agregarse a una venta.",
       "provider_id": "Proveedor asociado al producto. Puedes dejarlo sin asignar.",
-      "is_active": "Permite usar el producto. Un producto inactivo se conserva en el historial y no puede agregarse a nuevas ventas."
+      "is_active": "Permite usar el producto. Un producto inactivo se conserva en el historial y no puede agregarse a nuevas ventas.",
+      "is_publish": "Marca el producto para el futuro ecommerce. El estado de publicación no afecta las ventas en POS."
     },
     "image_choose": "Agregar imagen",
     "image_change": "Cambiar imagen",

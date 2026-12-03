@@ -230,6 +230,52 @@ describe('Reviewed product confirmation command', () => {
     expect(invoice.extracted_items[2]).not.toHaveProperty('provider_id');
   });
 
+  it('keeps publication paired with its revision only on explicit existing catalog edits', () => {
+    const items = normalizeOcrProducts([
+      initial,
+      {
+        ...update,
+        product: { ...product, code: 'Update-12', is_publish: true },
+        expected_publication_version: 2,
+      },
+      { ...manual, changes: { is_publish: false }, expected_publication_version: 3 },
+    ]);
+    expect(items[0]).not.toHaveProperty('product.is_publish');
+    expect(items[0]).not.toHaveProperty('expected_publication_version');
+    expect(items[1]).toMatchObject({ product: { is_publish: true }, expected_publication_version: 2 });
+    expect(items[2]).toMatchObject({ changes: { is_publish: false }, expected_publication_version: 3 });
+
+    const invoice = buildOcrInvoiceData(items, [
+      { id: '11', version: 1 },
+      { id: '12', version: 4 },
+      { id: '15', version: 5 },
+    ]);
+    expect(invoice.extracted_items[2]).toMatchObject({
+      selected_update_fields: ['is_publish'],
+      quantity: line.quantity,
+      cost_price: line.cost_price,
+    });
+    expect(invoice.extracted_items[1]).not.toHaveProperty('selected_update_fields');
+    for (const item of invoice.extracted_items) {
+      expect(item).not.toHaveProperty('is_publish');
+      expect(item).not.toHaveProperty('expected_publication_version');
+    }
+  });
+
+  it.each([
+    { ...initial, product: { ...product, is_publish: false } },
+    { ...initial, expected_publication_version: 1 },
+    { ...update, product: { ...product, is_publish: true } },
+    { ...update, expected_publication_version: 1 },
+    { ...manual, changes: { is_publish: 'false' }, expected_publication_version: 1 },
+    { ...manual, changes: { is_publish: null }, expected_publication_version: 1 },
+    { ...manual, changes: { is_publish: false }, expected_publication_version: '1' },
+    { ...manual, changes: { is_publish: false }, expected_publication_version: 0 },
+    { ...manual, changes: { is_publish: false }, expected_publication_version: 2147483648 },
+  ])('rejects invalid publication intent %#', (item) => {
+    expect(() => normalizeOcrProducts([item])).toThrow('business:cash_invalid_command');
+  });
+
   it.each(
     [
       [],

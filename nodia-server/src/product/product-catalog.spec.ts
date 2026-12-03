@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ValidationPipe } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
@@ -15,6 +16,45 @@ import { Product } from './entities/product.entity.js';
 import { FilterProductDto } from './dto/filter-product.dto.js';
 import { CreateProductLogDto } from './dto/create-product-log.dto.js';
 import { UpdateProductLogDto } from './dto/update-product-log.dto.js';
+import { BulkUpdateProductDto } from './dto/bulk-update-product.dto.js';
+
+describe('publication commands', () => {
+  const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+  const product = {
+    business_id: '11111111-1111-4111-8111-111111111111',
+    name: 'Product',
+    cost_price: 0,
+    cost_price_tax: 0,
+    sale_price: 10,
+  };
+  const create = (value: unknown) => pipe.transform(value, { type: 'body', metatype: CreateProductDto });
+  const update = (value: unknown) => pipe.transform(value, { type: 'body', metatype: UpdateProductDto });
+
+  it('accepts omission or literal false at creation', async () => {
+    await expect(create(product)).resolves.toMatchObject(product);
+    await expect(create({ ...product, is_publish: false })).resolves.toMatchObject({ is_publish: false });
+    await expect(create({ ...product, is_publish: true })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it.each([null, 0, 1, 'false', 'true'])('rejects non-booleans in create and update: %j', async (value) => {
+    await expect(create({ ...product, is_publish: value })).rejects.toMatchObject({ status: 400 });
+    await expect(update({ is_publish: value, expected_version: 1, expected_publication_version: 1 }))
+      .rejects.toMatchObject({ status: 400 });
+  });
+
+  it('accepts explicit boolean updates but excludes the publication fields in bulk or historical writes', async () => {
+    for (const is_publish of [false, true]) {
+      const command = { is_publish, expected_version: 1, expected_publication_version: 1 };
+      await expect(update(command)).resolves.toMatchObject(command);
+      await expect(pipe.transform({ items: [{ id: '1', ...command }] }, { type: 'body', metatype: BulkUpdateProductDto }))
+        .rejects.toMatchObject({ status: 400 });
+    }
+    await expect(pipe.transform({ is_publish: true }, { type: 'body', metatype: UpdateProductLogDto }))
+      .rejects.toMatchObject({ status: 400 });
+    await expect(update({ is_publish: true, expected_version: 1, expected_publication_version: '1' }))
+      .rejects.toMatchObject({ status: 400 });
+  });
+});
 
 describe('POS catalog invariants', () => {
   it('rejects the retired margin in DTOs and internal writers, including zero and null', async () => {
