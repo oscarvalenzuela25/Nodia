@@ -1,7 +1,7 @@
 import type { FC, MouseEvent } from "react";
-import { useState, useMemo } from "react";
+import { useId, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useLocation } from "react-router";
+import { Link, useNavigate, useLocation, type Location } from "react-router";
 import {
   List,
   ListItem,
@@ -36,6 +36,15 @@ import {
   NavItemText,
   ModuleHeaderButton,
   ModuleHeaderText,
+  SplitNavigation,
+  NavigationRail,
+  RailBrand,
+  RailItems,
+  RailButton,
+  NavigationPanel,
+  PanelHeading,
+  PanelItems,
+  PanelItemButton,
 } from "./styles";
 import type { SidenavItem } from "./types";
 import { activeNavigationItem } from "../../../routes/activeNavigationItem";
@@ -165,7 +174,9 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
   const location = useLocation();
   const theme = useTheme();
   const isLgUp = useMediaQuery(theme.breakpoints.up("lg"));
+  const panelId = useId();
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
+  const [preview, setPreview] = useState<{ location: Location; groupId: string }>();
 
   function destinationProps(path?: string) {
     if (demo && path) {
@@ -194,175 +205,167 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
 
   const activeItem = activeNavigationItem(location.pathname,
     menuItems.flatMap(item => item.subModules?.length ? item.subModules : [item]));
+  const groups = menuItems.filter(item => item.subModules?.length);
+  const previewGroup = preview?.location === location
+    ? groups.find(group => group.id === preview.groupId)
+    : undefined;
+  const activeGroup = groups.find(group => group.subModules?.some(item => item === activeItem));
+  const panelGroup = previewGroup ?? activeGroup ?? groups[0];
+  const isCollapsed = isLgUp && desktopCollapsed;
+  const isSplit = isLgUp && !isCollapsed && Boolean(panelGroup);
 
-  const drawerVariant = isLgUp ? "permanent" : "temporary";
-  const isCollapsed = desktopCollapsed;
+  function label(item: SidenavItem) {
+    return item.name || (item.nameKey ? t(item.nameKey) : item.id);
+  }
+
+  function renderDestination(item: SidenavItem, layout: "main" | "nested" | "rail" | "panel") {
+    const iconOnly = isCollapsed || layout === "rail";
+    const displayName = label(item);
+    const Button = layout === "rail" ? RailButton : layout === "panel" ? PanelItemButton : NavItemButton;
+    return (
+      <ListItem key={item.id} disablePadding sx={{ display: "block", mb: layout === "main" ? 1 : undefined }}>
+        <Tooltip title={iconOnly ? displayName : ""} placement="right" arrow>
+          <Button
+            aria-label={displayName}
+            selected={activeItem === item}
+            aria-current={activeItem === item ? "page" : undefined}
+            {...destinationProps(item.path)}
+            sx={{
+              ...(iconOnly && { justifyContent: "center" }),
+              ...(layout === "nested" && !iconOnly && { pl: "24px" }),
+            }}
+          >
+            {item.icon && (
+              <ListItemIcon sx={{ minWidth: 0, mr: iconOnly || layout === "panel" ? 0 : 2, color: "inherit" }}>
+                {item.icon}
+              </ListItemIcon>
+            )}
+            {!iconOnly && <NavItemText primary={displayName} />}
+          </Button>
+        </Tooltip>
+      </ListItem>
+    );
+  }
 
   return (
     <SidenavDrawer
-      variant={drawerVariant}
+      variant={isLgUp ? "permanent" : "temporary"}
       anchor="left"
       open={isLgUp ? true : mobileOpen}
       onClose={onDrawerToggle}
       collapsed={isCollapsed}
       demo={demo}
+      split={isSplit}
     >
-      <Box component="nav" aria-label={t("main_navigation")} sx={{ display: "flex", flexDirection: "column", gap: "32px" }}>
-        {!isCollapsed && (
-          <LogoContainer>
-            <LogoTitle>Nodia</LogoTitle>
-          </LogoContainer>
-        )}
-
-        <List disablePadding>
-          {menuItems.map((moduleItem) => {
-            const hasSubModules =
-              Boolean(moduleItem.subModules) &&
-              (moduleItem.subModules?.length ?? 0) > 0;
-
-            const displayName =
-              moduleItem.name ||
-              (moduleItem.nameKey ? t(moduleItem.nameKey) : moduleItem.id);
-
-            if (hasSubModules) {
-              const isModuleOpen = openModules[moduleItem.id] ?? true;
-
-              return (
-                <ListItem key={moduleItem.id} disablePadding sx={{ display: "block" }}>
-                  {isCollapsed ? (
-                    <Divider sx={{ my: 2 }} />
-                  ) : (
-                    <ModuleHeaderButton
-                      onClick={() => toggleModule(moduleItem.id)}
-                      aria-expanded={isModuleOpen}
+      {isSplit ? (
+        <SplitNavigation aria-label={t("main_navigation")}>
+          <NavigationRail>
+            <RailBrand aria-label="Nodia">N</RailBrand>
+            <RailItems disablePadding>
+              {menuItems.filter(item => !item.subModules?.length).map(item => renderDestination(item, "rail"))}
+              {groups.map((group, index) => (
+                <ListItem key={group.id} disablePadding data-group-start={index === 0 ? "" : undefined}>
+                  <Tooltip title={label(group)} placement="right" arrow>
+                    <RailButton
+                      aria-label={label(group)}
+                      aria-pressed={panelGroup === group}
+                      aria-controls={panelId}
+                      selected={panelGroup === group}
+                      onClick={() => setPreview({ location, groupId: group.id })}
                     >
-                      <Box sx={{ display: "flex", alignItems: "center", minWidth: 0 }}>
-                        {moduleItem.icon && (
-                          <ListItemIcon
-                            sx={{
-                              minWidth: 0,
-                              mr: 1.5,
-                              justifyContent: "center",
-                              color: "inherit",
-                            }}
-                          >
-                            {moduleItem.icon}
-                          </ListItemIcon>
-                        )}
-                        <ModuleHeaderText primary={displayName} />
-                      </Box>
-                      <KeyboardArrowDownIcon
-                        fontSize="small"
-                        sx={{
-                          transform: isModuleOpen
-                            ? "rotate(180deg)"
-                            : "rotate(0deg)",
-                          "@media (prefers-reduced-motion: no-preference)": {
-                            transition: theme.transitions.create("transform", {
-                              duration: theme.transitions.duration.shorter,
-                            }),
-                          },
-                          color: "inherit",
-                        }}
-                      />
-                    </ModuleHeaderButton>
-                  )}
-
-                  <Collapse
-                    in={isCollapsed ? true : isModuleOpen}
-                    timeout="auto"
-                    unmountOnExit
-                  >
-                    <List disablePadding>
-                      {moduleItem.subModules?.map((subItem) => {
-                        const subDisplayName =
-                          subItem.name ||
-                          (subItem.nameKey ? t(subItem.nameKey) : subItem.id);
-
-                        return (
-                          <ListItem
-                            key={subItem.id}
-                            disablePadding
-                            sx={{ display: "block" }}
-                          >
-                            <Tooltip title={isCollapsed ? subDisplayName : ""} placement="right" arrow>
-                              <NavItemButton
-                                aria-label={subDisplayName}
-                                isSubItem={!isCollapsed}
-                                selected={activeItem === subItem}
-                                aria-current={activeItem === subItem ? "page" : undefined}
-                                {...destinationProps(subItem.path)}
-                                sx={{
-                                  justifyContent: isCollapsed
-                                    ? "center"
-                                    : "initial",
-                                  ...(isCollapsed ? { pl: 1.5 } : { pl: "24px" }),
-                                }}
-                              >
-                                {subItem.icon && (
-                                  <ListItemIcon
-                                    sx={{
-                                      minWidth: 0,
-                                      mr: isCollapsed ? 0 : 2,
-                                      justifyContent: "center",
-                                      color: "inherit",
-                                      transition:
-                                        "color 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms",
-                                    }}
-                                  >
-                                    {subItem.icon}
-                                  </ListItemIcon>
-                                )}
-                                {!isCollapsed && (
-                                  <NavItemText primary={subDisplayName} />
-                                )}
-                              </NavItemButton>
-                            </Tooltip>
-                          </ListItem>
-                        );
-                      })}
-                    </List>
-                  </Collapse>
+                      {group.icon}
+                    </RailButton>
+                  </Tooltip>
                 </ListItem>
-              );
-            }
+              ))}
+            </RailItems>
+          </NavigationRail>
+          <NavigationPanel id={panelId} aria-labelledby={`${panelId}-title`}>
+            <PanelHeading id={`${panelId}-title`}>
+              {panelGroup.icon}
+              {label(panelGroup)}
+            </PanelHeading>
+            <PanelItems key={panelGroup.id} disablePadding>
+              {panelGroup.subModules?.map(item => renderDestination(item, "panel"))}
+            </PanelItems>
+          </NavigationPanel>
+        </SplitNavigation>
+      ) : (
+        <Box component="nav" aria-label={t("main_navigation")} sx={{ display: "flex", flexDirection: "column", gap: "32px" }}>
+          {!isCollapsed && (
+            <LogoContainer>
+              <LogoTitle>Nodia</LogoTitle>
+            </LogoContainer>
+          )}
 
-            return (
-              <ListItem
-                key={moduleItem.id}
-                disablePadding
-                sx={{ mb: 1, display: "block" }}
-              >
-                <Tooltip title={isCollapsed ? displayName : ""} placement="right" arrow>
-                  <NavItemButton
-                    aria-label={displayName}
-                    selected={activeItem === moduleItem}
-                    aria-current={activeItem === moduleItem ? "page" : undefined}
-                    {...destinationProps(moduleItem.path)}
-                    sx={{ justifyContent: isCollapsed ? "center" : "initial" }}
-                  >
-                    {moduleItem.icon && (
-                      <ListItemIcon
-                        sx={{
-                          minWidth: 0,
-                          mr: isCollapsed ? 0 : 2,
-                          justifyContent: "center",
-                          color: "inherit",
-                          transition:
-                            "color 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms",
-                        }}
+          <List disablePadding>
+            {menuItems.map((moduleItem) => {
+              const hasSubModules =
+                Boolean(moduleItem.subModules) &&
+                (moduleItem.subModules?.length ?? 0) > 0;
+
+              if (hasSubModules) {
+                const isModuleOpen = openModules[moduleItem.id] ?? true;
+
+                return (
+                  <ListItem key={moduleItem.id} disablePadding sx={{ display: "block" }}>
+                    {isCollapsed ? (
+                      <Divider sx={{ my: 2 }} />
+                    ) : (
+                      <ModuleHeaderButton
+                        onClick={() => toggleModule(moduleItem.id)}
+                        aria-expanded={isModuleOpen}
                       >
-                        {moduleItem.icon}
-                      </ListItemIcon>
+                        <Box sx={{ display: "flex", alignItems: "center", minWidth: 0 }}>
+                          {moduleItem.icon && (
+                            <ListItemIcon
+                              sx={{
+                                minWidth: 0,
+                                mr: 1.5,
+                                justifyContent: "center",
+                                color: "inherit",
+                              }}
+                            >
+                              {moduleItem.icon}
+                            </ListItemIcon>
+                          )}
+                          <ModuleHeaderText primary={label(moduleItem)} />
+                        </Box>
+                        <KeyboardArrowDownIcon
+                          fontSize="small"
+                          sx={{
+                            transform: isModuleOpen
+                              ? "rotate(180deg)"
+                              : "rotate(0deg)",
+                            "@media (prefers-reduced-motion: no-preference)": {
+                              transition: theme.transitions.create("transform", {
+                                duration: theme.transitions.duration.shorter,
+                              }),
+                            },
+                            color: "inherit",
+                          }}
+                        />
+                      </ModuleHeaderButton>
                     )}
-                    {!isCollapsed && <NavItemText primary={displayName} />}
-                  </NavItemButton>
-                </Tooltip>
-              </ListItem>
-            );
-          })}
-        </List>
-      </Box>
+
+                    <Collapse
+                      in={isCollapsed ? true : isModuleOpen}
+                      timeout="auto"
+                      unmountOnExit
+                    >
+                      <List disablePadding>
+                        {moduleItem.subModules?.map(item => renderDestination(item, "nested"))}
+                      </List>
+                    </Collapse>
+                  </ListItem>
+                );
+              }
+
+              return renderDestination(moduleItem, "main");
+            })}
+          </List>
+        </Box>
+      )}
     </SidenavDrawer>
   );
 };

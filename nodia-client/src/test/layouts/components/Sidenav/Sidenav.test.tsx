@@ -15,8 +15,19 @@ vi.mock("../../../../services/authorizationService", () => ({
   useAuthorizationContext: () => ({ data: useGeneralSettingsStore() }),
 }));
 
+function matchDesktop(desktop = true) {
+  return vi.spyOn(window, "matchMedia").mockImplementation(query => ({
+    matches: desktop && query.includes("min-width:1200px"), media: query,
+    onchange: null, addListener: vi.fn(), removeListener: vi.fn(),
+    addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
+  }));
+}
+
 describe("Sidenav", () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
   beforeEach(() => {
     useAuthStore.getState().logout();
     useAuthStore.getState().login({ token: "jwt", expiresAt: Date.now() + 900_000, user: { id: "42", name: "Test" } });
@@ -30,11 +41,7 @@ describe("Sidenav", () => {
     { viewport: "desktop", desktop: true },
   ])("hides News from a visitor in the $viewport sidebar", ({ desktop }) => {
     useAuthStore.getState().logout();
-    const mediaQuery = vi.spyOn(window, "matchMedia").mockImplementation(query => ({
-      matches: desktop && query.includes("min-width:1200px"), media: query,
-      onchange: null, addListener: vi.fn(), removeListener: vi.fn(),
-      addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
-    }));
+    const mediaQuery = matchDesktop(desktop);
     try {
       const router = createMemoryRouter([{
         path: "*", element: <Sidenav mobileOpen={!desktop} onDrawerToggle={vi.fn()} />,
@@ -127,6 +134,7 @@ describe("Sidenav", () => {
     { language: "en", home: "Home", section: "Custom reports" },
   ])("identifies collapsed icons on hover and keeps keyboard navigation in $language", async ({ language, home, section }) => {
     const user = userEvent.setup();
+    matchDesktop();
     await act(async () => { await i18n.changeLanguage(language); });
     act(() => {
       useGeneralSettingsStore.getState().setContext({
@@ -171,6 +179,56 @@ describe("Sidenav", () => {
     expect(screen.getByText(section)).toBeVisible();
     await user.hover(screen.getByRole("button", { name: section }));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
+
+  it("previews sections without navigation and restores the route's authorized section after navigation", async () => {
+    matchDesktop();
+    const user = userEvent.setup();
+    const tools = {
+      module_group_key: "tools",
+      translates: [{ key: "key", es: "Herramientas", en: "Tools" }],
+      modules: [{ key: "nodia_teacher", link: "/nodia-teacher", translates: [
+        { key: "key", es: "Nodia Teacher", en: "Nodia Teacher" },
+      ] }],
+    };
+    const admin = {
+      module_group_key: "settings",
+      translates: [{ key: "key", es: "Administración", en: "Administration" }],
+      modules: [{ key: "roles", link: "/roles", translates: [
+        { key: "key", es: "Roles", en: "Roles" },
+      ] }],
+    };
+    await act(async () => { await i18n.changeLanguage("es"); });
+    act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [tools, admin] }));
+    const toggle = vi.fn();
+    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen={false} onDrawerToggle={toggle} /> }],
+      { initialEntries: ["/roles/detail"] });
+    render(<RouterProvider router={router} />);
+
+    const toolsButton = screen.getByRole("button", { name: "Herramientas" });
+    const adminButton = screen.getByRole("button", { name: "Administración" });
+    expect(adminButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("region", { name: "Administración" })).toHaveAttribute("id", adminButton.getAttribute("aria-controls"));
+    expect(screen.getByRole("button", { name: "Roles" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: "Nodia Teacher" })).not.toBeInTheDocument();
+
+    toolsButton.focus();
+    await user.keyboard("{Enter}");
+    expect(toolsButton).toHaveFocus();
+    expect(router.state.location.pathname).toBe("/roles/detail");
+    expect(toolsButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Roles" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Nodia Teacher" }));
+    expect(router.state.location.pathname).toBe("/nodia-teacher");
+    expect(toggle).not.toHaveBeenCalled();
+
+    await act(() => router.navigate(-1));
+    expect(adminButton).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Roles" })).toHaveAttribute("aria-current", "page");
+    act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [tools] }));
+    expect(screen.queryByRole("button", { name: "Administración" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Roles" })).not.toBeInTheDocument();
+    expect(toolsButton).toHaveAttribute("aria-pressed", "true");
   });
 
   it("hides administrative links for a visitor even if stale assignments remain in memory", () => {

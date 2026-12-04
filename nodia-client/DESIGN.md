@@ -116,28 +116,26 @@
 +-------------------------------------------------------------------------------+
 | SIDENAV (272px)   | MAIN CONTENT AREA                                         |
 |                   | +-------------------------------------------------------+ |
-| [Logo "Nodia"]    | | TOPBAR (h: 64px)       [Lang ES/EN] [Theme] [Avatar]  | |
+| [N]      | Sección| | TOPBAR (h: 64px)       [Lang ES/EN] [Theme] [Avatar]  | |
 |                   | +-------------------------------------------------------+ |
-| > Inicio          | | PAGE HEADER (Padding: 32px)                           | |
+| Inicio   | Usuarios| | PAGE HEADER (Padding: 32px)                           | |
 |                   | |   Title (h4, 600)                 [+ Botón Principal] | |
-| v Ajustes         | |   Subtitle (body2, secondary)                         | |
-|   - Usuarios      | |-------------------------------------------------------| |
-|   - Roles         | | FILTER TOOLBAR                                        | |
-|   - Accionables   | |   [InputSearch (Search...)] [Filtro Avanzado] [Act/All] | |
-|   - Módulos       | |-------------------------------------------------------| |
+| Noticias | Roles  | |   Subtitle (body2, secondary)                         | |
+| Ajustes  | Acciones| |-------------------------------------------------------| |
+| Negocios | Módulos| | FILTER TOOLBAR                                        | |
+|                   | |   [InputSearch (Search...)] [Filtro Avanzado] [Act/All] | |
+|                   | |-------------------------------------------------------| |
 |                   | | GRID / DATA VIEW                                      | |
-| > Negocios        | |   [Card 1]     [Card 2]     [Card 3]     [Card 4]     | |
+|                   | |   [Card 1]     [Card 2]     [Card 3]     [Card 4]     | |
 |                   | |   [Card 5]     [Card 6]     ...                       | |
 +-------------------------------------------------------------------------------+
 ```
 
 1. **Sidenav (Desktop)**:
    - Ancho expandido: `272px` | Colapsado: `88px`.
-   - En modo colapsado, Inicio y cada módulo conservan nombre accesible y Tooltip MUI a la derecha con su etiqueta traducida. Disponible con mouse y foco de teclado; Escape lo cierra sin mover el foco. Al expandir o abrir el drawer móvil, los nombres siguen visibles y no se duplica el tooltip. Referencia: `docs/evidence/sidenav-collapsed-tooltips-20261031-r25.json`.
-   - Logotipo centrado arriba con `Karmatic Arcade` a 48px y gradiente de marca.
-   - Ítems de navegación con íconos Outlined (24px) alineados a la izquierda.
-   - Grupos colapsables con flecha rotatoria `KeyboardArrowDownIcon`.
-   - Estado seleccionado: Fondo `primary.main` y texto e icono `primary.contrastText`. Un borde interior marca hover sobre la opción activa.
+   - Carril con submenú elegido el 2026-12-04. Desde `lg`, el menú expandido usa un carril de `64px` con la marca «N», los accesos directos y los grupos del catálogo visible. Al elegir un grupo, el panel muestra sus módulos y mantiene la URL. Al navegar o volver por el historial, el panel sigue el grupo de la ruta. Si la ruta está fuera de los grupos, se muestra el primero disponible. Una cuenta sin grupos ve sus accesos directos etiquetados.
+   - El carril y la lista de módulos admiten scroll vertical. Los iconos del carril tienen nombre y tooltip traducidos. El grupo visible usa `aria-pressed` y el destino actual usa `aria-current="page"`. La selección del panel se indica con borde y tinte de la paleta.
+   - En modo colapsado, Inicio y cada módulo conservan nombre accesible y Tooltip MUI a la derecha con su etiqueta traducida. Disponible con mouse y foco de teclado. Escape lo cierra y el foco permanece en el icono. Referencia: `docs/evidence/sidenav-collapsed-tooltips-20261031-r25.json`.
 2. **Topbar (Desktop)**:
    - Altura mínima de `64px` y padding lateral de `32px` en escritorio. La superficie `background.paper` y el divisor interior inferior delimitan la barra superior.
    - Botón de colapso a la izquierda (`ArrowCircleLeftOutlinedIcon`).
@@ -338,7 +336,7 @@ Background: pure black (#000000). Surface/cards: deep dark slate (#1a212b) with 
 Color accents: Electric lavender/indigo (#818cf8) as primary, bright teal (#2dd4bf) as secondary, soft warm amber (#fcd34d) for highlights. Active indicators use neon emerald dots with subtle 8px glow (#4ade80).
 Typography: "DM Sans" or clean geometric sans-serif with crisp hierarchy, buttons with textTransform: none.
 Layout:
-- Left persistent sidebar (272px width) featuring a glowing retro-arcade styled logo "Nodia", collapsible group navigation with outlined icons (Storefront, Security, Bolt, ViewModule, Settings), and highlighted active route.
+- Left persistent sidebar (272px width) with a 64px icon rail, a retro-arcade "N" mark, and a labeled panel that displays modules for the selected section. Highlight the active route with a tinted background and border.
 - Top bar with language switcher (ES/EN), dark/light toggle, and clean circular user avatar.
 - Main area with 32px padding, top header bar with title, subtitle, and primary "+ New" pill-shaped button.
 - Clean filter toolbar: rounded search bar with search icon, advanced filter button with counter chip, and segmented toggle button group (Active / Inactive / All).
