@@ -97,6 +97,15 @@
 
 # Módulos agrupados y orden persistido — contexto funcional
 
+## Evaluación de presentación — carril con submenú, 2026-12-04
+
+En el menú expandido de escritorio, el carril elige qué grupo muestra el
+submenú. La ruta visible determina el grupo al navegar o volver. El cambio
+solo presenta el catálogo, orden y destinos ya autorizados de otra forma.
+La evaluación no identifica cambios en conceptos, operaciones, interpretación
+de resultados, herramientas ni contexto publicado para NodiaAI.
+[Diseño de navegación](../../../../../nodia-client/DESIGN.md#51-layout-de-escritorio-desktop-layout---lg).
+
 ## Archivo de capturas de validación — 2026-11-16
 
 Por solicitud del usuario, las capturas binarias dejan de versionarse. El [catálogo de archivo](../../../../evidence/validation-images-archive-20261116.md) conserva tamaños, hashes y enlaces al commit original; se actualizan sólo referencias documentales. No cambia el resultado ni la fecha de las pruebas históricas, capacidades, contratos, permisos o publicación. La ficha conserva draft/unregistered y approval:null; no hay aceptación o verificación nueva por esta limpieza.
