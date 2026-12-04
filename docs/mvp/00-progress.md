@@ -1,5 +1,14 @@
 # Progreso del MVP — Nodia
 
+**Navegación de escritorio — 2026-12-04.** El candidato local adopta el
+carril con submenú. El grupo se puede explorar desde el carril y al navegar
+se selecciona el que corresponde a la ruta. Verificado en Chromium con el
+modo demo en claro y oscuro, menú compacto y drawer móvil a 390 px, y con
+regresiones de contexto autorizado e historial. Pasaron tipos, build y las
+3.798 pruebas del cliente. La validación autenticada
+en el entorno de uso queda pendiente. [Diseño](../../nodia-client/DESIGN.md#51-layout-de-escritorio-desktop-layout---lg) ·
+[QA CORE-02](../QA/Core.md).
+
 **Negocios — integración de ficha de producto, 2026-12-02.** PD-06
 integra la migración, el worker, el Server y el Client de la ficha. La
 versión anterior sigue leyendo una portada. El Client actual solicita
