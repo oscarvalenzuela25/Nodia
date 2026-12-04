@@ -1,0 +1,100 @@
+---
+{
+  "schema_version": 1,
+  "document_id": "nodia-ecommerce.storefront-and-publication",
+  "product_id": "nodia-ecommerce",
+  "kind": "feature",
+  "revision": 1,
+  "document_status": "draft",
+  "implementation": {
+    "status": "planned",
+    "notes": "Plan de catálogo web y publicación por tienda. Existe una selección editorial previa en Negocios."
+  },
+  "integration_status": "unregistered",
+  "maintainer": "PENDIENTE de designación por el proyecto Nodia",
+  "sources": [
+    {
+      "path": "docs/mvp/118-nodia-ecommerce-research-plan.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/nodia-reuse-audit.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/businesses/06-product-detail-publishing-plan.md",
+      "kind": "specification"
+    }
+  ],
+  "verification": {
+    "checked_on": null,
+    "evidence_paths": [],
+    "notes": "Investigación documental del 2026-12-04. Comprobación funcional pendiente."
+  },
+  "approval": null
+}
+---
+
+# Catálogo público y publicación — contexto funcional para NodiaAI
+
+## Qué resuelve y qué significa
+
+Ecommerce proyectaría fichas públicas de producto, colecciones, ofertas y
+variantes por tienda. La [ficha privada de Negocios](../../businesses/features/product-detail-and-publication.md)
+ya documenta `is_publish` y su revisión editorial. La publicación en una tienda
+y la disponibilidad para vender son estados propuestos de Ecommerce.
+[Producto](../README.md) · [Plan118 §3](../../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata).
+
+## Solicitudes en lenguaje natural
+
+| Solicitud ilustrativa | Intención | Datos faltantes o ambigüedad | Aclaración esperada |
+| --- | --- | --- | --- |
+| «¿Aparece este producto en mi tienda?» | Consultar la proyección pública. | Tienda, variante o SKU. | Distinguir visibilidad de existencia y de la marca de Negocios. |
+| «Publica la colección» | Cambiar visibilidad pública. | Tienda, fuente y ofertas elegibles. | Validar selección y remitir al flujo nativo de publicación previsto. |
+| «Muéstrame la factura de compra desde la tienda» | Acceder a un documento interno. | Autoridad y documento. | Remitir al flujo privado autorizado de Negocios cuando aplique. |
+
+## Operaciones y contratos
+
+| Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
+| --- | --- | --- | --- |
+| Listar o consultar oferta web | Lectura de proyección de tienda | Sin registrar | PENDIENTE de DTO público. Devuelve la oferta visible en el host correcto. |
+| Enlazar SKU y editar publicación | Escritura editorial nativa | Sin registrar | PENDIENTE de entidad y caso de uso. El comprador puede ver la revisión activa. |
+| Importar catálogo | Trabajo de alta con vista previa | Sin registrar | PENDIENTE de formato y recibo por fila. [Integración](../../../../features/nodia-ecommerce/integrations-and-chile.md). |
+
+## Datos mínimos y resolución de dudas
+
+Tienda, identificador de la ficha y variante o SKU de origen cuando la intención
+los requiere. Diferenciar precio mostrado, precio de checkout y costo interno.
+Fijar moneda, atributos públicos y política de disponibilidad para la consulta.
+
+## Reglas, acceso y restricciones
+
+La proyección pública lista atributos permitidos por tienda. El acceso a
+borradores, proveedores, costos, inventario detallado, archivos fuente y
+auditoría vive en sus superficies privadas. Las escrituras requieren autoridad
+editorial y revisión vigente. [ADR-128 propuesto](../../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
+
+## Filtros e informes
+
+Colección y búsqueda son candidatos iniciales. Estado, canal y datos de
+publicación se filtran desde el administrador autorizado. PENDIENTE de DTO,
+orden estable de paginado, idioma, moneda y regla de caché del índice.
+
+## Vista previa, confirmación y recuperación
+
+La vista previa debe mostrar la revisión, tienda, medios y elegibilidad. La
+confirmación de publicar o retirar produce una revisión rastreable e
+invalidación de lectura pública. La carga masiva requiere vista previa y
+recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN.
+
+## Integración y evidencia
+
+- [ ] Comprobados DTOs, catálogo por host, publicación y retiro desde la tienda.
+- [ ] Verificados autoridad, vigencia de precio y coexistencia con POS/OCR.
+- [ ] Resuelta integración conversacional y evidencia por alcance si se solicita.
+
+## Evolución y compatibilidad
+
+| Revisión | Cambio y fuente | Herramientas o contexto | Pendiente |
+| --- | --- | --- | --- |
+| 1 | Proyección propia en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md) y [auditoría](../../../../features/nodia-ecommerce/nodia-reuse-audit.md). | Contexto documental | Probar el vínculo de SKU y la publicación por tienda. |

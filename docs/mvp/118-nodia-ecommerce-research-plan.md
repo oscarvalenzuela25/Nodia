@@ -1,0 +1,254 @@
+# Nodia Ecommerce — investigación y plan de producto
+
+> Investigación del 2026-12-04. Propuesta para revisión, con implementación y aprobación pendientes.
+> Repositorio examinado en `origin/development`, commit `a07c0e086`.
+
+## Objetivo
+
+Crear una plataforma de comercio propia con Shopify como referencia de
+funcionalidad. La primera tienda debe resolver la venta completa y el segundo
+comercio debe poder repetir el recorrido con el mismo producto, configurando su
+dominio, identidad visual, catálogo, cobro, despacho y documentos. El catálogo
+puede partir de Negocios de Nodia, y `nodia-server` será el backend mediante un
+módulo Ecommerce. La tienda pública `nodia-ecommerce` usará el stack de
+`nodia-client`. La experiencia y la identidad visual serán propias.
+
+| Investigación | Qué aporta |
+| --- | --- |
+| [Matriz funcional de Shopify](../features/nodia-ecommerce/shopify-capability-matrix.md) | Capacidades del comerciante y comprador, condiciones de plan/país, evidencia primaria y entrega candidata. |
+| [Auditoría de reutilización de Nodia](../features/nodia-ecommerce/nodia-reuse-audit.md) | Contratos que existen en el commit base, autores de escrituras de stock y fronteras que hay que validar. |
+| [Integraciones y piloto chileno](../features/nodia-ecommerce/integrations-and-chile.md) | Pagos, logística, impuestos, privacidad, avisos y migración. Distingue la evidencia documental, sandbox y operación por comercio. |
+| [ADR-128 propuesto](../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md) | Ámbito por negocio y tienda, autoridad de stock, superficies y costo de las alternativas. |
+| [Fichas candidatas para NodiaAI](../nodia-ai/knowledge/nodia-ecommerce/README.md) | Vocabulario y límites del producto. Las fichas están en borrador, con integración conversacional sin registrar. |
+
+## 1. Qué significa paridad con Shopify
+
+La unidad de comparación es la tarea completa. Cada familia de la matriz
+identifica al actor, el resultado observable, las condiciones en Shopify y la
+vía propuesta en Nodia. La edición de un producto y una publicación rastreable,
+por ejemplo, se validan por separado. La gestión de pedidos debe demostrar el
+ciclo con cobro, despacho y reembolso comprobados.
+
+Shopify combina funciones del administrador y la tienda, productos adicionales y
+redes comerciales. Su documentación actual sitúa Shopify B2B base en Basic,
+Grow, Advanced y Plus, con diferencias en asignación directa y pagos avanzados.
+La disponibilidad de las extensiones de checkout depende de la pantalla y del
+plan. Chile se cubre con pasarelas externas según el listado de Shopify
+Payments y su directorio local. [B2B por plan](https://help.shopify.com/en/manual/b2b/getting-started/plan-features) ·
+[Extensiones de checkout](https://shopify.dev/docs/apps/build/checkout/technologies) ·
+[Países de Shopify Payments](https://help.shopify.com/en/manual/payments/shopify-payments/supported-countries) ·
+[Pasarelas en Chile](https://www.shopify.com/cl/aceptar-pagos-en-linea).
+
+La plataforma propia debe poder servir estos recorridos por etapas. El acceso
+a redes de terceros, hardware, financiamiento, crédito y servicios de merchant
+of record se evalúa por integración y elegibilidad. La etapa de paridad de
+ecosistema se mide por casos de uso conectados y proveedores disponibles.
+[Mapa de productos Shopify](https://help.shopify.com/en).
+
+## 2. Piloto comercial propuesto
+
+- Dos negocios independientes de ejemplo, con catálogo físico B2C, datos
+  sintéticos, marca y dominio diferentes. El país piloto **Chile**, la moneda
+  **CLP**, el idioma inicial **es-CL** y una ubicación de preparación por
+  comercio son hipótesis que deben contrastarse con el primer caso de uso.
+- Comprador invitado que encuentra un producto, elige variante si existe, ve
+  el total y plazo de entrega, paga en la pasarela, recibe la confirmación y
+  consulta su pedido. Despacho por zona tarifada y retiro en una ubicación con
+  instrucciones. La compra se recupera tras cerrar la pestaña o perder el
+  retorno de pago, mediante observación de Server y un acceso verificado.
+- Comercio que habilita su tienda, publica una selección de productos,
+  configura reglas, prepara y despacha un pedido, tramita una devolución,
+  concilia cobros y exporta. El inicio usa una pasarela alojada por tienda
+  calificada para el carril seleccionado. Las devoluciones se registran y se
+  reembolsan por la vía respaldada por ese carril.
+- La demostración de replicabilidad exige una segunda tienda configurada,
+  publicada y operada con el mismo artefacto desplegado, con un catálogo
+  distinto y ventas que afecten sólo al negocio correspondiente. Medir pasos,
+  intervenciones de soporte, tiempo de alta y los puntos que requieran código.
+
+### Alta, mantenimiento y salida de un comercio
+
+| Paso | Configuración propuesta y evidencia |
+| --- | --- |
+| Alta | Elegir negocio autorizado y propietario. Crear una tienda en borrador con ID estable y subdominio operativo. Asignar usuarios y permisos por acción y negocio. Probar rechazo de cruce entre comercios. |
+| Marca | Logo, colores, tipografía permitida, navegación, textos legales y secciones predefinidas con revisión, vista previa privada y activación reversible. Migrar configuraciones de plantilla por versión. |
+| Dominio | Verificar control DNS, aprovisionar HTTPS, elegir host canónico y gestionar redirecciones válidas. Estados explícitos desde pendiente hasta activo y revocado. En F1 el operador puede coordinar el alta DNS/TLS desde el procedimiento de servicio. |
+| Operación | Configurar moneda, zona horaria, remitente, origen, zonas, impuestos, política de devoluciones y credenciales por comercio. Validar cada integración con comprobaciones de configuración y ejecución identificadas. |
+| Datos | Cargar catálogo o enlazar productos de Negocios mediante vista previa y aviso de errores. Entregar al comercio un catálogo exportable y registrar encargados, retención, procesamiento de solicitudes de datos y restauración. |
+| Pausa y salida | Pausar compras nuevas, resolver pedidos, pagos y devoluciones pendientes, exportar, retirar dominio y revocar credenciales. Preservar registros sujetos a conservación y tramitar la eliminación o seudonimización que corresponda. |
+
+## 3. Arquitectura candidata
+
+```mermaid
+flowchart LR
+    Buyer[Comprador en dominio de tienda] --> Web[nodia-ecommerce]
+    Staff[Operador autenticado] --> Admin[nodia-client]
+    Web --> Storefront[API pública de Ecommerce]
+    Admin --> Management[API administrativa de Ecommerce]
+    Storefront --> Commerce[Módulo Ecommerce en nodia-server]
+    Management --> Commerce
+    Commerce --> Inventory[Inventario de Negocios]
+    POS[POS, Productos y OCR] --> Inventory
+    Commerce --> DB[(PostgreSQL)]
+    Inventory --> DB
+    Commerce --> Jobs[Cola durable y conciliación]
+    Jobs --> Partners[Pagos, envío, aviso y fiscalización]
+    Partners --> Callbacks[Recepción de señales del proveedor]
+    Callbacks --> Commerce
+```
+
+**Storefront.** Crear una app pública en el monorepo con React, TypeScript,
+Vite, React Router, MUI/Emotion, TanStack Query, Axios, React Hook Form/Zod,
+i18next y Vitest conforme al manifiesto de Client. Reutilizar primitivas,
+convenciones y contratos comunes cuando su compatibilidad se compruebe,
+incluidos sileo para acciones y boneyard-js para la carga inicial de datos.
+Cargar marca y catálogo por tienda. La administración seguirá en Client, con
+una ruta canónica candidata `/nodia-ecommerce/:storeId` y autoridad por el
+destino del módulo. [Stack de Client](../../nodia-client/package.json) ·
+[Guía de diseño](../../nodia-client/DESIGN.md) ·
+[Rutas estables](../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
+
+**Render público.** Comparar SSR con caché y prerender invalidado por revisión
+en F0. Usar el stack solicitado en ambos prototipos. Cada uno debe demostrar
+HTML del producto sin esperar hidratación, 404 real, metadatos coherentes,
+canónicos y sitemap por dominio, URL estable por producto y navegación
+indexable por colecciones. Medir cómo se actualiza una publicación y cómo se
+retira del CDN. Usar datos estructurados `Product` y `Offer` coherentes con el
+contenido visible, y `ProductGroup` cuando aplique a variantes. Limitar la
+indexación de búsquedas y facetas según reglas de URL y reservar páginas
+privadas para sesiones autorizadas. [Vite SSR](https://vite.dev/guide/ssr) ·
+[Prerender con React Router](https://reactrouter.com/how-to/pre-rendering) ·
+[Google sobre URLs de ecommerce](https://developers.google.com/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites) ·
+[Datos estructurados de variantes](https://developers.google.com/search/docs/appearance/structured-data/product-variants).
+
+**Server.** Módulo vertical NestJS, TypeORM y PostgreSQL, con DTOs, controladores
+delgados y casos de uso. La versión HTTP existente aloja las superficies
+de tienda pública, administración autenticada y entradas por pasarela.
+Empezar con módulos internos y puertos para cobros, despacho, correo y emisión
+fiscal. Inventario y Ecommerce necesitan una transacción común en los efectos
+locales. El trabajo remoto se observa con intentos durables y plazos acotados,
+y el proceso de background se integra al patrón operativo de Server después
+de verificar su compatibilidad. [Reglas de Server](../../nodia-server/AGENTS.md) ·
+[Paquete Server](../../nodia-server/package.json) ·
+[CI/CD del monorepo](../architecture/decisions/ADR-097-monorepo-production-release-pipeline.md).
+
+**Aislamiento.** Resolver el comercio desde un ámbito administrativo comprobado
+o desde un host de tienda activo y verificado en la entrada pública. Vincular
+consultas, FKs, objetos, recibos, caché, búsquedas, exportaciones y trabajos al
+negocio y la tienda que corresponden. Usar DTOs públicos con lista de campos,
+cachear sólo proyecciones anónimas por host, idioma, moneda y revisión, y excluir
+carrito, checkout, pedido y cuenta de caché compartida. Tokens de invitado con
+entropía suficiente, vigencia, revocación y alcance acotado. Pruebas de
+aislamiento con dos comercios y actores distintos en entorno aislado.
+[ADR-128 propuesto](../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
+
+### Datos y autoridad
+
+| Ámbito | Entidades candidatas | Fuente de verdad |
+| --- | --- | --- |
+| Negocio y canales | Negocio, tienda, dominio, configuración versionada, perfiles y canal | Negocios conserva identidad/propiedad. Ecommerce posee configuración de tienda y publicación por canal. |
+| Catálogo y precio | Ficha comercial, opciones, variantes, vínculo con SKU, oferta y colección | El SKU reutiliza identidad comercial de `Product` donde corresponda. La oferta pública posee atributos de venta web, política de precio y medios aprobados. |
+| Stock | Ubicación, saldo, reservas y movimientos referenciados | Una autoridad de inventario por SKU/ubicación. F0 resuelve el uso de `Product.stock` como saldo inicial y la transición de escritores. |
+| Compra | Carrito, cotización, pedido y líneas, comprador/invitado y dirección | Server recalcula. El pedido fija instantáneas de importes, descripciones, impuestos, despacho, políticas y moneda al aceptar la compra. |
+| Dinero | Intento, transacción, reembolso, evento y conciliación | El proveedor acredita el resultado remoto. Server lo verifica y lo registra, incluidos autorizaciones, capturas y anulaciones según el medio. Los montos usan unidades menores y moneda, con redondeo explícito. |
+| Cumplimiento | Preparación, seguimiento, devolución, documento fiscal, aviso y auditoría | Cada efecto se registra por pedido y fuente. Se permite conciliación por ítem, monto, referencia y resultado. |
+
+## 4. Compra, cobro y recuperación
+
+1. El carrito calcula una propuesta. Al confirmar, Server valida tienda,
+   oferta, SKU, precio vigente, descuentos aplicables, impuesto, entrega y
+   existencia. Si cambió el total o la entrega, mostrar el nuevo cálculo para
+   que el comprador lo acepte. Reservar
+   stock al iniciar un intento de pago y fijar el pedido pendiente en una
+   transacción. La vigencia de la reserva y la de la pasarela se califican juntas.
+2. Persistir intento y referencia antes de contactar la pasarela. Como contrato
+   interno, usar una clave de intención por tienda y operación ligada a los
+   datos confirmados. Una repetición idéntica recupera el recibo y un payload
+   distinto con la misma clave devuelve conflicto. Enviar una clave al proveedor
+   sólo cuando su API ofrece ese contrato para la operación.
+3. Tratar el retorno del navegador como entrada de observación. Verificar el
+   resultado desde Server con el mecanismo de la pasarela y comprobar comercio,
+   referencia, importe, moneda y estado antes de habilitar preparación. Deduplicar
+   señales por identidad del proveedor y sus efectos por transacción lógica.
+   Un timeout queda en verificación hasta disponer de observación suficiente.
+   La recuperación sin retorno acredita un estado verificable por el carril,
+   que puede ser el vencimiento o una excepción que requiera conciliación.
+4. Convertir la reserva al registrar el cobro pagable según la política del medio.
+   La liberación y la confirmación concurrentes se serializan. Ante un cobro
+   tardío con reserva vencida, intentar asignación atómica y, si falta stock,
+   registrar excepción para reembolso o resolución explícita. La notificación y
+   el documento fiscal siguen transiciones y reglas propias.
+5. Mantener estados de pedido, pago, preparación y devolución por separado. Una
+   devolución puede incluir varias líneas y un reembolso parcial confirmado
+   puede preceder o seguir a la recepción. Reponer únicamente tras decisión
+   sobre la unidad y un único movimiento. Conciliar bruto, reembolsos, comisiones
+   y liquidación según los datos efectivos del PSP.
+
+Desde el inicio, el operador debe poder encontrar por referencia un pago
+pendiente, una diferencia de conciliación o un reembolso inconcluso, con el
+siguiente paso de observación y acceso registrado. [Contratos divergentes y
+pruebas de pago](../features/nodia-ecommerce/integrations-and-chile.md).
+
+## 5. Entregas y dependencias
+
+| Entrega | Contenido | Resultado para cerrar el alcance |
+| --- | --- | --- |
+| F0 · Viabilidad | Probar límite tienda/negocio, dominio/caché, catálogo con SKU rastreado y transacción con POS. Comparar render y PSP en el carril candidato y relevar obligaciones del comercio. | Evidencia con dos comercios sintéticos, última unidad bajo concurrencia, retorno perdido/resultado incierto y resultado comparado de SEO. Límites, decisiones y datos del piloto registrados. |
+| F1.1 · Tienda y catálogo | Configuración reproducible, rol operador, plantillas versionadas, páginas/políticas, productos y variantes básicas, colecciones, búsqueda básica, precio base y oferta, disponibilidad, medios, alta inicial de catálogo y SEO. | La misma versión crea ambas tiendas y el comprador encuentra sólo sus productos. Importar en borrador, publicar, editar, retirar y revisar invalidación. Panel y sitio útiles a móvil y teclado. |
+| F1.2 · Compra completa | Carrito, invitado, cálculo, reserva, un PSP alojado y seguimiento básico. Validar despacho por zona, retiro, impuestos y fiscalización según el comercio piloto. | Compra, rechazo, expiración, duplicado, retiro, seguimiento, recuperación sin retorno y pago tardío comprobados. |
+| F1.3 · Operación y piloto | Gestión de pedidos, preparación, avisos, devolución y reembolso básico, conciliación, informes y export iniciales, soporte, backup/restauración y plan de corte. | Dos recorridos aislados con catálogo e identidad diferentes. Piloto cobrable condicionado a validación del comercio, cobro y devolución reales autorizados, conciliación y emisión fiscal si aplica. |
+| F2 · Madurez local y omnicanal | Varias ubicaciones, transferencias, transportistas y etiquetas, cuenta e historial, autoservicio y cambios, cupones y promociones combinables, automatizaciones, campañas, integraciones POS, reportes y canales. | Stock y pedidos sincronizados entre canales, reembolsos/fulfillment parcial y auditoría. Cada canal externo se califica por cuenta y país. |
+| F3 · Mercados y extensibilidad | Mercados, idiomas, monedas, aduanas, B2B, catálogos segmentados, suscripciones, checkout configurable, API/embeds, webhooks para integradores y temas versionados. | Evidencia por país, modalidad, cuenta y caso. Contratos de extensión con permisos, versiones, límites y conciliación por ámbito. |
+| E · Integraciones de ecosistema | Pagos acelerados y billeteras, redes de adquisición, marketplaces, partners, hardware, financiamiento y otros servicios comerciales. | Registro de necesidad de cliente, vía del partner, elegibilidad, coste y resultado probado cuando alguna se incorpore. |
+
+**Secuencia.** F0 fija el modelo de autoridad y los carriles. F1.1 puede avanzar
+en paralelo a la calificación de pagos y logística. F1.2 requiere inventario
+compartido viable y reglas de cobro/entrega. F1.3 depende del recorrido completo
+con observación y conciliación. Priorizar F2/F3 con datos del piloto y demandas
+de clientes. La matriz asigna alcance por capacidad y permite estimar por
+entrega después de comprobar los riesgos de F0.
+
+## 6. Calidad, operación y riesgos
+
+| Área | Evidencia requerida antes de adopción |
+| --- | --- |
+| Aislamiento | A/B con el mismo slug, códigos y rutas. Comprobar lista, detalle, imágenes, caché, export, notas de pedido, sesión, cambio de propietario, suspensión y callbacks de comercios distintos. |
+| Inventario y venta | Probar la última unidad entre POS y web, OCR y ajustes bajo reserva, cambio de precio concurrente, stock sin control, expiración, pago tardío, cancelación y devolución. Verificar transacciones con PostgreSQL y contratos existentes de POS. |
+| Incidencias de pago | Rechazo, abandono, retorno perdido, eventos duplicados/fuera de orden y caída durante el reembolso. Conciliar estado y monto por fuente, y comprobar alarmas y operación manual auditada. |
+| Móvil, a11y y SEO | Storefront y compra por teclado y lector, errores ligados a campos, manejo de foco, confirmación legible, varios anchos y moneda/idioma. Objetivo WCAG 2.2 AA en superficies propias, con recorrido externo separado por PSP. Verificar HTML, estado HTTP, canonical, sitemap y retiro. [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
+| Rendimiento | Fijar presupuesto por ruta tras medir prototipo en móvil y escritorio. Para tráfico suficiente usar p75 de LCP, INP y CLS, con las referencias de 2,5 s, 200 ms y 0,1 respectivamente. Medir TTFB, invalidación, consultas por página y efectos de terceros. [Core Web Vitals](https://web.dev/articles/vitals) |
+| Comercial y regulatorio | Checkout transparente, textos y plazos parametrizados, operación de solicitudes de privacidad, comprobante, flujo de devolución y retención acordada por comercio. Identificar dependencias del operador y evidencia oficial en [integraciones](../features/nodia-ecommerce/integrations-and-chile.md). |
+| Release y soporte | Construir y promover el storefront como unidad versionada en CI/CD. Validar compatibilidad con Server/worker y migraciones aditivas, staging separado, restauración aislada, rollback de frontend y pausa de compras con recepción/conciliación activa. |
+| Capacidad y costos | Medir por tienda altas, catálogo, sesiones, conversión, pedidos/retornos y horas de soporte. Separar coste compartido, coste por tienda y variable por pedido (PSP, envío, mensajes, documentos, almacenamiento/egreso). Simular escenarios con tarifas contratadas y volúmenes del piloto cuando existan. |
+
+Las regresiones unitarias cubrirán cotización, unidades de dinero y stock,
+políticas, parsing y transiciones. La integración aislada cubrirá persistencia,
+sesiones, autoridades, concurrencia, idempotencia y fallos entre sistemas.
+Redactar la suite funcional en [QA por producto](../QA/README.md) al implementar
+los recorridos. Registrar release, entorno, casos, suite de Negocios afectada y
+limpieza, con la cuenta activa `super_admin` para QA funcional y pruebas de
+autorización aisladas para roles específicos.
+
+## 7. Decisiones pendientes y primer paso
+
+- [x] **EC-00.0** Levantar la matriz Shopify, el punto de partida del monorepo,
+  alternativas de integración, propuesta técnica y continuidad documental.
+- [ ] **EC-00.1** Calificar la frontera tienda, negocio e inventario de F0.
+  Preparar un comercio A y B sintéticos, dos dominios de prueba, una última
+  unidad y un SKU legado. Ensayar publicación y caché por host, concurrencia
+  POS/web y comportamiento al vencer la reserva. Comparar SSR y prerender en
+  el mismo catálogo. Registrar el resultado en el ADR y el criterio de elección.
+- [ ] **EC-00.2** Confirmar el perfil y país del primer comercio. Reunir catálogo
+  de ejemplo, volumen, ubicaciones, zonas, política de devoluciones, mecanismo
+  tributario y necesidades de migración. Estos datos fijan las variantes de F1.
+- [ ] **EC-00.3** Seleccionar y calificar el PSP para ese comercio. Confirmar
+  carril de integración, tipo de cuenta, costos efectivos, autorización,
+  devolución parcial y conciliación. Documentar integraciones y dependencias
+  que requieran consentimiento, contrato o credenciales.
+- [ ] **EC-01** Construir y validar F1.1, F1.2 y F1.3 por alcance con evidencia.
+- [ ] **EC-02** Priorizar la expansión por resultados del piloto y solicitudes
+  de clientes. Registrar los cambios de alcance en esta planificación.
+
+La revisión actual es documental. Los valores del piloto y el alojamiento
+final del render permanecen como hipótesis. La sección de integraciones conserva
+qué requiere ensayo técnico y qué requiere una cuenta o comercio real.
