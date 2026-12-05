@@ -13,6 +13,7 @@ import {
 import type {
   CashMonthlySummary,
   CashMovementList,
+  CashMutationAttempt,
   CashMutationCommand,
   CashScope,
   CashWriteResult,
@@ -95,6 +96,147 @@ beforeEach(() => {
 });
 
 describe("Cash mutation recovery", () => {
+  it("waits for the draft to be written and blocks competing operations during preparation", async () => {
+    const { Wrapper } = prepare();
+    const saved = deferred<void>();
+    const capture = vi.fn<(attempt: CashMutationAttempt) => Promise<void>>(() => saved.promise);
+    const { result } = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    let submitted!: ReturnType<typeof result.current.submit>;
+    act(() => {
+      submitted = result.current.submit(command, capture);
+    });
+    const [attempt] = capture.mock.calls[0];
+    expect(result.current).toMatchObject({ busy: true, pending: true });
+    expect(sendCashMutation).not.toHaveBeenCalled();
+    await act(async () => {
+      expect(await result.current.submit(command, capture)).toBeUndefined();
+      expect(await result.current.recover()).toBeUndefined();
+      expect(await result.current.retry()).toBeUndefined();
+    });
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(getCashReceipt).not.toHaveBeenCalled();
+    expect(sendCashMutation).not.toHaveBeenCalled();
+    vi.mocked(sendCashMutation).mockResolvedValueOnce(committed(attempt.requestKey));
+    await act(async () => {
+      saved.resolve(undefined);
+      expect(await submitted).toEqual(committed(attempt.requestKey));
+    });
+    expect(sendCashMutation).toHaveBeenCalledExactlyOnceWith(scope.businessId, attempt.requestKey, command);
+    expect(result.current).toMatchObject({ busy: false, pending: false });
+  });
+
+  it("lets the next mount consult the receipt before explicitly retrying a draft interrupted during preparation", async () => {
+    const { Wrapper } = prepare();
+    const saved = deferred<void>();
+    const capture = vi.fn<(attempt: CashMutationAttempt) => Promise<void>>(() => saved.promise);
+    const initial = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    let submitted!: ReturnType<typeof initial.result.current.submit>;
+    act(() => {
+      submitted = initial.result.current.submit(command, capture);
+    });
+    const [attempt] = capture.mock.calls[0];
+    initial.unmount();
+    await act(async () => {
+      saved.resolve(undefined);
+      expect(await submitted).toBeUndefined();
+    });
+    expect(sendCashMutation).not.toHaveBeenCalled();
+
+    const { result } = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    act(() => {
+      expect(result.current.restorePending(attempt)).toBe(true);
+    });
+    vi.mocked(getCashReceipt).mockResolvedValueOnce({ request_key: attempt.requestKey, status: "unconfirmed" });
+    await act(async () => {
+      expect(await result.current.recover()).toMatchObject({ status: "unconfirmed" });
+    });
+    expect(sendCashMutation).not.toHaveBeenCalled();
+    vi.mocked(sendCashMutation).mockResolvedValueOnce(committed(attempt.requestKey));
+    await act(async () => {
+      expect(await result.current.retry()).toEqual(committed(attempt.requestKey));
+    });
+    expect(sendCashMutation).toHaveBeenCalledExactlyOnceWith(scope.businessId, attempt.requestKey, command);
+  });
+
+  it("retains the saved attempt if authentication refresh blocks dispatch", async () => {
+    const { Wrapper } = prepare();
+    const saved = deferred<void>();
+    const capture = vi.fn<(attempt: CashMutationAttempt) => Promise<void>>(() => saved.promise);
+    const { result } = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    let submitted!: ReturnType<typeof result.current.submit>;
+    act(() => {
+      submitted = result.current.submit(command, capture);
+      useAuthStore.getState().setRefreshing(true);
+    });
+    const [attempt] = capture.mock.calls[0];
+    await act(async () => {
+      saved.resolve(undefined);
+      expect(await submitted).toEqual({ request_key: attempt.requestKey, status: "unavailable" });
+    });
+    expect(sendCashMutation).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ busy: false, pending: true });
+
+    useAuthStore.getState().setRefreshing(false);
+    vi.mocked(getCashReceipt).mockResolvedValueOnce({ request_key: attempt.requestKey, status: "unconfirmed" });
+    await act(async () => {
+      expect(await result.current.recover()).toMatchObject({ status: "unconfirmed" });
+    });
+    expect(getCashReceipt).toHaveBeenCalledExactlyOnceWith(scope.businessId, attempt.requestKey, command);
+    expect(sendCashMutation).not.toHaveBeenCalled();
+  });
+
+  it.each(["actor", "business", "server session"] as const)("drops a draft write that resolves after changing %s", async (boundary) => {
+    const { Wrapper } = prepare();
+    const saved = deferred<void>();
+    const { result, rerender } = renderHook((selected) => useCashMutation(selected), {
+      initialProps: scope,
+      wrapper: Wrapper,
+    });
+    const tokenFor = (sid: string) => {
+      const claims = btoa(JSON.stringify({ sub: scope.actorId, sid, token_use: "access" })).replace(/=+$/, "");
+      return `fixture.${claims}.signature`;
+    };
+    if (boundary === "server session") useAuthStore.setState({ token: tokenFor(crypto.randomUUID()) });
+    let submitted!: ReturnType<typeof result.current.submit>;
+    act(() => {
+      submitted = result.current.submit(command, () => saved.promise);
+    });
+    if (boundary === "actor") {
+      useAuthStore.setState({
+        user: { id: "84", name: "New synthetic actor" },
+        sessionVersion: scope.sessionVersion + 1,
+      });
+    } else if (boundary === "server session") {
+      useAuthStore.setState({ token: tokenFor(crypto.randomUUID()) });
+    } else {
+      rerender(otherScope);
+      rerender(scope);
+    }
+    await act(async () => {
+      saved.resolve(undefined);
+      expect(await submitted).toBeUndefined();
+    });
+    expect(sendCashMutation).not.toHaveBeenCalled();
+    expect(getCashReceipt).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ busy: false, pending: false });
+  });
+
+  it("releases the lock when preparing the draft fails before dispatch", async () => {
+    const { Wrapper } = prepare();
+    const { result } = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    await act(async () => {
+      const rejected = result.current.submit(command, () => Promise.reject(new Error("Synthetic draft failure")));
+      await expect(rejected).rejects.toThrow("Synthetic draft failure");
+    });
+    expect(sendCashMutation).not.toHaveBeenCalled();
+    expect(result.current).toMatchObject({ busy: false, pending: false });
+    vi.mocked(sendCashMutation).mockImplementationOnce(async (_business, key) => committed(key));
+    await act(async () => {
+      expect(await result.current.submit(command)).toMatchObject({ status: "committed" });
+    });
+    expect(sendCashMutation).toHaveBeenCalledTimes(1);
+  });
+
   it("checks an unknown Caja write automatically and only replays the original key and body on retry", async () => {
     const { client, Wrapper } = prepare();
     const invalidate = vi.spyOn(client, "invalidateQueries");
@@ -183,7 +325,7 @@ describe("Cash mutation recovery", () => {
     expect(nextKey).not.toBe(firstKey);
   });
 
-  it("retries OCR with its exact original File and fields and updates every affected cache after commit", async () => {
+  it("restores an uncertain OCR confirmation after remount and retries with its original File and fields", async () => {
     const { client, Wrapper } = prepare();
     const invalidate = vi.spyOn(client, "invalidateQueries");
     const file = new File(["original bytes"], "factura.pdf", { type: "application/pdf" });
@@ -205,18 +347,50 @@ describe("Cash mutation recovery", () => {
       },
     };
     vi.mocked(sendCashMutation).mockRejectedValueOnce(new Error("Synthetic response lost"));
-    const { result } = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    const initial = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    const capture = vi.fn<(attempt: CashMutationAttempt) => void>(() => {
+      expect(sendCashMutation).not.toHaveBeenCalled();
+    });
     await act(async () => {
-      expect(await result.current.submit(draft)).toMatchObject({ status: "unavailable" });
+      expect(await initial.result.current.submit(draft, capture)).toMatchObject({ status: "unavailable" });
     });
     expect(sendCashMutation).toHaveBeenCalledTimes(1);
     expect(getCashReceipt).not.toHaveBeenCalled();
-    expect(result.current.pending).toBe(true);
+    expect(initial.result.current.pending).toBe(true);
     expect(invalidate).not.toHaveBeenCalled();
-    const key = vi.mocked(sendCashMutation).mock.calls[0][1];
+    const [attempt] = capture.mock.calls[0];
+    const key = attempt.requestKey;
+    expect(sendCashMutation).toHaveBeenCalledExactlyOnceWith(scope.businessId, key, attempt.command);
+    initial.unmount();
     draft.file = new File(["new bytes"], "replace.pdf", { type: "application/pdf" });
     draft.fields.invoice.total_amount = 1;
     draft.fields.items[0].line.name = "Edit after dispatch";
+
+    const { result } = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    act(() => {
+      expect(result.current.restorePending(attempt)).toBe(true);
+      expect(result.current.restorePending(attempt)).toBe(false);
+    });
+    expect(result.current.pending).toBe(true);
+    expect(result.current.outcome).toMatchObject({ status: "unavailable", request_key: key });
+    expect(getCashReceipt).not.toHaveBeenCalled();
+    expect(sendCashMutation).toHaveBeenCalledTimes(1);
+    vi.mocked(getCashReceipt).mockRejectedValueOnce(new Error("Synthetic receipt unavailable"));
+    await act(async () => {
+      expect(await result.current.recover()).toMatchObject({ status: "unavailable", request_key: key });
+    });
+    expect(result.current.pending).toBe(true);
+    expect(sendCashMutation).toHaveBeenCalledTimes(1);
+    vi.mocked(getCashReceipt).mockResolvedValueOnce({ request_key: key, status: "unconfirmed" });
+    await act(async () => {
+      expect(await result.current.recover()).toMatchObject({ status: "unconfirmed", request_key: key });
+    });
+    expect(result.current.pending).toBe(true);
+    expect(getCashReceipt).toHaveBeenCalledTimes(2);
+    expect(getCashReceipt).toHaveBeenNthCalledWith(1, scope.businessId, key, attempt.command);
+    expect(getCashReceipt).toHaveBeenNthCalledWith(2, scope.businessId, key, attempt.command);
+    expect(sendCashMutation).toHaveBeenCalledTimes(1);
+
     const confirmed = {
       request_key: key,
       operation: draft.operation,
@@ -246,6 +420,28 @@ describe("Cash mutation recovery", () => {
       businessKeys.detail(scope.businessId),
     ]) expect(invalidate).toHaveBeenCalledWith({ queryKey });
     expect(result.current.pending).toBe(false);
+  });
+
+  it.each([
+    ["another business", otherScope],
+    ["another actor", { ...scope, actorId: "84" }],
+    ["another session", { ...scope, sessionVersion: scope.sessionVersion + 1 }],
+  ])("does not adopt a confirmation from %s", async (_description, other) => {
+    const { Wrapper } = prepare();
+    const attempt: CashMutationAttempt = { scope, requestKey: crypto.randomUUID(), command };
+    useAuthStore.setState({
+      user: { id: other.actorId, name: "Synthetic actor" },
+      sessionVersion: other.sessionVersion,
+    });
+    const { result } = renderHook(() => useCashMutation(other), { wrapper: Wrapper });
+    act(() => {
+      expect(result.current.restorePending(attempt)).toBe(false);
+    });
+    expect(result.current.pending).toBe(false);
+    expect(await result.current.recover()).toBeUndefined();
+    expect(await result.current.retry()).toBeUndefined();
+    expect(getCashReceipt).not.toHaveBeenCalled();
+    expect(sendCashMutation).not.toHaveBeenCalled();
   });
 
   it("lets the user correct a locally rejected upload without a pending receipt", async () => {

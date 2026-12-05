@@ -675,11 +675,12 @@ describe("ProductsTab Component", () => {
     });
   });
 
-  it("edits and clears the catalog OCR preference with the product version, keeping the draft after a failed save", async () => {
+  it("edits catalog OCR preferences with the product version and keeps both draft inputs after a failed save", async () => {
     let product: ProductEntity = {
       ...mockProducts[0],
       version: 3,
       ocr_price_division: { divisor: 8, fields: ["cost_price"] },
+      ocr_stock_multiplier: 4,
     };
     vi.mocked(businessServices.getProducts).mockImplementation(async () => ({
       data: [product], meta: { total_items: 1, page: 1, limit: 25, total_pages: 1 },
@@ -687,44 +688,51 @@ describe("ProductsTab Component", () => {
     vi.mocked(businessServices.updateProduct)
       .mockRejectedValueOnce(new Error("Synthetic connection failure"))
       .mockImplementation(async (_, payload) => {
-        product = { ...product, version: (product.version ?? 0) + 1, ocr_price_division: payload.ocr_price_division };
+        product = { ...product, ...payload, version: (product.version ?? 0) + 1 };
         return product;
       });
     renderWithClient(<ProductsTab businessId="biz-123" />);
 
     const open = async () => {
       await user.click(await screen.findByTestId("product-actions-btn-prod-1"));
-      await user.click(await screen.findByRole("menuitem", { name: "Configurar división OCR" }));
-      return within(await screen.findByRole("dialog", { name: "Configurar división OCR" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Configurar ajustes OCR" }));
+      return within(await screen.findByRole("dialog", { name: "Configurar ajustes OCR" }));
     };
     const editor = await open();
     const divisor = editor.getByRole("textbox", { name: "Dividir entre" });
+    const multiplier = editor.getByRole("textbox", { name: "Multiplicar cantidad por" });
     expect(divisor).toHaveValue("8");
+    expect(multiplier).toHaveValue("4");
     expect(editor.getByRole("checkbox", { name: "Costo Base sin Impuesto" })).toBeChecked();
     expect(editor.queryByRole("checkbox", { name: "Recordar para próximas facturas" })).not.toBeInTheDocument();
 
     await user.clear(divisor);
     await user.type(divisor, "12");
+    await user.clear(multiplier);
+    await user.type(multiplier, "6");
     await user.click(editor.getByRole("checkbox", { name: "Precio Venta" }));
     const save = editor.getByRole("button", { name: "Guardar" });
     await user.click(save);
     await waitFor(() => expect(sileo.error).toHaveBeenCalled());
     expect(divisor).toHaveValue("12");
+    expect(multiplier).toHaveValue("6");
     expect(editor.getByRole("checkbox", { name: "Precio Venta" })).toBeChecked();
     await user.click(save);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Configurar división OCR" })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Configurar ajustes OCR" })).not.toBeInTheDocument());
     expect(businessServices.updateProduct).toHaveBeenLastCalledWith("prod-1", {
-      expected_version: 3, ocr_price_division: { divisor: 12, fields: ["cost_price", "sale_price"] },
+      expected_version: 3, ocr_price_division: { divisor: 12, fields: ["cost_price", "sale_price"] }, ocr_stock_multiplier: 6,
     });
 
     const reopened = await open();
     const reopenedDivisor = reopened.getByRole("textbox", { name: "Dividir entre" });
     expect(reopenedDivisor).toHaveValue("12");
-    await user.clear(reopenedDivisor);
-    await user.type(reopenedDivisor, "1");
+    const reopenedMultiplier = reopened.getByRole("textbox", { name: "Multiplicar cantidad por" });
+    expect(reopenedMultiplier).toHaveValue("6");
+    await user.clear(reopenedMultiplier);
+    await user.type(reopenedMultiplier, "1");
     await user.click(reopened.getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(businessServices.updateProduct).toHaveBeenLastCalledWith("prod-1", {
-      expected_version: 4, ocr_price_division: null,
+      expected_version: 4, ocr_stock_multiplier: null,
     }));
   });
 

@@ -1,9 +1,13 @@
-import { IsOptional, IsString, IsBoolean } from 'class-validator';
+import { IsOptional, IsString, IsBoolean, ValidateIf } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { RansackFilter } from '../../common/types/ransack.type.js';
 import { Provider } from '../entities/provider.entity.js';
 
 export class ProviderFilterDto implements RansackFilter<Provider> {
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  search?: string;
+
   @IsOptional()
   @IsString()
   name_cont?: string;

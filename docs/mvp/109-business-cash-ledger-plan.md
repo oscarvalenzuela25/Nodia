@@ -505,6 +505,13 @@ archivo de la intención mientras está pendiente y puede retener en sesión
 dispone del comando/archivo original, permite recuperar el estado y exige
 reconstruir la misma intención para reenviar con esa clave.
 
+La ampliación de Facturas OCR conserva además un borrador cifrado para
+recargar la misma pestaña. La copia contiene la revisión, el archivo y
+la intención exacta cuando hay un envío pendiente. Su recuperación consulta
+el recibo conforme a este apartado.
+[Plan94 §58](94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05) ·
+[ADR129 propuesto](../architecture/decisions/ADR-129-encrypted-ocr-invoice-draft.md).
+
 **Orden de persistencia.** Para operaciones que comparten recursos usar
 `READ COMMITTED`, el mismo manager y el siguiente orden, omitiendo filas
 que la operación no toca:

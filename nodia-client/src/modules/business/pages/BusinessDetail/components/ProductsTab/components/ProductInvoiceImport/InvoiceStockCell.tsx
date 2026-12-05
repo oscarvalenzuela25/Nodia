@@ -73,6 +73,15 @@ export default function InvoiceStockCell({ name, invoicedQuantity, review, resul
         {!result.error && result.projectedBalance !== undefined &&
           <> · {t("ocr_stock_projected", { balance: format(result.projectedBalance) })}</>}
       </Typography>
+      {!result.error && result.action && result.multiplier !== undefined && (
+        <Typography component="p" variant="caption" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+          {t("invoice_stock_multiplier.preview", {
+            quantity: invoicedQuantity.toLocaleString(i18n.language, { maximumSignificantDigits: 21 }),
+            multiplier: result.multiplier.toLocaleString(i18n.language, { maximumSignificantDigits: 21 }),
+            stock: format(result.action.quantity),
+          })}
+        </Typography>
+      )}
     </TableCell>
   );
 }

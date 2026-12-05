@@ -12,7 +12,7 @@ import { sileo } from "sileo";
 import { getServerErrorCode } from "../../../config/axiosInstance";
 import { getHttpErrorMessage, notifyHttpError } from "../../../config/httpFeedback";
 import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
-import useAuthStore, { hasActiveSession } from "../../../store/authStore";
+import useAuthStore, { browserSessionIdentity, hasActiveSession } from "../../../store/authStore";
 import i18n from "../../../translate";
 import { cashUuidSchema } from "./cashSchemas";
 import {
@@ -30,6 +30,7 @@ import type {
   CashCategoryFilters,
   CashCategoryOptions,
   CashMovementFilters,
+  CashMutationAttempt,
   CashMutationCommand,
   CashMutationOutcome,
   CashReceipt,
@@ -172,11 +173,8 @@ export function useCashMovement(scope: CashScope, id?: string, enabled = true) {
   });
 }
 
-type CashIntent = {
+type CashIntent = CashMutationAttempt & {
   owner: symbol;
-  scope: CashScope;
-  requestKey: string;
-  command: CashMutationCommand;
 };
 
 type MutationState = {
@@ -368,7 +366,10 @@ export function useCashMutation(scope: CashScope) {
     }
   };
 
-  const submit = async (command: CashMutationCommand) => {
+  const submit = async (
+    command: CashMutationCommand,
+    onStart?: (attempt: CashMutationAttempt) => void | Promise<void>,
+  ) => {
     if (!canStart() || intent.current?.owner === owner) return;
     const entry: CashIntent = {
       owner,
@@ -377,7 +378,50 @@ export function useCashMutation(scope: CashScope) {
       command: snapshotCommand(command),
     };
     intent.current = entry;
+    if (onStart) {
+      const sessionId = browserSessionIdentity(useAuthStore.getState())?.sessionId;
+      lock.current = entry;
+      setState({ owner, busy: true, pending: true, outcome: currentState?.outcome });
+      let ready = false;
+      try {
+        const preparing = onStart({ scope: entry.scope, requestKey: entry.requestKey, command: entry.command });
+        if (preparing !== undefined) await preparing;
+        // A refresh can pause transport while the saved command still owns this scope.
+        ready = intent.current === entry && isCurrent() &&
+          browserSessionIdentity(useAuthStore.getState())?.sessionId === sessionId;
+      } finally {
+        if (!ready) {
+          if (lock.current === entry) lock.current = null;
+          if (intent.current === entry) {
+            intent.current = null;
+            if (mounted.current === owner) setState(hasCashScope(entry.scope) ? currentState : undefined);
+          }
+        }
+      }
+      if (!ready) return;
+    }
     return run(entry, "submit");
+  };
+
+  const restorePending = (attempt: CashMutationAttempt): boolean => {
+    if (
+      !canStart() || intent.current?.owner === owner ||
+      JSON.stringify(cashScopeKey(attempt.scope)) !== scopeId ||
+      !cashUuidSchema.safeParse(attempt.requestKey).success
+    ) return false;
+    intent.current = {
+      owner,
+      scope: { ...scope },
+      requestKey: attempt.requestKey,
+      command: snapshotCommand(attempt.command),
+    };
+    setState({
+      owner,
+      busy: false,
+      pending: true,
+      outcome: { request_key: attempt.requestKey, status: "unavailable" },
+    });
+    return true;
   };
 
   const recover = async () => {
@@ -399,6 +443,7 @@ export function useCashMutation(scope: CashScope) {
     pending: currentState?.pending ?? false,
     outcome: currentState?.outcome,
     submit,
+    restorePending,
     recover,
     retry,
     reset,

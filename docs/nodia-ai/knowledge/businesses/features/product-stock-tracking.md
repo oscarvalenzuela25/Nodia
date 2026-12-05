@@ -4,11 +4,11 @@
   "document_id": "businesses.product-stock-tracking",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 6,
+  "revision": 7,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
-    "notes": "Productos, Facturas OCR y POS implementados localmente según Plan94 §47 y §51. El corte operativo y el retiro físico de la clasificación anterior están pendientes."
+    "notes": "Control de stock de Productos, Facturas OCR y POS implementado localmente según Plan94 §47 y §51. El multiplicador de §56 se verificó en navegador y PostgreSQL aislado. El corte operativo y el retiro físico de la clasificación anterior están pendientes."
   },
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento de Negocios y NodiaAI conforme AGENTS",
@@ -62,7 +62,7 @@ anterior como dato de compatibilidad.
 | Solicitud ilustrativa | Interpretación y tratamiento |
 |---|---|
 | «Muéstrame los productos con stock hasta cinco» | El filtro nativo incluye sólo los productos controlados, dentro del negocio y con saldo hasta cinco. Aclarar la unidad cuando sea relevante. El filtro se usa desde Productos. |
-| «Reponer con esta factura» | Remitir a la revisión nativa OCR. El campo Stock propone la cantidad extraída cuando el producto usa stock. La persona revisa el producto y confirma el valor del campo y el modo sumar o reemplazar. |
+| «Reponer con esta factura» | Remitir a la revisión nativa OCR. El campo Stock propone la cantidad de compra, con el multiplicador recordado si existe, cuando el producto usa stock. La persona revisa el producto y confirma el valor del campo y el modo sumar o reemplazar. |
 | «Descuenta lo que vendí» | Dirigir al POS manual para confirmar la venta. Las capacidades operativas de NodiaAI para ventas y reportes son de solo lectura. |
 
 ## Operaciones y contratos
@@ -79,8 +79,8 @@ anterior como dato de compatibilidad.
 Resolver el negocio y el producto exacto. Para ajustar desde OCR, usar
 cantidad explícita en la unidad del producto y elegir sumar o reemplazar.
 En productos vinculados y controlados, el campo Stock propone la cantidad
-extraída en modo **Sumar**, sin conversión de unidad. En productos nuevos
-parte vacío con saldo base de cero. La persona puede introducir, editar o
+de compra en modo **Sumar**, con conversión si hay un multiplicador. En
+productos nuevos parte vacío con saldo base de cero. La persona puede introducir, editar o
 borrar el ajuste.
 Vacío omite el ajuste. Cero es un valor explícito y reemplazar por cero
 agota el saldo. El saldo controlado admite hasta tres decimales. La
@@ -113,6 +113,33 @@ destino se toma su saldo y se restaura la propuesta basada en la factura,
 cuando el control está activo. Los recibos nativos permiten recuperar
 confirmaciones y evitan un segundo ajuste o descuento tras un reenvío.
 
+## Multiplicador de cantidad para stock desde OCR — 2026-12-05
+
+Para «la factura trae 4 kg y vendo en paquetes de 250 g», dirigir a la
+revisión nativa de Facturas OCR y abrir **Ajustar precios y stock**.
+En **Multiplicar cantidad por**, el valor **4** convierte las
+cuatro cantidades de compra en **16** unidades para el stock. El divisor
+de precios se configura por separado y los campos de la factura conservan
+sus cantidades e importes de compra.
+
+El catálogo recuerda el factor por producto. Facturas OCR lo recupera al
+reconocer el producto autorizado o al confirmar un vínculo. El multiplicador
+propuesto se puede editar para una sola factura o recordar al confirmar.
+Conservar la opción de recordar al guardar **1** elimina la preferencia.
+Desde **Configurar ajustes OCR** en Productos se puede cambiar el factor
+para próximas facturas.
+
+El cálculo se valida con la precisión y los límites del stock. El operador
+revisa el saldo y la cantidad a sumar o reemplazar. Puede introducir una
+cantidad explícita o dejarla vacía para omitir el movimiento. El factor puede
+estar guardado en un producto con el control apagado. En el flujo nativo,
+`ocr_stock_multiplier` omitido conserva la preferencia y `null` la retira.
+La autorización, la versión del producto y el recibo de la confirmación
+rigen la escritura en Negocios.
+
+[Plan94 §56](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05) ·
+[Caso NEG-26](../../../../QA/Negocios.md#casos).
+
 ## Integración y evidencia
 
 - [x] Plan, fuentes y estado documental enlazados.
@@ -129,3 +156,4 @@ confirmaciones y evitan un segundo ajuste o descuento tras un reenvío.
 | 3 | Ajuste de presentación en Productos, OCR y búsqueda de POS | La alineación, el ancho del campo y el indicador de carga sólo afectan la interfaz. El contexto funcional conserva los mismos conceptos de cantidad, saldo y confirmación. |
 | 4 | Propuesta de cantidad en el campo compacto de Stock de Facturas OCR | La factura conserva la cantidad extraída y el ajuste usa el valor del campo al confirmar. La regla se aplica en el borrador nativo. |
 | 5 | Control activo en altas y permiso de venta con stock cero | Los productos existentes conservan su control y saldo. El nuevo permiso nace apagado. [Plan94 §51](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29). |
+| 7 | Multiplicador de cantidad de compra por producto | El catálogo histórico parte sin preferencia y la factura conserva su cantidad original. [Plan94 §56](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05). |

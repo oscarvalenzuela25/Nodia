@@ -195,10 +195,10 @@ describe("ProvidersTab Component", () => {
 
   it("keeps the provider list and search after a contacts chunk failure, then retries without recreating the supplier", async () => {
     await createProviderThroughForm();
-    const search = screen.getByPlaceholderText("Buscar proveedores por nombre...");
+    const search = screen.getByPlaceholderText("Buscar proveedores por nombre o ID...");
     await user.type(search, "Proveedor");
     await waitFor(() => expect(businessServices.getProviders).toHaveBeenLastCalledWith(expect.objectContaining({
-      q: expect.objectContaining({ name_cont: "Proveedor" }),
+      q: expect.objectContaining({ search: "Proveedor" }),
     })));
     const opening = vi.spyOn(contactsLoader, "loadProviderContacts").mockRejectedValueOnce(new Error("synthetic chunk 404"));
     await user.click(screen.getByTestId("provider-contacts-101"));
@@ -375,7 +375,7 @@ describe("ProvidersTab Component", () => {
       limit: 50,
       q: {
         business_id_eq: "biz-123",
-        name_cont: undefined,
+        search: undefined,
         is_active_eq: true,
         s: "created_at desc",
       },
@@ -402,12 +402,24 @@ describe("ProvidersTab Component", () => {
         limit: 50,
         q: {
           business_id_eq: "biz-123",
-          name_cont: undefined,
+          search: undefined,
           is_active_eq: true,
           s: "created_at desc",
         },
       });
     });
+  });
+
+  it("pastes a full supplier ID as text and searches within the current business and activity filter", async () => {
+    renderWithClient(<ProvidersTab businessId="biz-123" />);
+    await screen.findByText("Lácteos del Sur");
+    const search = screen.getByPlaceholderText("Buscar proveedores por nombre o ID...");
+    await user.click(search);
+    await user.paste("9007199254740993");
+    await waitFor(() => expect(businessServices.getProviders).toHaveBeenLastCalledWith({
+      page: 1, limit: 50,
+      q: { business_id_eq: "biz-123", search: "9007199254740993", is_active_eq: true, s: "created_at desc" },
+    }));
   });
 
   it("downloads current view from the server with exact visible IDs and contacts", async () => {

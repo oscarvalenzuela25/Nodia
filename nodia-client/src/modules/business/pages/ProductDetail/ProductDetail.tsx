@@ -148,7 +148,7 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
     {original && overlay?.action === "history" && <ProductHistoryDrawer product={original} onClose={closeAction} />}
     {original && overlay?.action === "division" && <InvoicePriceDivision
       mode="catalog" product={original} disabled={isBusy} onClose={closeAction}
-      onSave={(ocr_price_division) => updateSnapshot({ ocr_price_division })}
+      onSave={updateSnapshot}
     />}
     {original && overlay?.action === "priceRule" && <PriceRuleEditor
       mode="products" businessId={scope.businessId} source={original} disabled={isBusy} onClose={closeAction}

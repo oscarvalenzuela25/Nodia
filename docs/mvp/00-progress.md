@@ -1,5 +1,23 @@
 # Progreso del MVP — Nodia
 
+**Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
+guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
+Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.
+[Plan94 §58](94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05).
+
+**Negocios — diagnóstico y recuperación de Facturas OCR, 2026-12-05.**
+La revisión identifica la otra fila o producto con el mismo código,
+permite buscar el proveedor por ID y recupera el borrador en la misma
+pestaña. Edge verificó la recuperación del envío con transporte sintético.
+PostgreSQL 16 aislado comprobó la búsqueda por ID exacto.
+[Plan94 §57](94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05).
+
+**Negocios — cantidad de stock desde OCR, 2026-12-05.** El candidato local
+incorpora un multiplicador por producto al diálogo de precios y stock.
+Edge con transporte simulado y Nest con PostgreSQL aislado comprobaron
+la vista previa, la persistencia del factor y su reutilización.
+[Plan94 §56](94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
+
 **Nodia Ecommerce — especificación del 2026-12-05.** El plan incorpora
 tickets con dependencias, pasos, contratos, pruebas y evidencia por
 entrega. El punto de continuación es EC-F0-01, que fija baseline y

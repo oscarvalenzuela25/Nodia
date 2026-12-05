@@ -4,7 +4,7 @@ import type { OcrConfirmationFields, OcrConfirmationItem } from "../../../../../
 import { isCashCivilDate } from "../../../../../../infrastructure/cashValues";
 import { PRODUCT_PRICE_MAX } from "../ProductModal/productPricing";
 import { INVOICE_OFFER_FIELDS, INVOICE_UPDATE_FIELDS, invoiceAliasNeedsReview, invoiceOptionError, invoiceStockUnitChanged, type InvoiceProvisionalRow, type InvoiceUpdateField } from "./helpers";
-import { evaluateInvoiceStock, invoiceStockTrackingChange, invoiceZeroSalesChange } from "./invoiceStock";
+import { evaluateInvoiceStock, invoiceStockMultiplierUpdate, invoiceStockTrackingChange, invoiceZeroSalesChange } from "./invoiceStock";
 import { invoicePriceUpdateNeedsReview, invoicePriceUpdatesOverlap } from "./invoicePriceUpdate";
 
 export const MAX_OCR_CONFIRMATION_ROWS = 500;
@@ -61,10 +61,13 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
   if (stock.error) invalid(stock.error);
   const trackingChange = invoiceStockTrackingChange(row.stockReview);
   const zeroSalesChange = invoiceZeroSalesChange(row.stockReview);
+  const multiplierUpdate = invoiceStockMultiplierUpdate(row.stockReview);
   const stockFields = {
     ...(trackingChange === undefined ? {} : { track_stock: trackingChange }),
     ...(zeroSalesChange === undefined ? {} : { allow_zero_stock_sales: zeroSalesChange }),
     ...(stock.action ? { stock_action: stock.action } : {}),
+    ...(stock.multiplier === undefined ? {} : { line_stock_multiplier: stock.multiplier }),
+    ...(multiplierUpdate === undefined ? {} : { ocr_stock_multiplier: multiplierUpdate }),
   };
   const line = {
     invoice_code: productText(row.invoice_code ?? row.code, "business:invoice_validation_code") || null,
@@ -129,7 +132,7 @@ export function invoiceConfirmationItem(row: InvoiceProvisionalRow, businessId: 
     invalid("business:invoice_match_invalid_product");
   }
   if (!match.fields.length && trackingChange === undefined && zeroSalesChange === undefined && !stock.action &&
-    !row.priceUpdate && row.ocrPriceDivisionUpdate === undefined) {
+    !row.priceUpdate && row.ocrPriceDivisionUpdate === undefined && multiplierUpdate === undefined) {
     invalid("business:ocr_stock_manual_change_required");
   }
   const changes = {

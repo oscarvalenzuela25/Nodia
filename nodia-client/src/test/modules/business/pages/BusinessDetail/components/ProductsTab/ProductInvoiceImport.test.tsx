@@ -402,6 +402,7 @@ describe("ProductInvoiceImport Component", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    useAuthStore.setState(state => ({ sessionVersion: state.sessionVersion + 1 }));
     useAuthStore.getState().login({ token: "synthetic-test-token", user: { id: "42", name: "Synthetic operator" }, expiresAt: Date.now() + 300_000 });
     vi.mocked(cashServices.getCashCategories).mockResolvedValue({ data: [cashCategory], meta: cashPage });
     vi.mocked(reserveObservation).mockReset().mockImplementation(async () => ({ version: 1, id: crypto.randomUUID() }));
@@ -423,6 +424,124 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(option);
     await waitFor(() => expect(screen.getByTestId("invoice-file-input")).toBeEnabled());
   };
+
+  it("identifies the affected row and the catalog provider after a concurrent barcode rejection", async () => {
+    setupCashBusiness();
+    const barcodeOwner: ProductEntity = {
+      id: "27", business_id: cashBusinessId, code: "KNOWN", name: "Producto del catálogo", alias: "Catálogo",
+      provider_id: "9007199254740993", barcode: "001234", cost_price: 100, cost_price_tax: 119, sale_price: 150,
+      stock: 0, is_active: false, version: 1,
+    };
+    vi.mocked(businessServices.getProducts)
+      .mockResolvedValueOnce({ data: [], meta: cashPage })
+      .mockResolvedValueOnce({ data: [barcodeOwner], meta: cashPage });
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("BARCODE-CONFLICT"));
+    vi.mocked(cashServices.sendCashMutation).mockRejectedValueOnce({
+      isAxiosError: true, response: { status: 409, data: { message: "product:barcode_conflict" } },
+    });
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "barcode.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+
+    const editBarcode = async (barcode: string) => {
+      await user.click(await screen.findByTestId("invoice-row-actions-0"));
+      await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
+      const form = within(await screen.findByRole("dialog"));
+      fireEvent.change(form.getByRole("textbox", { name: "Código de barras" }), { target: { value: barcode } });
+      await user.click(form.getByTestId("save-row-edit"));
+      await waitForDraftReady();
+    };
+    await editBarcode("001234");
+    const save = screen.getByTestId("submit-invoice-products");
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    expect(await screen.findByText(/Producto del catálogo.*9007199254740993/)).toBeVisible();
+    expect(screen.getByText(/Fila 1.*001234/)).toBeVisible();
+    expect(screen.getByTestId("error-dot-0")).toBeVisible();
+    expect(save).toBeDisabled();
+    expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
+
+    await editBarcode("001235");
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.queryByText(/Producto del catálogo.*9007199254740993/)).not.toBeInTheDocument();
+  });
+
+  it("restores edits after a rejected confirmation and lets the operator discard them on a later visit", async () => {
+    setupCashBusiness();
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("DRAFT-REJECTED"));
+    vi.mocked(cashServices.sendCashMutation).mockRejectedValueOnce({
+      isAxiosError: true, response: { status: 400, data: { message: "business:cash_invalid_command" } },
+    });
+    const invoiceImporter = <ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />;
+    const initial = renderWithClient(invoiceImporter);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "rejected.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+    const save = await screen.findByTestId("submit-invoice-products");
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await screen.findByText(i18n.t("business:invoice_ocr_draft.saved_after_rejection"));
+    fireEvent.change(screen.getByDisplayValue("DRAFT-REJECTED"), { target: { value: "DRAFT-CORRECTED" } });
+    initial.unmount();
+
+    const reopened = renderWithClient(invoiceImporter);
+    expect(screen.getByText(/Puedes retomar la revisión de rejected.pdf/)).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Retomar borrador" }));
+    expect(screen.getByDisplayValue("DRAFT-CORRECTED")).toBeVisible();
+    expect(screen.getByDisplayValue("rejected.pdf")).toBeInTheDocument();
+    expect(cashServices.getCashReceipt).not.toHaveBeenCalled();
+    expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
+    expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
+    reopened.unmount();
+
+    const discard = renderWithClient(invoiceImporter);
+    await user.click(screen.getByRole("button", { name: "Descartar borrador" }));
+    expect(screen.queryByRole("button", { name: "Retomar borrador" })).not.toBeInTheDocument();
+    expect(sileo.success).toHaveBeenCalledWith({ title: "Borrador descartado" });
+    discard.unmount();
+    renderWithClient(invoiceImporter);
+    expect(screen.queryByRole("button", { name: "Retomar borrador" })).not.toBeInTheDocument();
+  });
+
+  it("resumes an uncertain confirmation through its receipt and reuses the same command only on explicit retry", async () => {
+    setupCashBusiness();
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("DRAFT-PENDING"));
+    vi.mocked(cashServices.sendCashMutation).mockRejectedValueOnce(new AxiosError("Synthetic network error"));
+    vi.mocked(cashServices.getCashReceipt).mockImplementationOnce(async (_, request_key) => ({
+      status: "unconfirmed", request_key,
+    }));
+    mockConfirmation();
+    const invoiceImporter = <ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />;
+    const initial = renderWithClient(invoiceImporter);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "pending.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+    const save = await screen.findByTestId("submit-invoice-products");
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await screen.findByRole("button", { name: i18n.t("business:cash.receipt_check") });
+    const back = screen.getByRole("button", { name: i18n.t("business:back_to_catalog") });
+    expect(back).toBeEnabled();
+    await user.click(back);
+    expect(mockOnCancel).toHaveBeenCalledOnce();
+    initial.unmount();
+
+    const reopened = renderWithClient(invoiceImporter);
+    const [business, key, command] = vi.mocked(cashServices.sendCashMutation).mock.calls[0];
+    await user.click(screen.getByRole("button", { name: "Retomar borrador" }));
+    await waitFor(() => expect(cashServices.getCashReceipt).toHaveBeenCalledWith(business, key, command));
+    expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
+    expect(screen.getByDisplayValue("DRAFT-PENDING")).toBeDisabled();
+    await user.click(await screen.findByRole("button", { name: i18n.t("business:cash.receipt_retry") }));
+    await waitFor(() => expect(mockOnSuccess).toHaveBeenCalledOnce());
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[1]).toEqual([business, key, command]);
+    expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
+    reopened.unmount();
+    renderWithClient(invoiceImporter);
+    expect(screen.queryByRole("button", { name: "Retomar borrador" })).not.toBeInTheDocument();
+  });
+
   it("confirms removal of the chosen OCR row and restores focus after both outcomes", async () => {
     const invoice = syntheticAnalysis("REMOVE-ROW", "COOKIE-BOX");
     invoice.data.items.push(syntheticAnalysis("REMOVE-ROW", "COOKIE-UNIT").data.items[0]);
@@ -655,9 +774,12 @@ describe("ProductInvoiceImport Component", () => {
     })));
   });
 
-  it("divides the selected row prices, shows the marker, and preserves the invoice line at confirmation", async () => {
+  it("stages price division and stock conversion together while preserving the invoice line", async () => {
     setupCashBusiness();
-    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PRICE-DIVISION"));
+    const analysis = syntheticAnalysis("PRICE-DIVISION");
+    analysis.data.items[0].quantity = 4;
+    analysis.total_amount = 476;
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(analysis);
     mockConfirmation();
     renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
     await selectProvider();
@@ -666,28 +788,39 @@ describe("ProductInvoiceImport Component", () => {
     const actions = await screen.findByTestId("invoice-row-actions-0");
     const openDivision = async () => {
       await user.click(actions);
-      await user.click(screen.getByRole("menuitem", { name: "Dividir precios de la fila" }));
-      return within(await screen.findByRole("dialog", { name: "Dividir precios de la fila" }));
+      await user.click(screen.getByRole("menuitem", { name: "Ajustar precios y stock" }));
+      return within(await screen.findByRole("dialog", { name: "Ajustar precios y stock" }));
     };
     const first = await openDivision();
     const input = first.getByRole("textbox", { name: i18n.t("business:price_division.divisor") });
     expect(input).toHaveValue("1");
     expect(first.getByRole("checkbox", { name: "Recordar para próximas facturas" })).toBeChecked();
     await waitFor(() => expect(input).toHaveFocus());
+    const multiplier = first.getByRole("textbox", { name: "Multiplicar cantidad por" });
+    expect(multiplier).toHaveValue("1");
+    expect(first.getByRole("checkbox", { name: "Recordar el multiplicador para próximas facturas" })).toBeChecked();
     const save = first.getByRole("button", { name: "Guardar" });
     fireEvent.change(input, { target: { value: "0" } });
     expect(save).toBeDisabled();
     fireEvent.change(input, { target: { value: "2" } });
+    fireEvent.change(multiplier, { target: { value: "0" } });
+    expect(save).toBeDisabled();
+    fireEvent.change(multiplier, { target: { value: "4" } });
+    expect(first.getByText("4 × 4 = 16 para stock")).toBeVisible();
     await user.click(first.getByRole("checkbox", { name: i18n.t("business:product_cost_tax") }));
     await user.click(save);
     const row = within(screen.getByTestId("invoice-row-0"));
     expect(row.getByText("$50")).toBeInTheDocument();
     expect(row.getByText("$119")).toBeInTheDocument();
     expect(row.getByText("$80")).toBeInTheDocument();
+    expect(row.getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") })).toHaveValue("16");
     expect(row.getByRole("img", { name: "Esta fila tiene precios divididos por 2" })).toHaveTextContent("÷2");
     await waitFor(() => expect(actions).toHaveFocus());
     const reopened = await openDivision();
     expect(reopened.getByRole("textbox", { name: i18n.t("business:price_division.divisor") })).toHaveValue("2");
+    const reopenedMultiplier = reopened.getByRole("textbox", { name: "Multiplicar cantidad por" });
+    expect(reopenedMultiplier).toHaveValue("4");
+    fireEvent.change(reopenedMultiplier, { target: { value: "2" } });
     await user.click(reopened.getByRole("button", { name: "Cancelar" }));
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
 
@@ -696,19 +829,23 @@ describe("ProductInvoiceImport Component", () => {
       operation: "invoice_ocr_confirm",
       fields: expect.objectContaining({ items: [expect.objectContaining({
         line_cost_divisor: 2,
+        line_stock_multiplier: 4,
         ocr_price_division: { divisor: 2, fields: ["sale_price", "cost_price"] },
-        line: expect.objectContaining({ cost_price: 100 }),
+        ocr_stock_multiplier: 4,
+        stock_action: { mode: "add", quantity: 16 },
+        line: expect.objectContaining({ cost_price: 100, quantity: 4 }),
         product: expect.objectContaining({ cost_price: 50, cost_price_tax: 119, sale_price: 80 }),
       })] }),
     })));
   });
 
-  it("uses a remembered division in the OCR results before opening the row editor", async () => {
+  it("uses remembered price and stock adjustments before opening the row editor", async () => {
     setupCashBusiness();
     vi.mocked(businessServices.getProducts).mockResolvedValueOnce({ data: [{
       id: "12", business_id: cashBusinessId, code: "PACK", name: "Caja anterior", alias: "Caja",
-      cost_price: 5, cost_price_tax: 6, sale_price: 30, stock: 0, is_active: true, version: 2,
+      cost_price: 5, cost_price_tax: 6, sale_price: 30, stock: 0, track_stock: true, is_active: true, version: 2,
       ocr_price_division: { divisor: 2, fields: ["cost_price", "sale_price"] },
+      ocr_stock_multiplier: 4,
     }], meta: cashPage });
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PRICE-REMEMBERED", "PACK"));
     renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
@@ -720,6 +857,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(row.getByText("$50")).toBeInTheDocument();
     expect(row.getByText("$119")).toBeInTheDocument();
     expect(row.getByText("$80")).toBeInTheDocument();
+    expect(row.getByText("1 × 4 = 4 para stock")).toBeVisible();
     expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(1);
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
   });

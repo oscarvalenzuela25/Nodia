@@ -4,7 +4,7 @@
   "document_id": "businesses.product-price-calculator-and-invoice-binding",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 22,
+  "revision": 24,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -16,6 +16,18 @@
     {
       "path": "docs/mvp/94-business-point-of-sale-and-product-refactor.md",
       "kind": "specification"
+    },
+    {
+      "path": "docs/mvp/109-business-cash-ledger-plan.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/architecture/decisions/ADR-129-encrypted-ocr-invoice-draft.md",
+      "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/provider/provider.service.ts",
+      "kind": "implementation"
     },
     {
       "path": "docs/architecture/decisions/ADR-095-independent-product-prices-and-reviewed-invoice-binding.md",
@@ -529,3 +541,51 @@ facturas** incorpora la preferencia a la confirmación de esa factura.
 Los dos flujos nativos comparten la preferencia por producto y negocio.
 El guardado del catálogo utiliza la edición versionada de Productos.
 [Plan94 §54](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#54-configurar-la-división-ocr-desde-productos--2026-11-30).
+
+## Conflictos de código de barras y recuperación del borrador OCR — 2026-12-05
+
+Para «¿qué producto tiene este código?», dirigir a la revisión nativa de
+Facturas OCR. El bloqueo de duplicados indica la fila, su código de barras,
+el proveedor si se conoce y la fila o producto que coincide. Los ceros
+iniciales forman parte del código. El producto encontrado pertenece al
+mismo negocio y puede estar inactivo. Si se muestra un ID de proveedor se
+puede pegar en el buscador de **Proveedores**, que también busca por nombre.
+El filtro de actividad condiciona la lista de resultados.
+
+Para «volver a mi factura» o «no sé si se guardó», la revisión puede retomarse
+en la pestaña original con el mismo negocio y sesión. El borrador conserva
+archivo y campos revisados antes del envío. Cuando se vuelve al catálogo
+desde un conflicto bloqueante, guarda la revisión para continuar después.
+**Retomar borrador** consulta el recibo de una intención pendiente. Una
+confirmación ya registrada se recupera. Si el resultado sigue incierto y el
+estado permite reintentar, el operador puede reenviar la misma intención con
+su archivo y clave exacta. Un rechazo definitivo deja corregir los datos.
+La nueva confirmación usa su propia clave.
+
+La recuperación original conservaba el borrador en memoria. La autoridad
+corresponde al flujo nativo de Negocios, el negocio autorizado y el actor
+del recibo. La [recuperación al recargar](#recuperar-la-revisión-ocr-al-recargar--2026-12-05) amplía este flujo.
+[Plan94 §57](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05) ·
+[Plan109 §6.4](../../../../mvp/109-business-cash-ledger-plan.md#64-recibos-archivos-y-orden-de-locks) ·
+[QA de Negocios](../../../../QA/Negocios.md#casos).
+
+## Recuperar la revisión OCR al recargar — 2026-12-05
+
+Ante «recargué y quiero retomar la factura», indicar que abra el OCR del
+mismo negocio en la pestaña original, con la misma sesión, y elija
+**Retomar borrador**. La revisión cifrada conserva el comprobante, el
+proveedor, los datos de factura, los ajustes de producto y stock y las
+ediciones previas. Si ya se intentó confirmar, la recuperación compara la
+intención exacta con el estado del recibo antes de otro envío.
+
+Si el recibo confirma el guardado, se recupera el resultado. Si el recibo
+permite reintentar, el operador puede reenviar el mismo comando con el
+archivo y clave originales. Un rechazo definitivo permite corregir y
+confirmar con una clave nueva. Si el navegador indica que no pudo guardar
+una copia para la recarga, se conserva la revisión en memoria.
+
+El borrador pertenece al flujo nativo de Negocios y a la sesión y destino
+autorizados. Descartarlo quita la copia local. El recibo conserva la vía de
+consulta bajo la autoridad del actor original.
+[Plan94 §58](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05) ·
+[ADR129](../../../../architecture/decisions/ADR-129-encrypted-ocr-invoice-draft.md).
