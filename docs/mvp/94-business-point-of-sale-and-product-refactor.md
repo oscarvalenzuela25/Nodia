@@ -1627,8 +1627,8 @@ quedan en el corte operativo. [ADR120 propuesto](../architecture/decisions/ADR-1
   Un producto vinculado toma la configuración y saldo vigentes del catálogo.
   Con el control apagado la celda muestra `—`, sin input ni botón de modo.
 - Con el control encendido, el campo compacto propone la cantidad extraída de
-  la factura para editarla directamente. La propuesta se copia sin convertir
-  unidades. El botón de modo admite teclado y tacto. El tooltip inicial indica
+  la factura para editarla directamente, con la conversión de [§56](#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05)
+  cuando hay un multiplicador. El botón de modo admite teclado y tacto. El tooltip inicial indica
   **Sumar al stock**. Al pulsarlo cambia a **Reemplazar el stock**, con etiqueta
   accesible y tooltip que reflejan el modo seleccionado. Borrar la cantidad
   omite el ajuste. `0` explícito es válido, incluido reemplazar el saldo por cero.
@@ -2159,6 +2159,8 @@ preferencia o su historial.
 
 ## 54. Configurar la división OCR desde Productos — 2026-11-30
 
+La acción del catálogo se llama **Configurar ajustes OCR** desde [§56](#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
+
 En **Negocios → Market → Productos**, el menú de acciones de la fila o
 tarjeta móvil ofrece **Configurar división OCR**. El diálogo abre con la
 preferencia vigente de ese producto. El valor inicial es **1** cuando el
@@ -2251,3 +2253,76 @@ Client pasó el tipado y la compilación, lint y la suite de 3.799 pruebas
 en 486 archivos. Se repitieron 31 pruebas focalizadas del catálogo y de
 la consulta de historial con el código final. `knowledge:check` conservó
 48 documentos y 50 fragmentos publicados.
+
+## 56. Multiplicador de cantidad para stock desde OCR — 2026-12-05
+
+**Ajustar precios y stock** en la revisión de una fila de Facturas OCR incorpora
+un multiplicador de cantidad para el stock. El factor inicial es **1**
+si el producto carece de una preferencia.
+El diálogo muestra la cantidad original y las unidades resultantes junto
+a **Multiplicar cantidad por**. El divisor y los campos de precio se
+configuran de forma independiente.
+Con 4 kg y cuatro paquetes de 250 g por kilo, el factor 4 propone 16
+unidades para stock.
+Si el costo neto por kilo es CLP 2.400, el divisor 4 conserva la regla de
+precios y propone CLP 600 por unidad. La factura conserva la cantidad de
+compra, el costo base y su total.
+
+Al guardar el diálogo se actualiza el borrador. Al cambiar el factor se
+recalcula desde la cantidad original de la línea. El campo **Stock** conserva
+**Sumar** y **Reemplazar**. Editar o borrar la cantidad en ese campo sustituye
+el cálculo para la factura actual. La cantidad se valida sin redondeo con
+hasta tres decimales y entre 0 y 2.147.483.647, junto con la validación del
+saldo resultante. Si el cálculo de un factor guardado queda fuera de rango
+o excede la precisión, la fila pide revisar la cantidad. Con el control de
+stock apagado se puede guardar el factor para después.
+
+El factor recordado se reutiliza al reconocer el mismo producto en una
+factura posterior o al elegirlo mediante el vínculo manual. Cambiar el
+vínculo toma la configuración del destino elegido.
+**Recordar el multiplicador para próximas facturas** es independiente de
+la opción del divisor.
+Desmarcarla limita el cambio a la factura actual. Confirmar el factor **1**
+con la opción marcada elimina la preferencia. **Configurar ajustes OCR**
+en Productos permite guardar ambas preferencias para futuras facturas con
+la edición versionada del catálogo.
+
+El catálogo guarda `ocr_stock_multiplier` por producto y negocio y registra
+la preferencia en su historial. Un valor persistido debe ser finito, positivo
+y distinto de 1. Omitir el campo conserva la preferencia y `null` la elimina.
+La [migración aditiva `1794240000000`](../../nodia-server/src/migrations/1794240000000-RememberProductOcrStockMultiplier.ts) inicializa las filas históricas sin
+preferencia. En la confirmación nativa se envía `line_stock_multiplier` si
+la cantidad de `stock_action` proviene del cálculo automático. Server
+comprueba exactamente el producto de la cantidad de la factura y el factor,
+valida el stock y guarda el ajuste y la preferencia con la factura y su
+recibo. El reenvío de la misma intención recupera el recibo original.
+
+En Codex se ingresaron los datos explícitos de la compra y se verificaron
+los dos cálculos por separado. La compra de 4 propuso 16 con factor 4 y 8
+al cambiar a factor 2. Aplicar el factor 4 al segundo ejemplo de 2,5 dio 10.
+Nodia presenta el cálculo sobre la fila real después de la extracción y
+guarda el factor con la confirmación comercial.
+
+[Caso NEG-26](../QA/Negocios.md#casos) ·
+[Ficha candidata](../nodia-ai/knowledge/businesses/features/product-stock-tracking.md#multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
+
+**Verificación local.** Edge recorrió el importador con una cuenta sintética
+`super_admin` y un transporte simulado. En español, a 1440 px, verificó
+4 × 4 = 16, costo de CLP 600 con el divisor 4, cancelación y retorno de foco.
+En inglés y tema oscuro, a 320 px, verificó la recuperación del factor 4,
+la propuesta de 10 para 2,5 kg, la validación de precisión y un reemplazo
+temporal por 5. La tarjeta móvil de Productos, a 390 px, permitió retirar
+el multiplicador conservando la preferencia de precios y el saldo. Los
+ajustes usaron las dos respuestas OCR de prueba obtenidas al analizar los
+archivos. Las dos confirmaciones y la edición de catálogo se observaron
+en el transporte del navegador.
+
+Nest con PostgreSQL 16 aislado verificó el ingreso de las 16 unidades,
+el costo de catálogo de CLP 600, la cantidad de factura de 4 y el total
+de CLP 9.600 en factura y egreso. La segunda confirmación reutilizó el
+factor y sumó 10. También pasaron la recuperación del mismo recibo sin
+duplicar el stock, el rechazo de una cantidad incompatible, el historial,
+la actualización desde datos históricos y la secuencia completa de 100
+migraciones en una base vacía. Pasaron los builds, lint, 3.858 pruebas de
+Client y 6.935 pruebas de Server, con una omitida en Server.
+Para adoptar el cambio, aplicar la migración y desplegar Server antes de Client.

@@ -59,6 +59,66 @@ describe('Reviewed product confirmation command', () => {
     expect(invoice.extracted_items[0]).not.toHaveProperty('stock_action');
   });
 
+  it.each([
+    [4, 4, 16],
+    [0.7, 3, 2.1],
+    [0.0005, 2, 0.001],
+    [1e-7, 1e7, 1],
+    [1_073_741_823.5, 2, 2_147_483_647],
+    [0, Number.MAX_VALUE, 0],
+  ])('validates %s times %s exactly and keeps %s as stock only', (quantity, multiplier, expected) => {
+    const [item] = normalizeOcrProducts([{
+      ...initial,
+      line: { ...line, quantity },
+      line_stock_multiplier: multiplier,
+      ocr_stock_multiplier: multiplier,
+      stock_action: { mode: 'add', quantity: expected },
+    }]);
+    expect(item).toMatchObject({
+      line_stock_multiplier: multiplier,
+      ocr_stock_multiplier: multiplier,
+      stock_action: { mode: 'add', quantity: expected },
+    });
+    expect(buildOcrInvoiceData([item], [{ id: '12', version: 1 }]).extracted_items[0]).toMatchObject({
+      quantity, cost_price: 440,
+    });
+    expect(buildOcrInvoiceData([item], [{ id: '12', version: 1 }]).extracted_items[0])
+      .not.toHaveProperty('line_stock_multiplier');
+  });
+
+  it.each([
+    [4, 4, 15],
+    [4, 4, undefined],
+    [4, '4', 16],
+    [4, 1, 4],
+    [4, 0, 0],
+    [4, -4, 16],
+    [4, null, 16],
+    [4, NaN, 16],
+    [4, Infinity, 16],
+    [0.0005, 3, 0.002],
+    [1e300, 1e300, 2_147_483_647],
+    [1_073_741_824, 2, 2_147_483_647],
+  ])('rejects invalid stock conversion %s times %s into %s', (quantity, multiplier, amount) => {
+    expect(() => normalizeOcrProducts([{
+      ...initial,
+      line: { ...line, quantity },
+      line_stock_multiplier: multiplier,
+      ...(amount === undefined ? {} : { stock_action: { mode: 'replace', quantity: amount } }),
+    }])).toThrow('business:cash_invalid_command');
+  });
+
+  it('accepts a standalone preference even with tracking off and accepts an explicit clear on a manual match', () => {
+    const [saved, cleared] = normalizeOcrProducts([
+      { ...initial, track_stock: false, ocr_stock_multiplier: 4 },
+      { ...manual, changes: {}, ocr_stock_multiplier: null },
+    ]);
+    expect(saved).toMatchObject({ track_stock: false, ocr_stock_multiplier: 4 });
+    expect(saved).not.toHaveProperty('stock_action');
+    expect(cleared).toMatchObject({ changes: {}, ocr_stock_multiplier: null });
+    expect(cleared).not.toHaveProperty('line_stock_multiplier');
+  });
+
   it('keeps explicit zero-stock permission and accepts a stock adjustment for new products', () => {
     const [created, reviewed] = normalizeOcrProducts([
       { ...initial, stock_action: { mode: 'add', quantity: 0.125 }, allow_zero_stock_sales: true },

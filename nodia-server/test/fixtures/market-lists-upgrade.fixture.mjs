@@ -231,6 +231,7 @@ export async function verifyMarketListsUpgrade(cleanDb, options, check) {
           price_update_divisor: 1,
           price_update_target_product_id: null,
           ocr_price_division: null,
+          ocr_stock_multiplier: null,
           is_publish: false,
           publication_version: 1,
         },

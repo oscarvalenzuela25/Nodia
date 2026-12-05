@@ -126,6 +126,7 @@ export interface ProductEntity {
   alias?: string | null;
   price_update_rule?: ProductPriceUpdateRule | null;
   ocr_price_division?: OcrPriceDivision | null;
+  ocr_stock_multiplier?: number | null;
   price_update_divisor?: number;
   cost_price: number;
   cost_price_tax: number;
@@ -162,6 +163,7 @@ export interface CreateProductPayload {
 export interface UpdateProductPayload {
   expected_version?: number;
   ocr_price_division?: OcrPriceDivision | null;
+  ocr_stock_multiplier?: number | null;
   price_update_rule?: ProductPriceUpdateRule | null;
   price_update_divisor?: number;
   price_update_target_expected_version?: number;
@@ -185,7 +187,7 @@ export interface UpdateProductPayload {
   expected_publication_version?: number;
 }
 
-export interface BulkUpdateProductItemPayload extends Omit<UpdateProductPayload, "ocr_price_division" | "is_publish" | "expected_publication_version"> {
+export interface BulkUpdateProductItemPayload extends Omit<UpdateProductPayload, "ocr_price_division" | "ocr_stock_multiplier" | "is_publish" | "expected_publication_version"> {
   id: string;
 }
 
@@ -517,6 +519,7 @@ export interface ProductLogEntity {
   price_update_rule?: ProductPriceUpdateRule | null;
   price_update_divisor?: number | null;
   ocr_price_division?: OcrPriceDivision | null;
+  ocr_stock_multiplier?: number | null;
   is_publish?: boolean | null;
   product_version?: number | null;
   event_type?: string;

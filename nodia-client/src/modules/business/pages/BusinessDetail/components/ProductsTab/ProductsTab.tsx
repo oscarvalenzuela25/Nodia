@@ -1441,9 +1441,9 @@ export const ProductsTab: FC<Props> = ({
       {/* Single Product Modal */}
       {ocrDivisionProduct?.business_id === businessId && (
         <InvoicePriceDivision mode="catalog" product={ocrDivisionProduct} disabled={isBusy || ocrDivisionProduct.version === undefined}
-          onClose={() => setOcrDivisionProduct(null)} onSave={async ocr_price_division => {
+          onClose={() => setOcrDivisionProduct(null)} onSave={async preferences => {
             await updateMutation.mutateAsync({ id: ocrDivisionProduct.id, payload: {
-              expected_version: ocrDivisionProduct.version, ocr_price_division,
+              expected_version: ocrDivisionProduct.version, ...preferences,
             } });
           }} />
       )}

@@ -427,6 +427,7 @@
       "price_update_rule": "Price rule",
       "price_update_divisor": "Price rule divisor",
       "ocr_price_division": "OCR price division",
+      "ocr_stock_multiplier": "OCR stock multiplier",
       "is_active": "Activity status",
       "is_publish": "Publication",
       "provider_id": "Supplier",
@@ -1166,9 +1167,10 @@
   "invoice_without_code": "No folio",
   "invoice_code_invalid": "Invalid invoice code",
   "invoice_price_division": {
-    "catalog_action": "Configure OCR price division",
+    "catalog_action": "Configure OCR adjustments",
     "catalog_help": "Choose which prices to divide for this product on future invoices. Enter 1 to clear the preference.",
-    "action": "Divide row prices",
+    "action": "Adjust prices and stock",
+    "heading": "Price division",
     "description": "Select the product prices you want to divide. Enter 1 to restore the original amounts.",
     "fields": "Prices to divide",
     "preview": "Row preview",
@@ -1181,6 +1183,18 @@
     "badge_description": "This row has prices divided by {{divisor}}",
     "saved": "Division applied to draft",
     "restored": "Original prices restored"
+  },
+  "invoice_stock_multiplier": {
+    "heading": "Quantity for stock",
+    "input": "Multiply quantity by",
+    "help": "Multiply the invoice quantity to calculate stock units. Use 1 to remove the multiplier.",
+    "preview": "{{quantity}} × {{multiplier}} = {{stock}} for stock",
+    "remember": "Remember the multiplier for future invoices",
+    "remember_help": "The multiplier will be saved to the product when you confirm the invoice.",
+    "invalid": "Enter a multiplier greater than zero.",
+    "quantity_invalid": "Review the multiplier. The stock quantity must be between 0 and 2,147,483,647 with up to three decimal places.",
+    "tracking_disabled": "Stock tracking is off. You can save the multiplier for when you turn it on.",
+    "saved": "Adjustments applied to the draft"
   },
   "price_division": {
     "open": "Divide {{field}}",

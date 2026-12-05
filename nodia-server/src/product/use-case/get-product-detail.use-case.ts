@@ -54,6 +54,7 @@ function projectDetail(product: Product, images: ProductDetailImage[]) {
         divisor: ocr_price_division.divisor,
         fields: ocr_price_division.fields,
       },
+      ocr_stock_multiplier: product.ocr_stock_multiplier ?? null,
       created_at: product.created_at,
       updated_at: product.updated_at,
     },

@@ -3,7 +3,7 @@ import { roundSalePrice } from "../../../../../../../../utils/salePrice";
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import InvoiceAliasReview from "./InvoiceAliasReview";
 import InvoicePriceReview from "./InvoicePriceReview";
-import InvoicePriceDivision, { InvoicePriceDivisionBadge } from "./InvoicePriceDivision";
+import InvoicePriceDivision, { InvoicePriceDivisionBadge, type InvoiceAdjustments } from "./InvoicePriceDivision";
 import InvoiceStockCell from "./InvoiceStockCell";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import InvoiceProductMatch from "./InvoiceProductMatch";
@@ -77,7 +77,6 @@ import {
 import type {
   ProductLogEntity,
   ProductEntity,
-  ProductPriceUpdateField,
   VerifyIaProviderItem,
 } from "../../../../../../infrastructure/types";
 import { DropzoneBox, ValidBadge, ErrorBadge } from "../../../../styles";
@@ -121,7 +120,7 @@ import {
   MAX_OCR_CONFIRMATION_ROWS,
   prepareInvoiceConfirmation,
 } from "./invoiceOcrConfirmation";
-import { evaluateInvoiceStock, invoiceStockTrackingChange, invoiceZeroSalesChange, observeInvoiceStock, setInvoiceStockTracking, type InvoiceStockReview } from "./invoiceStock";
+import { evaluateInvoiceStock, invoiceStockMultiplierUpdate, invoiceStockTrackingChange, invoiceZeroSalesChange, observeInvoiceStock, setInvoiceStockTracking, stageInvoiceStockMultiplier, type InvoiceStockReview } from "./invoiceStock";
 
 const parseNumericInput = (value: string): number => value.trim() ? Number(value) : Number.NaN;
 const numericInputValue = (value: number | undefined): string => typeof value === "number" && Number.isFinite(value) ? String(value) : "";
@@ -179,7 +178,7 @@ function ScopedProductInvoiceImport({
   const [matchingRow, setMatchingRow] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [aliasReview, setAliasReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [priceReview, setPriceReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
-  const [priceDivision, setPriceDivision] = useState<{ row: InvoiceProvisionalRow; trigger: HTMLElement | null } | null>(null);
+  const [rowAdjustment, setRowAdjustment] = useState<{ row: InvoiceProvisionalRow; trigger: HTMLElement | null } | null>(null);
   const [priceRuleRow, setPriceRuleRow] = useState<InvoiceProvisionalRow | null>(null);
   const [reviewedPriceRules, setReviewedPriceRules] = useState<string | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<{
@@ -369,7 +368,7 @@ function ScopedProductInvoiceImport({
     if (row.priceDivisionNeedsReview) return "business:invoice_price_division.review_required";
     const result = stockResults[index];
     return result.error ?? (row.manual_match?.fields.length === 0 && !result.action && !row.priceUpdate &&
-      row.ocrPriceDivisionUpdate === undefined &&
+      row.ocrPriceDivisionUpdate === undefined && invoiceStockMultiplierUpdate(row.stockReview) === undefined &&
       invoiceStockTrackingChange(row.stockReview) === undefined && invoiceZeroSalesChange(row.stockReview) === undefined ? "business:ocr_stock_manual_change_required" : undefined);
   });
   const priceRuleReview = rows.map(row => {
@@ -663,18 +662,24 @@ function ScopedProductInvoiceImport({
     return true;
   };
 
-  const closePriceDivision = () => {
-    const trigger = priceDivision?.trigger;
-    setPriceDivision(null);
+  const closeRowAdjustment = () => {
+    const trigger = rowAdjustment?.trigger;
+    setRowAdjustment(null);
     if (trigger) requestAnimationFrame(() => { if (trigger.isConnected) trigger.focus({ preventScroll: true }); });
   };
 
-  const handleApplyPriceDivision = (divisor: number, fields: readonly ProductPriceUpdateField[], remember: boolean) => {
-    if (isBusy || sourceChanged || analysisIntent.current || !priceDivision || !rows.includes(priceDivision.row)) return false;
-    const adjusted = stageInvoicePriceDivision(priceDivision.row, divisor, fields, remember);
-    if (!adjusted) return false;
-    setRows(previous => validateInvoiceRows(previous.map(row => row === priceDivision.row ? adjusted : row)));
-    sileo.success({ title: t(divisor === 1 ? "business:invoice_price_division.restored" : "business:invoice_price_division.saved") });
+  const handleApplyRowAdjustment = ({ price, stock }: InvoiceAdjustments) => {
+    if (isBusy || sourceChanged || analysisIntent.current || !rowAdjustment || !rows.includes(rowAdjustment.row)) return false;
+    const original = rowAdjustment.row;
+    const reviewed = price ? stageInvoicePriceDivision(original, price.divisor, price.fields, price.remember) : original;
+    if (!reviewed) return false;
+    const adjusted = stock ? {
+      ...reviewed,
+      stockReview: stageInvoiceStockMultiplier(reviewed.stockReview ?? observeInvoiceStock(), stock.multiplier, stock.remember),
+    } : reviewed;
+    setRows(previous => validateInvoiceRows(previous.map(row => row === original ? adjusted : row)));
+    sileo.success({ title: t(stock ? "business:invoice_stock_multiplier.saved"
+      : price?.divisor === 1 ? "business:invoice_price_division.restored" : "business:invoice_price_division.saved") });
     return true;
   };
 
@@ -1545,7 +1550,7 @@ function ScopedProductInvoiceImport({
                               if (!isBusy && !analysisIntent.current) setPriceRuleRow(row);
                             } : undefined}
                             onDividePrices={!sourceChanged ? trigger => {
-                              if (!isBusy && !analysisIntent.current) setPriceDivision({ row, trigger });
+                              if (!isBusy && !analysisIntent.current) setRowAdjustment({ row, trigger });
                             } : undefined}
                             onEdit={() => handleOpenEdit(idx)} onRemove={(trigger) => requestRemoveRow(row, trigger)} />
                         </Box>
@@ -1666,8 +1671,8 @@ function ScopedProductInvoiceImport({
         price={priceReview.row.sale_price} disabled={isBusy}
         onApply={handleApplyPrice} onClose={() => setPriceReview(null)} />}
 
-      {!sourceChanged && priceDivision && rows.includes(priceDivision.row) && <InvoicePriceDivision row={priceDivision.row}
-        disabled={isBusy} onApply={handleApplyPriceDivision} onClose={closePriceDivision} />}
+      {!sourceChanged && rowAdjustment && rows.includes(rowAdjustment.row) && <InvoicePriceDivision row={rowAdjustment.row}
+        disabled={isBusy} onApply={handleApplyRowAdjustment} onClose={closeRowAdjustment} />}
 
       {removal && <ConfirmDialog
         open

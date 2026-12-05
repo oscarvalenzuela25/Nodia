@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Negocios — cantidad de stock desde OCR, 2026-12-05.** El candidato local
+incorpora un multiplicador por producto al diálogo de precios y stock.
+Edge con transporte simulado y Nest con PostgreSQL aislado comprobaron
+la vista previa, la persistencia del factor y su reutilización.
+[Plan94 §56](94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
+
 **Nodia Ecommerce — especificación del 2026-12-05.** El plan incorpora
 tickets con dependencias, pasos, contratos, pruebas y evidencia por
 entrega. El punto de continuación es EC-F0-01, que fija baseline y

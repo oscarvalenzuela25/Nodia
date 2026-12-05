@@ -75,6 +75,7 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
     if (typeof value === "number") {
       if (moneyFields.includes(field)) return formatClp(String(value), language);
       if (field === "stock") return formatQuantity(value, language);
+      if (field === "ocr_stock_multiplier") return value.toLocaleString(locale, { maximumSignificantDigits: 21 });
       return numberFormat.format(value);
     }
     if (typeof value === "object") {

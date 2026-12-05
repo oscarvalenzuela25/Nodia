@@ -80,6 +80,9 @@ export class ProductLog {
   @Column({ type: 'jsonb', nullable: true })
   ocr_price_division: OcrPriceDivision | null;
 
+  @Column({ type: 'double precision', nullable: true })
+  ocr_stock_multiplier: number | null;
+
   @Column({ type: 'integer', nullable: true })
   product_version: number | null;
 

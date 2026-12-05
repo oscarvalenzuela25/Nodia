@@ -18,6 +18,7 @@ import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
+import { RememberProductOcrStockMultiplier1794240000000 } from '../dist/migrations/1794240000000-RememberProductOcrStockMultiplier.js';
 import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
 import { ProductService } from '../dist/product/product.service.js';
 import { Product } from '../dist/product/entities/product.entity.js';
@@ -106,6 +107,10 @@ try {
     await new LinkProductPriceUpdateRules1794170000000().up(stockRunner);
     await new RememberProductOcrPriceDivision1794180000000().up(stockRunner);
     await new AddProductPublication1794210000000().up(stockRunner);
+    const stockMultiplier = new RememberProductOcrStockMultiplier1794240000000();
+    await stockMultiplier.up(stockRunner);
+    await stockMultiplier.down(stockRunner);
+    await stockMultiplier.up(stockRunner);
     await stockRunner.commitTransaction();
   } finally {
     if (stockRunner.isTransactionActive) await stockRunner.rollbackTransaction();
@@ -128,6 +133,18 @@ try {
   await assert.rejects(() => db.query('UPDATE products SET stock=1.0001 WHERE id=$1', [legacyProduct.id]),
     /ck_products_stock_balance/);
   checks.push('stock_migration_preserves_legacy_balance_and_guards_precision_and_activation');
+  assert.deepEqual(await db.query(
+    'SELECT ocr_stock_multiplier FROM products WHERE id=$1', [legacyProduct.id],
+  ), [{ ocr_stock_multiplier: null }]);
+  assert.deepEqual(await db.query(
+    'SELECT ocr_stock_multiplier FROM product_logs WHERE id=$1', [legacyLog.id],
+  ), [{ ocr_stock_multiplier: null }]);
+  for (const invalid of [0, 1, -4, 'NaN', 'Infinity']) {
+    await assert.rejects(() => db.query(
+      'UPDATE products SET ocr_stock_multiplier=$2 WHERE id=$1', [legacyProduct.id, invalid],
+    ), /ck_products_ocr_stock_multiplier/);
+  }
+  checks.push('ocr_stock_multiplier_migration_round_trip_preserves_legacy_stock_and_rejects_invalid_factors');
   const actor = { userId: '3', sessionId: businessAccessTestSession('3') };
   const suppliers = new ProviderService(db.getRepository(Provider));
   const normal = await suppliers.create({ business_id: business, name: 'Manual supplier' }, undefined, actor);

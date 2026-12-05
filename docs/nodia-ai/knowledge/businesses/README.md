@@ -4,7 +4,7 @@
   "document_id": "businesses",
   "product_id": "businesses",
   "kind": "product",
-  "revision": 85,
+  "revision": 86,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -912,3 +912,11 @@ una fila o tarjeta móvil. El guardado modifica la preferencia para las
 próximas facturas y conserva los precios y el stock del catálogo.
 [Ficha candidata](features/product-price-calculator-and-invoice-binding.md#configurar-la-división-ocr-desde-productos--2026-11-30) ·
 [Plan94 §54](../../../mvp/94-business-point-of-sale-and-product-refactor.md#54-configurar-la-división-ocr-desde-productos--2026-11-30).
+
+## Multiplicador de cantidad para stock desde OCR — 2026-12-05
+
+La revisión de Facturas OCR propone unidades de inventario a partir de la
+cantidad de compra. La confirmación guarda el factor recordado en el
+producto. El catálogo permite configurar ese factor para futuras facturas.
+[Ficha candidata](features/product-stock-tracking.md#multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05) ·
+[Plan94 §56](../../../mvp/94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).

@@ -111,6 +111,24 @@ describe('native product price rule requests', () => {
     await expect(update(value)).rejects.toThrow();
   });
 
+  it('changes and clears the stock factor on a single product, preserving an omitted preference', async () => {
+    const ocr_stock_multiplier = 4;
+    expect(await update({ expected_version: 7, ocr_stock_multiplier }))
+      .toMatchObject({ expected_version: 7, ocr_stock_multiplier });
+    expect(await update({ expected_version: 7, ocr_stock_multiplier: null }))
+      .toMatchObject({ expected_version: 7, ocr_stock_multiplier: null });
+    expect((await update({ expected_version: 7 })).ocr_stock_multiplier).toBeUndefined();
+    await expect(pipe.transform({
+      items: [{ id: target, expected_version: 7, ocr_stock_multiplier }],
+    }, { type: 'body', metatype: BulkUpdateProductDto })).rejects.toThrow();
+  });
+
+  it.each([0, 1, -4, NaN, Infinity, '4'])('rejects invalid catalog stock factor %s', async (ocr_stock_multiplier) => {
+    await expect(update({ expected_version: 7, ocr_stock_multiplier })).rejects.toMatchObject({
+      response: { message: ['product:invalid_ocr_stock_multiplier'] },
+    });
+  });
+
   it('accepts a remembered OCR preference and its explicit clear only for a single product', async () => {
     const ocr_price_division = { divisor: 12, fields: ['cost_price', 'sale_price'] };
     expect(await update({ expected_version: 7, ocr_price_division }))

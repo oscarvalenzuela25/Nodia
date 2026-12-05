@@ -427,6 +427,7 @@
       "price_update_rule": "Regla de precios",
       "price_update_divisor": "Divisor de la regla de precios",
       "ocr_price_division": "División OCR",
+      "ocr_stock_multiplier": "Multiplicador de stock OCR",
       "is_active": "Estado de actividad",
       "is_publish": "Publicación",
       "provider_id": "Proveedor",
@@ -1166,9 +1167,10 @@
   "invoice_without_code": "Sin folio",
   "invoice_code_invalid": "Código o folio inválido",
   "invoice_price_division": {
-    "catalog_action": "Configurar división OCR",
+    "catalog_action": "Configurar ajustes OCR",
     "catalog_help": "Elige qué precios dividir para este producto en futuras facturas. Usa 1 para quitar la preferencia.",
-    "action": "Dividir precios de la fila",
+    "action": "Ajustar precios y stock",
+    "heading": "División de precios",
     "description": "Selecciona qué precios del producto quieres dividir. Escribe 1 para restaurar los importes base.",
     "fields": "Precios que se dividirán",
     "preview": "Vista previa de esta fila",
@@ -1181,6 +1183,18 @@
     "badge_description": "Esta fila tiene precios divididos por {{divisor}}",
     "saved": "División aplicada al borrador",
     "restored": "Precios base restaurados"
+  },
+  "invoice_stock_multiplier": {
+    "heading": "Cantidad para stock",
+    "input": "Multiplicar cantidad por",
+    "help": "Multiplica la cantidad de la factura para calcular las unidades de stock. Usa 1 para quitar el factor.",
+    "preview": "{{quantity}} × {{multiplier}} = {{stock}} para stock",
+    "remember": "Recordar el multiplicador para próximas facturas",
+    "remember_help": "El factor se guardará en el producto al confirmar la factura.",
+    "invalid": "Ingresa un multiplicador mayor que cero.",
+    "quantity_invalid": "Revisa el factor. La cantidad para stock debe estar entre 0 y 2.147.483.647 y tener hasta tres decimales.",
+    "tracking_disabled": "El seguimiento de stock está desactivado. Puedes guardar el factor para cuando lo actives.",
+    "saved": "Ajustes aplicados al borrador"
   },
   "price_division": {
     "open": "Dividir {{field}}",
