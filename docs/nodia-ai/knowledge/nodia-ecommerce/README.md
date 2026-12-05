@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/README.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/118-nodia-ecommerce-research-plan.md",
       "kind": "specification"
@@ -29,13 +33,16 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación documental del 2026-12-04. Comprobación funcional pendiente."
+    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
   },
   "approval": null
 }
 ---
 
 # Nodia Ecommerce — contexto de producto para NodiaAI
+
+El índice de implementación fija orden, contratos, pruebas y estado de cada entrega.
+[Especificación técnica](../../../features/nodia-ecommerce/implementation/README.md).
 
 ## Propósito y alcance
 
@@ -94,3 +101,4 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | Revisión | Cambio | Fuente | Impacto |
 | --- | --- | --- | --- |
 | 1 | Plan de producto y vocabulario inicial. | [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) | Fichas candidatas e índice de conocimiento. |
+| 2 | Secuencia técnica y pruebas por ticket. | [Implementación](../../../features/nodia-ecommerce/implementation/README.md) | Contexto candidato. |

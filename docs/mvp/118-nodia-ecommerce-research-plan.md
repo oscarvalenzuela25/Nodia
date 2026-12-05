@@ -3,6 +3,10 @@
 > Investigación del 2026-12-04. Propuesta para revisión, con implementación y aprobación pendientes.
 > Repositorio examinado en `origin/development`, commit `a07c0e086`.
 
+La [especificación técnica del 2026-12-05](../features/nodia-ecommerce/implementation/README.md)
+detalla el orden, contratos, migraciones y pruebas de cada ticket. Para
+implementar, empezar por [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio).
+
 ## Objetivo
 
 Crear una plataforma de comercio propia con Shopify como referencia de
@@ -18,6 +22,7 @@ módulo Ecommerce. La tienda pública `nodia-ecommerce` usará el stack de
 | [Matriz funcional de Shopify](../features/nodia-ecommerce/shopify-capability-matrix.md) | Capacidades del comerciante y comprador, condiciones de plan/país, evidencia primaria y entrega candidata. |
 | [Auditoría de reutilización de Nodia](../features/nodia-ecommerce/nodia-reuse-audit.md) | Contratos que existen en el commit base, autores de escrituras de stock y fronteras que hay que validar. |
 | [Integraciones y piloto chileno](../features/nodia-ecommerce/integrations-and-chile.md) | Pagos, logística, impuestos, privacidad, avisos y migración. Distingue la evidencia documental, sandbox y operación por comercio. |
+| [Especificación de implementación](../features/nodia-ecommerce/implementation/README.md) | Tickets ordenados, dependencias, contratos compartidos, evidencia de cierre y trazabilidad de las 76 capacidades. |
 | [ADR-128 propuesto](../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md) | Ámbito por negocio y tienda, autoridad de stock, superficies y costo de las alternativas. |
 | [Fichas candidatas para NodiaAI](../nodia-ai/knowledge/nodia-ecommerce/README.md) | Vocabulario y límites del producto. Las fichas están en borrador, con integración conversacional sin registrar. |
 
@@ -233,21 +238,28 @@ autorización aisladas para roles específicos.
 
 - [x] **EC-00.0** Levantar la matriz Shopify, el punto de partida del monorepo,
   alternativas de integración, propuesta técnica y continuidad documental.
+- [x] **EC-00.0b** Especificar el recorrido para otro agente, desde el
+  laboratorio y contratos F1 hasta la expansión por familia, con criterios
+  de QA, migración, corte y recuperación. [Índice de tickets](../features/nodia-ecommerce/implementation/README.md).
 - [ ] **EC-00.1** Calificar la frontera tienda, negocio e inventario de F0.
+  Iniciar en [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio)
+  y continuar con los ensayos de ámbito, render e inventario.
   Preparar un comercio A y B sintéticos, dos dominios de prueba, una última
   unidad y un SKU legado. Ensayar publicación y caché por host, concurrencia
   POS/web y comportamiento al vencer la reserva. Comparar SSR y prerender en
   el mismo catálogo. Registrar el resultado en el ADR y el criterio de elección.
 - [ ] **EC-00.2** Confirmar el perfil y país del primer comercio. Reunir catálogo
   de ejemplo, volumen, ubicaciones, zonas, política de devoluciones, mecanismo
-  tributario y necesidades de migración. Estos datos fijan las variantes de F1.
+  tributario y necesidades de migración en [EC-F0-06](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio).
 - [ ] **EC-00.3** Seleccionar y calificar el PSP para ese comercio. Confirmar
   carril de integración, tipo de cuenta, costos efectivos, autorización,
   devolución parcial y conciliación. Documentar integraciones y dependencias
-  que requieran consentimiento, contrato o credenciales.
+  que requieran consentimiento, contrato o credenciales. [EC-F0-05](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-05--calificar-carriles-de-pago).
 - [ ] **EC-01** Construir y validar F1.1, F1.2 y F1.3 por alcance con evidencia.
+  [Orden y dependencias de F1](../features/nodia-ecommerce/implementation/README.md#2-orden-de-ejecución).
 - [ ] **EC-02** Priorizar la expansión por resultados del piloto y solicitudes
-  de clientes. Registrar los cambios de alcance en esta planificación.
+  de clientes. Usar los [tickets F2, F3 y E](../features/nodia-ecommerce/implementation/parity-expansion.md)
+  y registrar los cambios de alcance en esta planificación.
 
 La revisión actual es documental. Los valores del piloto y el alojamiento
 final del render permanecen como hipótesis. La sección de integraciones conserva

@@ -4,6 +4,10 @@ Investigación funcional del 2026-12-04. La evidencia corresponde a documentaci�
 
 ## Cómo leer la matriz
 
+Las 76 capacidades se trazan a [tickets técnicos](implementation/README.md#4-trazabilidad-f1-de-la-matriz-shopify).
+F1 cubre 26 y la [expansión](implementation/parity-expansion.md) enlaza las
+50 restantes a resultados verificables por entrega.
+
 - **F1** cubre la primera tienda vendible y repetible. Propone un piloto D2C de bienes físicos, una moneda, una ubicación por tienda, despacho tarifado, retiro, checkout invitado, pasarela alojada y postventa operativa. Chile y CLP son hipótesis del piloto.
 - **F2** amplía la operación local, el catálogo, la experiencia recurrente, la promoción y la venta omnicanal.
 - **F3** cubre mercados internacionales, B2B y una plataforma con extensiones.

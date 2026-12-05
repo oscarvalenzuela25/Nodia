@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.growth-and-extensibility",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/parity-expansion.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/118-nodia-ecommerce-research-plan.md",
       "kind": "specification"
@@ -29,13 +33,16 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación documental del 2026-12-04. Comprobación funcional pendiente."
+    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
   },
   "approval": null
 }
 ---
 
 # Mercados, omnicanalidad y extensibilidad — contexto funcional para NodiaAI
+
+La especificación técnica vincula cada capacidad avanzada con dependencias, pasos de trabajo y pruebas propuestas por entrega.
+[Especificación técnica](../../../../features/nodia-ecommerce/implementation/parity-expansion.md).
 
 ## Qué resuelve y qué significa
 
@@ -101,3 +108,4 @@ cada conector y flujo incorporado.
 | Revisión | Cambio y fuente | Herramientas o contexto | Pendiente |
 | --- | --- | --- | --- |
 | 1 | Familias de expansión en [matriz](../../../../features/nodia-ecommerce/shopify-capability-matrix.md). | Contexto documental | Resultados de F1 y elección por cliente. |
+| 2 | Tickets F2, F3 y E por capacidad. | Contexto candidato | Calificar prioridades y alcance por comercio. |

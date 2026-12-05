@@ -120,6 +120,7 @@ compartida. La pausa de compras mantiene recepción y conciliación terminal.
 ## Referencias
 
 - [Plan118 y criterios de F0](../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso).
+- [Protocolo de ensayos F0](../../features/nodia-ecommerce/implementation/feasibility.md) y [contrato candidato de inventario](../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md).
 - [ADR-081 sobre datos de Negocios](ADR-081-module-access-and-business-data-scope.md).
 - [ADR-092 sobre rutas estables](ADR-092-stable-module-navigation-routes.md).
 - [ADR-120 sobre stock opcional](ADR-120-optional-product-stock.md).

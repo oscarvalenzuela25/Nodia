@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.checkout-orders-and-fulfillment",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/118-nodia-ecommerce-research-plan.md",
       "kind": "specification"
@@ -29,13 +33,16 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación documental del 2026-12-04. Comprobación funcional pendiente."
+    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
   },
   "approval": null
 }
 ---
 
 # Compra, pedidos y cumplimiento — contexto funcional para NodiaAI
+
+El contrato técnico propone rutas de invitado, transiciones auditables, observación del cobro y restitución por decisión de devolución.
+[Especificación técnica](../../../../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md).
 
 ## Qué resuelve y qué significa
 
@@ -104,3 +111,4 @@ concilia con el mismo intento. PENDIENTE de contrato y pruebas por pasarela.
 | Revisión | Cambio y fuente | Herramientas o contexto | Pendiente |
 | --- | --- | --- | --- |
 | 1 | Recorrido candidato en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md). | Contexto documental | Caso de uso nativo y evidencia por PSP, comercio y ambiente. |
+| 2 | Estados, contratos y recuperación de compra detallados. | Contexto candidato | Calificar inventario y carril PSP con evidencia. |

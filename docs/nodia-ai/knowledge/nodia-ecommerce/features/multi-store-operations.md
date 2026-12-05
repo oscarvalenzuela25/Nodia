@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/shared-runtime.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/118-nodia-ecommerce-research-plan.md",
       "kind": "specification"
@@ -29,13 +33,16 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación documental del 2026-12-04. Comprobación funcional pendiente."
+    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
   },
   "approval": null
 }
 ---
 
 # Alta, dominios y operación de tiendas — contexto funcional para NodiaAI
+
+El contrato técnico propone publicación del contenido, control separado de nuevas compras y operación del ciclo de datos.
+[Especificación técnica](../../../../features/nodia-ecommerce/implementation/shared-runtime.md).
 
 ## Qué resuelve y qué significa
 
@@ -99,3 +106,4 @@ PENDIENTE de precondiciones y recibos en Server.
 | Revisión | Cambio y fuente | Herramientas o contexto | Pendiente |
 | --- | --- | --- | --- |
 | 1 | Alta y retirada candidatas en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md). | Contexto documental | F0 y contrato de administración. |
+| 2 | Alta, trabajos y retención detallados. | Contexto candidato | Validar permisos, dominios y recuperación desde F0. |

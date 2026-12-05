@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — especificación del 2026-12-05.** El plan incorpora
+tickets con dependencias, pasos, contratos, pruebas y evidencia por
+entrega. El punto de continuación es EC-F0-01, que fija baseline y
+laboratorio. La implementación y calificación con comercios reales
+quedan pendientes. [Índice de implementación](../features/nodia-ecommerce/implementation/README.md).
+
 **Nodia Ecommerce — investigación del 2026-12-04.** Alcance propuesto y
 matriz de Shopify documentados desde `origin/development` en `a07c0e086`.
 El primer pendiente de F0 es probar la frontera tienda/negocio con dos

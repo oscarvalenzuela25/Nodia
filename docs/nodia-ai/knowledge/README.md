@@ -2,8 +2,10 @@
 
 El [producto candidato Nodia Ecommerce](nodia-ecommerce/README.md) reúne
 tiendas, catálogo público, compra y expansión según el
-[Plan118](../../mvp/118-nodia-ecommerce-research-plan.md). Las fichas describen
-alcance planificado y su integración conversacional está sin registrar.
+[Plan118](../../mvp/118-nodia-ecommerce-research-plan.md) y la
+[especificación de implementación](../../features/nodia-ecommerce/implementation/README.md).
+Las fichas describen alcance planificado y su integración conversacional
+está sin registrar.
 
 La [ficha candidata de detalle de producto](businesses/features/product-detail-and-publication.md)
 registra la publicación base, la confirmación desde Facturas OCR y la ficha

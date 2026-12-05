@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/platform-catalog-inventory.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/118-nodia-ecommerce-research-plan.md",
       "kind": "specification"
@@ -29,13 +33,16 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación documental del 2026-12-04. Comprobación funcional pendiente."
+    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
   },
   "approval": null
 }
 ---
 
 # Catálogo público y publicación — contexto funcional para NodiaAI
+
+El contrato técnico propone una proyección por revisión y tienda, incluida la relación ficha, variante y SKU y su invalidación pública.
+[Especificación técnica](../../../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md).
 
 ## Qué resuelve y qué significa
 
@@ -98,3 +105,4 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | Revisión | Cambio y fuente | Herramientas o contexto | Pendiente |
 | --- | --- | --- | --- |
 | 1 | Proyección propia en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md) y [auditoría](../../../../features/nodia-ecommerce/nodia-reuse-audit.md). | Contexto documental | Probar el vínculo de SKU y la publicación por tienda. |
+| 2 | Datos, autoridad y pruebas de catálogo detallados. | Contexto candidato | Calificar proyección, media y reservas antes de publicar. |
