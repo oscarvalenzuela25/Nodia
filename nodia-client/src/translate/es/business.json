@@ -1203,7 +1203,12 @@
     "discard": "Descartar borrador",
     "discard_pending": "El envío podría haberse registrado. Puedes volver al borrador para consultar el recibo antes de descartarlo.",
     "discarded": "Borrador descartado",
-    "saved_after_rejection": "El envío fue rechazado. Puedes corregir la revisión o retomarla al volver al OCR en esta pestaña."
+    "saved_after_rejection": "El envío fue rechazado. Puedes corregir la revisión o retomarla al volver al OCR.",
+    "saving": "Guardando borrador…",
+    "saved": "Borrador guardado para retomar después de recargar.",
+    "storage_unavailable": "El navegador no pudo guardar el borrador para la recarga. Tus cambios siguen en la pestaña abierta.",
+    "read_failed": "No se pudo recuperar el borrador de esta pestaña.",
+    "discard_failed": "No se pudo descartar el borrador guardado. Puedes volver a intentarlo."
   },
   "invoice_stock_multiplier": {
     "heading": "Cantidad para stock",

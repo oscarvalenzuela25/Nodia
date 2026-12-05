@@ -1,5 +1,10 @@
 # Progreso del MVP — Nodia
 
+**Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
+guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
+Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.
+[Plan94 §58](94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05).
+
 **Negocios — diagnóstico y recuperación de Facturas OCR, 2026-12-05.**
 La revisión identifica la otra fila o producto con el mismo código,
 permite buscar el proveedor por ID y recupera el borrador en la misma

@@ -4,7 +4,7 @@
   "document_id": "businesses",
   "product_id": "businesses",
   "kind": "product",
-  "revision": 87,
+  "revision": 88,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -929,3 +929,11 @@ el listado nativo y retomar su factura desde la misma pestaña. Los
 envíos pendientes se recuperan por su recibo.
 [Ficha candidata](features/product-price-calculator-and-invoice-binding.md#conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05) ·
 [Plan94 §57](../../../mvp/94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05).
+
+## Recuperar la revisión OCR al recargar — 2026-12-05
+
+Facturas OCR puede recuperar el comprobante y la revisión desde la copia
+cifrada al volver a abrir el OCR en la pestaña original. Si la factura
+ya se intentó confirmar, se consulta primero el recibo comercial.
+[Ficha candidata](features/product-price-calculator-and-invoice-binding.md#recuperar-la-revisión-ocr-al-recargar--2026-12-05) ·
+[Plan94 §58](../../../mvp/94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05).

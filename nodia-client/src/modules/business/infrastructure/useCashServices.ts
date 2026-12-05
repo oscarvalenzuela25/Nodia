@@ -12,7 +12,7 @@ import { sileo } from "sileo";
 import { getServerErrorCode } from "../../../config/axiosInstance";
 import { getHttpErrorMessage, notifyHttpError } from "../../../config/httpFeedback";
 import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
-import useAuthStore, { hasActiveSession } from "../../../store/authStore";
+import useAuthStore, { browserSessionIdentity, hasActiveSession } from "../../../store/authStore";
 import i18n from "../../../translate";
 import { cashUuidSchema } from "./cashSchemas";
 import {
@@ -368,7 +368,7 @@ export function useCashMutation(scope: CashScope) {
 
   const submit = async (
     command: CashMutationCommand,
-    onStart?: (attempt: CashMutationAttempt) => void,
+    onStart?: (attempt: CashMutationAttempt) => void | Promise<void>,
   ) => {
     if (!canStart() || intent.current?.owner === owner) return;
     const entry: CashIntent = {
@@ -378,11 +378,27 @@ export function useCashMutation(scope: CashScope) {
       command: snapshotCommand(command),
     };
     intent.current = entry;
-    try {
-      onStart?.({ scope: entry.scope, requestKey: entry.requestKey, command: entry.command });
-    } catch (error) {
-      if (intent.current === entry) intent.current = null;
-      throw error;
+    if (onStart) {
+      const sessionId = browserSessionIdentity(useAuthStore.getState())?.sessionId;
+      lock.current = entry;
+      setState({ owner, busy: true, pending: true, outcome: currentState?.outcome });
+      let ready = false;
+      try {
+        const preparing = onStart({ scope: entry.scope, requestKey: entry.requestKey, command: entry.command });
+        if (preparing !== undefined) await preparing;
+        // A refresh can pause transport while the saved command still owns this scope.
+        ready = intent.current === entry && isCurrent() &&
+          browserSessionIdentity(useAuthStore.getState())?.sessionId === sessionId;
+      } finally {
+        if (!ready) {
+          if (lock.current === entry) lock.current = null;
+          if (intent.current === entry) {
+            intent.current = null;
+            if (mounted.current === owner) setState(hasCashScope(entry.scope) ? currentState : undefined);
+          }
+        }
+      }
+      if (!ready) return;
     }
     return run(entry, "submit");
   };

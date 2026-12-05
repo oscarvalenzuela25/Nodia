@@ -43,6 +43,10 @@ export const hasValidatedSession = (state: AuthState) =>
 export const hasActiveSession = (state: AuthState) =>
   hasValidatedSession(state) && !state.isRefreshing;
 
+export function browserSessionIdentity({ token, user }: Pick<AuthState, "token" | "user">) {
+  return offlineStudyScope(token, user?.id);
+}
+
 function changedOfflineStudySession(previous: AuthState, token: string | null, user: AuthUser | null) {
   if (previous.user?.id !== user?.id || Boolean(previous.token) !== Boolean(token)) return true;
   const before = offlineStudyScope(previous.token, previous.user?.id);

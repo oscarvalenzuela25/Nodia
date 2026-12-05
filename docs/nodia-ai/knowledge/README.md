@@ -3,6 +3,8 @@
 La [ficha candidata de revisión OCR](businesses/features/product-price-calculator-and-invoice-binding.md#conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05)
 describe el conflicto de código de barras, la búsqueda del proveedor
 y la recuperación de una confirmación desde la pestaña original.
+También explica cómo [retomar una revisión después de recargar](businesses/features/product-price-calculator-and-invoice-binding.md#recuperar-la-revisión-ocr-al-recargar--2026-12-05)
+con el mismo ámbito.
 
 La [ficha candidata de stock](businesses/features/product-stock-tracking.md#multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05)
 describe la conversión de cantidad de compra a unidades de inventario

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  discardInvoiceOcrDraft, keepInvoiceOcrReview, readInvoiceOcrDraft, rememberInvoiceOcrDraft, settleInvoiceOcrDraft,
+  discardInvoiceOcrDraft, readInvoiceOcrDraft, rememberInvoiceOcrDraft, saveInvoiceOcrReview, settleInvoiceOcrDraft,
   type InvoiceDraftReview,
 } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrDraft";
 import type { CashMutationAttempt, CashScope } from "../../../../../../../../../modules/business/infrastructure/cashTypes";
@@ -26,10 +26,10 @@ describe("OCR draft continuity", () => {
   beforeEach(signIn);
   afterEach(() => useAuthStore.getState().logout());
 
-  it("keeps a review within its original tab session and business, including after sign-out and return", () => {
+  it("keeps a review in memory if persistence is unavailable and clears it on sign-out", async () => {
     const original = scope();
     const snapshot = review();
-    keepInvoiceOcrReview(original, snapshot);
+    expect(await saveInvoiceOcrReview(original, snapshot, null)).toBe(false);
     expect(readInvoiceOcrDraft(original)?.review.file).toBe(snapshot.file);
     expect(readInvoiceOcrDraft({ ...original, businessId: crypto.randomUUID() })).toBeUndefined();
 
@@ -39,20 +39,37 @@ describe("OCR draft continuity", () => {
     expect(readInvoiceOcrDraft(scope())).toBeUndefined();
   });
 
-  it("keeps a newer attempt when an earlier receipt or discard arrives late", () => {
+  it("lets the user discard a memory-only draft when browser storage rejects the write and delete", async () => {
+    const sessionId = "db0229c2-bc10-4352-a446-ed07ebcfe7e3";
+    const claims = btoa(JSON.stringify({ sub: actorId, sid: sessionId, token_use: "access" })).replace(/=+$/, "");
+    useAuthStore.getState().login({
+      token: `fixture.${claims}.signature`, user: { id: actorId, name: "Synthetic operator" }, expiresAt: Date.now() + 60_000,
+    });
+    sessionStorage.setItem("nodia.invoice-ocr-drafts.v1", JSON.stringify({
+      actorId, sessionId, tabId: crypto.randomUUID(), secret: "a".repeat(64),
+    }));
+    const original = scope();
+    expect(await saveInvoiceOcrReview(original, review(), null)).toBe(false);
+    const draft = readInvoiceOcrDraft(original);
+    expect(draft).toBeDefined();
+    expect(await discardInvoiceOcrDraft(original, draft!.id)).toBe(true);
+    expect(readInvoiceOcrDraft(original)).toBeUndefined();
+  });
+
+  it("keeps a newer attempt when an earlier receipt or discard arrives late", async () => {
     const snapshot = review();
     const previous = submission(snapshot.file);
     const current = submission(snapshot.file);
-    rememberInvoiceOcrDraft(previous, snapshot);
-    rememberInvoiceOcrDraft(current, snapshot);
+    await rememberInvoiceOcrDraft(previous, snapshot);
+    await rememberInvoiceOcrDraft(current, snapshot);
     const receipt = {
       status: "committed", operation: "invoice_ocr_confirm",
       result: { invoice_id: "81", invoice_version: 1, cash_movement_id: null, products: [] },
     } as const;
-    settleInvoiceOcrDraft(scope(), { ...receipt, result: { ...receipt.result, products: [] }, request_key: previous.requestKey });
-    discardInvoiceOcrDraft(scope(), previous.requestKey);
+    await settleInvoiceOcrDraft(scope(), { ...receipt, result: { ...receipt.result, products: [] }, request_key: previous.requestKey });
+    expect(await discardInvoiceOcrDraft(scope(), previous.requestKey)).toBe(false);
     expect(readInvoiceOcrDraft(scope())?.pending).toBe(current);
-    settleInvoiceOcrDraft(scope(), { ...receipt, result: { ...receipt.result, products: [] }, request_key: current.requestKey });
+    await settleInvoiceOcrDraft(scope(), { ...receipt, result: { ...receipt.result, products: [] }, request_key: current.requestKey });
     expect(readInvoiceOcrDraft(scope())).toBeUndefined();
   });
 });

@@ -2365,6 +2365,9 @@ exacta del UUID local o una parte del nombre.
 
 ### Retomar la factura en la misma pestaña
 
+Este apartado registra el primer corte en memoria. La recuperación con
+recarga se define en [§58](#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05).
+
 Antes de enviar el POST, Client guarda en memoria el archivo original, el
 proveedor, las filas editadas, el folio, la fecha, el total, la categoría y
 la intención de confirmación. Si se usa **Volver al catálogo** con un
@@ -2383,11 +2386,9 @@ confirmación que el usuario haga después de corregir usa una clave nueva.
 Descartar una intención pendiente requiere otra confirmación y elimina
 la copia local en memoria. El recibo conserva su estado en Server.
 
-El borrador pertenece a la pestaña y se pierde al recargarla. Cambiar de
-sesión o cuenta lo limpia. La pestaña conserva la copia del negocio
-original al navegar durante la misma sesión. La retención en memoria respeta el
-límite de identidad mínima aplicable a un eventual almacenamiento del
-recibo descrito en [Plan109 §6.4](109-business-cash-ledger-plan.md#64-recibos-archivos-y-orden-de-locks).
+En este corte, el borrador se conservaba al navegar dentro de la sesión en
+el mismo documento. La recuperación de un recibo sigue el contrato de
+[Plan109 §6.4](109-business-cash-ledger-plan.md#64-recibos-archivos-y-orden-de-locks).
 
 En el recorrido equivalente de Codex se conservó una fila sintética con
 código `00042`, se cotejó su propietario exacto y se consultó el estado de
@@ -2413,3 +2414,54 @@ por nombre o ID exacto, el ámbito, la actividad y la paginación. El
 recorrido de navegador utilizó transporte y extracciones sintéticos.
 Pasaron la compilación, lint, 3.871 pruebas de Client y 6.935 de Server,
 con una omitida en Server.
+
+## 58. Recuperar la revisión OCR al recargar — 2026-12-05
+
+La recuperación de la revisión se amplía a la recarga del navegador en la
+misma pestaña. Al terminar la extracción se guarda la revisión editable con
+su archivo. Los cambios aceptados actualizan esa copia, incluidos proveedor,
+folio, fecha, total, categoría, filas, vínculos, multiplicador, preferencias de
+precios y opciones de stock. La revisión de conflictos y las correcciones
+posteriores a un rechazo forman parte del borrador.
+
+Al abrir de nuevo Facturas OCR, la sesión autenticada y el negocio autorizado
+deben coincidir con el borrador. **Retomar borrador** restaura el archivo y
+la revisión desde la copia local. Antes del POST de confirmación, la
+revisión se guarda junto al comando exacto y su clave de solicitud. Para
+retomar un envío pendiente se consulta el recibo por GET. Si ya se confirmó,
+se recupera el resultado y se limpia la copia local. Cuando corresponde
+reintentar, **Reenviar misma solicitud** usa los mismos bytes, comando y
+clave por decisión del usuario. Si el rechazo fue definitivo, se conserva
+la revisión para corregirla y la siguiente confirmación usa una clave nueva.
+
+La copia se cifra con AES-GCM en IndexedDB. El secreto de la pestaña se
+guarda en `sessionStorage` y se retira al terminar o cambiar la sesión.
+La aplicación guarda un borrador por negocio en esa pestaña. Descartar
+limpia la copia de archivo y revisión, y pide confirmación adicional si
+hay un envío pendiente. El recibo queda disponible en la consulta
+autorizada de Server. Si falla el almacenamiento del navegador, la
+revisión sigue disponible en memoria y un aviso informa que esta copia
+dura hasta que se recargue la página.
+
+Al retomar una tarea en Codex se recuperó en el mismo harness la revisión
+sintética del turno anterior y se leyó su recibo de ejemplo antes de decidir
+el reenvío. En Nodia, la revisión y el archivo de factura se recuperan de la copia
+cifrada. El recibo comercial se consulta con la sesión vigente.
+El cálculo y la recuperación ocurren sobre la extracción ya revisada.
+
+[ADR129 propuesto](../architecture/decisions/ADR-129-encrypted-ocr-invoice-draft.md) ·
+[Plan109 §6.4](109-business-cash-ledger-plan.md#64-recibos-archivos-y-orden-de-locks) ·
+[Caso NEG-29](../QA/Negocios.md#casos) ·
+[Ficha candidata](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md#recuperar-la-revisión-ocr-al-recargar--2026-12-05).
+
+**Verificación local.** Edge usó IndexedDB y Web Crypto del navegador.
+A 1440 px, una recarga antes de confirmar conservó el PDF, el folio y la
+fila editada. A 390 px, otra recarga tras un 503 recuperó la intención.
+Se consultó el recibo antes de reenviar y se comprobó el mismo comando,
+clave y PDF byte a byte. Con un 503 posterior al registro simulado, retomar
+recuperó el recibo confirmado mediante GET. El borrador confirmado y el
+descartado dejaron de ofrecerse en otra recarga. El análisis y el transporte
+usaron datos sintéticos.
+
+Las pruebas focales comprobaron el aislamiento por sesión y negocio, el
+descarte con almacenamiento bloqueado y el rechazo de datos alterados.

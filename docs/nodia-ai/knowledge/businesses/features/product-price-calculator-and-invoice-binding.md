@@ -4,7 +4,7 @@
   "document_id": "businesses.product-price-calculator-and-invoice-binding",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 23,
+  "revision": 24,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -19,6 +19,10 @@
     },
     {
       "path": "docs/mvp/109-business-cash-ledger-plan.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/architecture/decisions/ADR-129-encrypted-ocr-invoice-draft.md",
       "kind": "specification"
     },
     {
@@ -558,9 +562,30 @@ estado permite reintentar, el operador puede reenviar la misma intención con
 su archivo y clave exacta. Un rechazo definitivo deja corregir los datos.
 La nueva confirmación usa su propia clave.
 
-El borrador se conserva en memoria. Su autoridad corresponde al flujo
-nativo de Negocios y al acceso de la cuenta sobre el negocio y el recibo.
-La confirmación emplea el flujo comercial existente.
+La recuperación original conservaba el borrador en memoria. La autoridad
+corresponde al flujo nativo de Negocios, el negocio autorizado y el actor
+del recibo. La [recuperación al recargar](#recuperar-la-revisión-ocr-al-recargar--2026-12-05) amplía este flujo.
 [Plan94 §57](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05) ·
 [Plan109 §6.4](../../../../mvp/109-business-cash-ledger-plan.md#64-recibos-archivos-y-orden-de-locks) ·
 [QA de Negocios](../../../../QA/Negocios.md#casos).
+
+## Recuperar la revisión OCR al recargar — 2026-12-05
+
+Ante «recargué y quiero retomar la factura», indicar que abra el OCR del
+mismo negocio en la pestaña original, con la misma sesión, y elija
+**Retomar borrador**. La revisión cifrada conserva el comprobante, el
+proveedor, los datos de factura, los ajustes de producto y stock y las
+ediciones previas. Si ya se intentó confirmar, la recuperación compara la
+intención exacta con el estado del recibo antes de otro envío.
+
+Si el recibo confirma el guardado, se recupera el resultado. Si el recibo
+permite reintentar, el operador puede reenviar el mismo comando con el
+archivo y clave originales. Un rechazo definitivo permite corregir y
+confirmar con una clave nueva. Si el navegador indica que no pudo guardar
+una copia para la recarga, se conserva la revisión en memoria.
+
+El borrador pertenece al flujo nativo de Negocios y a la sesión y destino
+autorizados. Descartarlo quita la copia local. El recibo conserva la vía de
+consulta bajo la autoridad del actor original.
+[Plan94 §58](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05) ·
+[ADR129](../../../../architecture/decisions/ADR-129-encrypted-ocr-invoice-draft.md).

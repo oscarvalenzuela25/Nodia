@@ -1203,7 +1203,12 @@
     "discard": "Discard draft",
     "discard_pending": "The submission may have gone through. You can return to the draft and check the receipt before discarding it.",
     "discarded": "Draft discarded",
-    "saved_after_rejection": "The submission was rejected. You can fix the draft or resume it when you return to OCR in this tab."
+    "saved_after_rejection": "The submission was rejected. You can fix the draft or resume it when you return to OCR.",
+    "saving": "Saving draft…",
+    "saved": "Draft saved. You can resume after reloading.",
+    "storage_unavailable": "The browser could not save the draft for reload. Your changes are still in the open tab.",
+    "read_failed": "The draft in this tab could not be restored.",
+    "discard_failed": "The saved draft could not be discarded. You can try again."
   },
   "invoice_stock_multiplier": {
     "heading": "Quantity for stock",
