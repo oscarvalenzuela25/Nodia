@@ -4,7 +4,7 @@
   "document_id": "businesses.product-price-calculator-and-invoice-binding",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 22,
+  "revision": 23,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -16,6 +16,14 @@
     {
       "path": "docs/mvp/94-business-point-of-sale-and-product-refactor.md",
       "kind": "specification"
+    },
+    {
+      "path": "docs/mvp/109-business-cash-ledger-plan.md",
+      "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/provider/provider.service.ts",
+      "kind": "implementation"
     },
     {
       "path": "docs/architecture/decisions/ADR-095-independent-product-prices-and-reviewed-invoice-binding.md",
@@ -529,3 +537,30 @@ facturas** incorpora la preferencia a la confirmación de esa factura.
 Los dos flujos nativos comparten la preferencia por producto y negocio.
 El guardado del catálogo utiliza la edición versionada de Productos.
 [Plan94 §54](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#54-configurar-la-división-ocr-desde-productos--2026-11-30).
+
+## Conflictos de código de barras y recuperación del borrador OCR — 2026-12-05
+
+Para «¿qué producto tiene este código?», dirigir a la revisión nativa de
+Facturas OCR. El bloqueo de duplicados indica la fila, su código de barras,
+el proveedor si se conoce y la fila o producto que coincide. Los ceros
+iniciales forman parte del código. El producto encontrado pertenece al
+mismo negocio y puede estar inactivo. Si se muestra un ID de proveedor se
+puede pegar en el buscador de **Proveedores**, que también busca por nombre.
+El filtro de actividad condiciona la lista de resultados.
+
+Para «volver a mi factura» o «no sé si se guardó», la revisión puede retomarse
+en la pestaña original con el mismo negocio y sesión. El borrador conserva
+archivo y campos revisados antes del envío. Cuando se vuelve al catálogo
+desde un conflicto bloqueante, guarda la revisión para continuar después.
+**Retomar borrador** consulta el recibo de una intención pendiente. Una
+confirmación ya registrada se recupera. Si el resultado sigue incierto y el
+estado permite reintentar, el operador puede reenviar la misma intención con
+su archivo y clave exacta. Un rechazo definitivo deja corregir los datos.
+La nueva confirmación usa su propia clave.
+
+El borrador se conserva en memoria. Su autoridad corresponde al flujo
+nativo de Negocios y al acceso de la cuenta sobre el negocio y el recibo.
+La confirmación emplea el flujo comercial existente.
+[Plan94 §57](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05) ·
+[Plan109 §6.4](../../../../mvp/109-business-cash-ledger-plan.md#64-recibos-archivos-y-orden-de-locks) ·
+[QA de Negocios](../../../../QA/Negocios.md#casos).

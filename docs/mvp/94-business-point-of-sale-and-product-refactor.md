@@ -2326,3 +2326,90 @@ la actualización desde datos históricos y la secuencia completa de 100
 migraciones en una base vacía. Pasaron los builds, lint, 3.858 pruebas de
 Client y 6.935 pruebas de Server, con una omitida en Server.
 Para adoptar el cambio, aplicar la migración y desplegar Server antes de Client.
+
+## 57. Conflictos de código de barras y recuperación del borrador OCR — 2026-12-05
+
+### Códigos duplicados en la revisión
+
+La revisión de Facturas OCR identifica la fila cuyo código se enviaría y
+muestra el código de barras tal como se revisó, incluidos los ceros iniciales.
+Si el código pertenece a otro producto del mismo negocio, el aviso muestra
+su nombre e ID y su fila cuando ese producto aparece en el borrador.
+Si la coincidencia está sólo en la factura, se identifica la otra fila. La comparación de códigos
+es exacta. Incluye productos activos e inactivos del mismo negocio. Un
+código asociado al propio producto vinculado es válido para esa fila.
+
+Cuando hay datos de proveedor, el aviso muestra su ID en la fila afectada y
+en el producto u otra fila que coincide. Un proveedor explícitamente vacío se
+muestra como **Sin proveedor asignado**. Si falta el dato se muestra **ID del
+proveedor no disponible**. Al resolver el proveedor de la fila, se considera
+lo que se va a enviar, la configuración del producto vinculado y, en un alta
+sin proveedor explícito, el proveedor de la factura.
+
+La revisión bloquea la confirmación de un duplicado detectado. SQL vuelve a
+validar la unicidad en la confirmación. Si el Server devuelve `409` con
+`product:barcode_conflict`, se vuelve a consultar el catálogo para mostrar el
+propietario actual. Si la nueva consulta carece de datos suficientes, la
+pantalla mantiene el aviso de rechazo y pide revisar los códigos. La persona
+puede corregir el código o revisar el vínculo del producto.
+
+### Buscar el proveedor de un conflicto
+
+En **Negocios → Market → Proveedores**, el buscador existente filtra por
+parte del nombre o por ID exacto. El filtro nativo `q.search` usa la cadena
+del ID tal como se muestra, siempre que represente un `bigint` positivo
+válido. Un término que coincide con el nombre de otro proveedor también
+aparece en el resultado. La consulta aplica el negocio, el filtro de
+actividad y la paginación del listado. En demo, buscar usa la coincidencia
+exacta del UUID local o una parte del nombre.
+
+### Retomar la factura en la misma pestaña
+
+Antes de enviar el POST, Client guarda en memoria el archivo original, el
+proveedor, las filas editadas, el folio, la fecha, el total, la categoría y
+la intención de confirmación. Si se usa **Volver al catálogo** con un
+conflicto detectado antes de enviar, conserva la revisión para consultar
+el proveedor o el producto. Los cambios posteriores a un rechazo
+definitivo se guardan también en la revisión en memoria.
+
+Al volver al importador con la misma cuenta, sesión y negocio, la persona
+puede elegir **Retomar borrador** o **Descartar borrador**. Retomar una
+intención pendiente consulta primero su recibo por GET. Si el recibo está
+confirmado, se recupera el resultado y se limpia el borrador. Ante un
+resultado incierto, **Reenviar misma solicitud** reutiliza exactamente el
+comando, el archivo y la clave originales, cuando el estado lo permite.
+Un rechazo definitivo vuelve a habilitar la revisión. La siguiente
+confirmación que el usuario haga después de corregir usa una clave nueva.
+Descartar una intención pendiente requiere otra confirmación y elimina
+la copia local en memoria. El recibo conserva su estado en Server.
+
+El borrador pertenece a la pestaña y se pierde al recargarla. Cambiar de
+sesión o cuenta lo limpia. La pestaña conserva la copia del negocio
+original al navegar durante la misma sesión. La retención en memoria respeta el
+límite de identidad mínima aplicable a un eventual almacenamiento del
+recibo descrito en [Plan109 §6.4](109-business-cash-ledger-plan.md#64-recibos-archivos-y-orden-de-locks).
+
+En el recorrido equivalente de Codex se conservó una fila sintética con
+código `00042`, se cotejó su propietario exacto y se consultó el estado de
+una intención de ejemplo antes de decidir un reenvío. Nodia presenta las
+referencias del conflicto en la revisión y usa el recibo de la
+confirmación comercial para decidir cómo continuar. Ambos pasos se hacen
+después de la extracción.
+
+[Casos NEG-27 a NEG-29](../QA/Negocios.md#casos) ·
+[Ficha candidata](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md#conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05).
+
+**Verificación local.** Edge a 1440 px mostró la fila afectada, el código
+con ceros iniciales y el proveedor del producto titular tras un conflicto
+concurrente simulado. Proveedores encontró el ID completo
+`9007199254740993` en el negocio de prueba. A 390 px, el importador
+recuperó el PDF, el folio y la fila editada tras un 503. La secuencia fue
+consulta del recibo, reenvío explícito con el mismo comando y archivo
+byte a byte, y recuperación del comprobante. Tras descartar un rechazo
+definitivo, la siguiente apertura mostró el importador limpio.
+
+La prueba aislada de ProviderService en PostgreSQL 16 verificó el filtro
+por nombre o ID exacto, el ámbito, la actividad y la paginación. El
+recorrido de navegador utilizó transporte y extracciones sintéticos.
+Pasaron la compilación, lint, 3.871 pruebas de Client y 6.935 de Server,
+con una omitida en Server.

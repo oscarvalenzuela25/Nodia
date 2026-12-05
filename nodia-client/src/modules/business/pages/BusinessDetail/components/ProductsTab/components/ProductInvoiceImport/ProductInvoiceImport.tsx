@@ -5,6 +5,12 @@ import InvoiceAliasReview from "./InvoiceAliasReview";
 import InvoicePriceReview from "./InvoicePriceReview";
 import InvoicePriceDivision, { InvoicePriceDivisionBadge, type InvoiceAdjustments } from "./InvoicePriceDivision";
 import InvoiceStockCell from "./InvoiceStockCell";
+import InvoiceBarcodeConflictsAlert from "./InvoiceBarcodeConflictsAlert";
+import { findInvoiceBarcodeConflicts } from "./invoiceBarcodeConflicts";
+import {
+  discardInvoiceOcrDraft, keepInvoiceOcrReview, readInvoiceOcrDraft, rememberInvoiceOcrDraft, settleInvoiceOcrDraft, updateInvoiceOcrDraft,
+  type InvoiceDraftProvider, type InvoiceDraftReview,
+} from "./invoiceOcrDraft";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import InvoiceProductMatch from "./InvoiceProductMatch";
 import PriceRuleEditor from "../PriceRuleEditor";
@@ -139,8 +145,11 @@ interface Props {
 
 export const ProductInvoiceImport: FC<Props> = (props) => {
   const auth = useAuth();
-  const scope = { businessId: props.businessId, actorId: auth.user?.id ?? "", sessionVersion: auth.sessionVersion };
-  return <ScopedProductInvoiceImport key={JSON.stringify([scope.actorId, scope.sessionVersion])} {...props} cashScope={scope} active={auth.isSessionActive} />;
+  const { businessId } = props;
+  const actorId = auth.user?.id ?? "";
+  const { sessionVersion } = auth;
+  const scope = useMemo(() => ({ businessId, actorId, sessionVersion }), [businessId, actorId, sessionVersion]);
+  return <ScopedProductInvoiceImport key={JSON.stringify([actorId, sessionVersion])} {...props} cashScope={scope} active={auth.isSessionActive} />;
 };
 
 function ScopedProductInvoiceImport({
@@ -152,6 +161,17 @@ function ScopedProductInvoiceImport({
 }: Props & { cashScope: CashScope; active: boolean }) {
   const { t, i18n } = useTranslation(["business", "core", "ai_providers", "product"]);
   const cashMutation = useCashMutation(cashScope);
+  const [offeredDraft, setOfferedDraft] = useState(() => ({ businessId, draft: readInvoiceOcrDraft(cashScope) }));
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [discardPendingDraftOpen, setDiscardPendingDraftOpen] = useState(false);
+  const [confirmationRejection, setConfirmationRejection] = useState<string | null>(null);
+  if (offeredDraft.businessId !== businessId) {
+    setOfferedDraft({ businessId, draft: readInvoiceOcrDraft(cashScope) });
+    setDraftId(null);
+    setDiscardPendingDraftOpen(false);
+    setConfirmationRejection(null);
+  }
+  const draftOffer = offeredDraft.businessId === businessId ? offeredDraft.draft : undefined;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dropzoneRef = useRef<HTMLDivElement | null>(null);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
@@ -161,7 +181,7 @@ function ScopedProductInvoiceImport({
   const availabilityCheckPending = useRef(false);
   const [isCheckingAiAvailability, setIsCheckingAiAvailability] = useState(false);
 
-  const [selectedProvider, setSelectedProvider] = useState<{ businessId: string; id: string; name?: string; tax: number | null }>();
+  const [selectedProvider, setSelectedProvider] = useState<InvoiceDraftProvider>();
   const selectedProviderId = selectedProvider?.businessId === businessId ? selectedProvider.id : "";
   const selectedProviderTax = selectedProvider?.businessId === businessId ? selectedProvider.tax : null;
   const [file, setFile] = useState<File | null>(null);
@@ -283,9 +303,11 @@ function ScopedProductInvoiceImport({
 
   // Queries
   const providerQuery = usePagedProviderOptions(businessId, true, { useOcrOnly: true });
-  const providerOptions = providerQuery.options;
   const productProviderQuery = usePagedProviderOptions(businessId, editingIndex !== null, { actorScope: [cashScope.actorId, cashScope.sessionVersion] });
   const invoiceProvider = selectedProvider?.businessId === businessId ? selectedProvider : undefined;
+  const providerOptions = invoiceProvider?.id && !providerQuery.options.some(option => option.value === invoiceProvider.id)
+    ? [{ value: invoiceProvider.id, label: invoiceProvider.name ?? invoiceProvider.id }, ...providerQuery.options]
+    : providerQuery.options;
   const inheritedProviderId = editFormData.id ? editFormData.catalogOptions?.provider_id : invoiceProvider?.id;
   const inheritedProviderName = editFormData.id ? editFormData.catalogOptions?.providerName : invoiceProvider?.name;
   const editProviderId = editFormData.provider_id === undefined ? inheritedProviderId ?? null : editFormData.provider_id;
@@ -311,6 +333,8 @@ function ScopedProductInvoiceImport({
   const existingProducts = useMemo(() => isPlaceholderData ? [] :
     (productsData?.data ?? []).filter((product) => product.business_id === businessId),
   [businessId, isPlaceholderData, productsData]);
+  const barcodeConflicts = useMemo(() => findInvoiceBarcodeConflicts(rows, existingProducts, businessId, selectedProviderId),
+    [rows, existingProducts, businessId, selectedProviderId]);
   const catalog = useMemo(() => new Map(existingProducts.map((product) => [product.id, product])), [existingProducts]);
   const ruleSourceProduct = priceRuleRow?.id ? catalog.get(priceRuleRow.id) : undefined;
   const revisionsToReview = rows.flatMap<{ row: InvoiceProvisionalRow; index: number; latest?: ProductEntity; publicationStale?: boolean }>((row, index) => {
@@ -332,9 +356,10 @@ function ScopedProductInvoiceImport({
   const observation = useAnalysisObservation(businessId);
 
   const isAnalyzing = observation.isBusy;
-  const isBusy =
+  const isWorking =
     isAnalyzing || isCheckingAiAvailability || isFetchingAiProviders || aiConfiguration.isFetching || isFetchingProducts || providerQuery.isFetching ||
-    cashMutation.busy || cashMutation.pending || quickCategory;
+    cashMutation.busy || quickCategory;
+  const isBusy = isWorking || cashMutation.pending || Boolean(draftOffer);
 
   const uploadBlockReason = !selectedProviderId
     ? "business:select_provider_first_to_upload"
@@ -364,7 +389,9 @@ function ScopedProductInvoiceImport({
 
   const stockResults = useMemo(() => rows.map((row) =>
     evaluateInvoiceStock(row.stockReview, row.quantity, invoiceStockUnitChanged(row))), [rows]);
+  const barcodeConflictRows = new Set(barcodeConflicts.map(({ rowIndex }) => rowIndex));
   const rowErrors = rows.map((row, index) => {
+    if (barcodeConflictRows.has(index)) return "product:barcode_conflict";
     if (row.priceDivisionNeedsReview) return "business:invoice_price_division.review_required";
     const result = stockResults[index];
     return result.error ?? (row.manual_match?.fields.length === 0 && !result.action && !row.priceUpdate &&
@@ -385,6 +412,16 @@ function ScopedProductInvoiceImport({
   const hasErrors = priceRuleOverlap || rows.some((row, index) => !row.isValid || rowErrors[index] || priceRuleReview[index]);
   const sourceChanged = !reviewSource || reviewSource.file !== file || reviewSource.providerId !== selectedProviderId ||
     reviewSource.businessId !== businessId;
+  const draftReview = useMemo<InvoiceDraftReview | undefined>(() => {
+    if (sourceChanged || !file || !invoiceProvider || !rows.length) return;
+    return {
+      file, provider: invoiceProvider, rows, code: invoiceCode, total: invoiceTotalAmount, issueDate: invoiceIssueDate,
+      category: cashCategory, reviewedPriceRules,
+    };
+  }, [sourceChanged, file, invoiceProvider, rows, invoiceCode, invoiceTotalAmount, invoiceIssueDate, cashCategory, reviewedPriceRules]);
+  useEffect(() => {
+    if (draftId && draftReview) updateInvoiceOcrDraft(cashScope, draftId, draftReview, confirmationRejection);
+  }, [cashScope, draftId, draftReview, confirmationRejection]);
   const invalidFile = !file || !canConfirmInvoiceFile(file);
   const invalidAmount = !isInvoiceTotal(invoiceTotalAmount)
     ? "business:cash.ocr_total_range"
@@ -734,23 +771,31 @@ function ScopedProductInvoiceImport({
       // Strict sorting: Red/invalid rows ALWAYS at the top!
       return validateInvoiceRows(copy).sort((a, b) => (a.isValid === b.isValid ? 0 : a.isValid ? 1 : -1));
     });
+    if (currentRow.barcode !== updatedRow.barcode && confirmationRejection === "product:barcode_conflict") {
+      setConfirmationRejection(null);
+    }
 
     setEditingTarget(null);
     sileo.success({ title: t("business:invoice_item_draft_saved") });
   };
 
   const applyConfirmation = (outcome: CashMutationOutcome | undefined) => {
-    if (outcome?.status === "committed" && outcome.operation === "invoice_ocr_confirm") {
+    if (!outcome) return;
+    settleInvoiceOcrDraft(cashScope, outcome);
+    if (outcome.status === "committed" && outcome.operation === "invoice_ocr_confirm") {
       onSuccess();
     }
-    if (outcome?.status === "rejected" && outcome.operation === "invoice_ocr_confirm" && rows.some((row) => row.id || row.priceUpdate) &&
-      ["product:version_conflict", "business:cash_version_conflict", "business:resource_not_found", "product:price_update_target_conflict"].includes(outcome.error.message)) {
-      void refetchProducts();
+    if (outcome.status === "rejected" && outcome.operation === "invoice_ocr_confirm") {
+      setConfirmationRejection(outcome.error.message);
+      if (["product:barcode_conflict", "product:version_conflict", "business:cash_version_conflict",
+        "business:resource_not_found", "product:price_update_target_conflict"].includes(outcome.error.message)) {
+        void refetchProducts();
+      }
     }
   };
 
   const handleSubmitAll = async () => {
-    if (!canSave || analysisIntent.current || !file) return;
+    if (!canSave || analysisIntent.current || !draftReview) return;
     let fields;
     try {
       fields = prepareInvoiceConfirmation(rows, businessId, {
@@ -767,7 +812,47 @@ function ScopedProductInvoiceImport({
       });
       return;
     }
-    applyConfirmation(await cashMutation.submit({ operation: "invoice_ocr_confirm", fields, file }));
+    applyConfirmation(await cashMutation.submit({ operation: "invoice_ocr_confirm", fields, file: draftReview.file }, (attempt) => {
+      rememberInvoiceOcrDraft(attempt, draftReview);
+      setDraftId(attempt.requestKey);
+      setConfirmationRejection(null);
+    }));
+  };
+
+  const resumeDraft = () => {
+    const stored = readInvoiceOcrDraft(cashScope);
+    if (!active || !stored || stored.id !== draftOffer?.id) return;
+    if (stored.pending && !cashMutation.restorePending(stored.pending)) return;
+    const { review } = stored;
+    setSelectedProvider(review.provider);
+    setFile(review.file);
+    setReviewSource({ file: review.file, providerId: review.provider.id, businessId });
+    setRows(validateInvoiceRows(review.rows));
+    setInvoiceCode(review.code);
+    setInvoiceTotalAmount(review.total);
+    setInvoiceIssueDate(review.issueDate);
+    setCashCategory(review.category);
+    setReviewedPriceRules(review.reviewedPriceRules);
+    setConfirmationRejection(stored.rejection ?? null);
+    setDraftId(stored.id);
+    setOfferedDraft({ businessId, draft: undefined });
+    shouldScrollToResults.current = true;
+    if (stored.pending) void cashMutation.recover().then(applyConfirmation);
+  };
+
+  const discardDraft = () => {
+    if (!active || !draftOffer) return;
+    discardInvoiceOcrDraft(cashScope, draftOffer.id);
+    setOfferedDraft({ businessId, draft: undefined });
+    setDiscardPendingDraftOpen(false);
+    sileo.success({ title: t("business:invoice_ocr_draft.discarded") });
+    requestAnimationFrame(() => dropzoneRef.current?.focus());
+  };
+
+  const backToCatalog = () => {
+    if (isWorking || analysisIntent.current) return;
+    if (active && barcodeConflicts.length > 0 && draftReview) keepInvoiceOcrReview(cashScope, draftReview);
+    onCancel();
   };
 
   const closeQuickCategory = () => {
@@ -779,10 +864,36 @@ function ScopedProductInvoiceImport({
     <BusinessWorkflow>
       {/* Header with back button */}
       <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
-        <Button startIcon={<ArrowBackIcon />} onClick={() => { if (!isBusy && !analysisIntent.current) onCancel(); }} sx={{ borderRadius: 2 }} disabled={isBusy}>
+        <Button startIcon={<ArrowBackIcon />} onClick={backToCatalog} sx={{ borderRadius: 2 }} disabled={isWorking}>
           {t("business:back_to_catalog")}
         </Button>
       </Box>
+
+      {active && draftOffer && <Alert severity="info" role="status" sx={{ "& .MuiAlert-message": { width: "100%", minWidth: 0 } }}>
+        <Typography variant="subtitle2">{t("business:invoice_ocr_draft.available")}</Typography>
+        <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+          {t("business:invoice_ocr_draft.available_file", { file: draftOffer.review.file.name })}
+        </Typography>
+        <Box sx={{ display: "flex", gap: 1, mt: 1, flexDirection: { xs: "column", sm: "row" } }}>
+          <Button variant="contained" onClick={resumeDraft} disabled={cashMutation.busy} sx={{ minHeight: 44 }}>
+            {t("business:invoice_ocr_draft.resume")}
+          </Button>
+          <Button variant="outlined" onClick={() => draftOffer.pending ? setDiscardPendingDraftOpen(true) : discardDraft()}
+            disabled={cashMutation.busy} sx={{ minHeight: 44 }}>
+            {t("business:invoice_ocr_draft.discard")}
+          </Button>
+        </Box>
+      </Alert>}
+      {active && draftOffer?.pending && <ConfirmDialog
+        open={discardPendingDraftOpen}
+        onClose={() => setDiscardPendingDraftOpen(false)}
+        onConfirm={discardDraft}
+        title={t("business:invoice_ocr_draft.discard")}
+        message={t("business:invoice_ocr_draft.discard_pending")}
+        confirmText={t("business:invoice_ocr_draft.discard")}
+        autoFocusCancel
+        closeOnEscape
+      />}
 
       {/* Instructions & Upload Area */}
       <QueryErrorAlert isError={aiProvidersError || aiConfiguration.isError || productsError || providerQuery.isError} isFetching={isBusy} onRetry={() => { if (!isBusy && !analysisIntent.current) return Promise.all([handleCheckAiAvailability(), refetchProducts(), providerQuery.refetch()]); }} />
@@ -1309,6 +1420,9 @@ function ScopedProductInvoiceImport({
               onRecover={() => { void cashMutation.recover().then(applyConfirmation); }}
               onRetry={() => { void cashMutation.retry().then(applyConfirmation); }}
             />
+            {confirmationRejection && <Alert severity="warning">{t("business:invoice_ocr_draft.saved_after_rejection")}</Alert>}
+            {!sourceChanged && <InvoiceBarcodeConflictsAlert conflicts={barcodeConflicts}
+              unresolved={!isFetchingProducts && confirmationRejection === "product:barcode_conflict"} />}
             {!productsError && !isPlaceholderData && revisionsToReview.length > 0 && (
               <Alert severity="warning" sx={{ "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}>
                 <Typography variant="body2">{t("business:cash.ocr_review_changed_products")}</Typography>
@@ -1403,7 +1517,7 @@ function ScopedProductInvoiceImport({
             <Table size="small" sx={{ minWidth: 1120 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell width={36}></TableCell>
+                  <TableCell width={56} align="center">{t("business:invoice_ocr_row_number")}</TableCell>
                   <TableCell width={96}>{t("business:product_status")}</TableCell>
                   <TableCell sx={{ minWidth: 112 }}>{t("business:product_code")}</TableCell>
                   <TableCell>{t("business:product_name")}</TableCell>
@@ -1438,12 +1552,13 @@ function ScopedProductInvoiceImport({
                                 })
                           }
                         >
-                          <Box sx={{ display: "inline-flex" }}>
+                          <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontVariantNumeric: "tabular-nums" }}>
                             {row.isValid && !rowErrors[idx] ? (
                               <ValidBadge data-testid={`valid-dot-${idx}`} />
                             ) : (
                               <ErrorBadge data-testid={`error-dot-${idx}`} />
                             )}
+                            {idx + 1}
                           </Box>
                         </Tooltip>
                       </TableCell>

@@ -17,6 +17,7 @@ import { BulkCreateProviderDto } from './dto/bulk-create-provider.dto.js';
 import { UpdateProviderDto } from './dto/update-provider.dto.js';
 import { BulkUpdateProviderDto } from './dto/bulk-update-provider.dto.js';
 import { GetProvidersDto } from './dto/get-providers.dto.js';
+import { isCatalogId } from '../common/dto/catalog-id.dto.js';
 import {
   applyRansack,
   validateRansackEnvelope,
@@ -108,7 +109,18 @@ export class ProviderService {
       qb.leftJoinAndSelect('provider.business', 'business');
     }
 
-    applyRansack(qb, q, 'provider', RANSACK_POLICIES.provider);
+    const { search, ...filters } = q ?? {};
+    if (search !== undefined && (typeof search !== 'string' || search.includes('\u0000')))
+      throw new BadRequestException('Invalid Ransack filter or sort.');
+    const term = search?.trim();
+    if (term) {
+      const providerName = '%' + term.replace(/[!%_]/g, '!$&') + '%';
+      const byName = "provider.name ILIKE :providerName ESCAPE '!'";
+      if (isCatalogId(term))
+        qb.andWhere('(' + byName + ' OR provider.id = :providerId)', { providerName, providerId: term });
+      else qb.andWhere(byName, { providerName });
+    }
+    applyRansack(qb, filters, 'provider', RANSACK_POLICIES.provider);
 
     if (!q?.s) {
       qb.addOrderBy('provider.created_at', 'DESC');

@@ -30,6 +30,7 @@ import type {
   CashCategoryFilters,
   CashCategoryOptions,
   CashMovementFilters,
+  CashMutationAttempt,
   CashMutationCommand,
   CashMutationOutcome,
   CashReceipt,
@@ -172,11 +173,8 @@ export function useCashMovement(scope: CashScope, id?: string, enabled = true) {
   });
 }
 
-type CashIntent = {
+type CashIntent = CashMutationAttempt & {
   owner: symbol;
-  scope: CashScope;
-  requestKey: string;
-  command: CashMutationCommand;
 };
 
 type MutationState = {
@@ -368,7 +366,10 @@ export function useCashMutation(scope: CashScope) {
     }
   };
 
-  const submit = async (command: CashMutationCommand) => {
+  const submit = async (
+    command: CashMutationCommand,
+    onStart?: (attempt: CashMutationAttempt) => void,
+  ) => {
     if (!canStart() || intent.current?.owner === owner) return;
     const entry: CashIntent = {
       owner,
@@ -377,7 +378,34 @@ export function useCashMutation(scope: CashScope) {
       command: snapshotCommand(command),
     };
     intent.current = entry;
+    try {
+      onStart?.({ scope: entry.scope, requestKey: entry.requestKey, command: entry.command });
+    } catch (error) {
+      if (intent.current === entry) intent.current = null;
+      throw error;
+    }
     return run(entry, "submit");
+  };
+
+  const restorePending = (attempt: CashMutationAttempt): boolean => {
+    if (
+      !canStart() || intent.current?.owner === owner ||
+      JSON.stringify(cashScopeKey(attempt.scope)) !== scopeId ||
+      !cashUuidSchema.safeParse(attempt.requestKey).success
+    ) return false;
+    intent.current = {
+      owner,
+      scope: { ...scope },
+      requestKey: attempt.requestKey,
+      command: snapshotCommand(attempt.command),
+    };
+    setState({
+      owner,
+      busy: false,
+      pending: true,
+      outcome: { request_key: attempt.requestKey, status: "unavailable" },
+    });
+    return true;
   };
 
   const recover = async () => {
@@ -399,6 +427,7 @@ export function useCashMutation(scope: CashScope) {
     pending: currentState?.pending ?? false,
     outcome: currentState?.outcome,
     submit,
+    restorePending,
     recover,
     retry,
     reset,

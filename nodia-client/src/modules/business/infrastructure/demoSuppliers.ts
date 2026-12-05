@@ -29,7 +29,8 @@ export async function listDemoSuppliers(
   const state = await readBusinessDemo(signal);
   requireDemoBusiness(state, businessId);
   const term = search?.trim().toLowerCase() ?? "";
-  const rows = state.suppliers.filter(row => row.business_id === businessId && row.name.includes(term) &&
+  const rows = state.suppliers.filter(row => row.business_id === businessId &&
+    (row.name.includes(term) || row.id === term) &&
     (active === undefined || row.is_active === active)).reverse();
   const totalPages = Math.ceil(rows.length / limit);
   const currentPage = Math.max(1, Math.min(page, totalPages));

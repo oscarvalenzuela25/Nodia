@@ -4,7 +4,7 @@
   "document_id": "businesses",
   "product_id": "businesses",
   "kind": "product",
-  "revision": 86,
+  "revision": 87,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -920,3 +920,12 @@ cantidad de compra. La confirmación guarda el factor recordado en el
 producto. El catálogo permite configurar ese factor para futuras facturas.
 [Ficha candidata](features/product-stock-tracking.md#multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05) ·
 [Plan94 §56](../../../mvp/94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
+
+## Conflictos de código de barras y recuperación del borrador OCR — 2026-12-05
+
+La revisión de Facturas OCR muestra los códigos duplicados y el producto
+o fila en que aparecen. La persona puede buscar los IDs de proveedor en
+el listado nativo y retomar su factura desde la misma pestaña. Los
+envíos pendientes se recuperan por su recibo.
+[Ficha candidata](features/product-price-calculator-and-invoice-binding.md#conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05) ·
+[Plan94 §57](../../../mvp/94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05).

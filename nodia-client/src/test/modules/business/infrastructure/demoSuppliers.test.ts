@@ -51,12 +51,16 @@ describe("demo suppliers and contacts", () => {
     expect(await listDemoSuppliers(businessA, { search: " COOPERATIVA ", limit: 1, page: 2 })).toMatchObject({
       data: [first], meta: { total_items: 2, total_pages: 2 },
     });
+    expect((await listDemoSuppliers(businessA, { search: first.id.toUpperCase() })).data).toEqual([first]);
+    expect((await listDemoSuppliers(businessA, { search: first.id.slice(0, -1) })).data).toEqual([]);
+    expect((await listDemoSuppliers(businessA, { search: other.id })).data).toEqual([]);
     await expect(getDemoSupplier(businessA, other.id)).rejects.toMatchObject({ key: "business:demo_supplier_missing" });
     await saveDemoSupplier(businessA, { is_active: false }, first);
     await expect(saveDemoSupplier(businessA, { tax: 19 }, first)).rejects.toMatchObject({ key: "business:demo_supplier_conflict" });
     expect(await listDemoSuppliers(businessA, { active: true, page: 2, limit: 1 })).toMatchObject({
       data: [{ name: "cooperativa norte" }], meta: { page: 1, total_items: 1 },
     });
+    expect((await listDemoSuppliers(businessA, { search: first.id, active: true })).data).toEqual([]);
     expect(await getDemoSupplier(businessA, first.id)).toMatchObject({ tax: 0, is_active: false, revision: 2 });
   });
 

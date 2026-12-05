@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Negocios — diagnóstico y recuperación de Facturas OCR, 2026-12-05.**
+La revisión identifica la otra fila o producto con el mismo código,
+permite buscar el proveedor por ID y recupera el borrador en la misma
+pestaña. Edge verificó la recuperación del envío con transporte sintético.
+PostgreSQL 16 aislado comprobó la búsqueda por ID exacto.
+[Plan94 §57](94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05).
+
 **Negocios — cantidad de stock desde OCR, 2026-12-05.** El candidato local
 incorpora un multiplicador por producto al diálogo de precios y stock.
 Edge con transporte simulado y Nest con PostgreSQL aislado comprobaron

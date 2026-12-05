@@ -139,6 +139,12 @@ export type CashMutationCommand =
     }
   | { operation: "invoice_ocr_confirm"; fields: OcrConfirmationFields; file: File };
 
+export type CashMutationAttempt = Readonly<{
+  scope: Readonly<CashScope>;
+  requestKey: string;
+  command: CashMutationCommand;
+}>;
+
 export type CashMutationOutcome =
   | CashReceipt
   | {

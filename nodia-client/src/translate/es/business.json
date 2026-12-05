@@ -522,7 +522,7 @@
   "invoice_remove_row_confirm": "Quitar producto",
   "invoice_remove_row_success": "Producto quitado del borrador",
   "must_fix_errors_warning": "No se puede guardar hasta que todas las filas tengan indicador verde.",
-  "search_providers_placeholder": "Buscar proveedores por nombre...",
+  "search_providers_placeholder": "Buscar proveedores por nombre o ID...",
   "manage_providers": "Administrar proveedores",
   "add_single_provider": "Agregar un proveedor",
   "add_bulk_providers": "Agregar/Actualizar múltiples proveedores",
@@ -1183,6 +1183,27 @@
     "badge_description": "Esta fila tiene precios divididos por {{divisor}}",
     "saved": "División aplicada al borrador",
     "restored": "Precios base restaurados"
+  },
+  "invoice_barcode_conflicts": {
+    "title": "Códigos de barras duplicados",
+    "row": "Fila {{row}} · Código {{barcode}} · {{provider}}",
+    "draft_owner": "El código ya aparece en la fila {{row}} · {{provider}}.",
+    "catalog_owner": "El código ya existe para {{product}} (producto {{id}}) · {{provider}}.",
+    "catalog_row_owner": "El código ya existe para la fila {{row}} ({{product}}, producto {{id}}) · {{provider}}.",
+    "provider_id": "ID del proveedor {{id}}",
+    "unassigned_provider": "Sin proveedor asignado",
+    "unknown_provider": "ID del proveedor no disponible",
+    "unresolved": "El catálogo rechazó un código de barras duplicado. Actualiza los productos y revisa los códigos de barras de la factura."
+  },
+  "invoice_ocr_row_number": "Fila",
+  "invoice_ocr_draft": {
+    "available": "Hay un borrador de factura pendiente",
+    "available_file": "Puedes retomar la revisión de {{file}}.",
+    "resume": "Retomar borrador",
+    "discard": "Descartar borrador",
+    "discard_pending": "El envío podría haberse registrado. Puedes volver al borrador para consultar el recibo antes de descartarlo.",
+    "discarded": "Borrador descartado",
+    "saved_after_rejection": "El envío fue rechazado. Puedes corregir la revisión o retomarla al volver al OCR en esta pestaña."
   },
   "invoice_stock_multiplier": {
     "heading": "Cantidad para stock",

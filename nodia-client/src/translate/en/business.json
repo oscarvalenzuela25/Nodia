@@ -522,7 +522,7 @@
   "invoice_remove_row_confirm": "Remove product",
   "invoice_remove_row_success": "Product removed from the draft",
   "must_fix_errors_warning": "Cannot save until all rows have a green indicator.",
-  "search_providers_placeholder": "Search providers by name...",
+  "search_providers_placeholder": "Search providers by name or ID...",
   "manage_providers": "Manage providers",
   "add_single_provider": "Add a provider",
   "add_bulk_providers": "Add/Update multiple providers",
@@ -1183,6 +1183,27 @@
     "badge_description": "This row has prices divided by {{divisor}}",
     "saved": "Division applied to draft",
     "restored": "Original prices restored"
+  },
+  "invoice_barcode_conflicts": {
+    "title": "Duplicate barcodes",
+    "row": "Row {{row}} · Barcode {{barcode}} · {{provider}}",
+    "draft_owner": "The barcode already appears in row {{row}} · {{provider}}.",
+    "catalog_owner": "The barcode is already assigned to {{product}} (product {{id}}) · {{provider}}.",
+    "catalog_row_owner": "The barcode is already assigned to row {{row}} ({{product}}, product {{id}}) · {{provider}}.",
+    "provider_id": "Supplier ID {{id}}",
+    "unassigned_provider": "No assigned supplier",
+    "unknown_provider": "Supplier ID unavailable",
+    "unresolved": "The catalog rejected a duplicate barcode. Refresh the products and review the invoice barcodes."
+  },
+  "invoice_ocr_row_number": "Row",
+  "invoice_ocr_draft": {
+    "available": "An invoice draft is available",
+    "available_file": "You can resume reviewing {{file}}.",
+    "resume": "Resume draft",
+    "discard": "Discard draft",
+    "discard_pending": "The submission may have gone through. You can return to the draft and check the receipt before discarding it.",
+    "discarded": "Draft discarded",
+    "saved_after_rejection": "The submission was rejected. You can fix the draft or resume it when you return to OCR in this tab."
   },
   "invoice_stock_multiplier": {
     "heading": "Quantity for stock",

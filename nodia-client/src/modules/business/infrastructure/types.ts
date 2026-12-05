@@ -312,6 +312,7 @@ export interface GetProvidersParams {
   all?: boolean;
   includes?: boolean;
   q?: {
+    search?: string;
     name_cont?: string;
     business_id_eq?: string;
     is_active_eq?: boolean;
