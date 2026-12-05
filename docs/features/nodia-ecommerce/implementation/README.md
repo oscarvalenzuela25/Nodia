@@ -1,0 +1,146 @@
+# Nodia Ecommerce — especificación de implementación
+
+> Borrador del 2026-12-05 para ejecución por etapas. Los nombres de tablas, DTOs,
+> rutas y acciones nuevas son propuestas de trabajo. Este documento registra
+> lo que se debe construir y comprobar. El estado de la implementación sigue pendiente.
+
+## 1. Punto de entrada
+
+Empezar en [EC-F0-01](feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio).
+El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
+conserva el estado general. El commit de investigación es `3b6631335`, que
+parte de `origin/development` en `a07c0e086`. Al iniciar una implementación,
+contrastar la rama de integración, las migraciones y los archivos actuales
+antes de elegir la base del ticket. Usar un entorno aislado por rama o
+checkout cuando otro trabajo tenga cambios en curso.
+
+1. Leer [AGENTS raíz](../../../../AGENTS.md), [MVP](../../../mvp/README.md),
+   [progreso](../../../mvp/00-progress.md) y el ticket con sus dependencias.
+   Abrir [reglas Server](../../../../nodia-server/AGENTS.md) y
+   [reglas Client](../../../../nodia-client/AGENTS.md) según los archivos
+   afectados. Antes de adoptar una propuesta, contrastar el contrato
+   aprobado, el código ejecutado y la [auditoría](../nodia-reuse-audit.md).
+2. Confirmar las condiciones de entrada del ticket. Usar la evidencia de F0
+   para fijar alternativas técnicas. Cuando falte un dato comercial,
+   registrar qué acción depende de él y avanzar con los alcances sintéticos
+   e independientes. Identificar cualquier contradicción con una fuente aprobada.
+3. Entregar por ticket o conjunto indivisible de escritor, esquema y
+   consumidor. Si hay trabajo paralelo, asignar archivos, dependencias y un
+   responsable de integración. Compartir contratos y migraciones en orden.
+   Montar el flujo desde endpoints y rutas normales. Aplicar los cambios de
+   esquema de F1 de forma aditiva y calificar la compatibilidad por release.
+4. Ejecutar la aceptación del ticket y la [matriz de verificación](verification-and-rollout.md).
+   Registrar revisión, entorno, caso, resultado observado, referencias y
+   limpieza. Actualizar la continuidad del Plan118 y las
+   [fichas candidatas](../../../nodia-ai/knowledge/nodia-ecommerce/README.md)
+   cuando cambie un comportamiento o contrato.
+
+## 2. Orden de ejecución
+
+| Ticket | Entrega | Depende de | Documento |
+| --- | --- | --- | --- |
+| EC-F0-01 | Baseline, versiones, SQL y laboratorio | Rama de implementación | [Viabilidad](feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio) |
+| EC-F0-02 | Dos negocios, identidad y resolución de dominios | F0-01 | [Viabilidad](feasibility.md#ec-f0-02--probar-ámbito-y-dominio) |
+| EC-F0-03 | SSR, prerender y publicación por host | F0-02 | [Viabilidad](feasibility.md#ec-f0-03--comparar-render-y-caché) |
+| EC-F0-04 | Escritores de stock, orden de locks y carreras | F0-01, F0-02 | [Viabilidad](feasibility.md#ec-f0-04--probar-inventario-con-pos-y-ocr) |
+| EC-F0-05 | Pasarelas alojadas, caducidad y estados inciertos | F0-01 | [Viabilidad](feasibility.md#ec-f0-05--calificar-carriles-de-pago) |
+| EC-F0-06 | Perfil, logística, privacidad y emisión | En paralelo desde F0-01 | [Viabilidad](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio) |
+| EC-F0-07 | Decisiones, límites y evidencia reutilizable | F0-02 a F0-06 según carril | [Viabilidad](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril) |
+| EC-F1-01 | Composición Server, Client y app pública, contratos y CI inicial | F0-02 y decisión F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
+| EC-F1-02 | Tienda, dominio, configuración y autoridad | F1-01, F0-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración) |
+| EC-F1-03 | Producto de tienda, opciones, SKU, precio y colecciones | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
+| EC-F1-04 | Publicación, revisiones y medios | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |
+| EC-F1-05 | API pública, búsqueda, páginas y caché | F1-03, F1-04 | [Plataforma](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) |
+| EC-F1-06 | Alta/importación y exportación de catálogo | F1-02, F1-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial) |
+| EC-F1-07 | Superficies de administración de tienda y catálogo | F1-02 a F1-06 por vista | [Aplicaciones](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) |
+| EC-F1-08 | Portada, colecciones, resultados y ficha pública | F1-05, F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento) |
+| EC-F1-09 | Reservas, conversión, devolución de stock y escritores de Negocios | F1-02, F1-03, evidencia F0-04 | [Plataforma](platform-catalog-inventory.md#ec-f1-09--inventario-transaccional-compartido) |
+| EC-F1-10 | Carrito, métodos de entrega y cotización | F1-03, F1-05, lectura de F1-09, datos aplicables F0-06 | [Compra](purchase-payments-fulfillment.md#ec-f1-10--carrito-y-cotización-reproducible) |
+| EC-F1-11 | Orden e intento de pago con reserva indivisible | F1-09, F1-10 | [Compra](purchase-payments-fulfillment.md#ec-f1-11--confirmación-invitada-pedido-y-reserva) |
+| EC-F1-12 | Adaptador, confirmación autoritativa y conciliación de intentos | F1-11, carril seleccionado F0-05 | [Compra](purchase-payments-fulfillment.md#ec-f1-12--psp-señales-y-conciliación-técnica) |
+| EC-F1-13 | Compra pública, pasarela, seguimiento y recuperación | F1-08, F1-10 a F1-12. Lectura de pedido F1-14 y aviso con enlace F1-17 para esos recorridos | [Aplicaciones](client-and-storefront.md#ec-f1-13--carrito-pago-y-seguimiento) |
+| EC-F1-14 | Pedidos, despacho, retiro y cancelación | F1-11, F1-12 | [Compra](purchase-payments-fulfillment.md#ec-f1-14--órdenes-despacho-retiro-y-cancelación) |
+| EC-F1-15 | Devoluciones, reembolsos y reposición | F1-09, F1-12, F1-14 | [Compra](purchase-payments-fulfillment.md#ec-f1-15--devoluciones-reembolsos-y-reintegro-a-stock) |
+| EC-F1-16 | Conciliación de liquidaciones, reportes y export | F1-12, F1-14, F1-15 | [Compra](purchase-payments-fulfillment.md#ec-f1-16--conciliación-de-liquidaciones-diferencias-y-reportes) |
+| EC-F1-17 | Avisos, contrato de compra y documento fiscal | F1-11, F1-12, F1-14, F1-15, F0-06 | [Compra](purchase-payments-fulfillment.md#ec-f1-17--avisos-y-documentos-fiscales) |
+| EC-F1-18 | Panel operativo y soporte | F1-07, F1-14 a F1-17 por vista | [Aplicaciones](client-and-storefront.md#ec-f1-18--panel-de-pedidos-y-operación) |
+| EC-F1-19 | Integración y QA desde entradas normales | Alcance F1.1, F1.2 o F1.3 del candidato | [Verificación y release](verification-and-rollout.md#ec-f1-19--integración-y-qa-por-alcance) |
+| EC-F1-20 | Paquete, staging, migraciones y recuperación | F1-01, candidato y resultados de F1-19 | [Verificación y release](verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración) |
+| EC-F1-21 | Corte, dos tiendas y piloto comercial | F1-19, F1-20, cuenta, dominio y operación del piloto | [Verificación y release](verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto) |
+| EC-F1-22 | Soporte, observabilidad, salida y restauración por comercio | F1-16 a F1-20 para ensayos, F1-21 para operación real | [Verificación y release](verification-and-rollout.md#ec-f1-22--operar-y-recuperar-por-tienda) |
+| EC-F2, EC-F3 y EC-E | Madurez local, mercados y ecosistema | Garantía F1 u otros prerrequisitos según ticket | [Expansión y paridad](parity-expansion.md) |
+
+F1.1 entrega F1-01 a F1-08 y usa disponibilidad informativa de catálogo hasta
+calificar las reservas. F1.2 prueba en sandbox el recorrido de compra con
+F1-09 a F1-13 y la lectura privada básica de F1-14. La operación de despacho
+y retiro, reembolso desde el panel y entrega por correo del acceso a pedido
+se verifican en F1.3, que completa F1-14 a F1-22. Aplicar F1-19 y F1-20 a cualquier
+entrega que se adopte en un entorno. La configuración de pago real se
+mantiene deshabilitada hasta que la etapa F1.3 y el comercio cumplan sus
+condiciones de habilitación.
+
+La [especificación de trabajos, contenido y datos](shared-runtime.md)
+completa F1-01/F1-02 para el worker y el control editorial, y
+F1-10 a F1-17 para configuración de entrega, impuestos y conectores.
+Las tareas F1-17 a F1-22 incluyen el ciclo de datos y retención. El
+storefront puede publicar catálogo y contenido antes de habilitar compras.
+
+## 3. Contratos compartidos
+
+| Tema | Convención para los tickets |
+| --- | --- |
+| Identidad | `businessId` y `storeId` son UUID. Los bigint existentes, incluido `Product.id`, cruzan TypeScript y JSON como texto. Las entidades nuevas con ID público usan identificadores opacos. El slug o el número de pedido sirven para navegación o soporte con comprobación de ámbito. |
+| HTTP | Server conserva `/api/v1`. La administración usa `/ecommerce/stores` y `/ecommerce/stores/:storeId/...`. La tienda pública usa `/ecommerce/storefront/...` en el origen de la tienda. Los retornos y eventos del PSP tienen rutas específicas del contrato de pago. Registrar DTOs, errores y respuestas en Swagger y verificar los del código ejecutado. |
+| Ámbito | Staff se identifica por sesión vigente, destino canónico, pertenencia y acción. El visitante toma la tienda del host verificado por la entrada de confianza. Carrito e historial propio requieren autorización adicional del comprador. El vínculo comercio, tienda, recurso y credencial se valida otra vez al leer, mutar o conciliar. |
+| Cantidades y dinero | Usar milésimas enteras en texto dentro de la interfaz de inventario y cantidades exactas en los contratos. Importes en unidades menores como cadenas de enteros con moneda explícita. Documentar redondeo por línea, reparto y sumas. Mantener conversiones de unidades bajo test. |
+| Tiempo y estados | Guardar instantes UTC y representar la zona IANA o fecha civil del contexto del comercio cuando corresponda. La UI toma transiciones desde Server. Los estados del pedido, pago, reserva, preparación, devolución y fiscalización se proyectan con significados propios. |
+| Versiones | JSON camelCase y revisiones monotónicas en texto decimal en los recursos nuevos. `expectedVersion` protege los comandos administrativos y un conflicto devuelve `409 VERSION_CONFLICT`. El carrito usa `If-Match` de su versión y devuelve `412 VERSION_CONFLICT` cuando se trabaja sobre una lectura obsoleta. |
+| Repetición | `Idempotency-Key` UUID v4 por alta o efecto recuperable. Persistir actor o sesión, tienda, operación, clave, hash del comando normalizado y recibo. Igual clave y comando recuperan el resultado con autoridad vigente, y una intención distinta devuelve conflicto. La duración del registro considera conciliación y la obligación de conservación de cada efecto. |
+| Trabajo remoto | Persistir el trabajo y sus referencias desde la transacción local. Hacer red fuera de locks. Registrar intento, estado, próximo paso y vencimiento. Cuidar la reanudación frente a dos workers y evitar repetir efectos de resultado desconocido. |
+| Errores | Mapear `{code,message,details?}` con códigos estables en mayúsculas, mensaje seguro y detalles admitidos por cada caso. Usar `401` para sesión requerida, `403` para autorización general insuficiente y `404` para recurso fuera del ámbito, según la política de la ruta. Los datos inválidos, limitación de tráfico y caídas usan estados diferenciados. Registrar un ID de correlación seguro. |
+| Datos y caché | DTO público con campos permitidos y caché con clave por tienda, host, locale, moneda, revisión y ruta normalizada donde aplique. Rutas privadas, preview y señales de pago se sirven sin caché compartida. Separar objetos de catálogo publicados de los originales de Negocios. |
+| Operación | Mantener pausa de compras con consulta, cumplimiento, eventos y conciliación activos según su tipo. La baja del host tiene recuperación por operación autorizada y un flujo para pedidos en curso. Las banderas pertenecen a cada tienda/ambiente y su estado se lee de la fuente efectiva. |
+
+Cuando un ticket amplíe estos contratos, registrar primero la precondición y el
+consumidor afectados. Mantener la compatibilidad de contratos existentes de
+Negocios durante su migración. Acordar el lock externo común de inventario entre
+F1-09 y F1-11 antes de que ambos creen escrituras sobre el mismo SKU.
+
+## 4. Trazabilidad F1 de la matriz Shopify
+
+| Familias F1 | Tickets que entregan su resultado |
+| --- | --- |
+| WEB-01, WEB-04, WEB-05 | F0-03, F1-04, F1-05, F1-08, F1-19 |
+| WEB-02, WEB-03 | F1-02, F1-05, F1-07, F1-08, F1-21 |
+| CAT-01, CAT-02, CAT-03 | F1-03, F1-04, F1-05, F1-07, F1-08 |
+| CAT-04, OPS-02 | F1-06, F1-07, F1-13, F1-16, F1-20, F1-21 |
+| INV-01 | F0-04, F1-09, F1-11, F1-12, F1-15, F1-19 |
+| CHK-01, CHK-02, CHK-03 | F1-10, F1-11, F1-12, F1-13, F1-19 |
+| PAY-01, PAY-02 | F0-05, F1-12, F1-13, F1-15, F1-16, F1-21 |
+| TAX-01 | F0-06, F1-10, F1-17, F1-21 |
+| ORD-01, ORD-02 | F1-13, F1-14, F1-15, F1-18 |
+| SHP-01, SHP-02 | F1-10, F1-13, F1-14, F1-17, F1-18 |
+| CUS-01, CUS-02 | F1-10, F1-13, F1-17, F1-18, F1-22 |
+| MKT-01 | F1-17, F1-18 |
+| ANA-01 | F1-16, F1-18, F1-22 |
+| OPS-01 | F1-01, F1-02, F1-07, F1-19 a F1-22 |
+
+La [matriz de paridad](../shopify-capability-matrix.md) contiene 76
+capacidades. Estas 26 filas corresponden a F1. La
+[especificación de expansión](parity-expansion.md) conserva la asignación
+de las 50 restantes a F2, F3 y ecosistema, con las condiciones de cada entrega.
+
+## 5. Recibo por ticket
+
+Guardar en el checklist del plan el ID de ticket y un enlace a evidencia
+duradera si cambia el estado. El recibo debe identificar commit, release,
+versiones de Server, worker y storefront, alcance y ambiente. Incluir caso,
+observación, artefacto reproducible, resultados, restricciones por comercio
+o proveedor y primer pendiente. En fallos, registrar si hubo efecto local o
+remoto, qué se concilió y cómo continuar con la misma referencia.
+
+Usar `.tmp/` o `output/` para capturas, resultados intermedios y datos
+sintéticos. Evidencia duradera textual y sanitizada en `docs/evidence/` cuando
+corresponda. Marcar como comprobados sólo los alcances ejecutados. El resultado
+de una prueba de laboratorio, una activación, un cobro real y una aprobación
+documental son evidencias distintas.

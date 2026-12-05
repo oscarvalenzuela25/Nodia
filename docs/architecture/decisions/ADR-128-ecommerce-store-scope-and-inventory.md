@@ -1,0 +1,126 @@
+# ADR-128 — Ámbito de tienda e inventario para Nodia Ecommerce
+
+> Estado propuesto. La viabilidad se prueba en F0.
+> Fecha 2026-12-04.
+
+## Contexto
+
+Nodia Ecommerce debe publicar tiendas para varios negocios desde un mismo
+artefacto y usar un módulo propio en `nodia-server`. Negocios ya posee el
+catálogo comercial, permisos y un POS transaccional. La marca `is_publish` es
+una intención editorial general con revisión independiente. La ficha y galería
+de producto tienen lectura privada. El cobro online necesita una reserva y
+conciliación que sobrevivan al tránsito por el proveedor, dentro de un ámbito
+comprobable por tienda y negocio.
+[Ficha de producto](../../features/businesses/06-product-detail-publishing-plan.md) ·
+[ADR-127](ADR-127-product-publication-revision.md) ·
+[Auditoría del commit base](../../features/nodia-ecommerce/nodia-reuse-audit.md).
+
+## Opciones consideradas
+
+| Opción | Ventaja | Costo y riesgo |
+| --- | --- | --- |
+| A · Instancia y despliegue por comercio | Aísla fallos de aplicación y permite infraestructura dedicada. | Aumenta trabajo de alta, releases, soporte, migraciones, backups y auditoría. Varios frontends se pueden versionar juntos, con riesgo de divergencia operativa. |
+| B · Módulo común con ámbito por negocio y tienda | Repite el alta por configuración, comparte releases y permite operaciones de inventario en PostgreSQL junto al POS. | Exige aislamiento en consultas, caché, media, trabajos y recuperación. Los recursos compartidos requieren cuotas y medición. |
+| C · Servicio de comercio con inventario sincronizado | Independencia de evolución y operación. | Introduce consistencia eventual entre POS, catálogo, stock y checkout. Hay que operar compensaciones, replays autorizados, eventos y sincronización de identidades desde el primer comercio. |
+
+## Decisión propuesta
+
+Adoptar B como hipótesis de F0. Mantener la opción de infraestructura dedicada
+para requisitos demostrados de aislamiento o capacidad. Las pruebas de F0
+determinan si el inventario compartido es viable desde el piloto.
+
+### Propiedad y alcance de la tienda
+
+- Usar `business_id` como ámbito del comercio y `store_id` como identidad
+  estable del canal web. El piloto admite una tienda activa por negocio. El
+  modelo admite más tiendas de un mismo negocio con configuración independiente
+  y política explícita de inventario y visibilidad. Los dominios son aliases
+  verificables de una tienda y su estado controla resolución y TLS.
+- Administrar desde la sesión y permisos vigentes de Nodia Client, con
+  autoridad por destino canónico y comprobación conjunta de negocio, tienda,
+  recurso y acción en Server. Resolver las tiendas públicas desde el host
+  verificado y activo, en un proxy con forwarding controlado. Los hosts sin
+  asociación vigente reciben respuesta de host desconocido. Los callbacks
+  resuelven el ámbito por un intento y conexión persistidos, con verificación
+  propia del proveedor y del medio. Una señal del browser sólo inicia
+  observación o el paso server-to-server que documenta el PSP.
+- Hacer explícito el ámbito en todas las consultas y escrituras. Usar FKs
+  compuestas donde sirvan para impedir asociaciones cruzadas y constraints
+  para unicidad por ámbito. Incluirlo en caché, objetos, cursores, trabajos,
+  conciliación, deduplicación y auditoría. Evaluar RLS como segunda barrera
+  sólo si la prueba valida roles de conexión, pool, jobs, migraciones y
+  verificación de la política para quienes ejecutan consultas. PostgreSQL
+  documenta los bypass de propietario y de roles privilegiados.
+  [PostgreSQL Row Security](https://www.postgresql.org/docs/current/ddl-rowsecurity.html).
+- Habilitar comprador invitado en el dominio de la tienda con sesión de
+  carrito y acceso verificable al estado de su pedido. Usar cookies de
+  aplicación con ámbito de host o mecanismo equivalente y CSRF donde
+  corresponda. Las credenciales administrativas quedan en su propia
+  superficie. Un dominio de tienda sólo entrega proyecciones públicas y los
+  recursos privados del comprador autenticado para ese ámbito.
+
+### Catálogo editorial y stock
+
+- Reutilizar `Product` como identidad operativa de SKU donde la venta comparte
+  inventario con Negocios. Una ficha simple puede enlazar un SKU y una
+  multicombinación agrupar varios SKUs del mismo negocio. Abrir la comparación
+  de variantes sin reescribir IDs, ventas, facturas o auditoría existente.
+- Crear una publicación por tienda y ficha, con slug, colecciones, atributos
+  públicos, revisión e imágenes aprobadas. Usar `is_publish` como selección
+  editorial disponible para revisión, con alta pública explícita. Separar
+  visibilidad y elegibilidad para vender. Por ejemplo, una ficha visible puede
+  marcarse agotada. Generar derivados públicos aprobados para el CDN y mantener
+  controles de cacheado e invalidación cuando se retire una publicación o medio.
+- Adoptar una sola autoridad de inventario por SKU/ubicación con movimientos
+  y reservas distinguibles. En F0 probar que todos los escritores implicados
+  respetan el disponible después de reservas activas. Preservar los contratos
+  de productos legados fuera del piloto y documentar el comportamiento de
+  POS, OCR y ajustes si pretenden comprometer unidades ya asignadas. Si un
+  escritor no puede respetar la reserva en ese corte, evaluar una asignación de
+  stock separada para web con control de transferencias y sin duplicar unidades.
+- Usar exclusivamente stock rastreado para vender productos físicos en F1.
+  Probar importación de un SKU previo y cambio de actividad, unidad y control
+  mientras existe una reserva. Las devoluciones requieren un movimiento
+  expresamente confirmado. Las ventas históricas de POS retienen su semántica
+  de anulación, tal como la verifica su prueba de integración.
+  [Integración de ventas](../../../nodia-server/test/business-sales-checkout.integration.mjs).
+
+### Bordes operativos
+
+Checkout, intentos de pago y pedido pertenecen a Ecommerce. Inventario enlaza
+con POS y OCR sólo en los efectos de sus casos de uso. La orden de compra
+mantiene snapshots e identidades propias. Una proyección para reportes,
+finanzas o administración se diseña después de acordar reconciliación y grano.
+La evolución de Caja, Facturas y las lecturas de NodiaAI se rige por sus
+contratos vigentes. [Política de ventas y reportes](../../mvp/94-business-point-of-sale-and-product-refactor.md#26-nodiaai-ventas-y-reportes-de-solo-lectura--r17-2026-10-30).
+
+El almacenamiento transaccional enlaza la aceptación, inventario y los efectos
+pendientes. La integración remota ocurre fuera de la transacción y su estado
+incierto se observa por intento. Identificar las dependencias de worker,
+reanudación y apagado en F0, con presupuestos y trazabilidad. La caché de
+storefront usa host y revisión sólo para respuestas públicas. Carrito, pedido,
+datos personales y retorno del PSP usan respuestas privadas y sin caché
+compartida. La pausa de compras mantiene recepción y conciliación terminal.
+
+## Consecuencias
+
+- Provisionar un segundo cliente exige configuración, dominio y credenciales
+  del comercio. El uso de la misma versión se verifica con ambas tiendas.
+- La introducción de reservas y ubicación afecta a escritores simultáneos.
+  Requiere prueba transaccional y una migración aditiva con fuente, backfill,
+  conciliación de saldos y estrategia de corte por alcance.
+- El diseño suma obligaciones de enrutamiento, TLS, aislamiento de caché,
+  versionado de tema, capacidad compartida y recuperación por tienda.
+- F0 comprueba la última unidad entre POS y web, pago tardío, solicitudes de
+  un ID, objeto o recibo de otro comercio, revocación de dominio con caché,
+  convergencia de un trabajo reintentado y restauración aislada de intentos
+  externos que quedan por conciliar.
+
+## Referencias
+
+- [Plan118 y criterios de F0](../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso).
+- [Protocolo de ensayos F0](../../features/nodia-ecommerce/implementation/feasibility.md) y [contrato candidato de inventario](../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md).
+- [ADR-081 sobre datos de Negocios](ADR-081-module-access-and-business-data-scope.md).
+- [ADR-092 sobre rutas estables](ADR-092-stable-module-navigation-routes.md).
+- [ADR-120 sobre stock opcional](ADR-120-optional-product-stock.md).

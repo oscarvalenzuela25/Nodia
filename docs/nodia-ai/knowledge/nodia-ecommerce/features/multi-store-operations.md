@@ -1,0 +1,109 @@
+---
+{
+  "schema_version": 1,
+  "document_id": "nodia-ecommerce.multi-store-operations",
+  "product_id": "nodia-ecommerce",
+  "kind": "feature",
+  "revision": 2,
+  "document_status": "draft",
+  "implementation": {
+    "status": "planned",
+    "notes": "El alta, aislamiento, dominio y operación independiente por comercio se encuentran en diseño."
+  },
+  "integration_status": "unregistered",
+  "maintainer": "PENDIENTE de designación por el proyecto Nodia",
+  "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/shared-runtime.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/mvp/118-nodia-ecommerce-research-plan.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/integrations-and-chile.md",
+      "kind": "specification"
+    }
+  ],
+  "verification": {
+    "checked_on": null,
+    "evidence_paths": [],
+    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
+  },
+  "approval": null
+}
+---
+
+# Alta, dominios y operación de tiendas — contexto funcional para NodiaAI
+
+El contrato técnico propone publicación del contenido, control separado de nuevas compras y operación del ciclo de datos.
+[Especificación técnica](../../../../features/nodia-ecommerce/implementation/shared-runtime.md).
+
+## Qué resuelve y qué significa
+
+La propuesta permite habilitar una tienda para un negocio con configuración
+propia y verificar el proceso con dos comercios. El dominio es un alias
+verificado de una tienda. Su ID conserva identidad aunque se cambie el dominio.
+[Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).
+
+## Solicitudes en lenguaje natural
+
+| Solicitud ilustrativa | Intención | Datos faltantes o ambigüedad | Aclaración esperada |
+| --- | --- | --- | --- |
+| «¿Mi tienda se puede publicar?» | Revisar estados de alta. | Cuál tienda y ambiente. | Identificar comercio y diferenciar configuración de disponibilidad comprobada. |
+| «Activa el dominio nuevo» | Asociar dominio y publicar. | Control DNS y rol. | Pedir el dominio esperado y remitir su verificación al flujo propio. |
+| «Cambia la clave de la pasarela desde aquí» | Editar una credencial. | Cuenta y responsable. | Remitir al formulario seguro cuando exista. |
+
+## Operaciones y contratos
+
+| Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
+| --- | --- | --- | --- |
+| Consultar configuración | Lectura de estado por tienda | Sin registrar | PENDIENTE de DTO. Mostrar status de dominio y etiquetas de conexiones. |
+| Preparar tienda y dominio | Operación administrativa con efecto externo eventual | Sin registrar | PENDIENTE de caso de uso. Confirmar ajustes y acreditar control. |
+| Pausar o exportar | Estado comercial o artefacto privado | Sin registrar | PENDIENTE de contrato. Resolver alcance y conservación de efectos pendientes. |
+
+## Datos mínimos y resolución de dudas
+
+Negocio y tienda autorizados, acción, rol y estado de destino. Agregar
+dominio exacto para DNS, y ambiente y cuenta de comercio para conexiones.
+La interfaz segura debe enmascarar credenciales. Consultar verificación de
+dominio y proveedor por separado.
+
+## Reglas, acceso y restricciones
+
+El control administrativo requiere módulo, acción y pertenencia que Server
+compruebe. El host público se valida contra la configuración vigente.
+Exportaciones, artefactos y logs mantienen ámbito. Las solicitudes de
+privacidad siguen la regla del comercio y del tipo de dato.
+[ADR-128 propuesto](../../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
+
+## Filtros e informes
+
+Estado de dominio, estado de tienda, fecha de activación y evidencias por
+ambiente son filtros candidatos. PENDIENTE de DTO, paginación y procedencia
+por integración. La lista de tiendas se restringe a la autoridad vigente.
+
+## Vista previa, confirmación y recuperación
+
+El flujo de alta debería mostrar el dominio canónico, alcance del cambio y
+validaciones pendientes. Un fallo de DNS/TLS conserva el estado recuperable
+del alta. Una pausa conserva los trabajos de cobros y devoluciones abiertos.
+PENDIENTE de precondiciones y recibos en Server.
+
+## Integración y evidencia
+
+- [ ] Contrastados actores, DNS/TLS, exportaciones y operación del mismo artefacto para dos negocios.
+- [ ] Comprobados revocación, rechazo de cruce de ámbitos y recuperación tras fallo.
+- [ ] Resuelta integración conversacional y publicación si se solicita.
+
+## Evolución y compatibilidad
+
+| Revisión | Cambio y fuente | Herramientas o contexto | Pendiente |
+| --- | --- | --- | --- |
+| 1 | Alta y retirada candidatas en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md). | Contexto documental | F0 y contrato de administración. |
+| 2 | Alta, trabajos y retención detallados. | Contexto candidato | Validar permisos, dominios y recuperación desde F0. |
