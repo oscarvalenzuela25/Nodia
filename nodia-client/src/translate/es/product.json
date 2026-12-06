@@ -16,6 +16,7 @@
   "invalid_price_update_rule": "Selecciona un producto de destino y campos de precio válidos.",
   "invalid_price_update_divisor": "Ingresa un divisor mayor que cero.",
   "invalid_ocr_price_division": "Ingresa un divisor válido y selecciona qué precios dividir.",
+  "invalid_ocr_stock_multiplier": "Ingresa un multiplicador mayor que cero.",
   "price_update_target_invalid": "El producto de destino no está disponible para esta regla.",
   "price_update_target_conflict": "El producto de destino cambió. Vuelve a revisar sus precios antes de confirmar.",
   "price_update_cycle": "Esta regla formaría un ciclo con otras reglas de precios.",

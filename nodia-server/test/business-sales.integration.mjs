@@ -24,6 +24,7 @@ import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
+import { RememberProductOcrStockMultiplier1794240000000 } from '../dist/migrations/1794240000000-RememberProductOcrStockMultiplier.js';
 import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
 import { AddProductImageGallery1794220000000 } from '../dist/migrations/1794220000000-AddProductImageGallery.js';
 import { AddCombinedSalePayments1794050000000 } from '../dist/migrations/1794050000000-AddCombinedSalePayments.js';
@@ -303,6 +304,7 @@ try {
       /ck_product_images_gallery/);
     await db.query('DELETE FROM product_images WHERE id=ANY($1::uuid[])', [[live, retired, attempt]]);
   });
+  await migration(new RememberProductOcrStockMultiplier1794240000000(), 'up');
   const combinedPayments = new AddCombinedSalePayments1794050000000();
   await check('combined payment migration preserves previous data and can revert before use', async () => {
     const legacy = randomUUID();

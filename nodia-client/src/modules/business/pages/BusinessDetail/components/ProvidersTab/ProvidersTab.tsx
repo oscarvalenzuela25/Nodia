@@ -117,7 +117,7 @@ export const ProvidersTab: FC<Props> = ({
     limit: rowsPerPage,
     q: {
       business_id_eq: businessId,
-      name_cont: search.trim() || undefined,
+      search: search.trim() || undefined,
       is_active_eq: active,
       s: "created_at desc",
     },

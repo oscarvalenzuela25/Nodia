@@ -93,7 +93,9 @@ export type OcrPriceUpdateRule = import("./types").ProductPriceUpdateRule & {
 export type OcrConfirmationItem = {
   line: OcrConfirmationLine;
   line_cost_divisor?: number;
+  line_stock_multiplier?: number;
   ocr_price_division?: OcrPriceDivision | null;
+  ocr_stock_multiplier?: number | null;
   track_stock?: boolean;
   allow_zero_stock_sales?: boolean;
   stock_action?: OcrStockAction;
@@ -136,6 +138,12 @@ export type CashMutationCommand =
       fields: UpdateInvoicePayload & CashRevision & CashInvoiceCategory;
     }
   | { operation: "invoice_ocr_confirm"; fields: OcrConfirmationFields; file: File };
+
+export type CashMutationAttempt = Readonly<{
+  scope: Readonly<CashScope>;
+  requestKey: string;
+  command: CashMutationCommand;
+}>;
 
 export type CashMutationOutcome =
   | CashReceipt

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyInvoicePriceDivision, bindInvoiceRow, canBindInvoiceProduct, invoicePriceDivisionFields, invoicePublicationNeedsReview, invoiceRowForMatch, mapExtractedItemsToRows, stageInvoicePriceDivision, validateInvoiceRows, reviewInvoiceAlias, reviewInvoiceSalePrice, invoiceAliasNeedsReview, invoiceRowEditPrice, updateInvoiceProductRevision } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers';
 import { invoiceConfirmationItem, prepareInvoiceConfirmation } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrConfirmation';
-import { evaluateInvoiceStock, observeInvoiceStock, setInvoiceStockTracking } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock';
+import { evaluateInvoiceStock, multiplyInvoiceStockQuantity, observeInvoiceStock, setInvoiceStockTracking, stageInvoiceStockMultiplier } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock';
 import type { ProductEntity } from '../../../../../../../../../modules/business/infrastructure/types';
 
 describe('Purchase invoice versus POS catalog', () => {
@@ -280,6 +280,70 @@ describe('OCR stock review', () => {
     const noTracking = updateInvoiceProductRevision(row, { ...tracked, track_stock: false, version: 5 }, 'business');
     expect(invoiceConfirmationItem(noTracking, 'business')).not.toHaveProperty('stock_action');
     expect(invoiceConfirmationItem(noTracking, 'business')).not.toHaveProperty('track_stock');
+  });
+});
+
+describe('OCR stock multiplier', () => {
+  it.each([
+    { quantity: 4, multiplier: 4, stock: 16 },
+    { quantity: 0.1, multiplier: 3, stock: 0.3 },
+    { quantity: 0.0005, multiplier: 2, stock: 0.001 },
+    { quantity: 1e-7, multiplier: 1e4, stock: 0.001 },
+    { quantity: 0, multiplier: 4, stock: 0 },
+    { quantity: 1073741823.5, multiplier: 2, stock: 2147483647 },
+    { quantity: 2147483647, multiplier: 2, stock: null },
+    { quantity: 0.0001, multiplier: 3, stock: null },
+    { quantity: NaN, multiplier: 4, stock: null },
+    { quantity: 4, multiplier: Infinity, stock: null },
+    { quantity: 4, multiplier: 0, stock: null },
+  ])('converts $quantity × $multiplier to $stock exactly within supported stock bounds', ({ quantity, multiplier, stock }) => {
+    expect(multiplyInvoiceStockQuantity(quantity, multiplier)).toBe(stock);
+  });
+
+  it('recalculates from the original quantity and accepts a separately reviewed manual amount', () => {
+    const row = { ...sourceRow(), quantity: 4 };
+    const converted = stageInvoiceStockMultiplier(observeInvoiceStock(), 4, true);
+    const revised = stageInvoiceStockMultiplier(converted, 2, false);
+    expect(invoiceConfirmationItem({ ...row, stockReview: converted }, 'business')).toMatchObject({
+      line: { quantity: 4 }, line_stock_multiplier: 4, ocr_stock_multiplier: 4,
+      stock_action: { mode: 'add', quantity: 16 },
+    });
+    const local = invoiceConfirmationItem({ ...row, stockReview: revised }, 'business');
+    expect(local).toMatchObject({ line: { quantity: 4 }, stock_action: { quantity: 8 }, line_stock_multiplier: 2 });
+    expect(local).not.toHaveProperty('ocr_stock_multiplier');
+
+    const manual = invoiceConfirmationItem({ ...row, stockReview: { ...converted, quantity: '0', mode: 'replace' } }, 'business');
+    expect(manual).toMatchObject({ stock_action: { mode: 'replace', quantity: 0 }, ocr_stock_multiplier: 4 });
+    expect(manual).not.toHaveProperty('line_stock_multiplier');
+  });
+
+  it('uses the linked product preference and keeps any override specific to the reviewed target', () => {
+    const tracked = { ...product, track_stock: true, ocr_stock_multiplier: 4 };
+    const row = bindInvoiceRow(sourceRow(), tracked, [], 'business');
+    const reused = invoiceConfirmationItem(row, 'business');
+    expect(reused).toMatchObject({ changes: {}, stock_action: { quantity: 24 }, line_stock_multiplier: 4 });
+    expect(reused).not.toHaveProperty('ocr_stock_multiplier');
+
+    const pending = { ...row, stockReview: stageInvoiceStockMultiplier(observeInvoiceStock(tracked), 1, true) };
+    const cleared = invoiceConfirmationItem(pending, 'business');
+    expect(cleared).toMatchObject({ stock_action: { quantity: 6 }, ocr_stock_multiplier: null });
+    expect(cleared).not.toHaveProperty('line_stock_multiplier');
+
+    const rebound = bindInvoiceRow(pending, { ...tracked, id: '13', ocr_stock_multiplier: 2 }, [], 'business');
+    const confirmation = invoiceConfirmationItem(rebound, 'business');
+    expect(confirmation).toMatchObject({ product_id: '13', stock_action: { quantity: 12 }, line_stock_multiplier: 2 });
+    expect(confirmation).not.toHaveProperty('ocr_stock_multiplier');
+  });
+
+  it('needs review when a saved factor cannot produce a valid stock quantity and can save with tracking disabled', () => {
+    const tracked = { ...product, track_stock: true, ocr_stock_multiplier: 4 };
+    const row = bindInvoiceRow({ ...sourceRow(), quantity: 0.0001 }, tracked, [], 'business');
+    expect(() => invoiceConfirmationItem(row, 'business')).toThrow('business:invoice_stock_multiplier.quantity_invalid');
+    const disabled = stageInvoiceStockMultiplier(setInvoiceStockTracking(observeInvoiceStock(tracked), false), 7, true);
+    const preferenceOnly = invoiceConfirmationItem({ ...row, stockReview: disabled }, 'business');
+    expect(preferenceOnly).toMatchObject({ track_stock: false, ocr_stock_multiplier: 7 });
+    expect(preferenceOnly).not.toHaveProperty('stock_action');
+    expect(preferenceOnly).not.toHaveProperty('line_stock_multiplier');
   });
 });
 

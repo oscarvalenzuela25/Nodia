@@ -1,0 +1,327 @@
+# F1 — aplicaciones, interfaces y recorridos
+
+[Índice](README.md) · [Contratos de catálogo](platform-catalog-inventory.md) ·
+[Contratos de compra](purchase-payments-fulfillment.md) ·
+[Trabajos, contenido y datos](shared-runtime.md) ·
+[QA y release](verification-and-rollout.md).
+
+La tienda pública es una aplicación React/Vite. El equipo del comercio opera
+en una sección autenticada de Nodia Client. Los datos de ejemplo de este
+anexo pertenecen a pruebas. Las rutas son el contrato propuesto de la
+implementación y se validan junto con sus APIs.
+
+## EC-F1-01 — Crear la base de las aplicaciones
+
+**Entrada.** Resultados de host, ámbito y modelo de render de F0. Trabajar
+en vertical y montar un caso sencillo de configuración de tienda desde su
+ruta, con un par de hosts sintéticos.
+
+1. Crear el módulo `nodia-server/src/ecommerce` según el patrón vertical
+   de Server. Definir imports de autoridad, Catálogo/Inventario y
+   almacenamiento en la frontera que les corresponda. Componer los
+   casos de uso, controladores delgados, DTOs, repositorios y worker de
+   trabajos durables según el ticket que los necesite. Agregarlo al
+   [AppModule](../../../../nodia-server/src/app.module.ts) y revisar
+   [política HTTP](../../../../nodia-server/src/authorization/http-module-policy.ts),
+   arranque compilado, guards y registro de entidades/migraciones.
+2. Registrar el destino candidato `/nodia-ecommerce` en los mapas de
+   [Client](../../../../nodia-client/src/routes/moduleDestinations.ts) y
+   [Server](../../../../nodia-server/src/authorization/canonical-module-route.ts)
+   y su entrada de router. Añadir asignaciones por el mecanismo autorizado
+   de Core. Comprobar el principal y el enlace directo. Las subrutas de
+   Ecommerce conservan el destino de autoridad cuando cambian los grupos
+   del menú. La pertenencia a negocio se vuelve a verificar en Server.
+3. Crear `nodia-ecommerce/` como paquete independiente del monorepo con
+   `package.json`, lockfile, configuración TypeScript/Vite, lint,
+   Vitest, entrypoints del render elegido, ejemplos de configuración y
+   scripts `dev`, `typecheck`, `lint`, `test`, `build` y operación del
+   artefacto. Usar el conjunto compatible de React, TypeScript, Vite, MUI,
+   Emotion, React Router, TanStack Query, Axios, RHF, Zod, i18next,
+   Sileo y boneyard-js que referencia el [manifiesto de Client](../../../../nodia-client/package.json).
+   Resolver cualquier ajuste del modo SSR/prerender con la comparación
+   de F0 y fijarlo en el lockfile.
+4. Implementar una composición mínima con rutas, proveedores, tema de tienda,
+   traducciones, límite de error, transporte de la API y CSS global.
+   Mantener el origen del comprador aislado. Reutilizar primitivas
+   desacopladas de navegación y sesión de Client donde ya tengan contrato
+   compatible. Extraer un paquete compartido sólo cuando tenga consumidores
+   reales, build propio y un ahorro de duplicación comprobable.
+5. Configurar transporte público de mismo origen. El backend controla
+   cookies de comprador, permisos de operación y CSRF cuando aplique. SSR
+   crea estado de petición, instancia de caché y cliente HTTP propios por
+   request. El contenido privado se obtiene por un carril privado y evita
+   deshidratar credenciales, PII o recursos autenticados al HTML cacheable.
+   La app administrativa usa su sesión y
+   [Axios de Client](../../../../nodia-client/src/config/axiosInstance.ts).
+6. Conectar contratos OpenAPI de las nuevas superficies con tipos y
+   validadores ejecutados de sus consumidores. Fijar errores y
+   serialización antes de integrar el segundo consumidor. Añadir en CI
+   detección de cambios de Ecommerce y los checks de base. El paquete
+   promocionable y su activación se califican en F1-20.
+
+**Cierre.** Server compilado expone una respuesta controlada por ámbito,
+el router privado comprueba sesión/módulo y la tienda pública renderiza
+la configuración correcta para A/B. El build y CI reproducen la versión a
+partir de los lockfiles. Curl o el cliente HTTP de pruebas y el navegador
+verifican 200, 404 y error de dependencia desde las entradas normales.
+
+## Reglas de interacción y datos
+
+- Usar un namespace `ecommerce` para interfaz y errores en ES/EN.
+  El locale de tienda selecciona formato de moneda y fechas. Los nombres
+  y políticas cargados por el comercio pertenecen a su revisión. Si está
+  ausente un dato requerido, mostrar el problema y su operación de
+  corrección conforme al contrato.
+- Las claves de TanStack Query de Client incluyen contexto de sesión,
+  tienda y recurso. En el storefront incluyen host, tienda, locale,
+  moneda y recurso cuando corresponde. Acotar TTLs al carril. Al cambiar
+  de tienda, cancelar cargas, desmontar controles de la anterior, limpiar
+  borrador o pedir confirmación de salida, y volver a resolver autoridad.
+  Una respuesta atrasada de A no modifica el estado de B.
+- Usar `boneyard-js` para primera carga de contenido sin datos. Durante
+  actualización conservar información y usar una señal sutil. Bloquear
+  el control afectado durante carga, reconsulta o mutación pertinente.
+  Incluir vacío con acción cuando corresponda, error en contexto con
+  reintento y toast de error. Alinear el toast con el mensaje seguro del
+  servidor o su traducción genérica, sin mostrar respuestas crudas.
+- Las mutaciones usan Sileo traducido para éxito/error. Si la API devuelve
+  `202`, informar la admisión y dejar visible el estado pendiente.
+  La confirmación de cobro, reembolso o envío se muestra sólo tras el
+  resultado registrado. Un formulario en modal conserva campos, errores
+  y apertura ante fallo. Mantener nueva intención separada de reintentar
+  una operación con la misma clave y payload.
+- Formularios RHF/Zod con campos compartidos, etiquetas persistentes,
+  validación en el campo y foco inicial/retorno de diálogos. Usar
+  `TextInput`, `TranslationInput`, selectores compartidos y
+  `ConfirmDialog` de Client cuando corresponde. En error de envío,
+  enfocar el primer campo inválido o el resumen enlazado. Coordinar el
+  anuncio del error con un único live region y el toast. Permitir pegar,
+  teclado y autofill con propósito correcto, sin forzar una nueva entrada.
+- Mantener el layout responsive de Client con padding del shell, acciones
+  principales de ancho completo en `xs`, tarjetas para CRUD en `xs`
+  según DESIGN y tabla desde `sm`. Usar `ActiveStatusSelect` con
+  Activo/Inactivo/Todos al filtrar un recurso con contrato de actividad.
+  Los estados de publicación, pago y preparación tienen sus filtros.
+  Aplicar foco visible, scroll local, áreas de toque y tokens de tema.
+  Para storefront, priorizar tareas de compra y controles accesibles
+  ante la marca de cada tienda.
+
+[Reglas de Client](../../../../nodia-client/AGENTS.md) ·
+[Diseño responsive](../../../../nodia-client/DESIGN.md#9-lineamientos-y-reglas-estrictas-para-dispositivos-móviles-mobile-first-guidelines) ·
+[Guía de anuncio de errores](../../../../nodia-client/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md) ·
+[WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+## EC-F1-07 — Administración de tienda y catálogo
+
+**Entrada.** Contratos administrativos F1-02 a F1-06 disponibles para la
+vista. Empezar con la navegación y los estados de lectura. Habilitar
+controles con la autoridad efectiva de Server.
+
+1. Crear `nodia-client/src/modules/ecommerce` con páginas del recurso,
+   componentes próximos y servicios/hooks con alcance por tienda. Usar
+   carga diferida de secciones y recuperación local del chunk. La ruta
+   alternativa de sesión conserva sólo un retorno canónico verificado.
+2. Montar las rutas bajo `/nodia-ecommerce` y construir la matriz de
+   campos y acciones con las entradas del backend.
+
+   | Ruta relativa | Datos y acciones |
+   | --- | --- |
+   | `/` y `/:storeId` | Selector/lista autorizada, negocio, estado, host canónico y avance del alta. Crear tienda elegible y consultar recibo. Verificar vacío y permiso. |
+   | `/:storeId/settings` | Identidad visual, texto, locale/moneda/zona y configuración de retiro/entrega según disponibilidad. Editar por revisión, publicar la vista pública y presentar por separado los requisitos para habilitar checkout. |
+   | `/:storeId/domains` | Host, prueba DNS, estado TLS, alias, canónico y retiro. Copiar el valor de verificación y revalidar el resultado. Informar alcance de cambio antes de confirmar dominio activo. |
+   | `/:storeId/catalog` | Listado paginado por servidor, búsqueda de título y SKU, filtros de publicación y acciones por autoridad. Enlace a detalle, alta/import y export inicial. |
+   | `/:storeId/catalog/:listingId` | Título, slug, texto, opciones, SKU vinculado, oferta, colección, medios y estado. Guardar edición de revisión y vista previa de esa tienda. Publicación/retirada son acciones explícitas con recibo. |
+   | `/:storeId/collections` | Lista de colecciones y editor ordenado de pertenencias. Confirmar cambios con la versión de la colección y actualizar sólo sus consultas. |
+   | `/:storeId/imports` | Subir CSV autorizado, mostrar conteos y errores por fila, corregir o confirmar el mismo lote, consultar progreso/recibo y export de errores. |
+   | `/:storeId/inventory` | Saldo, reservado y disponible por SKU con fuente y timestamp, cuando F1-09 esté listo. Enlazar el ajuste autorizado de Productos, con tienda y SKU correctos. |
+
+3. Mostrar la ficha del catálogo de Negocios como origen comercial del
+   SKU. La revisión editorial existente y la publicación de tienda
+   aparecen con etiquetas distintas. Limitar precios, cantidades y
+   flags a los campos que define su DTO. Evitar consultas adicionales
+   por fila. Las acciones en lote necesitan el alcance, revisión y
+   resultado del contrato de importación.
+4. Implementar edición con estado limpio/sucio. Guardar payload con
+   versión, esperar recibo y releer. En conflicto conservar el borrador,
+   recuperar la revisión del servidor y permitir reevaluar la intención
+   antes de reenviar. Perder la respuesta recupera el recibo bajo la misma
+   clave. Volver al listado restaura filtros, página y foco.
+5. Componer carga de medios con validación antes de subir, progreso,
+   estados del intento y guardado/retiro según la API. La previsualización
+   usa acceso privado y revisión explícita. Verificar borrador con
+   error, reordenar por teclado, viewport estrecho y salida con cambios.
+6. Implementar activación de tienda/dominio y confirmaciones en el
+   flujo propio. Si Server marca TLS, fiscalización o publicación
+   pendiente, mostrar el estado preciso y recuperar a la misma revisión
+   tras la comprobación. La UI presenta un estado comercial sólo cuando
+   lo obtiene de la fuente de verdad.
+
+**Cierre.** A y B se aprovisionan desde las rutas privadas del mismo
+artefacto. Un actor de A recibe sólo sus tiendas y activos. Validar carga
+inicial, refetch, estado vacío, autoridad revocada, error de importación,
+conflicto de edición, foco y recorrido responsive en ambos idiomas de UI.
+
+## EC-F1-08 — Tienda pública y descubrimiento
+
+**Entrada.** Configuración, oferta, colección, medios y revisiones devueltos
+por F1-05. Modo de render fijado en F0-03.
+
+1. Resolver tienda antes de montar el árbol. Aplicar tokens y
+   vocabulario de la configuración publicada. Validar representación
+   de logo, colores, tipografía y navegación desde el esquema permitido.
+   Mantener navegación accesible y contenido semántico con encabezado y pie
+   propios de la marca. El hostname canónico procede de Server.
+2. Montar portada `/`, `/colecciones/:slug`, `/productos/:slug`,
+   `/buscar` y `/paginas/:slug` con menús y enlaces reales. Renderizar
+   las políticas vigentes e información comercial precontractual desde
+   la revisión pública. Usar 404 real para ruta no publicada y el
+   error recuperable que defina el carril de prerender/SSR para caída.
+3. Construir grilla y paginado desde API. Guardar filtros admitidos en la
+   URL, reiniciar cursor al cambiar búsqueda o colección y preservar una
+   selección válida al volver. Mantener carga inicial, revalidación,
+   sin resultados y error como estados observables. La vista de error
+   incorpora acción para volver a la colección o reintentar búsqueda.
+4. Mostrar en ficha título, descripción, imágenes, selección de variante,
+   precio, moneda, disponibilidad y acción de añadir. Resolver la
+   variante con un ID estable. La UI muestra ausencias y agotado según
+   la oferta del servidor. El estado de inventario informado orienta al
+   comprador y el checkout confirma disponibilidad mediante el contrato
+   transaccional. Al conectar el carrito en F1-13, añadir sólo variantes
+   vendibles y reflejar respuesta real de la API.
+5. Generar canonical, robots, sitemap y metadatos en el modo elegido.
+   Mantener datos estructurados y HTML alineados con el precio y
+   disponibilidad mostrados. Dar dimensiones a medios, generar
+   `srcset`/sizes según variantes reales y priorizar la imagen crítica.
+   Las URLs de búsqueda/filtros aplican el contrato de indexación de F0.
+6. Comprobar hidratar, navegar por teclado y recuperar una actualización
+   editorial, desde el dominio de A y B con el mismo slug, incluido el
+   cambio de dominio canónico. Probar tamaños estrecho, tablet y
+   escritorio, zoom y errores de imagen. Inspeccionar HTML y cabeceras
+   iniciales con JS deshabilitado.
+
+**Cierre.** Cada dominio expone su marca, catálogo, SEO y políticas, con
+precio y variante correctos. Un retiro o actualización editorial se ve
+en los tiempos verificados. La navegación y búsqueda recuperan sus
+estados sin perder ámbito.
+
+## EC-F1-13 — Carrito, pago y seguimiento
+
+**Entrada.** Contratos F1-10 a F1-12 y tienda pública F1-08. Usar
+checkout sintético y luego sandbox oficial del carril. Leer el
+[contrato completo de compra](purchase-payments-fulfillment.md).
+Integrar el detalle privado mínimo de F1-14 al cerrar F1.2. El recorrido
+con enlace por correo requiere la entrega efectiva de F1-17.
+
+1. Conectar acción de añadir y ruta pública `/carrito`. Leer sesión
+   con `GET /cart` y crearla con `POST /cart` cuando se agrega por
+   primera vez. Usar `PUT/DELETE /cart/items/:variantId` con
+   `If-Match` para operaciones absolutas por variante. Al recibir
+   `412 VERSION_CONFLICT`, recargar estado y ofrecer aplicar de
+   nuevo la intención sobre la versión actual. Mostrar cantidades,
+   precio vigente, diferencia con la última lectura y recuperación
+   de líneas que ya no pueden comprarse.
+2. En `/checkout` tomar contacto, método y dirección sólo si se
+   requiere, según el esquema de F1-10. Presentar `delivery-options`
+   y habilitar cotización para la opción disponible. Si el cliente
+   cambia ubicación, contenido o modo de retiro, invalidar la revisión
+   de resumen anterior. Comunicar destino sin cobertura y alternativas
+   que realmente devolvió Server. Mantener campos locales en error de
+   validación o red.
+3. Mostrar el resumen de `POST /checkout/quotes` con líneas, moneda,
+   impuestos, costo, plazo, retiro, total y términos aceptables. Usar
+   `quoteId`, `cartVersion`, vigencia y `policyRevisionIds`.
+   Al aceptar, generar una clave de intención y enviar una sola vez
+   `POST /checkout/attempts` con valores de contacto y revisiones
+   aceptadas. Una discrepancia `QUOTE_CHANGED` vuelve al resumen y
+   pide una nueva aceptación. `INVENTORY_UNAVAILABLE` permite corregir.
+4. Tras admitir el intento, navegar a `/checkout/estado/:attemptId` y
+   observar el intento propio. Mostrar estados de la API. El formulario
+   permite conservar sólo referencias de operación para recuperación
+   local, sin persistir contacto, acceso de comprador o secreto de pago
+   en almacenamiento de JavaScript. Si se pierde la respuesta, recuperar
+   `activeAttemptId` o el `lastAttemptId` recuperable del carrito desde
+   Server. Cuando aún tiene el payload exacto, puede repetir el comando
+   con la misma clave.
+
+   | Estado proyectado | Presentación y acción |
+   | --- | --- |
+   | `preparing_payment` | Mostrar preparación y observación con plazo del contrato. Bloquear nuevo intento. |
+   | `payment_ready` | Mostrar acción voluntaria para abrir la pasarela del intento. Navegar a `/checkout/attempts/:attemptId/launch` de la API en el mismo origen. |
+   | `verifying_payment` | Mostrar verificación, permitir volver o consultar otra vez sin iniciar otra compra pendiente. |
+   | `confirmed` | Mostrar pedido y navegación al estado privado. El resultado proviene de Server. |
+   | `payment_failed`, `expired` | Mostrar el resultado y volver a cotizar cuando Server permita otra intención. |
+   | `attention_required` | Mostrar soporte con referencia y estado seguro de conciliación. Mantener control de nueva compra según el estado del intento. |
+
+5. La acción de pasarela ocurre en navegación superior sin prefetch y
+   permite el redirect o formulario que Server construye para su PSP.
+   Validar el host con el adaptador del backend. Al volver, consultar la
+   referencia del intento mediante autorización propia y limpiar de la
+   URL datos de la señal procesada. Un resultado en query string jamás
+   es el dato que presenta la UI como cobro confirmado.
+6. Montar `/pedido/:orderId` y el acceso por enlace canjeable mediante
+   `POST /order-access/redeem`. Mostrar pedido propio, resumen,
+   estado monetario y cumplimiento permitido y contacto de soporte.
+   Proveer manejo de enlace vencido e inválido sin revelar existencia
+   a otro actor. Carrito, checkout y página de pedido usan
+   `private, no-store` y quedan fuera de indexación y analítica opcional.
+7. Revisar en móvil el teclado, autocompletado y continuidad entre
+   pantalla pública y pasarela. Probar cambio de costo, pedido sin
+   dirección de envío por retiro, doble intento, vuelta atrás,
+   pérdida de retorno, reload, dos pestañas y expiración recuperada.
+   Registrar qué comportamientos corresponden al sitio y cuáles al PSP.
+
+**Cierre.** Un invitado compra desde la tienda, verifica el estado al
+volver y recupera su pedido con el acceso permitido. En todos los
+fallos conserva un siguiente paso con referencia y sin doble efecto
+local. Los totales y estados visibles se contrastan con su recibo.
+
+## EC-F1-18 — Panel de pedidos y operación
+
+**Entrada.** Propiedad administrativa de F1-02 y contratos F1-14 a F1-17
+disponibles por vista. Las acciones con efecto real se habilitan por
+permiso, tienda, entorno y estado que Server acredita.
+
+1. Añadir `/:storeId/orders` y `/:storeId/orders/:orderId` bajo el
+   módulo. Mostrar lista server-side con paginado y filtros de
+   referencia, fechas y estados autorizados. En detalle, separar
+   importes, pago, preparación, postventa, documentos, avisos y
+   auditoría. Recuperar los mismos filtros y foco al volver.
+2. Mostrar resumen operativo para despachar o retirar. Las acciones
+   `start/dispatch/deliver/ready-for-pickup/collect` consumen la
+   transición y `expectedVersion` de la vista autorizada. Recoger
+   transportista y seguimiento o dato de entrega requerido por el
+   contrato. Al confirmar, esperar recibo y refrescar sólo el
+   agregado y listas afectadas.
+3. Documentar y montar vista para cancelar, pedir devolución por líneas,
+   recibir y decidir restitución, y solicitar reembolso. Previsualizar
+   identificación de orden, líneas, cantidades, importe y moneda,
+   decisión de stock y efecto esperado. Para reembolso, usar la cotización
+   autorizada de Server y enviar el `refundQuoteId` al confirmar.
+   Probar rechazo por estado, revisión obsoleta,
+   quien carece de permiso y operación que quedó pendiente tras timeout.
+4. Añadir `/:storeId/reconciliation` y `/:storeId/reports` con
+   selección de moneda/fechas, estado y búsqueda por referencia.
+   Mostrar intento verificado, discrepancia, nota del operador y
+   acción de observación. Importar liquidación con acuse y fila de
+   problema, exportar resultados de ámbito autorizado y revisar
+   resolución de un caso sin volver a ejecutar el cobro.
+5. En el detalle incluir avisos y documentos fiscales con fuente,
+   estado, destinatario o folio en proyección autorizada. Reenviar o
+   registrar una referencia requiere confirmación exacta y mensaje
+   de error que mantenga el modal y sus campos. Un trabajo en
+   conciliación o una boleta pendiente no se presenta como concluido.
+6. Añadir `/:storeId/privacy` para operaciones del rol autorizado según
+   [el contrato de ciclo de datos](shared-runtime.md#privacidad-retención-y-salida-de-f1-17-a-f1-22).
+   Mostrar solicitud, vigencia, decisión y referencia de artefacto con
+   acceso temporal. Pedir confirmación y motivo en las acciones que
+   restringen o eliminan datos.
+7. Configurar acceso de soporte con el mínimo permiso, trazabilidad y
+   acciones que correspondan a cada rol. Evitar copiar tokens o datos
+   completos de proveedor al portapapeles o al resultado de exportación.
+   Sincronizar expiración y seguimiento de los trabajos con sus GET.
+
+**Cierre.** La misma versión permite gestionar despacho/entrega,
+cancelación, devolución básica, reembolso, documento y liquidación
+por tienda. La vista informa errores, concurrencia y recuperación
+sin perder operaciones ni contexto. Acreditar las transiciones por
+estado, permisos, recibos y datos contrastados de Server.

@@ -147,6 +147,7 @@ describe('AI-15 Negocios reads', () => {
     const { context, qb } = harness(Product, {
       ...product,
       ocr_price_division: { divisor: 12, fields: ['cost_price'] },
+      ocr_stock_multiplier: 4,
     });
     const result = await uc.execute('products_get', { id: common.id }, context);
     expect(qb.where).toHaveBeenCalledWith('product.id = :productId', { productId: common.id });
@@ -162,6 +163,7 @@ describe('AI-15 Negocios reads', () => {
     expect(JSON.stringify(result)).not.toContain('synthetic-private');
     expect(JSON.stringify(result)).not.toContain('business"');
     expect(result.data).not.toHaveProperty('ocr_price_division');
+    expect(result.data).not.toHaveProperty('ocr_stock_multiplier');
   });
   it('uses the checkpoint repository, bounded pagination and active as the initial criterion', async () => {
     const { context, qb } = harness();

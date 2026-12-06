@@ -1,5 +1,35 @@
 # Progreso del MVP — Nodia
 
+**Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
+guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
+Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.
+[Plan94 §58](94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05).
+
+**Negocios — diagnóstico y recuperación de Facturas OCR, 2026-12-05.**
+La revisión identifica la otra fila o producto con el mismo código,
+permite buscar el proveedor por ID y recupera el borrador en la misma
+pestaña. Edge verificó la recuperación del envío con transporte sintético.
+PostgreSQL 16 aislado comprobó la búsqueda por ID exacto.
+[Plan94 §57](94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05).
+
+**Negocios — cantidad de stock desde OCR, 2026-12-05.** El candidato local
+incorpora un multiplicador por producto al diálogo de precios y stock.
+Edge con transporte simulado y Nest con PostgreSQL aislado comprobaron
+la vista previa, la persistencia del factor y su reutilización.
+[Plan94 §56](94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
+
+**Nodia Ecommerce — especificación del 2026-12-05.** El plan incorpora
+tickets con dependencias, pasos, contratos, pruebas y evidencia por
+entrega. El punto de continuación es EC-F0-01, que fija baseline y
+laboratorio. La implementación y calificación con comercios reales
+quedan pendientes. [Índice de implementación](../features/nodia-ecommerce/implementation/README.md).
+
+**Nodia Ecommerce — investigación del 2026-12-04.** Alcance propuesto y
+matriz de Shopify documentados desde `origin/development` en `a07c0e086`.
+El primer pendiente de F0 es probar la frontera tienda/negocio con dos
+comercios sintéticos y la concurrencia de stock con POS. Chile y CLP
+figuran como hipótesis del piloto. [Plan118](118-nodia-ecommerce-research-plan.md).
+
 **Navegación de escritorio — 2026-12-04.** El candidato local adopta el
 carril con submenú. El grupo se puede explorar desde el carril y al navegar
 se selecciona el que corresponde a la ruta. Verificado en Chromium con el

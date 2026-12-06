@@ -46,6 +46,7 @@ const detailSchema = z.object({
     is_publish: z.boolean(),
     price_update_rule: z.object({ target_product_id: entityId, fields: priceFields }).nullable(),
     ocr_price_division: z.object({ divisor: z.number(), fields: priceFields }).nullable(),
+    ocr_stock_multiplier: z.number().positive().refine(value => value !== 1).nullish(),
     price_update_divisor: z.number(),
     version: amount,
     publication_version: amount,

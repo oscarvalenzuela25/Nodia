@@ -518,8 +518,8 @@ export function updateInvoiceProductRevision(row: InvoiceProvisionalRow, product
   if (!canBindInvoiceProduct(product, businessId) || row.id !== product.id) {
     throw new Error(i18n.t("business:invoice_match_invalid_product"));
   }
+  if (row.manual_match) return bindInvoiceRow(row, product, row.manual_match.fields, businessId);
   const stockReview = reviewLatestInvoiceStock(observeInvoiceStock(product), row.stockReview);
-  if (row.manual_match) return { ...bindInvoiceRow(row, product, row.manual_match.fields, businessId), stockReview };
   return {
     ...row,
     version: product.version,
@@ -555,12 +555,13 @@ export function bindInvoiceRow(row: InvoiceProvisionalRow, product: ProductEntit
   const publication = observeInvoicePublication(product);
   const is_publish = row.id === product.id && !invoicePublicationNeedsReview(row, product) ? row.is_publish : undefined;
   const selected: InvoiceUpdateField[] = is_publish === undefined ? catalogFields : [...catalogFields, "is_publish"];
+  const stockReview = reviewLatestInvoiceStock(observeInvoiceStock(product), row.id === product.id ? row.stockReview : undefined);
   const next: InvoiceProvisionalRow = {
     ...proposal, id: product.id, code: product.code ?? '', name: product.name,
     alias: typeof product.alias === 'string' && product.alias.trim() ? product.alias.trim() : null,
     alias_reviewed: typeof product.alias === 'string' && !!product.alias.trim() && productAliasFits(product.alias),
     cost_price: Number(product.cost_price), cost_price_tax: Number(product.cost_price_tax), sale_price: Number(product.sale_price),
-    version: product.version, stockReview: observeInvoiceStock(product), is_active: product.is_active, isUpdate: true,
+    version: product.version, stockReview, is_active: product.is_active, isUpdate: true,
     publication, is_publish,
     barcode: undefined, measurement_unit: undefined, provider_id: undefined, providerName: undefined, offer_price: undefined, is_offer_enabled: undefined,
     catalogOptions: catalogInvoiceOptions(product),

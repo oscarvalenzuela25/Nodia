@@ -1,5 +1,6 @@
 import { normalizeCatalogSalePrice } from './product-sale-price.js';
 import { normalizeOcrPriceDivision } from './product-ocr-price-division.js';
+import { invalidOcrStockMultiplier, isOcrStockMultiplier } from './product-ocr-stock-multiplier.js';
 import {
   BadRequestException,
   ConflictException,
@@ -88,7 +89,7 @@ type ProductStage = { candidate: Product; changedFields: string[] };
 type StagedPriceProduct = ProductStage & { source: 'create' | 'update' | 'price_rule' | 'publication' };
 export type ProductLogView = 'all' | 'commercial';
 type OcrCatalogIntent = Pick<OcrProductItem,
-  'track_stock' | 'stock_action' | 'allow_zero_stock_sales' | 'ocr_price_division' | 'price_update_rule'
+  'track_stock' | 'stock_action' | 'allow_zero_stock_sales' | 'ocr_price_division' | 'ocr_stock_multiplier' | 'price_update_rule'
 >;
 type OcrProductScope = {
   businessId: string;
@@ -581,6 +582,7 @@ export class ProductService {
       price_update_rule,
       price_update_divisor: normalizeProductPriceUpdateDivisor(dto.price_update_divisor),
       ocr_price_division: null,
+      ocr_stock_multiplier: null,
       stock: dto.stock ?? 0,
       is_active: dto.is_active ?? true,
       is_publish: false,
@@ -636,6 +638,7 @@ export class ProductService {
       ocrIntent?.stock_action !== undefined ||
       ocrIntent?.allow_zero_stock_sales !== undefined ||
       ocrIntent?.ocr_price_division !== undefined ||
+      ocrIntent?.ocr_stock_multiplier !== undefined ||
       ocrIntent?.price_update_rule !== undefined;
     const requiresVersion = writesPublication || [
       'alias',
@@ -649,6 +652,7 @@ export class ProductService {
       'price_update_rule',
       'price_update_divisor',
       'ocr_price_division',
+      'ocr_stock_multiplier',
       'stock',
     ].some((key) => Object.hasOwn(attributes, key)) || hasOcrCatalogWrite;
     checkProductVersion(product, expected_version, requiresVersion);
@@ -694,6 +698,8 @@ export class ProductService {
         attributes.allow_zero_stock_sales = ocrIntent.allow_zero_stock_sales;
       if (ocrIntent.ocr_price_division !== undefined)
         attributes.ocr_price_division = ocrIntent.ocr_price_division;
+      if (ocrIntent.ocr_stock_multiplier !== undefined)
+        attributes.ocr_stock_multiplier = ocrIntent.ocr_stock_multiplier;
     }
     validateProductStockWrite(product, attributes);
     if (attributes.price_update_rule != null)
@@ -702,6 +708,8 @@ export class ProductService {
       attributes.price_update_divisor = normalizeProductPriceUpdateDivisor(attributes.price_update_divisor);
     if (attributes.ocr_price_division !== undefined)
       attributes.ocr_price_division = normalizeOcrPriceDivision(attributes.ocr_price_division);
+    if (attributes.ocr_stock_multiplier != null && !isOcrStockMultiplier(attributes.ocr_stock_multiplier))
+      throw new BadRequestException(invalidOcrStockMultiplier);
     await this.assertMovable(
       manager,
       product,
@@ -868,9 +876,10 @@ export class ProductService {
               ? {}
               : { allow_zero_stock_sales: item.allow_zero_stock_sales }),
           };
-          const preference = item.ocr_price_division === undefined
-            ? {}
-            : { ocr_price_division: item.ocr_price_division };
+          const preference = {
+            ...(item.ocr_price_division === undefined ? {} : { ocr_price_division: item.ocr_price_division }),
+            ...(item.ocr_stock_multiplier === undefined ? {} : { ocr_stock_multiplier: item.ocr_stock_multiplier }),
+          };
           staged.push({
             candidate: products.create({ ...this.productCreation(input), ...preference }),
             changedFields: [...Object.keys(input), ...Object.keys(preference)],

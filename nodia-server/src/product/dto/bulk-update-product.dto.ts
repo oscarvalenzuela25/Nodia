@@ -11,7 +11,7 @@ import { UpdateProductDto } from './update-product.dto.js';
 
 export class BulkUpdateProductItemDto extends OmitType(
   UpdateProductDto,
-  ['ocr_price_division', 'is_publish', 'expected_publication_version'] as const,
+  ['ocr_price_division', 'ocr_stock_multiplier', 'is_publish', 'expected_publication_version'] as const,
 ) {
   @IsNotEmpty()
   @IsString()

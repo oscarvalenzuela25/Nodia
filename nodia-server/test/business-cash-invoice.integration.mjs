@@ -20,6 +20,7 @@ import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
+import { RememberProductOcrStockMultiplier1794240000000 } from '../dist/migrations/1794240000000-RememberProductOcrStockMultiplier.js';
 import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
 import { AddProductImageGallery1794220000000 } from '../dist/migrations/1794220000000-AddProductImageGallery.js';
 import { AddProductDetailMutationRequests1794230000000 } from '../dist/migrations/1794230000000-AddProductDetailMutationRequests.js';
@@ -153,7 +154,7 @@ async function setup(source) {
     "INSERT INTO invoices(business_id,code) VALUES($1,'pre-migration') RETURNING id",
     [business],
   );
-  assert.equal((await source.runMigrations()).length, 12);
+  assert.equal((await source.runMigrations()).length, 13);
   const [migrated] = await source.query(
     'SELECT version,code FROM invoices WHERE id=$1',
     [legacy.id],
@@ -1476,6 +1477,111 @@ async function configureCatalogOcrDivision(source, send) {
   assert.equal(cleared.cost_price, origin.cost_price);
 }
 
+async function rememberOcrStockMultiplier(source, send, recorder, cashCategory) {
+  const [provider] = await source.query(
+    "SELECT id FROM providers WHERE business_id=$1 AND name='Reviewed'",
+    [business],
+  );
+  const command = (item, code, cash_category_id = null) => ({
+    request_key: randomUUID(),
+    business_id: business,
+    invoice: { provider_id: provider.id, code, total_amount: 9600, issue_date: issueDate, cash_category_id },
+    items: [item],
+  });
+  const confirm = async (input, status = 201, message) =>
+    response(await send('POST', ocr, '1', multipart(input)), status, message);
+  const divided = { divisor: 4, fields: ['cost_price'] };
+  const create = productInput('create', 'remembered-stock', {
+    line_cost_divisor: 4,
+    ocr_price_division: divided,
+    line_stock_multiplier: 4,
+    ocr_stock_multiplier: 4,
+    stock_action: { mode: 'add', quantity: 16 },
+  });
+  create.line.quantity = 4;
+  create.line.cost_price = 2400;
+  create.product.cost_price = 600;
+  const first = command(create, 'remembered-stock', cashCategory.id);
+  const invalid = structuredClone(first);
+  invalid.items[0].stock_action.quantity = 15;
+  const uploadedBefore = recorder.fetched.length;
+  await confirm(invalid, 400, 'business:cash_invalid_command');
+  assert.equal(recorder.fetched.length, uploadedBefore);
+  const saved = await confirm(first);
+  assert.deepEqual(await confirm(first), saved);
+  assert.equal(recorder.fetched.length, uploadedBefore + 1);
+  const changed = structuredClone(first);
+  changed.items[0].ocr_stock_multiplier = 5;
+  await confirm(changed, 409);
+
+  const [target] = saved.result.products;
+  const path = '/products/' + target.id;
+  const get = async () => response(await send('GET', path, '1'), 200);
+  const product = await get();
+  assert.equal(product.stock, 16);
+  assert.equal(product.cost_price, 600);
+  assert.equal(product.ocr_stock_multiplier, 4);
+  assert.deepEqual(product.ocr_price_division, divided);
+  const list = new URLSearchParams({ includes: 'false', 'q[id_in]': target.id });
+  assert.equal(response(await send('GET', '/products?' + list, '1'), 200).data[0].ocr_stock_multiplier, 4);
+  const detail = '/businesses/' + business + path + '/detail';
+  assert.equal(response(await send('GET', detail, '1'), 200).product.ocr_stock_multiplier, 4);
+  const [fiscal] = await source.query(
+    'SELECT total_amount, data FROM invoices WHERE id=$1',
+    [saved.result.invoice_id],
+  );
+  assert.equal(fiscal.total_amount, 9600);
+  assert.deepEqual(fiscal.data.extracted_items[0], {
+    code: create.line.invoice_code, name: create.line.name, alias: create.line.alias,
+    alias_reviewed: true, cost_price: 2400, quantity: 4, is_update: false,
+  });
+  assert.equal(response(await send('GET', movements + '/' + saved.result.cash_movement_id, '1'), 200).amount, '9600');
+
+  const reuse = productInput('manual_match', 'reuse-stock', {
+    product_id: target.id,
+    expected_version: target.version,
+    changes: {},
+    line_stock_multiplier: 4,
+    stock_action: { mode: 'add', quantity: 10 },
+  });
+  reuse.line.quantity = 2.5;
+  const savedNext = await confirm(command(reuse, 'reuse-stock'));
+  const next = await get();
+  assert.equal(next.stock, 26);
+  assert.equal(next.ocr_stock_multiplier, 4);
+  assert.equal(next.cost_price, 600);
+
+  const edit = { expected_version: savedNext.result.products[0].version, ocr_stock_multiplier: 2.5 };
+  response(await send('PUT', path, '2', edit), 404);
+  response(await send('PUT', path, '1', { ocr_stock_multiplier: 2.5 }), 400, 'product:version_required');
+  const edited = response(await send('PUT', path, '1', edit), 200);
+  assert.equal(edited.ocr_stock_multiplier, 2.5);
+  assert.equal(edited.stock, 26);
+  assert.deepEqual(edited.ocr_price_division, divided);
+  const [log] = await source.query(
+    'SELECT ocr_stock_multiplier, changed_fields FROM product_logs WHERE product_id=$1 AND product_version=$2',
+    [target.id, edited.version],
+  );
+  assert.deepEqual(log, { ocr_stock_multiplier: 2.5, changed_fields: ['ocr_stock_multiplier'] });
+  const forget = productInput('manual_match', 'forget-stock', {
+    product_id: target.id,
+    expected_version: edited.version,
+    changes: {},
+    ocr_stock_multiplier: null,
+  });
+  await confirm(command({ ...forget, expected_version: target.version }, 'stale-stock-factor'), 409);
+  assert.equal((await get()).ocr_stock_multiplier, 2.5);
+  await confirm(command(forget, 'forget-stock'));
+  const cleared = await get();
+  assert.equal(cleared.ocr_stock_multiplier, null);
+  assert.equal(cleared.stock, 26);
+  assert.deepEqual(cleared.ocr_price_division, divided);
+  await source.transaction(async (manager) => {
+    const migration = new RememberProductOcrStockMultiplier1794240000000();
+    await assert.rejects(() => migration.down(manager.queryRunner), /ocr_stock_multiplier_rollback_would_lose_data/);
+  });
+}
+
 await withBusinessCashHttpLab(
   {
     database: 'cash04_test',
@@ -1494,6 +1600,7 @@ await withBusinessCashHttpLab(
       AddProductPublication1794210000000,
       AddProductImageGallery1794220000000,
       AddProductDetailMutationRequests1794230000000,
+      RememberProductOcrStockMultiplier1794240000000,
     ],
     business,
     otherBusiness,
@@ -1516,6 +1623,7 @@ await withBusinessCashHttpLab(
     await ocrPublication(source, send, recorder, replacement);
     await rememberOcrPriceDivision(source, send);
     await configureCatalogOcrDivision(source, send);
+    await rememberOcrStockMultiplier(source, send, recorder, replacement);
     await verifyProductDetailSave({ source, send, recorder, business, otherBusiness });
     await verifyProductDetail({ source, send, recorder, business, otherBusiness });
     console.log(
@@ -1530,6 +1638,8 @@ await withBusinessCashHttpLab(
           'ocr_line_cost_preserved_with_divided_catalog_cost_and_exact_receipt_identity',
           'ocr_remembers_product_division_across_invoices_and_clears_it_with_exact_revision',
           'catalog_sets_and_clears_ocr_division_without_changing_prices_stock_or_linked_target',
+          'ocr_converts_and_remembers_stock_independently_of_prices_invoice_and_expense_with_exact_replay',
+          'catalog_sets_and_ocr_clears_stock_multiplier_with_authority_revision_and_history',
           'ocr_reviewed_catalog_fields_scope_uniqueness_offer_and_unit_balance',
           'ocr_explicit_publication_create_default_omission_exact_replay_and_atomic_editorial_conflict',
           'stock_add_replace_and_tracked_native_http_filters',

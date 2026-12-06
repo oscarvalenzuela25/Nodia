@@ -5,7 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
+import { ValidationPipe } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { GetProvidersDto } from '../dist/provider/dto/get-providers.dto.js';
 import { plainToInstance } from 'class-transformer';
 import { UpdateProviderDto } from '../dist/provider/dto/update-provider.dto.js';
 import { ProviderOcrAndOptionalInvoiceCode1793680000000 } from '../dist/migrations/1793680000000-ProviderOcrAndOptionalInvoiceCode.js';
@@ -18,6 +20,7 @@ import { TrackProductStock1794030000000 } from '../dist/migrations/1794030000000
 import { AllowZeroStockProductSales1794160000000 } from '../dist/migrations/1794160000000-AllowZeroStockProductSales.js';
 import { LinkProductPriceUpdateRules1794170000000 } from '../dist/migrations/1794170000000-LinkProductPriceUpdateRules.js';
 import { RememberProductOcrPriceDivision1794180000000 } from '../dist/migrations/1794180000000-RememberProductOcrPriceDivision.js';
+import { RememberProductOcrStockMultiplier1794240000000 } from '../dist/migrations/1794240000000-RememberProductOcrStockMultiplier.js';
 import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
 import { ProductService } from '../dist/product/product.service.js';
 import { Product } from '../dist/product/entities/product.entity.js';
@@ -35,6 +38,42 @@ const database = 'business_adjustments_test';
 const portOverride = process.env.BUSINESS_PRICING_OCR_TEST_PORT;
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const checks = [];
+
+async function verifyProviderSearch(source, suppliers, business) {
+  const exactId = '9007199254740993';
+  const nameMatchId = '9007199254740992';
+  const foreignId = '9007199254740994';
+  const inactiveId = '9007199254740995';
+  const foreignBusiness = randomUUID();
+  await source.query('INSERT INTO businesses(id,owner_id) VALUES($1,2)', [foreignBusiness]);
+  await source.query(`
+    INSERT INTO providers(id,business_id,name,is_active) VALUES
+      ($1,$5,'Transportes %_! Sur',true), ($2,$5,$7,true),
+      ($3,$6,'Transportes %_! Privado',true), ($4,$5,'Abastecimiento retirado',false)
+  `, [exactId, nameMatchId, foreignId, inactiveId, business, foreignBusiness, 'Envases ' + exactId]);
+  const owner = { userId: '1', sessionId: businessAccessTestSession('1') };
+  const pipe = new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true });
+  const query = (q, page = 1) => pipe.transform(
+    { includes: false, page, limit: 1, q: { s: 'id asc', ...q } },
+    { type: 'query', metatype: GetProvidersDto },
+  );
+  const search = async (q, page) => suppliers.findAll(await query(q, page), owner);
+  const ids = result => result.data.map(row => row.id);
+  const filters = { business_id_eq: business, is_active_eq: true, search: '  ' + exactId + '  ' };
+  const first = await search(filters);
+  assert.deepEqual(ids(first), [nameMatchId]);
+  assert.equal(first.meta.total_items, 2);
+  assert.deepEqual(ids(await search(filters, 2)), [exactId]);
+  assert.deepEqual(ids(await search({ search: 'transportes %_!', is_active_eq: true })), [exactId]);
+  assert.deepEqual(ids(await search({ name_cont: 'transportes %_!' })), [exactId]);
+  assert.deepEqual(ids(await search({ search: foreignId })), []);
+  assert.deepEqual(ids(await search({ search: inactiveId, is_active_eq: true })), []);
+  assert.deepEqual(ids(await search({ search: inactiveId, is_active_eq: false })), [inactiveId]);
+  assert.deepEqual(ids(await search({ search: '9223372036854775808' })), []);
+  await assert.rejects(() => query({ search: [exactId, foreignId] }), error => error.getStatus() === 400);
+  checks.push('provider_search_by_literal_name_or_exact_bigint_keeps_scope_activity_and_pagination');
+}
+
 let db, started = false;
 try {
   let port;
@@ -106,6 +145,10 @@ try {
     await new LinkProductPriceUpdateRules1794170000000().up(stockRunner);
     await new RememberProductOcrPriceDivision1794180000000().up(stockRunner);
     await new AddProductPublication1794210000000().up(stockRunner);
+    const stockMultiplier = new RememberProductOcrStockMultiplier1794240000000();
+    await stockMultiplier.up(stockRunner);
+    await stockMultiplier.down(stockRunner);
+    await stockMultiplier.up(stockRunner);
     await stockRunner.commitTransaction();
   } finally {
     if (stockRunner.isTransactionActive) await stockRunner.rollbackTransaction();
@@ -128,6 +171,18 @@ try {
   await assert.rejects(() => db.query('UPDATE products SET stock=1.0001 WHERE id=$1', [legacyProduct.id]),
     /ck_products_stock_balance/);
   checks.push('stock_migration_preserves_legacy_balance_and_guards_precision_and_activation');
+  assert.deepEqual(await db.query(
+    'SELECT ocr_stock_multiplier FROM products WHERE id=$1', [legacyProduct.id],
+  ), [{ ocr_stock_multiplier: null }]);
+  assert.deepEqual(await db.query(
+    'SELECT ocr_stock_multiplier FROM product_logs WHERE id=$1', [legacyLog.id],
+  ), [{ ocr_stock_multiplier: null }]);
+  for (const invalid of [0, 1, -4, 'NaN', 'Infinity']) {
+    await assert.rejects(() => db.query(
+      'UPDATE products SET ocr_stock_multiplier=$2 WHERE id=$1', [legacyProduct.id, invalid],
+    ), /ck_products_ocr_stock_multiplier/);
+  }
+  checks.push('ocr_stock_multiplier_migration_round_trip_preserves_legacy_stock_and_rejects_invalid_factors');
   const actor = { userId: '3', sessionId: businessAccessTestSession('3') };
   const suppliers = new ProviderService(db.getRepository(Provider));
   const normal = await suppliers.create({ business_id: business, name: 'Manual supplier' }, undefined, actor);
@@ -152,6 +207,7 @@ try {
   await imports.execute({ items: [{ id: ocr.id, business_id: business, name: 'OCR supplier', use_ocr: false }] }, actor);
   assert.equal((await db.getRepository(Provider).findOneByOrFail({ id: ocr.id })).use_ocr, false);
   checks.push('csv_opt_in_roundtrips_and_legacy_omission_preserves_existing_preference');
+  await verifyProviderSearch(db, suppliers, business);
   const cash = db.createQueryRunner();
   try {
     await new CreateBusinessCashCategories1793690000000().up(cash);

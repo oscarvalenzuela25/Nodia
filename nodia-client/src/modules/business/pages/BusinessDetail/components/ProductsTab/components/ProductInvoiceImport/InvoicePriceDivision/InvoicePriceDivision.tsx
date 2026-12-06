@@ -6,16 +6,24 @@ import TextInput from "../../../../../../../../../components/inputs/TextInput";
 import { parseDivisionInput } from "../../../../../../../../../components/PriceDivisionDialog/calculation";
 import { formatCashAmount } from "../../../../../../../infrastructure/cashValues";
 import { priceUpdateFields, productPrice } from "../../../../../../../infrastructure/priceUpdate";
-import type { OcrPriceDivision, ProductEntity, ProductPriceUpdateField } from "../../../../../../../infrastructure/types";
+import type { ProductEntity, ProductPriceUpdateField, UpdateProductPayload } from "../../../../../../../infrastructure/types";
 import { applyInvoicePriceDivision, invoicePriceDivisionFields, type InvoiceProvisionalRow } from "../helpers";
+import { invoiceStockMultiplier, multiplyInvoiceStockQuantity } from "../invoiceStock";
 import { Actions, Fieldset, Preview } from "./styles";
+
+export type InvoiceAdjustments = {
+  price?: { divisor: number; fields: readonly ProductPriceUpdateField[]; remember: boolean };
+  stock?: { multiplier: number; remember: boolean };
+};
+
+type ProductOcrPreferences = Pick<UpdateProductPayload, "ocr_price_division" | "ocr_stock_multiplier">;
 
 type Props = {
   disabled: boolean;
   onClose: () => void;
 } & (
-  | { mode?: "invoice"; row: InvoiceProvisionalRow; onApply: (divisor: number, fields: readonly ProductPriceUpdateField[], remember: boolean) => boolean }
-  | { mode: "catalog"; product: Pick<ProductEntity, "name" | "ocr_price_division">; onSave: (preference: OcrPriceDivision | null) => Promise<void> }
+  | { mode?: "invoice"; row: InvoiceProvisionalRow; onApply: (adjustments: InvoiceAdjustments) => boolean }
+  | { mode: "catalog"; product: Pick<ProductEntity, "name" | "ocr_price_division" | "ocr_stock_multiplier">; onSave: (preferences: ProductOcrPreferences) => Promise<void> }
 );
 
 const inputFormat = new Intl.NumberFormat("en-US", { useGrouping: false, maximumSignificantDigits: 21 });
@@ -37,42 +45,65 @@ export default function InvoicePriceDivision(props: Props) {
   const { t, i18n } = useTranslation(["business", "core"]);
   const formId = useId();
   const rememberHelpId = `${formId}-remember-help`;
+  const stockHelpId = `${formId}-stock-help`;
   const available = row ? invoicePriceDivisionFields(row) : priceUpdateFields.map(({ key }) => key);
   const savedReview = row?.priceDivisionNeedsReview ? row.savedPriceDivision : catalog?.ocr_price_division;
-  const [fields, setFields] = useState(() => {
-    if (row?.priceDivision) {
-      const { base } = row.priceDivision;
-      return available.filter(field => base[field] !== undefined);
-    }
-    return savedReview ? available.filter(field => savedReview.fields.includes(field)) : available;
-  });
-  const [text, setText] = useState(() => inputFormat.format(row?.priceDivision?.divisor ?? savedReview?.divisor ?? 1));
+  const division = row?.priceDivision;
+  const initialFields = division ? available.filter(field => division.base[field] !== undefined)
+    : savedReview ? available.filter(field => savedReview.fields.includes(field)) : available;
+  const initialDivisor = division?.divisor ?? savedReview?.divisor ?? 1;
+  const initialRemember = row?.rememberPriceDivision ?? true;
+  const [fields, setFields] = useState(initialFields);
+  const [text, setText] = useState(() => inputFormat.format(initialDivisor));
   const [touched, setTouched] = useState(false);
-  const [remember, setRemember] = useState(row?.rememberPriceDivision ?? true);
+  const [remember, setRemember] = useState(initialRemember);
+  const initialMultiplier = catalog?.ocr_stock_multiplier ?? invoiceStockMultiplier(row?.stockReview);
+  const initialRememberStock = row?.stockReview?.multiplierOverride?.remember ?? true;
+  const [stockText, setStockText] = useState(() => inputFormat.format(initialMultiplier));
+  const [stockTouched, setStockTouched] = useState(false);
+  const [rememberStock, setRememberStock] = useState(initialRememberStock);
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
   const busy = disabled || saving;
   const divisor = parseDivisionInput(text);
   const validDivisor = divisor !== null && divisor > 0;
   const proposed = row && validDivisor ? applyInvoicePriceDivision(row, divisor, fields) : null;
-  const canRestore = Boolean(row?.priceDivision || row?.savedPriceDivision || row?.priceDivisionNeedsReview);
-  const unchanged = savedReview?.divisor === divisor && savedReview?.fields.length === fields.length &&
-    fields.every(field => savedReview.fields.includes(field));
-  const canSave = !busy && (catalog
-    ? validDivisor && (divisor === 1 ? Boolean(savedReview) : fields.length > 0 && !unchanged)
-    : proposed !== null && (divisor !== 1 || canRestore));
-  const preview = priceUpdateFields.filter(({ key }) => fields.includes(key) || row?.priceDivision?.base[key] !== undefined);
+  const priceSelectionChanged = fields.length !== initialFields.length || fields.some(field => !initialFields.includes(field));
+  const priceChanged = divisor !== initialDivisor || (divisor !== 1 && priceSelectionChanged) ||
+    Boolean(row && (divisor !== 1 || row.savedPriceDivision) && remember !== initialRemember) ||
+    Boolean(row?.priceDivisionNeedsReview && proposed);
+  const invalidPrice = priceChanged && (!validDivisor || (row ? !proposed : divisor !== 1 && !fields.length));
+  const preview = priceUpdateFields.filter(({ key }) => fields.includes(key) || division?.base[key] !== undefined);
+
+  const multiplier = parseDivisionInput(stockText);
+  const validMultiplier = multiplier !== null && multiplier > 0;
+  const stockChanged = multiplier !== initialMultiplier ||
+    Boolean(row && (multiplier !== 1 || row.stockReview?.savedMultiplier) && rememberStock !== initialRememberStock);
+  const stock = row && validMultiplier ? multiplyInvoiceStockQuantity(row.quantity, multiplier) : null;
+  const usesStockCalculation = row?.stockReview?.tracking === true &&
+    (row.stockReview.quantity === undefined || multiplier !== initialMultiplier);
+  const invalidStockQuantity = usesStockCalculation && validMultiplier && multiplier !== 1 && stock === null;
+  const invalidStock = stockChanged && (!validMultiplier || invalidStockQuantity);
+  const stockError = !validMultiplier ? "business:invoice_stock_multiplier.invalid"
+    : invalidStockQuantity ? "business:invoice_stock_multiplier.quantity_invalid" : undefined;
+  const canSave = !busy && (priceChanged || stockChanged) && !invalidPrice && !invalidStock;
 
   const submit = async () => {
-    if (!canSave || divisor === null || submitting.current) return;
+    if (!canSave || divisor === null || multiplier === null || submitting.current) return;
     if (props.mode !== "catalog") {
-      if (props.onApply(divisor, fields, remember)) onClose();
+      if (props.onApply({
+        ...(priceChanged ? { price: { divisor, fields, remember } } : {}),
+        ...(stockChanged ? { stock: { multiplier, remember: rememberStock } } : {}),
+      })) onClose();
       return;
     }
     submitting.current = true;
     setSaving(true);
     try {
-      await props.onSave(divisor === 1 ? null : { divisor, fields });
+      await props.onSave({
+        ...(priceChanged ? { ocr_price_division: divisor === 1 ? null : { divisor, fields } } : {}),
+        ...(stockChanged ? { ocr_stock_multiplier: multiplier === 1 ? null : multiplier } : {}),
+      });
       onClose();
     } catch { /* The product mutation reports the failure and the form keeps the preference draft. */ }
     finally {
@@ -84,53 +115,92 @@ export default function InvoicePriceDivision(props: Props) {
   const formatPrice = (value: number | undefined) => value === undefined || productPrice(value) === null
     ? t("business:invoice_match_no_value")
     : formatCashAmount(String(value), i18n.language);
+  const formatQuantity = (value: number) => value.toLocaleString(i18n.language, { maximumSignificantDigits: 21 });
 
-  return <BaseModal open size="sm" title={t(catalog ? "business:invoice_price_division.catalog_action" : "business:invoice_price_division.action")}
+  return <BaseModal open size="md" title={t(catalog ? "business:invoice_price_division.catalog_action" : "business:invoice_price_division.action")}
     subtitle={catalog?.name || row?.name || undefined} onClose={() => { if (!submitting.current) onClose(); }}
     disableEscapeKeyDown={saving} showCloseButton={!saving}
     actions={<Actions>
-      <Button variant="outlined" disabled={saving} onClick={onClose}>{t("core:cancel")}</Button>
+      <Button variant="outlined" type="button" disabled={saving} onClick={onClose}>{t("core:cancel")}</Button>
       <Button variant="contained" type="submit" form={formId} loading={saving} disabled={!canSave}>{t("core:save")}</Button>
     </Actions>}>
-    <Stack component="form" id={formId} spacing={2} onSubmit={event => {
+    <Box component="form" id={formId} sx={{
+      display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
+    }} onSubmit={event => {
       event.preventDefault();
       void submit();
     }}>
-      <Typography variant="body2" color="text.secondary">
-        {t(catalog ? "business:invoice_price_division.catalog_help" : "business:invoice_price_division.description")}
-      </Typography>
-      {row?.priceDivisionNeedsReview && <Alert severity="warning">{t("business:invoice_price_division.review_required")}</Alert>}
-      <TextInput autoFocus label={t("business:price_division.divisor")} value={text} inputMode="decimal"
-        disabled={busy} onChange={event => setText(event.target.value)} onBlur={() => setTouched(true)}
-        error={touched && !validDivisor} helperText={touched && !validDivisor ? t("business:price_update.divisor_invalid") : undefined} />
-      <Fieldset disabled={busy}>
-        <Typography component="legend" variant="body2" sx={{ fontWeight: 600 }}>{t("business:invoice_price_division.fields")}</Typography>
-        {priceUpdateFields.map(({ key, label }) => <FormControlLabel key={key} label={t(label)}
-          control={<Checkbox checked={fields.includes(key)} disabled={busy || !available.includes(key)}
-            onChange={(_, checked) => setFields(previous => checked ? [...previous, key] : previous.filter(field => field !== key))}
-          />} />)}
-      </Fieldset>
-      {!available.length && (divisor !== 1 || !canRestore) && <Alert severity="info">{t("business:invoice_price_division.no_prices")}</Alert>}
-      {row && validDivisor && fields.length > 0 && !proposed && <Alert severity="warning">
-        {t("business:price_update.calculation_invalid")}
-      </Alert>}
-      {row && !!preview.length && <Preview aria-live="polite">
-        <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:invoice_price_division.preview")}</Typography>
-        {preview.map(({ key, label }) => <Box key={key}>
-          <Typography variant="body2">{t(label)}</Typography>
-          <Typography variant="body2" color="text.secondary">
-            {t("business:price_update.preview_value", { current: formatPrice(row[key]), next: formatPrice(proposed?.[key]) })}
-          </Typography>
-        </Box>)}
-      </Preview>}
-      {row && <Box>
-        <FormControlLabel label={t("business:invoice_price_division.remember")} sx={{ minHeight: 44 }}
-          control={<Checkbox checked={remember} disabled={busy} onChange={(_, checked) => setRemember(checked)}
-            slotProps={{ input: { "aria-describedby": rememberHelpId } }} />} />
-        <Typography id={rememberHelpId} variant="body2" color="text.secondary">
-          {t(remember ? "business:invoice_price_division.remember_help" : "business:invoice_price_division.invoice_only_help")}
+      <Stack spacing={1.5}>
+        <Typography variant="subtitle2" component="h3">{t("business:invoice_price_division.heading")}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t(catalog ? "business:invoice_price_division.catalog_help" : "business:invoice_price_division.description")}
         </Typography>
-      </Box>}
-    </Stack>
+        {row?.priceDivisionNeedsReview && <Alert severity="warning">{t("business:invoice_price_division.review_required")}</Alert>}
+        <TextInput autoFocus name="price-divisor" label={t("business:price_division.divisor")} value={text} inputMode="decimal"
+          disabled={busy} onChange={event => setText(event.target.value)} onBlur={() => setTouched(true)}
+          error={touched && !validDivisor} helperText={touched && !validDivisor ? t("business:price_update.divisor_invalid") : undefined} />
+        <Fieldset disabled={busy}>
+          <Typography component="legend" variant="body2" sx={{ fontWeight: 600 }}>{t("business:invoice_price_division.fields")}</Typography>
+          {priceUpdateFields.map(({ key, label }) => <FormControlLabel key={key} label={t(label)}
+            control={<Checkbox checked={fields.includes(key)} disabled={busy || !available.includes(key)}
+              onChange={(_, checked) => setFields(previous => checked ? [...previous, key] : previous.filter(field => field !== key))}
+            />} />)}
+        </Fieldset>
+        {!available.length && <Alert severity="info">{t("business:invoice_price_division.no_prices")}</Alert>}
+        {row && validDivisor && fields.length > 0 && !proposed && <Alert severity="warning">
+          {t("business:price_update.calculation_invalid")}
+        </Alert>}
+        {row && !!preview.length && <Preview aria-live="polite">
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:invoice_price_division.preview")}</Typography>
+          {preview.map(({ key, label }) => <Box key={key}>
+            <Typography variant="body2">{t(label)}</Typography>
+            <Typography variant="body2" color="text.secondary">
+              {t("business:price_update.preview_value", { current: formatPrice(row[key]), next: formatPrice(proposed?.[key]) })}
+            </Typography>
+          </Box>)}
+        </Preview>}
+        {row && <Box>
+          <FormControlLabel label={t("business:invoice_price_division.remember")} sx={{ minHeight: 44 }}
+            control={<Checkbox checked={remember} disabled={busy} onChange={(_, checked) => setRemember(checked)}
+              slotProps={{ input: { "aria-describedby": rememberHelpId } }} />} />
+          <Typography id={rememberHelpId} variant="body2" color="text.secondary">
+            {t(remember ? "business:invoice_price_division.remember_help" : "business:invoice_price_division.invoice_only_help")}
+          </Typography>
+        </Box>}
+      </Stack>
+      <Stack spacing={1.5}>
+        <Typography variant="subtitle2" component="h3">{t("business:invoice_stock_multiplier.heading")}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t("business:invoice_stock_multiplier.help")}
+        </Typography>
+        <TextInput name="stock-multiplier" label={t("business:invoice_stock_multiplier.input")} value={stockText}
+          inputMode="decimal" disabled={busy} onChange={event => setStockText(event.target.value)}
+          onBlur={() => { if (stockChanged) setStockTouched(true); }}
+          error={stockTouched && Boolean(stockError)}
+          helperText={stockTouched && stockError ? t(stockError) : undefined} />
+        {row && <Box aria-live="polite">
+          {(usesStockCalculation || row.stockReview?.tracking === false) && stock !== null && multiplier !== null && <Preview>
+            <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:invoice_stock_multiplier.preview", {
+              quantity: formatQuantity(row.quantity), multiplier: formatQuantity(multiplier), stock: formatQuantity(stock),
+            })}</Typography>
+          </Preview>}
+          {row.stockReview?.tracking === false && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            {t("business:invoice_stock_multiplier.tracking_disabled")}
+          </Typography>}
+          {!stockTouched && invalidStockQuantity && !stockChanged && <Alert severity="warning">
+            {t("business:invoice_stock_multiplier.quantity_invalid")}
+          </Alert>}
+        </Box>}
+        {row && <Box>
+          <FormControlLabel label={t("business:invoice_stock_multiplier.remember")} sx={{ minHeight: 44 }}
+            control={<Checkbox checked={rememberStock} disabled={busy}
+              onChange={(_, checked) => setRememberStock(checked)}
+              slotProps={{ input: { "aria-describedby": stockHelpId } }} />} />
+          <Typography id={stockHelpId} variant="body2" color="text.secondary">
+            {t(rememberStock ? "business:invoice_stock_multiplier.remember_help" : "business:invoice_price_division.invoice_only_help")}
+          </Typography>
+        </Box>}
+      </Stack>
+    </Box>
   </BaseModal>;
 }

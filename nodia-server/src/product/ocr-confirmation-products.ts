@@ -10,6 +10,7 @@ import {
 } from './product-measurement-unit.js';
 import { roundProductSalePrice } from './product-sale-price.js';
 import { normalizeOcrPriceDivision, type OcrPriceDivision } from './product-ocr-price-division.js';
+import { isOcrStockMultiplier, multiplyOcrStockQuantity } from './product-ocr-stock-multiplier.js';
 import type { ProductStockAction } from './product-stock.js';
 import {
   divideProductPriceUpdate,
@@ -83,6 +84,8 @@ export type OcrProductItem = {
   line: OcrLine;
   line_cost_divisor?: number;
   ocr_price_division?: OcrPriceDivision | null;
+  line_stock_multiplier?: number;
+  ocr_stock_multiplier?: number | null;
   price_update_rule?: ProductPriceUpdateIntent;
 } & OcrStockIntent & (
   | { kind: 'create'; product: OcrProductFields & { code: string } }
@@ -310,11 +313,34 @@ function normalizeStockIntent(row: Record<string, unknown>): OcrStockIntent {
   return intent;
 }
 
+function normalizeStockMultiplierIntent(
+  row: Record<string, unknown>,
+  line: OcrLine,
+  action?: ProductStockAction,
+): Pick<OcrProductItem, 'line_stock_multiplier' | 'ocr_stock_multiplier'> {
+  const result: Pick<OcrProductItem, 'line_stock_multiplier' | 'ocr_stock_multiplier'> = {};
+  if (Object.hasOwn(row, 'ocr_stock_multiplier')) {
+    const multiplier = row.ocr_stock_multiplier;
+    if (multiplier !== null && !isOcrStockMultiplier(multiplier)) throw invalid();
+    result.ocr_stock_multiplier = multiplier;
+  }
+  if (Object.hasOwn(row, 'line_stock_multiplier')) {
+    const multiplier = row.line_stock_multiplier;
+    if (!action || !isOcrStockMultiplier(multiplier) ||
+      multiplyOcrStockQuantity(line.quantity, multiplier) !== action.quantity)
+      throw invalid();
+    result.line_stock_multiplier = multiplier;
+  }
+  return result;
+}
+
 const ocrLineFields = [
   'kind',
   'line',
   'line_cost_divisor',
   'ocr_price_division',
+  'line_stock_multiplier',
+  'ocr_stock_multiplier',
   'price_update_rule',
   ...stockIntentFields,
 ] as const;
@@ -337,6 +363,7 @@ function normalizeItem(value: unknown): OcrProductItem {
     ? { ocr_price_division: normalizeOcrPriceDivision(row.ocr_price_division, 'business:cash_invalid_command') }
     : {};
   const stockIntent = normalizeStockIntent(row);
+  const stockMultiplierIntent = normalizeStockMultiplierIntent(row, line, stockIntent.stock_action);
   const priceIntent = Object.hasOwn(row, 'price_update_rule')
     ? { price_update_rule: normalizeProductPriceUpdateIntent(row.price_update_rule) }
     : {};
@@ -352,6 +379,7 @@ function normalizeItem(value: unknown): OcrProductItem {
       ...lineIntent,
       ...divisionIntent,
       ...stockIntent,
+      ...stockMultiplierIntent,
       ...priceIntent,
     };
   }
@@ -368,18 +396,19 @@ function normalizeItem(value: unknown): OcrProductItem {
     const changes = normalizeChanges(
       row.changes,
       divisionIntent.ocr_price_division !== undefined ||
+        stockMultiplierIntent.ocr_stock_multiplier !== undefined ||
         priceIntent.price_update_rule !== undefined ||
         stockIntentFields.some((field) => stockIntent[field] !== undefined),
     );
     assertMatchesLine(changes, line, divisor);
-    return { kind: row.kind, line, ...target, changes, ...lineIntent, ...divisionIntent, ...stockIntent, ...priceIntent,
+    return { kind: row.kind, line, ...target, changes, ...lineIntent, ...divisionIntent, ...stockIntent, ...stockMultiplierIntent, ...priceIntent,
       ...normalizePublicationRevision(row, changes) };
   }
   fields(row, [...common, 'product']);
   const reviewed = fields(row.product, catalogUpdateFields);
   const product = { ...normalizeProductFields(reviewed), ...normalizePublicationChange(reviewed) };
   assertMatchesLine(product, line, divisor);
-  return { kind: row.kind, line, ...target, product, ...lineIntent, ...divisionIntent, ...stockIntent, ...priceIntent,
+  return { kind: row.kind, line, ...target, product, ...lineIntent, ...divisionIntent, ...stockIntent, ...stockMultiplierIntent, ...priceIntent,
     ...normalizePublicationRevision(row, product) };
 }
 

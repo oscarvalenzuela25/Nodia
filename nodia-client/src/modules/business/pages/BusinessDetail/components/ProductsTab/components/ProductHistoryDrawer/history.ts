@@ -6,7 +6,7 @@ const recordedFields = [
   "name", "alias", "code", "barcode", "measurement_unit",
   "cost_price", "cost_price_tax", "sale_price", "offer_price", "is_offer_enabled",
   "stock", "track_stock", "allow_zero_stock_sales", "has_stock",
-  "price_update_rule", "price_update_divisor", "ocr_price_division", "is_publish",
+  "price_update_rule", "price_update_divisor", "ocr_price_division", "ocr_stock_multiplier", "is_publish",
 ] as const;
 const unrecordedFields = ["is_active", "provider_id", "business_id"] as const;
 const historyFields = [...recordedFields, ...unrecordedFields] as const;
