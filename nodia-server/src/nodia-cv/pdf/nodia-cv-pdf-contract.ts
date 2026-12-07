@@ -1,4 +1,9 @@
-export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/4';
+const CV_PDF_LINKS_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/4';
+export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/5';
+
+export function cvPdfRendererIncludesFactLinks(renderer: string) {
+  return renderer === CV_PDF_RENDERER || renderer === CV_PDF_LINKS_RENDERER;
+}
 
 export const CV_PDF_LIMITS = {
   blocks: 128,
@@ -65,6 +70,7 @@ export interface CvPdfDocument {
   blocks: CvPdfBlock[];
   missing_contact: boolean;
   profileOnly?: boolean;
+  kind?: 'letter';
 }
 
 export interface CvPdfDiagnostics {

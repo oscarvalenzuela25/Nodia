@@ -266,6 +266,21 @@ intención conserva su clave. **Consultar estado** actualiza su recibo y
 - El selector de PDF empieza en Profesional para un CV nuevo y también
   ofrece Clásica, Compacta, Editorial y Contemporánea. La revisión,
   extracción y guardado identifican la plantilla elegida.
+- Las cinco plantillas presentan una columna en A4 con nombre, cargos
+  y contacto centrados. El segundo cargo incluido va junto al primero,
+  separado por ` - `. Los enlaces de contacto breves comparten línea
+  cuando caben y cada uno conserva su destino.
+- Experiencia reúne cargo, empresa y período. Los meses se escriben
+  como `MM/AAAA` y el período vigente muestra **Actualidad** o
+  **Present** según el idioma. Cuando solo se conoce un extremo, se
+  muestra con su etiqueta. La fecha pasa debajo del cargo cuando el
+  ancho disponible impide compartir el renglón.
+- El stack principal, las competencias por área y las tecnologías de
+  empleos y proyectos aparecen en líneas de texto separadas por comas
+  con ajuste al ancho. Los logros y las contribuciones usan viñetas.
+  Habilidades técnicas sigue al resumen y Competencias por área va
+  después de Experiencia y Proyectos en el orden inicial. Se preservan
+  el orden explícito de la revisión y los campos incluidos.
 - El PDF de **CV general** y sus copias editables admite hasta 12 páginas
   en cualquiera de las plantillas. El render aplica un máximo de 384
   bloques, 24.000 unidades de texto y 256 KiB. Si el documento excede esos
@@ -283,9 +298,11 @@ intención conserva su clave. **Consultar estado** actualiza su recibo y
 Profesional usa página A4 de una columna, tipografía serif y nombre y
 contacto centrados. Los encabezados van en mayúscula con una línea
 inferior. En experiencia, el cargo y la organización identifican la
-entrada, las fechas se alinean a la derecha y los logros se leen en
-viñetas. El orden visual coincide con la lectura del PDF. Los títulos de
-sección mantienen el idioma del CV.
+entrada. El orden visual coincide con la lectura del PDF. Clásica usa
+tipografía sans y líneas bajo los encabezados. Compacta reduce márgenes
+y separación. Editorial combina titulares serif con reglas cálidas.
+Contemporánea usa acentos azules y barras junto a los encabezados. Los
+títulos de sección mantienen el idioma del CV.
 
 El selector conserva el formato elegido en la revisión y muestra todas
 sus opciones al ajustar el ancho de pantalla. Al editar una copia,

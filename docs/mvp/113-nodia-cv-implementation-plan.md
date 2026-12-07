@@ -1208,3 +1208,65 @@ las instrucciones de generación y edición.
 [Guía de Perfiles](../features/nodia-cv/ui-design.md#2-perfiles) ·
 [Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/profiles.md) ·
 [Caso CV-14](../QA/nodiaCV.md#casos).
+
+## 30. Formato compacto para las cinco plantillas — 2026-12-07
+
+Profesional, Clásica, Compacta, Editorial y Contemporánea comparten una
+columna de lectura y una cabecera centrada. El segundo título profesional
+seleccionado se une al primero con un guion. El stack, las competencias
+por área y las tecnologías de la experiencia y los proyectos se muestran
+en texto con comas. Los logros y las contribuciones conservan sus viñetas.
+El orden inicial sitúa Habilidades técnicas después del resumen y las
+competencias por área después de Experiencia y Proyectos. Se respeta
+el orden explícito de secciones y registros.
+
+Cada experiencia agrupa su cargo, empresa y período. Se escriben los
+meses conocidos en `MM/AAAA`, con **Actualidad** o **Present** cuando
+corresponda. Un período parcial conserva la información que sí consta en
+la revisión. En A4, el período comparte renglón con el cargo si cabe y
+pasa debajo cuando hace falta espacio.
+
+La nueva identidad del renderizador `/5` genera artefactos actualizados
+al preparar una plantilla. El historial sigue sirviendo los PDF
+archivados por su huella y permite generar el nuevo formato desde una
+copia editable. Los artefactos preparados con `/4` se pueden guardar
+con los enlaces que ya incluían. La comprobación compara la lectura y
+las anotaciones de los bytes exactos antes de permitir el guardado.
+La paginación depende del contenido y los límites de cada flujo.
+[Guía UI](../features/nodia-cv/ui-design.md#41-plantillas-y-documentos-de-postulación) ·
+[Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md) ·
+[Caso CV-07](../QA/nodiaCV.md#casos).
+
+### Verificación local de CV-07 y CV-13
+
+Desde `origin/development` en `aed2cd220`, se comparó el mismo CV general
+antes y después en Windows con Client, Nest y PostgreSQL 16 aislados.
+Se usó una cuenta de prueba `super_admin` con una copia local del perfil
+aportado para revisar el formato. Se abrió **Generar CV**, se eligieron
+las cinco plantillas y se abrieron las dos páginas de cada PDF en el
+navegador interno. La lectura interna conservó los dos títulos, los
+cuatro meses de experiencia, las tecnologías con comas y los 23 logros
+y contribuciones. Las descargas coincidieron con el SHA-256 de cada
+artefacto. Se inspeccionaron las diez páginas A4 rasterizadas.
+
+| Plantilla | Páginas de partida | Páginas verificadas |
+| --- | ---: | ---: |
+| Profesional | 5 | 2 |
+| Clásica | 6 | 2 |
+| Compacta | 5 | 2 |
+| Editorial | 6 | 2 |
+| Contemporánea | 6 | 2 |
+
+- CV-07 sintético verificó las cinco plantillas en ES y EN, contacto
+  y cargos centrados, fechas mensuales, texto seleccionable y los
+  destinos de certificación y DOI. La revisión responsiva comprobó
+  el ancho de 390 px y la generación del PDF desde la interfaz.
+- La integración HTTP conservó la descarga exacta y la copia editable
+  con enlaces de un artefacto con identidad `/4`. En CV-13 guardó y
+  reabrió siete páginas con los 150 logros del perfil sintético.
+- Server pasó las 203 pruebas de Nodia CV, compilación, lint y la
+  matriz de PDF ES/EN con contenido corto y largo. Client pasó las
+  89 pruebas de CV, lint, TypeScript y el build.
+- El laboratorio registró cero despachos de IA. Las capturas y los
+  PDF de revisión quedan en `output/` local, fuera de Git. Queda por
+  verificar la importación de este formato en un ATS externo.
