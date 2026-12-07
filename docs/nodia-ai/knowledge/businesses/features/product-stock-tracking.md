@@ -4,7 +4,7 @@
   "document_id": "businesses.product-stock-tracking",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -78,15 +78,15 @@ anterior como dato de compatibilidad.
 
 Resolver el negocio y el producto exacto. Para ajustar desde OCR, usar
 cantidad explícita en la unidad del producto y elegir sumar o reemplazar.
-En productos vinculados y controlados, el campo Stock propone la cantidad
-de compra en modo **Sumar**, con conversión si hay un multiplicador. En
-productos nuevos con seguimiento muestra cero como cantidad inicial.
+En productos nuevos y vinculados con seguimiento, el campo Stock propone
+la cantidad de compra en modo **Sumar** al abrir la revisión. Aplica el
+multiplicador configurado para el producto o el ajuste de la fila.
 Modificarla en **Ajustar precios y stock** o **Editar fila** modifica
 la misma fila del borrador. La persona puede editar o borrar el ajuste.
 Vacío omite el ajuste. Cero es un valor explícito y reemplazar por cero
 agota el saldo. El saldo controlado admite hasta tres decimales. La
 cantidad original de factura se guarda en `line.quantity`.
-[Plan94 §59](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#59-ajustes-de-la-revisión-ocr-y-del-detalle-de-negocios--2026-12-07).
+[Plan94 §61](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#61-stock-inicial-desde-la-factura-ocr--2026-12-07).
 
 ## Reglas, acceso y restricciones
 
@@ -159,3 +159,4 @@ rigen la escritura en Negocios.
 | 4 | Propuesta de cantidad en el campo compacto de Stock de Facturas OCR | La factura conserva la cantidad extraída y el ajuste usa el valor del campo al confirmar. La regla se aplica en el borrador nativo. |
 | 5 | Control activo en altas y permiso de venta con stock cero | Los productos existentes conservan su control y saldo. El nuevo permiso nace apagado. [Plan94 §51](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29). |
 | 7 | Multiplicador de cantidad de compra por producto | El catálogo histórico parte sin preferencia y la factura conserva su cantidad original. [Plan94 §56](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05). |
+| 9 | Cantidad extraída como stock inicial de productos nuevos en OCR | La revisión editable conserva los valores manuales. Las confirmaciones pendientes conservan su comando original. [Plan94 §61](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#61-stock-inicial-desde-la-factura-ocr--2026-12-07). |

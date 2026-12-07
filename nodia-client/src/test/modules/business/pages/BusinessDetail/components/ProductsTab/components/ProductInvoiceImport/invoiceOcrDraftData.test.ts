@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   decodeInvoiceOcrDraft, encodeInvoiceOcrDraft, type InvoiceOcrDraft,
 } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrDraftData";
-import { observeInvoiceStock } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock";
+import {
+  evaluateInvoiceStock, invoiceStockQuantity, observeInvoiceStock,
+} from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock";
 import type { CashScope, OcrConfirmationFields } from "../../../../../../../../../modules/business/infrastructure/cashTypes";
 
 const scope: CashScope = { businessId: "c57dba66-9717-44b9-a9d1-0daf5378cad5", actorId: "42", sessionVersion: 6 };
@@ -44,11 +46,40 @@ const fields: OcrConfirmationFields = {
 };
 
 describe("OCR draft serialization", () => {
-  it.each([null, "", "0", undefined])("recovers an adjustment amount of %s without converting it", quantity => {
+  it.each(["", "0", undefined])("recovers an adjustment amount of %s without converting it", quantity => {
     const draft = exampleDraft();
     draft.review.rows[0].stockReview = { ...observeInvoiceStock(), quantity };
     const restored = decodeInvoiceOcrDraft(encodeInvoiceOcrDraft(draft), draft.review.file, scope);
     expect(restored.review.rows[0].stockReview?.quantity).toBe(quantity);
+  });
+
+  it.each([
+    { pending: false, input: "4", stock: 4 },
+    { pending: true, input: "", stock: undefined },
+  ])("recovers a legacy untouched row with pending=$pending and stock input '$input'", ({ pending, input, stock }) => {
+    const draft = exampleDraft();
+    draft.review.rows[0].quantity = 4;
+    const legacyFields = {
+      ...fields,
+      items: [{ ...fields.items[0], stock_action: undefined, line_stock_multiplier: undefined }],
+    };
+    const attempt: InvoiceOcrDraft["pending"] = pending ? {
+      scope, requestKey: id,
+      command: { operation: "invoice_ocr_confirm", file: draft.review.file, fields: legacyFields },
+    } : undefined;
+    const stored: { review: { rows: { stockReview?: object }[] } } =
+      JSON.parse(encodeInvoiceOcrDraft({ ...draft, pending: attempt }));
+    stored.review.rows[0].stockReview = { ...observeInvoiceStock(), quantity: null };
+
+    const restored = decodeInvoiceOcrDraft(JSON.stringify(stored), draft.review.file, scope);
+    const row = restored.review.rows[0];
+    if (!row.stockReview) throw new Error("Expected restored stock review");
+    expect(invoiceStockQuantity(row.stockReview, row.quantity)).toBe(input);
+    expect(evaluateInvoiceStock(row.stockReview, row.quantity)).toEqual(stock === undefined ? {} : {
+      action: { mode: "add", quantity: stock },
+      projectedBalance: stock,
+    });
+    expect(restored.pending).toEqual(attempt);
   });
 
   it("restores missing numbers, explicit null, zero and leading zeros with the decrypted File", () => {

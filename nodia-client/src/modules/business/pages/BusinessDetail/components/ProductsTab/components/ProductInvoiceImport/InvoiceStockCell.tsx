@@ -66,7 +66,6 @@ export function InvoiceStockField({
               disabled={disabled}
               onClick={() => onChange({
                 mode: review.mode === "add" ? "replace" : "add",
-                ...(review.quantity === null ? { quantity: "0" } : {}),
               })}
               sx={{ width: 44, height: 44 }}
             >
