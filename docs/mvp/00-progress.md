@@ -1,10 +1,10 @@
 # Progreso del MVP — Nodia
 
-**Nodia Ecommerce — stack y SEO del 2026-12-07.** Se documentaron
-React Router 8 en Framework Mode con SSR en Node como candidato,
-paginación rastreable, indexación y validación por tienda. EC-F0-03
-queda pendiente de ejecutar con dos dominios y el comparativo de
-prerender. [Render y SEO técnico](../features/nodia-ecommerce/implementation/storefront-seo.md).
+**Nodia Ecommerce — stack y SEO del 2026-12-07.** Se documentó HTML
+servido desde CDN y regeneración selectiva con React Router 8 en Node
+como candidato. EC-F0-03 queda pendiente de comparar la carga, entrega
+y retiro de páginas con el carril SSR y caché HTTP en dos dominios.
+[Render y SEO técnico](../features/nodia-ecommerce/implementation/storefront-seo.md).
 
 **Nodia Ecommerce — administración F0 del 2026-12-07.** La rama
 `codex/nodia-ecommerce-f0` parte de `origin/development` en `0e826d7d6`.

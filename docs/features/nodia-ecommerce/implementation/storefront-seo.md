@@ -9,55 +9,94 @@
 
 ## Stack recomendado
 
-Crear `nodia-ecommerce` con **React, TypeScript y Vite, usando React
-Router en Framework Mode con render en servidor (SSR) sobre Node**.
-Servir un mismo artefacto a cada dominio verificado. Los loaders obtienen
-la configuración y oferta públicas de `nodia-server`. Una visita directa
-recibe el contenido, los enlaces y los metadatos de la tienda en el HTML
-inicial. React hidrata variantes, carrito y demás interacciones del
-comprador. Google puede rastrear ese HTML antes de ejecutar JavaScript.
+Crear `nodia-ecommerce` con **React, TypeScript, Vite y React Router en
+Framework Mode**. Generar en Node el HTML del catálogo **al publicar o
+cambiar sus datos públicos** y servirlo desde CDN. Una misma build genera
+Inicio, categorías, fichas y demás páginas indexables para cada dominio
+verificado. El navegador y Google reciben contenido, enlaces, canonical
+y metadatos en el HTML inicial. React hidrata las interacciones.
 [Render en React Router](https://reactrouter.com/start/framework/rendering) ·
 [Google y JavaScript](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics).
 
 | Capa | Decisión candidata y criterio de integración |
 | --- | --- |
 | Versiones | El lockfile de Client en `c37f96e5a` fija React/React DOM 19.2.8, React Router 8.3.0, TypeScript 6.0.3, Vite 8.2.1 y MUI 9.3.1. Usar Node 24 con la versión fijada por CI para la build de referencia. Fijar la misma versión de `react-router` y sus paquetes de Framework Mode. Registrar las versiones y el build que se ejecutaron. [Lockfile de Client](../../../../nodia-client/package-lock.json) · [CI](../../../../.github/workflows/ci.yml) · [Manifiesto del plugin 8.3.0](https://registry.npmjs.org/@react-router%2fdev/8.3.0). |
-| Render | Usar `@react-router/dev` para compilación, rutas y loaders, y `@react-router/node` con `createRequestListener` detrás del proxy de confianza. Validar el adaptador en una build de producción con contexto por solicitud y comprobación de salud. El render recibe el ámbito autorizado, consulta DTOs públicos y compone la respuesta. [Adaptador Node 8.3.0](https://raw.githubusercontent.com/remix-run/react-router/react-router%408.3.0/packages/react-router-node/server.ts) · [Despliegue de React Router](https://reactrouter.com/start/framework/deploying). |
+| Render | Usar `@react-router/dev` para compilar y `@react-router/node` con `createRequestListener` en el origen privado de render. El worker de publicación usa esa build para renderizar las rutas afectadas con la proyección de la revisión objetivo. Validar el adaptador, el contexto por solicitud y el arranque en F0. [Adaptador Node 8.3.0](https://raw.githubusercontent.com/remix-run/react-router/react-router%408.3.0/packages/react-router-node/server.ts) · [Despliegue de React Router](https://reactrouter.com/start/framework/deploying). |
 | UI | Reutilizar MUI/Emotion, tokens y componentes compatibles con SSR. Crear caché de Emotion por solicitud e incluir el CSS inicial. Resolver locale, tema y datos iniciales con el mismo valor al hidratar. Usar los datos del loader para el primer render y TanStack Query para actualizaciones e interacciones que lo requieran. Medir duplicados de red y errores de hidratación. [SSR de Material UI](https://mui.com/material-ui/guides/server-rendering/). |
-| Datos y entrega | `nodia-server` conserva NestJS, PostgreSQL y los contratos de producto, configuración, publicación, stock y pedidos. El storefront sólo consume su proyección. Usar HTTP/HTTPS en Node detrás del proxy y CDN de activos. Habilitar caché compartida de HTML por tipo de ruta una vez validados ámbito, revisión e invalidación. [Frontera de tienda](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md). |
+| Datos y entrega | `nodia-server` conserva NestJS, PostgreSQL, publicación, stock y pedidos. El CDN entrega documentos y recursos públicos de la revisión habilitada por dominio. El backend atiende cambios de catálogo, consultas puntuales y acciones comerciales. [Frontera de tienda](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md). |
 
-Comparar SSR y **prerender por revisión** en F0 con el mismo conjunto
-A/B de datos y rutas. React Router genera prerender a partir de rutas
-conocidas al compilar. Para usarlo con dominios y precios editables hay
-que reconstruir y retirar artefactos por tienda y publicación. Reservarlo
-como opción para rutas estables cuando el ensayo demuestre ahorro y
-retirada fiable. [Prerender de React Router](https://reactrouter.com/how-to/pre-rendering).
+React Router genera su prerender durante la compilación y en 8.3.0
+nombra sus archivos por `pathname`. La **regeneración selectiva**
+de Nodia reutiliza el runtime compilado y guarda por host y parámetros
+efectivos, incluidos `?page=2` y las variantes. EC-F0-03 la compara
+con SSR y caché HTTP usando el mismo conjunto de datos A/B.
+[Prerender de React Router](https://reactrouter.com/how-to/pre-rendering) ·
+[Salida de archivos en 8.3.0](https://github.com/remix-run/react-router/blob/react-router%408.3.0/packages/react-router-dev/vite/plugin.ts#L3549-L3595).
 
-## Flujo de una solicitud pública
+## Entrega estática y regeneración selectiva
 
-1. Resolver el host normalizado en el proxy de confianza y confirmar
-   dominio activo, tienda y host canónico con Server antes de acceder a
-   la caché. Construir URLs absolutas usando ese host verificado y HTTPS.
-2. El loader obtiene una proyección pública de la ruta con revisiones de
-   catálogo, contenido y tema. Leer existencia y visibilidad antes de
-   enviar cabeceras. Construir con los mismos datos el HTML accesible,
-   `<title>`, descripción, canonical y JSON-LD. Serializar el marcado
-   sin interpretar el texto del catálogo como HTML. Hidratar con los
-   datos ya entregados y preservar el estado en navegación cliente.
-3. Usar caché de activos inmutables con nombres versionados. Para HTML
-   público cacheable, usar host, tienda, locale, moneda, revisiones y
-   ruta con sus parámetros efectivos como clave. Incluir la variante
-   seleccionada cuando cambie la representación. Resolver vigencia
-   antes de servir una respuesta cacheada. Conservar `private, no-store`
-   en borradores, preview y vistas personalizadas. Fichas con precio o
-   disponibilidad cambiante requieren la política de frescura calificada
-   en F0. La cotización comprueba la oferta vigente. [Contrato de
-   proyección y caché](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché).
-4. Cuando una publicación cambie, avanzar su revisión en Server y
-   actualizar o invalidar HTML, datos, medios referidos y sitemap por
-   tienda. Verificar que un retiro se respeta con purga retrasada y
-   caché caliente. Mantener el estado HTTP correcto también cuando falla
-   el origen. [HTTP y errores de red en Google](https://developers.google.com/search/docs/crawling-indexing/http-network-errors).
+1. Guardar en `nodia-server` la revisión de catálogo y el evento
+   durable de publicación en la misma transacción. El consumidor
+   agrupa revisiones pendientes por tienda. Acumular cambios desde
+   el manifiesto activo hasta la revisión objetivo para calcular las
+   rutas con las referencias anteriores y nuevas de ficha, variante,
+   categoría, colección, portada y sitemap. Una edición del borrador
+   conserva la revisión pública.
+2. Renderizar sólo las representaciones afectadas con el host,
+   la tienda y la revisión objetivo verificados. Usar los mismos
+   datos para HTML, canonical, JSON-LD y datos de navegación.
+   Guardar HTML y, si la navegación usa loaders de React Router en
+   cliente, el payload `.data` correspondiente a la misma revisión
+   y build. Calificar una navegación con enlaces de documento si
+   esa integración del payload requiere consultas al origen. Incluir
+   los parámetros normalizados que cambian la vista, como página y
+   variante pública validada.
+3. Guardar artefactos inmutables. El almacenamiento de HTML, datos y
+   medios retirables admite lecturas a través de la entrega controlada.
+   El manifiesto
+   público por tienda vincula ruta y parámetros a su artefacto,
+   estado HTTP y revisión. Sus entradas se identifican por host,
+   tienda, locale, moneda y build. Reutilizar los artefactos de
+   páginas intactas en la siguiente revisión del manifiesto.
+   Promover las referencias del lote cuando estén listas y la revisión
+   siga vigente. Actualizar el puntero de forma condicional sobre el
+   manifiesto esperado. Usar revisión y clave de trabajo por tienda y
+   ruta para deduplicar y reintentar. Hacer prevalecer la retirada
+   vigente sobre cualquier trabajo atrasado.
+4. El proxy o CDN comprueba el dominio activo y la entrada vigente
+   con el estado publicado en el borde antes de servir archivos.
+   El objetivo es atender documentos públicos cacheados sin
+   render en Node ni consultas a `nodia-server` por visita.
+   Revalidar el documento de la URL canónica en el navegador.
+   Aplicar la retirada de ruta o revocación de host al resolver la
+   solicitud, incluida una purga demorada. Servir `404` para contenido
+   retirado y `503` si falta temporalmente una representación
+   requerida. Registrar por separado el commit y la activación
+   pública. El rollback comprueba elegibilidad vigente.
+5. Usar API para búsqueda interactiva, carrito, checkout y lecturas
+   de disponibilidad que requieran datos recientes. Agrupar lecturas
+   de oferta cuando hagan falta en una lista. La vista previa exige
+   autenticación. Usar `private, no-store` para preview y respuestas
+   privadas. La cotización valida precio e inventario vigentes en Server.
+   [Proyección y caché](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) ·
+   [Caché HTTP](https://datatracker.ietf.org/doc/html/rfc9111).
+
+### Alcance de la regeneración
+
+| Cambio publicado | Páginas a revisar |
+| --- | --- |
+| Título, imagen, contenido o precio de un producto | Su ficha, las variantes cuya representación cambia y los listados o bloques de Inicio donde se muestra el dato. Actualizar la entrada de sitemap si cambia su URL o `lastmod` efectivo. |
+| Alta, retiro, cambio de slug o de categoría | Ficha, rutas anteriores y nuevas, listados afectados y sitemap. Recalcular las páginas de las categorías o colecciones en que cambia la pertenencia o el orden. Reutilizar las páginas cuyo contenido no cambió. Resolver redirección o retiro junto al cambio de enlace. |
+| Variación de existencias | Regenerar cuando cambia el estado de disponibilidad que muestra la página o su JSON-LD, por ejemplo de disponible a agotado. Los movimientos con el mismo estado se gestionan en Server. |
+| Cambio general de marca, moneda, idioma o plantilla | Revisar todas las páginas de la tienda cuya presentación o enlaces dependan del cambio. Relacionar el HTML y datos de navegación con la build que sirve sus assets. |
+
+La disponibilidad visible y el marcado de oferta deben coincidir.
+Medir la ventana hasta que se actualiza la página cuando cambie precio
+o disponibilidad. Servir ofertas cacheadas sólo con una política de
+vigencia que pase EC-F0-03. En rutas con datos demasiado volátiles,
+conservar la ficha descriptiva y consultar la oferta por API. Incluir
+`Offer` y el feed sólo cuando se pueda sostener su coherencia con la
+página comprable. [Datos de ofertas en Google](https://developers.google.com/search/docs/appearance/structured-data/merchant-listing).
 
 ## Rutas y reglas de indexación
 
@@ -142,7 +181,7 @@ equivalentes en móvil. Conservar recursos de render rastreables.
 
 | Ticket | Ejecución y evidencia |
 | --- | --- |
-| EC-F0-03 · Laboratorio | Fijar versiones y build. Comparar SSR Node y prerender con A/B, mismo slug y distinta marca, precio y moneda. Guardar HTML sin JS y cabeceras de inicio, categoría, página 2, variante, agotado, borrador, 404 y 503. Medir caché fría y caliente, hidratación y costo de publicar o retirar con purga retrasada. La decisión registra qué rutas admiten caché compartida y presupuesto por perfil. |
+| EC-F0-03 · Laboratorio | Fijar versiones y build. Comparar catálogo regenerado por evento y SSR con caché usando A/B, mismo slug y distinta marca, precio y moneda. Guardar HTML sin JS y cabeceras de inicio, categoría, página 2, variante, agotado, borrador, 404 y 503. Contar solicitudes al origen en caché fría y caliente, páginas regeneradas por cambio, CPU y RAM, y medir hidratación y convergencia con purga retrasada. |
 | EC-F1-05 · Proyección | Añadir catálogo y categorías con revisión, paginación enlazable, canónico verificado, redirección de slug y vistas publicadas. Probar cambios de precio, retirada de ficha, host revocado y separación de A/B bajo la misma build. |
 | EC-F1-08 y EC-QA-07 · Storefront | Verificar al menos inicio, catálogo, categoría y ficha con y sin JavaScript. Recorrer enlaces de paginación, inspeccionar JSON-LD y comparar oferta, revisión, sitemap, imágenes, headers y códigos HTTP. Validar datos estructurados con Rich Results Test. |
 | EC-F1-21 · Adopción por tienda | Con el comercio autorizado, verificar dominio en Search Console, enviar sitemap e inspeccionar URLs de muestra. Registrar errores, estado observado, cobertura e impresiones una vez que haya datos. Activar y cotejar feed por comercio cuando cumpla la calificación de venta. |

@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 4,
+  "revision": 5,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -67,6 +67,9 @@ estables. La publicación habilita su presencia en el sitemap del
 dominio. El HTML, el precio y los datos estructurados proceden de la
 proyección de la tienda. La elegibilidad en Google depende también
 del tipo de página y de si la compra está habilitada.
+La entrega candidata genera sólo las páginas afectadas por cambios en
+la publicación y las sirve desde CDN. La cotización comprueba los
+precios y existencias vigentes en Server.
 [Render y SEO](../../../../features/nodia-ecommerce/implementation/storefront-seo.md) ·
 [Alcance F0](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §3](../../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata).
@@ -129,3 +132,4 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | 2 | Datos, autoridad y pruebas de catálogo detallados. | Contexto candidato | Calificar proyección, media y reservas antes de publicar. |
 | 3 | Categorías planas en Ecommerce y asignación múltiple desde la ficha de Productos. | Contexto candidato | Comprobar la carga por intención y la revisión del vínculo en F0. |
 | 4 | Catálogo rastreable, metadatos y sitemap por dominio. | Contexto candidato | Calificar el render en EC-F0-03 y verificar indexabilidad en EC-F1-08. |
+| 5 | Entrega desde CDN y regeneración selectiva de páginas al publicar. | Contexto candidato | Medir carga, vigencia y retiro en EC-F0-03. |

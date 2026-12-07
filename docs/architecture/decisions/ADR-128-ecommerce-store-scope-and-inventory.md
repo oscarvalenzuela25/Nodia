@@ -54,11 +54,11 @@ determinan si el inventario compartido es viable desde el piloto.
   resuelven el ámbito por un intento y conexión persistidos, con verificación
   propia del proveedor y del medio. Una señal del browser sólo inicia
   observación o el paso server-to-server que documenta el PSP.
-- Probar React Router 8 en Framework Mode con SSR en Node como línea
-  base de la tienda pública. Resolver el ámbito y la revisión efectiva
-  antes de servir HTML, canonical, datos estructurados o sitemap.
-  EC-F0-03 compara prerender por revisión y mide vigencia, caché y
-  rendimiento de la proyección pública de Server.
+- Probar entrega del catálogo desde CDN con HTML generado por
+  cambios efectivos, usando una build de React Router 8 en Node.
+  Resolver host activo y publicación vigente antes de servir HTML,
+  canonical, datos estructurados o sitemap. EC-F0-03 compara con
+  SSR y caché HTTP y mide reducción de carga, convergencia y retiro.
   [Render y SEO por dominio](../../features/nodia-ecommerce/implementation/storefront-seo.md).
 - Hacer explícito el ámbito en todas las consultas y escrituras. Usar FKs
   compuestas donde sirvan para impedir asociaciones cruzadas y constraints

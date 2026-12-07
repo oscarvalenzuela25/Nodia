@@ -92,10 +92,10 @@ verificable para todas las conexiones, workers y migraciones.
 ## EC-F0-03 — Comparar render y caché
 
 **Entrada.** Fixture A/B de F0-02 y versiones bloqueadas de Client.
-Comparar la línea recomendada de Framework Mode de React Router con SSR
-en Node y un prerender por revisión. Ambos consumen la proyección del
-módulo en `nodia-server`. Usar las rutas y estados del
-[contrato de SEO](storefront-seo.md).
+Comparar la entrega recomendada de HTML por CDN con regeneración
+selectiva y el SSR en Node con caché HTTP. Ambos usan Framework Mode
+de React Router y la proyección del módulo en `nodia-server`.
+[Contrato de SEO](storefront-seo.md#entrega-estática-y-regeneración-selectiva).
 
 1. Construir las dos muestras con versiones bloqueadas y build de
    producción. Usar el mismo parser de datos, rutas, CSS, imágenes y
@@ -108,28 +108,38 @@ módulo en `nodia-server`. Usar las rutas y estados del
    `Offer`, `ProductGroup` si aplica, robots y sitemap. Registrar el
    comportamiento para ruta inexistente, producto en borrador y
    dependencia pública temporalmente indisponible. Comprobar hidratación,
-   ownership de la consulta por request y manejo del foco al navegar.
+   datos de navegación de la misma build, apertura directa de variante
+   y manejo del foco al navegar.
 3. Medir en frío y caliente con la misma máquina, red, navegador, perfil
-   y conjunto de datos. Registrar TTFB, LCP, CLS, interacción representativa
-   y descarga JavaScript/medios. Reportar repeticiones, dispersión y
-   observación de caché. Para el prototipo, tratar INP de campo como una
-   medición futura y distinguirla de latencia aproximada de laboratorio.
-   Cuantificar consultas por página y regeneración por actualización.
-4. Publicar una revisión con cambio de precio y portada, medir convergencia
-   de HTML, API, imágenes y sitemap. Retirar producto y medio con caché
-   caliente. Repetir con worker reiniciado, invalidación retrasada y
-   dos dominios con el mismo slug. La cotización siempre observa la
-   oferta vigente desde Server. Para la vista pública, comprobar
-   revocación, purga y límites de TTL desde los orígenes reales del ensayo.
+   y conjunto de datos. Registrar TTFB, LCP, CLS, interacción
+   representativa y descarga JavaScript/medios. Medir CPU, RAM,
+   renders en Node y consultas a Server/SQL durante tráfico de
+   lectura, edición y pico de publicaciones. Si comparten máquina,
+   observar la latencia de POS y API durante la regeneración.
+   Contar lecturas en
+   almacenamiento de artefactos por separado. Calificar la navegación
+   del catálogo con cero render y cero llamadas de catálogo a
+   `nodia-server` en aciertos de caché del modo estático. Reportar
+   repeticiones, dispersión y el carácter de laboratorio de INP.
+4. Cambiar precio, portada, pertenencia y orden de productos con dos
+   dominios de slugs iguales. Registrar qué páginas se regeneran y
+   qué artefactos se reutilizan. Verificar que una variación de saldo
+   con la misma disponibilidad pública conserva los artefactos.
+   Medir convergencia de HTML, navegación, datos estructurados y sitemap.
+   Retirar ficha, medio y host con caché caliente. Repetir con worker
+   reiniciado, eventos duplicados o fuera de orden y purga retrasada.
+   La cotización sigue consultando la oferta vigente en Server.
 5. Probar que las respuestas de sesión, carrito, pedido, preview, error
    dependiente del actor y retorno de pago quedan fuera de la caché
    compartida. Verificar que el HTML público cacheable carece de cookie o
    estado privado serializado. Incluir el efecto del service worker
    existente si la topología comparte origen con Client.
 6. Registrar la decisión técnica con métricas, carga operativa, forma de
-   invalidación, ruta de rollback y costo medible por tienda. Si el modo
-   candidato no puede demostrar revocación sin fuga en una ruta, probar esa
-   ruta sin caché compartida y medirla de nuevo.
+   invalidación, plazo medido de publicación y retiro, rollback y costo
+   medible por tienda. Elegir entrega estática para las rutas donde
+   reduzca carga, conserve el contrato SEO y supere el ensayo de
+   vigencia y aislamiento. Medir SSR con la política de caché aplicable
+   al resto de rutas.
 
 **Cierre.** Elegir hosting y confirmar el modo de render para F1, con
 estrategia por tipo de ruta y presupuestos verificables. Adjuntar

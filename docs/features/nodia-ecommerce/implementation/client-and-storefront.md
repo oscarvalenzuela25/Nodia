@@ -191,8 +191,9 @@ revisiones devueltos por F1-05. Modo de render calificado en F0-03.
    comprador y el checkout confirma disponibilidad mediante el contrato
    transaccional. Al conectar el carrito en F1-13, añadir sólo variantes
    vendibles y reflejar respuesta real de la API.
-5. Generar en servidor el canonical, robots, sitemap y metadatos
-   de cada dominio. Usar la misma proyección para los datos
+5. Generar el canonical, robots, sitemap y metadatos de cada dominio
+   desde su publicación. Activar la representación del catálogo
+   según el modo calificado en EC-F0-03. Usar la misma proyección para los datos
    estructurados, precio y disponibilidad visibles. Servir `noindex`
    en búsqueda y filtros. Dar dimensiones a los medios, generar
    `srcset` y `sizes` según variantes reales y priorizar la imagen

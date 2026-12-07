@@ -5,9 +5,9 @@ documentar las verificaciones funcionales de este MVP.
 
 **Nodia Ecommerce — ajuste F0 del 2026-12-07.** El borrador de secciones
 fijas y categorías se abre en Negocios → Market → Ecommerce, que carga
-su panel y datos al seleccionarlo. Para la tienda pública, la
-recomendación es React Router 8 con SSR en Node, sujeto al ensayo
-EC-F0-03 con dos dominios.
+su panel y datos al seleccionarlo. Para la tienda pública se propone
+servir HTML desde CDN y regenerar las páginas afectadas al publicar.
+EC-F0-03 comparará esta entrega con SSR y caché HTTP en dos dominios.
 [F0 de Market](../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Stack y SEO](../features/nodia-ecommerce/implementation/storefront-seo.md).
 

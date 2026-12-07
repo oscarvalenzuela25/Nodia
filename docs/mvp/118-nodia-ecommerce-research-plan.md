@@ -123,13 +123,13 @@ el negocio, la tienda y la acción. [Stack de Client](../../nodia-client/package
 [Guía de diseño](../../nodia-client/DESIGN.md) ·
 [Rutas estables](../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
 
-**Render público.** La línea recomendada usa React Router 8 en Framework
-Mode con SSR en Node. La marca y el catálogo publicados se resuelven por
-dominio en un artefacto común, con HTML inicial, metadatos, enlaces y
-estado HTTP de la ruta. EC-F0-03 compara prerender por revisión y mide
-rendimiento, actualización y retirada con dos dominios. F1 implementa
-canónicos, paginación enlazable, sitemap por tienda y datos estructurados
-desde la misma proyección pública. [Stack, contratos y QA SEO](../features/nodia-ecommerce/implementation/storefront-seo.md).
+**Render público.** La línea recomendada genera el HTML de las rutas
+afectadas al publicar y lo sirve desde CDN. Una build de React Router
+8 en Node genera los documentos de cada dominio. EC-F0-03 compara
+esta entrega con SSR y caché HTTP midiendo carga, actualización y
+retiro. F1 implementa canónicos, paginación enlazable, sitemap por
+tienda y datos estructurados desde la misma proyección pública.
+[Stack, regeneración y QA SEO](../features/nodia-ecommerce/implementation/storefront-seo.md).
 
 **Server.** Módulo vertical NestJS, TypeORM y PostgreSQL, con DTOs, controladores
 delgados y casos de uso. La versión HTTP existente aloja las superficies

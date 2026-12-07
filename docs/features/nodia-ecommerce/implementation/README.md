@@ -10,9 +10,9 @@ de una plantilla con secciones fijas y gestiona categorías planas. La
 asignación de categorías se realiza desde la ficha del producto. La
 investigación partió de `a07c0e086` y esta revisión de `0e826d7d6`.
 
-El [contrato de render y SEO](storefront-seo.md) recomienda React Router 8
-con SSR sobre Node y define rutas, metadatos, caché y evidencia por dominio.
-EC-F0-03 debe calificarlo antes de la tienda pública de F1.
+El [contrato de render y SEO](storefront-seo.md) recomienda entregar
+HTML de catálogo desde CDN y regenerar las páginas afectadas con la
+build de React Router en Node. EC-F0-03 lo compara con SSR y caché HTTP.
 
 ## 1. Punto de entrada
 
@@ -51,7 +51,7 @@ checkout cuando otro trabajo tenga cambios en curso.
 | --- | --- | --- | --- |
 | EC-F0-01 | Baseline, versiones, SQL y laboratorio | Rama de implementación | [Viabilidad](feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio) |
 | EC-F0-02 | Dos negocios, identidad y resolución de dominios | F0-01 | [Viabilidad](feasibility.md#ec-f0-02--probar-ámbito-y-dominio) |
-| EC-F0-03 | Calificación de SSR en Node, prerender y publicación por host | F0-02 | [Viabilidad](feasibility.md#ec-f0-03--comparar-render-y-caché) · [Contrato SEO](storefront-seo.md) |
+| EC-F0-03 | Calificación de regeneración selectiva, SSR con caché y publicación por host | F0-02 | [Viabilidad](feasibility.md#ec-f0-03--comparar-render-y-caché) · [Contrato SEO](storefront-seo.md) |
 | EC-F0-04 | Escritores de stock, orden de locks y carreras | F0-01, F0-02 | [Viabilidad](feasibility.md#ec-f0-04--probar-inventario-con-pos-y-ocr) |
 | EC-F0-05 | Pasarelas alojadas, caducidad y estados inciertos | F0-01 | [Viabilidad](feasibility.md#ec-f0-05--calificar-carriles-de-pago) |
 | EC-F0-06 | Perfil, logística, privacidad y emisión | En paralelo desde F0-01 | [Viabilidad](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio) |
