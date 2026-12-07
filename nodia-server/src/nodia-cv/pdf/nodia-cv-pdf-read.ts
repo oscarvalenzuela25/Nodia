@@ -130,7 +130,7 @@ export async function verifyCvPdf(
       throw new CvPdfError('pdf_layout_invalid');
 
     const plannedLinks = planned.flatMap((line) =>
-      line.url ? [line.url] : [],
+      [line, ...(line.inline ?? [])].flatMap(({ url }) => (url ? [url] : [])),
     );
     if (
       page.links.length !== plannedLinks.length ||
@@ -140,11 +140,9 @@ export async function verifyCvPdf(
 
     for (const [lineIndex, line] of page.lines.entries()) {
       const expected = planned[lineIndex];
-      const { trailing } = expected;
+      const parts = [expected, ...(expected.inline ?? [])];
       const text = normalizeCvPdfText(line.text);
-      const expectedText = trailing
-        ? `${expected.text} ${trailing.text}`
-        : expected.text;
+      const expectedText = parts.map((part) => part.text).join(' ');
       if (text !== expectedText) throw new CvPdfError('pdf_text_mismatch');
       if (
         !Number.isFinite(line.baseline) ||
@@ -153,11 +151,11 @@ export async function verifyCvPdf(
           expected.top + expected.style.height + coordinateTolerance
       )
         throw new CvPdfError('pdf_layout_invalid');
-      fields[expected.block] +=
-        expected.separator + text.slice(0, expected.text.length);
-      if (trailing) {
-        fields[trailing.block] +=
-          trailing.separator + text.slice(expected.text.length + 1);
+      let offset = 0;
+      for (const part of parts) {
+        const end = offset + part.text.length;
+        fields[part.block] += part.separator + text.slice(offset, end);
+        offset = end + 1;
       }
     }
   }

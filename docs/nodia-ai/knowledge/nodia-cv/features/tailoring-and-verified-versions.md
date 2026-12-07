@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 18,
+  "revision": 19,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -78,6 +78,13 @@ copia conserva la plantilla de la versión de origen como selección
 inicial. La extracción interna y la importación ATS externa tienen
 comprobaciones distintas.
 [Plan113 §27](../../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
+
+Las cinco plantillas nuevas centran nombre, títulos y contacto. Si el CV
+incluye dos cargos profesionales, aparecen unidos por un guion. Las
+tecnologías se leen separadas por comas y los períodos muestran los meses
+disponibles. Es un cambio de presentación y de lectura del archivo.
+Conserva las operaciones, la autoridad y el alcance de la evidencia ATS.
+[Plan113 §30](../../../../mvp/113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07).
 
 Un PDF nuevo vincula el nombre de una certificación incluida a la URL
 de verificación aportada en el perfil. Los DOI de las referencias

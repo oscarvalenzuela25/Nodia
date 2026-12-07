@@ -607,7 +607,7 @@ try {
     assert.equal(artifact.revision, 1);
     assert.equal(artifact.format, 'a4');
     assert.match(artifact.sha256, /^[a-f0-9]{64}$/);
-    assert.match(artifact.renderer, /\/4$/);
+    assert.match(artifact.renderer, /\/5$/);
     assert.ok(Date.parse(artifact.expires_at) > Date.now());
     const bytes = await readPdf(
       draftPdf(source.generationId) + '/' + artifact.id,
@@ -645,11 +645,11 @@ try {
     assert.ok(summaryIndex < skillIndex && skillIndex < experienceIndex);
     const chronology =
       source === es
-        ? ['Equipo Ñandú Ingeniería de software 01/2023 - 12/2024']
+        ? ['Ingeniería de software - Equipo Ñandú 01/2023 - 12/2024']
         : Array.from(
             { length: 8 },
             (_, job) =>
-              `Equipo sintético ${job + 1} Ingeniería de software 01/2021 - 12/2022`,
+              `Ingeniería de software - Equipo sintético ${job + 1} 01/2021 - 12/2022`,
           );
     for (const ordered of chronology)
       assert.ok(
@@ -660,7 +660,7 @@ try {
       parsed.text,
       /\b(?:Finished|Finalizado)\b|2021-01|2022-12|2023-01|2024-12/,
     );
-    assert.match(parsed.text.slice(skillIndex, experienceIndex), /C\+\+.*C#/);
+    assert.match(parsed.text.slice(skillIndex, experienceIndex), /C\+\+, C#/);
     assert.equal(typeof artifact.missing_contact, 'boolean');
     if (source === en) {
       assert.ok(
@@ -1156,6 +1156,32 @@ try {
     copiedArtifact.sha256,
   );
   assertSelectedPdfLinks(await readPdfWithPdfJs(copiedBytes));
+  // Exercise a pending artifact that was verified before the renderer upgrade.
+  const previousRenderer = copiedArtifact.renderer.replace(/\/5$/, '/4');
+  await db.query('UPDATE nodia_cv_draft_pdfs SET renderer=$2 WHERE id=$1', [
+    copiedArtifact.id,
+    previousRenderer,
+  ]);
+  const freshArtifact = await prepare(
+    professionalCopy.id,
+    'professional',
+    professionalCopy.review.revision,
+  );
+  assert.notEqual(freshArtifact.id, copiedArtifact.id);
+  const savedPrevious = await save(bodyFor(copiedArtifact));
+  assert.equal(savedPrevious.renderer, previousRenderer);
+  assert.deepEqual(
+    await readPdf(versionPath(savedPrevious) + '/pdf', savedPrevious.sha256),
+    copiedBytes,
+  );
+  const previousCopy = await json(request(
+    'POST', versionPath(savedPrevious) + '/draft-copy', owner, { request_key: randomUUID() },
+  ), 200);
+  const previousRebuilt = await prepare(previousCopy.id, 'professional', previousCopy.review.revision);
+  assertSelectedPdfLinks(await readPdfWithPdfJs(await readPdf(
+    draftPdf(previousCopy.id) + '/' + previousRebuilt.id,
+    previousRebuilt.sha256,
+  )));
   await assert.rejects(
     db.transaction(({ queryRunner }) => professionalMigration.down(queryRunner)),
     /Preserve Professional Nodia CV versions and drafts before reverting/,
@@ -1168,7 +1194,7 @@ try {
     start_month: '2023-03',
     end_month: '2025-07',
     highlights: Array.from({ length: 6 }, (_, highlight) =>
-      `Validé el flujo sintético ${index + 1}.${highlight + 1} en laboratorio.`,
+      `Validé el flujo sintético ${index + 1}.${highlight + 1} y comprobé los registros del laboratorio, su recuperación y la evidencia del equipo de operaciones.`,
     ),
   }));
   const publishedReference = {

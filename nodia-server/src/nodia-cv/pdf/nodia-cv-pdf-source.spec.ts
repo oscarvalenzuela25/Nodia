@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { indexCvEvidence, minimizeCvText } from '../engine/evidence.js';
 import type { CvEvidenceSection } from '../engine/index.js';
 import { prepareCvProfileDraft } from '../policies/nodia-cv-profile-draft.js';
+import { CV_PDF_TEMPLATES } from './nodia-cv-pdf-contract.js';
 import {
   composeCvPdfDocument,
   snapshotCvPdfSource,
@@ -105,6 +106,111 @@ describe('CV PDF composition limits', () => {
 });
 
 describe('CV PDF from a profile', () => {
+  it.each(CV_PDF_TEMPLATES)(
+    'groups selected titles, roles, dates and technology lists in %s',
+    (template) => {
+      const profile = {
+        ...source.profile,
+        second_title: 'Analista de sistemas',
+        summary: 'Experiencia implementando servicios.',
+        main_stack: ['TypeScript', 'C#'],
+        experiences: [{
+          id: 'current',
+          company: 'Estudio Norte',
+          position: 'Desarrolladora',
+          status: 'current' as const,
+          start_month: '2025-01',
+          highlights: ['Mejoré la accesibilidad.'],
+          technologies: ['React', 'CSS'],
+        }, {
+          id: 'previous',
+          company: 'Equipo Sur',
+          position: 'Analista',
+          start_month: '2022-03',
+          end_month: '2024-12',
+          highlights: [],
+          technologies: [],
+        }],
+        projects: [{
+          id: 'project',
+          name: 'Portal público',
+          role: 'Mentora',
+          start_month: '2025-03',
+          end_month: '2025-07',
+          contributions: [],
+          technologies: ['Node.js', 'PostgreSQL'],
+          url: 'https://example.invalid/proyecto',
+        }],
+        skill_areas: [{
+          id: 'frontend',
+          name: 'Interfaz',
+          skills: ['HTML', 'WCAG'],
+        }],
+        education: [{
+          id: 'education',
+          title: 'Ingeniería',
+          institution: 'Instituto de prueba',
+          start_year: '2018',
+          end_year: '2022',
+        }],
+      };
+      const { draft, review } = prepareCvProfileDraft(profile, 'es');
+      const snapshot = snapshotCvPdfSource({
+        ...source,
+        profile,
+        draft,
+        review,
+        profileOnly: true,
+      });
+      const { blocks } = composeCvPdfDocument(snapshot, template, true);
+      const body = blocks.filter(({ kind }) => kind !== 'section');
+      expect(body.map(({ text }) => text)).toEqual([
+        profile.full_name,
+        'Ingeniera de software - Analista de sistemas',
+        'qa@example.invalid',
+        profile.summary,
+        'TypeScript, C#',
+        'Desarrolladora - Estudio Norte',
+        '01/2025 - Actualidad',
+        'Mejoré la accesibilidad.',
+        'Tecnologías: React, CSS',
+        'Analista - Equipo Sur',
+        '03/2022 - 12/2024',
+        'Portal público - Mentora',
+        '03/2025 - 07/2025',
+        'Tecnologías: Node.js, PostgreSQL',
+        profile.projects[0].url,
+        'Interfaz: HTML, WCAG',
+        'Ingeniería - Instituto de prueba',
+        '2018 - 2022',
+      ]);
+      expect(blocks.filter(({ trailingDate }) => trailingDate).map(({ text }) => text))
+        .toEqual(['01/2025 - Actualidad', '03/2022 - 12/2024', '03/2025 - 07/2025', '2018 - 2022']);
+      expect(blocks).toContainEqual({
+        kind: 'body', text: 'Mejoré la accesibilidad.', bullet: true,
+      });
+    },
+  );
+
+  it('uses the selected second title of a snapshot even when the primary is absent', () => {
+    const profile = { ...source.profile, professional_title: undefined, second_title: 'Analista' };
+    const { draft, review } = prepareCvProfileDraft(profile, 'es');
+    const input = { ...source, draft, review, profile };
+    const selected = snapshotCvPdfSource(input);
+    expect(selected.profile).not.toHaveProperty('second_title');
+    expect(composeCvPdfDocument(selected).blocks[1]).toMatchObject({
+      kind: 'subtitle',
+      text: 'Analista',
+    });
+
+    const omitted = snapshotCvPdfSource({
+      ...input,
+      review: { ...review, included_fact_ids: [] },
+    });
+    const { blocks } = composeCvPdfDocument(omitted);
+    expect(blocks.map(({ text }) => text)).toEqual([profile.full_name, 'qa@example.invalid']);
+  });
+
   it('appends only opted-in work references to a general CV and its snapshot', () => {
     const included = {
       id: '1845a9e5-afa3-4f52-b0cf-f28d8f4ab54a',
@@ -293,7 +399,7 @@ describe('CV PDF section order', () => {
       const texts = composeCvPdfDocument(snapshot).blocks.map(
         ({ text }) => text,
       );
-      expect(texts.slice(3, 5)).toEqual([heading, 'PostgreSQL · REACT']);
+      expect(texts.slice(3, 5)).toEqual([heading, 'PostgreSQL, REACT']);
       expect(texts).toContain('Empresa de prueba');
       expect(texts.slice(-3)).toEqual([
         contributions,
@@ -368,7 +474,10 @@ describe('CV PDF profile links', () => {
     const document = composeCvPdfDocument(snapshot, 'professional');
     const linked = document.blocks.filter(({ url }) => url);
     expect(linked.map(({ text, url }) => [text, url])).toEqual([
-      ['Curso compartido', 'https://issuer.example.invalid/a?code=1&lang=es'],
+      [
+        'Curso compartido - Emisor A',
+        'https://issuer.example.invalid/a?code=1&lang=es',
+      ],
       [
         'https://doi.org/10.1234/dataset(2026)',
         'https://doi.org/10.1234/dataset(2026)',

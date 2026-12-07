@@ -23,17 +23,17 @@ type Style = {
   bold?: true;
   before?: number;
   font?: 'SerifRegular' | 'SerifBold' | 'Regular' | 'Bold';
-  centered?: true;
   marker?: 'rule' | 'bar' | 'underline' | 'bullet';
 };
 
 interface TemplateLayout {
   margin: number;
   styles: Record<CvPdfBlockKind, Style>;
+  date?: Style;
   topRule?: string;
 }
 
-const classic: TemplateLayout = {
+const letter: TemplateLayout = {
   margin: 48,
   styles: {
     title: { size: 24, height: 32, color: '#172438', after: 2, bold: true },
@@ -59,171 +59,206 @@ const classic: TemplateLayout = {
   },
 };
 
-const compact: TemplateLayout = {
-  margin: 40,
-  styles: {
-    title: { size: 21, height: 27, color: '#172438', after: 1, bold: true },
-    subtitle: { size: 11, height: 15, color: '#36516f', after: 4 },
-    contact: { size: 9.5, height: 13, color: '#42546a', after: 1 },
-    section: {
-      size: 12.5,
-      height: 17,
-      color: '#36516f',
-      before: 8,
-      after: 2,
-      bold: true,
-    },
-    group: {
-      size: 10.25,
-      height: 14,
-      color: '#172438',
-      before: 3,
-      after: 1,
-      bold: true,
-    },
-    body: { size: 9.75, height: 13, color: '#223244', after: 2 },
-  },
-};
-
 const layouts: Record<CvPdfTemplate, TemplateLayout> = {
   professional: {
-    margin: 39,
+    margin: 36,
+    date: {
+      size: 9.5,
+      height: 12,
+      color: '#4b4b4b',
+      after: 1.5,
+      font: 'SerifRegular',
+    },
     styles: {
       title: {
-        size: 20,
-        height: 26,
-        color: '#141414',
+        size: 23,
+        height: 28,
+        color: '#1c1d20',
         after: 2,
         font: 'SerifBold',
-        centered: true,
       },
       subtitle: {
         size: 11,
-        height: 15,
-        color: '#141414',
-        after: 2,
+        height: 14,
+        color: '#333538',
+        after: 3,
         font: 'SerifRegular',
-        centered: true,
       },
       contact: {
-        size: 10,
-        height: 13,
-        color: '#141414',
+        size: 9.5,
+        height: 12,
+        color: '#4b4b4b',
         after: 1,
         font: 'SerifRegular',
-        centered: true,
       },
       section: {
         size: 10.75,
         height: 14,
-        color: '#141414',
-        before: 13,
+        color: '#1c1d20',
+        before: 8,
         after: 3,
         font: 'SerifBold',
         marker: 'underline',
       },
       group: {
-        size: 10.4,
-        height: 14,
-        color: '#141414',
-        before: 3,
-        after: 1,
+        size: 10.25,
+        height: 13,
+        color: '#1c1d20',
+        before: 3.5,
+        after: 1.25,
         font: 'SerifBold',
       },
       body: {
-        size: 10.4,
-        height: 14,
-        color: '#141414',
-        after: 2,
+        size: 10,
+        height: 12.65,
+        color: '#232427',
+        after: 1.15,
         font: 'SerifRegular',
       },
     },
   },
-  classic,
-  compact,
+  classic: {
+    margin: 35,
+    date: { size: 9.4, height: 12, color: '#435968', after: 1.5 },
+    styles: {
+      title: { size: 24, height: 29, color: '#192b38', after: 2, bold: true },
+      subtitle: {
+        size: 11.2,
+        height: 14.5,
+        color: '#224e62',
+        after: 3,
+        bold: true,
+      },
+      contact: { size: 9.4, height: 12, color: '#435968', after: 1 },
+      section: {
+        size: 11.75,
+        height: 15,
+        color: '#224e62',
+        before: 8,
+        after: 3,
+        bold: true,
+        marker: 'underline',
+      },
+      group: {
+        size: 10.25,
+        height: 13,
+        color: '#192b38',
+        before: 3.5,
+        after: 1.25,
+        bold: true,
+      },
+      body: { size: 10, height: 12.35, color: '#202d36', after: 1.1 },
+    },
+  },
+  compact: {
+    margin: 34,
+    date: { size: 9.25, height: 11.75, color: '#455265', after: 1.25 },
+    styles: {
+      title: { size: 22, height: 27, color: '#1c2838', after: 1.5, bold: true },
+      subtitle: {
+        size: 10.75,
+        height: 13.5,
+        color: '#364558',
+        after: 2.5,
+        bold: true,
+      },
+      contact: { size: 9.25, height: 11.75, color: '#455265', after: 1 },
+      section: {
+        size: 11,
+        height: 14,
+        color: '#364558',
+        before: 7,
+        after: 2,
+        bold: true,
+      },
+      group: {
+        size: 10.1,
+        height: 13,
+        color: '#1c2838',
+        before: 3,
+        after: 1.25,
+        bold: true,
+      },
+      body: { size: 9.75, height: 12.75, color: '#263548', after: 1.25 },
+    },
+  },
   editorial: {
-    margin: 53,
+    margin: 35,
+    date: { size: 9.4, height: 12, color: '#594c40', after: 1.5 },
     styles: {
       title: {
-        size: 29,
-        height: 38,
-        color: '#3e372d',
+        size: 26,
+        height: 31,
+        color: '#342a23',
         after: 2,
         font: 'SerifBold',
       },
       subtitle: {
-        size: 12,
-        height: 17,
-        color: '#473d33',
-        after: 4,
+        size: 11.2,
+        height: 14.5,
+        color: '#664b35',
+        after: 3,
         bold: true,
       },
-      contact: { size: 9.5, height: 14, color: '#564e43', after: 2 },
+      contact: { size: 9.4, height: 12, color: '#594c40', after: 1 },
       section: {
-        size: 13.5,
-        height: 20,
-        color: '#3e372d',
-        before: 15,
+        size: 12.25,
+        height: 15,
+        color: '#664b35',
+        before: 8,
         after: 3,
         font: 'SerifBold',
         marker: 'rule',
       },
       group: {
-        size: 11,
-        height: 16,
-        color: '#342f29',
-        before: 3,
+        size: 10.25,
+        height: 13,
+        color: '#342a23',
+        before: 3.25,
         after: 1,
         bold: true,
       },
-      body: { size: 10.5, height: 15, color: '#342f29', after: 3 },
+      body: { size: 9.95, height: 12.25, color: '#332e2a', after: 1 },
     },
   },
   contemporary: {
-    margin: 48,
-    topRule: '#283f69',
+    margin: 35,
+    topRule: '#29477a',
+    date: { size: 9.4, height: 12, color: '#435371', after: 1.5 },
     styles: {
       title: {
-        size: 27,
-        height: 34,
-        color: '#283f69',
+        size: 24,
+        height: 29,
+        color: '#29477a',
         after: 2,
         bold: true,
-        centered: true,
       },
       subtitle: {
-        size: 12,
-        height: 17,
-        color: '#26364d',
+        size: 11.2,
+        height: 14.5,
+        color: '#293956',
         after: 3,
         bold: true,
-        centered: true,
       },
-      contact: {
-        size: 9.5,
-        height: 14,
-        color: '#42546a',
-        after: 2,
-        centered: true,
-      },
+      contact: { size: 9.4, height: 12, color: '#435371', after: 1 },
       section: {
-        size: 13.5,
-        height: 20,
-        color: '#283f69',
-        before: 13,
+        size: 11.75,
+        height: 15,
+        color: '#29477a',
+        before: 8,
         after: 3,
         bold: true,
         marker: 'bar',
       },
       group: {
-        size: 11,
-        height: 16,
-        color: '#26364d',
-        before: 3,
-        after: 1,
+        size: 10.25,
+        height: 13,
+        color: '#293956',
+        before: 3.5,
+        after: 1.25,
         bold: true,
       },
-      body: { size: 10.5, height: 15, color: '#26364d', after: 3 },
+      body: { size: 10, height: 12.35, color: '#253147', after: 1.1 },
     },
   },
 };
@@ -243,12 +278,24 @@ interface CvPdfPageText extends WrappedLine {
 export interface CvPdfPageLine extends CvPdfPageText {
   top: number;
   marker?: Style['marker'];
-  trailing?: CvPdfPageText;
+  inline?: CvPdfPageText[];
 }
 
 export interface CvPdfLayout {
   margin: number;
   pages: CvPdfPageLine[][];
+}
+
+interface MeasuredLine extends WrappedLine {
+  left: number;
+  width: number;
+}
+
+interface PreparedBlock {
+  height: number;
+  lines: MeasuredLine[];
+  style: Style;
+  inline: boolean;
 }
 
 const segmenter = new Intl.Segmenter();
@@ -308,38 +355,12 @@ function selectFont(doc: PDFKit.PDFDocument, style: Style) {
   return doc.font(fontName(style)).fontSize(style.size);
 }
 
-function layoutPdf(
-  doc: PDFKit.PDFDocument,
+function alignDates(
   blocks: CvPdfBlock[],
-  styles: Style[],
+  prepared: PreparedBlock[],
   margin: number,
-  maximumPages: number,
-): CvPdfLayout {
-  const maximumWidth = CV_A4_WIDTH - 2 * margin;
-  const usableHeight = CV_A4_HEIGHT - 2 * margin;
-  const prepared = blocks.map((block, index) => {
-    const style = styles[index];
-    selectFont(doc, style);
-    const indent = block.bullet ? 10 : 0;
-    const lines = wrapText(
-      block.text,
-      (value) => doc.widthOfString(value),
-      maximumWidth - indent,
-      Math.floor(usableHeight / style.height),
-    );
-    return {
-      height: (style.before ?? 0) + lines.length * style.height + style.after,
-      lines: lines.map((line) => {
-        const width = doc.widthOfString(line.text);
-        let left = margin + indent;
-        if (style.centered) left += (maximumWidth - width) / 2;
-        if (block.trailingDate) left += maximumWidth - width;
-        return { ...line, left, width };
-      }),
-      style,
-      inline: false,
-    };
-  });
+  width: number,
+) {
   for (const [index, current] of prepared.entries()) {
     if (!blocks[index].trailingDate || current.lines.length !== 1) continue;
     const previous = prepared[index - 1];
@@ -350,11 +371,94 @@ function layoutPdf(
     )
       continue;
     const title = previous.lines[0];
-    if (title.left + title.width + 14 <= current.lines[0].left) {
-      current.height = 0;
-      current.inline = true;
-    }
+    const date = current.lines[0];
+    const dateLeft = margin + width - date.width;
+    if (title.left + title.width + 14 > dateLeft) continue;
+    date.left = dateLeft;
+    current.height = 0;
+    current.inline = true;
   }
+}
+
+function alignContactLinks(
+  blocks: CvPdfBlock[],
+  prepared: PreparedBlock[],
+  margin: number,
+  width: number,
+) {
+  const gap = 14;
+  let row: MeasuredLine[] = [];
+  let rowWidth = 0;
+  for (const [index, block] of blocks.entries()) {
+    const current = prepared[index];
+    if (block.kind !== 'contact' || !block.url || current.lines.length !== 1) {
+      row = [];
+      continue;
+    }
+    const link = current.lines[0];
+    const combinedWidth = rowWidth + gap + link.width;
+    if (
+      !row.length ||
+      !blocks[index - 1]?.keepWithNext ||
+      combinedWidth > width
+    ) {
+      row = [link];
+      rowWidth = link.width;
+      continue;
+    }
+    row.push(link);
+    rowWidth = combinedWidth;
+    let left = margin + (width - rowWidth) / 2;
+    for (const item of row) {
+      item.left = left;
+      left += item.width + gap;
+    }
+    current.height = 0;
+    current.inline = true;
+  }
+}
+
+function layoutPdf(
+  doc: PDFKit.PDFDocument,
+  document: CvPdfDocument,
+  styles: Style[],
+  margin: number,
+): CvPdfLayout {
+  const { blocks } = document;
+  const maximumPages = cvPdfCapacity(document.profileOnly).pages;
+  const maximumWidth = CV_A4_WIDTH - 2 * margin;
+  const usableHeight = CV_A4_HEIGHT - 2 * margin;
+  const prepared = blocks.map((block, index): PreparedBlock => {
+    const style = styles[index];
+    selectFont(doc, style);
+    const indent = block.bullet ? 10 : 0;
+    const centered =
+      document.kind !== 'letter' &&
+      (block.kind === 'title' ||
+        block.kind === 'subtitle' ||
+        block.kind === 'contact');
+    const lines = wrapText(
+      block.text,
+      (value) => doc.widthOfString(value),
+      maximumWidth - indent,
+      Math.floor(usableHeight / style.height),
+    );
+    return {
+      height: (style.before ?? 0) + lines.length * style.height + style.after,
+      lines: lines.map((line) => {
+        const width = doc.widthOfString(line.text);
+        const left = centered
+          ? margin + (maximumWidth - width) / 2
+          : margin + indent;
+        return { ...line, left, width };
+      }),
+      style,
+      inline: false,
+    };
+  });
+  alignDates(blocks, prepared, margin, maximumWidth);
+  if (document.kind !== 'letter')
+    alignContactLinks(blocks, prepared, margin, maximumWidth);
 
   const pages: CvPdfPageLine[][] = [[]];
   let page = pages[0];
@@ -377,7 +481,13 @@ function layoutPdf(
     for (const [offset, { lines, style, inline }] of group.entries()) {
       const block = start + offset;
       if (inline) {
-        page.at(-1)!.trailing = { ...lines[0], block, style };
+        const line = page.at(-1)!;
+        (line.inline ??= []).push({
+          ...lines[0],
+          block,
+          style,
+          url: blocks[block].url,
+        });
         continue;
       }
       top += style.before ?? 0;
@@ -409,11 +519,11 @@ function renderMarker(
 ) {
   if (line.marker === 'rule' || line.marker === 'underline') {
     const underline = line.marker === 'underline';
-    const top = underline ? line.top + line.style.height : line.top - 5;
+    const top = underline ? line.top + line.style.height : line.top - 4;
     doc
       .save()
       .strokeColor(underline ? line.style.color : '#8e8272')
-      .lineWidth(underline ? 0.95 : 0.42)
+      .lineWidth(underline ? 0.6 : 0.45)
       .moveTo(margin, top)
       .lineTo(CV_A4_WIDTH - margin, top)
       .stroke()
@@ -421,13 +531,13 @@ function renderMarker(
   } else if (line.marker === 'bar') {
     doc
       .save()
-      .rect(margin - 7, line.top + 2, 2, 13)
+      .rect(margin - 7, line.top + 2, 2, line.style.height - 4)
       .fill(line.style.color)
       .restore();
   } else if (line.marker === 'bullet') {
     doc
       .save()
-      .circle(margin + 3, line.top + line.style.height / 2, 1.5)
+      .circle(margin + 3, line.top + line.style.height / 2, 1.25)
       .fill(line.style.color)
       .restore();
   }
@@ -439,7 +549,9 @@ function renderText(
   top: number,
   baseline?: 'alphabetic',
 ) {
-  selectFont(doc, line.style).fillColor(line.url ? '#205b88' : line.style.color);
+  selectFont(doc, line.style).fillColor(
+    line.url ? '#205b88' : line.style.color,
+  );
   doc.text(line.text, line.left, top, {
     baseline,
     lineBreak: false,
@@ -470,7 +582,7 @@ export async function renderCvPdfBytes(
   template: CvPdfTemplate,
 ): Promise<{ bytes: Buffer; layout: CvPdfLayout }> {
   if (!isCvPdfTemplate(template)) throw new CvPdfError('pdf_render_failed');
-  const settings = layouts[template];
+  const settings = document.kind === 'letter' ? letter : layouts[template];
   const fonts = {
     Regular: fontAsset('DejaVuSans'),
     Bold: fontAsset('DejaVuSans-Bold'),
@@ -482,7 +594,8 @@ export async function renderCvPdfBytes(
       : {}),
   };
   const styles = document.blocks.map((block) => {
-    let style = settings.styles[block.kind];
+    let style =
+      (block.trailingDate && settings.date) || settings.styles[block.kind];
     const points = [...new Set(block.text)].map((character) =>
       character.codePointAt(0)!,
     );
@@ -513,35 +626,25 @@ export async function renderCvPdfBytes(
   try {
     for (const [name, asset] of Object.entries(fonts))
       doc.registerFont(name, asset.bytes);
-    const layout = layoutPdf(
-      doc,
-      document.blocks,
-      styles,
-      settings.margin,
-      cvPdfCapacity(document.profileOnly).pages,
-    );
+    const layout = layoutPdf(doc, document, styles, settings.margin);
     const output = readBytes(doc);
     try {
-      for (const page of layout.pages) {
+      for (const [index, page] of layout.pages.entries()) {
         doc.addPage();
-        if (settings.topRule) {
+        if (index === 0 && settings.topRule) {
           doc
             .save()
-            .rect(
-              layout.margin,
-              layout.margin - 11,
-              CV_A4_WIDTH - 2 * layout.margin,
-              2.5,
-            )
+            .rect((CV_A4_WIDTH - 44) / 2, layout.margin - 11, 44, 2)
             .fill(settings.topRule)
             .restore();
         }
         for (const line of page) {
           renderMarker(doc, line, layout.margin);
-          if (line.trailing) {
+          if (line.inline) {
             const baseline = line.top + line.style.size;
             renderText(doc, line, baseline, 'alphabetic');
-            renderText(doc, line.trailing, baseline, 'alphabetic');
+            for (const text of line.inline)
+              renderText(doc, text, baseline, 'alphabetic');
           } else {
             renderText(doc, line, line.top);
           }

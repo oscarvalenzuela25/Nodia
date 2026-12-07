@@ -53,7 +53,7 @@ const expectedPeriods = {
     ['Inicio: 02/2021'],
     ['Fin: 08/2024'],
     ['Estado: Finalizado'],
-    ['Inicio: 02/2021', 'Estado: Finalizado'],
+    ['Inicio: 02/2021 · Estado: Finalizado'],
     ['Estado: Actualidad'],
     [],
   ],
@@ -63,7 +63,7 @@ const expectedPeriods = {
     ['Start: 02/2021'],
     ['End: 08/2024'],
     ['Status: Finished'],
-    ['Start: 02/2021', 'Status: Finished'],
+    ['Start: 02/2021 · Status: Finished'],
     ['Status: Present'],
     [],
   ],
@@ -73,6 +73,8 @@ function source(language, count, contact, periods = []) {
   const fullName = language === 'es' ? 'María Núñez' : 'Sofía Peña';
   const title =
     language === 'es' ? 'Ingeniería de software' : 'Software engineer';
+  const secondTitle =
+    language === 'es' ? 'Desarrollo de interfaces' : 'Frontend developer';
   const confirmation =
     language === 'es'
       ? 'Revisé <marcadores> y prototipos C++ & C# con el equipo.'
@@ -116,6 +118,13 @@ function source(language, count, contact, periods = []) {
       text: 'PostgreSQL',
     });
   }
+  facts.push({
+    id: 'profile-second-title',
+    section: 'profile',
+    groupId: 'p',
+    field: 'second_title',
+    text: secondTitle,
+  });
   for (let index = 1; index <= count; index++) {
     const role =
       language === 'es' ? 'Desarrollo de software' : 'Software development';
@@ -151,6 +160,7 @@ function source(language, count, contact, periods = []) {
       profile_name: 'Etiqueta privada de perfil sintético',
       full_name: fullName,
       professional_title: title,
+      second_title: secondTitle,
       contact,
       main_stack: ['C++', 'C#', 'DESCARTADO_PERFIL'],
       experiences: [],
@@ -265,7 +275,7 @@ try {
   );
   const classicShort = await active;
   const firstElapsed = Math.round(performance.now() - firstStart);
-  const classicText = new Map();
+  const canonicalText = new Map();
   for (const template of CV_PDF_TEMPLATES) {
     for (const [name, fixture] of fixtures) {
       const started = performance.now();
@@ -284,10 +294,13 @@ try {
       assert.equal(createHash('sha256').update(bytes).digest('hex'), sha256);
       assert.equal(page_count === 1, name.endsWith('corto'));
       assert.equal(result.missing_contact, name === 'en-corto');
-      if (template === 'classic') classicText.set(name, extracted_text);
-      else if (template !== 'professional')
-        assert.equal(extracted_text, classicText.get(name));
-      assert.ok(extracted_text.startsWith(fixture.profile.full_name));
+      const normalizedText = extracted_text.toLocaleLowerCase(fixture.language);
+      if (template === 'professional') canonicalText.set(name, normalizedText);
+      else assert.equal(normalizedText, canonicalText.get(name));
+      const { full_name, professional_title, second_title } = fixture.profile;
+      assert.ok(extracted_text.startsWith(
+        `${full_name}\n${professional_title} - ${second_title}\n`,
+      ));
       const heading = (es, en) => {
         const text = fixture.language === 'es' ? es : en;
         return template === 'professional' ? text.toUpperCase() : text;
@@ -297,7 +310,7 @@ try {
       const experience = heading('Experiencia profesional', 'Professional experience');
       const [beforeSkills, afterSkills] = extracted_text.split(`\n${skills}\n`);
       assert.ok(beforeSkills.endsWith(`\n${summary}\nPráctica y revisión técnica de interfaces`));
-      assert.ok(afterSkills.startsWith('C++ · C#\n'));
+      assert.ok(afterSkills.startsWith('C++, C#\n'));
       assert.ok(afterSkills.includes(`\n${experience}\n`));
       assert.equal(
         afterSkills.includes('\nPostgreSQL\n'),
@@ -307,9 +320,7 @@ try {
         fixture.language === 'es'
           ? 'Desarrollo de software'
           : 'Software development';
-      const jobHeading = template === 'professional'
-        ? `${position} 1 — Equipo Ñ 1`
-        : `Equipo Ñ 1\n${position} 1`;
+      const jobHeading = `${position} 1 - Equipo Ñ 1`;
       assert.ok(extracted_text.includes(`${jobHeading}\n02/2021 - 08/2024\n`));
       assert.doesNotMatch(
         extracted_text,
@@ -354,14 +365,11 @@ try {
       const confirmed = await verifyCvPdf(bytes, document, layout);
       const lines = confirmed.extracted_text.split('\n');
       const pages = layout.pages.map((page) =>
-        page.flatMap(({ text, trailing }) => trailing ? [text, trailing.text] : [text]).join('\n'),
+        page.flatMap(({ text, inline }) => [text, ...(inline ?? []).map((part) => part.text)]).join('\n'),
       );
       for (const [index, dates] of expectedPeriods[language].entries()) {
         const role = index + 1;
-        const headings = template === 'professional'
-          ? [`${position} ${role} — Equipo Ñ ${role}`]
-          : [`Equipo Ñ ${role}`, `${position} ${role}`];
-        const chronology = [...headings, ...dates];
+        const chronology = [`${position} ${role} - Equipo Ñ ${role}`, ...dates];
         const start = lines.indexOf(chronology[0]);
         assert.ok(start >= 0);
         assert.deepEqual(
@@ -390,9 +398,24 @@ try {
   assert.ok(firstPage[0].left > professional.margin);
   assert.ok(firstPage.some(({ marker }) => marker === 'underline'));
   assert.ok(firstPage.some(({ marker, left }) => marker === 'bullet' && left > professional.margin));
-  const aligned = firstPage.find(({ trailing }) => trailing);
-  assert.equal(aligned?.trailing.text, '02/2021 - 08/2024');
-  assert.ok(aligned.trailing.left > aligned.left + 100);
+  const aligned = firstPage.find(({ inline }) => inline);
+  assert.equal(aligned?.inline[0].text, '02/2021 - 08/2024');
+  assert.ok(aligned.inline[0].left > aligned.left + 100);
+
+  const linkedContact = source('en', 1, {
+    linkedin_url: 'https://www.linkedin.com/in/example-qa',
+    github_url: 'https://github.com/example-qa',
+  });
+  for (const template of CV_PDF_TEMPLATES) {
+    const input = composeCvPdfDocument(snapshotCvPdfSource(linkedContact), template);
+    const { bytes, layout: contactLayout } = await renderCvPdfBytes(input, template);
+    const { extracted_text } = await verifyCvPdf(bytes, input, contactLayout);
+    const [name, subtitle, contact] = contactLayout.pages[0];
+    assert.ok([name, subtitle, contact].every(({ left }) => left > contactLayout.margin));
+    assert.equal(contact.url, linkedContact.profile.contact.linkedin_url);
+    assert.equal(contact.inline?.[0].url, linkedContact.profile.contact.github_url);
+    assert.ok(extracted_text.includes(`${contact.url}\n${contact.inline[0].url}`));
+  }
 
   const wrappedJob = source('es', 1, {});
   wrappedJob.draft.remainingFacts.find(({ field }) => field === 'position').text =
@@ -412,12 +435,14 @@ try {
   const wrappedDocument = composeCvPdfDocument(snapshotCvPdfSource(wrappedJob), 'professional');
   const wrapped = await renderCvPdfBytes(wrappedDocument, 'professional');
   const wrappedRead = await verifyCvPdf(wrapped.bytes, wrappedDocument, wrapped.layout);
-  assert.match(wrappedRead.extracted_text, /Ingeniería en Informática\n2017 - 2021\nInstituto Técnico Horizonte/);
+  assert.match(wrappedRead.extracted_text, /Ingeniería en Informática - Instituto Técnico Horizonte\n2017 - 2021/);
   assert.match(wrappedRead.extracted_text, /Fundamentos de accesibilidad web\n2024/);
   const dateLine = wrapped.layout.pages.flat().find(({ text }) => text === '02/2021 - 08/2024');
-  assert.ok(dateLine && dateLine.left > wrapped.layout.margin + 100);
-  const datedHeadings = wrapped.layout.pages.flat().filter(({ trailing }) => trailing);
-  assert.deepEqual(datedHeadings.map(({ trailing }) => trailing.text), ['2017 - 2021', '2024']);
+  assert.equal(dateLine?.left, wrapped.layout.margin);
+  const inlineDates = wrapped.layout.pages.flatMap((page) =>
+    page.flatMap(({ inline }) => inline?.map(({ text }) => text) ?? []),
+  );
+  assert.deepEqual(inlineDates, ['2017 - 2021', '2024']);
 
   assert.equal(editorial.pages[0][0].style.font, 'SerifBold');
   assert.ok(editorial.pages[0].some(({ marker }) => marker === 'rule'));
@@ -429,7 +454,9 @@ try {
       .filter(({ block }) =>
         ['section', 'group', 'body'].includes(document.blocks[block].kind),
       );
-    assert.ok(bodyLines.every(({ left }) => left === variant.margin));
+    assert.ok(bodyLines.every(({ left, block }) =>
+      left === variant.margin + (document.blocks[block].bullet ? 10 : 0),
+    ));
   }
   await assert.rejects(
     verifyCvPdf(Buffer.from('%PDF-1.7\nbroken'), document, layout),

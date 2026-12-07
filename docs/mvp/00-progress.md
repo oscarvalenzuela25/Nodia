@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV — formato de las cinco plantillas, 2026-12-07.** El candidato
+local centra la cabecera, reúne los cargos seleccionados y muestra
+tecnologías con comas y períodos mensuales. Con el mismo perfil de
+revisión, las plantillas pasaron de cinco o seis páginas a dos. Se
+comprobaron vista, texto extraído y descarga en el navegador interno.
+[Plan113 §30](113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07).
+
 **Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
 guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
 Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.

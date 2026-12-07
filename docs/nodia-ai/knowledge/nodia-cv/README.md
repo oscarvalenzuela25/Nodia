@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 12,
+  "revision": 13,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -139,6 +139,7 @@ para intentar reproducir el flujo en el chat.
 
 | Revisión | Cambio funcional | Fuentes/evidencia | Impacto en fichas y catálogo |
 | --- | --- | --- | --- |
+| 13 | Formato compacto de las cinco plantillas, dos cargos en cabecera y períodos por mes. | [Plan113 §30](../../../mvp/113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07) | Presentación y lectura del resultado en la [ficha de generación](features/tailoring-and-verified-versions.md). |
 | 12 | Se reúnen CV general y CV para oferta en una entrada del índice. | [Ficha de generación](features/tailoring-and-verified-versions.md) | Ajuste documental. |
 | 8 | Enlaces del PDF a DOI y páginas de verificación de certificaciones | [Plan113 §28](../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
 | 7 | Plantilla Profesional y habilidades técnicas después del resumen en el orden inicial | [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |
