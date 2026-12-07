@@ -82,7 +82,7 @@ devolución del comercio entran al preparar su operación de compra.
 | Primera salida pública | Catálogo público primero y checkout en una entrega posterior. | F1.1 prueba publicación y navegación. F1.2 valida la compra en sandbox. La primera venta real se habilita por comercio cuando cumple los requisitos del piloto. |
 | Productos de la primera entrega | Productos simples y variantes básicas ligadas a SKUs de Market. | La ficha simple enlaza un SKU. La multivariante elige un SKU por combinación válida. Altas, edición comercial y asignación de categorías siguen en Productos. |
 | Dominio de la tienda inicial | Reutilizar un dominio existente que controle el comercio piloto. | Usar dos hosts de ensayo para desarrollar los casos A/B. Verificar control DNS/TLS del dominio elegido antes de publicar, dentro del presupuesto actual. |
-| Navegación del catálogo | Categorías planas de F0 como agrupaciones públicas. Colecciones manuales en una ampliación posterior. | F1.1 proyecta categorías y su pertenencia. Los editores, rutas, importación y almacenamiento de colecciones quedan en el alcance de esa ampliación. |
+| Navegación del catálogo | Categorías planas de F0 como agrupaciones públicas. Colecciones manuales en una ampliación posterior. | F1.1 proyecta categorías y su pertenencia. Las colecciones se retoman en el [primer corte de F2](parity-expansion.md#primer-corte-de-f2). |
 
 ### Datos para completar el ejemplo del piloto
 

@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — discovery F2 del 2026-12-07.** Se priorizó
+catálogo y navegación después del piloto de F1, con colecciones
+manuales, atributos y filtros. Pendientes la selección de los campos
+iniciales y el catálogo de referencia.
+[Primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
+
 **Nodia Ecommerce — discovery F1 del 2026-12-07.** Se confirmó publicar
 el catálogo primero, con productos simples y variantes por SKU,
 categorías de F0 y dominio existente del comercio. Las colecciones

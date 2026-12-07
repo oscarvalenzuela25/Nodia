@@ -276,9 +276,11 @@ autorización aisladas para roles específicos.
   que requieran consentimiento, contrato o credenciales. [EC-F0-05](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-05--calificar-carriles-de-pago).
 - [ ] **EC-01** Construir y validar F1.1, F1.2 y F1.3 por alcance con evidencia.
   [Orden y dependencias de F1](../features/nodia-ecommerce/implementation/README.md#2-orden-de-ejecución).
-- [ ] **EC-02** Priorizar la expansión por resultados del piloto y solicitudes
-  de clientes. Usar los [tickets F2, F3 y E](../features/nodia-ecommerce/implementation/parity-expansion.md)
-  y registrar los cambios de alcance en esta planificación.
+- [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
+  Se priorizaron catálogo y navegación con colecciones manuales,
+  atributos y filtros. Confirmar el catálogo de referencia y los
+  primeros campos filtrables. Priorizar el resto de F2, F3 y E
+  con los resultados del piloto y las solicitudes de clientes.
 
 La revisión actual es documental. Los valores del piloto y el alojamiento
 final del render permanecen como hipótesis. La sección de integraciones conserva
