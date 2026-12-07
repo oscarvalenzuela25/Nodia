@@ -12,13 +12,13 @@ const row: InvoiceProvisionalRow = {
 };
 
 describe("Ajuste de stock de la fila OCR", () => {
-  it("shows the starting zero and reflects a manual replacement after changing the factor", async () => {
+  it("proposes the invoice quantity and preserves a manual replacement after changing the factor", async () => {
     const user = userEvent.setup();
     const onApply = vi.fn<(adjustments: InvoiceAdjustments) => boolean>().mockReturnValue(true);
     const { rerender } = render(<InvoicePriceDivision row={row} disabled={false} onApply={onApply} onClose={vi.fn()} />);
     const factor = screen.getByRole("textbox", { name: "Multiplicar cantidad por" });
     const stock = screen.getByRole("textbox", { name: "Cantidad de stock" });
-    expect(stock).toHaveValue("0");
+    expect(stock).toHaveValue("4");
 
     await user.clear(factor);
     await user.type(factor, "4");

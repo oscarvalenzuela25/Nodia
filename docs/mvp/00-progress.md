@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
+Stock de un producto nuevo propone la cantidad extraída al abrir la
+revisión. Si hay un factor configurado, la propuesta incluye la conversión.
+La confirmación conserva por separado la cantidad original de la factura.
+[Plan94 §61](94-business-point-of-sale-and-product-refactor.md#61-stock-inicial-desde-la-factura-ocr--2026-12-07).
+
 **Negocios — revisión OCR y navegación, 2026-12-07.** El candidato
 local muestra la carga de proveedores, unifica la cantidad de stock entre
 la fila y sus editores, y devuelve el nombre a la cabecera expandida.

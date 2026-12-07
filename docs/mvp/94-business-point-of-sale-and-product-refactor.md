@@ -1959,9 +1959,10 @@ Esta decisión actualiza los valores iniciales y la condición de venta de §47.
 Las altas de Productos, CSV, Facturas OCR y registro desde POS empiezan con
 **Usar stock** activo, saldo 0 y **Permitir ventas con stock 0** apagado.
 Las altas con saldo explícito y válido pueden incorporar ese saldo. En OCR
-el saldo de un producto nuevo parte de cero y el ajuste de la factura queda
-a decisión de quien revisa. Los productos existentes conservan su control y
-saldo y empiezan con el permiso nuevo apagado.
+el saldo observado de un producto nuevo parte de cero. Quien revisa decide
+si aplica la cantidad propuesta en [§61](#61-stock-inicial-desde-la-factura-ocr--2026-12-07).
+Los productos existentes conservan su control y saldo y empiezan con el
+permiso nuevo apagado.
 
 El permiso `allow_zero_stock_sales` se edita en el producto y se aplica
 cuando usa stock. POS permite seleccionar, escanear y cobrar el producto con
@@ -2474,8 +2475,8 @@ elegibilidad para OCR. Mientras llegan los resultados se conserva la
 selección vigente y se inhabilita el control que depende de ellos.
 
 La columna **Stock** se alinea a la izquierda y muestra la cantidad del
-borrador, incluido el cero inicial de un producto nuevo con seguimiento.
-Mostrar ese cero inicial por sí solo conserva el alta con saldo base.
+borrador. Para productos nuevos, la cantidad inicial se rige por
+[§61](#61-stock-inicial-desde-la-factura-ocr--2026-12-07).
 La tabla, **Ajustar precios y stock** y **Editar fila** comparten esa
 cantidad. Aplicar un editor actualiza la fila y cancelar conserva el
 valor anterior. La cantidad facturada conserva su valor y el ajuste de
@@ -2548,3 +2549,28 @@ A 1280 px se comprobaron el puntero, las flechas, el retorno de foco con
 Escape y el formulario para vincular productos. A 320 px, el toque
 alternó la ayuda, el texto quedó fuera de las opciones y el historial se
 abrió al elegir su nombre.
+
+## 61. Stock inicial desde la factura OCR — 2026-12-07
+
+La columna **Stock** muestra en el campo editable la cantidad extraída
+desde que aparece un producto nuevo con control de stock. Su saldo
+observado es cero y la cantidad propuesta se suma al confirmar la factura.
+El factor configurado para el producto o para la fila se aplica a esa
+propuesta. Una línea con 4 kg y factor 4 muestra 16 en **Stock** y guarda
+4 como cantidad de la factura.
+
+Cambiar el modo a **Reemplazar** conserva la cantidad propuesta o editada.
+El campo se puede editar en la tabla, en **Editar fila** y en **Ajustar
+precios y stock**. Borrar el valor omite el ajuste y escribir cero lo fija
+explícitamente. Se aplican la precisión y los límites de [§56](#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
+
+Al recuperar un borrador editable, el marcador anterior de alta sin
+edición vuelve a la propuesta automática. Una confirmación pendiente
+conserva el ajuste de stock de su comando original y reusa el recibo.
+[Ficha de stock](../nodia-ai/knowledge/businesses/features/product-stock-tracking.md) ·
+[QA de Negocios](../QA/Negocios.md#casos).
+
+En Chromium local se abrió una revisión sintética. La tabla mostró 6
+para una fila nueva, 12 para otra con cantidad 3 y factor 4, cero al fijar
+un ajuste manual, y 10 para 2,5 con factor 4 guardado en el catálogo.
+**Editar fila** conservó la cantidad de factura 3 junto al stock 12.

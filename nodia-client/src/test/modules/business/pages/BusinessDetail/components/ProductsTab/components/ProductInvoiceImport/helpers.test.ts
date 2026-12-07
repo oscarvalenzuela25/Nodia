@@ -17,16 +17,22 @@ describe('Purchase invoice versus POS catalog', () => {
     expect(update).not.toHaveProperty('track_stock');
     expect(update).not.toHaveProperty('stock_action');
   });
-  it('defaults new products to tracked zero independently of purchase quantity', () => {
-    const [row] = mapExtractedItemsToRows([{ code: 'NEW', name: 'New', quantity: 2, cost_price: 0, cost_price_tax: 0 }], []);
-    expect(row.quantity).toBe(2);
+  it.each([0, 2.5])('proposes an initial stock of %s for a new product from its invoice line', quantity => {
+    const [row] = mapExtractedItemsToRows([{ code: 'NEW', name: 'New', quantity, cost_price: 0, cost_price_tax: 0 }], []);
+    expect(row.quantity).toBe(quantity);
     expect(row.stockReview).toMatchObject({ tracking: true, observedBalance: 0, allowZeroSales: false });
-    expect(invoiceStockQuantity(row.stockReview!, row.quantity)).toBe('0');
-    expect(evaluateInvoiceStock(row.stockReview, row.quantity)).toEqual({});
+    expect(invoiceStockQuantity(row.stockReview!, row.quantity)).toBe(String(quantity));
+    expect(evaluateInvoiceStock(row.stockReview, row.quantity)).toEqual({
+      action: { mode: 'add', quantity },
+      projectedBalance: quantity,
+    });
     expect(row.isValid).toBe(true);
-    expect(invoiceConfirmationItem(row, 'business')).toMatchObject({ kind: 'create', line: { quantity: 2 }, product: { sale_price: 0, alias: 'New' } });
-    expect(invoiceConfirmationItem(row, 'business')).not.toHaveProperty('track_stock');
-    expect(invoiceConfirmationItem(row, 'business')).not.toHaveProperty('stock_action');
+    const confirmation = invoiceConfirmationItem(row, 'business');
+    expect(confirmation).toMatchObject({
+      kind: 'create', line: { quantity }, product: { sale_price: 0, alias: 'New' },
+      stock_action: { mode: 'add', quantity },
+    });
+    expect(confirmation).not.toHaveProperty('track_stock');
   });
 });
 
