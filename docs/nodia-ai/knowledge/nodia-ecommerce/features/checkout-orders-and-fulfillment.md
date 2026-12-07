@@ -4,15 +4,19 @@
   "document_id": "nodia-ecommerce.checkout-orders-and-fulfillment",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
-    "notes": "Carrito, cobro alojado, pedidos, logística y devoluciones se encuentran en planificación."
+    "notes": "El modelo de compra, cobro y despacho corresponde al bloque final tras la vitrina."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/f1-scope.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md",
       "kind": "specification"
@@ -50,6 +54,10 @@ Propuesta del ciclo de compra web, desde la selección del cliente y la reserva
 hasta el cobro, despacho, retiro y devolución. El estado del pedido, la
 observación del dinero y la preparación son conceptos distintos. El modelo
 conserva la referencia del comercio, el PSP y el intento de pago.
+F1.1 y el primer corte de F2 entregan la experiencia de catálogo.
+Checkout, medios de pago y despacho se definen en conjunto al
+preparar la operación de compra.
+[Orden de producto](../../../../features/nodia-ecommerce/implementation/f1-scope.md#secuencia-confirmada) ·
 [Producto](../README.md) · [Plan118 §4](../../../../mvp/118-nodia-ecommerce-research-plan.md#4-compra-cobro-y-recuperación).
 
 ## Solicitudes en lenguaje natural
@@ -112,3 +120,4 @@ concilia con el mismo intento. PENDIENTE de contrato y pruebas por pasarela.
 | --- | --- | --- | --- |
 | 1 | Recorrido candidato en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md). | Contexto documental | Caso de uso nativo y evidencia por PSP, comercio y ambiente. |
 | 2 | Estados, contratos y recuperación de compra detallados. | Contexto candidato | Calificar inventario y carril PSP con evidencia. |
+| 3 | Modelo de checkout, cobro y despacho después de la vitrina F1.1/F2. | Discovery | Confirmar métodos, estados y operación en el bloque comercial. |

@@ -15,13 +15,43 @@ secciones opcionales, las categorías planas asignadas desde la ficha
 del producto y el borrador interno para el dueño o `super_admin`.
 Los tickets EC-F0-08 y EC-F0-09 delimitan su entrega y aceptación.
 
-El cierre de F0 requiere resultados por carril. Quedan los ensayos
-de ámbito A/B y dominio, render y retirada de contenido, inventario
-con POS/OCR y las comprobaciones de pago y operación aplicables al
-comercio elegido. En render ya hay evidencia parcial de compatibilidad y
-RAM de la regeneración. EC-F0-07 registrará la decisión por alcance.
+El carril de vitrina de F0 requiere ensayos de ámbito A/B y dominio,
+render y retirada de contenido. Hay evidencia parcial de compatibilidad
+y RAM de la regeneración. EC-F0-07 registrará los resultados por alcance.
+Los ensayos de reserva de inventario con POS/OCR, pago y entrega se
+retoman al preparar el bloque comercial.
 [Ensayos y dependencias de F0](feasibility.md) ·
 [Evidencia de despliegue](deployment-feasibility.md).
+
+## Secuencia confirmada
+
+El 2026-12-07 el usuario priorizó la experiencia visual de la tienda y
+reservó el modelo de compra, pagos y despacho para el bloque final.
+El orden del trabajo de producto es el siguiente.
+
+1. **F0 y F1.1 · Base y vitrina.** Preparar el panel Market → Ecommerce,
+   editar la marca y las secciones, publicar el catálogo y completar
+   la navegación y la ficha pública. Los productos y SKUs se gestionan
+   en Market → Productos.
+2. **Primer corte de F2 · Catálogo y navegación.** Completar la vitrina
+   con colecciones manuales, atributos y filtros a partir de las
+   publicaciones y la autoridad verificadas en F1.1.
+   [Alcance de catálogo de F2](parity-expansion.md#primer-corte-de-f2).
+3. **F1.2 y F1.3 · Compra y operación.** Con la vitrina validada,
+   diseñar el modelo final de carrito, checkout, entrega, cobro,
+   confirmación y postventa. Sus ensayos de inventario y pasarela
+   habilitan la prueba sandbox y luego la salida comercial por tienda.
+
+### Criterio de cierre de la vitrina
+
+Preparar el diseño de escritorio y móvil de Inicio, Productos,
+categorías, colecciones y ficha con galería y variantes. Acordar cómo
+se ven la marca, navegación, pie, búsqueda, filtros y secciones
+opcionales. Cubrir catálogo vacío, resultado sin coincidencias,
+variante agotada cuando hay un dato comprobado y disponibilidad
+desconocida. La aceptación observa la publicación y el retiro de
+contenido, aislamiento en dos tiendas, SEO y navegación por teclado.
+La salida de vitrina de cada tienda mantiene `acceptsNewOrders=false`.
 
 ## Entregas de F1
 
@@ -99,7 +129,17 @@ devolución del comercio entran al preparar su operación de compra.
   información comercial y la edición editorial prevista se hace en
   Ecommerce → Publicaciones.
 
-## Qué afinar en compra y operación
+## Modelo final de compra y operación
+
+Definir en conjunto el recorrido carrito → cotización y entrega →
+reserva → pago verificado → pedido → despacho o retiro → postventa.
+El comercio elige métodos de pago, modalidades de entrega, políticas
+y operación a partir de ese recorrido y del perfil real del piloto.
+Fijar los montos y datos que confirma Server, los estados visibles
+del pedido y del cobro, y los casos de recuperación ante reintento,
+expiración, cancelación, devolución o respuesta incierta del PSP.
+Calificar en sandbox importe, cuenta, moneda y estado antes de
+activar el checkout público. [Especificación de compra](purchase-payments-fulfillment.md).
 
 | Fase | Decisiones concretas antes del desarrollo |
 | --- | --- |

@@ -10,6 +10,19 @@ F0 incorpora también el corte de [Market → Ecommerce](market-f0.md).
 La prueba administrativa de ámbito puede alimentar EC-F0-08 mientras se
 califica el acceso público por host.
 
+## Orden de los ensayos
+
+La vitrina toma los ensayos EC-F0-01, EC-F0-02 y EC-F0-03,
+la gestión de EC-F0-08 y EC-F0-09, y el perfil editorial de EC-F0-06.
+EC-F0-07 conserva la evidencia de cierre de ese alcance. El catálogo
+F1.1 y el primer corte de catálogo y navegación de F2 consumen esa base.
+
+Después de validar la vitrina, retomar el bloque de compra. EC-F0-04
+califica reserva y concurrencia de stock con POS/OCR, EC-F0-05
+califica la pasarela y EC-F0-06 completa la operación comercial,
+incluidos despacho, fiscalización y devoluciones.
+[Secuencia confirmada](f1-scope.md#secuencia-confirmada).
+
 ## EC-F0-01 — Fijar baseline y laboratorio
 
 **Entrada.** Rama de Ecommerce y acceso a las dependencias locales de
@@ -254,6 +267,12 @@ Los resultados del simulador, sandbox y comercio productivo tienen
 identidades distintas. La pasarela real se activa en F1-21.
 
 ## EC-F0-06 — Preparar perfil y operación del comercio
+
+Para vitrina, completar identidad, marca, contenidos, dominio y
+responsable de DNS/TLS, idioma, moneda, zona horaria, catálogo de
+muestra y origen de los datos. El perfil de checkout reúne ubicación
+de stock, zonas y tarifas de despacho, retiro, políticas de compra,
+emisión y devoluciones cuando se retome el bloque comercial.
 
 **Entrada.** Identificar qué comercio puede validar las hipótesis y qué
 persona de esa operación confirma catálogo, cobros, impuestos, entrega,

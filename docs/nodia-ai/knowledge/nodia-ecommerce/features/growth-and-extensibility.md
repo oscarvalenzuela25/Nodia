@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.growth-and-extensibility",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -52,8 +52,9 @@ mercados, B2B, APIs y conectores. Tener una fila de investigación indica una
 tarea candidata, con disponibilidad sujeta a implementación y validación.
 [Producto](../README.md) · [Plan118 §5](../../../../mvp/118-nodia-ecommerce-research-plan.md#5-entregas-y-dependencias).
 
-El primer corte de F2 prioriza colecciones manuales, atributos
-de catálogo y filtros. Las colecciones organizan fichas de la tienda.
+El primer corte de F2 amplía la vitrina F1.1 con colecciones manuales,
+atributos de catálogo y filtros. Se planifica antes del bloque de
+checkout, pagos y despacho. Las colecciones organizan fichas de la tienda.
 Los filtros usan atributos públicos de su catálogo publicado.
 La lista de campos iniciales queda por definir en discovery.
 [Primer corte de F2](../../../../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
@@ -116,3 +117,4 @@ cada conector y flujo incorporado.
 | 1 | Familias de expansión en [matriz](../../../../features/nodia-ecommerce/shopify-capability-matrix.md). | Contexto documental | Resultados de F1 y elección por cliente. |
 | 2 | Tickets F2, F3 y E por capacidad. | Contexto candidato | Calificar prioridades y alcance por comercio. |
 | 3 | Catálogo y navegación como primer corte de F2. | Contexto de discovery | Confirmar atributos y filtros iniciales. |
+| 4 | Ampliación de la vitrina antes del modelo de compra. | Contexto de discovery | Validar publicación y navegación. |

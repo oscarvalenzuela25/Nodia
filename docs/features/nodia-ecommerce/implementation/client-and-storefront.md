@@ -128,7 +128,7 @@ controles con la autoridad efectiva de Server.
    | Vista de Market | Datos y acciones |
    | --- | --- |
    | Ecommerce / Inicio | Negocio, tienda autorizada, estado, host canónico y avance del alta. Crear borrador elegible y consultar recibo. |
-   | Ecommerce / Ajustes | Identidad visual, texto, locale/moneda/zona y configuración de retiro/entrega según disponibilidad. Editar por revisión, publicar la vista pública y presentar los requisitos para habilitar checkout. |
+   | Ecommerce / Ajustes | Identidad visual, texto, idioma, moneda y zona horaria de la vitrina. Editar por revisión y publicar la vista pública. Los ajustes de compra, retiro y entrega llegan con el modelo final de F1.2/F1.3. |
    | Ecommerce / Dominios | Host, prueba DNS, estado TLS, alias, canónico y retiro. Copiar el valor de verificación y observar el resultado. Informar alcance antes de confirmar dominio activo. |
    | Ecommerce / Publicaciones | Listado de fichas de tienda, búsqueda por título y SKU, filtros y acciones de publicación autorizadas. Vincular SKUs existentes de Productos y exportar la configuración. |
    | Ecommerce / Ficha pública | Título, slug, texto, opciones, SKU vinculado, medios y estado editorial. Guardar revisión y vista previa de la tienda. Publicar y retirar mediante acciones con recibo. |
@@ -152,10 +152,10 @@ controles con la autoridad efectiva de Server.
    usa acceso privado y revisión explícita. Verificar borrador con
    error, reordenar por teclado, viewport estrecho y salida con cambios.
 6. Implementar activación de tienda/dominio y confirmaciones en el
-   flujo propio. Si Server marca TLS, fiscalización o publicación
-   pendiente, mostrar el estado preciso y recuperar a la misma revisión
-   tras la comprobación. La UI presenta un estado comercial sólo cuando
-   lo obtiene de la fuente de verdad.
+   flujo propio. Si Server marca TLS o publicación pendiente, mostrar
+   el estado y recuperar la misma revisión tras la comprobación. Las
+   pantallas de habilitación de compra y fiscalización corresponden
+   al bloque comercial.
 
 **Cierre.** A y B se aprovisionan desde Market → Ecommerce en el mismo
 artefacto. Un actor de A recibe sólo sus tiendas y activos. Validar carga

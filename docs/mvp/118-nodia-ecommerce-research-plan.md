@@ -206,21 +206,22 @@ pruebas de pago](../features/nodia-ecommerce/integrations-and-chile.md).
 
 | Entrega | Contenido | Resultado para cerrar el alcance |
 | --- | --- | --- |
-| F0 · Market y viabilidad | Implementar la pestaña bajo demanda, borrador de secciones fijas y categorías planas. Permitir asignación múltiple desde la ficha del producto. Probar ámbito tienda/negocio, dominio/caché, SKU rastreado y transacción con POS. Comparar render y pasarelas y relevar obligaciones del comercio. | Borrador recuperable por negocio, cero solicitudes del panel antes de abrirlo, evidencia A/B, última unidad bajo concurrencia, resultado incierto de pago y comparación de SEO. [F0 de Market](../features/nodia-ecommerce/implementation/market-f0.md). |
+| F0 · Market y viabilidad de la vitrina | Preparar pestaña bajo demanda, borrador de secciones fijas y categorías planas asignadas desde la ficha del producto. Calificar ámbito tienda/negocio, dominio y render. | Borrador recuperable por negocio, cero solicitudes del panel antes de abrirlo, evidencia de aislamiento A/B y comparación de SEO y caché. [F0 de Market](../features/nodia-ecommerce/implementation/market-f0.md). |
 | F1.1 · Tienda y catálogo | Publicar la plantilla y catálogo en un dominio existente del comercio. Incorporar categorías de F0, productos simples y variantes por SKU, búsqueda, precios, disponibilidad informativa acreditada, medios, alta desde Productos y SEO. | La misma versión crea A/B con aislamiento comprobado. La primera tienda pública presenta su revisión vigente, con checkout deshabilitado. Comprobar publicación, retirada e invalidación. [Alcance F1](../features/nodia-ecommerce/implementation/f1-scope.md). |
+| F2 · Primer corte de catálogo y navegación | Ampliar la vitrina con colecciones manuales, atributos públicos y filtros. | Dos catálogos aislados con navegación y fichas consistentes en móvil y escritorio. Publicar y retirar cambios de contenido con caché caliente. [Primer corte F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2). |
 | F1.2 · Compra completa | Carrito, invitado, cálculo, reserva, un PSP alojado y seguimiento básico. Validar despacho por zona, retiro, impuestos y fiscalización según el comercio piloto. | Compra, rechazo, expiración, duplicado, retiro, seguimiento, recuperación sin retorno y pago tardío comprobados. |
 | F1.3 · Operación y piloto | Gestión de pedidos, preparación, avisos, devolución y reembolso básico, conciliación, informes y export iniciales, soporte, backup/restauración y plan de corte. | Dos recorridos aislados con catálogo e identidad diferentes. Piloto cobrable condicionado a validación del comercio, cobro y devolución reales autorizados, conciliación y emisión fiscal si aplica. |
-| F2 · Madurez local y omnicanal | Varias ubicaciones, transferencias, transportistas y etiquetas, cuenta e historial, autoservicio y cambios, cupones y promociones combinables, automatizaciones, campañas, integraciones POS, reportes y canales. | Stock y pedidos sincronizados entre canales, reembolsos/fulfillment parcial y auditoría. Cada canal externo se califica por cuenta y país. |
+| Resto de F2 · Madurez local y omnicanal | Varias ubicaciones, transferencias, transportistas y etiquetas, cuenta e historial, autoservicio y cambios, cupones y promociones combinables, automatizaciones, campañas, integraciones POS, reportes y canales. | Stock y pedidos sincronizados entre canales, reembolsos/fulfillment parcial y auditoría. Cada canal externo se califica por cuenta y país. |
 | F3 · Mercados y extensibilidad | Mercados, idiomas, monedas, aduanas, B2B, catálogos segmentados, suscripciones, checkout configurable, API/embeds, webhooks para integradores y temas versionados. | Evidencia por país, modalidad, cuenta y caso. Contratos de extensión con permisos, versiones, límites y conciliación por ámbito. |
 | E · Integraciones de ecosistema | Pagos acelerados y billeteras, redes de adquisición, marketplaces, partners, hardware, financiamiento y otros servicios comerciales. | Registro de necesidad de cliente, vía del partner, elegibilidad, coste y resultado probado cuando alguna se incorpore. |
 
-**Secuencia.** F0 fija el modelo de autoridad y entrega la entrada
-administrativa. El primer corte de tienda pública reutiliza esa base.
-F1.1 puede avanzar en paralelo a la calificación de pagos y logística. F1.2 requiere inventario
-compartido viable y reglas de cobro/entrega. F1.3 depende del recorrido completo
-con observación y conciliación. Priorizar F2/F3 con datos del piloto y demandas
-de clientes. La matriz asigna alcance por capacidad y permite estimar por
-entrega después de comprobar los riesgos de F0.
+**Secuencia.** F0 y F1.1 preparan la administración y la vitrina pública.
+El primer corte de F2 completa catálogo y navegación sobre esa vitrina.
+Al cerrar la experiencia pública se diseña el bloque final de checkout,
+pago y despacho. Los ensayos de inventario, pasarela y entrega de F0
+califican entonces F1.2 y F1.3. El resto de F2/F3 se prioriza con la
+evidencia del alcance correspondiente y las demandas de los comercios.
+[Secuencia confirmada](../features/nodia-ecommerce/implementation/f1-scope.md#secuencia-confirmada).
 
 ## 6. Calidad, operación y riesgos
 
@@ -260,20 +261,24 @@ autorización aisladas para roles específicos.
   F1.1. Productos simples y variantes por SKU, navegación por categorías
   de F0 y dominio existente del comercio. Las colecciones se incorporan en
   una ampliación. [Decisiones de F1.1](../features/nodia-ecommerce/implementation/f1-scope.md#decisiones-confirmadas-el-2026-12-07).
-- [ ] **EC-00.1** Calificar la frontera tienda, negocio e inventario de F0.
+- [x] **EC-00.0e** Confirmar la vitrina completa antes de diseñar
+  checkout, cobro y despacho. [Orden de producto](../features/nodia-ecommerce/implementation/f1-scope.md#secuencia-confirmada).
+- [ ] **EC-00.1** Calificar la frontera de tienda, negocio, dominio y render
+  para la vitrina de F0.
   Iniciar en [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio)
-  y continuar con los ensayos de ámbito, render e inventario.
-  Preparar un comercio A y B sintéticos, dos dominios de prueba, una última
-  unidad y un SKU legado. Ensayar publicación y caché por host, concurrencia
-  POS/web y comportamiento al vencer la reserva. Comparar SSR y prerender en
-  el mismo catálogo. Registrar el resultado en el ADR y el criterio de elección.
-- [ ] **EC-00.2** Confirmar el perfil y país del primer comercio. Reunir catálogo
-  de ejemplo, volumen, ubicaciones, zonas, política de devoluciones, mecanismo
-  tributario y necesidades de migración en [EC-F0-06](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio).
-- [ ] **EC-00.3** Seleccionar y calificar el PSP para ese comercio. Confirmar
+  y preparar dos comercios sintéticos con dos dominios de prueba. Ensayar
+  publicación y caché por host y comparar SSR y prerender en el mismo
+  catálogo. Registrar el resultado en el ADR y el criterio de elección.
+- [ ] **EC-00.2** Identificar el comercio de la vitrina y reunir marca,
+  contenidos, dominio, catálogo de ejemplo y necesidades de alta en
+  [EC-F0-06](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio).
+- [ ] **EC-00.3** Después de validar la vitrina, cerrar el modelo de
+  checkout y calificar inventario compartido, despacho, PSP y operación
+  del comercio. Confirmar
   carril de integración, tipo de cuenta, costos efectivos, autorización,
   devolución parcial y conciliación. Documentar integraciones y dependencias
-  que requieran consentimiento, contrato o credenciales. [EC-F0-05](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-05--calificar-carriles-de-pago).
+  que requieran consentimiento, contrato o credenciales.
+  [Ensayos previos a la compra](../features/nodia-ecommerce/implementation/feasibility.md#orden-de-los-ensayos).
 - [ ] **EC-01** Construir y validar F1.1, F1.2 y F1.3 por alcance con evidencia.
   [Orden y dependencias de F1](../features/nodia-ecommerce/implementation/README.md#2-orden-de-ejecución).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).

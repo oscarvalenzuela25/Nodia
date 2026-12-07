@@ -153,10 +153,11 @@ configuración, storefront y Server/worker compatible.
 
 ## EC-F1-21 — Habilitar las tiendas del piloto
 
-**Entrada.** F1-19 y F1-20 por alcance, perfil de F0-06 y dominio
-existente del comercio para su publicación. La activación comercial
-F1.3 requiere su cuenta y credenciales calificadas. Autorizar el
-efecto correspondiente antes de activar una cuenta, DNS externo o cobro.
+**Entrada.** F1-19 y F1-20 por alcance. Para F1.1, usar el perfil
+editorial de F0-06 y el dominio existente del comercio. Para la
+activación comercial F1.3, usar el perfil operativo, cuenta y
+credenciales calificadas. Autorizar el efecto correspondiente
+antes de activar una cuenta, DNS externo o cobro.
 
 Los pasos de catálogo, dominio y apertura acreditan F1.1 con
 `acceptsNewOrders=false`. Las pruebas de cobro y operación acreditan
@@ -164,13 +165,14 @@ la activación comercial de F1.3 en su propio recibo.
 
 1. Crear las dos tiendas en borrador con el mismo release desplegado.
    Replicar el proceso de alta por configuración, con distintas marcas,
-   dominio, datos y conexiones. Verificar operadores, contactos,
-   políticas, reloj, disponibilidad, impuestos, despacho y retiro.
-   Registrar tiempos, pasos manuales y capacidad de recuperación.
+   dominio y catálogo. Verificar operadores, contenido, contactos
+   públicos, idioma, moneda y reloj. Registrar tiempos, pasos manuales
+   y capacidad de recuperación de la publicación.
 2. Para tienda existente, ensayar importación, congelar o conciliar el
-   delta acordado, comparar conteos, atributos, monedas, cantidades y
-   saldo con la fuente. Verificar redirects de migración manuales previstos
-   y tener identificado el responsable de pedidos o devoluciones previas.
+   delta editorial y comparar conteos, atributos, precios y medios.
+   Verificar redirects de migración previstos. La conciliación de
+   stock y la responsabilidad por pedidos previos se verifican al
+   preparar la activación comercial.
 3. Completar DNS/TLS y publicación del dominio acordado. Verificar HTTPS,
    alias, sitemap, rutas de tienda, media y caché. Acreditar apertura del
    entorno real y conservar una referencia del último build compatible.
@@ -179,7 +181,9 @@ la activación comercial de F1.3 en su propio recibo.
    Console, enviar sitemap y registrar inspección de URLs representativas.
    El feed comercial se califica cuando la compra esté habilitada.
    [Validación SEO por tienda](storefront-seo.md#secuencia-de-validación).
-4. Ejecutar prueba de checkout por cada modo habilitado con su cuenta.
+4. Para el corte comercial, verificar inventario, impuestos aplicables,
+   términos de compra, despacho o retiro y cuentas. Ejecutar la prueba
+   de checkout por cada modo habilitado con su cuenta.
    Cuando el usuario autorice el cobro real de calificación, usar una
    sesión de prueba de acceso restringido con el mismo módulo y contrato
    de compra, ámbito, importe, conexión y vencimiento fijados. Admitir

@@ -86,17 +86,20 @@ checkout cuando otro trabajo tenga cambios en curso.
 | EC-F1-20 | Paquete, staging, migraciones y recuperación | F1-01, candidato y resultados de F1-19 | [Verificación y release](verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración) |
 | EC-F1-21 | Corte, dos tiendas y piloto comercial | F1-19, F1-20, cuenta, dominio y operación del piloto | [Verificación y release](verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto) |
 | EC-F1-22 | Soporte, observabilidad, salida y restauración por comercio | F1-16 a F1-20 para ensayos, F1-21 para operación real | [Verificación y release](verification-and-rollout.md#ec-f1-22--operar-y-recuperar-por-tienda) |
-| EC-F2, EC-F3 y EC-E | Madurez local, mercados y ecosistema | Garantía F1 u otros prerrequisitos según ticket | [Expansión y paridad](parity-expansion.md) |
+| EC-F2, EC-F3 y EC-E | Catálogo, madurez local, mercados y ecosistema | F1.1 para catálogo y navegación. Contratos de compra y operación según ticket | [Expansión y paridad](parity-expansion.md) |
 
 F1.1 entrega F1-01 a F1-08 y publica en un dominio existente del comercio.
 Usa disponibilidad informativa cuando hay fuente con vigencia comprobada.
-F1.2 prueba en sandbox el recorrido de compra con
+El primer corte de F2 completa la vitrina sobre F1.1.
+Después se define el modelo de checkout, pagos y despacho. En ese
+bloque, F1.2 prueba en sandbox el recorrido de compra con
 F1-09 a F1-13 y la lectura privada básica de F1-14. La operación de despacho
 y retiro, reembolso desde el panel y entrega por correo del acceso a pedido
 se verifican en F1.3, que completa F1-14 a F1-22. Aplicar F1-19 y F1-20 a cualquier
 entrega que se adopte en un entorno. La configuración de pago real se
 mantiene deshabilitada hasta que la etapa F1.3 y el comercio cumplan sus
 condiciones de habilitación.
+[Secuencia confirmada](f1-scope.md#secuencia-confirmada).
 
 La [especificación de trabajos, contenido y datos](shared-runtime.md)
 completa F1-01/F1-02 para el worker y el control editorial, y

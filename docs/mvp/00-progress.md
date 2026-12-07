@@ -1,9 +1,11 @@
 # Progreso del MVP — Nodia
 
-**Nodia Ecommerce — discovery F2 del 2026-12-07.** Se priorizó
-catálogo y navegación después del piloto de F1, con colecciones
-manuales, atributos y filtros. Pendientes la selección de los campos
-iniciales y el catálogo de referencia.
+**Nodia Ecommerce — vitrina primero, 2026-12-07.** Se confirmó completar
+la vitrina de F1.1 y su ampliación de F2 con colecciones manuales,
+atributos y filtros. El modelo conjunto de checkout, cobro y despacho
+se afina al cerrar la experiencia de catálogo. Pendientes la muestra
+del comercio y los campos iniciales.
+[Secuencia confirmada](../features/nodia-ecommerce/implementation/f1-scope.md#secuencia-confirmada) ·
 [Primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
 
 **Nodia Ecommerce — discovery F1 del 2026-12-07.** Se confirmó publicar
