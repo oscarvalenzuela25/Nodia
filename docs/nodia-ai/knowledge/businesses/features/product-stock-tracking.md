@@ -4,7 +4,7 @@
   "document_id": "businesses.product-stock-tracking",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -80,11 +80,13 @@ Resolver el negocio y el producto exacto. Para ajustar desde OCR, usar
 cantidad explícita en la unidad del producto y elegir sumar o reemplazar.
 En productos vinculados y controlados, el campo Stock propone la cantidad
 de compra en modo **Sumar**, con conversión si hay un multiplicador. En
-productos nuevos parte vacío con saldo base de cero. La persona puede introducir, editar o
-borrar el ajuste.
+productos nuevos con seguimiento muestra cero como cantidad inicial.
+Modificarla en **Ajustar precios y stock** o **Editar fila** modifica
+la misma fila del borrador. La persona puede editar o borrar el ajuste.
 Vacío omite el ajuste. Cero es un valor explícito y reemplazar por cero
 agota el saldo. El saldo controlado admite hasta tres decimales. La
 cantidad original de factura se guarda en `line.quantity`.
+[Plan94 §59](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#59-ajustes-de-la-revisión-ocr-y-del-detalle-de-negocios--2026-12-07).
 
 ## Reglas, acceso y restricciones
 

@@ -1,9 +1,8 @@
 import { z } from "zod";
 import { MEASUREMENT_UNITS } from "./measurementUnits";
-import { DECIMAL_QUANTITY_PATTERN, lineSubtotal, quantityThousandths } from "./saleQuantities";
+import { lineSubtotal, quantityThousandths } from "./saleQuantities";
 import { POS_PAYMENT_METHODS } from "./salesTypes";
 const amount = z.string().regex(/^(0|[1-9]\d*)$/);
-const decimal = z.string().regex(DECIMAL_QUANTITY_PATTERN);
 export const measurementUnitSchema = z.enum(MEASUREMENT_UNITS);
 export const editableQuantitySchema = z.number().refine((value) => quantityThousandths(value) !== null, "Invalid quantity precision or range");
 export const positiveQuantitySchema = editableQuantitySchema.refine((value) => value > 0, "Quantity must be positive");
@@ -61,5 +60,3 @@ export const salesResponseSchema = z.object({
   meta: z.object({ total: z.number().int().nonnegative(), page: version, limit: version, total_pages: z.number().int().nonnegative(), total_amount: amount.optional() }),
 });
 export const saleReceiptSchema = z.discriminatedUnion("status", [z.object({ status: z.literal("unconfirmed") }), z.object({ status: z.literal("completed"), sale: saleSchema, result_version: version })]);
-export const summarySchema = z.object({ currency: z.literal("CLP"), timezone: z.literal("America/Santiago"), sales_count: amount, total_amount: amount, units_sold: decimal, quantity_by_unit: z.array(z.object({ measurement_unit: measurementUnitSchema, quantity: decimal })).max(MEASUREMENT_UNITS.length).optional(), average_ticket: z.object({ numerator: amount, denominator: amount }).nullable() });
-export const topProductsSchema = z.object({ data: z.array(z.object({ product_id: z.string(), code: z.string().nullable(), name: z.string(), units_sold: decimal, total_amount: amount, measurement_unit: measurementUnitSchema.optional() })), currency: z.literal("CLP"), timezone: z.literal("America/Santiago"), metric: z.enum(["units", "amount"]) });

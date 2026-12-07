@@ -182,8 +182,14 @@ describe("BusinessDetail Page", () => {
     expect(sectionTabs).not.toContainElement(expand);
     expect(sectionTabs.compareDocumentPosition(expand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(expand).toHaveAttribute("aria-expanded", "false");
+    const header = document.getElementById(expand.getAttribute("aria-controls")!)!;
+    const displayedName = within(header).getByText("Panadería Central");
+    const active = within(header).getByText(i18n.t("business:status_active"));
+    expect(header).toHaveAttribute("aria-hidden", "true");
     await userEvent.click(expand);
     expect(title).toHaveAccessibleName("Panadería Central");
+    expect(displayedName).toBeVisible();
+    expect(displayedName.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // Owner and badge
     expect(screen.getByText(/Oscar Valenzuela/i)).toBeInTheDocument();
@@ -207,6 +213,15 @@ describe("BusinessDetail Page", () => {
       expect(screen.getByText(/Proveedores Registrados/i)).toBeInTheDocument();
       expect(screen.getByText(/Rendimiento Comercial/i)).toBeInTheDocument();
     });
+  });
+
+  it("opens Overview for a saved link to the retired reports section", async () => {
+    renderWithClient(<BusinessDetail />, "/business/biz-123?section=reports");
+
+    expect(await screen.findByText(/Catálogo de Productos/i)).toBeVisible();
+    expect(screen.getByTestId("tab-overview")).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: /Reportes|Reports/i })).not.toBeInTheDocument();
+    expect(screen.getByTestId("tab-sales")).toBeInTheDocument();
   });
 
   it("can return to the business list when loading the business fails", async () => {

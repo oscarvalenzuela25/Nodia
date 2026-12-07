@@ -21,7 +21,6 @@ import {
 } from '../types/sale.types.js';
 
 export const SALE_MAX_ITEMS = 200;
-export const SALE_TIMEZONE = 'America/Santiago';
 const int64Max = 9223372036854775807n;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const invalid = (): never => {
@@ -363,7 +362,6 @@ export function normalizeSaleQuery(
     'from',
     'to_exclusive',
     'search',
-    'metric',
   ]);
   const query: SaleListQuery & { page: number; limit: number } = {
     ...value,
@@ -373,8 +371,6 @@ export function normalizeSaleQuery(
   if (query.status !== undefined && !SALE_STATUSES.includes(query.status))
     return invalid();
   if (query.payment_method !== undefined) paymentMethod(query.payment_method);
-  if (query.metric !== undefined && !['units', 'amount'].includes(query.metric))
-    return invalid();
   if (
     query.search !== undefined &&
     (typeof query.search !== 'string' || query.search.length > 255)

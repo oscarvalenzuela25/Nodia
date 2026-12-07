@@ -57,7 +57,6 @@ vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/S
   return <Dialog open transitionDuration={0}><DialogTitle>Product registration boundary</DialogTitle><span>{barcode}</span><button onClick={onClose}>Close registration boundary</button></Dialog>;
 } }));
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/SalesWorkspace/SalesRecords", () => ({ default: () => null }));
-vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/SalesWorkspace/SalesReports", () => ({ default: () => null }));
 const line: CartLine = { product_id: "synthetic-product", name: "Producto de prueba", code: "CODE", barcode: "00123", quantity: 1, expected_product_version: 3, expected_unit_price: "1200", regular_price: "1200", offer_price: null, price_source: "regular" };
 const product: ProductEntity = { id: line.product_id, business_id: "business-a", code: "CODE", name: line.name, measurement_unit: "unit", version: 3,
   barcode: "00123", cost_price: 1000, cost_price_tax: 1190, sale_price: 1200, offer_price: null, is_offer_enabled: false, effective_price: "1200", price_source: "regular", has_stock: true, stock: 0, is_active: true };

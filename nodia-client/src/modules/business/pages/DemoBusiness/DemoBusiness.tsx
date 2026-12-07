@@ -48,7 +48,6 @@ const sections = [
   { key: "lists", label: "business:market_lists.title" },
   { key: "pos", label: "business:pos.title" },
   { key: "sales", label: "business:pos.sales" },
-  { key: "reports", label: "business:pos.reports" },
   { key: "collaborators", label: "business:tab_collaborators" },
 ] as const;
 const queryOptions = { networkMode: "always", retry: false, meta: { errorNotification: "handled-locally" } } as const;
@@ -187,7 +186,7 @@ function DemoBusinessDetail({ id, loginState }: { id: string; loginState: LoginS
     }
   };
   const saveDetails = (values: BusinessFormData) => save.mutate({ values, previous: editor });
-  const saleSection = selected.key === "pos" || selected.key === "sales" || selected.key === "reports" ? selected.key : undefined;
+  const saleSection = selected.key === "pos" || selected.key === "sales" ? selected.key : undefined;
 
   return <Stack spacing={3}>
     <Button component={Link} to={BUSINESS_ROUTE} startIcon={<ArrowBackOutlined />} sx={linkButton}>{t("business:back_to_list")}</Button>

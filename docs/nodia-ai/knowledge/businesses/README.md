@@ -166,10 +166,6 @@
       "kind": "implementation"
     },
     {
-      "path": "nodia-client/src/modules/business/pages/BusinessDetail/components/SalesWorkspace/SalesReports.tsx",
-      "kind": "implementation"
-    },
-    {
       "path": "nodia-client/src/theme/tablePanel.ts",
       "kind": "implementation"
     },

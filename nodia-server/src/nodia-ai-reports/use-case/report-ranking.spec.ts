@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { CompileNodiaAiReportUseCase } from './compile-nodia-ai-report.use-case.js';
-import { compileSalesReport } from '../../sale/reporting/compile-sales-report.js';
 import {
   NODIA_AI_REPORT_SOURCES,
   NODIA_AI_REPORT_SOURCES_VERSION,
@@ -8,13 +7,51 @@ import {
 import type { ReportSourceRequest } from '../types/report-query.types.js';
 
 const business_id = '00000000-0000-4000-8000-000000000001';
+const compiler = new CompileNodiaAiReportUseCase();
+const saleItems = NODIA_AI_REPORT_SOURCES.find(
+  (entry) => entry.sourceKey === 'business_sale_items',
+)!;
+const rankingRequest = {
+  source_key: saleItems.sourceKey,
+  alias: 'sales',
+  scope: { business_id },
+  filters: { all: [{ field_key: 'status', operator: 'eq', value: 'completed' }] },
+  group_by: [
+    { dimension_key: 'product_id', output_key: 'product_id' },
+    { dimension_key: 'measurement_unit', output_key: 'unit' },
+  ],
+  measures: [
+    { measure_key: 'sold_units', aggregation: 'sum', output_key: 'quantity' },
+    { measure_key: 'registered_line_amount', aggregation: 'sum', output_key: 'amount' },
+  ],
+  order_by: [{ output_key: 'quantity', direction: 'desc' }],
+} satisfies ReportSourceRequest;
+
+function compileRanking(overrides: Record<string, unknown> = {}, pageLimit?: number) {
+  return compiler.execute({
+    source: saleItems,
+    request: { ...rankingRequest, ...overrides },
+    catalogVersion: NODIA_AI_REPORT_SOURCES_VERSION,
+    scopeSql: 'r.business_id=$1',
+    scopeParameters: [business_id],
+    scopeFingerprint: business_id,
+    sourceTimezone: 'America/Santiago',
+    pageLimit,
+    limits: {
+      maxGroups: 100,
+      maxFilters: 20,
+      maxCollectionItems: 128,
+      defaultGroups: 25,
+    },
+  });
+}
+
 describe('global sale ranking contracts', () => {
   it('aggregates the complete population before limiting, sorts integer amounts numerically and breaks ties by product', () => {
-    const result = compileSalesReport('top', {
-      business_id,
-      metric: 'amount',
-      limit: 2,
-    });
+    const result = compileRanking(
+      { order_by: [{ output_key: 'amount', direction: 'desc' }] },
+      2,
+    );
     expect(result.sql.indexOf('GROUP BY g0')).toBeLessThan(
       result.sql.indexOf('page AS'),
     );
@@ -25,8 +62,8 @@ describe('global sale ranking contracts', () => {
     expect(result.sql).not.toContain('GROUP BY r.product_name_snapshot');
   });
   it('retains exact aggregate cursor values above JS and SQL bigint and includes a stable tie-breaker', () => {
-    const result = compileSalesReport('top', { business_id });
-    const cursor = new CompileNodiaAiReportUseCase().nextCursor(result, {
+    const result = compileRanking();
+    const cursor = compiler.nextCursor(result, {
       g0: '2',
       g1: 'kg',
       m0: '18446744073709551614.125',
@@ -37,12 +74,19 @@ describe('global sale ranking contracts', () => {
     ) as { values: unknown[] };
     expect(parsed.values).toEqual(['18446744073709551614.125', '2', 'kg']);
   });
-  it('rejects partial periods and unsupported metrics instead of silently changing the report', () => {
+  it('rejects partial periods and ranking by an output absent from the report', () => {
     expect(() =>
-      compileSalesReport('top', { business_id, from: '2026-10-28T00:00:00Z' }),
+      compileRanking({
+        period: {
+          kind: 'instant',
+          dimension_key: 'completed_at',
+          from: '2026-10-28T00:00:00Z',
+          timezone: 'America/Santiago',
+        },
+      }),
     ).toThrow('nodia_ai:invalid_input');
     expect(() =>
-      compileSalesReport('top', { business_id, metric: 'profit' as 'units' }),
+      compileRanking({ order_by: [{ output_key: 'profit', direction: 'desc' }] }),
     ).toThrow('nodia_ai:invalid_input');
   });
   it('requires a frozen measurement partition and never exposes a mixed scalar quantity total', () => {
@@ -111,7 +155,7 @@ describe('global sale ranking contracts', () => {
   });
   it('binds fractional numeric cursors exactly and rejects more than three decimals', () => {
     const compiler = new CompileNodiaAiReportUseCase();
-    const first = compileSalesReport('top', { business_id });
+    const first = compileRanking();
     const cursor = compiler.nextCursor(first, {
       g0: '2',
       g1: 'kg',

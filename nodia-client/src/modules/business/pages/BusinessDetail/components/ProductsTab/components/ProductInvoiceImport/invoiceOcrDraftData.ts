@@ -66,7 +66,7 @@ const reviewRowShape = reviewPrices.extend(productOptions.shape).extend({
     allowZeroSales: z.boolean(),
     observedAllowZeroSales: z.boolean(),
     mode: z.enum(["add", "replace"]),
-    quantity: z.string().optional(),
+    quantity: z.string().nullable().optional(),
     savedMultiplier: draftNumber.optional(),
     multiplierOverride: z.looseObject({ value: draftNumber, remember: z.boolean() }).optional(),
   }).optional(),

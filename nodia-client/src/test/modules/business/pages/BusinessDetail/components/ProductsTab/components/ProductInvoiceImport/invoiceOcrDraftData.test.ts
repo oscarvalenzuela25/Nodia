@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   decodeInvoiceOcrDraft, encodeInvoiceOcrDraft, type InvoiceOcrDraft,
 } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrDraftData";
+import { observeInvoiceStock } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock";
 import type { CashScope, OcrConfirmationFields } from "../../../../../../../../../modules/business/infrastructure/cashTypes";
 
 const scope: CashScope = { businessId: "c57dba66-9717-44b9-a9d1-0daf5378cad5", actorId: "42", sessionVersion: 6 };
@@ -43,6 +44,13 @@ const fields: OcrConfirmationFields = {
 };
 
 describe("OCR draft serialization", () => {
+  it.each([null, "", "0", undefined])("recovers an adjustment amount of %s without converting it", quantity => {
+    const draft = exampleDraft();
+    draft.review.rows[0].stockReview = { ...observeInvoiceStock(), quantity };
+    const restored = decodeInvoiceOcrDraft(encodeInvoiceOcrDraft(draft), draft.review.file, scope);
+    expect(restored.review.rows[0].stockReview?.quantity).toBe(quantity);
+  });
+
   it("restores missing numbers, explicit null, zero and leading zeros with the decrypted File", () => {
     const draft = { ...exampleDraft(), rejection: "business:cash_invalid_command" };
     const file = new File([draft.review.file], draft.review.file.name, {

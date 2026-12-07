@@ -55,6 +55,12 @@ export const HeaderInfoContainer = styled(Box)(({ theme }) => ({
   [theme.breakpoints.down("sm")]: { gap: theme.spacing(1.5), width: "100%" },
 }));
 
+export const HeaderTitleRow = styled(Box)(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  gap: theme.spacing(1.5),
+}));
+
 export const HeaderMetaRow = styled(Box)(({ theme }) => ({
   display: "flex",
   alignItems: "center",

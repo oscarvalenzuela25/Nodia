@@ -26,7 +26,6 @@ import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import PointOfSaleOutlinedIcon from "@mui/icons-material/PointOfSaleOutlined";
 import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
-import AssessmentOutlinedIcon from "@mui/icons-material/AssessmentOutlined";
 import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -67,6 +66,7 @@ import {
   HeaderTopSection,
   BusinessAvatarBox,
   HeaderInfoContainer,
+  HeaderTitleRow,
   HeaderMetaRow,
   HeaderActions,
   TabsWrapper,
@@ -83,7 +83,6 @@ const sections = [
   { value: "market", label: "business:market_lists.market", icon: StorefrontOutlinedIcon },
   { value: "pos", label: "business:pos.title", icon: PointOfSaleOutlinedIcon },
   { value: "sales", label: "business:pos.sales", icon: ShoppingBagOutlinedIcon },
-  { value: "reports", label: "business:pos.reports", icon: AssessmentOutlinedIcon },
   { value: "collaborators", label: "business:tab_collaborators", icon: PeopleOutlinedIcon },
 ] as const;
 
@@ -151,7 +150,7 @@ const BusinessDetail: FC = () => {
   const selectedMarketSection = marketSections.find(section => section.value === activeSection)?.value;
   const selectedSection = selectedMarketSection ?? sections.find(section => section.value === activeSection && section.value !== "market")?.value ?? "overview";
   const selectedTab = selectedMarketSection ? "market" : selectedSection;
-  const saleSection: SaleSection | null = selectedSection === "pos" || selectedSection === "sales" || selectedSection === "reports" ? selectedSection : null;
+  const saleSection: SaleSection | null = selectedSection === "pos" || selectedSection === "sales" ? selectedSection : null;
   const selectSection = (value: unknown) => {
     const target = value === "market" ? selectedMarketSection ?? "products" : value;
     const section = [...sections, ...marketSections].find(candidate => candidate.value === target);
@@ -258,6 +257,7 @@ const BusinessDetail: FC = () => {
   }
 
   const descriptionText = getBusinessDescription(business);
+  const businessName = business?.name ?? t("business:detail_title");
 
   return (
     <DetailContainer>
@@ -269,7 +269,7 @@ const BusinessDetail: FC = () => {
       )}
 
       <Typography component="h1" variant="h5" sx={visuallyHidden}>
-        {business?.name ?? t("business:detail_title")}
+        {businessName}
       </Typography>
 
       {/* Header Card with Business Info and Embedded Tabs */}
@@ -283,12 +283,17 @@ const BusinessDetail: FC = () => {
               </BusinessAvatarBox>
 
               <Box sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-                <StatusPill active={business?.is_active ?? true}>
-                  <StatusDot active={business?.is_active ?? true} />
-                  {business?.is_active
-                    ? t("business:status_active")
-                    : t("business:status_inactive")}
-                </StatusPill>
+                <HeaderTitleRow>
+                  <Typography component="span" variant="h6" aria-hidden sx={{ minWidth: 0, fontWeight: 700, lineHeight: 1.25 }}>
+                    {businessName}
+                  </Typography>
+                  <StatusPill active={business?.is_active ?? true} sx={{ flexShrink: 0, whiteSpace: "nowrap" }}>
+                    <StatusDot active={business?.is_active ?? true} />
+                    {business?.is_active
+                      ? t("business:status_active")
+                      : t("business:status_inactive")}
+                  </StatusPill>
+                </HeaderTitleRow>
 
                 <HeaderMetaRow>
                   <Typography variant="caption" color="text.secondary">

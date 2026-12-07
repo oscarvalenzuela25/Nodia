@@ -1,5 +1,4 @@
 // Synthetic browser QA only. No domain write, provider request, or real payment is performed.
-import { MEASUREMENT_UNITS, measurementUnit, type MeasurementUnit } from "../../../modules/business/infrastructure/measurementUnits";
 import { lineSubtotal, quantityThousandths } from "../../../modules/business/infrastructure/saleQuantities";
 import { AxiosError } from "axios";
 import type { InternalAxiosRequestConfig } from "axios";
@@ -10,11 +9,6 @@ const receipts = new Map<string, Sale>();
 let failedResponse = false;
 let barcodeConflictUsed = false;
 let productPriceFailureUsed = false;
-// Canonical wire decimals for exact aggregated thousandths; never locale-formatted JSON.
-const decimalQuantity = (scaled: bigint) => {
-  const fraction = (scaled % 1000n).toString().padStart(3, "0").replace(/0+$/, "");
-  return String(scaled / 1000n) + (fraction ? `.${fraction}` : "");
-};
 export function salesFixture(request: InternalAxiosRequestConfig, products: ProductEntity[], businessId: string) {
   const url = request.url ?? "";
   const response = (data: unknown, status = 200) => ({ config: request, data, status, statusText: "Synthetic POS QA", headers: {} });
@@ -50,36 +44,6 @@ export function salesFixture(request: InternalAxiosRequestConfig, products: Prod
   }
   const receiptKey = /\/sale-mutation-requests\/([^/]+)$/.exec(url)?.[1];
   if (receiptKey) return response(receipts.has(receiptKey) ? { status: "completed", sale: receipts.get(receiptKey), result_version: receipts.get(receiptKey)!.version } : { status: "unconfirmed" });
-  const completed = [...sales.values()].filter((sale) => sale.status === "completed");
-  if (url.endsWith("/sales/reports/summary")) {
-    const total = completed.reduce((sum, sale) => sum + BigInt(sale.total_amount), 0n);
-    const quantities = new Map<MeasurementUnit, bigint>();
-    for (const item of completed.flatMap(sale => sale.items)) {
-      const unit = measurementUnit(item.measurement_unit_snapshot);
-      const scaled = quantityThousandths(item.quantity);
-      if (scaled === null) return reject(400, "Cantidad inválida (fixture)");
-      quantities.set(unit, (quantities.get(unit) ?? 0n) + scaled);
-    }
-    return response({ currency: "CLP", timezone: "America/Santiago", sales_count: String(completed.length), total_amount: String(total),
-      units_sold: decimalQuantity(quantities.get("unit") ?? 0n),
-      quantity_by_unit: MEASUREMENT_UNITS.filter(unit => quantities.has(unit)).map(unit => ({ measurement_unit: unit, quantity: decimalQuantity(quantities.get(unit)!) })),
-      average_ticket: completed.length ? { numerator: String(total), denominator: String(completed.length) } : null });
-  }
-  if (url.endsWith("/sales/reports/top-products")) {
-    const groups = new Map<string, { product_id: string; name: string; code: string | null; measurement_unit: MeasurementUnit; quantity: bigint; amount: bigint }>();
-    for (const item of completed.flatMap((sale) => sale.items)) {
-      const unit = measurementUnit(item.measurement_unit_snapshot);
-      const scaled = quantityThousandths(item.quantity);
-      if (scaled === null) return reject(400, "Cantidad inválida (fixture)");
-      const key = `${item.product_id}:${unit}`, prior = groups.get(key);
-      groups.set(key, { product_id: item.product_id, name: item.product_name_snapshot, code: item.product_code_snapshot,
-        measurement_unit: unit, quantity: (prior?.quantity ?? 0n) + scaled, amount: (prior?.amount ?? 0n) + BigInt(item.line_total) });
-    }
-    const metric = request.params?.metric ?? "units", field = metric === "amount" ? "amount" : "quantity";
-    const data = [...groups.values()].sort((a, b) => a[field] > b[field] ? -1 : a[field] < b[field] ? 1 : a.product_id.localeCompare(b.product_id) || a.measurement_unit.localeCompare(b.measurement_unit))
-      .slice(0, Number(request.params?.limit ?? 10)).map(({ quantity, amount, ...item }) => ({ ...item, units_sold: decimalQuantity(quantity), total_amount: String(amount) }));
-    return response({ data, currency: "CLP", timezone: "America/Santiago", metric });
-  }
   if (!/\/sales(?:\/[^/]+(?:\/(?:complete|cancel))?)?$/.test(url)) return null;
   if (request.method === "get" && url.endsWith("/sales")) {
     const data = [...sales.values()].filter((sale) => !request.params?.status || sale.status === request.params.status);

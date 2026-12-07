@@ -29,20 +29,6 @@ export class SaleController {
     private readonly mutate: MutateSaleUseCase,
     private readonly read: ReadSalesUseCase,
   ) {}
-  @Get('sales/reports/summary') summary(
-    @Param('businessId', ParseUUIDPipe) businessId: string,
-    @Query() query: QuerySalesDto,
-    @Req() req: AuthRequest,
-  ) {
-    return this.read.summary(businessId, query, actorReference(req.auth));
-  }
-  @Get('sales/reports/top-products') top(
-    @Param('businessId', ParseUUIDPipe) businessId: string,
-    @Query() query: QuerySalesDto,
-    @Req() req: AuthRequest,
-  ) {
-    return this.read.topProducts(businessId, query, actorReference(req.auth));
-  }
   @Get('sale-mutation-requests/:key') receipt(
     @Param('businessId', ParseUUIDPipe) businessId: string,
     @Param('key', ParseUUIDPipe) key: string,

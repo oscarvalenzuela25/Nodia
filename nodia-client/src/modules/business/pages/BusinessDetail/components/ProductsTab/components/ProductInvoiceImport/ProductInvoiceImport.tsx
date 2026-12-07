@@ -4,7 +4,7 @@ import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import InvoiceAliasReview from "./InvoiceAliasReview";
 import InvoicePriceReview from "./InvoicePriceReview";
 import InvoicePriceDivision, { InvoicePriceDivisionBadge, type InvoiceAdjustments } from "./InvoicePriceDivision";
-import InvoiceStockCell from "./InvoiceStockCell";
+import InvoiceStockCell, { InvoiceStockField, type InvoiceStockEdit } from "./InvoiceStockCell";
 import InvoiceBarcodeConflictsAlert from "./InvoiceBarcodeConflictsAlert";
 import { findInvoiceBarcodeConflicts } from "./invoiceBarcodeConflicts";
 import {
@@ -128,7 +128,7 @@ import {
   MAX_OCR_CONFIRMATION_ROWS,
   prepareInvoiceConfirmation,
 } from "./invoiceOcrConfirmation";
-import { evaluateInvoiceStock, invoiceStockMultiplierUpdate, invoiceStockTrackingChange, invoiceZeroSalesChange, observeInvoiceStock, setInvoiceStockTracking, stageInvoiceStockMultiplier, type InvoiceStockReview } from "./invoiceStock";
+import { evaluateInvoiceStock, invoiceStockMultiplierUpdate, invoiceStockTrackingChange, invoiceZeroSalesChange, observeInvoiceStock, setInvoiceStockTracking } from "./invoiceStock";
 
 const parseNumericInput = (value: string): number => value.trim() ? Number(value) : Number.NaN;
 const numericInputValue = (value: number | undefined): string => typeof value === "number" && Number.isFinite(value) ? String(value) : "";
@@ -138,6 +138,14 @@ const formatFileSize = (bytes: number): string => {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
+
+function InvoiceProviderLoading({ loading }: { loading: boolean }) {
+  const { t } = useTranslation("business");
+  return <Typography component="span" role="status" variant="caption" color="text.secondary"
+    sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
+    {loading && <><CircularProgress size={12} aria-hidden="true" sx={{ flexShrink: 0 }} />{t("ocr_provider_loading")}</>}
+  </Typography>;
+}
 
 interface Props {
   businessId: string;
@@ -350,9 +358,8 @@ function ScopedProductInvoiceImport({
     const key = editValidationShown ? invoiceOptionError(editFormData, field) : undefined;
     return { error: Boolean(key), helperText: key ? t(key) : undefined };
   };
-  useEffect(() => {
-    if (productProviderQuery.isError) notifyHttpError(productProviderQuery.error);
-  }, [productProviderQuery.error, productProviderQuery.isError]);
+  const editStockReview = editFormData.stockReview;
+  const editStockResult = evaluateInvoiceStock(editStockReview, editFormData.quantity ?? Number.NaN, invoiceStockUnitChanged(editFormData));
 
   const { data: productsData, isFetching: isFetchingProducts, isError: productsError, isPlaceholderData, refetch: refetchProducts } = useProducts({
     q: { business_id_eq: businessId },
@@ -639,11 +646,11 @@ function ScopedProductInvoiceImport({
     requestAnimationFrame(() => (resultsSectionRef.current ?? dropzoneRef.current)?.focus());
   };
 
-  const handleStockReviewChange = (index: number, update: (review: InvoiceStockReview) => InvoiceStockReview) => {
+  const handleStockReviewChange = (index: number, change: InvoiceStockEdit) => {
     if (isBusy || analysisIntent.current || sourceChanged) return;
     setRows((previous) => previous.map((row, currentIndex) =>
       currentIndex === index && row.stockReview?.tracking
-        ? { ...row, stockReview: update(row.stockReview) }
+        ? { ...row, stockReview: { ...row.stockReview, ...change } }
         : row,
     ));
   };
@@ -754,12 +761,9 @@ function ScopedProductInvoiceImport({
     const original = rowAdjustment.row;
     const reviewed = price ? stageInvoicePriceDivision(original, price.divisor, price.fields, price.remember) : original;
     if (!reviewed) return false;
-    const adjusted = stock ? {
-      ...reviewed,
-      stockReview: stageInvoiceStockMultiplier(reviewed.stockReview ?? observeInvoiceStock(), stock.multiplier, stock.remember),
-    } : reviewed;
+    const adjusted = stock ? { ...reviewed, stockReview: stock } : reviewed;
     setRows(previous => validateInvoiceRows(previous.map(row => row === original ? adjusted : row)));
-    sileo.success({ title: t(stock ? "business:invoice_stock_multiplier.saved"
+    sileo.success({ title: t(stock ? "business:ocr_stock_adjustment_saved"
       : price?.divisor === 1 ? "business:invoice_price_division.restored" : "business:invoice_price_division.saved") });
     return true;
   };
@@ -772,9 +776,13 @@ function ScopedProductInvoiceImport({
     const reviewedPrice = invoiceRowEditPrice(currentRow, editFormData);
     const edited = { ...editFormData, ...reviewedPrice };
     const { errors, isValid } = validateInvoiceRow(edited);
-    if (!isValid) {
+    const stockError = edited.stockReview !== currentRow.stockReview ? evaluateInvoiceStock(
+      edited.stockReview, edited.quantity ?? Number.NaN, invoiceStockUnitChanged(edited),
+    ).error : undefined;
+    if (!isValid || stockError) {
       setEditValidationShown(true);
-      sileo.error({ title: t("business:invoice_validation_item"), description: errors.join("; ") });
+      sileo.error({ title: t("business:invoice_validation_item"),
+        description: (stockError ? [...errors, t(stockError)] : errors).join("; ") });
       return;
     }
 
@@ -986,6 +994,7 @@ function ScopedProductInvoiceImport({
               <SelectSingleInput
                 id="invoice-provider-select"
                 label={t("business:select_provider_required")}
+                labelAdornment={<InvoiceProviderLoading loading={providerQuery.isFetching} />}
                 required
                 options={providerOptions}
                 onSearchChange={value => { if (!isBusy && !analysisIntent.current) providerQuery.setSearch(value); }} hasMore={providerQuery.hasNextPage}
@@ -1041,6 +1050,7 @@ function ScopedProductInvoiceImport({
                     <SelectSingleInput
                       id="ai-provider-select"
                       label={t("business:select_ai_provider_label", "Proveedor de IA")}
+                      labelAdornment={<InvoiceProviderLoading loading={isFetchingAiProviders} />}
                       options={aiProviderOptions}
                       value={currentAiProvider?.id || null}
                       onChange={(val) => {
@@ -1596,7 +1606,7 @@ function ScopedProductInvoiceImport({
                   <TableCell sx={{ minWidth: 112 }}>{t("business:product_code")}</TableCell>
                   <TableCell>{t("business:product_name")}</TableCell>
                   <TableCell>{t("business:product_alias")}</TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>{t("business:product_stock")}</TableCell>
+                  <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>{t("business:product_stock")}</TableCell>
                   <TableCell align="right" sx={{ minWidth: 90, px: 1 }}>{t("business:product_cost_price")}</TableCell>
                   <TableCell align="right" sx={{ minWidth: 90, px: 1 }}>{t("business:product_cost_tax")}</TableCell>
                   <TableCell align="right" sx={{ minWidth: 156 }}>{t("business:invoice_sale_price_default")}</TableCell>
@@ -1797,7 +1807,7 @@ function ScopedProductInvoiceImport({
                           </Typography>
                         </TableCell>
                         <TableCell sx={{ overflowWrap: "anywhere" }}>{row.historicalProduct.alias ?? "—"}</TableCell>
-                        <TableCell align="right">{typeof row.historicalProduct.controlledStock === "number" && Number.isFinite(row.historicalProduct.controlledStock)
+                        <TableCell align="left">{typeof row.historicalProduct.controlledStock === "number" && Number.isFinite(row.historicalProduct.controlledStock)
                           ? row.historicalProduct.controlledStock.toLocaleString(i18n.language, { maximumFractionDigits: 3 }) : "—"}</TableCell>
                         <TableCell align="right" sx={{ color: "text.secondary" }}>
                           ${row.historicalProduct.cost_price.toLocaleString()}
@@ -1944,10 +1954,10 @@ function ScopedProductInvoiceImport({
                   {...editOptionFeedback("barcode")} data-testid="edit-field-barcode" />
               </Grid>
               <Grid size={{ xs: 12, sm: 3 }}>
-                <TextInput id="edit-field-stock" name="quantity" label={t("business:pos.invoice_quantity")} disabled={isBusy}
+                <TextInput id="edit-field-invoice-quantity" name="quantity" label={t("business:pos.invoice_quantity")} disabled={isBusy}
                   type="number" value={numericInputValue(editFormData.quantity)}
                   onChange={event => updateDraftField("quantity", parseNumericInput(event.target.value))}
-                  required data-testid="edit-field-stock" />
+                  required data-testid="edit-field-invoice-quantity" />
               </Grid>
               <Grid size={{ xs: 12, sm: 3 }}>
                 <SelectSingleInput id="edit-field-unit" label={t("product:measurement_unit")} value={editUnit}
@@ -1958,6 +1968,7 @@ function ScopedProductInvoiceImport({
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <SelectSingleInput id="edit-field-provider" label={t("business:product_provider")} value={editProviderId}
+                  labelAdornment={<InvoiceProviderLoading loading={productProviderQuery.isFetching} />}
                   placeholder={t("business:invoice_match_no_value")} options={editProviderOptions}
                   disabled={isBusy || productProviderQuery.isError} loadingOptions={productProviderQuery.isFetching}
                   onSearchChange={productProviderQuery.setSearch} hasMore={productProviderQuery.hasNextPage}
@@ -2051,6 +2062,13 @@ function ScopedProductInvoiceImport({
                     slotProps={{ input: { role: "switch" } }} />} />
               </SwitchWrapper>
             </Grid>
+            {editStockReview?.tracking && <Grid size={12}>
+              <InvoiceStockField name={editFormData.name ?? ""} review={editStockReview}
+                invoicedQuantity={editFormData.quantity ?? Number.NaN} result={editStockResult}
+                disabled={isBusy || sourceChanged} onChange={change => {
+                  if (!sourceChanged) updateDraftField("stockReview", { ...editStockReview, ...change });
+                }} />
+            </Grid>}
             <Grid size={{ xs: 12, sm: 6 }}>
               <SwitchWrapper>
                 <StyledFormControlLabel labelPlacement="start" label={t("business:active_label")}

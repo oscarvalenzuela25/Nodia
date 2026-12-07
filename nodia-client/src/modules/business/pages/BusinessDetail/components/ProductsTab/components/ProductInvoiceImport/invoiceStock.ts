@@ -12,7 +12,7 @@ export interface InvoiceStockReview {
   allowZeroSales: boolean;
   tracking: boolean;
   mode: OcrStockAction["mode"];
-  quantity?: string;
+  quantity?: string | null;
   savedMultiplier?: number;
   multiplierOverride?: { value: number; remember: boolean };
 }
@@ -27,7 +27,7 @@ export function observeInvoiceStock(product?: Pick<ProductEntity, "track_stock" 
     observedTracking: tracking, observedBalance, tracking, mode: "add",
     observedAllowZeroSales: allowZeroSales, allowZeroSales,
     savedMultiplier: product?.ocr_stock_multiplier ?? undefined,
-    ...(product ? {} : { quantity: "" }),
+    ...(product ? {} : { quantity: null }),
   };
 }
 
@@ -74,9 +74,9 @@ export function multiplyInvoiceStockQuantity(quantity: number, multiplier: numbe
   return millis <= maxStockMillis ? Number(millis) / 1000 : null;
 }
 
-/** A manual blank omits the adjustment. Automatic quantities start from the invoice line. */
+/** The untouched starting balance is zero. Automatic quantities start from the invoice line. */
 export function invoiceStockQuantity(review: InvoiceStockReview, invoicedQuantity: number): string {
-  if (review.quantity !== undefined) return review.quantity;
+  if (review.quantity !== undefined) return review.quantity ?? "0";
   const multiplier = invoiceStockMultiplier(review);
   if (multiplier !== 1) {
     const converted = multiplyInvoiceStockQuantity(invoicedQuantity, multiplier);
@@ -115,7 +115,8 @@ type StockResult =
 export function evaluateInvoiceStock(review: InvoiceStockReview | undefined, invoicedQuantity: number, changedUnit = false): StockResult {
   if (!review?.tracking) return {};
   const multiplier = review.quantity === undefined ? invoiceStockMultiplier(review) : 1;
-  const input = invoiceStockQuantity(review, invoicedQuantity).trim();
+  // Display the starting zero without submitting an adjustment until it is reviewed.
+  const input = review.quantity === null ? "" : invoiceStockQuantity(review, invoicedQuantity).trim();
   if (multiplier !== 1 && !input) return { error: "business:invoice_stock_multiplier.quantity_invalid" };
   const conversion = multiplier === 1 ? {} : { multiplier };
   const amount = quantityThousandths(input);
