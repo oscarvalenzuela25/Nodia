@@ -12,6 +12,7 @@ import { sileo } from "sileo";
 import useAuthStore from "../../../../../../../store/authStore";
 import { useProductCatalogueNavigation, useProductDetailReturn } from "../../../../../../../modules/business/infrastructure/productDetailNavigation";
 import { businessProductsPath, PRODUCT_DETAIL_ROUTE, productDetailPath } from "../../../../../../../modules/business/constants/routes";
+import { product_menu_help as menuHelp } from "../../../../../../../translate/es/business.json";
 
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductImageModal", () => ({
   default: ({ product, businessId, onClose }: { product: ProductEntity; businessId: string; onClose: () => void }) => <div role="dialog" aria-label="Image viewer boundary"><span>{businessId}:{product.id}</span><button onClick={onClose}>Close image viewer</button></div>,
@@ -508,6 +509,7 @@ describe("ProductsTab Component", () => {
       const menuName = `Acciones de ${product.name}`;
       await user.click(screen.getByRole("button", { name: menuName }));
       const option = screen.getByRole("menuitem", { name: "Ir al detalle del producto" });
+      expect(option).toHaveAccessibleDescription(menuHelp.open_detail);
       expect(option).toHaveAttribute("href", shortcut.getAttribute("href"));
       await user.click(option);
       await screen.findByRole("link", { name: "Volver a Productos" });
@@ -570,7 +572,23 @@ describe("ProductsTab Component", () => {
     });
   });
 
-  it("opens 3-dots action menu with Actualizar and Desactivar options, and opens edit modal on click", async () => {
+  it("describes each option in Administrar productos and keeps the create action", async () => {
+    renderWithClient(<ProductsTab businessId="biz-123" />);
+    await screen.findByText("Café de Especialidad 250g");
+    await user.click(screen.getByRole("button", { name: "Administrar productos" }));
+
+    const addOne = screen.getByRole("menuitem", { name: "Agregar un producto" });
+    expect(addOne).toHaveAccessibleDescription(menuHelp.add_one);
+    expect(screen.getByRole("menuitem", { name: "Agregar/Actualizar múltiples productos" }))
+      .toHaveAccessibleDescription(menuHelp.add_many);
+    expect(screen.getByRole("menuitem", { name: "Agregar/Actualizar con factura" }))
+      .toHaveAccessibleDescription(menuHelp.add_from_invoice);
+
+    await user.click(addOne);
+    expect(await screen.findByRole("dialog", { name: "Agregar un producto" })).toBeInTheDocument();
+  });
+
+  it("describes row menu actions and opens the edit modal from Actualizar", async () => {
     renderWithClient(<ProductsTab businessId="biz-123" />);
 
     await waitFor(() => {
@@ -580,11 +598,16 @@ describe("ProductsTab Component", () => {
     const actionBtn = screen.getByTestId("product-actions-btn-prod-1");
     await user.click(actionBtn);
 
-    expect(screen.getByTestId("menu-item-edit-product")).toBeInTheDocument();
-    expect(screen.getByTestId("menu-item-toggle-product")).toBeInTheDocument();
-    expect(screen.getByText(/Desactivar/i)).toBeInTheDocument();
+    const edit = screen.getByRole("menuitem", { name: "Actualizar" });
+    expect(edit).toHaveAccessibleDescription(menuHelp.edit);
+    expect(screen.getByRole("menuitem", { name: "Ver historial" })).toHaveAccessibleDescription(menuHelp.history);
+    const invoice = screen.getByRole("menuitem", { name: "Configurar ajustes OCR" });
+    expect(invoice).toHaveAttribute("aria-disabled", "true");
+    expect(invoice).toHaveAccessibleDescription(menuHelp.configure_invoice);
+    expect(screen.getByRole("menuitem", { name: "Actualizar otro producto" })).toHaveAccessibleDescription(menuHelp.update_other);
+    expect(screen.getByRole("menuitem", { name: "Desactivar" })).toHaveAccessibleDescription(menuHelp.deactivate);
 
-    await user.click(screen.getByTestId("menu-item-edit-product"));
+    await user.click(edit);
     await waitFor(() => {
       expect(screen.getByText(/Editar Producto/i)).toBeInTheDocument();
     });
@@ -798,8 +821,8 @@ describe("ProductsTab Component", () => {
     await waitFor(() => expect(downloadBtn).toBeEnabled());
     await user.click(downloadBtn);
 
-    const currentViewOption = await screen.findByTestId("menu-download-current-view");
-    expect(currentViewOption).toBeInTheDocument();
+    const currentViewOption = await screen.findByRole("menuitem", { name: "Descargar resultados filtrados" });
+    expect(currentViewOption).toHaveAccessibleDescription(menuHelp.download_filtered);
 
     await user.click(currentViewOption);
 
@@ -825,8 +848,8 @@ describe("ProductsTab Component", () => {
     const downloadBtn = screen.getByTestId("download-products-csv-btn");
     await user.click(downloadBtn);
 
-    const allDataOption = await screen.findByTestId("menu-download-all");
-    expect(allDataOption).toBeInTheDocument();
+    const allDataOption = await screen.findByRole("menuitem", { name: "Descargar todos los datos" });
+    expect(allDataOption).toHaveAccessibleDescription(menuHelp.download_all);
 
     await user.click(allDataOption);
 
@@ -994,7 +1017,9 @@ describe("ProductsTab Component", () => {
     await user.click(await within(card).findByRole("button", { name: /histórico/i }));
     expect(await screen.findByRole("article", { name: /Histórico.*Antiguo/ })).toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: /Acciones de/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Actualizar" }));
+    const edit = screen.getByRole("menuitem", { name: "Actualizar" });
+    expect(edit).toHaveAccessibleDescription(menuHelp.edit);
+    await user.click(edit);
     expect(await screen.findByRole("textbox", { name: /^Nombre del Producto/ })).toHaveValue("Café de Especialidad 250g");
   });
 

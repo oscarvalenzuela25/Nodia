@@ -1,7 +1,7 @@
-import { Menu } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { MenuWithHelp } from "../../../../../../../../../components/MenuItemWithHelp";
 
-export const ActionsMenu = styled(Menu)(({ theme }) => ({
+export const ActionsMenu = styled(MenuWithHelp)(({ theme }) => ({
   "& .MuiPaper-root": {
     borderRadius: theme.spacing(2),
     minWidth: 200,

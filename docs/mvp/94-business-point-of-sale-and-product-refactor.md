@@ -2528,3 +2528,23 @@ para consultar y mantiene su validación inmediata.
 - Nest compilado y PostgreSQL 16 aislado devolvieron 404 en ambas
   rutas retiradas y 200 en el historial de Ventas. La integración
   verificó también los flujos de POS, pagos, comprobantes y anulación.
+
+## 60. Ayudas en los menús de Productos y OCR — 2026-12-07
+
+Los menús **Administrar productos**, **Descargar CSV**, las acciones de
+cada producto y las de cada fila tras leer una factura incluyen un icono
+de información. Las explicaciones están en español e inglés y describen
+qué permite hacer cada opción con palabras de uso cotidiano.
+
+El icono muestra la ayuda al pasar el puntero o al tocarlo. Las flechas
+recorren el menú y muestran la explicación de la opción enfocada. El
+lector de pantalla recibe esa explicación como descripción de la opción.
+Elegir el nombre de la opción ejecuta la acción habitual.
+[QA de Negocios](../QA/Negocios.md#casos) ·
+[Ficha de precios y facturas](../nodia-ai/knowledge/businesses/features/product-price-calculator-and-invoice-binding.md#ayudas-para-elegir-una-acción--2026-12-07).
+
+En Chromium local se usaron datos sintéticos y un borrador de factura.
+A 1280 px se comprobaron el puntero, las flechas, el retorno de foco con
+Escape y el formulario para vincular productos. A 320 px, el toque
+alternó la ayuda, el texto quedó fuera de las opciones y el historial se
+abrió al elegir su nombre.
