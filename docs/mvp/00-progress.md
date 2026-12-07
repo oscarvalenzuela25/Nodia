@@ -1,9 +1,16 @@
 # Progreso del MVP — Nodia
 
-**Nodia Ecommerce — boceto de vitrina, 2026-12-07.** Casa Bruma sirve
-de comercio de ejemplo para revisar Inicio, Catálogo y Ficha en móvil
-y escritorio. Quedan por validar la composición con una segunda marca
-y diseñar la colección y los filtros iniciales de F2.
+**Nodia Ecommerce — minimarket y F2, 2026-12-07.** El boceto compara
+Casa Bruma y Almacén Naranjo con la misma plantilla. El primer corte
+de F2 propone colecciones ordenadas, Marca y Presentación como filtros
+de minimarket y reglas por SKU, URL y revisión. Queda por revisar con
+el surtido del piloto.
+[Comparación](../features/nodia-ecommerce/implementation/storefront-design.md#la-misma-plantilla-en-un-minimarket) ·
+[Discovery de F2](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md).
+
+**Nodia Ecommerce — primer boceto de vitrina, 2026-12-07.** Casa Bruma
+sirvió de comercio de ejemplo para revisar Inicio, Catálogo y Ficha
+en móvil y escritorio.
 [Boceto y recorrido](../features/nodia-ecommerce/implementation/storefront-design.md).
 
 **Nodia Ecommerce — vitrina primero, 2026-12-07.** Se confirmó completar

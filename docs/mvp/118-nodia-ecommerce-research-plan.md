@@ -266,9 +266,10 @@ autorización aisladas para roles específicos.
 - [x] **EC-00.0f** Bosquejar Inicio, Catálogo y Ficha en móvil y
   escritorio a partir de un comercio de ejemplo.
   [Boceto y estados](../features/nodia-ecommerce/implementation/storefront-design.md).
-- [ ] **EC-00.0g** Afinar el boceto con una segunda marca de ejemplo
-  y extenderlo al primer corte de F2 con colecciones y filtros.
-  [Cierre de diseño](../features/nodia-ecommerce/implementation/storefront-design.md#cierre-de-esta-revisión).
+- [x] **EC-00.0g** Preparar el boceto de minimarket y la propuesta
+  del primer corte de F2 con colecciones, atributos y filtros.
+  [Comparación](../features/nodia-ecommerce/implementation/storefront-design.md#la-misma-plantilla-en-un-minimarket) ·
+  [Propuesta de F2](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md).
 - [ ] **EC-00.1** Calificar la frontera de tienda, negocio, dominio y render
   para la vitrina de F0.
   Iniciar en [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio)
@@ -288,10 +289,11 @@ autorización aisladas para roles específicos.
 - [ ] **EC-01** Construir y validar F1.1, F1.2 y F1.3 por alcance con evidencia.
   [Orden y dependencias de F1](../features/nodia-ecommerce/implementation/README.md#2-orden-de-ejecución).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
-  Se priorizaron catálogo y navegación con colecciones manuales,
-  atributos y filtros. Confirmar el catálogo de referencia y los
-  primeros campos filtrables. Priorizar el resto de F2, F3 y E
-  con los resultados del piloto y las solicitudes de clientes.
+  Revisar Marca y Presentación, la secuencia editorial y las reglas
+  de filtros con un surtido del comercio piloto. Verificar sus casos
+  al desarrollar EC-F2-04/06. Priorizar el resto de F2, F3 y E con
+  los resultados del piloto y las solicitudes de clientes.
+  [Criterios y pendientes](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md#continuidad).
 
 La revisión actual es documental. Los valores del piloto y el alojamiento
 final del render permanecen como hipótesis. La sección de integraciones conserva

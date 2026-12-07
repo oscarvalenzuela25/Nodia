@@ -1,13 +1,12 @@
-# Boceto de la vitrina de F1.1
+# Boceto de la vitrina y ampliación de F2
 
-> Discovery del 2026-12-07. El usuario eligió un comercio de ejemplo
-> para preparar las tres primeras pantallas. La propuesta visual está
-> pendiente de revisión.
+> Discovery del 2026-12-07. La propuesta usa dos comercios ficticios
+> para revisar la misma plantilla y la ampliación de navegación de F2.
 
 [Secuencia de F1](f1-scope.md#secuencia-confirmada) ·
 [Secciones de F0](market-f0.md) ·
 [Construcción de la vitrina](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento) ·
-[Rutas y SEO](storefront-seo.md).
+[Rutas y SEO](storefront-seo.md) · [Discovery de catálogo de F2](f2-catalog-discovery.md).
 
 ## Muestra y plantilla
 
@@ -49,8 +48,8 @@ bienvenida y el enlace sin reservar espacio para una imagen vacía.
 2. La búsqueda lleva a `/buscar` con la consulta en URL. Si se cambia
    de categoría o consulta, el listado empieza en la primera página.
    Las páginas posteriores conservan enlaces numerados con `?page=N`.
-   El boceto usa una muestra local de dos fichas. El paginado queda
-   representado en el contrato de rutas.
+   El boceto usa dos fichas de hogar y siete de minimarket. El
+   paginado queda representado en el contrato de rutas.
 3. En una ficha con variantes, resaltar la opción mediante nombre y
    estado de selección. Una combinación válida identifica un SKU
    publicado. Foto, precio y disponibilidad, si está calificada,
@@ -78,19 +77,49 @@ bienvenida y el enlace sin reservar espacio para una imagen vacía.
 | Página retirada, sección apagada o variante fuera de la oferta | Mostrar el estado público correcto con camino a Productos. Verificar el `404`, los enlaces y el sitemap tras la retirada. |
 | Fallo al obtener la vista | Dar una salida a Productos o reintento. Mantener el `503` cuando falle una dependencia necesaria. |
 
+## La misma plantilla en un minimarket
+
+**Almacén Naranjo** es un minimarket ficticio con Abarrotes, Bebidas,
+Limpieza y Cuidado personal. Usa un acento terracota, fotografías de
+envases y precios ilustrativos en CLP. Sirve para revisar un surtido
+más variado que la muestra de Casa Bruma.
+
+| Pantalla | Casa Bruma | Almacén Naranjo |
+| --- | --- | --- |
+| Inicio | Textiles y Mesa. Nosotros está visible. | Cuatro categorías. La bienvenida lleva al surtido y la navegación usa los destinos publicados por el comercio. |
+| Catálogo | Funda de cojín y bandeja de madera. | Siete fichas. El té negro de Campo Claro aparece en Abarrotes y Bebidas con una sola ficha pública. |
+| Ficha | La funda alterna Arena y Oliva. | La leche entera tiene SKUs de 500 mL y 1 L. El pan es un producto simple. El champú permite revisar la alternativa visual cuando falta la imagen principal. |
+| Colección y filtros de F2 | Mesa y textiles. Material y Color. | Para la once. Marca y Presentación. El orden editorial es pan, té, leche y jugo. |
+
+La cabecera, la presentación de Inicio, las tarjetas y la ficha
+comparten composición. La cuadrícula gana columnas según el ancho
+y el tamaño del listado. Para mostrar completos los envases altos,
+el boceto usa tarjetas con imagen cuadrada en ambos comercios. Los
+nombres largos pueden ocupar varias líneas. El pie y la cabecera
+leen los destinos visibles de la marca. El bloque que enlaza a
+**Para la once** es una propuesta de F2 situada bajo las categorías.
+
+El listado de colección reutiliza las tarjetas y el panel de filtros
+de Productos. En escritorio y móvil, **Filtros** abre la selección.
+**Aplicar filtros** actualiza el listado y **Cancelar** lo deja en su
+estado previo. Al filtrar Para la once por Campo Claro y 1 L, aparece
+sólo la leche de 1 L. Volver desde la ficha recupera el filtro y el
+foco de la tarjeta. [Reglas y casos de F2](f2-catalog-discovery.md#filtros-y-conteos-en-ec-f2-06).
+
+En el boceto se comprobó el orden manual de ambas colecciones, la
+combinación de filtros y su cancelación, la recuperación de un
+resultado vacío, la selección del SKU de 1 L y la restauración del
+foco. También se revisaron el té en dos categorías, el champú sin
+imagen y la ficha a 320 px sin desborde horizontal. Estas pruebas
+usan los datos locales de las dos muestras.
+
 ## Cierre de esta revisión
 
-1. Revisar Inicio, Catálogo y Ficha en los dos tamaños. Acordar el
-   peso de la fotografía, la ubicación de búsqueda y categorías,
-   y el orden de foto, opciones y precio en móvil.
-2. Aplicar la misma composición a una segunda marca de prueba con
-   nombres largos, un producto simple, un producto en dos categorías
-   y medios incompletos. La verificación durante desarrollo usará las
-   dos tiendas de EC-F0-02 y el recorrido de EC-F1-08.
-3. Extender el diseño de catálogo con una colección manual, atributos
-   públicos y filtros. Acordar los primeros atributos y qué sucede
-   al aplicar, combinar o quitar filtros en móvil. Tomar ese corte de
-   F2 antes del modelo de compra, checkout, pagos y despacho.
-   [Primer corte de F2](parity-expansion.md#primer-corte-de-f2).
+Revisar si la cabecera, el orden de la ficha en móvil y el acceso a
+categorías son suficientes para ambos comercios. Confirmar el
+vocabulario inicial y el recorrido administrativo de F2 con una
+muestra del piloto. La calificación posterior usará dos dominios en
+EC-F0-02, la publicación de EC-F1-08 y los casos de EC-F2-04/06.
+[Siguiente paso de F2](f2-catalog-discovery.md#continuidad).
 
 F1.1 mantiene `acceptsNewOrders=false`.

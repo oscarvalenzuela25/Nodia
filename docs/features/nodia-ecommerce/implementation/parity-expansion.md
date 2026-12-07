@@ -77,9 +77,11 @@ tienda con slugs y atributos coincidentes y catálogo independiente.
 Aplicar la política de URLs para filtros de
 [SEO](storefront-seo.md#rutas-y-reglas-de-indexación).
 
-Falta acordar **qué atributos y filtros trae la primera versión**,
-quién puede configurarlos y qué muestra de catálogo representará el
-caso. Las colecciones automáticas, cambios masivos, recomendaciones y
+El [discovery de catálogo de F2](f2-catalog-discovery.md) propone la
+colección manual Para la once, atributos Marca y Presentación y
+su combinación en Almacén Naranjo. Define el flujo candidato de
+edición, proyección, publicación y navegación que se debe validar con
+el piloto. Las colecciones automáticas, cambios masivos, recomendaciones y
 los demás carriles se priorizan con la evidencia de la vitrina o del
 piloto comercial según el contrato que usen. El despliegue se evalúa
 con el presupuesto de infraestructura vigente.

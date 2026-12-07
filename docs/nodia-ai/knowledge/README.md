@@ -20,6 +20,9 @@ La [revisión del 2026-12-07](../../features/nodia-ecommerce/implementation/mark
 sitúa el borrador interno de secciones y la gestión de categorías en
 Negocios → Market → Ecommerce. El catálogo comercial y la asignación
 de categorías se administran desde Productos.
+El [discovery de catálogo de F2](../../features/nodia-ecommerce/implementation/f2-catalog-discovery.md)
+propone colecciones manuales y filtros por atributos públicos para
+dos comercios de ejemplo.
 
 La [ficha candidata de detalle de producto](businesses/features/product-detail-and-publication.md)
 registra la publicación base, la confirmación desde Facturas OCR y la ficha

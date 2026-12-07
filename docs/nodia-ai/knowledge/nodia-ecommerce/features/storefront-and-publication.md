@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -19,6 +19,10 @@
     },
     {
       "path": "docs/features/nodia-ecommerce/implementation/storefront-design.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/f2-catalog-discovery.md",
       "kind": "specification"
     },
     {
@@ -77,9 +81,10 @@ dominio. HTML, precio y datos estructurados proceden de la proyección
 de la tienda. La visibilidad de la ficha y la habilitación de compra
 son estados distintos. Las colecciones manuales quedan en una ampliación.
 [Discovery de F1](../../../../features/nodia-ecommerce/implementation/f1-scope.md).
-El boceto de F1.1 recorre Inicio, Catálogo y Ficha en móvil y
-escritorio con Casa Bruma, una tienda ficticia. Los textos, medios y
-precios son ilustrativos y la composición sigue pendiente de revisión.
+El boceto recorre Inicio, Catálogo y Ficha en móvil y escritorio
+con Casa Bruma y Almacén Naranjo. Los textos, medios y precios son
+ilustrativos. F2 propone colecciones manuales y filtros publicados
+según los atributos de cada tienda.
 [Boceto y estados](../../../../features/nodia-ecommerce/implementation/storefront-design.md).
 La entrega candidata genera sólo las páginas afectadas por cambios en
 la publicación y las sirve desde CDN. La cotización comprueba los
@@ -149,3 +154,4 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | 5 | Entrega desde CDN y regeneración selectiva de páginas al publicar. | Contexto candidato | Medir carga, vigencia y retiro en EC-F0-03. |
 | 6 | Catálogo público F1.1, SKUs y categorías de F0 en un dominio del comercio. | Contexto de discovery | Verificar catálogo, dominio y publicación en dos tiendas. |
 | 7 | Boceto de Inicio, Catálogo y Ficha con un comercio ficticio. | Contexto de discovery | Revisar composición y estados en móvil y escritorio. |
+| 8 | Segunda marca de prueba y extensión candidata de navegación y filtros. | Contexto de discovery | Validar plantillas, colecciones y variantes por tienda. |
