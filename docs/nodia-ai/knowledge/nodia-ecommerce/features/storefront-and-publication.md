@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -15,6 +15,10 @@
   "sources": [
     {
       "path": "docs/features/nodia-ecommerce/implementation/f1-scope.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/market-editorial-flow.md",
       "kind": "specification"
     },
     {
@@ -137,6 +141,13 @@ confirmación de publicar o retirar produce una revisión rastreable e
 invalidación de lectura pública. La carga masiva requiere vista previa y
 recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN.
 
+El recorrido candidato del dueño guarda el contenido en F0. En F1.1
+previsualiza por recurso, publica contenido, activa la navegación con
+dominio canónico activo y publica cada ficha. El recibo informa el
+resultado del comando. El enlace público se ofrece al observar la
+entrega de la revisión esperada.
+[Recorrido en Market](../../../../features/nodia-ecommerce/implementation/market-editorial-flow.md).
+
 ## Integración y evidencia
 
 - [ ] Comprobados DTOs, catálogo por host, publicación y retiro desde la tienda.
@@ -155,3 +166,4 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | 6 | Catálogo público F1.1, SKUs y categorías de F0 en un dominio del comercio. | Contexto de discovery | Verificar catálogo, dominio y publicación en dos tiendas. |
 | 7 | Boceto de Inicio, Catálogo y Ficha con un comercio ficticio. | Contexto de discovery | Revisar composición y estados en móvil y escritorio. |
 | 8 | Segunda marca de prueba y extensión candidata de navegación y filtros. | Contexto de discovery | Validar plantillas, colecciones y variantes por tienda. |
+| 9 | Recorrido del dueño en Market desde configurar hasta comprobar la revisión visible. | Contexto de discovery | Revisar estados y validar autoridad, recibo y entrega por separado. |

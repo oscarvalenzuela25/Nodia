@@ -115,6 +115,7 @@ verifican 200, 404 y error de dependencia desde las entradas normales.
 **Entrada.** EC-F0-09 y contratos administrativos F1-02 a F1-06 por vista.
 Extender la configuración ya disponible desde el negocio. Habilitar
 controles con la autoridad efectiva de Server.
+[Recorrido de configuración y publicación de Almacén Naranjo](market-editorial-flow.md).
 
 1. Extender el panel diferido de Ecommerce en el árbol de Negocios con
    servicios y hooks por tienda. Aplicar la misma regla de carga exclusiva

@@ -1,10 +1,11 @@
 # Progreso del MVP — Nodia
 
-**Nodia Ecommerce — continuidad del discovery, 2026-12-07.** El
-usuario dio por suficiente el boceto como referencia provisional.
-El siguiente corte revisa el flujo de edición, vista previa y
-publicación desde Market con Almacén Naranjo.
-[Recorrido editorial](../features/nodia-ecommerce/implementation/f1-scope.md#recorrido-editorial-a-revisar-en-market).
+**Nodia Ecommerce — recorrido editorial, 2026-12-07.** Documentado
+el flujo del dueño en Almacén Naranjo, desde configurar y guardar
+en F0 hasta previsualizar, publicar y comprobar el sitio en F1.1.
+Queda revisar las acciones y mensajes con el boceto como referencia
+provisional, y calificar la entrega pública en los tickets previstos.
+[Recorrido editorial paso a paso](../features/nodia-ecommerce/implementation/market-editorial-flow.md).
 
 **Nodia Ecommerce — minimarket y F2, 2026-12-07.** El boceto compara
 Casa Bruma y Almacén Naranjo con la misma plantilla. El primer corte

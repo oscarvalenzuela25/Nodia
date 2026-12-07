@@ -22,6 +22,8 @@ de F0 y el dominio existente del comercio piloto. El
 [boceto de la vitrina](storefront-design.md) compara la misma plantilla
 en Casa Bruma y Almacén Naranjo. El [discovery de F2](f2-catalog-discovery.md)
 especifica el corte candidato de colecciones, atributos y filtros.
+El [recorrido editorial de Market](market-editorial-flow.md) detalla
+la configuración, borrador, vista previa y publicación para el dueño.
 
 ## 1. Punto de entrada
 

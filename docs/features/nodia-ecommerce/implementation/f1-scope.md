@@ -113,23 +113,11 @@ devolución del comercio entran al preparar su operación de compra.
 
 ### Recorrido editorial a revisar en Market
 
-Usar Almacén Naranjo como caso de revisión del panel. Seguir al
-dueño desde la preparación de la tienda hasta la confirmación de qué
-versión ve el visitante.
-
-| Paso del comercio | Punto a revisar en discovery |
-| --- | --- |
-| **Configuración en F0** | Abrir Market → Ecommerce, editar Inicio y Productos, ajustar los switches y guardar el borrador interno. Crear Bebidas y asignar la categoría a la leche desde Market → Productos. |
-| **Preparación en F1.1** | Recuperar ese borrador, completar la identidad de la tienda y vincular un dominio verificado antes de la salida pública. En Publicaciones, preparar la ficha de leche con los SKUs de 500 mL y 1 L. Usar el pan para revisar el recorrido de un SKU único. |
-| **Vista previa y publicación en F1.1** | Distinguir el borrador de la revisión visible. Revisar en qué pantalla se previsualiza, dónde se confirma la publicación y cómo se pasa del recibo inicial al enlace público una vez que la revisión queda activa. Contemplar validación pendiente, error recuperable y conflicto con otra edición. |
-| **Mantenimiento en F2** | En Organización, preparar Para la once, ordenar sus fichas y revisar Marca y Presentación. Ensayar el recorrido editorial de reordenar o retirar una ficha y ver cómo se actualizan la colección, los filtros y los enlaces públicos. |
-
-El caso sirve para decidir los pasos y mensajes del operador y
-preparar la futura prueba con dos negocios. La primera salida
-requiere el dominio y el surtido del piloto. El modelo de checkout,
-pagos y despacho se revisa al cerrar este recorrido de vitrina.
-[Pantallas de administración](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) ·
-[Colecciones y atributos de F2](f2-catalog-discovery.md).
+El caso de Almacén Naranjo documenta cómo el dueño configura y guarda
+en F0, revisa vistas previas privadas en F1.1 y confirma el contenido,
+la activación de la tienda y las fichas. Incluye el seguimiento del
+recibo hasta que la revisión se observa en el dominio y los casos
+de edición, fallo y retiro. [Recorrido editorial paso a paso](market-editorial-flow.md).
 
 ### Decisiones confirmadas el 2026-12-07
 
