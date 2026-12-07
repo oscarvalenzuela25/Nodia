@@ -4,6 +4,7 @@
 > infraestructura con dos tiendas. La revisión registra contratos candidatos.
 
 [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) ·
+[Viabilidad de CDN y Next.js](deployment-feasibility.md) ·
 [Experimento EC-F0-03](feasibility.md#ec-f0-03--comparar-render-y-caché) ·
 [Entrega EC-F1-08](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento).
 
@@ -64,9 +65,12 @@ con SSR y caché HTTP usando el mismo conjunto de datos A/B.
    ruta para deduplicar y reintentar. Hacer prevalecer la retirada
    vigente sobre cualquier trabajo atrasado.
 4. El proxy o CDN comprueba el dominio activo y la entrada vigente
-   con el estado publicado en el borde antes de servir archivos.
+   con el estado publicado para la ruta antes de servir archivos.
    El objetivo es atender documentos públicos cacheados sin
    render en Node ni consultas a `nodia-server` por visita.
+   Calificar reglas y purga del CDN Free. Para una vigencia que
+   requiera comprobar el manifiesto en cada visita, servir esa
+   representación desde el origen estático controlado.
    Revalidar el documento de la URL canónica en el navegador.
    Aplicar la retirada de ruta o revocación de host al resolver la
    solicitud, incluida una purga demorada. Servir `404` para contenido

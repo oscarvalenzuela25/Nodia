@@ -96,6 +96,10 @@ Comparar la entrega recomendada de HTML por CDN con regeneración
 selectiva y el SSR en Node con caché HTTP. Ambos usan Framework Mode
 de React Router y la proyección del módulo en `nodia-server`.
 [Contrato de SEO](storefront-seo.md#entrega-estática-y-regeneración-selectiva).
+El [estudio de despliegue](deployment-feasibility.md) ya verificó
+export estático y Next.js standalone con ISR en local. La adopción
+requiere medir la carga en el VPS y la vigencia del contenido en CDN
+con el presupuesto actual de infraestructura.
 
 1. Construir las dos muestras con versiones bloqueadas y build de
    producción. Usar el mismo parser de datos, rutas, CSS, imágenes y

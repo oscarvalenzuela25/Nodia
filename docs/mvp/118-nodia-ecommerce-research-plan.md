@@ -129,7 +129,10 @@ afectadas al publicar y lo sirve desde CDN. Una build de React Router
 esta entrega con SSR y caché HTTP midiendo carga, actualización y
 retiro. F1 implementa canónicos, paginación enlazable, sitemap por
 tienda y datos estructurados desde la misma proyección pública.
-[Stack, regeneración y QA SEO](../features/nodia-ecommerce/implementation/storefront-seo.md).
+La viabilidad considera Cloudflare Pages y el VPS con Nginx actuales,
+con el presupuesto de infraestructura como criterio de adopción.
+[Stack, regeneración y QA SEO](../features/nodia-ecommerce/implementation/storefront-seo.md) ·
+[Estudio de CDN y Next.js](../features/nodia-ecommerce/implementation/deployment-feasibility.md).
 
 **Server.** Módulo vertical NestJS, TypeORM y PostgreSQL, con DTOs, controladores
 delgados y casos de uso. La versión HTTP existente aloja las superficies

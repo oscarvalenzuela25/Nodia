@@ -13,6 +13,9 @@ investigación partió de `a07c0e086` y esta revisión de `0e826d7d6`.
 El [contrato de render y SEO](storefront-seo.md) recomienda entregar
 HTML de catálogo desde CDN y regenerar las páginas afectadas con la
 build de React Router en Node. EC-F0-03 lo compara con SSR y caché HTTP.
+La [viabilidad de despliegue](deployment-feasibility.md) documenta el
+encaje con Pages, Truobox y Nginx, las cuotas de Cloudflare y la prueba
+local de Next.js estático y con ISR.
 
 ## 1. Punto de entrada
 

@@ -4,7 +4,11 @@
 servido desde CDN y regeneración selectiva con React Router 8 en Node
 como candidato. EC-F0-03 queda pendiente de comparar la carga, entrega
 y retiro de páginas con el carril SSR y caché HTTP en dos dominios.
-[Render y SEO técnico](../features/nodia-ecommerce/implementation/storefront-seo.md).
+El estudio verificó Next.js exportado y Next.js standalone con ISR en
+local. El candidato conserva Cloudflare Pages y Truobox/Nginx como
+referencia de presupuesto.
+[Render y SEO técnico](../features/nodia-ecommerce/implementation/storefront-seo.md) ·
+[Viabilidad del despliegue](../features/nodia-ecommerce/implementation/deployment-feasibility.md).
 
 **Nodia Ecommerce — administración F0 del 2026-12-07.** La rama
 `codex/nodia-ecommerce-f0` parte de `origin/development` en `0e826d7d6`.
