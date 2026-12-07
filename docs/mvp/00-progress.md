@@ -1,5 +1,62 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — recorrido editorial, 2026-12-07.** Documentado
+el flujo del dueño en Almacén Naranjo, desde configurar y guardar
+en F0 hasta previsualizar, publicar y comprobar el sitio en F1.1.
+Queda revisar las acciones y mensajes con el boceto como referencia
+provisional, y calificar la entrega pública en los tickets previstos.
+[Recorrido editorial paso a paso](../features/nodia-ecommerce/implementation/market-editorial-flow.md).
+
+**Nodia Ecommerce — minimarket y F2, 2026-12-07.** El boceto compara
+Casa Bruma y Almacén Naranjo con la misma plantilla. El primer corte
+de F2 propone colecciones ordenadas, Marca y Presentación como filtros
+de minimarket y reglas por SKU, URL y revisión. Queda por revisar con
+el surtido del piloto.
+[Comparación](../features/nodia-ecommerce/implementation/storefront-design.md#la-misma-plantilla-en-un-minimarket) ·
+[Discovery de F2](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md).
+
+**Nodia Ecommerce — primer boceto de vitrina, 2026-12-07.** Casa Bruma
+sirvió de comercio de ejemplo para revisar Inicio, Catálogo y Ficha
+en móvil y escritorio.
+[Boceto y recorrido](../features/nodia-ecommerce/implementation/storefront-design.md).
+
+**Nodia Ecommerce — vitrina primero, 2026-12-07.** Se confirmó completar
+la vitrina de F1.1 y su ampliación de F2 con colecciones manuales,
+atributos y filtros. El modelo conjunto de checkout, cobro y despacho
+se afina al cerrar la experiencia de catálogo. Pendientes la muestra
+del comercio y los campos iniciales.
+[Secuencia confirmada](../features/nodia-ecommerce/implementation/f1-scope.md#secuencia-confirmada) ·
+[Primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
+
+**Nodia Ecommerce — discovery F1 del 2026-12-07.** Se confirmó publicar
+el catálogo primero, con productos simples y variantes por SKU,
+categorías de F0 y dominio existente del comercio. Las colecciones
+quedan en una ampliación. Se detalló la evidencia por entrega y el
+alcance de catálogo, compra en sandbox y apertura comercial.
+[Decisiones y alcance de F1](../features/nodia-ecommerce/implementation/f1-scope.md).
+
+**Nodia Ecommerce — stack y SEO del 2026-12-07.** Se documentó HTML
+servido desde CDN y regeneración selectiva con React Router 8 en Node
+como candidato. EC-F0-03 queda pendiente de comparar la carga, entrega
+y retiro de páginas con el carril SSR y caché HTTP en dos dominios.
+El estudio verificó Next.js exportado y Next.js standalone con ISR en
+local. El candidato conserva Cloudflare Pages y Truobox/Nginx como
+referencia de presupuesto. En Truobox, el mínimo observado de RAM
+disponible durante siete días fue 5,72 GiB. La regeneración sintética
+de 27 páginas alcanzó 74,2 MiB de pico RSS por proceso. Queda por
+calificar la integración con catálogo y CDN.
+[Render y SEO técnico](../features/nodia-ecommerce/implementation/storefront-seo.md) ·
+[Viabilidad del despliegue](../features/nodia-ecommerce/implementation/deployment-feasibility.md).
+
+**Nodia Ecommerce — administración F0 del 2026-12-07.** La rama
+`codex/nodia-ecommerce-f0` parte de `origin/development` en `0e826d7d6`.
+Se documentó la entrada de Ecommerce en Market, su carga por activación
+y el borrador de Inicio y Productos con switches para Nosotros, Contacto
+y Preguntas frecuentes. Las categorías se gestionan desde Ecommerce y
+se asignarán desde la ficha del producto. Implementación y pruebas
+funcionales pendientes.
+[Alcance y decisiones](../features/nodia-ecommerce/implementation/market-f0.md).
+
 **Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
 guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
 Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.

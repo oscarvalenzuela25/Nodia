@@ -4,17 +4,21 @@
   "document_id": "nodia-ecommerce.growth-and-extensibility",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 2,
+  "revision": 5,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
-    "notes": "Las funciones avanzadas de F2, F3 y ecosistema están inventariadas para priorización después del piloto."
+    "notes": "Discovery de F2 con catálogo y navegación como primera prioridad. El resto de capacidades avanzadas sigue como inventario candidato."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
     {
       "path": "docs/features/nodia-ecommerce/implementation/parity-expansion.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/f2-catalog-discovery.md",
       "kind": "specification"
     },
     {
@@ -51,6 +55,15 @@ propone capacidades posteriores de cuentas, campañas, automatización, POS,
 mercados, B2B, APIs y conectores. Tener una fila de investigación indica una
 tarea candidata, con disponibilidad sujeta a implementación y validación.
 [Producto](../README.md) · [Plan118 §5](../../../../mvp/118-nodia-ecommerce-research-plan.md#5-entregas-y-dependencias).
+
+El primer corte de F2 amplía la vitrina F1.1 con colecciones manuales,
+atributos de catálogo y filtros. Se planifica antes del bloque de
+checkout, pagos y despacho. Las colecciones organizan fichas de la tienda.
+Los filtros usan atributos públicos de su catálogo publicado. La
+propuesta usa Marca y Presentación en el minimarket de ejemplo.
+Considera una ficha por resultado y exige que el mismo SKU cumpla
+las condiciones simultáneas de variante.
+[Discovery de catálogo de F2](../../../../features/nodia-ecommerce/implementation/f2-catalog-discovery.md).
 
 ## Solicitudes en lenguaje natural
 
@@ -109,3 +122,6 @@ cada conector y flujo incorporado.
 | --- | --- | --- | --- |
 | 1 | Familias de expansión en [matriz](../../../../features/nodia-ecommerce/shopify-capability-matrix.md). | Contexto documental | Resultados de F1 y elección por cliente. |
 | 2 | Tickets F2, F3 y E por capacidad. | Contexto candidato | Calificar prioridades y alcance por comercio. |
+| 3 | Catálogo y navegación como primer corte de F2. | Contexto de discovery | Confirmar atributos y filtros iniciales. |
+| 4 | Ampliación de la vitrina antes del modelo de compra. | Contexto de discovery | Validar publicación y navegación. |
+| 5 | Colecciones manuales, atributos tipados y filtros con muestra de minimarket. | Propuesta de discovery | Confirmar el vocabulario y validar los casos de EC-F2-04/06. |

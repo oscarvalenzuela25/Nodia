@@ -53,28 +53,30 @@ candidatos para el esquema de F1 y se contrastan con Server.
 
 ## Marca, navegación, páginas y políticas de F1-02 a F1-08
 
-**Objetivo.** Un operador autorizado edita una revisión de configuración y
-la publica por tienda. El storefront resuelve el conjunto efectivo por host
-y la aceptación de compra fija las políticas que realmente se mostraron.
+**Objetivo.** En [F0](market-f0.md), el dueño o `super_admin` guarda una
+revisión interna de la plantilla de su tienda. En F1 se incorpora el
+contrato de publicación. El storefront resuelve la revisión efectiva
+por host y la aceptación de compra fija las políticas que se mostraron.
 
 | Registro | Contrato propuesto |
 | --- | --- |
-| `ecommerce_store_content_revisions` | UUID y ámbito, revisión creciente por tienda, esquema de layout y plantilla/version compatibles, branding con referencias de logo, tokens permitidos, secciones, navegación y páginas versionadas. Estado de borrador, publicación o historial. Un borrador puede editarse con su versión y la publicación queda inmutable. |
-| Contenido y políticas | Página con slug y cuerpo tipado. Menú declarado por destino seguro. Políticas con `policyRevisionId`, tipo (condiciones, privacidad, entrega o postventa), texto, locale y referencia de contenido. Cada revisión referida por un pedido se conserva según su régimen. |
+| `ecommerce_store_content_revisions` | UUID y ámbito, revisión creciente por tienda, clave y versión de plantilla y configuración tipada por sección. F0 incluye `home`, `products` y las claves opcionales registradas con su `enabled`. F1 completa branding, tokens, navegación, políticas, publicación e historial. El borrador se edita con su versión y la publicación queda inmutable. |
+| Contenido y políticas | Página con slug y cuerpo tipado. En F1, título y descripción SEO opcionales en la misma revisión de contenido. Menú declarado por destino seguro. Políticas con `policyRevisionId`, tipo (condiciones, privacidad, entrega o postventa), texto, locale y referencia de contenido. Cada revisión referida por un pedido se conserva según su régimen. |
 | Selección efectiva | Puntero de contenido publicado por tienda, con revisión y fecha. FKs comprueban el ámbito de la revisión y activo media. El cambio de puntero y el trabajo de invalidación se guardan juntos. |
 | Activación de compra | Estado de tienda más habilitación de checkout por tienda y ambiente, revisión y evidencia de la cuenta/configuración usada. `acceptsNewOrders` se calcula desde estos hechos y sus precondiciones. Publicar catálogo y navegar F1.1 es posible con checkout deshabilitado. |
 
-1. Fijar el esquema Zod/DTO de contenido con un conjunto acotado de
-   secciones F1, posiciones, tipos de destino, longitudes y lista de
-   tokens. Reutilizar los medios aprobados de la tienda. Limitar recursos
-   externos a tipos y hosts verificables. Para contenido enriquecido,
-   validar y renderizar nodos tipados o Markdown bajo una política
-   de sanitización. La plantilla define qué bloques puede combinar el
-   operador y qué datos de marca, contacto, envíos y políticas son
-   obligatorios para cada fase.
-2. Bajo `/api/v1/ecommerce/stores/:storeId`, definir `GET /content` para
-   recuperar borrador y publicación, `PUT /content/draft` con
-   `expectedVersion`, `POST /content/publications` con clave de intención y
+1. Fijar el esquema Zod/DTO de la plantilla con claves y orden definidos
+   por versión. `home` y `products` son obligatorias. Cada sección
+   opcional combina contenido tipado y visibilidad. Apagar conserva su
+   contenido. En F1.1, ampliar destinos, marca, medios aprobados y
+   límites por campo según el alcance de vitrina. Los textos exigidos
+   para el checkout se completan con el modelo de compra. Limitar recursos externos a
+   tipos y hosts verificables. Para contenido enriquecido, validar y
+   renderizar nodos tipados o Markdown bajo una política de sanitización.
+2. Bajo `/api/v1/ecommerce/stores/:storeId`, definir `GET /content` y
+   `PUT /content/draft` con `expectedVersion` para recuperar y guardar
+   la configuración interna. En F1, ampliar la lectura con la revisión
+   publicada y definir `POST /content/publications` con clave de intención y
    `{expectedVersion,action,targetRevisionId?}` para publicar o volver a una
    revisión previa compatible. La acción normal valida el conjunto completo,
    sus enlaces y activos. Volver a una versión previa crea una nueva
@@ -83,12 +85,13 @@ y la aceptación de compra fija las políticas que realmente se mostraron.
    para estas operaciones. Proyectar borradores bajo autorización y
    `private, no-store`.
 3. Resolver en `GET /api/v1/ecommerce/storefront` el manifiesto de la revisión
-   efectiva con identidad visible, marca, secciones, menús y política de
-   compra. Exponer `GET /storefront/pages/:slug` con el DTO público del
-   contenido publicado y sus referencias. UI F1-07 muestra borrador, revisión
+   efectiva con identidad visible, marca, secciones habilitadas y menús.
+   Incluir la política de compra en el alcance comercial. Exponer
+   `GET /storefront/pages/:slug` con el DTO
+   público de la sección habilitada y sus referencias. UI F1-07 muestra borrador, revisión
    previa y previsualización. F1-08 renderiza sólo campos del manifiesto y ruta.
    Registrar invalidación por tienda, rutas afectadas y revisión.
-4. Vincular en cotización la política de entrega, postventa y condiciones
+4. En F1.2, vincular en cotización la política de entrega, postventa y condiciones
    mostradas con revisión y aceptación. Si se publica una revisión
    precontractual distinta antes de crear un intento, Server recotiza y pide
    nueva aceptación. El pedido y el correo preservan la revisión aceptada
@@ -99,10 +102,10 @@ y la aceptación de compra fija las políticas que realmente se mostraron.
    distintas, previsualización privada, colisión de slug, cambio concurrente,
    revisión incompatible, recuperación de recibo y convergencia de caché.
 
-**Cierre.** Un operador publica configuración y páginas por tienda desde el
-mismo artefacto. El comprador ve la revisión correcta y conserva las
-condiciones aceptadas. La activación de compra tiene una comprobación propia
-en [F1-21](verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto).
+**Cierre.** En vitrina, un operador publica su configuración y las
+páginas se sirven desde la revisión correcta por tienda. En compra,
+el pedido conserva las condiciones aceptadas. La activación comercial
+se acredita en [F1-21](verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto).
 
 ## Configurar entrega, fiscalización y conectores para F1-10 a F1-17
 

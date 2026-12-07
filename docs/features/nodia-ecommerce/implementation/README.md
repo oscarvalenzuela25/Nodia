@@ -4,6 +4,27 @@
 > rutas y acciones nuevas son propuestas de trabajo. Este documento registra
 > lo que se debe construir y comprobar. El estado de la implementación sigue pendiente.
 
+La [revisión de Market del 2026-12-07](market-f0.md) incorpora la
+administración inicial en F0. El dueño o `super_admin` guarda borradores
+de una plantilla con secciones fijas y gestiona categorías planas. La
+asignación de categorías se realiza desde la ficha del producto. La
+investigación partió de `a07c0e086` y esta revisión de `0e826d7d6`.
+
+El [contrato de render y SEO](storefront-seo.md) recomienda entregar
+HTML de catálogo desde CDN y regenerar las páginas afectadas con la
+build de React Router en Node. EC-F0-03 lo compara con SSR y caché HTTP.
+La [viabilidad de despliegue](deployment-feasibility.md) documenta el
+encaje con Pages, Truobox y Nginx, las cuotas de Cloudflare y la prueba
+local de Next.js estático y con ISR.
+El [discovery de F1](f1-scope.md) registra el catálogo como primera
+salida pública, los productos simples y variantes, las categorías
+de F0 y el dominio existente del comercio piloto. El
+[boceto de la vitrina](storefront-design.md) compara la misma plantilla
+en Casa Bruma y Almacén Naranjo. El [discovery de F2](f2-catalog-discovery.md)
+especifica el corte candidato de colecciones, atributos y filtros.
+El [recorrido editorial de Market](market-editorial-flow.md) detalla
+la configuración, borrador, vista previa y publicación para el dueño.
+
 ## 1. Punto de entrada
 
 Empezar en [EC-F0-01](feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio).
@@ -41,19 +62,21 @@ checkout cuando otro trabajo tenga cambios en curso.
 | --- | --- | --- | --- |
 | EC-F0-01 | Baseline, versiones, SQL y laboratorio | Rama de implementación | [Viabilidad](feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio) |
 | EC-F0-02 | Dos negocios, identidad y resolución de dominios | F0-01 | [Viabilidad](feasibility.md#ec-f0-02--probar-ámbito-y-dominio) |
-| EC-F0-03 | SSR, prerender y publicación por host | F0-02 | [Viabilidad](feasibility.md#ec-f0-03--comparar-render-y-caché) |
+| EC-F0-03 | Calificación de regeneración selectiva, SSR con caché y publicación por host | F0-02 | [Viabilidad](feasibility.md#ec-f0-03--comparar-render-y-caché) · [Contrato SEO](storefront-seo.md) |
 | EC-F0-04 | Escritores de stock, orden de locks y carreras | F0-01, F0-02 | [Viabilidad](feasibility.md#ec-f0-04--probar-inventario-con-pos-y-ocr) |
 | EC-F0-05 | Pasarelas alojadas, caducidad y estados inciertos | F0-01 | [Viabilidad](feasibility.md#ec-f0-05--calificar-carriles-de-pago) |
 | EC-F0-06 | Perfil, logística, privacidad y emisión | En paralelo desde F0-01 | [Viabilidad](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio) |
-| EC-F0-07 | Decisiones, límites y evidencia reutilizable | F0-02 a F0-06 según carril | [Viabilidad](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril) |
-| EC-F1-01 | Composición Server, Client y app pública, contratos y CI inicial | F0-02 y decisión F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
+| EC-F0-08 | Pestaña Ecommerce en Market, autorización y carga por activación | F0-01 y fixtures de ámbito F0-02 | [Entrada de Market](market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación) |
+| EC-F0-09 | Borrador de secciones fijas, categorías y asignación desde la ficha del producto | F0-08 y plantilla inicial definida | [Administración inicial](market-f0.md#ec-f0-09--borrador-de-secciones-y-categorías) |
+| EC-F0-07 | Decisiones, límites y evidencia reutilizable | F0-02 a F0-06 o F0-08 a F0-09 según carril | [Viabilidad](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril) |
+| EC-F1-01 | Ampliar Server y Client de F0, crear app pública, contratos y CI inicial | F0-02, F0-08 y decisión F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
 | EC-F1-02 | Tienda, dominio, configuración y autoridad | F1-01, F0-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración) |
-| EC-F1-03 | Producto de tienda, opciones, SKU, precio y colecciones | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
+| EC-F1-03 | Ficha web, variantes básicas, SKU y precio | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
 | EC-F1-04 | Publicación, revisiones y medios | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |
-| EC-F1-05 | API pública, búsqueda, páginas y caché | F1-03, F1-04 | [Plataforma](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) |
-| EC-F1-06 | Alta/importación y exportación de catálogo | F1-02, F1-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial) |
-| EC-F1-07 | Superficies de administración de tienda y catálogo | F1-02 a F1-06 por vista | [Aplicaciones](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) |
-| EC-F1-08 | Portada, colecciones, resultados y ficha pública | F1-05, F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento) |
+| EC-F1-05 | API pública, búsqueda, categorías y caché | F0-09, F1-02 a F1-04. F1-09 para disponibilidad reservable | [Plataforma](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) |
+| EC-F1-06 | Importación comercial desde Productos y vínculos editoriales/export de tienda | F1-02, F1-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial) |
+| EC-F1-07 | Ampliar la administración en Market → Ecommerce | F0-09 y F1-02 a F1-06 por vista | [Aplicaciones](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) |
+| EC-F1-08 | Inicio, sección Productos, categorías, resultados y ficha pública | F1-05, F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento) |
 | EC-F1-09 | Reservas, conversión, devolución de stock y escritores de Negocios | F1-02, F1-03, evidencia F0-04 | [Plataforma](platform-catalog-inventory.md#ec-f1-09--inventario-transaccional-compartido) |
 | EC-F1-10 | Carrito, métodos de entrega y cotización | F1-03, F1-05, lectura de F1-09, datos aplicables F0-06 | [Compra](purchase-payments-fulfillment.md#ec-f1-10--carrito-y-cotización-reproducible) |
 | EC-F1-11 | Orden e intento de pago con reserva indivisible | F1-09, F1-10 | [Compra](purchase-payments-fulfillment.md#ec-f1-11--confirmación-invitada-pedido-y-reserva) |
@@ -68,16 +91,20 @@ checkout cuando otro trabajo tenga cambios en curso.
 | EC-F1-20 | Paquete, staging, migraciones y recuperación | F1-01, candidato y resultados de F1-19 | [Verificación y release](verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración) |
 | EC-F1-21 | Corte, dos tiendas y piloto comercial | F1-19, F1-20, cuenta, dominio y operación del piloto | [Verificación y release](verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto) |
 | EC-F1-22 | Soporte, observabilidad, salida y restauración por comercio | F1-16 a F1-20 para ensayos, F1-21 para operación real | [Verificación y release](verification-and-rollout.md#ec-f1-22--operar-y-recuperar-por-tienda) |
-| EC-F2, EC-F3 y EC-E | Madurez local, mercados y ecosistema | Garantía F1 u otros prerrequisitos según ticket | [Expansión y paridad](parity-expansion.md) |
+| EC-F2, EC-F3 y EC-E | Catálogo, madurez local, mercados y ecosistema | F1.1 para catálogo y navegación. Contratos de compra y operación según ticket | [Expansión y paridad](parity-expansion.md) |
 
-F1.1 entrega F1-01 a F1-08 y usa disponibilidad informativa de catálogo hasta
-calificar las reservas. F1.2 prueba en sandbox el recorrido de compra con
+F1.1 entrega F1-01 a F1-08 y publica en un dominio existente del comercio.
+Usa disponibilidad informativa cuando hay fuente con vigencia comprobada.
+El primer corte de F2 completa la vitrina sobre F1.1.
+Después se define el modelo de checkout, pagos y despacho. En ese
+bloque, F1.2 prueba en sandbox el recorrido de compra con
 F1-09 a F1-13 y la lectura privada básica de F1-14. La operación de despacho
 y retiro, reembolso desde el panel y entrega por correo del acceso a pedido
 se verifican en F1.3, que completa F1-14 a F1-22. Aplicar F1-19 y F1-20 a cualquier
 entrega que se adopte en un entorno. La configuración de pago real se
 mantiene deshabilitada hasta que la etapa F1.3 y el comercio cumplan sus
 condiciones de habilitación.
+[Secuencia confirmada](f1-scope.md#secuencia-confirmada).
 
 La [especificación de trabajos, contenido y datos](shared-runtime.md)
 completa F1-01/F1-02 para el worker y el control editorial, y
@@ -91,14 +118,14 @@ storefront puede publicar catálogo y contenido antes de habilitar compras.
 | --- | --- |
 | Identidad | `businessId` y `storeId` son UUID. Los bigint existentes, incluido `Product.id`, cruzan TypeScript y JSON como texto. Las entidades nuevas con ID público usan identificadores opacos. El slug o el número de pedido sirven para navegación o soporte con comprobación de ámbito. |
 | HTTP | Server conserva `/api/v1`. La administración usa `/ecommerce/stores` y `/ecommerce/stores/:storeId/...`. La tienda pública usa `/ecommerce/storefront/...` en el origen de la tienda. Los retornos y eventos del PSP tienen rutas específicas del contrato de pago. Registrar DTOs, errores y respuestas en Swagger y verificar los del código ejecutado. |
-| Ámbito | Staff se identifica por sesión vigente, destino canónico, pertenencia y acción. El visitante toma la tienda del host verificado por la entrada de confianza. Carrito e historial propio requieren autorización adicional del comprador. El vínculo comercio, tienda, recurso y credencial se valida otra vez al leer, mutar o conciliar. |
+| Ámbito | El operador abre `/business/:id?section=ecommerce` desde Market, con sesión vigente, autoridad `/business`, negocio y acción autorizada. El visitante toma la tienda del host verificado por la entrada de confianza. Carrito e historial propio requieren autorización adicional del comprador. El vínculo comercio, tienda, recurso y credencial se valida otra vez al leer, mutar o conciliar. |
 | Cantidades y dinero | Usar milésimas enteras en texto dentro de la interfaz de inventario y cantidades exactas en los contratos. Importes en unidades menores como cadenas de enteros con moneda explícita. Documentar redondeo por línea, reparto y sumas. Mantener conversiones de unidades bajo test. |
 | Tiempo y estados | Guardar instantes UTC y representar la zona IANA o fecha civil del contexto del comercio cuando corresponda. La UI toma transiciones desde Server. Los estados del pedido, pago, reserva, preparación, devolución y fiscalización se proyectan con significados propios. |
 | Versiones | JSON camelCase y revisiones monotónicas en texto decimal en los recursos nuevos. `expectedVersion` protege los comandos administrativos y un conflicto devuelve `409 VERSION_CONFLICT`. El carrito usa `If-Match` de su versión y devuelve `412 VERSION_CONFLICT` cuando se trabaja sobre una lectura obsoleta. |
 | Repetición | `Idempotency-Key` UUID v4 por alta o efecto recuperable. Persistir actor o sesión, tienda, operación, clave, hash del comando normalizado y recibo. Igual clave y comando recuperan el resultado con autoridad vigente, y una intención distinta devuelve conflicto. La duración del registro considera conciliación y la obligación de conservación de cada efecto. |
 | Trabajo remoto | Persistir el trabajo y sus referencias desde la transacción local. Hacer red fuera de locks. Registrar intento, estado, próximo paso y vencimiento. Cuidar la reanudación frente a dos workers y evitar repetir efectos de resultado desconocido. |
 | Errores | Mapear `{code,message,details?}` con códigos estables en mayúsculas, mensaje seguro y detalles admitidos por cada caso. Usar `401` para sesión requerida, `403` para autorización general insuficiente y `404` para recurso fuera del ámbito, según la política de la ruta. Los datos inválidos, limitación de tráfico y caídas usan estados diferenciados. Registrar un ID de correlación seguro. |
-| Datos y caché | DTO público con campos permitidos y caché con clave por tienda, host, locale, moneda, revisión y ruta normalizada donde aplique. Rutas privadas, preview y señales de pago se sirven sin caché compartida. Separar objetos de catálogo publicados de los originales de Negocios. |
+| Datos y caché | El panel de Ecommerce y sus lecturas se activan al seleccionarlo en Market. La ficha de Productos carga sus vínculos al abrir el selector de categorías. El DTO público usa campos permitidos y caché por tienda, host, locale, moneda, revisión y ruta donde aplique. Las rutas privadas, preview y señales de pago se sirven sin caché compartida. Separar objetos de catálogo publicados de los originales de Negocios. |
 | Operación | Mantener pausa de compras con consulta, cumplimiento, eventos y conciliación activos según su tipo. La baja del host tiene recuperación por operación autorizada y un flujo para pedidos en curso. Las banderas pertenecen a cada tienda/ambiente y su estado se lee de la fuente efectiva. |
 
 Cuando un ticket amplíe estos contratos, registrar primero la precondición y el

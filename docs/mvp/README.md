@@ -3,6 +3,15 @@
 Consultar las [suites de QA por producto](../QA/README.md) para ejecutar y
 documentar las verificaciones funcionales de este MVP.
 
+**Nodia Ecommerce — ajuste F0 del 2026-12-07.** El borrador de secciones
+fijas y categorías se abre en Negocios → Market → Ecommerce, que carga
+su panel y datos al seleccionarlo. Para la tienda pública se propone
+servir HTML desde CDN y regenerar las páginas afectadas al publicar.
+EC-F0-03 comparará esta entrega con SSR y caché HTTP en dos dominios.
+[F0 de Market](../features/nodia-ecommerce/implementation/market-f0.md) ·
+[Stack y SEO](../features/nodia-ecommerce/implementation/storefront-seo.md) ·
+[Discovery de F1](../features/nodia-ecommerce/implementation/f1-scope.md).
+
 **Nodia Ecommerce — investigación del 2026-12-04.** El
 [Plan118](118-nodia-ecommerce-research-plan.md) propone un storefront
 reutilizable con el stack de Client, un módulo de Ecommerce en Server y un
@@ -522,7 +531,7 @@ El [progreso vigente](00-progress.md) contiene el estado operativo y la próxima
 | Finanzas personales | [Entrevista20](20-personal-finance-interview.md), [ERD21](21-personal-finance-erd.md), [contratos22](22-personal-finance-contracts.md), planes [Server23](23-personal-finance-backend-plan.md) y [Client24](24-personal-finance-client-plan.md) |
 | Reservas | [Entrevista25](25-rental-reservations-interview.md), [especificación26](26-rental-reservations-spec.md), [ERD27](27-rental-reservations-erd.md), [contratos28](28-rental-reservations-contracts.md), planes [Server29](29-rental-reservations-backend-plan.md)/[Client30](30-rental-reservations-client-plan.md) y [rediseño36](36-reservations-redesign-proposal.md) |
 | Negocios, productos y POS | [PRD de Negocios](../features/businesses/01-prd.md), [plan94](94-business-point-of-sale-and-product-refactor.md), [stock opcional planificado](94-business-point-of-sale-and-product-refactor.md#47-stock-opcional-por-producto) y [contactos31](31-provider-contacts-proposal.md) |
-| Nodia Ecommerce (propuesta) | [Plan118](118-nodia-ecommerce-research-plan.md), [especificación de implementación](../features/nodia-ecommerce/implementation/README.md), [matriz Shopify](../features/nodia-ecommerce/shopify-capability-matrix.md), [ADR-128 propuesto](../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md) y [fichas candidatas](../nodia-ai/knowledge/nodia-ecommerce/README.md) |
+| Nodia Ecommerce (propuesta) | [Plan118](118-nodia-ecommerce-research-plan.md), [F0 de Market](../features/nodia-ecommerce/implementation/market-f0.md), [stack y SEO](../features/nodia-ecommerce/implementation/storefront-seo.md), [especificación de implementación](../features/nodia-ecommerce/implementation/README.md), [matriz Shopify](../features/nodia-ecommerce/shopify-capability-matrix.md), [ADR-128 propuesto](../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md) y [fichas candidatas](../nodia-ai/knowledge/nodia-ecommerce/README.md) |
 | Core, módulos y privacidad | [Orden/feedback87](87-core-feedback-module-order-plan.md), [política89](89-module-access-and-user-data-scope.md) y [ADR092 de rutas canónicas](../architecture/decisions/ADR-092-stable-module-navigation-routes.md) |
 | Modo demo sin sesión (propuesta) | [Plan117](117-browser-demo-mode-plan.md) y [ADR125](../architecture/decisions/ADR-125-local-browser-demo-mode.md). Matriz por destino, bloqueos y persistencia en IndexedDB |
 | Noticias de tecnología, programación e IA | [Plan105 §18](105-on-demand-tech-news.md#18-plan-de-noticias-personales), [contratos](../features/news/http-contract.md), [catálogo](../features/news/source-catalog.md) y [ADR110 propuesto](../architecture/decisions/ADR-110-personal-news-connection-ownership.md). El piloto DEV usa conexiones privadas y actualización manual. [Plan105 §12](105-on-demand-tech-news.md#12-news-04-segunda-fuente-rss-nodejs--solicitud2026-11-16) y [ADR105](../architecture/decisions/ADR-105-public-news-and-source-access-tiers.md) conservan el corte RSS |

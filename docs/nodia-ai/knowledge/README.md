@@ -16,6 +16,15 @@ tiendas, catálogo público, compra y expansión según el
 [especificación de implementación](../../features/nodia-ecommerce/implementation/README.md).
 Las fichas describen alcance planificado y su integración conversacional
 está sin registrar.
+La [revisión del 2026-12-07](../../features/nodia-ecommerce/implementation/market-f0.md)
+sitúa el borrador interno de secciones y la gestión de categorías en
+Negocios → Market → Ecommerce. El catálogo comercial y la asignación
+de categorías se administran desde Productos.
+El [recorrido editorial en Market](../../features/nodia-ecommerce/implementation/market-editorial-flow.md)
+documenta la configuración, el borrador, la vista previa y la publicación.
+El [discovery de catálogo de F2](../../features/nodia-ecommerce/implementation/f2-catalog-discovery.md)
+propone colecciones manuales y filtros por atributos públicos para
+dos comercios de ejemplo.
 
 La [ficha candidata de detalle de producto](businesses/features/product-detail-and-publication.md)
 registra la publicación base, la confirmación desde Facturas OCR y la ficha

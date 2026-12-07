@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 2,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,30 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/f1-scope.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/market-editorial-flow.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/storefront-design.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/f2-catalog-discovery.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/storefront-seo.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/market-f0.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/platform-catalog-inventory.md",
       "kind": "specification"
@@ -33,7 +57,7 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
+    "notes": "Especificación candidata de Market y SEO del 2026-12-07. Comprobación funcional pendiente."
   },
   "approval": null
 }
@@ -46,10 +70,31 @@ El contrato técnico propone una proyección por revisión y tienda, incluida la
 
 ## Qué resuelve y qué significa
 
-Ecommerce proyectaría fichas públicas de producto, colecciones, ofertas y
+Ecommerce proyectaría fichas públicas de producto, categorías, ofertas y
 variantes por tienda. La [ficha privada de Negocios](../../businesses/features/product-detail-and-publication.md)
 ya documenta `is_publish` y su revisión editorial. La publicación en una tienda
 y la disponibilidad para vender son estados propuestos de Ecommerce.
+Los productos se cargan en Market → Productos. F0 prevé categorías planas
+administradas desde Ecommerce. En la ficha privada, el dueño o
+`super_admin` abre un selector para asignar varias categorías a cada
+producto. La tienda pública usa una revisión publicada desde F1.
+F1.1 contempla catálogo público con productos simples y variantes
+básicas ligadas a SKUs, categorías de F0 y un dominio existente del
+comercio. La publicación habilita su presencia en el sitemap del
+dominio. HTML, precio y datos estructurados proceden de la proyección
+de la tienda. La visibilidad de la ficha y la habilitación de compra
+son estados distintos. Las colecciones manuales quedan en una ampliación.
+[Discovery de F1](../../../../features/nodia-ecommerce/implementation/f1-scope.md).
+El boceto recorre Inicio, Catálogo y Ficha en móvil y escritorio
+con Casa Bruma y Almacén Naranjo. Los textos, medios y precios son
+ilustrativos. F2 propone colecciones manuales y filtros publicados
+según los atributos de cada tienda.
+[Boceto y estados](../../../../features/nodia-ecommerce/implementation/storefront-design.md).
+La entrega candidata genera sólo las páginas afectadas por cambios en
+la publicación y las sirve desde CDN. La cotización comprueba los
+precios y existencias vigentes en Server.
+[Render y SEO](../../../../features/nodia-ecommerce/implementation/storefront-seo.md) ·
+[Alcance F0](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §3](../../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata).
 
 ## Solicitudes en lenguaje natural
@@ -65,8 +110,9 @@ y la disponibilidad para vender son estados propuestos de Ecommerce.
 | Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
 | --- | --- | --- | --- |
 | Listar o consultar oferta web | Lectura de proyección de tienda | Sin registrar | PENDIENTE de DTO público. Devuelve la oferta visible en el host correcto. |
+| Asignar categorías a un producto | Escritura nativa desde la ficha privada de Productos | Sin registrar | F0 prevé un conjunto versionado de categorías de la tienda. El selector consulta el conjunto al abrirse. |
 | Enlazar SKU y editar publicación | Escritura editorial nativa | Sin registrar | PENDIENTE de entidad y caso de uso. El comprador puede ver la revisión activa. |
-| Importar catálogo | Trabajo de alta con vista previa | Sin registrar | PENDIENTE de formato y recibo por fila. [Integración](../../../../features/nodia-ecommerce/integrations-and-chile.md). |
+| Importar productos y vincular fichas | Alta comercial en Productos y vínculo editorial en Ecommerce | Sin registrar | PENDIENTE de entradas y recibos por alcance. [Contrato candidato](../../../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial). |
 
 ## Datos mínimos y resolución de dudas
 
@@ -83,9 +129,10 @@ editorial y revisión vigente. [ADR-128 propuesto](../../../../architecture/deci
 
 ## Filtros e informes
 
-Colección y búsqueda son candidatos iniciales. Estado, canal y datos de
-publicación se filtran desde el administrador autorizado. PENDIENTE de DTO,
-orden estable de paginado, idioma, moneda y regla de caché del índice.
+Las categorías públicas tienen páginas enlazables. El buscador
+de la tienda devuelve resultados con `noindex`. Estado,
+canal y datos de publicación se filtran desde el administrador
+autorizado. La caché y el paginado requieren verificación por tienda.
 
 ## Vista previa, confirmación y recuperación
 
@@ -93,6 +140,13 @@ La vista previa debe mostrar la revisión, tienda, medios y elegibilidad. La
 confirmación de publicar o retirar produce una revisión rastreable e
 invalidación de lectura pública. La carga masiva requiere vista previa y
 recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN.
+
+El recorrido candidato del dueño guarda el contenido en F0. En F1.1
+previsualiza por recurso, publica contenido, activa la navegación con
+dominio canónico activo y publica cada ficha. El recibo informa el
+resultado del comando. El enlace público se ofrece al observar la
+entrega de la revisión esperada.
+[Recorrido en Market](../../../../features/nodia-ecommerce/implementation/market-editorial-flow.md).
 
 ## Integración y evidencia
 
@@ -106,3 +160,10 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | --- | --- | --- | --- |
 | 1 | Proyección propia en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md) y [auditoría](../../../../features/nodia-ecommerce/nodia-reuse-audit.md). | Contexto documental | Probar el vínculo de SKU y la publicación por tienda. |
 | 2 | Datos, autoridad y pruebas de catálogo detallados. | Contexto candidato | Calificar proyección, media y reservas antes de publicar. |
+| 3 | Categorías planas en Ecommerce y asignación múltiple desde la ficha de Productos. | Contexto candidato | Comprobar la carga por intención y la revisión del vínculo en F0. |
+| 4 | Catálogo rastreable, metadatos y sitemap por dominio. | Contexto candidato | Calificar el render en EC-F0-03 y verificar indexabilidad en EC-F1-08. |
+| 5 | Entrega desde CDN y regeneración selectiva de páginas al publicar. | Contexto candidato | Medir carga, vigencia y retiro en EC-F0-03. |
+| 6 | Catálogo público F1.1, SKUs y categorías de F0 en un dominio del comercio. | Contexto de discovery | Verificar catálogo, dominio y publicación en dos tiendas. |
+| 7 | Boceto de Inicio, Catálogo y Ficha con un comercio ficticio. | Contexto de discovery | Revisar composición y estados en móvil y escritorio. |
+| 8 | Segunda marca de prueba y extensión candidata de navegación y filtros. | Contexto de discovery | Validar plantillas, colecciones y variantes por tienda. |
+| 9 | Recorrido del dueño en Market desde configurar hasta comprobar la revisión visible. | Contexto de discovery | Revisar estados y validar autoridad, recibo y entrega por separado. |

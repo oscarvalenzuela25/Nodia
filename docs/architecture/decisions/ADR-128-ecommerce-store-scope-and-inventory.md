@@ -2,6 +2,7 @@
 
 > Estado propuesto. La viabilidad se prueba en F0.
 > Fecha 2026-12-04.
+> Alcance administrativo y recomendación de render actualizados el 2026-12-07.
 
 ## Contexto
 
@@ -37,14 +38,28 @@ determinan si el inventario compartido es viable desde el piloto.
   modelo admite más tiendas de un mismo negocio con configuración independiente
   y política explícita de inventario y visibilidad. Los dominios son aliases
   verificables de una tienda y su estado controla resolución y TLS.
-- Administrar desde la sesión y permisos vigentes de Nodia Client, con
-  autoridad por destino canónico y comprobación conjunta de negocio, tienda,
-  recurso y acción en Server. Resolver las tiendas públicas desde el host
+- Administrar desde **Negocios → Market → Ecommerce** en
+  `/business/:id?section=ecommerce`. La autoridad canónica es
+  `/business`, con verificación de negocio, tienda, recurso y acción
+  en las APIs privadas de Ecommerce. El panel y sus lecturas se cargan
+  al activar la pestaña. [Contrato F0 de Market](../../features/nodia-ecommerce/implementation/market-f0.md).
+- En F0, el dueño o `super_admin` guarda una revisión interna de
+  contenido. La plantilla define claves fijas para Inicio y Productos
+  y claves opcionales con habilitación por tienda. Cada switch conserva
+  el contenido al desactivar la sección. Las rutas públicas de F1 leen
+  una revisión publicada.
+- Resolver las tiendas públicas desde el host
   verificado y activo, en un proxy con forwarding controlado. Los hosts sin
   asociación vigente reciben respuesta de host desconocido. Los callbacks
   resuelven el ámbito por un intento y conexión persistidos, con verificación
   propia del proveedor y del medio. Una señal del browser sólo inicia
   observación o el paso server-to-server que documenta el PSP.
+- Probar entrega del catálogo desde CDN con HTML generado por
+  cambios efectivos, usando una build de React Router 8 en Node.
+  Resolver host activo y publicación vigente antes de servir HTML,
+  canonical, datos estructurados o sitemap. EC-F0-03 compara con
+  SSR y caché HTTP y mide reducción de carga, convergencia y retiro.
+  [Render y SEO por dominio](../../features/nodia-ecommerce/implementation/storefront-seo.md).
 - Hacer explícito el ámbito en todas las consultas y escrituras. Usar FKs
   compuestas donde sirvan para impedir asociaciones cruzadas y constraints
   para unicidad por ámbito. Incluirlo en caché, objetos, cursores, trabajos,
@@ -64,8 +79,12 @@ determinan si el inventario compartido es viable desde el piloto.
 
 - Reutilizar `Product` como identidad operativa de SKU donde la venta comparte
   inventario con Negocios. Una ficha simple puede enlazar un SKU y una
-  multicombinación agrupar varios SKUs del mismo negocio. Abrir la comparación
-  de variantes sin reescribir IDs, ventas, facturas o auditoría existente.
+  multicombinación agrupar varios SKUs del mismo negocio. Las altas y
+  ediciones se ejecutan en Market → Productos. F0 define categorías
+  planas por tienda y una relación de muchos a muchos que se edita desde
+  la ficha de Productos. El selector se carga por intención y el vínculo
+  tiene su propia revisión. Abrir la comparación de variantes preservando
+  los IDs, ventas, facturas y auditoría existentes.
 - Crear una publicación por tienda y ficha, con slug, colecciones, atributos
   públicos, revisión e imágenes aprobadas. Usar `is_publish` como selección
   editorial disponible para revisión, con alta pública explícita. Separar
