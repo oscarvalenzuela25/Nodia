@@ -180,7 +180,8 @@ el perfil de [DESIGN §10](../../../../nodia-client/DESIGN.md#10-rendimiento-y-e
 recursos y volver a encontrar el borrador en el mismo negocio. Puede
 asignar varias categorías en la ficha privada de un producto. Registrar
 ruta, casos, estado persistido y solicitudes de red. El storefront
-leerá la revisión publicada en F1.
+leerá la revisión publicada en F1. El ensayo separado EC-F0-03
+califica el [render y SEO de la tienda pública](storefront-seo.md).
 
 ### Plantilla de la primera versión
 

@@ -92,15 +92,17 @@ verificable para todas las conexiones, workers y migraciones.
 ## EC-F0-03 — Comparar render y caché
 
 **Entrada.** Fixture A/B de F0-02 y versiones bloqueadas de Client.
-Comparar un render React/Vite en Server de presentación con un prerender
-por revisión. El backend de negocio en ambos casos usa el módulo en
-`nodia-server`.
+Comparar la línea recomendada de Framework Mode de React Router con SSR
+en Node y un prerender por revisión. Ambos consumen la proyección del
+módulo en `nodia-server`. Usar las rutas y estados del
+[contrato de SEO](storefront-seo.md).
 
-1. Construir dos muestras descartables. Usar el mismo parser de datos,
-   rutas, CSS, imágenes y respuesta de API para cada una. Incluir
-   portada, colección, producto con variante, producto agotado, slug
-   retirado y página inexistente. La lista sintética incluye un conjunto
-   pequeño manejable y otro mayor con tamaño declarado y repetible.
+1. Construir las dos muestras con versiones bloqueadas y build de
+   producción. Usar el mismo parser de datos, rutas, CSS, imágenes y
+   respuesta de API. Incluir inicio, catálogo, categoría con página 2,
+   producto con variante, producto agotado, búsqueda con `noindex`,
+   slug redirigido y ficha retirada. La lista sintética incluye un
+   conjunto pequeño y otro mayor con tamaño declarado y repetible.
 2. Probar la respuesta HTML y HTTP sin depender de hidratación. Revisar
    título, meta, enlace canónico, contenido, imagen crítica, `Product`,
    `Offer`, `ProductGroup` si aplica, robots y sitemap. Registrar el
@@ -124,14 +126,14 @@ por revisión. El backend de negocio en ambos casos usa el módulo en
    compartida. Verificar que el HTML público cacheable carece de cookie o
    estado privado serializado. Incluir el efecto del service worker
    existente si la topología comparte origen con Client.
-6. Firmar una recomendación técnica con métricas, carga operativa, forma de
+6. Registrar la decisión técnica con métricas, carga operativa, forma de
    invalidación, ruta de rollback y costo medible por tienda. Si el modo
    candidato no puede demostrar revocación sin fuga en una ruta, probar esa
    ruta sin caché compartida y medirla de nuevo.
 
-**Cierre.** Elegir hosting y modo de rendering para F1, con estrategia por
-tipo de ruta y presupuestos verificables. Adjuntar muestras de seguridad
-y de SEO por dominio. [Vite SSR](https://vite.dev/guide/ssr) ·
+**Cierre.** Elegir hosting y confirmar el modo de render para F1, con
+estrategia por tipo de ruta y presupuestos verificables. Adjuntar
+muestras de ámbito y SEO por dominio. [Framework Mode](https://reactrouter.com/start/framework/rendering) ·
 [Prerender con React Router](https://reactrouter.com/how-to/pre-rendering) ·
 [Caché HTTP RFC 9111](https://datatracker.ietf.org/doc/html/rfc9111) ·
 [SEO de tiendas](https://developers.google.com/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites).

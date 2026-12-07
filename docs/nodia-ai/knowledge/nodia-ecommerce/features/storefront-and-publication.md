@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/storefront-seo.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/market-f0.md",
       "kind": "specification"
@@ -37,7 +41,7 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Especificación candidata de Market del 2026-12-07. Comprobación funcional pendiente."
+    "notes": "Especificación candidata de Market y SEO del 2026-12-07. Comprobación funcional pendiente."
   },
   "approval": null
 }
@@ -58,6 +62,12 @@ Los productos se cargan en Market → Productos. F0 prevé categorías planas
 administradas desde Ecommerce. En la ficha privada, el dueño o
 `super_admin` abre un selector para asignar varias categorías a cada
 producto. La tienda pública usa una revisión publicada desde F1.
+El catálogo público previsto incluye fichas y categorías con URLs
+estables. La publicación habilita su presencia en el sitemap del
+dominio. El HTML, el precio y los datos estructurados proceden de la
+proyección de la tienda. La elegibilidad en Google depende también
+del tipo de página y de si la compra está habilitada.
+[Render y SEO](../../../../features/nodia-ecommerce/implementation/storefront-seo.md) ·
 [Alcance F0](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §3](../../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata).
 
@@ -93,9 +103,10 @@ editorial y revisión vigente. [ADR-128 propuesto](../../../../architecture/deci
 
 ## Filtros e informes
 
-Colección y búsqueda son candidatos iniciales. Estado, canal y datos de
-publicación se filtran desde el administrador autorizado. PENDIENTE de DTO,
-orden estable de paginado, idioma, moneda y regla de caché del índice.
+Categorías y colecciones públicas tienen páginas enlazables. El
+buscador de la tienda devuelve resultados con `noindex`. Estado,
+canal y datos de publicación se filtran desde el administrador
+autorizado. La caché y el paginado requieren verificación por tienda.
 
 ## Vista previa, confirmación y recuperación
 
@@ -117,3 +128,4 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | 1 | Proyección propia en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md) y [auditoría](../../../../features/nodia-ecommerce/nodia-reuse-audit.md). | Contexto documental | Probar el vínculo de SKU y la publicación por tienda. |
 | 2 | Datos, autoridad y pruebas de catálogo detallados. | Contexto candidato | Calificar proyección, media y reservas antes de publicar. |
 | 3 | Categorías planas en Ecommerce y asignación múltiple desde la ficha de Productos. | Contexto candidato | Comprobar la carga por intención y la revisión del vínculo en F0. |
+| 4 | Catálogo rastreable, metadatos y sitemap por dominio. | Contexto candidato | Calificar el render en EC-F0-03 y verificar indexabilidad en EC-F1-08. |

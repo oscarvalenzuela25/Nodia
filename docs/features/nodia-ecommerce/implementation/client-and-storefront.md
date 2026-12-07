@@ -164,28 +164,26 @@ conflicto de edición, foco y recorrido responsive en ambos idiomas de UI.
 
 ## EC-F1-08 — Tienda pública y descubrimiento
 
-**Entrada.** Configuración, oferta, colección, medios y revisiones devueltos
-por F1-05. Modo de render fijado en F0-03.
+**Entrada.** Configuración, oferta, categorías, colecciones, medios y
+revisiones devueltos por F1-05. Modo de render calificado en F0-03.
+[Contrato de HTML e indexación](storefront-seo.md).
 
 1. Resolver tienda antes de montar el árbol. Aplicar tokens y
    vocabulario de la configuración publicada. Validar representación
    de logo, colores, tipografía y navegación desde el esquema permitido.
    Mantener navegación accesible y contenido semántico con encabezado y pie
    propios de la marca. El hostname canónico procede de Server.
-2. Montar Inicio `/` y Productos `/productos` como destinos fijos de
-   la plantilla publicada. Añadir la ficha `/productos/:slug`, búsqueda
-   `/buscar`, colecciones `/colecciones/:slug` y páginas previstas por
-   la plantilla bajo `/paginas/:slug`. Usar contenido y visibilidad
-   efectivos de la revisión publicada. Omitir las secciones desactivadas
-   de navegación y sitemap y devolver 404 para su ruta. Renderizar las
-   políticas vigentes e información precontractual desde la revisión
-   pública. Usar el error recuperable del carril de prerender o SSR
-   ante una caída de datos.
-3. Construir grilla y paginado desde API. Guardar filtros admitidos en la
-   URL, reiniciar cursor al cambiar búsqueda o colección y preservar una
-   selección válida al volver. Mantener carga inicial, revalidación,
-   sin resultados y error como estados observables. La vista de error
-   incorpora acción para volver a la colección o reintentar búsqueda.
+2. Montar Inicio `/` y Productos `/productos` de la plantilla publicada y
+   añadir ficha `/productos/:slug`, categorías `/categorias/:slug`,
+   colecciones `/colecciones/:slug`, búsqueda `/buscar` y páginas bajo
+   `/paginas/:slug`. Proyectar visibilidad y políticas vigentes. Resolver
+   el estado de la ruta antes de enviar HTML, incluido `404` para una
+   sección deshabilitada y `503` si falla una dependencia necesaria.
+3. Construir catálogo y categorías con enlaces HTML a páginas numeradas
+   y carga directa de cada página desde API. Guardar filtros admitidos
+   en la URL de búsqueda y reiniciar cursor al cambiar búsqueda u
+   orden. Preservar una selección válida al volver. Cubrir revalidación,
+   estado vacío y error con vuelta al listado o reintento local.
 4. Mostrar en ficha título, descripción, imágenes, selección de variante,
    precio, moneda, disponibilidad y acción de añadir. Resolver la
    variante con un ID estable. La UI muestra ausencias y agotado según
@@ -193,16 +191,18 @@ por F1-05. Modo de render fijado en F0-03.
    comprador y el checkout confirma disponibilidad mediante el contrato
    transaccional. Al conectar el carrito en F1-13, añadir sólo variantes
    vendibles y reflejar respuesta real de la API.
-5. Generar canonical, robots, sitemap y metadatos en el modo elegido.
-   Mantener datos estructurados y HTML alineados con el precio y
-   disponibilidad mostrados. Dar dimensiones a medios, generar
-   `srcset`/sizes según variantes reales y priorizar la imagen crítica.
-   Las URLs de búsqueda/filtros aplican el contrato de indexación de F0.
+5. Generar en servidor el canonical, robots, sitemap y metadatos
+   de cada dominio. Usar la misma proyección para los datos
+   estructurados, precio y disponibilidad visibles. Servir `noindex`
+   en búsqueda y filtros. Dar dimensiones a los medios, generar
+   `srcset` y `sizes` según variantes reales y priorizar la imagen
+   principal cuando sea el LCP.
 6. Comprobar hidratar, navegar por teclado y recuperar una actualización
    editorial, desde el dominio de A y B con el mismo slug, incluido el
    cambio de dominio canónico. Probar tamaños estrecho, tablet y
    escritorio, zoom y errores de imagen. Inspeccionar HTML y cabeceras
-   iniciales con JS deshabilitado.
+   iniciales con JS deshabilitado. Probar página 2, canonical de variante,
+   agotado, retiro, cambio de slug y sitemap con caché caliente.
 
 **Cierre.** Cada dominio expone su marca, catálogo, SEO y políticas, con
 precio y variante correctos. Un retiro o actualización editorial se ve

@@ -123,18 +123,13 @@ el negocio, la tienda y la acción. [Stack de Client](../../nodia-client/package
 [Guía de diseño](../../nodia-client/DESIGN.md) ·
 [Rutas estables](../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
 
-**Render público.** Comparar SSR con caché y prerender invalidado por revisión
-en F0. Usar el stack solicitado en ambos prototipos. Cada uno debe demostrar
-HTML del producto sin esperar hidratación, 404 real, metadatos coherentes,
-canónicos y sitemap por dominio, URL estable por producto y navegación
-indexable por colecciones. Medir cómo se actualiza una publicación y cómo se
-retira del CDN. Usar datos estructurados `Product` y `Offer` coherentes con el
-contenido visible, y `ProductGroup` cuando aplique a variantes. Limitar la
-indexación de búsquedas y facetas según reglas de URL y reservar páginas
-privadas para sesiones autorizadas. [Vite SSR](https://vite.dev/guide/ssr) ·
-[Prerender con React Router](https://reactrouter.com/how-to/pre-rendering) ·
-[Google sobre URLs de ecommerce](https://developers.google.com/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites) ·
-[Datos estructurados de variantes](https://developers.google.com/search/docs/appearance/structured-data/product-variants).
+**Render público.** La línea recomendada usa React Router 8 en Framework
+Mode con SSR en Node. La marca y el catálogo publicados se resuelven por
+dominio en un artefacto común, con HTML inicial, metadatos, enlaces y
+estado HTTP de la ruta. EC-F0-03 compara prerender por revisión y mide
+rendimiento, actualización y retirada con dos dominios. F1 implementa
+canónicos, paginación enlazable, sitemap por tienda y datos estructurados
+desde la misma proyección pública. [Stack, contratos y QA SEO](../features/nodia-ecommerce/implementation/storefront-seo.md).
 
 **Server.** Módulo vertical NestJS, TypeORM y PostgreSQL, con DTOs, controladores
 delgados y casos de uso. La versión HTTP existente aloja las superficies
@@ -232,7 +227,7 @@ entrega después de comprobar los riesgos de F0.
 | Carga de Market | En escritorio y móvil, comprobar cero solicitudes propias de Ecommerce antes de activarlo. Cubrir apertura directa, salida, errores con reintento local y cambio de negocio durante una lectura. [QA candidato F0](../features/nodia-ecommerce/implementation/market-f0.md#aceptación-a-incorporar-en-qa). |
 | Inventario y venta | Probar la última unidad entre POS y web, OCR y ajustes bajo reserva, cambio de precio concurrente, stock sin control, expiración, pago tardío, cancelación y devolución. Verificar transacciones con PostgreSQL y contratos existentes de POS. |
 | Incidencias de pago | Rechazo, abandono, retorno perdido, eventos duplicados/fuera de orden y caída durante el reembolso. Conciliar estado y monto por fuente, y comprobar alarmas y operación manual auditada. |
-| Móvil, a11y y SEO | Storefront y compra por teclado y lector, errores ligados a campos, manejo de foco, confirmación legible, varios anchos y moneda/idioma. Objetivo WCAG 2.2 AA en superficies propias, con recorrido externo separado por PSP. Verificar HTML, estado HTTP, canonical, sitemap y retiro. [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
+| Móvil, a11y y SEO | Storefront y compra por teclado y lector, errores ligados a campos, manejo de foco, confirmación legible, varios anchos y moneda/idioma. Objetivo WCAG 2.2 AA en superficies propias, con recorrido externo separado por PSP. Verificar HTML inicial, páginas enlazables, canonical, sitemap, variantes y retiro por dominio. [SEO por tienda](../features/nodia-ecommerce/implementation/storefront-seo.md) · [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
 | Rendimiento | Fijar presupuesto por ruta tras medir prototipo en móvil y escritorio. Para tráfico suficiente usar p75 de LCP, INP y CLS, con las referencias de 2,5 s, 200 ms y 0,1 respectivamente. Medir TTFB, invalidación, consultas por página y efectos de terceros. [Core Web Vitals](https://web.dev/articles/vitals) |
 | Comercial y regulatorio | Checkout transparente, textos y plazos parametrizados, operación de solicitudes de privacidad, comprobante, flujo de devolución y retención acordada por comercio. Identificar dependencias del operador y evidencia oficial en [integraciones](../features/nodia-ecommerce/integrations-and-chile.md). |
 | Release y soporte | Construir y promover el storefront como unidad versionada en CI/CD. Validar compatibilidad con Server/worker y migraciones aditivas, staging separado, restauración aislada, rollback de frontend y pausa de compras con recepción/conciliación activa. |

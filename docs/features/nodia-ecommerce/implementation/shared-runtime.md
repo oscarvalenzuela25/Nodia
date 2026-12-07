@@ -61,7 +61,7 @@ por host y la aceptación de compra fija las políticas que se mostraron.
 | Registro | Contrato propuesto |
 | --- | --- |
 | `ecommerce_store_content_revisions` | UUID y ámbito, revisión creciente por tienda, clave y versión de plantilla y configuración tipada por sección. F0 incluye `home`, `products` y las claves opcionales registradas con su `enabled`. F1 completa branding, tokens, navegación, políticas, publicación e historial. El borrador se edita con su versión y la publicación queda inmutable. |
-| Contenido y políticas | Página con slug y cuerpo tipado. Menú declarado por destino seguro. Políticas con `policyRevisionId`, tipo (condiciones, privacidad, entrega o postventa), texto, locale y referencia de contenido. Cada revisión referida por un pedido se conserva según su régimen. |
+| Contenido y políticas | Página con slug y cuerpo tipado. En F1, título y descripción SEO opcionales en la misma revisión de contenido. Menú declarado por destino seguro. Políticas con `policyRevisionId`, tipo (condiciones, privacidad, entrega o postventa), texto, locale y referencia de contenido. Cada revisión referida por un pedido se conserva según su régimen. |
 | Selección efectiva | Puntero de contenido publicado por tienda, con revisión y fecha. FKs comprueban el ámbito de la revisión y activo media. El cambio de puntero y el trabajo de invalidación se guardan juntos. |
 | Activación de compra | Estado de tienda más habilitación de checkout por tienda y ambiente, revisión y evidencia de la cuenta/configuración usada. `acceptsNewOrders` se calcula desde estos hechos y sus precondiciones. Publicar catálogo y navegar F1.1 es posible con checkout deshabilitado. |
 

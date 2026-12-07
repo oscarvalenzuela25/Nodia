@@ -62,7 +62,7 @@ host, navegador, alcance y estado inicial del simulador o PSP.
 | EC-QA-04 | F1.1 · UI | Dar de alta los SKUs en Productos y enlazarlos a una ficha simple y otra con dos variantes en Ecommerce. Revisar precio normal/oferta, opciones, agotado, imagen y revisión. Probar guardado concurrente. | SKU, moneda y proyección correctos. Conflicto recuperable conserva borrador e intención. |
 | EC-QA-05 | F1.1 · HTTP/objeto | Cargar medio válido e inválido. Publicar con portada, retirar revisión y repetir trabajo de media. Leer URL anterior desde el dominio correcto, otro y fuera de sesión. | El derivado coincide con revisión publicada, originales privados y retirada según política comprobada. |
 | EC-QA-06 | F1.1 · formatos/importación | Importar productos desde Productos. En la pestaña Ecommerce, revisar vínculos a SKUs existentes y probar CSV con SKU faltante, ajeno, duplicado u opciones incompatibles. Repetir confirmación y recuperar una respuesta perdida. | Cada flujo conserva su vista previa y recibo. Los SKUs se crean en Productos y los vínculos en Ecommerce. Los grupos inválidos se pueden corregir sin duplicar efectos. |
-| EC-QA-07 | F1.1 · SEO | Pedir HTML y cabeceras sin JS para inicio, colección y producto. Abrir sitemap de A y B, variante y página retirada. | Dominio, canonical, datos estructurados, imágenes, estado HTTP y catálogo coinciden. Rutas privadas quedan fuera del índice. |
+| EC-QA-07 | F1.1 · SEO | Pedir HTML y cabeceras sin JS para inicio, categoría, página 2 y ficha en A/B. Inspeccionar enlaces, variante, agotado, retiro, búsqueda, slug anterior y sitemap. Repetir con la caché caliente tras publicar. | Canónicos, HTML, datos estructurados y oferta coinciden por dominio. `noindex`, redirecciones y estados HTTP cumplen el [contrato de indexación](storefront-seo.md#rutas-y-reglas-de-indexación). |
 | EC-QA-08 | F1.1 · UI | Buscar y filtrar en Market → Ecommerce. Cambiar a Productos, volver con historial, usar teclado y reintento. Cambiar de negocio y entregar una respuesta atrasada en laboratorio. | Filtros y foco coherentes. Las solicitudes de Ecommerce se inician en su pestaña y las respuestas tardías quedan en su ámbito. Error conserva contenido permitido. |
 | EC-QA-09 | F1.2 · UI visitante | Agregar, modificar y eliminar líneas. Abrir en dos pestañas y usar una revisión antigua. Cambiar disponibilidad y selección desde el catálogo. | Cantidad absoluta, versión fresca y recuperación guiada. La reserva empieza en el checkout. |
 | EC-QA-10 | F1.2 · UI/SQL | Cotizar despacho admitido y dirección fuera de cobertura, elegir retiro, cambiar cantidad y cambiar costo o precio entre resumen y envío. | Desglose y costos del servidor, sólo método elegible, revisión de importe obligatoria. Aceptación guarda revisión exacta. |
@@ -168,6 +168,10 @@ autorizado el efecto correspondiente.
    alias, sitemap, rutas de tienda, media y caché. Acreditar apertura del
    entorno real y conservar una referencia del último build compatible.
    Validar que una falla de alta de B no cambia el contenido de A.
+   Con acceso autorizado de la tienda, verificar dominio en Search
+   Console, enviar sitemap y registrar inspección de URLs representativas.
+   El feed comercial se califica cuando la compra esté habilitada.
+   [Validación SEO por tienda](storefront-seo.md#secuencia-de-validación).
 4. Ejecutar prueba de checkout por cada modo habilitado con su cuenta.
    Cuando el usuario autorice el cobro real de calificación, usar una
    sesión de prueba de acceso restringido con el mismo módulo y contrato

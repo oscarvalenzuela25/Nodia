@@ -2,7 +2,7 @@
 
 > Estado propuesto. La viabilidad se prueba en F0.
 > Fecha 2026-12-04.
-> Actualización del alcance administrativo solicitada el 2026-12-07.
+> Alcance administrativo y recomendación de render actualizados el 2026-12-07.
 
 ## Contexto
 
@@ -54,6 +54,12 @@ determinan si el inventario compartido es viable desde el piloto.
   resuelven el ámbito por un intento y conexión persistidos, con verificación
   propia del proveedor y del medio. Una señal del browser sólo inicia
   observación o el paso server-to-server que documenta el PSP.
+- Probar React Router 8 en Framework Mode con SSR en Node como línea
+  base de la tienda pública. Resolver el ámbito y la revisión efectiva
+  antes de servir HTML, canonical, datos estructurados o sitemap.
+  EC-F0-03 compara prerender por revisión y mide vigencia, caché y
+  rendimiento de la proyección pública de Server.
+  [Render y SEO por dominio](../../features/nodia-ecommerce/implementation/storefront-seo.md).
 - Hacer explícito el ámbito en todas las consultas y escrituras. Usar FKs
   compuestas donde sirvan para impedir asociaciones cruzadas y constraints
   para unicidad por ámbito. Incluirlo en caché, objetos, cursores, trabajos,
