@@ -97,9 +97,11 @@ selectiva y el SSR en Node con caché HTTP. Ambos usan Framework Mode
 de React Router y la proyección del módulo en `nodia-server`.
 [Contrato de SEO](storefront-seo.md#entrega-estática-y-regeneración-selectiva).
 El [estudio de despliegue](deployment-feasibility.md) ya verificó
-export estático y Next.js standalone con ISR en local. La adopción
-requiere medir la carga en el VPS y la vigencia del contenido en CDN
-con el presupuesto actual de infraestructura.
+export estático y Next.js standalone con ISR en local. El
+[ensayo de RAM](deployment-feasibility.md#ram-del-vps-y-ensayo-de-regeneración)
+comprobó margen para regenerar 27 páginas sintéticas en el VPS. La
+adopción requiere medir publicación, lecturas concurrentes y
+vigencia del contenido en CDN con el presupuesto actual.
 
 1. Construir las dos muestras con versiones bloqueadas y build de
    producción. Usar el mismo parser de datos, rutas, CSS, imágenes y

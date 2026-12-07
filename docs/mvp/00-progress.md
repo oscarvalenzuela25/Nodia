@@ -6,7 +6,10 @@ como candidato. EC-F0-03 queda pendiente de comparar la carga, entrega
 y retiro de páginas con el carril SSR y caché HTTP en dos dominios.
 El estudio verificó Next.js exportado y Next.js standalone con ISR en
 local. El candidato conserva Cloudflare Pages y Truobox/Nginx como
-referencia de presupuesto.
+referencia de presupuesto. En Truobox, el mínimo observado de RAM
+disponible durante siete días fue 5,72 GiB. La regeneración sintética
+de 27 páginas alcanzó 74,2 MiB de pico RSS por proceso. Queda por
+calificar la integración con catálogo y CDN.
 [Render y SEO técnico](../features/nodia-ecommerce/implementation/storefront-seo.md) ·
 [Viabilidad del despliegue](../features/nodia-ecommerce/implementation/deployment-feasibility.md).
 

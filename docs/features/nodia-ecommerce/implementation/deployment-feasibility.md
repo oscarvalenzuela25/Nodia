@@ -1,8 +1,9 @@
 # Viabilidad de CDN, SSR y Next.js en el despliegue de Nodia
 
 > Estudio del 2026-12-07. Incluye revisión del despliegue versionado,
-> precios publicados y prueba de compatibilidad local de Next.js.
-> La capacidad y la facturación efectiva del entorno se califican en EC-F0-03.
+> precios publicados, compatibilidad local de Next.js y prueba acotada
+> de memoria en el VPS. La integración completa y la facturación
+> efectiva del entorno se califican en EC-F0-03.
 
 **Resultado.** Mantener React Router para F1 y probar HTML generado al
 publicar, servido por Nginx en el VPS actual con Cloudflare Free delante.
@@ -21,9 +22,11 @@ plan. [Render, regeneración y SEO](storefront-seo.md).
 | API y worker | El plan de producción sitúa Nest y el worker en Truobox con systemd. Nginx publica el endpoint de API. Redis es local y PostgreSQL está en Northflank según el plan de producción. Un origen para la tienda requiere un vhost de Nginx y su artefacto propio. Un render Node se conecta a la API publicada de Ecommerce con el ámbito verificado. [Proxy y unidades](../../../../ops/production/README.md#publicación-https-de-la-api) · [Topología](../../../mvp/99-production-deployment-and-cicd-plan.md#2-topología-objetivo). |
 | Capacidad y almacenamiento | El inventario histórico registra 4 vCPU y 7,8 GiB provisionados en el VPS. API, worker y servicios residentes comparten recursos. R2 ya tiene usos de almacenamiento privado y custodia. Para el primer ensayo, usar artefactos en disco en el VPS con rotación por revisión y medir su tamaño. [Inventario y despliegue](../../../mvp/99-production-deployment-and-cicd-plan.md) · [Contrato de medios privados](../../../architecture/decisions/ADR-126-product-detail-gallery-commit.md). |
 
-La topología y los recibos acreditan componentes instalados. El margen de
-CPU, memoria y disco durante el tráfico real y el consumo restante de
-Cloudflare requieren medición de la VM y lectura de la cuenta. Las tarifas
+La topología y los recibos acreditan componentes instalados. La
+[lectura del VPS](#ram-del-vps-y-ensayo-de-regeneración) registra
+el margen de memoria observado y el consumo del render sintético.
+La integración con escrituras, el presupuesto de disco y el consumo
+restante de Cloudflare requieren sus propias mediciones. Las tarifas
 de abajo son públicas y expresadas en USD.
 
 ## Cómo sirve una página el CDN
@@ -124,8 +127,27 @@ final y su vigencia. [ISR y reescrituras](https://nextjs.org/docs/app/guides/inc
   a CLP 1.500. El registro de renders tras el cambio contiene sólo
   esa ficha. B y la otra ficha de A conservaron su resultado.
 - **Alcance.** Compatibilidad de build y efecto selectivo de ISR
-  verificados con datos sintéticos. Capacidad de Truobox, despliegue
-  Linux y propagación real del CDN siguen en el ensayo EC-F0-03.
+  verificados con datos sintéticos. La integración Linux de este
+  candidato y propagación del CDN siguen en el ensayo EC-F0-03.
+
+## RAM del VPS y ensayo de regeneración
+
+Medición del **2026-12-07, entre 02:22 y 02:27 CLST**, en el VPS de
+Truobox con API, worker y Nginx activos.
+
+| Lectura | Resultado |
+| --- | --- |
+| RAM utilizable y disponible | `MemTotal` de **7,75 GiB** y `MemAvailable` de **6,12 GiB**. `MemFree` era **0,49 GiB**. El kernel registraba **3,21 GiB** de caché de archivos y **2,57 GiB** de estructuras recuperables. [Memoria disponible en Linux](https://www.kernel.org/doc/html/latest/filesystems/proc.html#meminfo). |
+| Historial de sysstat | **1.008 muestras** de los siete días anteriores, aproximadamente una cada 10 minutos. De 2026-11-30 02:30 a 2026-12-07 02:20 CLST. Mínimo observado **5,72 GiB**, percentil 5 **6,04 GiB** y mediana **6,15 GiB** disponibles. |
+| Prueba en el VPS | Tres ejecuciones secuenciales con Linux x64, Node 24.22.2, React 19.2.8, MUI 9.3.1 y Emotion 11.14.0. Cada ejecución generó **24 fichas y 3 listados de 24 tarjetas**, con CSS y metadatos, y escribió 621.574 bytes en un directorio temporal. |
+| Consumo de la prueba | **74,2 MiB** de pico RSS de Node y **1,29–1,31 s** por lote. El proceso usó una unidad temporal de usuario con límite de 192 MiB y 25 % de un núcleo. Cero terminaciones por falta de memoria en el ensayo. La unidad y los archivos temporales se retiraron y API, worker y Nginx seguían activos. |
+
+**Resultado por RAM.** El carril de HTML generado por lotes cabe en
+el VPS actual para la carga ensayada. Usar un trabajo a la vez y un
+presupuesto inicial de **512 MiB** para medir el generador ya integrado.
+La prueba usó fichas sintéticas y escritura local. EC-F0-03 debe medir
+las consultas al catálogo, la publicación y purga reales y la latencia
+de Nodia bajo carga concurrente.
 
 ## Prueba de adopción con el presupuesto actual
 
