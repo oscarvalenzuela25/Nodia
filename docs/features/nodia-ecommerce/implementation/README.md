@@ -18,7 +18,9 @@ encaje con Pages, Truobox y Nginx, las cuotas de Cloudflare y la prueba
 local de Next.js estático y con ISR.
 El [discovery de F1](f1-scope.md) registra el catálogo como primera
 salida pública, los productos simples y variantes, las categorías
-de F0 y el dominio existente del comercio piloto.
+de F0 y el dominio existente del comercio piloto. El
+[boceto de la vitrina](storefront-design.md) propone la composición de
+Inicio, Catálogo y Ficha para una tienda de ejemplo.
 
 ## 1. Punto de entrada
 

@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — boceto de vitrina, 2026-12-07.** Casa Bruma sirve
+de comercio de ejemplo para revisar Inicio, Catálogo y Ficha en móvil
+y escritorio. Quedan por validar la composición con una segunda marca
+y diseñar la colección y los filtros iniciales de F2.
+[Boceto y recorrido](../features/nodia-ecommerce/implementation/storefront-design.md).
+
 **Nodia Ecommerce — vitrina primero, 2026-12-07.** Se confirmó completar
 la vitrina de F1.1 y su ampliación de F2 con colecciones manuales,
 atributos y filtros. El modelo conjunto de checkout, cobro y despacho

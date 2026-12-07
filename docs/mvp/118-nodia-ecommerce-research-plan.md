@@ -263,6 +263,12 @@ autorización aisladas para roles específicos.
   una ampliación. [Decisiones de F1.1](../features/nodia-ecommerce/implementation/f1-scope.md#decisiones-confirmadas-el-2026-12-07).
 - [x] **EC-00.0e** Confirmar la vitrina completa antes de diseñar
   checkout, cobro y despacho. [Orden de producto](../features/nodia-ecommerce/implementation/f1-scope.md#secuencia-confirmada).
+- [x] **EC-00.0f** Bosquejar Inicio, Catálogo y Ficha en móvil y
+  escritorio a partir de un comercio de ejemplo.
+  [Boceto y estados](../features/nodia-ecommerce/implementation/storefront-design.md).
+- [ ] **EC-00.0g** Afinar el boceto con una segunda marca de ejemplo
+  y extenderlo al primer corte de F2 con colecciones y filtros.
+  [Cierre de diseño](../features/nodia-ecommerce/implementation/storefront-design.md#cierre-de-esta-revisión).
 - [ ] **EC-00.1** Calificar la frontera de tienda, negocio, dominio y render
   para la vitrina de F0.
   Iniciar en [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio)

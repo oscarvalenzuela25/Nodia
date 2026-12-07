@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 6,
+  "revision": 7,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -15,6 +15,10 @@
   "sources": [
     {
       "path": "docs/features/nodia-ecommerce/implementation/f1-scope.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/storefront-design.md",
       "kind": "specification"
     },
     {
@@ -73,6 +77,10 @@ dominio. HTML, precio y datos estructurados proceden de la proyección
 de la tienda. La visibilidad de la ficha y la habilitación de compra
 son estados distintos. Las colecciones manuales quedan en una ampliación.
 [Discovery de F1](../../../../features/nodia-ecommerce/implementation/f1-scope.md).
+El boceto de F1.1 recorre Inicio, Catálogo y Ficha en móvil y
+escritorio con Casa Bruma, una tienda ficticia. Los textos, medios y
+precios son ilustrativos y la composición sigue pendiente de revisión.
+[Boceto y estados](../../../../features/nodia-ecommerce/implementation/storefront-design.md).
 La entrega candidata genera sólo las páginas afectadas por cambios en
 la publicación y las sirve desde CDN. La cotización comprueba los
 precios y existencias vigentes en Server.
@@ -140,3 +148,4 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | 4 | Catálogo rastreable, metadatos y sitemap por dominio. | Contexto candidato | Calificar el render en EC-F0-03 y verificar indexabilidad en EC-F1-08. |
 | 5 | Entrega desde CDN y regeneración selectiva de páginas al publicar. | Contexto candidato | Medir carga, vigencia y retiro en EC-F0-03. |
 | 6 | Catálogo público F1.1, SKUs y categorías de F0 en un dominio del comercio. | Contexto de discovery | Verificar catálogo, dominio y publicación en dos tiendas. |
+| 7 | Boceto de Inicio, Catálogo y Ficha con un comercio ficticio. | Contexto de discovery | Revisar composición y estados en móvil y escritorio. |

@@ -44,6 +44,11 @@ El orden del trabajo de producto es el siguiente.
 
 ### Criterio de cierre de la vitrina
 
+El [boceto de Casa Bruma](storefront-design.md) concreta Inicio,
+Catálogo y Ficha en móvil y escritorio con un comercio de ejemplo.
+Quedan por revisar la composición y su adaptación a una segunda marca,
+y por diseñar las colecciones y filtros del primer corte de F2.
+
 Preparar el diseño de escritorio y móvil de Inicio, Productos,
 categorías, colecciones y ficha con galería y variantes. Acordar cómo
 se ven la marca, navegación, pie, búsqueda, filtros y secciones
