@@ -207,7 +207,7 @@ pruebas de pago](../features/nodia-ecommerce/integrations-and-chile.md).
 | Entrega | Contenido | Resultado para cerrar el alcance |
 | --- | --- | --- |
 | F0 · Market y viabilidad | Implementar la pestaña bajo demanda, borrador de secciones fijas y categorías planas. Permitir asignación múltiple desde la ficha del producto. Probar ámbito tienda/negocio, dominio/caché, SKU rastreado y transacción con POS. Comparar render y pasarelas y relevar obligaciones del comercio. | Borrador recuperable por negocio, cero solicitudes del panel antes de abrirlo, evidencia A/B, última unidad bajo concurrencia, resultado incierto de pago y comparación de SEO. [F0 de Market](../features/nodia-ecommerce/implementation/market-f0.md). |
-| F1.1 · Tienda y catálogo | Ampliar la configuración, habilitar dominio y proyectar públicamente la revisión publicada de la plantilla. Incorporar políticas, variantes, colecciones, búsqueda, precios, disponibilidad, medios, importación de productos desde Productos y SEO. | La misma versión crea ambas tiendas y el comprador encuentra sus productos. Probar alta comercial en Productos, vínculo editorial en Ecommerce, publicación, retirada e invalidación. |
+| F1.1 · Tienda y catálogo | Publicar la plantilla y catálogo en un dominio existente del comercio. Incorporar categorías de F0, productos simples y variantes por SKU, búsqueda, precios, disponibilidad informativa acreditada, medios, alta desde Productos y SEO. | La misma versión crea A/B con aislamiento comprobado. La primera tienda pública presenta su revisión vigente, con checkout deshabilitado. Comprobar publicación, retirada e invalidación. [Alcance F1](../features/nodia-ecommerce/implementation/f1-scope.md). |
 | F1.2 · Compra completa | Carrito, invitado, cálculo, reserva, un PSP alojado y seguimiento básico. Validar despacho por zona, retiro, impuestos y fiscalización según el comercio piloto. | Compra, rechazo, expiración, duplicado, retiro, seguimiento, recuperación sin retorno y pago tardío comprobados. |
 | F1.3 · Operación y piloto | Gestión de pedidos, preparación, avisos, devolución y reembolso básico, conciliación, informes y export iniciales, soporte, backup/restauración y plan de corte. | Dos recorridos aislados con catálogo e identidad diferentes. Piloto cobrable condicionado a validación del comercio, cobro y devolución reales autorizados, conciliación y emisión fiscal si aplica. |
 | F2 · Madurez local y omnicanal | Varias ubicaciones, transferencias, transportistas y etiquetas, cuenta e historial, autoservicio y cambios, cupones y promociones combinables, automatizaciones, campañas, integraciones POS, reportes y canales. | Stock y pedidos sincronizados entre canales, reembolsos/fulfillment parcial y auditoría. Cada canal externo se califica por cuenta y país. |
@@ -256,6 +256,10 @@ autorización aisladas para roles específicos.
   y Preguntas frecuentes, borrador interno, categorías planas, asignación
   múltiple desde la ficha y operación por dueño o `super_admin`.
   [EC-F0-08 y EC-F0-09](../features/nodia-ecommerce/implementation/market-f0.md).
+- [x] **EC-00.0d** Registrar las decisiones del primer catálogo público de
+  F1.1. Productos simples y variantes por SKU, navegación por categorías
+  de F0 y dominio existente del comercio. Las colecciones se incorporan en
+  una ampliación. [Decisiones de F1.1](../features/nodia-ecommerce/implementation/f1-scope.md#decisiones-confirmadas-el-2026-12-07).
 - [ ] **EC-00.1** Calificar la frontera tienda, negocio e inventario de F0.
   Iniciar en [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio)
   y continuar con los ensayos de ámbito, render e inventario.

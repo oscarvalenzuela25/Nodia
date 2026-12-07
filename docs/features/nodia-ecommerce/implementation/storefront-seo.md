@@ -41,7 +41,7 @@ con SSR y caché HTTP usando el mismo conjunto de datos A/B.
    agrupa revisiones pendientes por tienda. Acumular cambios desde
    el manifiesto activo hasta la revisión objetivo para calcular las
    rutas con las referencias anteriores y nuevas de ficha, variante,
-   categoría, colección, portada y sitemap. Una edición del borrador
+   categoría, portada y sitemap. Una edición del borrador
    conserva la revisión pública.
 2. Renderizar sólo las representaciones afectadas con el host,
    la tienda y la revisión objetivo verificados. Usar los mismos
@@ -90,7 +90,7 @@ con SSR y caché HTTP usando el mismo conjunto de datos A/B.
 | Cambio publicado | Páginas a revisar |
 | --- | --- |
 | Título, imagen, contenido o precio de un producto | Su ficha, las variantes cuya representación cambia y los listados o bloques de Inicio donde se muestra el dato. Actualizar la entrada de sitemap si cambia su URL o `lastmod` efectivo. |
-| Alta, retiro, cambio de slug o de categoría | Ficha, rutas anteriores y nuevas, listados afectados y sitemap. Recalcular las páginas de las categorías o colecciones en que cambia la pertenencia o el orden. Reutilizar las páginas cuyo contenido no cambió. Resolver redirección o retiro junto al cambio de enlace. |
+| Alta, retiro, cambio de slug o de categoría | Ficha, rutas anteriores y nuevas, listados afectados y sitemap. Recalcular las páginas de las categorías en que cambia la pertenencia o el orden. Reutilizar las páginas cuyo contenido no cambió. Resolver redirección o retiro junto al cambio de enlace. |
 | Variación de existencias | Regenerar cuando cambia el estado de disponibilidad que muestra la página o su JSON-LD, por ejemplo de disponible a agotado. Los movimientos con el mismo estado se gestionan en Server. |
 | Cambio general de marca, moneda, idioma o plantilla | Revisar todas las páginas de la tienda cuya presentación o enlaces dependan del cambio. Relacionar el HTML y datos de navegación con la build que sirve sus assets. |
 
@@ -107,7 +107,8 @@ página comprable. [Datos de ofertas en Google](https://developers.google.com/se
 | Ruta o estado | Respuesta y descubrimiento |
 | --- | --- |
 | Inicio `/` y catálogo `/productos` | `200` y canonical propio al publicarse. Enlazar categorías y fichas desde navegación y listados con `<a href>` visible. |
-| Categoría `/categorias/:slug` | Página estable candidata para las categorías planas. Indexable si tiene contenido publicado y productos públicos. Enlazar cada producto a su única URL canónica. Una colección editorial `/colecciones/:slug` tiene su propia página cuando aporta una selección o un contenido distinto. |
+| Categoría `/categorias/:slug` | Página estable para las categorías planas de la primera salida. Indexable si tiene contenido publicado y productos públicos. Enlazar cada producto a su única URL canónica. |
+| Ampliación · `/colecciones/:slug` | Contrato candidato para una selección editorial distinta, a retomar cuando se incorpore la gestión de colecciones. |
 | Ficha `/productos/:slug` | `200` y canonical propio mientras esté publicada. Si puede volver a venderse, una ficha vigente agotada conserva el `200`, su contenido y su estado de disponibilidad. Mantener el mismo canonical aunque se enlace desde varias categorías. |
 | Variante `/productos/:slug?variante=<id>` | Abrir directamente la opción válida y mostrar su oferta en el HTML. Usar un canonical único en la ficha base del grupo para el diseño de variantes en una página. Un ID que no pertenece a la oferta pública devuelve `404`. |
 | Paginación `?page=2` y siguientes | Usar un número estable por página, `<a href>` para avanzar y volver y canonical propio de cada página válida. La primera usa la URL sin `page`. Una página superior a las disponibles devuelve `404`. El cursor revisable de la API se usa en búsquedas y filtros interactivos. |

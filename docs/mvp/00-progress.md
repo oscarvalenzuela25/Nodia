@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — discovery F1 del 2026-12-07.** Se confirmó publicar
+el catálogo primero, con productos simples y variantes por SKU,
+categorías de F0 y dominio existente del comercio. Las colecciones
+quedan en una ampliación. Se detalló la evidencia por entrega y el
+alcance de catálogo, compra en sandbox y apertura comercial.
+[Decisiones y alcance de F1](../features/nodia-ecommerce/implementation/f1-scope.md).
+
 **Nodia Ecommerce — stack y SEO del 2026-12-07.** Se documentó HTML
 servido desde CDN y regeneración selectiva con React Router 8 en Node
 como candidato. EC-F0-03 queda pendiente de comparar la carga, entrega

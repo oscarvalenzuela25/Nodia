@@ -16,10 +16,10 @@ host, navegador, alcance y estado inicial del simulador o PSP.
 
 1. Crear dos negocios A/B y sus dominios de prueba en la base descartable
    F0. Sembrar por comandos de prueba compatibles con el esquema actual,
-   con una referencia de ronda que se pueda retirar. Preparar catálogo
-   simple y con variantes, números de pedido equivalentes entre tiendas,
-   control de stock fraccionario legado, casos de precio cero y
-   configuración histórica y de prueba. Usar valores verificados con DB.
+   con una referencia de ronda que se pueda retirar. Para F1.1 preparar
+   catálogo simple y con variantes, casos de precio cero y configuración
+   histórica. Para F1.2 añadir pedidos, reservas, SKU fraccionario
+   legado y el ambiente de pago del alcance. Usar valores verificados con DB.
 2. Crear pruebas atómicas cerca del comportamiento. Cubrir parser y
    normalizador de host, políticas y cantidades de inventario, cálculo e
    importes exactos, máquina de estados, parser de PSP, reembolso,
@@ -59,7 +59,7 @@ host, navegador, alcance y estado inicial del simulador o PSP.
 | EC-QA-01 | F1.1 · UI aislada | Abrir los negocios A y B. En cada detalle entrar a Market → Ecommerce y configurar marca, moneda, locale, aviso y navegación. Abrir sus tiendas en ventana privada. | Mismo build, configuración por tienda, identidades y recibos distintos. |
 | EC-QA-02 | F1.1 · HTTP/edge | Probar host no registrado, pendiente, alias verificado, cambio de dominio canónico y retiro. Calentar A y B en sentido cruzado. | 404 o redirect definido. Canónico y TLS coherentes. Sin referencias cruzadas. |
 | EC-QA-03 | F1.1 · autorización aislada | Entrar desde `/business/:id?section=ecommerce` con el dueño de A y repetir las acciones con colaboradores según sus permisos, un miembro revocado y un usuario sin módulo. Repetir con IDs de B. | Autoridad de `/business`, ámbito y acción comprobados sobre la ruta y la API. Los recibos se consultan bajo autoridad vigente. |
-| EC-QA-04 | F1.1 · UI | Dar de alta los SKUs en Productos y enlazarlos a una ficha simple y otra con dos variantes en Ecommerce. Revisar precio normal/oferta, opciones, agotado, imagen y revisión. Probar guardado concurrente. | SKU, moneda y proyección correctos. Conflicto recuperable conserva borrador e intención. |
+| EC-QA-04 | F1.1 · UI | Dar de alta SKUs en Productos, asignarles categorías y enlazarlos a una ficha simple y otra con dos variantes en Ecommerce. Revisar precio, opciones, disponibilidad confirmada y desconocida, imagen y revisión. Probar guardado concurrente. | SKU, moneda y proyección correctos. Mostrar una ficha por categoría cuando califica más de uno de sus SKUs. La disponibilidad desconocida queda sin indicador. Conflicto recuperable conserva borrador e intención. |
 | EC-QA-05 | F1.1 · HTTP/objeto | Cargar medio válido e inválido. Publicar con portada, retirar revisión y repetir trabajo de media. Leer URL anterior desde el dominio correcto, otro y fuera de sesión. | El derivado coincide con revisión publicada, originales privados y retirada según política comprobada. |
 | EC-QA-06 | F1.1 · formatos/importación | Importar productos desde Productos. En la pestaña Ecommerce, revisar vínculos a SKUs existentes y probar CSV con SKU faltante, ajeno, duplicado u opciones incompatibles. Repetir confirmación y recuperar una respuesta perdida. | Cada flujo conserva su vista previa y recibo. Los SKUs se crean en Productos y los vínculos en Ecommerce. Los grupos inválidos se pueden corregir sin duplicar efectos. |
 | EC-QA-07 | F1.1 · SEO | Pedir HTML y cabeceras sin JS para inicio, categoría, página 2 y ficha en A/B. Inspeccionar enlaces, variante, agotado, retiro, búsqueda, slug anterior y sitemap. Repetir con la caché caliente tras publicar. | Canónicos, HTML, datos estructurados y oferta coinciden por dominio. `noindex`, redirecciones y estados HTTP cumplen el [contrato de indexación](storefront-seo.md#rutas-y-reglas-de-indexación). |
@@ -70,11 +70,11 @@ host, navegador, alcance y estado inicial del simulador o PSP.
 | EC-QA-12 | F1.2 · simulador/PSP | Probar compra aprobada, rechazo, formulario abandonado y caso sin retorno. Confirmar desde el estado en tienda tras recargar. | Comparar intento, PSP/consulta, pedido, reserva y dato mostrado. Si queda incierto, mostrar su próximo paso permitido. |
 | EC-QA-13 | F1.2 · HTTP/worker | Interrumpir el transporte en creación, antes de guardar la respuesta y al recuperar. Repetir la intención, el callback y el arranque de worker. | Una creación/confirmación por efecto conforme al contrato. Referencia original o excepción por resultado incierto. |
 | EC-QA-14 | F1.2 · PostgreSQL/PSP | Forzar expiración y llegada de un cobro válido tardío con stock disponible y luego sin stock. | Reasignación explícita y única cuando aplica. Sin stock, conciliación visible y despacho bloqueado. |
-| EC-QA-15 | F1.2 · sesión invitada | Abrir pedido propio, recargar, canjear enlace y probar enlace vencido, repetido y de otra tienda. Pausar mientras un intento está abierto. | Proyección mínima, alcance y vencimiento correctos. Compra nueva bloqueada y seguimiento previo disponible según estado. |
+| EC-QA-15 | F1.2 · sesión invitada | Abrir pedido propio, recargar desde su sesión e intentar consultarlo desde otra sesión o tienda. Pausar mientras un intento está abierto. | Proyección mínima y alcance correctos. Compra nueva bloqueada y seguimiento previo disponible según estado. |
 | EC-QA-16 | F1.3 · UI/worker | Preparar, registrar guía, despachar y entregar. Preparar retiro en otro pedido, avisar y marcar recogido. Probar paso inválido y reenvío con misma intención. | Estados cronológicos, una operación válida por intención y aviso esperado en cada transición. |
 | EC-QA-17 | F1.3 · UI/PSP/SQL | Cancelar pendiente, y en otro pedido crear devolución con una y varias líneas. Registrar recepción y restitución parcial. Solicitar reembolso, simular corte y observar. | Reembolso conciliable, reposición trazable por línea, saldo y guardas de despacho correctos. |
 | EC-QA-18 | F1.3 · finanzas | Importar liquidación y repetir importación. Añadir diferencia de comisión o monto, dos monedas de muestra si se ejercita reporte multi, y registros de reembolso. | Casos por procedencia, totales del período y moneda exactos. La exportación excluye otra tienda y conserva huellas de origen. |
-| EC-QA-19 | F1.3 · fiscal/avisos | Probar confirmación de compra con copia de la revisión aceptada, emisor disponible/pendiente, rechazo de documento, reenvío y un rebote. | Referencia y vigencia observadas, sin documento duplicado, área de error operable y nueva evidencia de entrega. |
+| EC-QA-19 | F1.3 · fiscal/avisos | Probar confirmación con su revisión aceptada, canje del enlace y variantes vencida, repetida y de otra tienda. Cubrir emisor disponible/pendiente, rechazo de documento, reenvío y rebote. | Referencia, autorización y vigencia observadas. Documento único, error operable y nueva evidencia de entrega. |
 | EC-QA-20 | F1.1–F1.3 · UI | Usar 320/390/768/1440 px, zoom, teclado y lector en formularios, confirmaciones y compra. Revisar Error, Vacío, Carga y dato ausente, ES/EN en las superficies de UI. | Sin pérdida de foco o formulario, errores anunciados, acciones alcanzables y feedback traducido. Medir también en móvil físico antes del piloto cuando aplique al PSP. |
 | EC-QA-21 | F1.1–F1.3 · medición | Ejecutar perfiles de F0 en los hosts A/B y confirmar catálogo, carrito y compra con caché fría/caliente. | Presupuesto fijado en F0, resultados observados por ruta, consultas y carga de terceros. Identificar bloqueo o regresión concreta. |
 | EC-QA-22 | F1.3 · release | Restaurar en aislado, aplicar migraciones, arrancar old/new en combinaciones soportadas, simular fallo de worker y del canal de despliegue con un intento abierto. | Estado y recibos recuperados, sin duplicar cargos o efectos. Operador encuentra camino de pausa y recuperación soportado. |
@@ -118,8 +118,9 @@ y [operación Server](../../../../ops/production/README.md) en la base efectiva.
    real de cada componente y sus versiones de contrato. Registrar estados
    de preflight, resultado desconocido, finalización y conciliación.
 4. Aprovisionar staging con servicios, dominio y certificados de ensayo,
-   DB y almacenamiento aislados, PSP/aviso de prueba, secrets por
-   ambiente y configuración versionada por tienda. Separar origin público
+   DB y almacenamiento aislados, secrets por ambiente y configuración
+   versionada por tienda. Añadir el PSP de prueba para F1.2 y el canal
+   de avisos para F1.3. Separar origin público
    y administración. Demostrar DNS/certificado, lista de forwarding,
    CORS/CSRF, políticas de caché, salud de Server/worker, límites de
    tráfico, reloj y recuperación sin depender del proyecto Pages de
@@ -136,9 +137,11 @@ y [operación Server](../../../../ops/production/README.md) en la base efectiva.
    conteo y monto, reintentar sólo con recibo idempotente leído.
    Habilitar el worker y comprobar cola, leases, reintentos y
    observaciones de resultados pendientes antes de habilitar compras.
-7. Activar storefront con compras pausadas. Comprobar HTML, CDN,
-   expiración de tokens, navegación y puertos públicos. Ejecutar smoke
-   funcional de catálogo, prueba de compra controlada y retrocompatibilidad.
+7. Activar storefront con compras pausadas. Para F1.1 comprobar HTML,
+   CDN, navegación, puertos públicos y bloqueo de compras. Para F1.2
+   ejecutar compra controlada en sandbox y recuperación. Para F1.3
+   comprobar avisos, expiración de enlaces y operación del alcance.
+   Verificar retrocompatibilidad en cada ronda.
    Registrar versión activa de artefacto y compatibilidad de Server/worker.
    Ensayar retiro de versión y restauración aislada antes de proponer el
    corte del entorno del comercio.
@@ -150,10 +153,14 @@ configuración, storefront y Server/worker compatible.
 
 ## EC-F1-21 — Habilitar las tiendas del piloto
 
-**Entrada.** F1-19 y F1-20 por alcance, resultado de F0-06 y credenciales
-del comercio y dominio cuando se pase de prueba a producción. La
-activación de una cuenta, DNS externo o cobro requiere que se haya
-autorizado el efecto correspondiente.
+**Entrada.** F1-19 y F1-20 por alcance, perfil de F0-06 y dominio
+existente del comercio para su publicación. La activación comercial
+F1.3 requiere su cuenta y credenciales calificadas. Autorizar el
+efecto correspondiente antes de activar una cuenta, DNS externo o cobro.
+
+Los pasos de catálogo, dominio y apertura acreditan F1.1 con
+`acceptsNewOrders=false`. Las pruebas de cobro y operación acreditan
+la activación comercial de F1.3 en su propio recibo.
 
 1. Crear las dos tiendas en borrador con el mismo release desplegado.
    Replicar el proceso de alta por configuración, con distintas marcas,
@@ -194,11 +201,12 @@ autorizado el efecto correspondiente.
    remoto incierto exige conciliación por la referencia existente antes
    de decidir reenvío, refund o reapertura.
 
-**Cierre.** Recibo de piloto con versiones, dos altas, proveedor/cuenta y
-alcance de cada una, cobros/devoluciones y fiscalización comprobados para
-los comercios reales que correspondan. Registrar mantenimiento y
-responsables de pendientes, coste por comercio observado y alcance comercial
-que efectivamente se puede habilitar.
+**Cierre.** Para F1.1, recibo de dominio y catálogo público con revisión
+vigente, ámbito A/B verificado y compras deshabilitadas. Para F1.3,
+recibo de operación con versiones, altas, proveedor/cuenta y alcance de
+cada una, cobros/devoluciones y fiscalización probados para los
+comercios reales que correspondan. Registrar responsables, coste
+observado por comercio y alcance comercial efectivo.
 
 ## EC-F1-22 — Operar y recuperar por tienda
 

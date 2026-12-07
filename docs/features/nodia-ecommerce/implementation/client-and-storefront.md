@@ -131,8 +131,8 @@ controles con la autoridad efectiva de Server.
    | Ecommerce / Ajustes | Identidad visual, texto, locale/moneda/zona y configuración de retiro/entrega según disponibilidad. Editar por revisión, publicar la vista pública y presentar los requisitos para habilitar checkout. |
    | Ecommerce / Dominios | Host, prueba DNS, estado TLS, alias, canónico y retiro. Copiar el valor de verificación y observar el resultado. Informar alcance antes de confirmar dominio activo. |
    | Ecommerce / Publicaciones | Listado de fichas de tienda, búsqueda por título y SKU, filtros y acciones de publicación autorizadas. Vincular SKUs existentes de Productos y exportar la configuración. |
-   | Ecommerce / Ficha pública | Título, slug, texto, opciones, SKU vinculado, colección, medios y estado editorial. Guardar revisión y vista previa de la tienda. Publicar y retirar mediante acciones con recibo. |
-   | Ecommerce / Organización | Ampliar el contenido de las secciones fijas y la gestión de categorías de F0. Conservar la asignación de categorías en la ficha privada de Productos. Configurar colecciones editoriales según el contrato F1-03. |
+   | Ecommerce / Ficha pública | Título, slug, texto, opciones, SKU vinculado, medios y estado editorial. Guardar revisión y vista previa de la tienda. Publicar y retirar mediante acciones con recibo. |
+   | Ecommerce / Organización | Ampliar el contenido de las secciones fijas y la gestión de categorías planas de F0. La pertenencia a una categoría se edita desde la ficha privada de Productos. |
    | Productos / Importación | Alta comercial y actualización autorizada de SKUs, con vista previa, recibo y errores por fila. Los vínculos de tienda se gestionan desde Ecommerce para productos existentes. |
    | Ecommerce / Disponibilidad | Saldo, reservado y disponible por SKU con fuente e instante, cuando F1-09 esté listo. Enlazar el ajuste autorizado de Productos. |
 
@@ -164,8 +164,8 @@ conflicto de edición, foco y recorrido responsive en ambos idiomas de UI.
 
 ## EC-F1-08 — Tienda pública y descubrimiento
 
-**Entrada.** Configuración, oferta, categorías, colecciones, medios y
-revisiones devueltos por F1-05. Modo de render calificado en F0-03.
+**Entrada.** Configuración, catálogo, categorías, medios y revisiones
+devueltos por F1-05. Modo de render calificado en F0-03.
 [Contrato de HTML e indexación](storefront-seo.md).
 
 1. Resolver tienda antes de montar el árbol. Aplicar tokens y
@@ -175,7 +175,7 @@ revisiones devueltos por F1-05. Modo de render calificado en F0-03.
    propios de la marca. El hostname canónico procede de Server.
 2. Montar Inicio `/` y Productos `/productos` de la plantilla publicada y
    añadir ficha `/productos/:slug`, categorías `/categorias/:slug`,
-   colecciones `/colecciones/:slug`, búsqueda `/buscar` y páginas bajo
+   búsqueda `/buscar` y páginas bajo
    `/paginas/:slug`. Proyectar visibilidad y políticas vigentes. Resolver
    el estado de la ruta antes de enviar HTML, incluido `404` para una
    sección deshabilitada y `503` si falla una dependencia necesaria.
@@ -184,13 +184,13 @@ revisiones devueltos por F1-05. Modo de render calificado en F0-03.
    en la URL de búsqueda y reiniciar cursor al cambiar búsqueda u
    orden. Preservar una selección válida al volver. Cubrir revalidación,
    estado vacío y error con vuelta al listado o reintento local.
-4. Mostrar en ficha título, descripción, imágenes, selección de variante,
-   precio, moneda, disponibilidad y acción de añadir. Resolver la
-   variante con un ID estable. La UI muestra ausencias y agotado según
-   la oferta del servidor. El estado de inventario informado orienta al
-   comprador y el checkout confirma disponibilidad mediante el contrato
-   transaccional. Al conectar el carrito en F1-13, añadir sólo variantes
-   vendibles y reflejar respuesta real de la API.
+4. Mostrar título, descripción, imágenes, precio, moneda y las
+   variantes de la ficha con identificadores estables. Mostrar el
+   indicador de disponibilidad cuando la fuente esté calificada y
+   omitirlo si Server devuelve `unknown`. Habilitar la acción de añadir
+   en F1-13 con el carrito operativo y la tienda habilitada. La
+   cotización confirma existencia y precio mediante su contrato
+   transaccional.
 5. Generar el canonical, robots, sitemap y metadatos de cada dominio
    desde su publicación. Activar la representación del catálogo
    según el modo calificado en EC-F0-03. Usar la misma proyección para los datos

@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 5,
+  "revision": 6,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/f1-scope.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/storefront-seo.md",
       "kind": "specification"
@@ -54,7 +58,7 @@ El contrato técnico propone una proyección por revisión y tienda, incluida la
 
 ## Qué resuelve y qué significa
 
-Ecommerce proyectaría fichas públicas de producto, colecciones, ofertas y
+Ecommerce proyectaría fichas públicas de producto, categorías, ofertas y
 variantes por tienda. La [ficha privada de Negocios](../../businesses/features/product-detail-and-publication.md)
 ya documenta `is_publish` y su revisión editorial. La publicación en una tienda
 y la disponibilidad para vender son estados propuestos de Ecommerce.
@@ -62,11 +66,13 @@ Los productos se cargan en Market → Productos. F0 prevé categorías planas
 administradas desde Ecommerce. En la ficha privada, el dueño o
 `super_admin` abre un selector para asignar varias categorías a cada
 producto. La tienda pública usa una revisión publicada desde F1.
-El catálogo público previsto incluye fichas y categorías con URLs
-estables. La publicación habilita su presencia en el sitemap del
-dominio. El HTML, el precio y los datos estructurados proceden de la
-proyección de la tienda. La elegibilidad en Google depende también
-del tipo de página y de si la compra está habilitada.
+F1.1 contempla catálogo público con productos simples y variantes
+básicas ligadas a SKUs, categorías de F0 y un dominio existente del
+comercio. La publicación habilita su presencia en el sitemap del
+dominio. HTML, precio y datos estructurados proceden de la proyección
+de la tienda. La visibilidad de la ficha y la habilitación de compra
+son estados distintos. Las colecciones manuales quedan en una ampliación.
+[Discovery de F1](../../../../features/nodia-ecommerce/implementation/f1-scope.md).
 La entrega candidata genera sólo las páginas afectadas por cambios en
 la publicación y las sirve desde CDN. La cotización comprueba los
 precios y existencias vigentes en Server.
@@ -106,8 +112,8 @@ editorial y revisión vigente. [ADR-128 propuesto](../../../../architecture/deci
 
 ## Filtros e informes
 
-Categorías y colecciones públicas tienen páginas enlazables. El
-buscador de la tienda devuelve resultados con `noindex`. Estado,
+Las categorías públicas tienen páginas enlazables. El buscador
+de la tienda devuelve resultados con `noindex`. Estado,
 canal y datos de publicación se filtran desde el administrador
 autorizado. La caché y el paginado requieren verificación por tienda.
 
@@ -133,3 +139,4 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | 3 | Categorías planas en Ecommerce y asignación múltiple desde la ficha de Productos. | Contexto candidato | Comprobar la carga por intención y la revisión del vínculo en F0. |
 | 4 | Catálogo rastreable, metadatos y sitemap por dominio. | Contexto candidato | Calificar el render en EC-F0-03 y verificar indexabilidad en EC-F1-08. |
 | 5 | Entrega desde CDN y regeneración selectiva de páginas al publicar. | Contexto candidato | Medir carga, vigencia y retiro en EC-F0-03. |
+| 6 | Catálogo público F1.1, SKUs y categorías de F0 en un dominio del comercio. | Contexto de discovery | Verificar catálogo, dominio y publicación en dos tiendas. |

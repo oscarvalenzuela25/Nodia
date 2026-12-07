@@ -16,6 +16,9 @@ build de React Router en Node. EC-F0-03 lo compara con SSR y caché HTTP.
 La [viabilidad de despliegue](deployment-feasibility.md) documenta el
 encaje con Pages, Truobox y Nginx, las cuotas de Cloudflare y la prueba
 local de Next.js estático y con ISR.
+El [discovery de F1](f1-scope.md) registra el catálogo como primera
+salida pública, los productos simples y variantes, las categorías
+de F0 y el dominio existente del comercio piloto.
 
 ## 1. Punto de entrada
 
@@ -63,12 +66,12 @@ checkout cuando otro trabajo tenga cambios en curso.
 | EC-F0-07 | Decisiones, límites y evidencia reutilizable | F0-02 a F0-06 o F0-08 a F0-09 según carril | [Viabilidad](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril) |
 | EC-F1-01 | Ampliar Server y Client de F0, crear app pública, contratos y CI inicial | F0-02, F0-08 y decisión F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
 | EC-F1-02 | Tienda, dominio, configuración y autoridad | F1-01, F0-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración) |
-| EC-F1-03 | Producto de tienda, opciones, SKU, precio y colecciones | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
+| EC-F1-03 | Ficha web, variantes básicas, SKU y precio | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
 | EC-F1-04 | Publicación, revisiones y medios | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |
-| EC-F1-05 | API pública, búsqueda, páginas y caché | F1-03, F1-04 | [Plataforma](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) |
+| EC-F1-05 | API pública, búsqueda, categorías y caché | F0-09, F1-02 a F1-04. F1-09 para disponibilidad reservable | [Plataforma](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) |
 | EC-F1-06 | Importación comercial desde Productos y vínculos editoriales/export de tienda | F1-02, F1-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial) |
 | EC-F1-07 | Ampliar la administración en Market → Ecommerce | F0-09 y F1-02 a F1-06 por vista | [Aplicaciones](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) |
-| EC-F1-08 | Inicio, sección Productos, colecciones, resultados y ficha pública | F1-05, F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento) |
+| EC-F1-08 | Inicio, sección Productos, categorías, resultados y ficha pública | F1-05, F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento) |
 | EC-F1-09 | Reservas, conversión, devolución de stock y escritores de Negocios | F1-02, F1-03, evidencia F0-04 | [Plataforma](platform-catalog-inventory.md#ec-f1-09--inventario-transaccional-compartido) |
 | EC-F1-10 | Carrito, métodos de entrega y cotización | F1-03, F1-05, lectura de F1-09, datos aplicables F0-06 | [Compra](purchase-payments-fulfillment.md#ec-f1-10--carrito-y-cotización-reproducible) |
 | EC-F1-11 | Orden e intento de pago con reserva indivisible | F1-09, F1-10 | [Compra](purchase-payments-fulfillment.md#ec-f1-11--confirmación-invitada-pedido-y-reserva) |
@@ -85,8 +88,9 @@ checkout cuando otro trabajo tenga cambios en curso.
 | EC-F1-22 | Soporte, observabilidad, salida y restauración por comercio | F1-16 a F1-20 para ensayos, F1-21 para operación real | [Verificación y release](verification-and-rollout.md#ec-f1-22--operar-y-recuperar-por-tienda) |
 | EC-F2, EC-F3 y EC-E | Madurez local, mercados y ecosistema | Garantía F1 u otros prerrequisitos según ticket | [Expansión y paridad](parity-expansion.md) |
 
-F1.1 entrega F1-01 a F1-08 y usa disponibilidad informativa de catálogo hasta
-calificar las reservas. F1.2 prueba en sandbox el recorrido de compra con
+F1.1 entrega F1-01 a F1-08 y publica en un dominio existente del comercio.
+Usa disponibilidad informativa cuando hay fuente con vigencia comprobada.
+F1.2 prueba en sandbox el recorrido de compra con
 F1-09 a F1-13 y la lectura privada básica de F1-14. La operación de despacho
 y retiro, reembolso desde el panel y entrega por correo del acceso a pedido
 se verifican en F1.3, que completa F1-14 a F1-22. Aplicar F1-19 y F1-20 a cualquier
