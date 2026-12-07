@@ -270,6 +270,11 @@ autorización aisladas para roles específicos.
   del primer corte de F2 con colecciones, atributos y filtros.
   [Comparación](../features/nodia-ecommerce/implementation/storefront-design.md#la-misma-plantilla-en-un-minimarket) ·
   [Propuesta de F2](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md).
+- [ ] **EC-00.0h** Revisar el flujo editorial del dueño en Market,
+  desde el borrador hasta la vista pública y el retiro de fichas.
+  Usar Almacén Naranjo como ejemplo y el boceto como referencia
+  provisional.
+  [Recorrido editorial](../features/nodia-ecommerce/implementation/f1-scope.md#recorrido-editorial-a-revisar-en-market).
 - [ ] **EC-00.1** Calificar la frontera de tienda, negocio, dominio y render
   para la vitrina de F0.
   Iniciar en [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio)

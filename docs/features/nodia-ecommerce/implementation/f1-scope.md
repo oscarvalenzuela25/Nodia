@@ -47,7 +47,8 @@ El orden del trabajo de producto es el siguiente.
 El [boceto de la vitrina](storefront-design.md) concreta Inicio,
 Catálogo y Ficha en móvil y escritorio para Casa Bruma y Almacén
 Naranjo. El [discovery de F2](f2-catalog-discovery.md) propone
-colecciones, atributos y filtros en la misma plantilla.
+colecciones, atributos y filtros en la misma plantilla. El usuario
+consideró suficiente el boceto para continuar la planificación.
 
 Preparar el diseño de escritorio y móvil de Inicio, Productos,
 categorías, colecciones y ficha con galería y variantes. Acordar cómo
@@ -109,6 +110,26 @@ devolución del comercio entran al preparar su operación de compra.
 [Catálogo y publicación](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) ·
 [Contrato público y SEO](storefront-seo.md) ·
 [Aceptación por fase](verification-and-rollout.md#ec-f1-19--integración-y-qa-por-alcance).
+
+### Recorrido editorial a revisar en Market
+
+Usar Almacén Naranjo como caso de revisión del panel. Seguir al
+dueño desde la preparación de la tienda hasta la confirmación de qué
+versión ve el visitante.
+
+| Paso del comercio | Punto a revisar en discovery |
+| --- | --- |
+| **Configuración en F0** | Abrir Market → Ecommerce, editar Inicio y Productos, ajustar los switches y guardar el borrador interno. Crear Bebidas y asignar la categoría a la leche desde Market → Productos. |
+| **Preparación en F1.1** | Recuperar ese borrador, completar la identidad de la tienda y vincular un dominio verificado antes de la salida pública. En Publicaciones, preparar la ficha de leche con los SKUs de 500 mL y 1 L. Usar el pan para revisar el recorrido de un SKU único. |
+| **Vista previa y publicación en F1.1** | Distinguir el borrador de la revisión visible. Revisar en qué pantalla se previsualiza, dónde se confirma la publicación y cómo se pasa del recibo inicial al enlace público una vez que la revisión queda activa. Contemplar validación pendiente, error recuperable y conflicto con otra edición. |
+| **Mantenimiento en F2** | En Organización, preparar Para la once, ordenar sus fichas y revisar Marca y Presentación. Ensayar el recorrido editorial de reordenar o retirar una ficha y ver cómo se actualizan la colección, los filtros y los enlaces públicos. |
+
+El caso sirve para decidir los pasos y mensajes del operador y
+preparar la futura prueba con dos negocios. La primera salida
+requiere el dominio y el surtido del piloto. El modelo de checkout,
+pagos y despacho se revisa al cerrar este recorrido de vitrina.
+[Pantallas de administración](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) ·
+[Colecciones y atributos de F2](f2-catalog-discovery.md).
 
 ### Decisiones confirmadas el 2026-12-07
 

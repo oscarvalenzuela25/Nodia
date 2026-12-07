@@ -2,6 +2,8 @@
 
 > Discovery del 2026-12-07. La propuesta usa dos comercios ficticios
 > para revisar la misma plantilla y la ampliación de navegación de F2.
+> El usuario dio por suficiente el boceto para continuar y dejó la
+> revisión visual final para más adelante.
 
 [Secuencia de F1](f1-scope.md#secuencia-confirmada) ·
 [Secciones de F0](market-f0.md) ·
