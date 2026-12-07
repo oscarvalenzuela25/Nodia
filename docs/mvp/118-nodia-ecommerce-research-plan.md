@@ -7,6 +7,15 @@ La [especificación técnica del 2026-12-05](../features/nodia-ecommerce/impleme
 detalla el orden, contratos, migraciones y pruebas de cada ticket. Para
 implementar, empezar por [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio).
 
+**Ajuste F0 del 2026-12-07.** La administración comienza en **Negocios →
+Market → Ecommerce**. El panel y sus consultas se cargan al seleccionarlo.
+El dueño y `super_admin` guardan un borrador interno con contenido editable,
+Inicio y Productos obligatorios. Nosotros, Contacto y Preguntas
+frecuentes tienen un switch por sección.
+Las categorías son planas. En **Market → Productos** se cargan los productos
+y desde cada ficha se les asignan una o varias categorías.
+[Alcance y decisiones de primera versión](../features/nodia-ecommerce/implementation/market-f0.md).
+
 ## Objetivo
 
 Crear una plataforma de comercio propia con Shopify como referencia de
@@ -75,11 +84,11 @@ ecosistema se mide por casos de uso conectados y proveedores disponibles.
 
 | Paso | Configuración propuesta y evidencia |
 | --- | --- |
-| Alta | Elegir negocio autorizado y propietario. Crear una tienda en borrador con ID estable y subdominio operativo. Asignar usuarios y permisos por acción y negocio. Probar rechazo de cruce entre comercios. |
-| Marca | Logo, colores, tipografía permitida, navegación, textos legales y secciones predefinidas con revisión, vista previa privada y activación reversible. Migrar configuraciones de plantilla por versión. |
+| Alta | Abrir Market → Ecommerce dentro del negocio autorizado. Crear una tienda en borrador con ID estable y preparar su dominio en F1. Asignar permisos por acción y negocio. Probar rechazo de cruce entre comercios. |
+| Marca | Guardar en F0 el contenido de las secciones de plantilla con Inicio y Productos obligatorios. En F1 ampliar marca, navegación y textos legales y habilitar vista previa y publicación por revisión. Migrar configuraciones de plantilla por versión. |
 | Dominio | Verificar control DNS, aprovisionar HTTPS, elegir host canónico y gestionar redirecciones válidas. Estados explícitos desde pendiente hasta activo y revocado. En F1 el operador puede coordinar el alta DNS/TLS desde el procedimiento de servicio. |
 | Operación | Configurar moneda, zona horaria, remitente, origen, zonas, impuestos, política de devoluciones y credenciales por comercio. Validar cada integración con comprobaciones de configuración y ejecución identificadas. |
-| Datos | Cargar catálogo o enlazar productos de Negocios mediante vista previa y aviso de errores. Entregar al comercio un catálogo exportable y registrar encargados, retención, procesamiento de solicitudes de datos y restauración. |
+| Datos | Cargar los productos en Market → Productos y vincular sus SKUs a la configuración de la tienda con vista previa y aviso de errores. Entregar al comercio un catálogo exportable y registrar encargados, retención, solicitudes de datos y restauración. |
 | Pausa y salida | Pausar compras nuevas, resolver pedidos, pagos y devoluciones pendientes, exportar, retirar dominio y revocar credenciales. Preservar registros sujetos a conservación y tramitar la eliminación o seudonimización que corresponda. |
 
 ## 3. Arquitectura candidata
@@ -87,7 +96,7 @@ ecosistema se mide por casos de uso conectados y proveedores disponibles.
 ```mermaid
 flowchart LR
     Buyer[Comprador en dominio de tienda] --> Web[nodia-ecommerce]
-    Staff[Operador autenticado] --> Admin[nodia-client]
+    Staff[Operador autenticado] --> Admin[Negocios / Market / Ecommerce]
     Web --> Storefront[API pública de Ecommerce]
     Admin --> Management[API administrativa de Ecommerce]
     Storefront --> Commerce[Módulo Ecommerce en nodia-server]
@@ -107,9 +116,10 @@ Vite, React Router, MUI/Emotion, TanStack Query, Axios, React Hook Form/Zod,
 i18next y Vitest conforme al manifiesto de Client. Reutilizar primitivas,
 convenciones y contratos comunes cuando su compatibilidad se compruebe,
 incluidos sileo para acciones y boneyard-js para la carga inicial de datos.
-Cargar marca y catálogo por tienda. La administración seguirá en Client, con
-una ruta canónica candidata `/nodia-ecommerce/:storeId` y autoridad por el
-destino del módulo. [Stack de Client](../../nodia-client/package.json) ·
+Cargar marca y catálogo por tienda. En Client, la administración se abre
+en `/business/:id?section=ecommerce` bajo la autoridad de `/business`.
+El panel y sus lecturas se inician al activar la pestaña. Server comprueba
+el negocio, la tienda y la acción. [Stack de Client](../../nodia-client/package.json) ·
 [Guía de diseño](../../nodia-client/DESIGN.md) ·
 [Rutas estables](../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
 
@@ -198,16 +208,17 @@ pruebas de pago](../features/nodia-ecommerce/integrations-and-chile.md).
 
 | Entrega | Contenido | Resultado para cerrar el alcance |
 | --- | --- | --- |
-| F0 · Viabilidad | Probar límite tienda/negocio, dominio/caché, catálogo con SKU rastreado y transacción con POS. Comparar render y PSP en el carril candidato y relevar obligaciones del comercio. | Evidencia con dos comercios sintéticos, última unidad bajo concurrencia, retorno perdido/resultado incierto y resultado comparado de SEO. Límites, decisiones y datos del piloto registrados. |
-| F1.1 · Tienda y catálogo | Configuración reproducible, rol operador, plantillas versionadas, páginas/políticas, productos y variantes básicas, colecciones, búsqueda básica, precio base y oferta, disponibilidad, medios, alta inicial de catálogo y SEO. | La misma versión crea ambas tiendas y el comprador encuentra sólo sus productos. Importar en borrador, publicar, editar, retirar y revisar invalidación. Panel y sitio útiles a móvil y teclado. |
+| F0 · Market y viabilidad | Implementar la pestaña bajo demanda, borrador de secciones fijas y categorías planas. Permitir asignación múltiple desde la ficha del producto. Probar ámbito tienda/negocio, dominio/caché, SKU rastreado y transacción con POS. Comparar render y pasarelas y relevar obligaciones del comercio. | Borrador recuperable por negocio, cero solicitudes del panel antes de abrirlo, evidencia A/B, última unidad bajo concurrencia, resultado incierto de pago y comparación de SEO. [F0 de Market](../features/nodia-ecommerce/implementation/market-f0.md). |
+| F1.1 · Tienda y catálogo | Ampliar la configuración, habilitar dominio y proyectar públicamente la revisión publicada de la plantilla. Incorporar políticas, variantes, colecciones, búsqueda, precios, disponibilidad, medios, importación de productos desde Productos y SEO. | La misma versión crea ambas tiendas y el comprador encuentra sus productos. Probar alta comercial en Productos, vínculo editorial en Ecommerce, publicación, retirada e invalidación. |
 | F1.2 · Compra completa | Carrito, invitado, cálculo, reserva, un PSP alojado y seguimiento básico. Validar despacho por zona, retiro, impuestos y fiscalización según el comercio piloto. | Compra, rechazo, expiración, duplicado, retiro, seguimiento, recuperación sin retorno y pago tardío comprobados. |
 | F1.3 · Operación y piloto | Gestión de pedidos, preparación, avisos, devolución y reembolso básico, conciliación, informes y export iniciales, soporte, backup/restauración y plan de corte. | Dos recorridos aislados con catálogo e identidad diferentes. Piloto cobrable condicionado a validación del comercio, cobro y devolución reales autorizados, conciliación y emisión fiscal si aplica. |
 | F2 · Madurez local y omnicanal | Varias ubicaciones, transferencias, transportistas y etiquetas, cuenta e historial, autoservicio y cambios, cupones y promociones combinables, automatizaciones, campañas, integraciones POS, reportes y canales. | Stock y pedidos sincronizados entre canales, reembolsos/fulfillment parcial y auditoría. Cada canal externo se califica por cuenta y país. |
 | F3 · Mercados y extensibilidad | Mercados, idiomas, monedas, aduanas, B2B, catálogos segmentados, suscripciones, checkout configurable, API/embeds, webhooks para integradores y temas versionados. | Evidencia por país, modalidad, cuenta y caso. Contratos de extensión con permisos, versiones, límites y conciliación por ámbito. |
 | E · Integraciones de ecosistema | Pagos acelerados y billeteras, redes de adquisición, marketplaces, partners, hardware, financiamiento y otros servicios comerciales. | Registro de necesidad de cliente, vía del partner, elegibilidad, coste y resultado probado cuando alguna se incorpore. |
 
-**Secuencia.** F0 fija el modelo de autoridad y los carriles. F1.1 puede avanzar
-en paralelo a la calificación de pagos y logística. F1.2 requiere inventario
+**Secuencia.** F0 fija el modelo de autoridad y entrega la entrada
+administrativa. El primer corte de tienda pública reutiliza esa base.
+F1.1 puede avanzar en paralelo a la calificación de pagos y logística. F1.2 requiere inventario
 compartido viable y reglas de cobro/entrega. F1.3 depende del recorrido completo
 con observación y conciliación. Priorizar F2/F3 con datos del piloto y demandas
 de clientes. La matriz asigna alcance por capacidad y permite estimar por
@@ -218,6 +229,7 @@ entrega después de comprobar los riesgos de F0.
 | Área | Evidencia requerida antes de adopción |
 | --- | --- |
 | Aislamiento | A/B con el mismo slug, códigos y rutas. Comprobar lista, detalle, imágenes, caché, export, notas de pedido, sesión, cambio de propietario, suspensión y callbacks de comercios distintos. |
+| Carga de Market | En escritorio y móvil, comprobar cero solicitudes propias de Ecommerce antes de activarlo. Cubrir apertura directa, salida, errores con reintento local y cambio de negocio durante una lectura. [QA candidato F0](../features/nodia-ecommerce/implementation/market-f0.md#aceptación-a-incorporar-en-qa). |
 | Inventario y venta | Probar la última unidad entre POS y web, OCR y ajustes bajo reserva, cambio de precio concurrente, stock sin control, expiración, pago tardío, cancelación y devolución. Verificar transacciones con PostgreSQL y contratos existentes de POS. |
 | Incidencias de pago | Rechazo, abandono, retorno perdido, eventos duplicados/fuera de orden y caída durante el reembolso. Conciliar estado y monto por fuente, y comprobar alarmas y operación manual auditada. |
 | Móvil, a11y y SEO | Storefront y compra por teclado y lector, errores ligados a campos, manejo de foco, confirmación legible, varios anchos y moneda/idioma. Objetivo WCAG 2.2 AA en superficies propias, con recorrido externo separado por PSP. Verificar HTML, estado HTTP, canonical, sitemap y retiro. [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/) |
@@ -241,6 +253,11 @@ autorización aisladas para roles específicos.
 - [x] **EC-00.0b** Especificar el recorrido para otro agente, desde el
   laboratorio y contratos F1 hasta la expansión por familia, con criterios
   de QA, migración, corte y recuperación. [Índice de tickets](../features/nodia-ecommerce/implementation/README.md).
+- [x] **EC-00.0c** Registrar las decisiones de primera versión de Market.
+  Plantilla fija con Inicio y Productos, switches para Nosotros, Contacto
+  y Preguntas frecuentes, borrador interno, categorías planas, asignación
+  múltiple desde la ficha y operación por dueño o `super_admin`.
+  [EC-F0-08 y EC-F0-09](../features/nodia-ecommerce/implementation/market-f0.md).
 - [ ] **EC-00.1** Calificar la frontera tienda, negocio e inventario de F0.
   Iniciar en [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio)
   y continuar con los ensayos de ámbito, render e inventario.

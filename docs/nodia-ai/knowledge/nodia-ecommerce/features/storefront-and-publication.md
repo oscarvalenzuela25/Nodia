@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/market-f0.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/platform-catalog-inventory.md",
       "kind": "specification"
@@ -33,7 +37,7 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
+    "notes": "Especificación candidata de Market del 2026-12-07. Comprobación funcional pendiente."
   },
   "approval": null
 }
@@ -50,6 +54,11 @@ Ecommerce proyectaría fichas públicas de producto, colecciones, ofertas y
 variantes por tienda. La [ficha privada de Negocios](../../businesses/features/product-detail-and-publication.md)
 ya documenta `is_publish` y su revisión editorial. La publicación en una tienda
 y la disponibilidad para vender son estados propuestos de Ecommerce.
+Los productos se cargan en Market → Productos. F0 prevé categorías planas
+administradas desde Ecommerce. En la ficha privada, el dueño o
+`super_admin` abre un selector para asignar varias categorías a cada
+producto. La tienda pública usa una revisión publicada desde F1.
+[Alcance F0](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §3](../../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata).
 
 ## Solicitudes en lenguaje natural
@@ -65,8 +74,9 @@ y la disponibilidad para vender son estados propuestos de Ecommerce.
 | Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
 | --- | --- | --- | --- |
 | Listar o consultar oferta web | Lectura de proyección de tienda | Sin registrar | PENDIENTE de DTO público. Devuelve la oferta visible en el host correcto. |
+| Asignar categorías a un producto | Escritura nativa desde la ficha privada de Productos | Sin registrar | F0 prevé un conjunto versionado de categorías de la tienda. El selector consulta el conjunto al abrirse. |
 | Enlazar SKU y editar publicación | Escritura editorial nativa | Sin registrar | PENDIENTE de entidad y caso de uso. El comprador puede ver la revisión activa. |
-| Importar catálogo | Trabajo de alta con vista previa | Sin registrar | PENDIENTE de formato y recibo por fila. [Integración](../../../../features/nodia-ecommerce/integrations-and-chile.md). |
+| Importar productos y vincular fichas | Alta comercial en Productos y vínculo editorial en Ecommerce | Sin registrar | PENDIENTE de entradas y recibos por alcance. [Contrato candidato](../../../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial). |
 
 ## Datos mínimos y resolución de dudas
 
@@ -106,3 +116,4 @@ recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN
 | --- | --- | --- | --- |
 | 1 | Proyección propia en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md) y [auditoría](../../../../features/nodia-ecommerce/nodia-reuse-audit.md). | Contexto documental | Probar el vínculo de SKU y la publicación por tienda. |
 | 2 | Datos, autoridad y pruebas de catálogo detallados. | Contexto candidato | Calificar proyección, media y reservas antes de publicar. |
+| 3 | Categorías planas en Ecommerce y asignación múltiple desde la ficha de Productos. | Contexto candidato | Comprobar la carga por intención y la revisión del vínculo en F0. |

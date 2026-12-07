@@ -6,6 +6,10 @@
 
 ## EC-F1-19 — Integración y QA por alcance
 
+Incorporar primero los [casos de carga y ámbito de F0 en Market](market-f0.md#aceptación-a-incorporar-en-qa).
+Los casos siguientes amplían la comprobación a publicaciones, compra y
+operación. La ruta interna parte del negocio seleccionado.
+
 **Entrada.** Candidato identificable de F1.1, F1.2 o F1.3. Para cada ronda
 registrar commit, build de Server/worker y de cada app, esquema, ambiente,
 host, navegador, alcance y estado inicial del simulador o PSP.
@@ -52,14 +56,14 @@ host, navegador, alcance y estado inicial del simulador o PSP.
 
 | ID | Fase y ambiente | Pasos observables | Resultados y evidencia |
 | --- | --- | --- | --- |
-| EC-QA-01 | F1.1 · UI aislada | Crear A y B desde el módulo. Configurar marca, moneda, locale, aviso, identidad y navegación con datos propios. Abrir ambos en ventana privada. | Mismo build, configuración por tienda, identidades y recibos distintos. |
+| EC-QA-01 | F1.1 · UI aislada | Abrir los negocios A y B. En cada detalle entrar a Market → Ecommerce y configurar marca, moneda, locale, aviso y navegación. Abrir sus tiendas en ventana privada. | Mismo build, configuración por tienda, identidades y recibos distintos. |
 | EC-QA-02 | F1.1 · HTTP/edge | Probar host no registrado, pendiente, alias verificado, cambio de dominio canónico y retiro. Calentar A y B en sentido cruzado. | 404 o redirect definido. Canónico y TLS coherentes. Sin referencias cruzadas. |
-| EC-QA-03 | F1.1 · autorización aislada | Consultar y mutar desde dueño A, colaborador habilitado, colaborador sin acción, miembro revocado y usuario sin módulo. Repetir URLs con IDs de B. | Autoridad de módulo, ámbito y acción comprobadas. Respuestas y joins no revelan B. Los recibos se consultan bajo autoridad vigente. |
-| EC-QA-04 | F1.1 · UI | Crear ficha simple y con dos variantes. Revisar precio normal/oferta, opciones, agotado, imagen y versión. Cambiar después de abrir otra pestaña y guardar desde la antigua. | SKU, moneda y proyección correctos. Conflicto recuperable mantiene borrador e intención. |
+| EC-QA-03 | F1.1 · autorización aislada | Entrar desde `/business/:id?section=ecommerce` con el dueño de A y repetir las acciones con colaboradores según sus permisos, un miembro revocado y un usuario sin módulo. Repetir con IDs de B. | Autoridad de `/business`, ámbito y acción comprobados sobre la ruta y la API. Los recibos se consultan bajo autoridad vigente. |
+| EC-QA-04 | F1.1 · UI | Dar de alta los SKUs en Productos y enlazarlos a una ficha simple y otra con dos variantes en Ecommerce. Revisar precio normal/oferta, opciones, agotado, imagen y revisión. Probar guardado concurrente. | SKU, moneda y proyección correctos. Conflicto recuperable conserva borrador e intención. |
 | EC-QA-05 | F1.1 · HTTP/objeto | Cargar medio válido e inválido. Publicar con portada, retirar revisión y repetir trabajo de media. Leer URL anterior desde el dominio correcto, otro y fuera de sesión. | El derivado coincide con revisión publicada, originales privados y retirada según política comprobada. |
-| EC-QA-06 | F1.1 · formatos/importación | Importar CSV válido y uno con columnas, categoría u opciones incompatibles, SKU repetido y filas fuera de formato. Confirmar dos veces y repetir tras perder respuesta. | Vista previa y recibo por intención, filas inválidas sin escritura y resultado idéntico cuando corresponde. |
+| EC-QA-06 | F1.1 · formatos/importación | Importar productos desde Productos. En la pestaña Ecommerce, revisar vínculos a SKUs existentes y probar CSV con SKU faltante, ajeno, duplicado u opciones incompatibles. Repetir confirmación y recuperar una respuesta perdida. | Cada flujo conserva su vista previa y recibo. Los SKUs se crean en Productos y los vínculos en Ecommerce. Los grupos inválidos se pueden corregir sin duplicar efectos. |
 | EC-QA-07 | F1.1 · SEO | Pedir HTML y cabeceras sin JS para inicio, colección y producto. Abrir sitemap de A y B, variante y página retirada. | Dominio, canonical, datos estructurados, imágenes, estado HTTP y catálogo coinciden. Rutas privadas quedan fuera del índice. |
-| EC-QA-08 | F1.1 · UI | Buscar y filtrar entre páginas. Volver con historial, usar teclado y error/retry. Cambiar tienda y entregar una respuesta atrasada en laboratorio. | Estado de filtros y foco coherente. A no sobrescribe datos de B. Error conserva contenido permitido. |
+| EC-QA-08 | F1.1 · UI | Buscar y filtrar en Market → Ecommerce. Cambiar a Productos, volver con historial, usar teclado y reintento. Cambiar de negocio y entregar una respuesta atrasada en laboratorio. | Filtros y foco coherentes. Las solicitudes de Ecommerce se inician en su pestaña y las respuestas tardías quedan en su ámbito. Error conserva contenido permitido. |
 | EC-QA-09 | F1.2 · UI visitante | Agregar, modificar y eliminar líneas. Abrir en dos pestañas y usar una revisión antigua. Cambiar disponibilidad y selección desde el catálogo. | Cantidad absoluta, versión fresca y recuperación guiada. La reserva empieza en el checkout. |
 | EC-QA-10 | F1.2 · UI/SQL | Cotizar despacho admitido y dirección fuera de cobertura, elegir retiro, cambiar cantidad y cambiar costo o precio entre resumen y envío. | Desglose y costos del servidor, sólo método elegible, revisión de importe obligatoria. Aceptación guarda revisión exacta. |
 | EC-QA-11 | F1.2 · PostgreSQL | Ejecutar dos webs sobre una unidad y repetir web contra POS en ambos órdenes. Intercalar un ajuste OCR y un producto legado fraccionado. | Un efecto ganador por unidad, stock y recibos coherentes. Las regresiones legadas pasan bajo sus condiciones. |

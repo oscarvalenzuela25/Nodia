@@ -6,6 +6,10 @@
 [Índice de ejecución](README.md) · [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) ·
 [ADR-128 propuesto](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
 
+F0 incorpora también el corte de [Market → Ecommerce](market-f0.md).
+La prueba administrativa de ámbito puede alimentar EC-F0-08 mientras se
+califica el acceso público por host.
+
 ## EC-F0-01 — Fijar baseline y laboratorio
 
 **Entrada.** Rama de Ecommerce y acceso a las dependencias locales de
@@ -276,7 +280,9 @@ sintéticos. [Pagos, logística, tributación y migración](../integrations-and-
    datos de entrada mínimos y que los archivos que dependen del mismo
    contrato apunten a su fuente.
 3. Autorizar el paso técnico a F1.1 cuando ámbito y render tienen
-   evidencia suficiente. F1-09 requiere decisión de inventario propia.
+   evidencia suficiente. Para ampliar la gestión desde Client, adjuntar
+   el cierre de carga al seleccionar y de administración inicial de
+   [EC-F0-08 y EC-F0-09](market-f0.md). F1-09 requiere decisión de inventario propia.
    F1-12 y su adopción siguen el alcance del carril y la cuenta calificados.
    La apertura comercial usa los requisitos de F1-21. Anotar el próximo
    ticket viable por carril y el motivo de los pendientes.

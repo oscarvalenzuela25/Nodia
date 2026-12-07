@@ -1,5 +1,14 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — administración F0 del 2026-12-07.** La rama
+`codex/nodia-ecommerce-f0` parte de `origin/development` en `0e826d7d6`.
+Se documentó la entrada de Ecommerce en Market, su carga por activación
+y el borrador de Inicio y Productos con switches para Nosotros, Contacto
+y Preguntas frecuentes. Las categorías se gestionan desde Ecommerce y
+se asignarán desde la ficha del producto. Implementación y pruebas
+funcionales pendientes.
+[Alcance y decisiones](../features/nodia-ecommerce/implementation/market-f0.md).
+
 **Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
 guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
 Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.
