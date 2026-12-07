@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 import { sileo } from "sileo";
 import { notifyHttpError } from "../../../config/httpFeedback";
 import i18n from "../../../translate";
-import type { Sale, SaleMutation, SaleReceipt, SalesParams, SalesResponse, SalesSummary, TopProducts } from "./salesTypes";
+import type { Sale, SaleMutation, SaleReceipt, SalesParams, SalesResponse } from "./salesTypes";
 import type { GetProductsParams, GetProductsResponse, ProductEntity } from "./types";
 
 export interface DemoSalePort {
@@ -15,8 +15,6 @@ export interface DemoSalePort {
   getSales: (businessId: string, params: SalesParams, signal?: AbortSignal) => Promise<SalesResponse>;
   getSaleReceipt: (businessId: string, key: string) => Promise<SaleReceipt>;
   mutateSale: (businessId: string, command: SaleMutation) => Promise<Sale>;
-  getSalesSummary: (businessId: string, params: Pick<SalesParams, "from" | "to_exclusive">, signal?: AbortSignal) => Promise<SalesSummary>;
-  getTopProducts: (businessId: string, params: Pick<SalesParams, "from" | "to_exclusive"> & { metric: TopProducts["metric"]; limit: number }, signal?: AbortSignal) => Promise<TopProducts>;
 }
 
 export const DemoSaleContext = createContext<DemoSalePort | null>(null);

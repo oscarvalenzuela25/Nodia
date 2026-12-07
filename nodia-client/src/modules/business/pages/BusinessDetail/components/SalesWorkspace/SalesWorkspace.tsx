@@ -31,7 +31,6 @@ import type { SaleTicketModel } from "../../../../infrastructure/saleTicket";
 import type { ProductEntity } from "../../../../infrastructure/types";
 import type { CartLine, Sale, SalePayment, SaleSection } from "../../../../infrastructure/salesTypes";
 import SalesRecords from "./SalesRecords";
-import SalesReports from "./SalesReports";
 import PosProductCatalog from "./PosProductCatalog";
 import PosProductRegistration from "./PosProductRegistration";
 import PaymentMethodButtons from "./PaymentMethodButtons";
@@ -449,7 +448,6 @@ export default function SalesWorkspace({ businessId, section, businessName }: { 
     </Alert>}
     {draft.pending && <Alert severity="warning" action={<Actions><Button disabled={busy} onClick={() => { restoreScanFocus.current = true; void draft.reconcile(); }}>{t("business:pos.reconcile")}</Button><Button disabled={busy} onClick={() => { restoreScanFocus.current = true; void draft.retry(); }}>{t("business:pos.retry_same")}</Button></Actions>}>{t("business:pos.pending")}</Alert>}
     {draft.storageError && <Alert severity="error" action={<Button disabled={busy} onClick={() => { if (draft.retryStorage()) sileo.success({ title: t("business:pos.storage_restored") }); else sileo.error({ title: t("business:pos.workspace_storage_error") }); }}>{t("business:pos.storage_retry")}</Button>}>{t("business:pos.workspace_storage_error")}</Alert>}
-    {section === "reports" && <SalesReports businessId={businessId} />}
     {section === "sales" && <SalesRecords businessId={businessId} onOpen={(sale) => {
       draft.load(sale);
       clearTransient();

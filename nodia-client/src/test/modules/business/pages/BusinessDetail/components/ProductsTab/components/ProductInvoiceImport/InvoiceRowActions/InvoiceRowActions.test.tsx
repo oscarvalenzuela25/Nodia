@@ -6,6 +6,20 @@ import InvoiceRowActions from "../../../../../../../../../../modules/business/pa
 describe("InvoiceRowActions", () => {
   const setup = () => ({ index: 0, disabled: false, onMatch: vi.fn(), onEdit: vi.fn(), onRemove: vi.fn() });
 
+  it("presents review actions before matching and leaves removal last", async () => {
+    const user = userEvent.setup();
+    render(<InvoiceRowActions {...setup()} onPriceRule={vi.fn()} onDividePrices={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Acciones del producto 1" }));
+
+    expect(screen.getAllByRole("menuitem").map(action => action.textContent)).toEqual([
+      "Editar fila",
+      "Ajustar precios y stock",
+      "Actualizar otro producto",
+      "Vincular con un producto existente",
+      "Quitar fila de la lista",
+    ]);
+  });
+
   it.each([
     ["Vincular con un producto existente", "onMatch"],
     ["Editar fila", "onEdit"],

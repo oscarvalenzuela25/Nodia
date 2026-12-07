@@ -2,7 +2,7 @@ import { canUseDemoData, demoStorageErrorKey } from "../../../../../../demo/demo
 import { DemoBusinessError } from "../../../../infrastructure/demoBusinessState";
 import { demoCatalogErrorKey, getDemoProduct, getDemoProductByBarcode, getDemoProducts } from "../../../../infrastructure/demoBusinessCatalog";
 import { DemoSaleContext, type DemoSalePort } from "../../../../infrastructure/demoSalePort";
-import { getDemoSale, getDemoSaleReceipt, getDemoSales, getDemoSalesSummary, getDemoTopProducts, mutateDemoSale } from "../../../../infrastructure/demoSales";
+import { getDemoSale, getDemoSaleReceipt, getDemoSales, mutateDemoSale } from "../../../../infrastructure/demoSales";
 import type { SaleSection } from "../../../../infrastructure/salesTypes";
 import SalesWorkspace from "./SalesWorkspace";
 
@@ -15,8 +15,6 @@ const demo: DemoSalePort = {
   getSale: getDemoSale,
   getSaleReceipt: getDemoSaleReceipt,
   getSales: getDemoSales,
-  getSalesSummary: getDemoSalesSummary,
-  getTopProducts: getDemoTopProducts,
   mutateSale: mutateDemoSale,
 };
 

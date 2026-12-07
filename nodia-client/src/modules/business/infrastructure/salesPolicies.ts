@@ -101,11 +101,6 @@ export const barcodeValue = (value: string) => {
   if (!barcode || barcode.length > 255 || barcode.trim() !== barcode || Array.from(barcode).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)) throw new Error("invalid_barcode");
   return barcode;
 };
-export const averageClp = (ratio: { numerator: string; denominator: string } | null): string | null => {
-  if (!ratio || moneyInteger(ratio.numerator) === null || moneyInteger(ratio.denominator) === null || BigInt(ratio.denominator) === 0n) return null;
-  const numerator = BigInt(ratio.numerator), denominator = BigInt(ratio.denominator);
-  return String((numerator * 2n + denominator) / (denominator * 2n));
-};
 export const refreshCartPrices = async (businessId: string, lines: CartLine[], fetchBatch: (ids: string[]) => Promise<ProductEntity[]>): Promise<CartLine[]> => {
   cartTotal(lines);
   const products = new Map<string, ProductEntity>();

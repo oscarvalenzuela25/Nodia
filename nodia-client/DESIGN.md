@@ -143,7 +143,7 @@
 3. **Área Principal (`PageContent`)**:
    - `padding: theme.spacing(2, 4)` (16px vertical y32px lateral, ajuste solicitado el2026-11-14).
    - Cabecera con título principal y botón CTA alineado a la derecha (`+ Nuevo ...`).
-   - Barra de filtros: Buscador con debounce (`InputSearch`) + Botón de filtro modal (`Filter`) con badge contador + Switcher/Toggle de estados (`Activos / Inactivos / Todos`).
+   - Barra de filtros con `InputSearch`, botón de filtro modal con contador y selector de actividad según el contrato. La búsqueda espera 650 ms después de la última edición, muestra el texto de inmediato y aplica **Limpiar** sin espera.
 
 ---
 

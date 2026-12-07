@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyInvoicePriceDivision, bindInvoiceRow, canBindInvoiceProduct, invoicePriceDivisionFields, invoicePublicationNeedsReview, invoiceRowForMatch, mapExtractedItemsToRows, stageInvoicePriceDivision, validateInvoiceRows, reviewInvoiceAlias, reviewInvoiceSalePrice, invoiceAliasNeedsReview, invoiceRowEditPrice, updateInvoiceProductRevision } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers';
 import { invoiceConfirmationItem, prepareInvoiceConfirmation } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrConfirmation';
-import { evaluateInvoiceStock, multiplyInvoiceStockQuantity, observeInvoiceStock, setInvoiceStockTracking, stageInvoiceStockMultiplier } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock';
+import { evaluateInvoiceStock, invoiceStockQuantity, multiplyInvoiceStockQuantity, observeInvoiceStock, setInvoiceStockTracking, stageInvoiceStockMultiplier } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock';
 import type { ProductEntity } from '../../../../../../../../../modules/business/infrastructure/types';
 
 describe('Purchase invoice versus POS catalog', () => {
@@ -21,6 +21,7 @@ describe('Purchase invoice versus POS catalog', () => {
     const [row] = mapExtractedItemsToRows([{ code: 'NEW', name: 'New', quantity: 2, cost_price: 0, cost_price_tax: 0 }], []);
     expect(row.quantity).toBe(2);
     expect(row.stockReview).toMatchObject({ tracking: true, observedBalance: 0, allowZeroSales: false });
+    expect(invoiceStockQuantity(row.stockReview!, row.quantity)).toBe('0');
     expect(evaluateInvoiceStock(row.stockReview, row.quantity)).toEqual({});
     expect(row.isValid).toBe(true);
     expect(invoiceConfirmationItem(row, 'business')).toMatchObject({ kind: 'create', line: { quantity: 2 }, product: { sale_price: 0, alias: 'New' } });

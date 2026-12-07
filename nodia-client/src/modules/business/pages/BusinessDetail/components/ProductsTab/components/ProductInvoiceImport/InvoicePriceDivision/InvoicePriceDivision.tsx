@@ -7,13 +7,14 @@ import { parseDivisionInput } from "../../../../../../../../../components/PriceD
 import { formatCashAmount } from "../../../../../../../infrastructure/cashValues";
 import { priceUpdateFields, productPrice } from "../../../../../../../infrastructure/priceUpdate";
 import type { ProductEntity, ProductPriceUpdateField, UpdateProductPayload } from "../../../../../../../infrastructure/types";
-import { applyInvoicePriceDivision, invoicePriceDivisionFields, type InvoiceProvisionalRow } from "../helpers";
-import { invoiceStockMultiplier, multiplyInvoiceStockQuantity } from "../invoiceStock";
+import { applyInvoicePriceDivision, invoicePriceDivisionFields, invoiceStockUnitChanged, type InvoiceProvisionalRow } from "../helpers";
+import { InvoiceStockField } from "../InvoiceStockCell";
+import { evaluateInvoiceStock, invoiceStockMultiplier, multiplyInvoiceStockQuantity, stageInvoiceStockMultiplier, type InvoiceStockReview } from "../invoiceStock";
 import { Actions, Fieldset, Preview } from "./styles";
 
 export type InvoiceAdjustments = {
   price?: { divisor: number; fields: readonly ProductPriceUpdateField[]; remember: boolean };
-  stock?: { multiplier: number; remember: boolean };
+  stock?: InvoiceStockReview;
 };
 
 type ProductOcrPreferences = Pick<UpdateProductPayload, "ocr_price_division" | "ocr_stock_multiplier">;
@@ -57,10 +58,12 @@ export default function InvoicePriceDivision(props: Props) {
   const [text, setText] = useState(() => inputFormat.format(initialDivisor));
   const [touched, setTouched] = useState(false);
   const [remember, setRemember] = useState(initialRemember);
-  const initialMultiplier = catalog?.ocr_stock_multiplier ?? invoiceStockMultiplier(row?.stockReview);
-  const initialRememberStock = row?.stockReview?.multiplierOverride?.remember ?? true;
+  const initialStock = row?.stockReview;
+  const initialMultiplier = catalog?.ocr_stock_multiplier ?? invoiceStockMultiplier(initialStock);
+  const initialRememberStock = initialStock?.multiplierOverride?.remember ?? true;
   const [stockText, setStockText] = useState(() => inputFormat.format(initialMultiplier));
   const [stockTouched, setStockTouched] = useState(false);
+  const [stockDraft, setStockDraft] = useState(initialStock);
   const [rememberStock, setRememberStock] = useState(initialRememberStock);
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
@@ -77,15 +80,25 @@ export default function InvoicePriceDivision(props: Props) {
 
   const multiplier = parseDivisionInput(stockText);
   const validMultiplier = multiplier !== null && multiplier > 0;
-  const stockChanged = multiplier !== initialMultiplier ||
-    Boolean(row && (multiplier !== 1 || row.stockReview?.savedMultiplier) && rememberStock !== initialRememberStock);
-  const stock = row && validMultiplier ? multiplyInvoiceStockQuantity(row.quantity, multiplier) : null;
-  const usesStockCalculation = row?.stockReview?.tracking === true &&
-    (row.stockReview.quantity === undefined || multiplier !== initialMultiplier);
-  const invalidStockQuantity = usesStockCalculation && validMultiplier && multiplier !== 1 && stock === null;
-  const invalidStock = stockChanged && (!validMultiplier || invalidStockQuantity);
-  const stockError = !validMultiplier ? "business:invoice_stock_multiplier.invalid"
-    : invalidStockQuantity ? "business:invoice_stock_multiplier.quantity_invalid" : undefined;
+  const editMultiplier = (value: string) => {
+    setStockText(value);
+    const next = parseDivisionInput(value);
+    if (next !== null && next > 0) {
+      setStockDraft(previous => previous && stageInvoiceStockMultiplier(previous, next, rememberStock));
+    }
+  };
+  const stockAvailable = Boolean(catalog || initialStock);
+  const multiplierChanged = stockAvailable && (multiplier !== initialMultiplier ||
+    Boolean(row && (multiplier !== 1 || initialStock?.savedMultiplier) && rememberStock !== initialRememberStock));
+  const stockChanged = multiplierChanged || stockDraft?.quantity !== initialStock?.quantity ||
+    stockDraft?.mode !== initialStock?.mode;
+  const reviewedStock = stockDraft && validMultiplier && multiplierChanged
+    ? stageInvoiceStockMultiplier(stockDraft, multiplier, rememberStock) : stockDraft;
+  const stockResult = evaluateInvoiceStock(reviewedStock, row?.quantity ?? Number.NaN, Boolean(row && invoiceStockUnitChanged(row)));
+  const stockPreview = row && reviewedStock && validMultiplier &&
+    (!reviewedStock.tracking || (reviewedStock.quantity === undefined && multiplier === 1))
+    ? multiplyInvoiceStockQuantity(row.quantity, multiplier) : null;
+  const invalidStock = stockChanged && (!validMultiplier || Boolean(stockResult.error));
   const canSave = !busy && (priceChanged || stockChanged) && !invalidPrice && !invalidStock;
 
   const submit = async () => {
@@ -93,7 +106,7 @@ export default function InvoicePriceDivision(props: Props) {
     if (props.mode !== "catalog") {
       if (props.onApply({
         ...(priceChanged ? { price: { divisor, fields, remember } } : {}),
-        ...(stockChanged ? { stock: { multiplier, remember: rememberStock } } : {}),
+        ...(stockChanged && reviewedStock ? { stock: reviewedStock } : {}),
       })) onClose();
       return;
     }
@@ -125,7 +138,9 @@ export default function InvoicePriceDivision(props: Props) {
       <Button variant="contained" type="submit" form={formId} loading={saving} disabled={!canSave}>{t("core:save")}</Button>
     </Actions>}>
     <Box component="form" id={formId} sx={{
-      display: "grid", gap: 2, gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
+      display: "grid", gap: 2, gridTemplateColumns: {
+        xs: "minmax(0, 1fr)", sm: stockAvailable ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)",
+      },
     }} onSubmit={event => {
       event.preventDefault();
       void submit();
@@ -168,28 +183,28 @@ export default function InvoicePriceDivision(props: Props) {
           </Typography>
         </Box>}
       </Stack>
-      <Stack spacing={1.5}>
+      {stockAvailable && <Stack spacing={1.5}>
         <Typography variant="subtitle2" component="h3">{t("business:invoice_stock_multiplier.heading")}</Typography>
         <Typography variant="body2" color="text.secondary">
           {t("business:invoice_stock_multiplier.help")}
         </Typography>
         <TextInput name="stock-multiplier" label={t("business:invoice_stock_multiplier.input")} value={stockText}
-          inputMode="decimal" disabled={busy} onChange={event => setStockText(event.target.value)}
-          onBlur={() => { if (stockChanged) setStockTouched(true); }}
-          error={stockTouched && Boolean(stockError)}
-          helperText={stockTouched && stockError ? t(stockError) : undefined} />
-        {row && <Box aria-live="polite">
-          {(usesStockCalculation || row.stockReview?.tracking === false) && stock !== null && multiplier !== null && <Preview>
+          inputMode="decimal" disabled={busy} onChange={event => editMultiplier(event.target.value)}
+          onBlur={() => { if (multiplierChanged) setStockTouched(true); }}
+          error={stockTouched && !validMultiplier}
+          helperText={stockTouched && !validMultiplier ? t("business:invoice_stock_multiplier.invalid") : undefined} />
+        {row && reviewedStock?.tracking && <InvoiceStockField name={row.name} review={reviewedStock}
+          invoicedQuantity={row.quantity} result={stockResult} disabled={busy}
+          onChange={change => setStockDraft(previous => previous && { ...previous, ...change })} />}
+        {row && (stockPreview !== null || reviewedStock?.tracking === false) && <Box aria-live="polite">
+          {stockPreview !== null && multiplier !== null && <Preview>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:invoice_stock_multiplier.preview", {
-              quantity: formatQuantity(row.quantity), multiplier: formatQuantity(multiplier), stock: formatQuantity(stock),
+              quantity: formatQuantity(row.quantity), multiplier: formatQuantity(multiplier), stock: formatQuantity(stockPreview),
             })}</Typography>
           </Preview>}
-          {row.stockReview?.tracking === false && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {reviewedStock?.tracking === false && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
             {t("business:invoice_stock_multiplier.tracking_disabled")}
           </Typography>}
-          {!stockTouched && invalidStockQuantity && !stockChanged && <Alert severity="warning">
-            {t("business:invoice_stock_multiplier.quantity_invalid")}
-          </Alert>}
         </Box>}
         {row && <Box>
           <FormControlLabel label={t("business:invoice_stock_multiplier.remember")} sx={{ minHeight: 44 }}
@@ -200,7 +215,7 @@ export default function InvoicePriceDivision(props: Props) {
             {t(rememberStock ? "business:invoice_stock_multiplier.remember_help" : "business:invoice_price_division.invoice_only_help")}
           </Typography>
         </Box>}
-      </Stack>
+      </Stack>}
     </Box>
   </BaseModal>;
 }

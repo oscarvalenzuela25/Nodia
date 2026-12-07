@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { DemoBusinessError, readBusinessDemo, requireDemoBusiness, writeBusinessDemo, type BusinessDemoState } from "./demoBusinessState";
-import { measurementUnit, MEASUREMENT_UNITS, type MeasurementUnit } from "./measurementUnits";
+import { measurementUnit } from "./measurementUnits";
 import { lineSubtotal, quantityThousandths } from "./saleQuantities";
 import { paymentMethodSchema, positiveQuantitySchema, salePaymentsSchema, saleSchema } from "./salesSchemas";
 import { MAX_SALE_LINES, moneyInteger } from "./salesPolicies";
-import { POS_PAYMENT_METHODS, type Sale, type SaleItem, type SaleMutation, type SaleReceipt, type SalesParams, type SalesResponse, type SalesSummary, type TopProducts } from "./salesTypes";
+import { POS_PAYMENT_METHODS, type Sale, type SaleItem, type SaleMutation, type SaleReceipt, type SalesParams, type SalesResponse } from "./salesTypes";
 import type { ProductEntity } from "./types";
 
 const maxMoney = 9223372036854775807n;
@@ -231,61 +231,4 @@ export function listDemoSales(state: BusinessDemoState, businessId: string, para
 
 export async function getDemoSales(businessId: string, params: SalesParams, signal?: AbortSignal): Promise<SalesResponse> {
   return listDemoSales(await readBusinessDemo(signal), businessId, params);
-}
-
-const quantity = (value: bigint) => {
-  const decimal = (value % 1000n).toString().padStart(3, "0").replace(/0+$/, "");
-  return `${value / 1000n}${decimal ? `.${decimal}` : ""}`;
-};
-const completedSales = (state: BusinessDemoState, businessId: string, range: Pick<SalesParams, "from" | "to_exclusive">) => {
-  requireDemoBusiness(state, businessId);
-  const period = readCommand(periodParams, range);
-  return state.sales.filter(sale => sale.business_id === businessId && sale.status === "completed" && withinPeriod(sale, period));
-};
-
-export async function getDemoSalesSummary(businessId: string, period: Pick<SalesParams, "from" | "to_exclusive">, signal?: AbortSignal): Promise<SalesSummary> {
-  const sales = completedSales(await readBusinessDemo(signal), businessId, period);
-  const totals = new Map<MeasurementUnit, bigint>();
-  let amount = 0n;
-  for (const sale of sales) {
-    amount += BigInt(sale.total_amount);
-    for (const item of sale.items) {
-      const unit = measurementUnit(item.measurement_unit_snapshot);
-      totals.set(unit, (totals.get(unit) ?? 0n) + quantityThousandths(item.quantity)!);
-    }
-  }
-  return {
-    currency: "CLP", timezone: "America/Santiago", sales_count: String(sales.length), total_amount: amount.toString(),
-    units_sold: quantity(totals.get("unit") ?? 0n),
-    quantity_by_unit: MEASUREMENT_UNITS.flatMap(unit => totals.has(unit)
-      ? [{ measurement_unit: unit, quantity: quantity(totals.get(unit)!) }] : []),
-    average_ticket: sales.length ? { numerator: amount.toString(), denominator: String(sales.length) } : null,
-  };
-}
-
-type TopParams = Pick<SalesParams, "from" | "to_exclusive"> & { metric: TopProducts["metric"]; limit: number };
-type Rank = { item: SaleItem; unit: MeasurementUnit; units: bigint; amount: bigint };
-
-export async function getDemoTopProducts(businessId: string, params: TopParams, signal?: AbortSignal): Promise<TopProducts> {
-  const { limit, metric } = readCommand(z.object({ limit: z.number().int().min(1).max(100), metric: z.enum(["units", "amount"]) }), params);
-  const sales = completedSales(await readBusinessDemo(signal), businessId, params)
-    .sort((left, right) => right.completed_at!.localeCompare(left.completed_at!) || right.id.localeCompare(left.id));
-  const totals = new Map<string, Rank>();
-  for (const sale of sales) for (const item of sale.items) {
-    const unit = measurementUnit(item.measurement_unit_snapshot);
-    const key = JSON.stringify([item.product_id, unit]);
-    const rank = totals.get(key) ?? { item, unit, units: 0n, amount: 0n };
-    rank.units += quantityThousandths(item.quantity)!;
-    rank.amount += BigInt(item.line_total);
-    totals.set(key, rank);
-  }
-  return {
-    currency: "CLP", timezone: "America/Santiago", metric,
-    data: [...totals.values()].sort((left, right) => left[metric] > right[metric] ? -1 : left[metric] < right[metric] ? 1
-      : left.item.product_id.localeCompare(right.item.product_id) || left.unit.localeCompare(right.unit))
-      .slice(0, limit).map(({ item, unit, units, amount }) => ({
-        product_id: item.product_id, code: item.product_code_snapshot, name: item.product_name_snapshot,
-        measurement_unit: unit, units_sold: quantity(units), total_amount: amount.toString(),
-      })),
-  };
 }

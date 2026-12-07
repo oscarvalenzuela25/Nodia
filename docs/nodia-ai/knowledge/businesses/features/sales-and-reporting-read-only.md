@@ -4,7 +4,7 @@
   "document_id": "businesses.sales-and-reporting-read-only",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -68,6 +68,14 @@
 Por indicación expresa del usuario del 2026-10-30, NodiaAI sólo obtiene y muestra información de ventas y reportería. Esta decisión sustituye el alcance conversacional anterior que permitía preparar cambios de ventas. La gestión comercial continúa en el punto de venta y en las pantallas manuales.
 
 «Solo lectura» se refiere a los datos comerciales: ventas, partidas, precios registrados, estado comercial y eventos de venta. No prohíbe la persistencia técnica necesaria del chat, presupuestos, autorizaciones de consulta, trazabilidad o artefactos de reportes. Una petición HTTP POST no implica por sí misma una escritura comercial.
+
+## Disponibilidad de los informes
+
+Desde el ajuste local del 2026-12-07, Negocios mantiene **Punto de venta** y
+**Ventas** como superficies manuales y retira **Reportes** y sus rutas HTTP de
+resumen comercial y ranking de productos. Los informes autorizados en NodiaAI
+siguen consultándose mediante el motor de informes y sus fuentes publicadas de
+solo lectura.
 
 ## Solicitudes en lenguaje natural
 

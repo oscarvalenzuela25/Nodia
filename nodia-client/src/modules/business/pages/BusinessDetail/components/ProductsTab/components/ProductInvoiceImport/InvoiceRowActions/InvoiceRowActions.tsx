@@ -55,10 +55,6 @@ export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit,
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         slotProps={{ list: { id: `${id}-menu`, "aria-labelledby": `${id}-trigger` } }}
     >
-      <MenuItem disabled={disabled} onClick={() => run(onMatch)}>
-        <ListItemIcon><LinkOutlined fontSize="small" /></ListItemIcon>
-        <ListItemText>{t("business:invoice_match_title")}</ListItemText>
-      </MenuItem>
       <MenuItem disabled={disabled} onClick={() => run(onEdit)} data-testid={`edit-row-${index}`}>
         <ListItemIcon><EditOutlined fontSize="small" color="primary" /></ListItemIcon>
         <ListItemText>{t("business:edit_row_tooltip")}</ListItemText>
@@ -71,6 +67,10 @@ export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit,
         <ListItemIcon><LinkOutlined fontSize="small" /></ListItemIcon>
         <ListItemText>{t("business:price_update.action")}</ListItemText>
       </MenuItem>}
+      <MenuItem disabled={disabled} onClick={() => run(onMatch)}>
+        <ListItemIcon><LinkOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:invoice_match_title")}</ListItemText>
+      </MenuItem>
       <MenuItem disabled={disabled} onClick={() => run(() => onRemove(anchor))} data-testid={`delete-row-${index}`} sx={{ color: "error.main" }}>
         <ListItemIcon><DeleteOutlined fontSize="small" color="error" /></ListItemIcon>
         <ListItemText>{t("business:remove_row_tooltip")}</ListItemText>

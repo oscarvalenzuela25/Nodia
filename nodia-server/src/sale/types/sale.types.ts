@@ -97,7 +97,6 @@ export interface SaleListQuery {
   from?: string;
   to_exclusive?: string;
   search?: string;
-  metric?: 'units' | 'amount';
 }
 export interface ProductSaleRow {
   id: string;

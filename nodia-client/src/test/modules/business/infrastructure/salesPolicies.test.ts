@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCartProduct, averageClp, barcodeValue, cartTotal, exceedsObservedStock, InsufficientStockError, moneyInteger, productToCartLine, quantityFromInput, refreshCartPrices, saleToCart, setCartQuantity, removeCartProduct, setCartUnitPrice, cartLinePrice } from "../../../../modules/business/infrastructure/salesPolicies";
+import { addCartProduct, barcodeValue, cartTotal, exceedsObservedStock, InsufficientStockError, moneyInteger, productToCartLine, quantityFromInput, refreshCartPrices, saleToCart, setCartQuantity, removeCartProduct, setCartUnitPrice, cartLinePrice } from "../../../../modules/business/infrastructure/salesPolicies";
 import { salesPeriod } from "../../../../modules/business/infrastructure/salesDates";
 import type { ProductEntity } from "../../../../modules/business/infrastructure/types";
 import type { Sale } from "../../../../modules/business/infrastructure/salesTypes";
@@ -110,10 +110,6 @@ describe("POS policies", () => {
   it("reads confirmed snapshots without recalculating from the current catalog", () => {
     const sale = { items: [{ product_id: product.id, quantity: 2, product_version: 1, unit_price: "500", product_name_snapshot: "Old name", product_code_snapshot: "OLD", product_barcode_snapshot: null, regular_unit_price: "1000", offer_price_snapshot: "500", price_source: "offer" }] } as Sale;
     expect(saleToCart(sale)[0]).toMatchObject({ name: "Old name", expected_unit_price: "500", quantity: 2 });
-  });
-  it("rounds only the displayed average and keeps empty populations unknown", () => {
-    expect(averageClp({ numerator: "5", denominator: "2" })).toBe("3");
-    expect(averageClp({ numerator: "0", denominator: "0" })).toBeNull();
   });
   it("enforces the contracted line/quantity bounds without rounding invalid input", () => {
     expect(quantityFromInput("2147483647")).toBe(2147483647);

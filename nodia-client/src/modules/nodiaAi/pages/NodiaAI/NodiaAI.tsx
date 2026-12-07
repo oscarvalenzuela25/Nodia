@@ -24,6 +24,7 @@ import useAuth from "../../../../hooks/useAuth";
 import useGeneralSettingsStore from "../../../../store/generalSettings/generalSettingsStore";
 import { ProductHeading } from "../../../../theme/productBrand";
 import { getHttpErrorMessage } from "../../../../config/httpFeedback";
+import { INPUT_SEARCH_DEBOUNCE_MS } from "../../../../components/inputs/InputSearch";
 import { nodiaAiEligibilityReasonKey, nodiaAiRunErrorKey } from "../../infrastructure/eligibilityPresentation";
 import { isNodiaAiRateLimited } from "../../infrastructure/readRecovery";
 import { useConversationDraft } from "../../infrastructure/useConversationDraft";
@@ -123,7 +124,7 @@ function ChatPage() {
   useEffect(() => {
     const value = filters.search.trim();
     if (new TextEncoder().encode(value).length > 256) return;
-    const timer = setTimeout(() => setSearch(value), 300);
+    const timer = setTimeout(() => setSearch(value), INPUT_SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [filters.search]);
   const [configurationError, setConfigurationError] = useState<string | null>(

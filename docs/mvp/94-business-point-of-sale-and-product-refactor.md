@@ -331,7 +331,7 @@ Autorización de desarrollo: «Comienza con toda la implementacion de esto», po
 | Autoridad y concurrencia | Módulo/sesión/empresa vigentes dentro de transacción, orden numérico de locks, cabecera bloqueada antes de nueva lectura de partidas, identidad estable/recibo privado del actor | sale-authority, autorización89, pruebas SQL y políticas |
 | HTTP y recuperación | DTOs cerrados, estáticas antes de :saleId, recibo por request_key; ausencia de recibo significa unconfirmed y no prueba rollback; replay conserva resultado original | [SaleController](../../nodia-server/src/sale/sale.controller.ts), DTOs y ReadSales |
 | Client | Secciones estables section, POS/carrito único responsive, lookup exacto HID/manual, enlace explícito de barcode desconocido, borrador/recibo/anulación, journal por actor/empresa y recuperación sin nueva identidad | BusinessDetail, módulo sales y useSaleDraft |
-| Informes | Resumen y ranking completos en SQL sobre completed; unidades/importe exactos, sin multiplicar cabeceras ni ordenar una página; misma compilación para HTTP y candidatos IA | [ReadSales](../../nodia-server/src/sale/use-case/read-sales.use-case.ts), [compilador común](../../nodia-server/src/sale/reporting/compile-sales-report.ts) |
+| Informes | Resumen y ranking completos en SQL sobre completed; unidades/importe exactos, sin multiplicar cabeceras ni ordenar una página; misma compilación para HTTP y candidatos IA | [ReadSales](../../nodia-server/src/sale/use-case/read-sales.use-case.ts) y compilador histórico en `aed2cd220` |
 | IA candidata | Dos lecturas y cinco preparadores, schemas/preview/recibos nativos, witness y manager comunes; fuentes sales/items gated hasta publicación | [Candidato verificable](../../nodia-server/config/nodia-ai-pos-publication.candidate.json) y [ficha rev5](../nodia-ai/knowledge/businesses/features/point-of-sale-and-sales.md) |
 
 ### Esquema materializado y compatibilidad
@@ -699,7 +699,7 @@ Client activo/verificado con manifiesto `709147650581f565b69d23474875b6fee770cef
 
 Inspección autenticada real IAB1280×720 ESoscuro: Ventas muestra2filas/6064CLP; Reportes muestra2ventas,4unidades, Promedio por venta≈3032CLP y ranking de1producto. Cuatro MUIcards de221.5px, tabla8px y0overflow; breadcrumb sin marginBottom. Vacío POS centrado (desvíoY0/X0.0078) en región285.44px, título20px/ayuda16px. Tabla de Productos con8filas/radio8px. Formulario nuevo con barcode primero de582px y tres campos en su fila; autofocus y entrada0000123456789+Enter conservan diálogo sin errores o Save. Cancelar deja8productos. Filtros reales se abrieron y cancelaron sin Aplicar. Sin Save/Confirmar/imagen/inferencia, pestaña propia4 cerrada y las tres pestañas del usuario intactas. Los positivos de aplicar/paginar/error se acreditan en QA sintética, no como escrituras o modificaciones de filtros reales.
 
-Fuentes: [SalesRecords](../../nodia-client/src/modules/business/pages/BusinessDetail/components/SalesWorkspace/SalesRecords.tsx), [SalesReports](../../nodia-client/src/modules/business/pages/BusinessDetail/components/SalesWorkspace/SalesReports.tsx), [Filter](../../nodia-client/src/components/Filter/Filter.tsx), [token de tabla](../../nodia-client/src/theme/tablePanel.ts), [formulario](../../nodia-client/src/modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/ProductModal.tsx) y [SaleLineList](../../nodia-client/src/modules/business/pages/BusinessDetail/components/SalesWorkspace/SaleLineList/SaleLineList.tsx). Se registran presentación/operaciones existentes en Negocios33/ficha candidata3; ambos draft/unregistered/approval:null. Las44aprobadas conservan sus bytes. Sin herramientas, fuentes IA, permisos, datos comerciales o aprobación/publicación nuevos; sin lector/teléfono físicos, pago o rendimiento productivo acreditados.
+Fuentes: [SalesRecords](../../nodia-client/src/modules/business/pages/BusinessDetail/components/SalesWorkspace/SalesRecords.tsx), SalesReports en el corte histórico `aed2cd220`, [Filter](../../nodia-client/src/components/Filter/Filter.tsx), [token de tabla](../../nodia-client/src/theme/tablePanel.ts), [formulario](../../nodia-client/src/modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/ProductModal.tsx) y [SaleLineList](../../nodia-client/src/modules/business/pages/BusinessDetail/components/SalesWorkspace/SaleLineList/SaleLineList.tsx). Se registran presentación/operaciones existentes en Negocios33/ficha candidata3; ambos draft/unregistered/approval:null. Las44aprobadas conservan sus bytes. Sin herramientas, fuentes IA, permisos, datos comerciales o aprobación/publicación nuevos; sin lector/teléfono físicos, pago o rendimiento productivo acreditados.
 
 
 ## 25. Adaptación móvil de Negocios — R16, 2026-10-30
@@ -2465,3 +2465,66 @@ usaron datos sintéticos.
 
 Las pruebas focales comprobaron el aislamiento por sesión y negocio, el
 descarte con almacenamiento bloqueado y el rechazo de datos alterados.
+
+## 59. Ajustes de la revisión OCR y del detalle de Negocios — 2026-12-07
+
+La carga de proveedores comerciales del OCR tiene un aviso visible junto
+al selector. La búsqueda del proveedor sigue acotada al negocio y a su
+elegibilidad para OCR. Mientras llegan los resultados se conserva la
+selección vigente y se inhabilita el control que depende de ellos.
+
+La columna **Stock** se alinea a la izquierda y muestra la cantidad del
+borrador, incluido el cero inicial de un producto nuevo con seguimiento.
+Mostrar ese cero inicial por sí solo conserva el alta con saldo base.
+La tabla, **Ajustar precios y stock** y **Editar fila** comparten esa
+cantidad. Aplicar un editor actualiza la fila y cancelar conserva el
+valor anterior. La cantidad facturada conserva su valor y el ajuste de
+stock se incorpora al confirmar la factura. Los modos sumar y reemplazar
+y el multiplicador de cantidad siguen las reglas de §47 y §56.
+
+El menú de la fila ofrece este orden cuando las acciones están disponibles.
+
+1. **Editar fila**
+2. **Ajustar precios y stock**
+3. **Actualizar otro producto**
+4. **Vincular con un producto existente**
+5. **Quitar fila de la lista**
+
+El detalle expandido muestra el nombre a la izquierda de **Activo** o
+**Inactivo**. En pantallas estrechas se permite ajustar la línea. El
+encabezado accesible identifica el negocio también al colapsar sus datos.
+
+Se retira la pestaña **Reportes** de Negocios y sus lecturas nativas
+`GET /businesses/:businessId/sales/reports/summary` y
+`GET /businesses/:businessId/sales/reports/top-products`. Un enlace
+antiguo a la pestaña abre **Overview / Resumen**. El historial de
+**Ventas**, los indicadores de Overview y las fuentes de lectura de
+NodiaAI siguen disponibles según su contrato.
+
+El buscador compartido aplica el término a los 650 ms de la última
+edición. El texto se ve al escribir y la acción de limpiar aplica el
+cambio de inmediato. El historial de conversaciones usa la misma espera
+para consultar y mantiene su validación inmediata.
+[Guía de Client](../../nodia-client/DESIGN.md) ·
+[Ficha de stock](../nodia-ai/knowledge/businesses/features/product-stock-tracking.md) ·
+[QA de Negocios](../QA/Negocios.md#casos).
+
+### Verificación local
+
+- En el navegador interno, el caso sintético de Productos emitió una
+  consulta por el código completo. La prueba con temporizador comprobó
+  el umbral de 650 ms desde la última tecla.
+- La revisión OCR con proveedores demorados mostró el aviso,
+  abrió un borrador sintético y presentó las cinco acciones en orden.
+  El ajuste de 0 a 7 se vio en la fila, **Editar fila** abrió con 7 y
+  guardó 3. Cancelar conservó 3 y aplicar cero dejó el campo en 0. El
+  importe de stock de la fila vinculada se mantuvo en 4. Fue una
+  comprobación de revisión local con facturas y transporte de prueba.
+  Pasaron los 61 casos del importador de Client, incluido el reintento
+  del mismo comando tras una confirmación incierta.
+- La posición del nombre a la izquierda del estado se comprobó a 320
+  y 1280 px con un nombre largo. Al cerrar, el detalle quedó colapsado.
+  El enlace antiguo a Reportes mostró Overview con Ventas visible.
+- Nest compilado y PostgreSQL 16 aislado devolvieron 404 en ambas
+  rutas retiradas y 200 en el historial de Ventas. La integración
+  verificó también los flujos de POS, pagos, comprobantes y anulación.

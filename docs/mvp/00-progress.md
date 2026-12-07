@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Negocios — revisión OCR y navegación, 2026-12-07.** El candidato
+local muestra la carga de proveedores, unifica la cantidad de stock entre
+la fila y sus editores, y devuelve el nombre a la cabecera expandida.
+El buscador compartido espera 650 ms. Reportes se retira del detalle y las
+dos rutas nativas de informes responden 404 en la integración de Server.
+[Plan94 §59](94-business-point-of-sale-and-product-refactor.md#59-ajustes-de-la-revisión-ocr-y-del-detalle-de-negocios--2026-12-07).
+
 **Nodia CV — formato de las cinco plantillas, 2026-12-07.** El candidato
 local centra la cabecera, reúne los cargos seleccionados y muestra
 tecnologías con comas y períodos mensuales. Con el mismo perfil de

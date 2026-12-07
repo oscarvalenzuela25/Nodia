@@ -705,6 +705,18 @@ try {
       assert.equal(response.status, 200);
     },
   );
+  await check('business sales keep their routes and retired reports return 404', async () => {
+    const salesUrl = (await app.getUrl()) + '/businesses/' + business + '/sales';
+    for (const report of ['summary', 'top-products']) {
+      const response = await fetch(salesUrl + '/reports/' + report);
+      assert.equal(response.status, 404);
+    }
+    const list = await fetch(salesUrl);
+    assert.equal(list.status, 200);
+    assert.ok(Array.isArray((await list.json()).data));
+    const retiredQuery = await fetch(salesUrl + '?metric=amount');
+    assert.equal(retiredQuery.status, 400);
+  });
   httpPrincipal = businessAccessTestPrincipal('3');
   try {
     await verifyProductPublication({ db, check, httpBase: await app.getUrl() });
@@ -727,9 +739,9 @@ try {
     httpBase: await app.getUrl(),
   });
   await check(
-    'reports aggregate complete population, exact sums, historical labels and cancellation',
+    'sale list aggregates all matching transactions and preserves historical labels',
     async () => {
-      // Historical synthetic fixtures exercise ranking without duplicating the transactional tests above.
+      // Exceed the page size with historical fixtures to exercise the list aggregate.
       const ids = [];
       for (let index = 0; index < 35; index++) {
         const [p] = await db.query(
@@ -763,38 +775,30 @@ try {
         from: '2027-10-01T03:00:00Z',
         to_exclusive: '2027-11-01T03:00:00Z',
       };
-      const before = await read.summary(business, period, actor);
-      assert.equal(before.sales_count, '35');
-      assert.equal(before.total_amount, '630');
-      assert.equal(before.units_sold, '35');
-      const top = await read.topProducts(
-        business,
-        { ...period, metric: 'amount', limit: 2 },
-        actor,
-      );
-      assert.deepEqual(
-        top.data.map((x) => x.total_amount),
-        ['35', '34'],
-      );
-      assert.equal(top.data[0].name, 'Historic 34');
+      const completed = { ...period, status: 'completed' };
+      const before = await read.list(business, { ...completed, page: 2, limit: 20 }, actor);
+      assert.equal(before.meta.total_items, 35);
+      assert.equal(before.meta.total_amount, '630');
+      assert.equal(before.data.length, 15);
       const sale = await read.get(business, ids.at(-1), actor);
+      assert.equal(sale.items[0].product_name_snapshot, 'Historic 34');
       await transition(sale, 'cancel', {
-        cancellation_reason: 'Synthetic ranking correction',
+        cancellation_reason: 'Synthetic historical sale correction',
       });
-      const after = await read.summary(business, period, actor);
-      assert.equal(after.total_amount, '595');
-      assert.equal(after.sales_count, '34');
-      const empty = await read.summary(
+      const after = await read.list(business, completed, actor);
+      assert.equal(after.meta.total_amount, '595');
+      assert.equal(after.meta.total_items, 34);
+      const empty = await read.list(
         business,
-        { from: '2030-01-01T00:00:00Z', to_exclusive: '2030-02-01T00:00:00Z' },
+        { ...completed, from: '2030-01-01T00:00:00Z', to_exclusive: '2030-02-01T00:00:00Z' },
         actor,
       );
-      assert.equal(empty.total_amount, '0');
-      assert.equal(empty.average_ticket, null);
+      assert.equal(empty.meta.total_amount, '0');
+      assert.equal(empty.meta.total_items, 0);
     },
   );
   await check(
-    'money above JS safe integer survives receipt and shared reports',
+    'money above JS safe integer survives receipt and list totals',
     async () => {
       await db.query(
         'UPDATE products SET sale_price=2000000001,version=2 WHERE id=2',
@@ -802,10 +806,8 @@ try {
       const sale = await create([item('2', 10000000, '2000000001', 2)]);
       const sold = await transition(sale, 'complete');
       assert.equal(sold.total_amount, '20000000010000000');
-      assert.ok(
-        BigInt((await read.summary(business, {}, actor)).total_amount) >=
-          20000000010000000n,
-      );
+      const { meta } = await read.list(business, { status: 'completed' }, actor);
+      assert.ok(BigInt(meta.total_amount) >= 20000000010000000n);
     },
   );
   await check(
@@ -825,7 +827,7 @@ try {
         [business],
       );
       await assert.rejects(
-        () => read.summary(business, {}, other),
+        () => read.list(business, {}, other),
         /resource_not_found/,
       );
     },
