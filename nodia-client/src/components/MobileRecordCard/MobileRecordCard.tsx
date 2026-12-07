@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { MouseEvent, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
 import {
   Box,
@@ -15,11 +15,13 @@ import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
 import ArrowOutwardOutlined from "@mui/icons-material/ArrowOutwardOutlined";
 import type { SxProps, Theme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
+import MenuItemWithHelp, { MenuWithHelp } from "../MenuItemWithHelp";
 import { CardRoot, FieldGrid } from "./styles";
 
 export type MobileCardAction = {
   key: string;
   label: string;
+  help?: string;
   onClick: () => void;
   disabled?: boolean;
   icon?: ReactNode;
@@ -55,6 +57,8 @@ export default function MobileRecordCard({
   const { t } = useTranslation();
   const id = useId();
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const ActionsMenu = actions.some((action) => action.help) ? MenuWithHelp : Menu;
+
   return (
     <CardRoot aria-label={accessibleTitle ?? title} sx={sx}>
       <Box
@@ -130,7 +134,7 @@ export default function MobileRecordCard({
           {primaryAction.label}
         </Button>
       )}
-      <Menu
+      <ActionsMenu
         id={id}
         anchorEl={anchor}
         open={Boolean(anchor)}
@@ -144,35 +148,39 @@ export default function MobileRecordCard({
             <ListItemText primary={action.label} />
           </>;
           if ("link" in action && !actionDisabled) {
-            return (
-              <MenuItem
-                key={action.key}
-                component={Link}
-                to={action.link.to}
-                state={action.link.state}
-                sx={sx}
-                onClick={(event: MouseEvent<HTMLAnchorElement>) => action.link.onClick?.(event)}
-              >
+            const linkProps = {
+              component: Link,
+              to: action.link.to,
+              state: action.link.state,
+              onClick: action.link.onClick,
+              sx,
+            };
+            return action.help ? (
+              <MenuItemWithHelp key={action.key} {...linkProps} help={action.help}>
                 {content}
-              </MenuItem>
+              </MenuItemWithHelp>
+            ) : (
+              <MenuItem key={action.key} {...linkProps}>{content}</MenuItem>
             );
           }
-          return (
-            <MenuItem
-              key={action.key}
-              sx={sx}
-              disabled={actionDisabled}
-              onClick={() => {
-                if (actionDisabled || "link" in action) return;
-                setAnchor(null);
-                action.onClick();
-              }}
-            >
+          const commandProps = {
+            sx,
+            disabled: actionDisabled,
+            onClick: () => {
+              if (actionDisabled || "link" in action) return;
+              setAnchor(null);
+              action.onClick();
+            },
+          };
+          return action.help ? (
+            <MenuItemWithHelp key={action.key} {...commandProps} help={action.help}>
               {content}
-            </MenuItem>
+            </MenuItemWithHelp>
+          ) : (
+            <MenuItem key={action.key} {...commandProps}>{content}</MenuItem>
           );
         })}
-      </Menu>
+      </ActionsMenu>
     </CardRoot>
   );
 }

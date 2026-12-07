@@ -15,8 +15,6 @@ import {
   IconButton,
   ListItemIcon,
   ListItemText,
-  Menu,
-  MenuItem,
   Paper,
   Table,
   TableBody,
@@ -61,6 +59,7 @@ import { formatQuantity } from "../../../../infrastructure/saleQuantities";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import Filter from "../../../../../../components/Filter";
 import FilterChips from "../../../../../../components/Filter/components/FilterChips";
+import MenuItemWithHelp, { MenuWithHelp } from "../../../../../../components/MenuItemWithHelp";
 import {
   useProducts,
   useCreateProduct,
@@ -768,14 +767,15 @@ export const ProductsTab: FC<Props> = ({
             {t("business:download_csv")}
           </Button>
 
-          <Menu
+          <MenuWithHelp
             anchorEl={downloadMenuAnchorEl}
             open={Boolean(downloadMenuAnchorEl)}
             onClose={handleCloseDownloadMenu}
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}
           >
-            <MenuItem
+            <MenuItemWithHelp
+              help={t("business:product_menu_help.download_filtered")}
               onClick={handleDownloadCurrentView}
               data-testid="menu-download-current-view"
             >
@@ -783,8 +783,9 @@ export const ProductsTab: FC<Props> = ({
                 <TableChartOutlinedIcon fontSize="small" />
               </ListItemIcon>
               <ListItemText>{t("business:download_current_view")}</ListItemText>
-            </MenuItem>
-            <MenuItem
+            </MenuItemWithHelp>
+            <MenuItemWithHelp
+              help={t("business:product_menu_help.download_all")}
               onClick={handleDownloadAll}
               data-testid="menu-download-all"
             >
@@ -792,8 +793,8 @@ export const ProductsTab: FC<Props> = ({
                 <CloudDownloadOutlinedIcon fontSize="small" />
               </ListItemIcon>
               <ListItemText>{t("business:download_all_data")}</ListItemText>
-            </MenuItem>
-          </Menu>
+            </MenuItemWithHelp>
+          </MenuWithHelp>
 
           <Button
             variant="contained"
@@ -806,35 +807,38 @@ export const ProductsTab: FC<Props> = ({
             {t("business:manage_products")}
           </Button>
 
-          <Menu
+          <MenuWithHelp
             anchorEl={menuAnchorEl}
             open={Boolean(menuAnchorEl)}
             onClose={handleCloseMenu}
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}
           >
-            <MenuItem
+            <MenuItemWithHelp
+              help={t("business:product_menu_help.add_one")}
               onClick={handleOpenAddSingle}
               data-testid="menu-add-single-product"
             >
               <AddCircleOutlinedIcon sx={{ mr: 1.5, fontSize: 20 }} />
               {t("business:add_single_product")}
-            </MenuItem>
-            <MenuItem
+            </MenuItemWithHelp>
+            <MenuItemWithHelp
+              help={t("business:product_menu_help.add_many")}
               onClick={handleOpenBulk}
               data-testid="menu-add-bulk-products"
             >
               <UploadFileIcon sx={{ mr: 1.5, fontSize: 20 }} />
               {t("business:add_bulk_products")}
-            </MenuItem>
-            <MenuItem
+            </MenuItemWithHelp>
+            <MenuItemWithHelp
+              help={t("business:product_menu_help.add_from_invoice")}
               onClick={handleOpenInvoice}
               data-testid="menu-add-invoice-products"
             >
               <ReceiptIcon sx={{ mr: 1.5, fontSize: 20 }} />
               {t("business:add_invoice_products")}
-            </MenuItem>
-          </Menu>
+            </MenuItemWithHelp>
+          </MenuWithHelp>
         </Box>
       </Box>
 
@@ -1298,7 +1302,7 @@ export const ProductsTab: FC<Props> = ({
       </Paper>
 
       {/* 3-Dots Actions Menu */}
-      <Menu
+      <MenuWithHelp
         anchorEl={actionMenuAnchorEl}
         open={Boolean(actionMenuAnchorEl)}
         onClose={handleCloseActionMenu}
@@ -1324,17 +1328,23 @@ export const ProductsTab: FC<Props> = ({
         }}
       >
         {menuDetailLink && (detailDisabled ? (
-          <MenuItem disabled>
+          <MenuItemWithHelp help={t("business:product_menu_help.open_detail")} disabled>
             <ListItemIcon><ArrowForwardOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:product_detail_open")} />
-          </MenuItem>
+          </MenuItemWithHelp>
         ) : (
-          <MenuItem component={Link} {...menuDetailLink} sx={{ borderRadius: 1, minHeight: 44 }}>
+          <MenuItemWithHelp
+            component={Link}
+            {...menuDetailLink}
+            help={t("business:product_menu_help.open_detail")}
+            sx={{ borderRadius: 1, minHeight: 44 }}
+          >
             <ListItemIcon><ArrowForwardOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:product_detail_open")} />
-          </MenuItem>
+          </MenuItemWithHelp>
         ))}
-        <MenuItem
+        <MenuItemWithHelp
+          help={t("business:product_menu_help.edit")}
           onClick={() => {
             if (menuProduct) {
               handleOpenEdit(menuProduct);
@@ -1348,40 +1358,56 @@ export const ProductsTab: FC<Props> = ({
             <EditOutlinedIcon fontSize="small" color="primary" />
           </ListItemIcon>
           <ListItemText primary={t("business:action_update")} />
-        </MenuItem>
+        </MenuItemWithHelp>
 
         {menuProduct && (
-          <MenuItem disabled={isBusy} onClick={() => {
-            setHistoryProduct(menuProduct);
-            handleCloseActionMenu();
-          }} sx={{ borderRadius: 1 }}>
+          <MenuItemWithHelp
+            help={t("business:product_menu_help.history")}
+            disabled={isBusy}
+            onClick={() => {
+              setHistoryProduct(menuProduct);
+              handleCloseActionMenu();
+            }}
+            sx={{ borderRadius: 1 }}
+          >
             <ListItemIcon><HistoryOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:product_history.action")} />
-          </MenuItem>
+          </MenuItemWithHelp>
         )}
 
         {menuProduct && (
-          <MenuItem disabled={isBusy || menuProduct.version === undefined} onClick={() => {
-            setOcrDivisionProduct(menuProduct);
-            handleCloseActionMenu();
-          }} sx={{ borderRadius: 1 }}>
+          <MenuItemWithHelp
+            help={t("business:product_menu_help.configure_invoice")}
+            disabled={isBusy || menuProduct.version === undefined}
+            onClick={() => {
+              setOcrDivisionProduct(menuProduct);
+              handleCloseActionMenu();
+            }}
+            sx={{ borderRadius: 1 }}
+          >
             <ListItemIcon><CalculateOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:invoice_price_division.catalog_action")} />
-          </MenuItem>
+          </MenuItemWithHelp>
         )}
 
         {menuProduct && (
-          <MenuItem disabled={isBusy} onClick={() => {
-            setPriceRuleSource(menuProduct);
-            handleCloseActionMenu();
-          }} sx={{ borderRadius: 1 }}>
+          <MenuItemWithHelp
+            help={t("business:product_menu_help.update_other")}
+            disabled={isBusy}
+            onClick={() => {
+              setPriceRuleSource(menuProduct);
+              handleCloseActionMenu();
+            }}
+            sx={{ borderRadius: 1 }}
+          >
             <ListItemIcon><LinkOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:price_update.action")} />
-          </MenuItem>
+          </MenuItemWithHelp>
         )}
 
         {menuProduct && (
-          <MenuItem
+          <MenuItemWithHelp
+            help={t(menuProduct.is_active ? "business:product_menu_help.deactivate" : "business:product_menu_help.activate")}
             onClick={() => {
               setConfirmToggleProduct(menuProduct);
               handleCloseActionMenu();
@@ -1406,9 +1432,9 @@ export const ProductsTab: FC<Props> = ({
                   : t("business:action_activate")
               }
             />
-          </MenuItem>
+          </MenuItemWithHelp>
         )}
-      </Menu>
+      </MenuWithHelp>
 
       {historyProduct?.business_id === businessId && (
         <ProductHistoryDrawer key={historyProduct.id} product={historyProduct} onClose={() => setHistoryProduct(null)} />
