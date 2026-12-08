@@ -25,7 +25,7 @@ import { projectNodiaAiConnection } from './list-nodia-ai-connections.use-case.j
 import { LoadNodiaAiKnowledgeUseCase } from '../../nodia-ai-context/use-case/load-nodia-ai-knowledge.use-case.js';
 import {
   INVOICE_OCR_FILE_BYTES,
-  INVOICE_OCR_MEDIA_TYPES,
+  invoiceOcrMediaTypes,
 } from '../../nodia-ai-invoice-ocr/invoice-ocr-delivery.js';
 import { observationIdentityManifest } from '../../nodia-ai-context/use-case/nodia-ai-observation-identity.js';
 const safeReasons = new Set([
@@ -110,11 +110,11 @@ export class ObserveNodiaAiEligibilityUseCase {
           (contract) => contract.capability_id === 'nodia_invoices_ocr',
         ) === true &&
         baseObservation?.observation?.available === true &&
-        baseObservation.observation.source !== 'gemini_sdk_live_session_and_catalog' &&
         supportsNodiaAiTools(baseObservation.observation) &&
         actor.modules.some((module) => module.route === '/business');
     });
     const observation = baseObservation?.observation;
+    const ocrMediaTypes = invoiceOcrAllowed && observation ? invoiceOcrMediaTypes(observation) : [];
     const routingTarget: NodiaAiRoutingTarget | null = null;
     return {
       selection,
@@ -131,7 +131,8 @@ export class ObserveNodiaAiEligibilityUseCase {
         observation.supportsMcp,
       supports_tools:
         observation?.available === true && supportsNodiaAiTools(observation),
-      ...(selection.mode === 'api_key'
+      ...(selection.mode === 'api_key' ||
+          observation?.source === 'gemini_sdk_live_session_and_catalog'
         ? {
             supports_image_generation:
               observation?.available === true &&
@@ -139,10 +140,10 @@ export class ObserveNodiaAiEligibilityUseCase {
           }
         : {}),
       routing_target: routingTarget,
-      ...(invoiceOcrAllowed
+      ...(ocrMediaTypes.length
         ? {
             invoice_ocr: {
-              media_types: [...INVOICE_OCR_MEDIA_TYPES],
+              media_types: [...ocrMediaTypes],
               file_bytes: INVOICE_OCR_FILE_BYTES,
             },
           }

@@ -1,3 +1,5 @@
+from base64 import b64encode
+from hashlib import sha256
 import io
 import json
 import unittest
@@ -6,8 +8,8 @@ from unittest.mock import patch
 
 from pydantic import ValidationError
 
-from sdk_chat_contract import PRODUCT_UPDATE_TOOL, SdkChatExecuteRequest, wire_bytes
-from sdk_chat_guard import SdkChatGuard, _validate_history, same_json, source_call, strict_wire_json
+from sdk_chat_contract import MAX_PROMPT_BYTES, PRODUCT_UPDATE_TOOL, SdkChatAttachment, SdkChatExecuteRequest, SdkChatHostCommand, wire_bytes
+from sdk_chat_guard import FINISH_DESCRIPTOR, SdkChatGuard, _validate_history, same_json, source_call, strict_wire_json
 from teacher_sdk_policy import SDKPolicyError, TeacherSDKHostRequest
 
 
@@ -187,6 +189,18 @@ class SdkChatHistoryTests(unittest.TestCase):
         with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_arguments_changed$"):
             _validate_history(self.history, [self.call])
 
+    def test_restores_omitted_sdk_history_args_only_for_an_original_empty_object(self):
+        function = self.request["functionCall"]
+        del function["args"]
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_call_shape$"):
+            _validate_history(self.history, [self.call])
+        self.call.arguments = {}
+        _validate_history(self.history, [self.call])
+        self.assertEqual(self.request["functionCall"]["args"], {})
+        self.request["functionCall"]["args"] = None
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_call_shape$"):
+            _validate_history(self.history, [self.call])
+
     def test_distinguish_result_header_framing_json_and_owned_value(self):
         output = self.response["functionResponse"]["response"]
         formatted = output["output"]
@@ -204,20 +218,21 @@ class SdkChatHistoryTests(unittest.TestCase):
 
 
 class SdkChatExchangeTests(unittest.TestCase):
-    def _guard(self, authorize, session):
-        command = TeacherSDKHostRequest(
+    def _guard(self, authorize, session, *, prompt="Consulta sintética", attachments=()):
+        command = SdkChatHostCommand(
             contract="teacher-sdk-host/1",
             operation_id="28bd8810-44dc-4c12-a477-75b0f657bf18",
             request_hash="a" * 64,
             host_nonce="c" * 32,
             model_id="gemini-synthetic-chat-test",
             effort_id="medium",
-            prompt="Consulta sintética",
+            prompt=prompt,
             deadline_at=(datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat(),
         )
         return SdkChatGuard(command, [], base="https://provider.invalid", project="fake-project", token="fake-token",
                             user_agent="test-fixture", authorize=authorize, session=session,
-                            validators={name: _AllowedSchema() for name in ("nodia_businesses_list", PRODUCT_UPDATE_TOOL)})
+                            validators={name: _AllowedSchema() for name in ("nodia_businesses_list", PRODUCT_UPDATE_TOOL, "finish")},
+                            attachments=attachments)
 
     def test_permit_before_post_and_consume_exact_callback_ticket_once(self):
         events = []
@@ -291,6 +306,70 @@ class SdkChatExchangeTests(unittest.TestCase):
             with self.assertRaisesRegex(SDKPolicyError, "provider_dispatch_denied"):
                 guard.forward("/v1beta/models/gemini-synthetic-chat-test:streamGenerateContent?alt=sse", b"{}")
         self.assertEqual(guard.provider_dispatches, 0)
+
+    def test_response_read_can_use_the_admitted_attempt_deadline(self):
+        limits = []
+
+        class Session:
+            def post(self, *_args, **options):
+                limits.append(options["timeout"])
+                return _FakeResponse(_packet({"name": "finish", "args": {"text": "Resultado"}}))
+
+        route = "/v1beta/models/gemini-synthetic-chat-test:streamGenerateContent?alt=sse"
+        for remaining in (4, 85):
+            with self.subTest(remaining=remaining):
+                guard = self._guard(lambda _: None, Session())
+                with (patch.object(type(guard.command), "remaining", return_value=remaining),
+                      patch.object(guard, "_request", return_value={"contents": []})):
+                    guard.forward(route, b"{}")
+                self.assertEqual(guard.provider_dispatches, 1)
+        self.assertEqual(limits, [(4, 4), (5, 85)])
+
+    def test_keeps_the_verified_original_and_audio_count_before_the_permit(self):
+        original = b"synthetic audio"
+        attachment = SdkChatAttachment(kind="audio", media_type="audio/wav", sha256=sha256(original).hexdigest(),
+                                       content_base64=b64encode(original).decode("ascii"))
+        text = ("<USER_REQUEST>\nConsulta sintética\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\n"
+                "The current local time is: 2026-12-08T03:15:00Z.\n\n"
+                "The user has uploaded 1 audio file(s). Consider them as a part of their message.\n</ADDITIONAL_METADATA>")
+        inline = {"inlineData": {"mimeType": attachment.media_type, "data": attachment.content_base64}}
+        calls = []
+
+        class Session:
+            def post(self, *_args, **options):
+                self_request = json.loads(options["data"])["request"]
+                calls.append(self_request["contents"][0]["parts"])
+                return _FakeResponse(_packet({"name": "finish", "args": {"text": "Resultado"}}))
+
+        guard = self._guard(lambda ordinal: calls.append(ordinal), Session(), attachments=(attachment,))
+        route = "/v1beta/models/gemini-synthetic-chat-test:streamGenerateContent?alt=sse"
+        wire = {"tools": [{"functionDeclarations": [{"name": FINISH_DESCRIPTOR["name"],
+                        "description": FINISH_DESCRIPTOR["description"], "parametersJsonSchema": FINISH_DESCRIPTOR["inputSchema"]}]}],
+                "toolConfig": {"functionCallingConfig": {"mode": "NONE"}},
+                "generationConfig": {"thinkingConfig": {"thinkingLevel": "medium"}}}
+        for parts, error in (
+            ([{"text": text}], "sdk_attachment_mismatch"),
+            ([{"text": text}, {"inlineData": {**inline["inlineData"], "mimeType": "audio/webm"}}], "sdk_attachment_mismatch"),
+            ([{"text": text}, {"inlineData": {**inline["inlineData"], "data": "UQ=="}}], "sdk_attachment_mismatch"),
+            ([{"text": text.replace("uploaded 1", "uploaded 2")}, inline], "prompt_mismatch"),
+        ):
+            wire["contents"] = [{"role": "user", "parts": parts}]
+            with self.assertRaisesRegex(SDKPolicyError, f"^{error}$"):
+                guard.forward(route, wire_bytes(wire))
+        self.assertEqual(calls, [])
+        parts = [{"text": text}, inline]
+        wire["contents"] = [{"role": "user", "parts": parts}]
+        guard.forward(route, wire_bytes(wire))
+        self.assertEqual(calls, [1, parts])
+
+    def test_chat_prompt_extends_the_pinned_teacher_limit_only_for_sdk_chat(self):
+        prompt = "Á" * (MAX_PROMPT_BYTES // 2)
+        guard = self._guard(lambda _: None, None, prompt=prompt)
+        self.assertEqual(guard.command.prompt, prompt)
+        with self.assertRaises(ValidationError):
+            TeacherSDKHostRequest.model_validate(guard.command.model_dump())
+        with self.assertRaises(ValidationError):
+            self._guard(lambda _: None, None, prompt=prompt + "X")
 
     def test_provider_status_distinguishes_spent_exchange_from_local_denial(self):
         class QuotaResponse(_FakeResponse):

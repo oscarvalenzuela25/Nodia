@@ -72,7 +72,8 @@ class PrivateRequestGuard:
                     # ASCII JSON escaping can expand each prompt byte sixfold.
                     maximum_body = 800000 if scope["path"].endswith("/start") else 8192
                 if sdk_chat:
-                    maximum_body = 524288 if scope["path"].endswith("/start") else 67600 if scope["path"].endswith("/reply") else 8192
+                    # Includes Base64 expansion of the SDK's 24 MiB aggregate originals.
+                    maximum_body = 33 * 1024 * 1024 if scope["path"].endswith("/start") else 67600 if scope["path"].endswith("/reply") else 8192
                 if invoice_turn:
                     from native_invoice_analysis import MAX_REQUEST_BYTES
                     maximum_body = MAX_REQUEST_BYTES

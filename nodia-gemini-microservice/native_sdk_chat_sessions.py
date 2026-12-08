@@ -12,25 +12,28 @@ from pathlib import Path
 import re
 import stat
 import sys
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Path as ApiPath
 from loguru import logger
 from pydantic import Field, field_validator, model_validator
 
+from attachment_inspector import AttachmentInspector
 from native_attempts import AcknowledgeAttempt, NativeAttemptLedger, NativeAttemptProof, NativeTerminalReply, ReconcileAttempt
+from native_attachments import NativeAttachment, materialize, probe_answer_hash
 from native_sdk_chat_owner import Action, MAX_HOST_FRAME, SdkChatProcessOwner, write_private_record
 from private_state_json import read_private_json
 from profile_admission import ProfileAdmission, ProfileReservation
 from sdk_chat_contract import (
-    MAX_DISPATCHES, MAX_TOOL_BYTES, PRODUCT_CATALOG_TOOLS,
-    SdkChatExecuteRequest, SdkChatSelection, SdkChatToolName, SdkChatToolProfile,
+    MAX_DISPATCHES, MAX_SDK_START_BYTES, MAX_TOOL_BYTES, PRODUCT_CATALOG_TOOLS,
+    SdkAttachmentMediaType, SdkChatExecuteRequest, SdkChatSelection, SdkChatToolName, SdkChatToolProfile,
 )
+from sdk_chat_qualification import SdkAttachmentProbe, SdkAttachmentQualifications, SdkAttachmentScope
 from service_errors import ServiceError
 from teacher_sdk_owner import _private_directory
 from teacher_sdk_policy import strict_json
-from teacher_text_contract import Closed, UuidString
+from teacher_text_contract import Closed, Hex64, UuidString
 
 ENGINE = "agentic"
 PREFIX = "/nodia-ai/agentic/sdk"
@@ -77,6 +80,18 @@ class SdkChatStart(SdkChatExecuteRequest):
     resource_key: ResourceKey
     session_generation: SessionGeneration
     timeout_seconds: int = Field(ge=1, le=120)
+    configuration_generation: Hex64 | None = None
+    attachment_probe: SdkAttachmentProbe | None = None
+
+    @model_validator(mode="after")
+    def media_binding(self) -> "SdkChatStart":
+        if self.attachments and self.configuration_generation is None:
+            raise ValueError("attachment_configuration_required")
+        if self.attachment_probe is not None and (
+            len(self.attachments) != 1 or self.tool_profile != "business_reads" or self.tools
+        ):
+            raise ValueError("attachment_probe_invalid")
+        return self
 
     def reference(self) -> ReconcileAttempt:
         return ReconcileAttempt(
@@ -85,12 +100,17 @@ class SdkChatStart(SdkChatExecuteRequest):
         )
 
 
+class SdkChatObserve(SdkChatSelection):
+    configuration_generation: Hex64 | None = None
+
+
 class SdkObserveResponse(Closed):
     available: bool
     reason: UnavailableReason | None
     resource_key: ResourceKey | None
     session_generation: SessionGeneration | None
     supports_tools: bool
+    attachment_media_types: list[SdkAttachmentMediaType] = Field(default_factory=list)
 
 
 class _HostObservation(Closed):
@@ -309,6 +329,7 @@ class _Job:
     proof: NativeAttemptProof
     tool_profile: SdkChatToolProfile
     tool_names: frozenset[str]
+    attachment_probe: tuple[SdkAttachmentScope, SdkAttachmentProbe] | None = None
     events: list[Event] = field(default_factory=list)
     replies: dict[int, str] = field(default_factory=dict)
     pending: asyncio.Future[bytes] | None = None
@@ -329,6 +350,7 @@ class NativeSdkChatSessions:
         self.owner = owner if owner is not None else SdkChatProcessOwner(directory / "owners", workdir)
         self.ledger = NativeAttemptLedger(directory / "attempts")
         self.retired = directory / "retired"
+        self.attachments = SdkAttachmentQualifications(directory / "attachment_proofs", self._media_acknowledged)
         self.jobs: dict[str, _Job] = {}
         self.closing = False
 
@@ -381,7 +403,7 @@ class NativeSdkChatSessions:
         return config
 
     def _prepare_journals(self) -> None:
-        for path in (self.directory, self.directory / "attempts", self.directory / "profile_gate", self.retired):
+        for path in (self.directory, self.directory / "attempts", self.directory / "profile_gate", self.retired, self.attachments.directory):
             path.mkdir(mode=0o700, exist_ok=True)
             _private_directory(path)
 
@@ -445,12 +467,25 @@ class NativeSdkChatSessions:
             self.profiles.reconcile_dispatch(ENGINE, marker)
             self.owner.forget(record)
 
-    async def observe(self, command: SdkChatSelection) -> SdkObserveResponse:
+    @staticmethod
+    def _media_scope(command: SdkChatStart | SdkChatObserve, resource: str, generation: str,
+                     media_type: SdkAttachmentMediaType) -> SdkAttachmentScope:
+        return SdkAttachmentScope(model_id=command.model_id, effort_id=command.effort_id, resource_key=resource,
+                                  session_generation=generation, configuration_generation=command.configuration_generation,
+                                  media_type=media_type)
+
+    def _media_acknowledged(self, request: AcknowledgeAttempt) -> bool:
+        return (self._retired_receipt(request.operation_ref) == request
+                and self.ledger.read(request.operation_ref) is None)
+
+    async def observe(self, command: SdkChatObserve) -> SdkObserveResponse:
         resource, generation = None, None
         try:
             resource = self.profiles.identity(ENGINE)
             resource, generation = self._identity()
-            raw, resource, generation = await self._metadata("observe", command.model_dump_json().encode())
+            raw, resource, generation = await self._metadata(
+                "observe", command.model_dump_json(exclude={"configuration_generation"}).encode(),
+            )
             result = _HostObservation.model_validate(raw)
         except (OSError, ValueError, ServiceError) as error:
             return SdkObserveResponse(
@@ -462,10 +497,16 @@ class NativeSdkChatSessions:
             and result.effort_serializable and result.reason == "observed"
         )
         reason = None if available else "model_unavailable" if result.reason == "observed" else result.reason
-        return SdkObserveResponse(
+        observation = dict(
             available=available, reason=reason, resource_key=resource, session_generation=generation,
             supports_tools=available,
         )
+        if command.configuration_generation is not None:
+            observation["attachment_media_types"] = [mime for mime in get_args(SdkAttachmentMediaType)
+                                                    if available and self.attachments.supports(
+                                                        self._media_scope(command, resource, generation, mime),
+                                                    )]
+        return SdkObserveResponse(**observation)
 
     @staticmethod
     def _reason(error: Exception) -> UnavailableReason:
@@ -494,7 +535,7 @@ class NativeSdkChatSessions:
         except (OSError, ValueError):
             raise _fault("native_proof_mismatch") from None
 
-    def start(self, command: SdkChatStart) -> SdkAttemptState:
+    async def start(self, command: SdkChatStart, inspector: AttachmentInspector | None = None) -> SdkAttemptState:
         config = self._validate_material()
         attempt = command.attempt_id
         reference = command.reference()
@@ -503,17 +544,32 @@ class NativeSdkChatSessions:
         self._prepare_journals()
         if attempt in self.jobs or self.ledger.read(attempt) is not None or self._retired_receipt(attempt) is not None:
             raise _fault("attempt_already_dispatched")
-        initial = command.model_dump_json(exclude={"attempt_id", "resource_key", "session_generation"}).encode() + b"\n"
-        digest = sha256(initial).hexdigest()
+        scopes = [self._media_scope(command, reference.resource_key, reference.session_generation, original.media_type)
+                  for original in command.attachments]
+        if command.attachment_probe is None and any(not self.attachments.supports(scope) for scope in scopes):
+            raise _fault("attachment_adapter_unverified")
         reservation = self.profiles.reserve(ENGINE, purpose="execution")
         marker = self._args(reference, attempt)
         arming = False
         try:
+            if command.attachments:
+                inspected = [NativeAttachment.model_validate(item.model_dump()) for item in command.attachments]
+                async with materialize(inspected, inspector):
+                    pass
+                if (reference.resource_key, reference.session_generation) != self._identity():
+                    raise _fault("runtime_generation_changed")
+            initial = command.model_dump_json(exclude={
+                "attempt_id", "resource_key", "session_generation", "configuration_generation", "attachment_probe",
+            }).encode() + b"\n"
+            if len(initial) > MAX_SDK_START_BYTES:
+                raise _fault("attachment_too_large", 413)
+            digest = sha256(initial).hexdigest()
             self.owner.idle_root()
             arming = True
             self.profiles.arm_dispatch(ENGINE, marker)
             proof = self.ledger.arm(attempt, ENGINE, reference, digest)
-            job = _Job(reference, reservation, proof, command.tool_profile, frozenset(tool.name for tool in command.tools))
+            probe = (scopes[0], command.attachment_probe) if command.attachment_probe is not None else None
+            job = _Job(reference, reservation, proof, command.tool_profile, frozenset(tool.name for tool in command.tools), probe)
             self.jobs[attempt] = job
             job.task = asyncio.create_task(self._run(job, config, initial, command.timeout_seconds))
         except BaseException:
@@ -601,6 +657,15 @@ class NativeSdkChatSessions:
                     success = terminal is not None and terminal.outcome == "completed" and terminal.known_child_closed
                     proof = self.ledger.close(job.proof, "completed" if success else "abandoned_unknown")
                     if success:
+                        if job.attachment_probe is not None:
+                            scope, probe = job.attachment_probe
+                            if probe_answer_hash(terminal.text, probe.answer_normalization) == probe.expected_answer_sha256:
+                                try:
+                                    self.attachments.write_candidate(scope, AcknowledgeAttempt(
+                                        **job.reference.model_dump(), terminal_proof_id=proof.terminal_proof_id,
+                                    ))
+                                except (OSError, ValueError, ServiceError):
+                                    logger.info("sdk_chat_attachment_qualification_unavailable")
                         job.events.append(SdkAnswerEvent(
                             seq=len(job.events) + 1, text=terminal.text, proof=self.ledger.project(proof),
                         ))
@@ -717,8 +782,8 @@ class NativeSdkChatSessions:
 def register_sdk_chat_routes(app: FastAPI) -> None:
     attempt_path = PREFIX + "/attempts/{attempt_id}"
 
-    @app.post(PREFIX + "/observe", response_model=SdkObserveResponse)
-    async def observe(request: SdkChatSelection) -> SdkObserveResponse:
+    @app.post(PREFIX + "/observe", response_model=SdkObserveResponse, response_model_exclude_unset=True)
+    async def observe(request: SdkChatObserve) -> SdkObserveResponse:
         return await app.state.sdk_chat.observe(request)
 
     @app.post(PREFIX + "/catalog", response_model=SdkCatalogResponse)
@@ -727,7 +792,8 @@ def register_sdk_chat_routes(app: FastAPI) -> None:
 
     @app.post(PREFIX + "/start", response_model=SdkAttemptState)
     async def start(request: SdkChatStart) -> SdkAttemptState:
-        return app.state.sdk_chat.start(request)
+        inspector = app.state.attachment_inspector if request.attachments else None
+        return await app.state.sdk_chat.start(request, inspector)
 
     @app.post(attempt_path + "/events", response_model=SdkEventsResponse)
     async def events(attempt_id: Annotated[str, ApiPath(min_length=36, max_length=36)],

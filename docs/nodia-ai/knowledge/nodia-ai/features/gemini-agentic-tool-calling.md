@@ -35,9 +35,10 @@
     "evidence_paths": [
       "docs/evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md",
       "docs/evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md",
-      "docs/evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md"
+      "docs/evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md",
+      "docs/evidence/nodia-ai-gemini-sdk-modalities-20261208.md"
     ],
-    "notes": "En Medio se comprobaron texto con Carbon y lectura con paginación de Productos con Opus, cierre y ACK. Las listas de Proveedores, Caja y Ventas se verificaron en las cinco selecciones con Medio. Las demás variantes siguen en QA."
+    "notes": "En Medio se comprobaron texto con Carbon y lectura paginada con Opus, cierre y ACK. Proveedores, Caja y Ventas se verificaron en cinco selecciones. Una sonda acreditó originales PNG, JPEG, WebP, PDF y WAV con Carbon en Medio. La matriz de chat sigue en QA."
   },
   "approval": null
 }
@@ -80,6 +81,15 @@ las dos llamadas del turno, el usuario vuelve a pedir el cambio sobre
 el producto identificado. La revisión y la confirmación corresponden
 al flujo común de propuestas.
 
+El candidato anuncia los tipos de archivo acreditados para la conexión,
+modelo y esfuerzo seleccionados. La extracción conversacional de una
+factura usa el original autorizado y entrega un borrador para revisión.
+Los CSV de Productos y Proveedores y el archivo de factura requieren sus
+permisos de lectura. El chat entrega las descargas por referencias privadas.
+La compactación conserva el historial y registra las citas usadas para
+continuar. La orden `/imagen` queda indisponible en la conexión piloto
+hasta acreditar un destino de generación de imagen en el SDK.
+
 ## Confirmación, disponibilidad y recuperación
 
 El SDK entrega los resultados validados del gateway. Las vistas previas,
@@ -107,6 +117,13 @@ el intento original, sus recibos y límites.
 - [x] Desactivación de un producto sintético preparada por el SDK y
   confirmada mediante Nodia con Carbon y Opus en Medio. La prueba de
   Opus incluyó el botón de confirmación y la reapertura del recibo.
+- [x] Acreditación privada de PNG, JPEG, WebP y WAV y de documentos PDF
+  con Carbon en Medio, ligada a la sesión de la conexión 1 de la VM.
+  El recorrido funcional por formato se registra en la evidencia de QA.
+- [x] PNG, PDF y WAV leídos desde el chat con Carbon en Medio y compactación
+  verificada con Opus en Medio. Los recorridos cerraron con sus ACK.
+- [x] CSV de Productos descargado desde el evento del chat con Carbon en
+  Medio y comprobado contra el fixture de la VM.
 - [ ] Matriz completa de lecturas, permisos, confirmación y recuperación
   verificada.
 - [ ] Modalidades, cambio de runtime, retiro del puente y reversión verificados.

@@ -7,6 +7,7 @@ documentar las verificaciones funcionales de este MVP.
 [Plan119](119-gemini-agentic-tool-calling-plan.md) propone migrar el chat
 al SDK de Antigravity y retirar el MCP privado tras comprobar paridad y
 reversión. [Plan de QA](../QA/gemini-agentic-tool-calling.md) ·
+[Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md) ·
 [ADR-130 propuesto](../architecture/decisions/ADR-130-gemini-agentic-native-tool-calls.md).
 
 **Nodia Ecommerce — ajuste F0 del 2026-12-07.** El borrador de secciones

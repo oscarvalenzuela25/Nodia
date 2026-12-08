@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { lockAuthority } from '../../authorization/authority-transaction.js';
+import { GEMINI_SDK_ATTACHMENT_TOTAL_BYTES } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 import {
   NodiaAiAdapterPort,
   isNodiaAiNativeFormatVerified,
@@ -67,6 +68,14 @@ export class ObserveNodiaAiAttachmentCapabilitiesUseCase {
     const verified = observation.verifiedAttachmentMediaTypes ?? [];
     return {
       ...base,
+      ...(observation.source === 'gemini_sdk_live_session_and_catalog'
+        ? {
+            limits: {
+              ...base.limits,
+              message_files_bytes: Math.min(base.limits.message_files_bytes, GEMINI_SDK_ATTACHMENT_TOTAL_BYTES),
+            },
+          }
+        : {}),
       native_media_types: [...verified],
       native_modalities: {
         image: verified.some((mime) =>

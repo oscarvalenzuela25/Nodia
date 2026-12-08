@@ -265,6 +265,43 @@ describe('Prepare NodiaAI admission', () => {
     ]);
   });
 
+  it('selects only additionally published and authorized Business artifacts in SDK turns', async () => {
+    const f = sdkProposalFixture();
+    const artifacts = [
+      'nodia_products_export_csv',
+      'nodia_providers_export_csv',
+      'nodia_invoices_file',
+    ];
+    const profile = loadNodiaAiToolSelectionProfiles().profiles.find(
+      (entry) => entry.profile_id === 'business_reads',
+    );
+    const registered = profile!.capability_ids.map((id) => ({
+      ...f.publishedTools[0], capabilityId: id, toolName: id,
+      kind: artifacts.includes(id) ? 'read_artifact' : id === 'nodia_invoices_ocr' ? 'analyze_attachment' : 'read',
+      ...(id === 'nodia_invoices_ocr' ? { external: { prepare: vi.fn() } } : {}),
+    }));
+    const [authorized, denied, independent] = artifacts;
+    f.tools.registeredCatalog.mockReturnValue(registered as unknown as NodiaAiRegisteredTool[]);
+    f.tools.visible.mockResolvedValue(registered.filter((tool) => tool.capabilityId !== denied));
+    f.knowledge.manifest.capability_contracts = registered.map((tool) => ({ capability_id: tool.capabilityId }));
+    const observation = await f.subject.observe(identity, f.summary, {
+      productCatalogText: 'Exporta un CSV de Productos de mi negocio.',
+    });
+    const result = await f.subject.prepare(f.manager, f.actor, f.chat, now, observation);
+    expect(result.contextManifest.tool_selection_profile).toMatchObject({
+      profile_id: 'business_reads', revision: 2,
+    });
+    expect(result.contextManifest.tool_contracts).toHaveProperty(authorized, 'd'.repeat(64));
+    expect(result.allowedOperations).toEqual(expect.arrayContaining([authorized, independent]));
+    expect(result.allowedOperations).not.toContain(denied);
+    expect(result.allowedOperations).not.toContain('nodia_invoices_ocr');
+    f.knowledge.manifest.capability_contracts = f.knowledge.manifest.capability_contracts.filter(
+      (tool) => tool.capability_id !== independent,
+    );
+    await expect(f.subject.prepare(f.manager, f.actor, f.chat, now, observation))
+      .rejects.toThrow('tool_selection_unpublished');
+  });
+
   it.each(['unpublished', 'unauthorized'] as const)(
     'refuses an explicit SDK Product update when the preparer is %s',
     async (reason) => {

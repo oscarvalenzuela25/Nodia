@@ -12,7 +12,9 @@ from typing import Callable, Protocol
 from urllib.parse import urlsplit
 
 from sdk_chat_catalog import SdkChatCatalogError, SdkChatTool, compose_sdk_chat_tools
-from sdk_chat_contract import MAX_DISPATCHES, MAX_TOOL_BYTES, MAX_TURN_BYTES, PRODUCT_UPDATE_TOOL, wire_bytes
+from sdk_chat_contract import (
+    MAX_DISPATCHES, MAX_TOOL_BYTES, MAX_TURN_BYTES, PRODUCT_UPDATE_TOOL, SdkChatAttachment, wire_bytes,
+)
 from teacher_sdk_guard import validate_request
 from teacher_sdk_policy import (
     SCHEMA,
@@ -39,6 +41,9 @@ TOOL_TICKET = "_nodia_sdk_callback_ticket"
 _MAX_SAFE_INTEGER = 9007199254740991
 _TIMESTAMP = r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"
 _FENCE = chr(96) * 3
+_PROMPT_HEADER = "<USER_REQUEST>\n"
+_PROMPT_SURROGATE = "Verified SDK chat prompt"
+_AUDIO_METADATA = "\n\nThe user has uploaded {} audio file(s). Consider them as a part of their message.\n</ADDITIONAL_METADATA>"
 
 
 def _safe_integer(token: str) -> int:
@@ -283,6 +288,11 @@ def _validate_history(contents: list[object], calls: list[_Call]) -> None:
         first, second = history[index * 2:index * 2 + 2]
         if "functionCall" not in first or set(second) != {"functionResponse"}:
             raise SDKPolicyError("sdk_history_tool_order")
+        serialized = first["functionCall"]
+        if not call.arguments and isinstance(serialized, dict) and "args" not in serialized:
+            # localharness omits empty args in history. The originating call and
+            # its validated callback must already have supplied the empty object.
+            first["functionCall"] = {**serialized, "args": {}}
         try:
             request = _read_call(first)
         except SDKPolicyError:
@@ -343,7 +353,8 @@ class SdkChatGuard:
 
     def __init__(self, command: TeacherSDKHostRequest, tools: list[SdkChatTool], *,
                  base: str, project: str, token: str, user_agent: str,
-                 authorize: Callable[[int], None], validators: dict[str, _Validator], session=None):
+                 authorize: Callable[[int], None], validators: dict[str, _Validator], session=None,
+                 attachments: tuple[SdkChatAttachment, ...] = ()):
         endpoint = urlsplit(base)
         if (endpoint.scheme != "https" or not endpoint.hostname or endpoint.username or endpoint.password
                 or endpoint.port not in (None, 443) or endpoint.query or endpoint.fragment
@@ -366,6 +377,14 @@ class SdkChatGuard:
         self._calls: list[_Call] = []
         self._sdk_ids: set[str] = set()
         self._initial_context: str | None = None
+        self._original_parts = [
+            {"inlineData": {"mimeType": item.media_type, "data": item.content_base64}} for item in attachments
+        ]
+        self._audio_count = sum(item.kind == "audio" for item in attachments)
+        self._request_limit = MAX_TURN_BYTES + sum(
+            len(item.content_base64) + len(wire_bytes({"inlineData": {"mimeType": item.media_type, "data": ""}})) + 1
+            for item in attachments
+        )
         self._lock = threading.Lock()
         self._server: HTTPServer | None = None
         self._thread: threading.Thread | None = None
@@ -382,6 +401,26 @@ class SdkChatGuard:
     def failed(self) -> bool:
         return self.failure_code is not None
 
+    def _verify_initial(self, item: object) -> dict[str, object]:
+        if not isinstance(item, dict) or not isinstance(item.get("parts"), list) or not item["parts"]:
+            raise SDKPolicyError("prompt_mismatch")
+        first, *originals = item["parts"]
+        if originals != self._original_parts:
+            raise SDKPolicyError("sdk_attachment_mismatch")
+        if not isinstance(first, dict) or set(first) != {"text"} or not isinstance(first["text"], str):
+            raise SDKPolicyError("prompt_mismatch")
+        prefix = _PROMPT_HEADER + self.command.prompt
+        if not first["text"].startswith(prefix):
+            raise SDKPolicyError("prompt_mismatch")
+        suffix = first["text"][len(prefix):]
+        if self._audio_count:
+            audio = _AUDIO_METADATA.format(self._audio_count)
+            if not suffix.endswith(audio):
+                raise SDKPolicyError("prompt_mismatch")
+            suffix = suffix[:-len(audio)] + "\n</ADDITIONAL_METADATA>"
+        # The pinned Teacher validator checks the wrapper, time, route and effort.
+        return {**item, "parts": [{"text": _PROMPT_HEADER + _PROMPT_SURROGATE + suffix}]}
+
     def _request(self, target: str, raw: bytes) -> dict[str, object]:
         value = strict_wire_json(raw)
         if not isinstance(value, dict):
@@ -393,10 +432,11 @@ class SdkChatGuard:
         # Reuse the pinned host's route, prompt wrapper, effort and top-level
         # field checks. The full history and dynamic catalog are verified here.
         declarations = composed["tools"][0]["functionDeclarations"]
-        probe = {**composed, "contents": contents[:1],
+        initial = self._verify_initial(contents[0])
+        probe = {**composed, "contents": [initial],
                  "tools": [{"functionDeclarations": [declarations[-1]]}],
                  "toolConfig": finish_tool_configuration()}
-        validate_request(self.command, target, wire_bytes(probe))
+        validate_request(self.command.model_copy(update={"prompt": _PROMPT_SURROGATE}), target, wire_bytes(probe))
         generation = composed.get("generationConfig", {})
         if (not isinstance(generation, dict) or set(generation) - {"maxOutputTokens", "thinkingConfig"}
                 or not isinstance(generation.get("thinkingConfig", {}), dict)
@@ -413,7 +453,7 @@ class SdkChatGuard:
                 or any(not isinstance(part, dict) or set(part) != {"text"} or not isinstance(part["text"], str)
                        for part in instruction.get("parts", []))):
             raise SDKPolicyError("sdk_system_context_invalid")
-        stable_context = canonical_hash({**composed, "contents": contents[:1]})
+        stable_context = canonical_hash({**composed, "contents": [initial]})
         if self._initial_context is not None and stable_context != self._initial_context:
             raise SDKPolicyError("sdk_context_changed")
         _validate_history(contents, self._calls)
@@ -422,11 +462,11 @@ class SdkChatGuard:
 
     def forward(self, target: str, raw: bytes) -> tuple[bytes, str]:
         with self._lock:
-            if self.failed or self.provider_dispatches >= MAX_DISPATCHES or len(raw) > MAX_TURN_BYTES:
+            if self.failed or self.provider_dispatches >= MAX_DISPATCHES or len(raw) > self._request_limit:
                 raise SDKPolicyError("provider_dispatch_limit")
             value = self._request(target, raw)
             payload = wire_bytes({"project": self.project, "model": self.command.model_id, "request": value})
-            if len(payload) > MAX_TURN_BYTES:
+            if len(payload) > self._request_limit:
                 raise SDKPolicyError("context_limit")
             ordinal = self.provider_dispatches + 1
         self.authorize(ordinal)
@@ -437,8 +477,10 @@ class SdkChatGuard:
             self.provider_dispatches = ordinal
         streaming = ":streamGenerateContent" in target
         route = "/v1internal:streamGenerateContent?alt=sse" if streaming else "/v1internal:generateContent"
+        # A model can spend the first part of the admitted window reading or reasoning.
+        # The owning supervisor enforces the same absolute deadline even on a stalled read.
         with self.session.post(self.base + route, data=payload, headers=self.headers, allow_redirects=False,
-                               stream=True, timeout=(min(5, remaining), min(30, remaining))) as response:
+                               stream=True, timeout=(min(5, remaining), remaining)) as response:
             if response.status_code != 200:
                 status = response.status_code
                 if type(status) is int and 100 <= status <= 599:
@@ -544,11 +586,11 @@ class SdkChatGuard:
                     return
                 try:
                     lengths = self.headers.get_all("Content-Length", [])
-                    if (len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,6}", lengths[0])
+                    if (len(lengths) != 1 or not re.fullmatch(r"[0-9]{1,8}", lengths[0])
                             or self.headers.get("Transfer-Encoding") is not None):
                         raise SDKPolicyError("sdk_request_framing")
                     length = int(lengths[0])
-                    if not 0 < length <= MAX_TURN_BYTES:
+                    if not 0 < length <= guard._request_limit:
                         raise SDKPolicyError("sdk_request_limit")
                     self.connection.settimeout(min(5, guard.command.remaining()))
                     raw = self.rfile.read(length)

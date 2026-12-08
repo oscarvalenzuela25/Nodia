@@ -3,6 +3,9 @@
 import test_support
 
 import asyncio
+from base64 import b64encode
+from contextlib import nullcontext
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -13,11 +16,12 @@ from uuid import uuid4
 
 from pydantic import ValidationError
 
+from attachment_inspector import AttachmentInspection
 from native_attempts import AcknowledgeAttempt
 from native_sdk_chat_sessions import (
-    PREFIX, NativeSdkChatSessions, SdkAttemptPoll, SdkAttemptReply, SdkChatStart,
+    PREFIX, NativeSdkChatSessions, SdkAttemptPoll, SdkAttemptReply, SdkChatObserve, SdkChatStart,
 )
-from sdk_chat_contract import PRODUCT_CATALOG_TOOLS, SdkChatExecuteRequest
+from sdk_chat_contract import PRODUCT_CATALOG_TOOLS, SdkChatAttachment, SdkChatExecuteRequest, SdkChatToolDescriptor
 from service_errors import ServiceError
 from test_support import AppTestCase, HEADERS
 
@@ -37,6 +41,20 @@ class _PipeWriter:
 
     async def drain(self):
         pass
+
+
+class _Inspection:
+    def __init__(self, root: Path):
+        self.directory = root
+        self.slots = asyncio.Semaphore(1)
+
+    def reserve_native_bytes(self, _size):
+        return nullcontext()
+
+    async def decode(self, path, kind):
+        if kind != "image" or path.read_bytes() != b"synthetic original":
+            raise AssertionError("Inspector did not receive the bound original")
+        return AttachmentInspection(media_type="image/png", page_count=None, duration_seconds=None, extracted_text=None)
 
 
 class _OwnedChild:
@@ -155,9 +173,9 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0)
         self.fail("No SDK event arrived")
 
-    def _start(self):
+    async def _start(self, inspector=None):
         with patch.object(self.sessions, "_validate_material", return_value=self.sessions.config):
-            return self.sessions.start(self.request)
+            return await self.sessions.start(self.request, inspector)
 
     def _reply(self, seq: int, **response):
         return self.sessions.reply(
@@ -168,7 +186,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         return {"data": [{"id": self.child.business}], "meta": {"total_items": 2 if self.child.ambiguous else 1}}
 
     async def test_permits_gate_each_exchange_and_ack_retires_exact_attempt(self):
-        self.assertEqual(self._start().state, "running")
+        self.assertEqual((await self._start()).state, "running")
         first = await self._event()
         self.assertEqual(first.kind, "dispatch")
         self.assertEqual(self.child.provider_permits, [])
@@ -197,13 +215,13 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(restarted.profiles.read_dispatch_marker("agentic"))
         with patch.object(restarted, "_validate_material", return_value=restarted.config):
             with self.assertRaisesRegex(ServiceError, "verificar"):
-                restarted.start(self.request)
+                await restarted.start(self.request)
         with self.assertRaises(ServiceError):
             restarted.acknowledge(self.attempt, incorrect)
 
     async def test_cancelled_attempt_remains_quarantined_through_restart_until_kernel_evidence(self):
         self.child.kernel_closes = False
-        self._start()
+        await self._start()
         event = await self._event()
         self.assertEqual(event.kind, "dispatch")
         state = await self.sessions.cancel(self.attempt, self.reference)
@@ -223,7 +241,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(restarted.profiles.read_dispatch_marker("agentic"))
 
     async def test_result_idempotency_never_accepts_a_changed_answer(self):
-        self._start()
+        await self._start()
         first = await self._event()
         self._reply(first.seq, permit=True)
         second = await self._event(after=first.seq)
@@ -237,7 +255,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_ambiguous_business_can_finish_after_asking_for_clarification(self):
         self.child.ambiguous = True
-        self._start()
+        await self._start()
         self._reply((await self._event()).seq, permit=True)
         self._reply((await self._event(after=1)).seq, result=self._business_result())
         self._reply((await self._event(after=2)).seq, permit=True)
@@ -247,7 +265,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
     async def test_business_reads_allows_a_text_turn_with_a_single_permit_and_no_tools(self):
         self._select_business_reads(())
         self.child.tool_names = ()
-        self._start()
+        await self._start()
         first = await self._event()
         self.assertEqual(first.kind, "dispatch")
         self._reply(first.seq, permit=True)
@@ -256,9 +274,39 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(terminal.proof.outcome, "completed")
         self.assertEqual(self.child.provider_permits, [1])
 
+    async def test_media_probe_is_qualified_by_exact_ack_after_restart(self):
+        self.child.tool_names = ()
+        source = b"synthetic original"
+        initial = self.request.model_dump()
+        initial.update(tool_profile="business_reads", tools=[], configuration_generation="e" * 64, attachments=[{
+            "kind": "image", "media_type": "image/png", "sha256": sha256(source).hexdigest(),
+            "content_base64": b64encode(source).decode(),
+        }])
+        self.request = SdkChatStart.model_validate(initial)
+        with self.assertRaises(ServiceError) as unqualified:
+            await self._start()
+        self.assertEqual(unqualified.exception.code, "attachment_adapter_unverified")
+        self.request = SdkChatStart.model_validate({**initial, "attachment_probe": {
+            "expected_answer_sha256": sha256(b"Observed prices").hexdigest(),
+        }})
+        await self._start(_Inspection(self.root / "decoded"))
+        self._reply((await self._event()).seq, permit=True)
+        answer = await self._event(after=1)
+        restarted = self._sessions()
+        obs = SdkChatObserve(model_id=self.request.model_id, effort_id=self.request.effort_id, configuration_generation="e" * 64)
+        raw = {"event": "observation", "authenticated": True, "model_present": True,
+               "effort_serializable": True, "reason": "observed", "generative": False}
+        with patch.object(restarted, "_metadata", return_value=(raw, self.reference.resource_key, self.reference.session_generation)):
+            self.assertEqual((await restarted.observe(obs)).attachment_media_types, [])
+            ack = AcknowledgeAttempt(**self.reference.model_dump(), terminal_proof_id=answer.proof.terminal_proof_id)
+            self.assertTrue(restarted.acknowledge(self.attempt, ack).acknowledged)
+            self.assertEqual((await restarted.observe(obs)).attachment_media_types, ["image/png"])
+            for changed in ({"configuration_generation": "d" * 64}, {"effort_id": "high"}, {"model_id": "other"}):
+                self.assertEqual((await restarted.observe(obs.model_copy(update=changed))).attachment_media_types, [])
+
     async def test_default_product_lookup_still_requires_a_business_callback(self):
         self.child.tool_names = ()
-        self._start()
+        await self._start()
         self._reply((await self._event()).seq, permit=True)
         await asyncio.wait_for(self.sessions.jobs[self.attempt].task, 1)
         proof = self.sessions.reconcile(self.attempt, self.reference)
@@ -268,7 +316,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         name = "nodia_read_activity"
         self._select_business_reads((name,))
         self.child.tool_names = (name, name)
-        self._start()
+        await self._start()
         call_ids = []
         for cursor in range(5):
             event = await self._event(after=cursor)
@@ -285,7 +333,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
     async def test_business_reads_rejects_a_callback_outside_the_frozen_snapshot(self):
         self._select_business_reads(("nodia_read_activity",))
         self.child.tool_names = ("nodia_another_read",)
-        self._start()
+        await self._start()
         self._reply((await self._event()).seq, permit=True)
         await asyncio.wait_for(self.sessions.jobs[self.attempt].task, 1)
         poll = self.sessions.poll(self.attempt, SdkAttemptPoll(**self.reference.model_dump(), after=1))
@@ -297,7 +345,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         self._select_business_reads((name,))
         self.child.tool_names = (name, name)
         self.child.duplicate_id = True
-        self._start()
+        await self._start()
         self._reply((await self._event()).seq, permit=True)
         self._reply((await self._event(after=1)).seq, result={"data": []})
         self._reply((await self._event(after=2)).seq, permit=True)
@@ -310,7 +358,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         name = "nodia_read_activity"
         self._select_business_reads((name,))
         self.child.tool_names = (name, name, name)
-        self._start()
+        await self._start()
         for cursor in range(5):
             event = await self._event(after=cursor)
             if event.kind == "dispatch":
@@ -331,10 +379,10 @@ class SdkChatCatalogTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             SdkChatExecuteRequest(**base, tools=_descriptors(("nodia_read_activity",)))
 
-    def test_business_read_catalog_accepts_up_to_twelve_distinct_registered_names(self):
+    def test_business_catalog_accepts_up_to_sixteen_distinct_registered_names(self):
         base = dict(model_id="catalog-test-model", effort_id="medium", canonical_prompt="Read records",
                     timeout_seconds=8, tool_profile="business_reads")
-        names = tuple(f"nodia_read_{index}" for index in range(12))
+        names = tuple(f"nodia_read_{index}" for index in range(16))
         command = SdkChatExecuteRequest(**base, tools=_descriptors(names))
         self.assertEqual(tuple(tool.name for tool in command.tools), names)
         for rejected in (
@@ -361,6 +409,34 @@ class SdkChatCatalogTests(unittest.TestCase):
         ):
             with self.subTest(names=rejected), self.assertRaises(ValidationError):
                 SdkChatExecuteRequest(**base, tools=_descriptors(rejected))
+
+    def test_closed_non_https_schema_ids_belong_to_their_published_tools(self):
+        for name, schema_id in (
+            ("nodia_products_export_csv", "nodia-ai-artifacts/1"),
+            ("nodia_providers_export_csv", "nodia-ai-artifacts/1"),
+            ("nodia_invoices_file", "nodia-ai-artifacts/1"),
+            ("nodia_invoices_ocr", "urn:nodia:ai:invoice-ocr:v1"),
+        ):
+            with self.subTest(tool=name):
+                descriptor = _descriptors((name,))[0]
+                schema = {**descriptor["input_schema"], "$id": schema_id}
+                SdkChatToolDescriptor(**{**descriptor, "input_schema": schema})
+                with self.assertRaises(ValidationError):
+                    SdkChatToolDescriptor(**{**descriptor, "name": "nodia_businesses_list", "input_schema": schema})
+                with self.assertRaises(ValidationError):
+                    SdkChatToolDescriptor(**{**descriptor, "input_schema": {**schema, "properties": {
+                        "bad": {"$ref": "https://example.invalid/schema"},
+                    }}})
+
+    def test_attachment_requires_canonical_bytes_hash_and_matching_kind(self):
+        source = b"a"
+        record = {"kind": "image", "media_type": "image/png", "sha256": sha256(source).hexdigest(), "content_base64": "YQ=="}
+        self.assertEqual(SdkChatAttachment(**record).original_bytes(), source)
+        with self.assertRaises(ValidationError):
+            SdkChatAttachment(**{**record, "kind": "audio"})
+        for invalid in ({"content_base64": "YR=="}, {"content_base64": "####"}, {"sha256": "c" * 64}):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "^attachment_invalid$"):
+                SdkChatAttachment(**{**record, **invalid}).original_bytes()
 
 
 class SdkChatRouteTests(AppTestCase):

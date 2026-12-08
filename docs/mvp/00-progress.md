@@ -14,15 +14,21 @@ con los runtimes estabilizados. Las cinco selecciones con Medio
 pasaron la desactivación de Producto desde la revisión del chat
 con un único efecto por propuesta.
 La reversión con intentos y acuses pendientes pasó en PostgreSQL
-desechable con un proveedor sintético. Quedan las variantes y
-modalidades de QA antes del retiro del puente. La orden `/imagen`
-se rechazó antes del despacho y el puente conserva importadores en
-las rutas nativas.
+desechable con un proveedor sintético. El candidato de modalidades
+acreditó originales PNG, JPEG, WebP, PDF y WAV en una sonda real con
+Carbon en Medio. Incorpora OCR conversacional, artefactos privados y
+compactación y separa del puente los validadores que usan las rutas
+nativas. Desde la API del chat, Carbon leyó PNG, PDF y WAV originales y
+entregó el CSV de Productos. Opus recuperó historial compactado. Ambos
+usaron esfuerzo Medio. El OCR queda pendiente de extracción válida.
+La conexión SDK carece de un destino acreditado para `/imagen`. La
+matriz de QA y el retiro del MCP siguen pendientes.
 [Plan119](119-gemini-agentic-tool-calling-plan.md) ·
 [QA](../QA/gemini-agentic-tool-calling.md) ·
 [Comparación de precios](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md) ·
 [Codex, conteo y propuestas](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md) ·
-[Pruebas de cierre](../evidence/nodia-ai-gemini-sdk-release-qa-20261208.md).
+[Pruebas de cierre](../evidence/nodia-ai-gemini-sdk-release-qa-20261208.md) ·
+[Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md).
 
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la

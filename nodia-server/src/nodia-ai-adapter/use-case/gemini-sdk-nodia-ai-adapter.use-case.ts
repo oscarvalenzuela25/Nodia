@@ -11,6 +11,7 @@ import {
 import type { NodiaAiGeminiSdkRuntimeProofRequest } from '../../nodia-ai-runtime/types/reconciliation.types.js';
 import {
   GEMINI_SDK_BUSINESS_PROFILE,
+  GEMINI_SDK_ATTACHMENT_TOTAL_BYTES,
   GEMINI_SDK_CHAT_CONTRACT,
   GEMINI_SDK_CHAT_ROUTE,
   GEMINI_SDK_PRODUCT_TOOLS,
@@ -20,10 +21,13 @@ import {
   type GeminiSdkToolProfile,
 } from '../gemini-sdk-chat-policy.js';
 import { parseNativeTerminalProof } from '../native-terminal-proof.js';
+import { assertNativeAttachments, NODIA_AI_NATIVE_ATTACHMENT_COUNT } from '../native-attachments.js';
 import { NodiaAiAdapterTransport } from '../nodia-ai-adapter.service.js';
 import {
   isNodiaAiMcpToolDescriptorValid,
+  isNodiaAiNativeFormatVerified,
   NodiaAiAdapterError,
+  NODIA_AI_NATIVE_MEDIA_TYPES,
   NodiaAiAdapterPort,
   type NodiaAiAdapterObservation,
   type NodiaAiAdapterReply,
@@ -37,13 +41,17 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const generation = /^[a-f0-9]{32}$/u;
 const profile = /^gemini-profile:[a-f0-9]{64}$/u;
 const maximumDispatches = 3;
-const maximumBusinessTools = 12;
+const maximumBusinessTools = 16;
 const maximumCatalogBytes = 128 * 1024;
 const maxEventCount = maximumDispatches * 2;
 // Allowance for the pinned harness envelope measured in GTC-01. The guard checks
 // the actual encoded request, including continuations, before reserving a POST.
 const initialEnvelopeAllowance = 16 * 1024;
-const sdkPromptLimit = 128 * 1024;
+const sdkPromptLimit = 180 * 1024;
+const nativeMediaTypes = Object.keys(NODIA_AI_NATIVE_MEDIA_TYPES);
+const observationFields = [
+  'available', 'reason', 'resource_key', 'session_generation', 'supports_tools',
+] as const;
 
 function hasFields<T extends string>(
   value: unknown,
@@ -157,18 +165,16 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
     const timeout = AbortSignal.timeout(30_000);
     const value = await this.transport.request(
       `${GEMINI_SDK_CHAT_ROUTE}/observe`,
-      { model_id: selection.model_id, effort_id: selection.effort_id },
+      {
+        model_id: selection.model_id,
+        effort_id: selection.effort_id,
+        configuration_generation: configurationGeneration,
+      },
       signal ? AbortSignal.any([signal, timeout]) : timeout,
     );
     if (
-      !hasFields(
-        value,
-        'available',
-        'reason',
-        'resource_key',
-        'session_generation',
-        'supports_tools',
-      ) ||
+      (!hasFields(value, ...observationFields) &&
+        !hasFields(value, ...observationFields, 'attachment_media_types')) ||
       typeof value.available !== 'boolean' ||
       typeof value.supports_tools !== 'boolean' ||
       value.supports_tools !== value.available ||
@@ -187,6 +193,12 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
         'adapter_invalid_observation',
         'not_dispatched',
       );
+    const formats = 'attachment_media_types' in value ? value.attachment_media_types : [];
+    if (!Array.isArray(formats) || formats.length > nativeMediaTypes.length ||
+        new Set(formats).size !== formats.length ||
+        !formats.every((mime): mime is keyof typeof NODIA_AI_NATIVE_MEDIA_TYPES =>
+          typeof mime === 'string' && Object.hasOwn(NODIA_AI_NATIVE_MEDIA_TYPES, mime)))
+      throw new NodiaAiAdapterError('adapter_invalid_observation', 'not_dispatched');
     if (!value.available) {
       if (!text(value.reason, 128) || !/^[a-z][a-z0-9_]*$/.test(value.reason))
         throw new NodiaAiAdapterError(
@@ -220,6 +232,8 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
       resourceKey: value.resource_key,
       supportsMcp: false,
       supportsTools: true,
+      verifiedAttachmentMediaTypes: formats,
+      verifiedModalities: [...new Set(formats.map((mime) => NODIA_AI_NATIVE_MEDIA_TYPES[mime]))],
       reason: null,
     };
   }
@@ -229,7 +243,12 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
     signal?: AbortSignal,
   ): Promise<NodiaAiContextMeasurement> {
     signal?.throwIfAborted();
-    if (input.attachments?.length)
+    if (input.attachments && (
+      input.attachments.length > NODIA_AI_NATIVE_ATTACHMENT_COUNT ||
+      input.attachments.some(({ kind, media_type: mime }) =>
+        mime === undefined ? !Object.values(NODIA_AI_NATIVE_MEDIA_TYPES).includes(kind) :
+          !isNodiaAiNativeFormatVerified(nativeMediaTypes, kind, mime))
+    ))
       throw new NodiaAiAdapterError(
         'sdk_pilot_scope_unsupported',
         'not_dispatched',
@@ -278,7 +297,6 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
       !profile.test(request.resourceKey) ||
       !generation.test(request.sessionGeneration) ||
       !onProviderDispatch ||
-      !onToolCall ||
       !onLeaseCheck ||
       request.imageGeneration
     )
@@ -286,6 +304,7 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
         'sdk_pilot_scope_unsupported',
         'not_dispatched',
       );
+    assertNativeAttachments(request.attachments, GEMINI_SDK_ATTACHMENT_TOTAL_BYTES);
     const measure = await this.measureContext(request, signal);
     if (measure.totalUtf8Bytes > measure.maxUtf8Bytes)
       throw new NodiaAiAdapterError('context_limit', 'not_dispatched');
@@ -319,6 +338,8 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
     const toolProfile = request.geminiSdkToolProfile ?? 'product_catalog_reads';
     const productCatalog = toolProfile === 'product_catalog_reads';
     const tools = privateTools(request.tools, toolProfile);
+    if (tools.length > 0 && !onToolCall)
+      throw new NodiaAiAdapterError('sdk_pilot_scope_unsupported', 'not_dispatched');
     const authorizedNames = new Set(tools.map(({ name }) => name));
     await onLeaseCheck(abort);
     abort.throwIfAborted();
@@ -332,7 +353,9 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
           canonical_prompt: request.canonicalPrompt,
           resource_key: reference.resource_key,
           session_generation: reference.session_generation,
+          configuration_generation: request.configurationGeneration,
           timeout_seconds: seconds,
+          ...(request.attachments?.length ? { attachments: request.attachments } : {}),
           ...(productCatalog ? {} : { tool_profile: toolProfile }),
           tools,
         },
@@ -418,6 +441,7 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
         ) {
           if (
             event.seq !== seq ||
+            !onToolCall ||
             dispatches <= lastToolDispatch ||
             typeof event.call_id !== 'string' ||
             !/^[!-~]{1,512}$/u.test(event.call_id) ||

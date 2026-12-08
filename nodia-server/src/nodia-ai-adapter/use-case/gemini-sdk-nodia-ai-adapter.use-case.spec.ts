@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import type { NodiaAiRuntimePolicy } from '../../nodia-ai-runtime/config/runtime-policy.js';
 import {
@@ -196,7 +197,7 @@ describe('Gemini SDK private attempt', () => {
     const f = await fixture();
     f.events.splice(1, 5, { seq: 2, kind: 'answer', text: 'Hola', proof: f.proof });
     const answer = await f.subject.execute({
-      ...f.input, geminiSdkToolProfile: 'business_reads', tools: [],
+      ...f.input, geminiSdkToolProfile: 'business_reads', tools: [], onToolCall: undefined,
     });
     expect(answer).toMatchObject({ kind: 'answer', text: 'Hola' });
     expect(f.onProviderDispatch.mock.calls.map(([ordinal]) => ordinal)).toEqual([1]);
@@ -207,6 +208,43 @@ describe('Gemini SDK private attempt', () => {
       expect.any(AbortSignal),
       true,
     );
+  });
+  it('projects only exact attested media and forwards original bytes with the configuration identity', async () => {
+    const f = await fixture();
+    f.request.mockResolvedValueOnce({
+      available: true, reason: null, resource_key: f.input.resourceKey,
+      session_generation: f.input.sessionGeneration, supports_tools: true,
+      attachment_media_types: ['application/pdf', 'audio/wav'],
+    });
+    const observation = await f.subject.observe(f.input.selection);
+    expect(observation.verifiedAttachmentMediaTypes).toEqual(['application/pdf', 'audio/wav']);
+    expect(observation.verifiedModalities).toEqual(['pdf', 'audio']);
+    const bytes = Buffer.from('Synthetic original', 'utf8');
+    const file = {
+      kind: 'pdf' as const, media_type: 'application/pdf',
+      sha256: createHash('sha256').update(bytes).digest('hex'), content_base64: bytes.toString('base64'),
+    };
+    f.events.splice(1, 5, { seq: 2, kind: 'answer', text: 'Resultado', proof: f.proof });
+    const input = {
+      ...f.input, geminiSdkToolProfile: 'business_reads' as const, tools: [], onToolCall: undefined,
+    };
+    await expect(f.subject.execute({
+      ...input, attachments: [{ ...file, sha256: '0'.repeat(64) }],
+    })).rejects.toMatchObject({ code: 'adapter_invalid_attachments', outcome: 'not_dispatched' });
+    expect(f.request).not.toHaveBeenCalledWith(expect.stringMatching(/\/start$/), expect.anything(), expect.anything(), true);
+    await expect(f.subject.execute({ ...input, attachments: [file] })).resolves.toMatchObject({ text: 'Resultado' });
+    expect(f.request).toHaveBeenCalledWith(
+      expect.stringMatching(/\/start$/),
+      expect.objectContaining({ configuration_generation: input.configurationGeneration, attachments: [file] }),
+      expect.any(AbortSignal),
+      true,
+    );
+  });
+  it('rejects a tool callback handler omission before starting a tool-enabled turn', async () => {
+    const f = await fixture();
+    await expect(f.subject.execute({ ...f.input, onToolCall: undefined }))
+      .rejects.toMatchObject({ code: 'sdk_pilot_scope_unsupported' });
+    expect(f.request).not.toHaveBeenCalledWith(expect.stringMatching(/\/start$/), expect.anything(), expect.anything(), true);
   });
   it('allows repeated reads with distinct call IDs and rejects a callback outside the catalog', async () => {
     const f = await fixture();

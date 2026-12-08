@@ -126,12 +126,16 @@
     },
     {
       "profile_id": "business_reads",
-      "revision": 1,
+      "revision": 2,
       "capability_ids": [
         "nodia_businesses_get",
         "nodia_businesses_list",
+        "nodia_invoices_file",
+        "nodia_invoices_ocr",
+        "nodia_products_export_csv",
         "nodia_products_get",
         "nodia_products_list",
+        "nodia_providers_export_csv",
         "nodia_providers_get",
         "nodia_providers_list",
         "nodia_provider_contacts_list",

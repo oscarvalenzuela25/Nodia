@@ -71,11 +71,19 @@ class NativeContextLedgerTests(unittest.TestCase):
         cost = len(wire_reply_bytes(StdioBridge(baseline).handle(INITIALIZE)))
         root, manifest = self.fixture(initial=MAX_CONTROLLED_CONTEXT_BYTES - cost)
         commands = [INITIALIZE, READY, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"}]
-        result = subprocess.run([sys.executable, str(Path(__file__).parents[1] / "native_mcp_stdio.py"), str(manifest)],
-            input=("\n".join(json.dumps(item) for item in commands) + "\n").encode(), capture_output=True, timeout=5)
+        bridge_script = Path(__file__).resolve().parents[1] / "native_mcp_stdio.py"
+        result = subprocess.run(
+            [sys.executable, "-B", "-S", str(bridge_script), str(manifest)],
+            cwd=root, input=("\n".join(json.dumps(item) for item in commands) + "\n").encode(),
+            capture_output=True, timeout=5,
+        )
         self.assertEqual(result.returncode, 2)
         self.assertEqual(len(result.stdout), cost)
-        self.assertEqual(len(result.stdout.splitlines()), 1)
+        self.assertEqual(
+            result.stdout,
+            b'{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2025-11-25", '
+            b'"capabilities": {"tools": {}}, "serverInfo": {"name": "nodia-runtime", "version": "1"}}}\n',
+        )
         self.assertTrue((root / "context-budget-failed.json").exists())
 
     def test_callback_result_survives_budget_rejection_and_is_not_reinvoked(self):

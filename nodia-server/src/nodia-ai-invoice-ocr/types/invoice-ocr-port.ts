@@ -25,6 +25,7 @@ export interface NodiaAiInvoiceOcrSource {
 export interface NodiaAiInvoiceOcrExecution {
   readonly claim: NodiaAiClaim;
   readonly assertLease: (signal: AbortSignal) => Promise<void>;
+  readonly onProviderDispatch?: (ordinal: number, signal: AbortSignal) => Promise<void>;
   readonly input: NodiaAiInvoiceOcrInput;
   readonly sources: readonly NodiaAiInvoiceOcrSource[];
   readonly commercial: {

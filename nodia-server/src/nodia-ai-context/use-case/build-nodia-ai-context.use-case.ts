@@ -301,13 +301,17 @@ export class BuildNodiaAiContextUseCase {
         : '',
       input.catalogUsesGeminiSdk &&
       input.toolSelectionProfileId === GEMINI_SDK_BUSINESS_PROFILE
-        ? 'Puedes responder preguntas de texto sin consultar. Para datos de negocio, usa sólo las lecturas disponibles y como máximo dos por turno. ' +
+        ? 'Puedes responder preguntas de texto sin consultar. Usa sólo herramientas disponibles y como máximo dos llamadas de negocio por turno. ' +
           'Si falta el ID del negocio y conoces su nombre, resuélvelo con nodia_businesses_list y usa el ID devuelto en la consulta del dominio. ' +
           (input.catalogCanSearchAllBusinesses
             ? 'Como administrador, puedes incluir all_businesses: true sólo en una búsqueda de negocio por nombre específico. '
             : '') +
           'Si hay varios negocios posibles, pide aclaración. Conserva negocio, filtros y límite al avanzar la página solicitada. ' +
           'Para un conteo usa meta.total_items si el resultado lo incluye. Comunica el alcance de la consulta y si quedan páginas. ' +
+          'Para solicitar un archivo usa la herramienta de artefactos publicada que corresponda y describe su resultado. Nodia presenta el control de descarga autenticado. ' +
+          (input.recoveryRefs?.invoice_ocr_references
+            ? 'Para solicitar la extracción de una factura con preparación y proveedor ya elegido, usa nodia_invoices_ocr con action request como única llamada de negocio del turno. Termina después con finish para reservar un envío separado a la extracción. '
+            : '') +
           'Para precios, muestra effective_price como precio vigente. Las ventas se registran y se modifican desde el POS manual. ' +
           'Termina siempre con finish y el texto de respuesta o la pregunta de aclaración.'
         : '',

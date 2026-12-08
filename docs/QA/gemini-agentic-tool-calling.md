@@ -138,12 +138,34 @@ de acreditación. [Evidencia de Codex](../evidence/nodia-ai-gemini-sdk-parity-vm
 
 Los turnos conservan la preparación publicada y el cierre SDK v4
 con ACK. Se verificaron cero ejecuciones antes de confirmar y una
-después en el recurso nativo. GTC-QA-05 confirmó con Carbon que los
-originales de adjuntos carecen de formatos nativos acreditados, OCR
-conversacional no figura elegible e imagen se rechaza con cero
-despachos. Las modalidades, otras lecturas y variantes de
-continuidad quedan pendientes para el corte general.
+después en el recurso nativo. En ese corte, GTC-QA-05 confirmó que Carbon
+carecía de originales acreditados y de OCR conversacional e imagen
+elegibles. La orden `/imagen` se rechazó con cero despachos.
 [Evidencia por selección](../evidence/nodia-ai-gemini-sdk-release-qa-20261208.md#1-qa-del-chat).
+
+### Ronda de modalidades del 8 de diciembre
+
+En GTC-QA-05 la sonda privada de la conexión 1 acreditó con Carbon en Medio
+PNG, JPEG, WebP, PDF y WAV, con ACK por MIME. El candidato sólo anuncia los
+formatos acreditados de cada selección. En la API autenticada pasaron PNG,
+PDF y WAV con Carbon en Medio. Opus en Medio pasó GTC-QA-02 para AI-13 con seis
+fuentes, dos permisos y acuse de compactación antes de responder.
+En AI-14 el CSV de Productos de Carbon en Medio cerró con ACK y
+descarga cotejada desde la referencia publicada en el chat.
+La planificación de OCR con Carbon en Medio cerró con ACK. La extracción
+agotó el plazo en dos intentos frescos, el segundo con la espera
+corregida. Registrar OCR como pendiente de resultado. `/imagen` queda
+bloqueada hasta acreditar un destino de generación en la conexión SDK.
+[Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md).
+
+Para GTC-QA-02, repetir AI-13 con historial sintético cuyo marcador figure
+sólo en un mensaje previo. Comprobar la cita literal y el texto recuperado,
+dos permisos totales y el ACK de compactación anterior al despacho de
+respuesta. Reabrir conserva el historial, el estado y el presupuesto.
+Para AI-08 y AI-09, verificar el tamaño máximo anunciado, los originales y
+el ACK previo a la etapa OCR. Para AI-14, abrir cada artefacto emitido como
+su titular, comprobar los bytes contra el recibo y repetir la lectura con
+autoridad revocada. Verificar las salidas desde el chat además del callback.
 
 En las variantes con herramientas, una respuesta de texto sin llamada
 recibida o con un recibo de otro intento falla la comprobación. Exigir

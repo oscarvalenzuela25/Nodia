@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { parseNativeTerminalProof } from '../native-terminal-proof.js';
 import { createHash } from 'node:crypto';
+import { assertNativeAttachments } from '../native-attachments.js';
 import { isAgenticModelAllowed } from '../../ai-provider/helpers/agentic-model-policy.helper.js';
 import { imageSize } from 'image-size';
 import { DataSource, type EntityManager } from 'typeorm';
@@ -379,39 +380,7 @@ export class GeminiNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
         'adapter_invalid_image_request',
         'not_dispatched',
       );
-    if (
-      attachments &&
-      (!Array.isArray(attachments) ||
-        attachments.length > 4 ||
-        attachments.some(
-          (file) =>
-            !file ||
-            typeof file.content_base64 !== 'string' ||
-            typeof file.sha256 !== 'string' ||
-            typeof file.media_type !== 'string' ||
-            !['image', 'pdf', 'audio'].includes(file.kind),
-        ))
-    )
-      throw new NodiaAiAdapterError(
-        'adapter_invalid_attachments',
-        'not_dispatched',
-      );
-    let attachmentBytes = 0;
-    for (const file of attachments ?? []) {
-      const bytes = Buffer.from(file.content_base64, 'base64');
-      attachmentBytes += bytes.length;
-      if (
-        !bytes.length ||
-        bytes.length > 20971520 ||
-        attachmentBytes > 41943040 ||
-        bytes.toString('base64') !== file.content_base64 ||
-        createHash('sha256').update(bytes).digest('hex') !== file.sha256
-      )
-        throw new NodiaAiAdapterError(
-          'adapter_invalid_attachments',
-          'not_dispatched',
-        );
-    }
+    assertNativeAttachments(attachments);
     await this.verifyConfiguration(
       request.selection,
       request.configurationGeneration,

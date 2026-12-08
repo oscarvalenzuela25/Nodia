@@ -4,6 +4,9 @@
 > Rama: `codex/gemini-agentic-tool-calling`, desde `origin/development` en `7d3be2501`.
 > Decisión: [ADR-130 propuesto](../architecture/decisions/ADR-130-gemini-agentic-native-tool-calls.md). Aceptación: [plan de QA](../QA/gemini-agentic-tool-calling.md). Contexto: [ficha candidata](../nodia-ai/knowledge/nodia-ai/features/gemini-agentic-tool-calling.md).
 
+La [ronda de modalidades del 8 de diciembre](#9-modalidades-multimodales-y-artefactos--2026-12-08)
+registra el alcance del candidato y las comprobaciones pendientes.
+
 ## 1. Resultado esperado
 
 Las herramientas de NodiaAI se registran como funciones del runtime Agentic
@@ -339,3 +342,41 @@ Protobuf. El intento de Opus de GTC-01 se detuvo después de la primera
 lectura y el Worker concilió su cierre sin reenviar. El candidato GTC-02
 corrige ese caso. La revisión del ADR y los criterios de transición
 siguen pendientes.
+
+## 9. Modalidades multimodales y artefactos — 2026-12-08
+
+El candidato de GTC-03 incorpora originales, OCR de facturas desde el
+chat, compactación y artefactos privados. El modelo recibe sólo los
+formatos acreditados para la selección activa. La primera acreditación
+real de Carbon en Medio verificó PNG, JPEG, WebP, PDF y WAV en la
+conexión 1 de la VM. El máximo probado es cuatro originales de hasta
+20 MiB por archivo y 24 MiB en conjunto.
+
+Por la API del chat, Carbon completó PNG, PDF y WAV originales en Medio.
+Opus en Medio compactó seis fuentes, conservó los originales y respondió
+con el dato validado del historial. La reapertura de esos chats conservó
+los recibos y los permisos ya consumidos.
+
+El OCR planifica con una referencia y extrae el original en un segundo
+intento con el mismo modelo y esfuerzo, tras el ACK de planificación.
+La compactación usa el mismo contrato de referencia del historial, con
+citas verificadas y ACK antes de continuar. Los CSV de Productos y
+Proveedores y el archivo de factura conservan acceso privado y pasan
+por ToolGateway según los permisos vigentes. Las pruebas de transporte,
+el producto autenticado y las inferencias reales tienen evidencia por
+separado.
+
+Carbon en Medio completó la planificación de OCR por la API del chat.
+La extracción agotó el plazo incluso después de usar el tiempo restante
+de la etapa. Ambos intentos se conciliaron sin reenvío. El Server y el
+Worker del candidato se validaron en entornos desechables de la VM y su
+paquete queda preparado hasta acreditar la extracción.
+
+El SDK de la VM carece de un destino de generación de imagen acreditado
+para esa conexión. La disponibilidad de `/imagen` sigue bloqueada, con
+cero despachos por esa orden en el candidato. Los módulos nativos de
+OCR, imagen y contexto ya importan validadores separados del puente.
+Para GTC-04 sigue pendiente demostrar la paridad funcional por selección
+y conciliar los recibos de ambos transportes durante el corte.
+[Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md) ·
+[Matriz de QA](../QA/gemini-agentic-tool-calling.md).

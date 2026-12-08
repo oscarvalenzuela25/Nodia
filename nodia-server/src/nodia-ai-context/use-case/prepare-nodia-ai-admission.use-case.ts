@@ -45,6 +45,8 @@ import { NodiaAiKnownPreDispatchError } from '../../nodia-ai-runtime/types/worke
 import { observationIdentityManifest } from './nodia-ai-observation-identity.js';
 import { isProductCatalogReadIntent } from '../../nodia-ai-conversation/types/product-catalog-read-intent.js';
 import { isProductUpdateProposalIntent } from '../../nodia-ai-conversation/types/product-update-proposal-intent.js';
+import { invoiceOcrMediaTypes } from '../../nodia-ai-invoice-ocr/invoice-ocr-delivery.js';
+import { NODIA_AI_INVOICE_OCR_TOOL } from '../../nodia-ai-invoice-ocr/types/invoice-ocr-port.js';
 
 @Injectable()
 export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer {
@@ -209,6 +211,13 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
     const publishedCapabilityIds = knowledge.capability_contracts.map(
       (item) => item.capability_id,
     );
+    const ocrMediaTypes = invoiceOcrMediaTypes(eligibility);
+    const invoiceOcr =
+      supportsNodiaAiTools(eligibility) &&
+      (!geminiSdk || toolProfileId === GEMINI_SDK_BUSINESS_PROFILE) &&
+      ocrMediaTypes.length > 0 &&
+      publishedCapabilityIds.includes(NODIA_AI_INVOICE_OCR_TOOL) &&
+      visible.some((item) => item.capabilityId === NODIA_AI_INVOICE_OCR_TOOL);
     const prepareProductUpdate = visible.find(
       (tool) =>
         tool.kind === 'prepare_change' &&
@@ -229,6 +238,12 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
       ? visible.filter(
           (tool) =>
             tool.kind === 'read' ||
+            (geminiSdk &&
+              toolProfileId === GEMINI_SDK_BUSINESS_PROFILE &&
+              tool.kind === 'read_artifact') ||
+            (geminiSdk && invoiceOcr && tool.kind === 'analyze_attachment' &&
+              tool.toolName === NODIA_AI_INVOICE_OCR_TOOL &&
+              tool.capabilityId === NODIA_AI_INVOICE_OCR_TOOL) ||
             (productUpdateProposal && tool === prepareProductUpdate),
         )
       : visible;
@@ -302,19 +317,17 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
     ).filter(
       (mime) => isCodexChatImageMime(mime) || isCodexChatAudioMime(mime),
     );
-    const invoiceOcr =
-      !geminiSdk &&
-      supportsNodiaAiTools(observation.eligibility) &&
-      knowledge.capability_contracts.some(
-        (item) => item.capability_id === 'nodia_invoices_ocr',
-      ) &&
-      visible.some((item) => item.capabilityId === 'nodia_invoices_ocr');
     return {
       selection,
       catalogVersion: knowledge.catalog_release,
       contextManifest: {
         schema_version: 1,
-        ...(invoiceOcr ? { invoice_ocr_capability: true } : {}),
+        ...(invoiceOcr
+          ? {
+              invoice_ocr_capability: true,
+              ...(geminiSdk ? { invoice_ocr_media_types: [...ocrMediaTypes] } : {}),
+            }
+          : {}),
         ...adapterManifest,
         verified_modalities: [
           ...(!codex
