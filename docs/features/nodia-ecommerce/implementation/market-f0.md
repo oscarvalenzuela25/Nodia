@@ -77,6 +77,9 @@ hosts públicos puede avanzar por su propio carril.
    de tienda que permite una lectura real
    `GET /api/v1/ecommerce/stores?businessId=…`. Aplicar el guard
    `/business`, sesión, dueño o `super_admin` y filtro SQL por negocio.
+   Comprobar dueño o `super_admin` en Server aunque Negocios permita
+   al colaborador activo editar el SKU propio.
+   [Resultado de autoridad vigente](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md#datos-y-permisos).
    Probar respuesta vacía y tienda existente con fixtures de laboratorio.
    Iniciar la lectura en Client después del montaje. Resolver la
    visibilidad del tab usando el negocio y la sesión ya disponibles.
