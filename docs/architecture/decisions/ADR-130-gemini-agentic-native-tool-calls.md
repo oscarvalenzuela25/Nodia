@@ -101,6 +101,16 @@ recibo se conserva antes del despacho siguiente. La prueba real en la
 VM completó la lectura y una continuación gráfica con el mismo modelo en
 Medio. [Evidencia del candidato](../../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
 
+El candidato de propuestas añade el preparador publicado de edición de
+Producto sólo para solicitudes explícitas. Conserva las cotas del turno y
+el contrato de revisión, confirmación y ejecución de Nodia. El formato
+Protobuf local omite dos palabras clave más del esquema de esa función,
+`$comment` y `dependentRequired`. La frontera HTTP restaura el esquema
+completo después de validar la proyección del motor fijado. Para
+continuar con un resultado válido cuyo campo `error` es `null`, el host
+usa un envoltorio local de éxito, verifica la continuación y restaura el
+resultado original para el proveedor. [Evidencia de paridad](../../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md).
+
 ## Consecuencias
 
 - Una política común cubre llamadas de funciones, permisos, presupuestos y

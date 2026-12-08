@@ -132,6 +132,13 @@ consultas efectivamente ejecutadas para estimar el costo del puente.
   [Plan94 §59](94-business-point-of-sale-and-product-refactor.md#59-ajustes-de-la-revisión-ocr-y-del-detalle-de-negocios--2026-12-07)
   retira las rutas nativas de Reportes del detalle de Negocios. Este plan
   conserva los contratos de consultas de NodiaAI vigentes sin restaurarlas.
+- La primera ampliación de propuestas del SDK cubre solicitudes explícitas de
+  actualización de Producto. Congela un perfil con el preparador publicado y
+  las lecturas de Negocios y Productos que autorice el gateway. Conserva dos
+  callbacks por turno y un envío de finalización. Con negocio y producto
+  resueltos, el preparador puede crear la propuesta. Cuando resolver ambos
+  consume el turno, se pide una nueva instrucción explícita sobre el producto
+  identificado. El resultado se revisa y confirma por el flujo común de Nodia.
 - Versionar la identidad de operación para distinguir ejecución y recuperación
   de Gemini CLI/MCP y Gemini SDK. Continuar conciliando y acusando intentos
   anteriores por su runtime original. El terminal del SDK debe acreditar
@@ -158,15 +165,21 @@ desde la interfaz usó Carbon con cero callbacks. Pasaron las 15
 combinaciones de Proveedores, Caja y Ventas con cinco selecciones en
 Medio y el cotejo con el módulo nativo. [Evidencia de GTC-02](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
 
-El primer pendiente de QA es completar las variantes de GTC-02 que quedan
-por selección en la matriz. El recorrido de Codex del 2026-11-21 aporta
-una referencia real para Negocios y Market. En el clon del mismo fixture
-se comprobó la conexión Codex y su callback. La lectura de Productos
-queda bloqueada porque el canario de herramientas omitió el valor de
-verificación en ambas selecciones con Medio. [Evidencia de Codex](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md#codex-agentic-y-el-mismo-fixture).
-GTC-03 ya tiene mediciones del recorrido completo de Productos.
-Siguen pendientes la paridad funcional y la comparación con un
-perfil de herramientas equivalente. [QA](../QA/gemini-agentic-tool-calling.md).
+Quedan variantes de GTC-02 por selección en la matriz. Codex Agentic
+con `gpt-6.2-sol` y Medio pasó la acreditación de herramientas y la
+misma consulta del Negocio B. Leyó cinco precios y 12 activos mediante
+dos funciones dinámicas, con cierre y ACK. Esta prueba acredita la
+selección exacta ejecutada. [Evidencia de Codex](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#codex-agentic-con-el-mismo-fixture).
+
+GTC-03 tiene mediciones de Productos y verificó la desactivación
+de un producto sintético mediante la propuesta publicada. Carbon en
+Medio pasó por la API de confirmación y Opus en Medio por el botón
+de revisión en Chromium. En ambos casos hubo cero efectos antes de
+confirmar y exactamente uno después. Quedan los otros modelos y
+variantes de la matriz, las modalidades de chat y las pruebas de
+recuperación y reversión de la transición para avanzar a GTC-04.
+[Evidencia](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#preparación-acotada-de-una-edición-de-producto) ·
+[QA](../QA/gemini-agentic-tool-calling.md).
 
 Se estimaron 3–5 días de trabajo para la viabilidad, 8–12 acumulados para el piloto
 de lecturas y 18–30 para paridad y retiro. Son rangos de planificación para una
@@ -198,8 +211,19 @@ bajó de 13,83 a 7,55 s y el tiempo hasta ACK de 141,81 a 53,93 s.
 La RAM pico de Gemini bajó de 363,6 a 351,1 MiB. El incremento sobre
 reposo fue de 142,0 MiB con MCP y 148,8 MiB con SDK. La misma pregunta
 activó un perfil acotado en SDK y descubrimiento con más lecturas en
-MCP. El ensayo del mismo perfil de conteo quedó bloqueado en MCP.
+MCP. El primer ensayo de conteo terminó con resultado indeterminado
+en MCP.
 [Resultados de VM](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md).
+
+El nuevo ensayo de conteo congeló las dos mismas lecturas. Carbon en
+Medio devolvió 12 activos con ambos transportes y ACK nativo.
+En este par, MCP y SDK usaron 4,74 y 7,90 s de CPU total. El pico de
+Gemini fue de 355,59 y 201,38 MiB. El SDK se acababa de reemplazar y
+su base de reposo era menor. El incremento de Gemini sobre reposo
+fue de 132,76 y 147,59 MiB. El puente MCP alcanzó 16 MiB RSS en la
+muestra. Para estimar el ahorro con un catálogo equivalente quedan
+por tomar pares alternados con los runtimes estabilizados.
+[Cotejo y métricas](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#cotejo-de-conteo-entre-gemini-climcp-y-sdk).
 
 En una reversión, detener nuevos envíos del candidato y resolver sus
 operaciones con el descriptor SDK original. Restaurar el bundle anterior sólo

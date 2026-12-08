@@ -12,7 +12,7 @@ from typing import Callable, Protocol
 from urllib.parse import urlsplit
 
 from sdk_chat_catalog import SdkChatCatalogError, SdkChatTool, compose_sdk_chat_tools
-from sdk_chat_contract import MAX_DISPATCHES, MAX_TOOL_BYTES, MAX_TURN_BYTES, wire_bytes
+from sdk_chat_contract import MAX_DISPATCHES, MAX_TOOL_BYTES, MAX_TURN_BYTES, PRODUCT_UPDATE_TOOL, wire_bytes
 from teacher_sdk_guard import validate_request
 from teacher_sdk_policy import (
     SCHEMA,
@@ -121,6 +121,15 @@ def _tool_object(value: object) -> dict[str, object]:
         elif isinstance(item, list):
             pending.extend((child, depth + 1) for child in item)
     return value
+
+
+def _sdk_callback_result(name: str, result: dict[str, object]) -> dict[str, object]:
+    # In 0.1.23 a top-level error field marks an SDK failure even when null.
+    if name == PRODUCT_UPDATE_TOOL:
+        if "error" not in result or result["error"] is not None:
+            raise SDKPolicyError("sdk_preparation_result_invalid")
+        return {"result": result}
+    return result
 
 
 @dataclass
@@ -250,7 +259,7 @@ def _validate_history_signature(call: _Call, signature: str | None) -> None:
 
 
 def _validate_history(contents: list[object], calls: list[_Call]) -> None:
-    """Verify the owned continuation with diagnostic codes that carry no wire values."""
+    """Verify the owned continuation and restore preparation results for the provider."""
     history: list[dict[str, object]] = []
     for message in contents[1:]:
         if (not isinstance(message, dict) or set(message) != {"role", "parts"}
@@ -307,8 +316,11 @@ def _validate_history(contents: list[object], calls: list[_Call]) -> None:
             result = strict_wire_json(match[1].encode("utf-8"))
         except (SDKPolicyError, UnicodeError):
             raise SDKPolicyError("sdk_history_result_json") from None
-        if not same_json(result, call.result):
+        if not same_json(result, _sdk_callback_result(call.name, call.result)):
             raise SDKPolicyError("sdk_history_result_changed")
+        if call.name == PRODUCT_UPDATE_TOOL:
+            original = wire_bytes(call.result).decode("utf-8")
+            payload["output"] = f'{payload["output"][:header.end()]}{_FENCE}json\n{original}\n{_FENCE}'
 
 
 class _Validator(Protocol):
@@ -480,8 +492,9 @@ class SdkChatGuard:
             if self.failed or call.name != name or call.sdk_id != call_id or call.result is not None:
                 self._fail_locked("sdk_result_unbound")
                 raise SDKPolicyError("sdk_result_unbound")
+            sdk_result = _sdk_callback_result(name, value)
             call.result = value
-        return value
+        return sdk_result
 
     def acknowledge_hook(self, name: str, call_id: object, error: object) -> None:
         with self._lock:

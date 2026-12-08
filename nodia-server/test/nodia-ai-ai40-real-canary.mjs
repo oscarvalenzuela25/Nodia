@@ -600,7 +600,7 @@ try {
           ? 'Real provider transcribes the private synthetic WAV phrase exactly under fixed normalization, without a tool callback'
           : imageProbe
             ? 'Real provider reads the exact code only supplied in a synthetic image, without a tool callback'
-            : 'Real provider returns a completed terminal response with one hidden-nonce callback',
+            : 'Real provider returns the exact QA marker from one authorized tool callback',
         reply.kind === 'answer' &&
           reply.terminalProof.outcome === 'completed' &&
           gatewayCalls === (mediaProbe ? 0 : 1) &&
@@ -608,7 +608,7 @@ try {
             normalizeAudioTranscript(reply.text) ===
               normalizeAudioTranscript(audioProbe.expectedTranscript)),
       );
-      // The nonce-bearing diagnostic response is deliberately not sealed as a human chat message.
+      // Exclude the diagnostic response from the persisted assistant message.
       return {
         status: 'completed',
         terminalProof: reply.terminalProof,
@@ -764,7 +764,7 @@ try {
           receipts[0].state === 'completed',
   );
   check(
-    'Diagnostic nonce response is not stored as a human assistant message',
+    'Diagnostic response leaves the assistant message unset',
     run.assistant_message_id === null,
   );
   phase = 'sql_cleanup_and_exact_native_ack';

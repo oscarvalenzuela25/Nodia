@@ -8,6 +8,10 @@ ID, datos y 12 productos activos. Se usó la cuenta sintética
 [QA](../QA/gemini-agentic-tool-calling.md) ·
 [Fixture de GTC-02](nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
 
+La [ronda posterior](nodia-ai-gemini-sdk-parity-vm-20261208.md)
+registra la acreditación de Codex en el mismo fixture y el nuevo
+ensayo de conteo con catálogo acotado.
+
 ## Codex Agentic y el mismo fixture
 
 La copia de Codex cotejó el hash de las filas de Negocio B y de todo su

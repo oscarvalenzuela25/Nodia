@@ -105,6 +105,49 @@ class SdkChatCatalogTests(unittest.TestCase):
         self.assertEqual(forwarded["toolConfig"], {"functionCallingConfig": {"mode": "AUTO"}})
         self.assertEqual(local_request, before)
 
+    def test_preserves_exact_preparation_metadata_in_both_sdk_serializations(self):
+        metadata = {
+            "$comment": "native_preparer:synthetic;catalog:fixture",
+            "dependentRequired": {
+                "draft_id": ["expected_draft_revision"],
+                "expected_draft_revision": ["draft_id"],
+            },
+        }
+        properties = {
+            "draft_id": {"type": "string"},
+            "expected_draft_revision": {"type": "integer", "minimum": 1},
+        }
+        for fixture, schema_key in ((catalog_case, "parametersJsonSchema"), (proto_catalog_case, "parameters")):
+            with self.subTest(schema_key=schema_key):
+                catalog, request = fixture()
+                declaration = request["tools"][0]["functionDeclarations"][1]
+                catalog[1]["name"] = declaration["name"] = "nodia_products_prepare_update"
+                original = catalog[1]["inputSchema"]
+                original.update(deepcopy(metadata))
+                original["properties"].update(deepcopy(properties))
+                local = declaration[schema_key]
+                if schema_key == "parametersJsonSchema":
+                    local.update(deepcopy(metadata))
+                    local["properties"].update(deepcopy(properties))
+                else:
+                    local["properties"].update({
+                        "draft_id": {"type": "STRING"},
+                        "expected_draft_revision": {"type": "INTEGER", "minimum": 1},
+                    })
+
+                forwarded = compose_sdk_chat_tools(request, catalog)
+                self.assertEqual(forwarded["tools"][0]["functionDeclarations"][1]["parametersJsonSchema"], original)
+
+                for key in metadata:
+                    altered = deepcopy(request)
+                    tampered = altered["tools"][0]["functionDeclarations"][1][schema_key]
+                    if schema_key == "parametersJsonSchema":
+                        del tampered[key]
+                    else:
+                        tampered[key] = metadata[key]
+                    with self.subTest(altered=key), self.assertRaisesRegex(SdkChatCatalogError, "sdk_catalog_mismatch"):
+                        compose_sdk_chat_tools(altered, catalog)
+
     def test_rejects_altered_or_mixed_proto_declarations(self):
         _, json_request = catalog_case()
         catalog, request = proto_catalog_case()

@@ -22,6 +22,9 @@ import type { NodiaAiConversation } from '../../nodia-ai-conversation/entities/n
 import {
   GEMINI_SDK_BUSINESS_PROFILE,
   GEMINI_SDK_PRODUCT_TOOLS,
+  GEMINI_SDK_PRODUCT_UPDATE_PROFILE,
+  GEMINI_SDK_PRODUCT_UPDATE_TOOL,
+  isGeminiSdkToolProfile,
 } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 import {
   NodiaAiAdapterPort,
@@ -41,6 +44,7 @@ import { NodiaAiToolSelectionFlowUseCase } from '../../nodia-ai-tools/use-case/n
 import { NodiaAiKnownPreDispatchError } from '../../nodia-ai-runtime/types/worker.types.js';
 import { observationIdentityManifest } from './nodia-ai-observation-identity.js';
 import { isProductCatalogReadIntent } from '../../nodia-ai-conversation/types/product-catalog-read-intent.js';
+import { isProductUpdateProposalIntent } from '../../nodia-ai-conversation/types/product-update-proposal-intent.js';
 
 @Injectable()
 export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer {
@@ -70,6 +74,8 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
       toolProfileId: options?.toolProfileId,
       eligibility: structuredClone(await this.adapter.observe(chat.selection)),
     };
+    const geminiSdk =
+      observed.eligibility.source === 'gemini_sdk_live_session_and_catalog';
     const observation = {
       ...observed,
       productCatalogRead:
@@ -77,12 +83,15 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
         isProductCatalogReadIntent(
           options.productCatalogText,
           observed.selection.mode === 'api_key' ||
-            observed.eligibility.source === 'gemini_sdk_live_session_and_catalog' ||
+            geminiSdk ||
             observed.eligibility.source === 'codex_live_session_and_catalog',
         ),
+      productUpdateProposal:
+        geminiSdk &&
+        options?.productCatalogText !== undefined &&
+        isProductUpdateProposalIntent(options.productCatalogText),
     };
-    if (observation.selection.mode === 'api_key' ||
-      observation.eligibility.source === 'gemini_sdk_live_session_and_catalog')
+    if (observation.selection.mode === 'api_key' || geminiSdk)
       observationIdentityManifest(
         observation.selection,
         observation.eligibility,
@@ -140,14 +149,21 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
     } catch {
       throw new ConflictException('nodia_ai:eligibility_changed');
     }
-    const codex =
-      observation.eligibility.source === 'codex_live_session_and_catalog';
-    const geminiSdk = eligibility.source === 'gemini_sdk_live_session_and_catalog';
+    const codex = eligibility.source === 'codex_live_session_and_catalog';
+    const geminiSdk =
+      eligibility.source === 'gemini_sdk_live_session_and_catalog';
+    const qualifiedGeminiMcp =
+      selection.mode === 'agentic' &&
+      eligibility.source === 'gemini_live_session_and_catalog' &&
+      eligibility.adapterIdentity === undefined &&
+      eligibility.supportsMcp === true &&
+      /^gemini-profile:[a-f0-9]{64}$/.test(eligibility.resourceKey);
     if (
-      geminiSdk &&
-      observation.toolProfileId !== undefined &&
-      observation.toolProfileId !== 'product_catalog_reads' &&
-      observation.toolProfileId !== GEMINI_SDK_BUSINESS_PROFILE
+      (geminiSdk &&
+        observation.toolProfileId !== undefined &&
+        !isGeminiSdkToolProfile(observation.toolProfileId)) ||
+      (observation.toolProfileId === GEMINI_SDK_PRODUCT_UPDATE_PROFILE &&
+        !observation.productUpdateProposal)
     )
       throw new BadRequestException('nodia_ai:sdk_pilot_scope_unsupported');
     await this.adapter.verifyConfiguration(
@@ -164,12 +180,11 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
       observation.productCatalogRead &&
       ((selection.mode === 'api_key' && supportsNodiaAiTools(eligibility)) ||
         (geminiSdk && supportsNodiaAiTools(eligibility)) ||
+        qualifiedGeminiMcp ||
         (selection.mode === 'agentic' &&
+          codex &&
           eligibility.supportsMcp === true &&
-          ((codex && adapterManifest.adapter_identity !== undefined) ||
-            (eligibility.source === 'gemini_live_session_and_catalog' &&
-              eligibility.adapterIdentity === undefined &&
-              /^gemini-profile:[a-f0-9]{64}$/.test(eligibility.resourceKey))))) &&
+          adapterManifest.adapter_identity !== undefined)) &&
       GEMINI_SDK_PRODUCT_TOOLS.every((id) =>
         visible.some((tool) => tool.capabilityId === id && tool.kind === 'read'),
       );
@@ -182,22 +197,48 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
       throw new ForbiddenException('nodia_ai:capability_denied');
     const toolProfileId =
       observation.toolProfileId ??
-      (useCatalogReadProfile
-        ? 'product_catalog_reads'
-        : geminiSdk
-          ? GEMINI_SDK_BUSINESS_PROFILE
-          : undefined);
+      (observation.productUpdateProposal
+        ? GEMINI_SDK_PRODUCT_UPDATE_PROFILE
+        : useCatalogReadProfile
+          ? 'product_catalog_reads'
+          : geminiSdk
+            ? GEMINI_SDK_BUSINESS_PROFILE
+            : undefined);
+    const productUpdateProposal =
+      toolProfileId === GEMINI_SDK_PRODUCT_UPDATE_PROFILE;
+    const publishedCapabilityIds = knowledge.capability_contracts.map(
+      (item) => item.capability_id,
+    );
+    const prepareProductUpdate = visible.find(
+      (tool) =>
+        tool.kind === 'prepare_change' &&
+        tool.capabilityId === GEMINI_SDK_PRODUCT_UPDATE_TOOL &&
+        tool.toolName === GEMINI_SDK_PRODUCT_UPDATE_TOOL,
+    );
+    if (
+      productUpdateProposal &&
+      (!supportsNodiaAiTools(eligibility) ||
+        !prepareProductUpdate ||
+        !publishedCapabilityIds.includes(prepareProductUpdate.capabilityId))
+    )
+      throw new ForbiddenException('nodia_ai:capability_denied');
+    const useOnlyRegisteredTools =
+      geminiSdk ||
+      (qualifiedGeminiMcp && toolProfileId === 'product_catalog_reads');
+    const authorized = useOnlyRegisteredTools
+      ? visible.filter(
+          (tool) =>
+            tool.kind === 'read' ||
+            (productUpdateProposal && tool === prepareProductUpdate),
+        )
+      : visible;
     let selected: ReturnType<SelectNodiaAiTurnToolsUseCase['execute']>;
     try {
       selected = this.selector.execute({
         profileId: toolProfileId,
         registeredTools: this.tools.registeredCatalog(),
-        publishedCapabilityIds: knowledge.capability_contracts.map(
-          (item) => item.capability_id,
-        ),
-        authorizedToolNames: visible
-          .filter((item) => !geminiSdk || item.kind === 'read')
-          .map((item) => item.toolName),
+        publishedCapabilityIds,
+        authorizedToolNames: authorized.map((item) => item.toolName),
         technicalTools: [
           ...NODIA_AI_KNOWLEDGE_TOOLS.map((descriptor) => ({
             descriptor,
@@ -232,26 +273,29 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
       throw error;
     }
     const automatic = selected.profile.profile_id === 'automatic_discovery';
-    const contracts = geminiSdk
+    const contracts = useOnlyRegisteredTools
       ? Object.fromEntries(
-          visible
-            .filter((item) =>
-              item.kind === 'read' &&
-              selected.capabilityIds.includes(item.capabilityId) &&
-              selected.toolContracts[item.toolName] === item.contractHash,
+          authorized
+            .filter(
+              (item) =>
+                selected.capabilityIds.includes(item.capabilityId) &&
+                selected.toolContracts[item.toolName] === item.contractHash,
             )
             .map((item) => [item.toolName, item.contractHash]),
         )
       : {
-      ...selected.toolContracts,
-      ...(automatic
-        ? {
-            [this.selectionFlow.descriptor().name]:
-              this.selectionFlow.contractHash(),
-          }
-        : {}),
-    };
-    if (geminiSdk && Object.keys(contracts).length !== selected.capabilityIds.length)
+          ...selected.toolContracts,
+          ...(automatic
+            ? {
+                [this.selectionFlow.descriptor().name]:
+                  this.selectionFlow.contractHash(),
+              }
+            : {}),
+        };
+    if (
+      useOnlyRegisteredTools &&
+      Object.keys(contracts).length !== selected.capabilityIds.length
+    )
       throw new ConflictException('nodia_ai:tool_selection_changed');
     const verifiedCodexMediaTypes = (
       observation.eligibility.verifiedAttachmentMediaTypes ?? []

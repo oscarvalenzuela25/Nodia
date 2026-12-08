@@ -73,6 +73,13 @@ de la lectura o preparación. Modelo, esfuerzo y credencial provienen del
 Los filtros, importes y paginación corresponden a cada dominio y a los
 resultados de esas herramientas.
 
+El candidato reconoce solicitudes explícitas de edición de Producto y
+puede ofrecer el preparador publicado junto con lecturas autorizadas de
+Negocios y Productos. Si identificar el negocio y el producto consume
+las dos llamadas del turno, el usuario vuelve a pedir el cambio sobre
+el producto identificado. La revisión y la confirmación corresponden
+al flujo común de propuestas.
+
 ## Confirmación, disponibilidad y recuperación
 
 El SDK entrega los resultados validados del gateway. Las vistas previas,
@@ -97,6 +104,9 @@ el intento original, sus recibos y límites.
   desde NodiaAI en la VM.
 - [x] Listas de Proveedores, Caja y Ventas contrastadas con sus módulos
   para las cinco selecciones compatibles con Medio de la conexión.
+- [x] Desactivación de un producto sintético preparada por el SDK y
+  confirmada mediante Nodia con Carbon y Opus en Medio. La prueba de
+  Opus incluyó el botón de confirmación y la reapertura del recibo.
 - [ ] Matriz completa de lecturas, permisos, confirmación y recuperación
   verificada.
 - [ ] Modalidades, cambio de runtime, retiro del puente y reversión verificados.

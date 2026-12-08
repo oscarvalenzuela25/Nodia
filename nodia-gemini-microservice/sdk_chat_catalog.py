@@ -34,7 +34,7 @@ _SDK_PRESENTATION_FIELDS = {
 }
 
 _PROTO_SCHEMA_OMISSIONS = frozenset({
-    "$defs", "$id", "$ref", "$schema", "additionalProperties", "uniqueItems",
+    "$comment", "$defs", "$id", "$ref", "$schema", "additionalProperties", "dependentRequired", "uniqueItems",
 })
 
 

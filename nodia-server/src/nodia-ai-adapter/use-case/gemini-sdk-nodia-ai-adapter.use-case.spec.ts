@@ -1,6 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import type { NodiaAiRuntimePolicy } from '../../nodia-ai-runtime/config/runtime-policy.js';
+import {
+  GEMINI_SDK_PRODUCT_UPDATE_PROFILE,
+  GEMINI_SDK_PRODUCT_UPDATE_TOOL,
+} from '../gemini-sdk-chat-policy.js';
 import type { NodiaAiAdapterTransport } from '../nodia-ai-adapter.service.js';
 import type { NodiaAiAdapterRequest } from '../types/nodia-ai-adapter.types.js';
 import type { GeminiNodiaAiAdapterUseCase } from './gemini-nodia-ai-adapter.use-case.js';
@@ -222,6 +226,48 @@ describe('Gemini SDK private attempt', () => {
     })).rejects.toMatchObject({ code: 'sdk_chat_protocol_invalid' });
     expect(outsideCatalog.onToolCall).not.toHaveBeenCalled();
     expect(outsideCatalog.trace).toEqual(['reserve:1', 'reply:1', 'cancel']);
+  });
+  it('routes the published Product update preparer through the authorized callback', async () => {
+    const f = await fixture();
+    const arguments_ = { partial: { business_id: 'business', id: '31', command: { is_active: false } } };
+    f.events[1].name = 'nodia_products_list';
+    f.events[3].name = GEMINI_SDK_PRODUCT_UPDATE_TOOL;
+    f.events[3].arguments = arguments_;
+    const lookup = f.input.tools![1];
+    const tools = [lookup, { ...lookup, name: GEMINI_SDK_PRODUCT_UPDATE_TOOL }];
+
+    await expect(f.subject.execute({
+      ...f.input, geminiSdkToolProfile: GEMINI_SDK_PRODUCT_UPDATE_PROFILE, tools,
+    })).resolves.toMatchObject({ kind: 'answer' });
+
+    expect(f.onToolCall).toHaveBeenNthCalledWith(2, {
+      callId: 'products-id', name: GEMINI_SDK_PRODUCT_UPDATE_TOOL, arguments: arguments_,
+    }, expect.any(AbortSignal));
+    expect(f.onProviderDispatch.mock.calls.map(([ordinal]) => ordinal)).toEqual([1, 2, 3]);
+    expect(f.request).toHaveBeenCalledWith(
+      expect.stringMatching(/\/start$/),
+      expect.objectContaining({
+        tool_profile: GEMINI_SDK_PRODUCT_UPDATE_PROFILE,
+        tools: tools.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema })),
+      }),
+      expect.any(AbortSignal),
+      true,
+    );
+  });
+  it('rejects a proposal catalog without the exact Product preparer or with an extra preparer', async () => {
+    const f = await fixture();
+    const lookup = f.input.tools![1];
+    const preparer = { ...lookup, name: GEMINI_SDK_PRODUCT_UPDATE_TOOL };
+    for (const tools of [
+      [lookup],
+      [lookup, preparer, { ...lookup, name: 'nodia_sales_prepare_create' }],
+    ]) {
+      await expect(f.subject.execute({
+        ...f.input, geminiSdkToolProfile: GEMINI_SDK_PRODUCT_UPDATE_PROFILE, tools,
+      })).rejects.toMatchObject({ code: 'sdk_pilot_scope_unsupported' });
+    }
+    expect(f.onProviderDispatch).not.toHaveBeenCalled();
+    expect(f.request.mock.calls.some(([path]) => path.endsWith('/start'))).toBe(false);
   });
   it('rejects a repeated or skipped ordinal and a terminal proof for another session', async () => {
     const changedOrdinal = await fixture();

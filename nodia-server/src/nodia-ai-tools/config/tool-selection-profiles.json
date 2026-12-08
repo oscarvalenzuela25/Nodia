@@ -144,6 +144,17 @@
       "required_capability_ids": []
     },
     {
+      "profile_id": "product_update_proposal",
+      "revision": 1,
+      "capability_ids": [
+        "nodia_businesses_list",
+        "nodia_products_get",
+        "nodia_products_list",
+        "nodia_products_prepare_update"
+      ],
+      "required_capability_ids": ["nodia_products_prepare_update"]
+    },
+    {
       "profile_id": "automatic_discovery",
       "revision": 1,
       "capability_ids": [],

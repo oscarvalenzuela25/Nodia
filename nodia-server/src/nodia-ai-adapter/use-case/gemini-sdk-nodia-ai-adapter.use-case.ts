@@ -14,6 +14,9 @@ import {
   GEMINI_SDK_CHAT_CONTRACT,
   GEMINI_SDK_CHAT_ROUTE,
   GEMINI_SDK_PRODUCT_TOOLS,
+  GEMINI_SDK_PRODUCT_UPDATE_PROFILE,
+  GEMINI_SDK_PRODUCT_UPDATE_TOOL,
+  GEMINI_SDK_PRODUCT_UPDATE_TOOLS,
   type GeminiSdkToolProfile,
 } from '../gemini-sdk-chat-policy.js';
 import { parseNativeTerminalProof } from '../native-terminal-proof.js';
@@ -68,16 +71,20 @@ function privateTools(
   toolProfile: GeminiSdkToolProfile = 'product_catalog_reads',
 ) {
   const names = new Set(tools?.map(({ name }) => name));
+  const catalogMatches = toolProfile === 'product_catalog_reads'
+    ? names.size === GEMINI_SDK_PRODUCT_TOOLS.length &&
+      GEMINI_SDK_PRODUCT_TOOLS.every((name) => names.has(name))
+    : toolProfile === GEMINI_SDK_PRODUCT_UPDATE_PROFILE
+      ? names.has(GEMINI_SDK_PRODUCT_UPDATE_TOOL) &&
+        [...names].every((name) => GEMINI_SDK_PRODUCT_UPDATE_TOOLS.includes(name))
+      : toolProfile === GEMINI_SDK_BUSINESS_PROFILE && names.size <= maximumBusinessTools;
   if (
     !tools ||
     names.size !== tools.length ||
     !tools.every(
       (tool) => tool.name.startsWith('nodia_') && isNodiaAiMcpToolDescriptorValid(tool),
     ) ||
-    (toolProfile === 'product_catalog_reads'
-      ? names.size !== GEMINI_SDK_PRODUCT_TOOLS.length ||
-        !GEMINI_SDK_PRODUCT_TOOLS.every((name) => names.has(name))
-      : toolProfile !== GEMINI_SDK_BUSINESS_PROFILE || names.size > maximumBusinessTools)
+    !catalogMatches
   )
     throw new NodiaAiAdapterError(
       'sdk_pilot_scope_unsupported',

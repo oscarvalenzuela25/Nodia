@@ -76,8 +76,8 @@ import type { NodiaAiAuthorizedActor } from '../../nodia-ai/types/nodia-ai-autho
 import { imageGenerationCommand } from '../types/image-generation-command.js';
 import { productCatalogPricePage } from '../types/product-catalog-price-page.js';
 import {
-  GEMINI_SDK_BUSINESS_PROFILE,
   GEMINI_SDK_CHAT_CONTRACT,
+  isGeminiSdkToolProfile,
 } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 import { StoreNodiaAiGeneratedImageUseCase } from '../../nodia-ai-attachment/use-case/store-nodia-ai-generated-image.use-case.js';
 const COMPACTION_RESPONSE_TRANSPORTS = {
@@ -181,8 +181,7 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
       adapterContract === GEMINI_SDK_CHAT_CONTRACT;
     const geminiSdkToolProfile =
       catalogUsesGeminiSdk &&
-      (toolSelectionProfileId === 'product_catalog_reads' ||
-        toolSelectionProfileId === GEMINI_SDK_BUSINESS_PROFILE)
+      isGeminiSdkToolProfile(toolSelectionProfileId)
         ? toolSelectionProfileId
         : undefined;
     if (catalogUsesGeminiSdk && !geminiSdkToolProfile)
@@ -192,7 +191,7 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
         manager,
         claim,
         toolSelectionProfileId === 'product_catalog_reads' ||
-          geminiSdkToolProfile === GEMINI_SDK_BUSINESS_PROFILE,
+          geminiSdkToolProfile !== undefined,
       ),
     );
     let imageGeneration:

@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from pydantic import ValidationError
 
-from sdk_chat_contract import SdkChatExecuteRequest, wire_bytes
+from sdk_chat_contract import PRODUCT_UPDATE_TOOL, SdkChatExecuteRequest, wire_bytes
 from sdk_chat_guard import SdkChatGuard, _validate_history, same_json, source_call, strict_wire_json
 from teacher_sdk_policy import SDKPolicyError, TeacherSDKHostRequest
 
@@ -24,6 +24,15 @@ def _packet(*calls):
 
 def _businesses(arguments):
     return {"name": "nodia_businesses_list", "id": "call-committed", "args": arguments}
+
+
+def _tool_output(name, result):
+    fence = chr(96) * 3
+    return (
+        "Created At: 2026-12-07T22:30:00Z\nCompleted At: 2026-12-07T22:30:01Z\n"
+        f"Tool response for {name}:\n{fence}json\n"
+        + wire_bytes(result).decode("utf-8") + f"\n{fence}"
+    )
 
 
 class _FakeResponse(io.BytesIO):
@@ -87,12 +96,7 @@ class SdkChatHistoryTests(unittest.TestCase):
         ]
 
     def output(self, result):
-        fence = chr(96) * 3
-        return (
-            "Created At: 2026-12-07T22:30:00Z\nCompleted At: 2026-12-07T22:30:01Z\n"
-            f"Tool response for {self.call.name}:\n{fence}json\n"
-            + wire_bytes(result).decode("utf-8") + f"\n{fence}"
-        )
+        return _tool_output(self.call.name, result)
 
     def test_owned_result_and_equivalent_number_continue(self):
         _validate_history(self.history, [self.call])
@@ -213,7 +217,7 @@ class SdkChatExchangeTests(unittest.TestCase):
         )
         return SdkChatGuard(command, [], base="https://provider.invalid", project="fake-project", token="fake-token",
                             user_agent="test-fixture", authorize=authorize, session=session,
-                            validators={"nodia_businesses_list": _AllowedSchema()})
+                            validators={name: _AllowedSchema() for name in ("nodia_businesses_list", PRODUCT_UPDATE_TOOL)})
 
     def test_permit_before_post_and_consume_exact_callback_ticket_once(self):
         events = []
@@ -239,6 +243,40 @@ class SdkChatExchangeTests(unittest.TestCase):
         with self.assertRaisesRegex(SDKPolicyError, "sdk_callback_unbound"):
             guard.take_callback("nodia_businesses_list", ticket)
         self.assertTrue(guard.failed)
+
+    def test_forwards_owned_preparation_as_success_with_full_public_result(self):
+        source = {"name": PRODUCT_UPDATE_TOOL, "id": "call-preparation", "args": {"partial": {"id": "42"}}}
+
+        class Session:
+            def post(self, *_args, **_kwargs):
+                return _FakeResponse(_packet(source))
+
+        guard = self._guard(lambda _: None, Session())
+        with patch.object(guard, "_request", return_value={"contents": []}):
+            guard.forward("/v1beta/models/gemini-synthetic-chat-test:streamGenerateContent?alt=sse", b"{}")
+        ticket = guard.bind_hook(source["name"], source["args"], source["id"], "step-1", None)
+        call_id, _ = guard.take_callback(source["name"], ticket)
+        result = {"status": "needs_clarification", "draft_id": "synthetic-draft", "draft_revision": 1,
+                  "proposal": None, "missing_fields": ["price"], "clarification_keys": ["price"], "error": None}
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_preparation_result_invalid$"):
+            guard.accept_result(source["name"], call_id, {**result, "error": "failed"})
+        projected = guard.accept_result(source["name"], call_id, result)
+        guard.acknowledge_hook(source["name"], call_id, None)
+        self.assertEqual(projected, {"result": result})
+
+        output = {"output": _tool_output(source["name"], projected)}
+        history = [
+            {"role": "user", "parts": [{"text": "Preparación sintética"}]},
+            {"role": "model", "parts": [{"functionCall": source, "thoughtSignature": "ZXhhbXBsZQ=="}]},
+            {"role": "model", "parts": [{"functionResponse": {"id": call_id, "name": source["name"], "response": output}}]},
+        ]
+        for unowned in (result, {**projected, "extra": True}, {"result": {**result, "draft_revision": 2}}):
+            with self.subTest(unowned=unowned), self.assertRaisesRegex(SDKPolicyError, "^sdk_history_result_changed$"):
+                output["output"] = _tool_output(source["name"], unowned)
+                _validate_history(history, guard._calls)
+        output["output"] = _tool_output(source["name"], projected)
+        _validate_history(history, guard._calls)
+        self.assertEqual(output["output"], _tool_output(source["name"], result))
 
     def test_refused_permit_spends_no_provider_exchange(self):
         def deny(_ordinal):

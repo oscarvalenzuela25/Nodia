@@ -10,7 +10,9 @@ from sdk_chat_catalog import SdkChatTool
 from teacher_sdk_policy import PROMPT_LIMIT
 
 PRODUCT_CATALOG_TOOLS = ("nodia_businesses_list", "nodia_products_list")
-SdkChatToolProfile = Literal["product_catalog_reads", "business_reads"]
+PRODUCT_UPDATE_TOOL = "nodia_products_prepare_update"
+PRODUCT_UPDATE_TOOLS = frozenset((*PRODUCT_CATALOG_TOOLS, "nodia_products_get", PRODUCT_UPDATE_TOOL))
+SdkChatToolProfile = Literal["product_catalog_reads", "business_reads", "product_update_proposal"]
 SdkChatToolName = Annotated[str, Field(pattern=r"^nodia_[a-z0-9_]+$", max_length=64)]
 MAX_TURN_BYTES = 262144
 MAX_TOOL_BYTES = 65536
@@ -102,6 +104,9 @@ class SdkChatExecuteRequest(SdkChatSelection):
         if (
             len(names) != len(self.tools)
             or (self.tool_profile == "product_catalog_reads" and names != set(PRODUCT_CATALOG_TOOLS))
+            or (self.tool_profile == "business_reads" and PRODUCT_UPDATE_TOOL in names)
+            or (self.tool_profile == "product_update_proposal"
+                and (PRODUCT_UPDATE_TOOL not in names or not names <= PRODUCT_UPDATE_TOOLS))
             or len(wire_bytes([tool.model_dump() for tool in self.tools])) > MAX_CATALOG_BYTES
         ):
             raise ValueError("sdk_catalog_invalid")

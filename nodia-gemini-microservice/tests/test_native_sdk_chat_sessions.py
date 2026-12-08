@@ -337,7 +337,28 @@ class SdkChatCatalogTests(unittest.TestCase):
         names = tuple(f"nodia_read_{index}" for index in range(12))
         command = SdkChatExecuteRequest(**base, tools=_descriptors(names))
         self.assertEqual(tuple(tool.name for tool in command.tools), names)
-        for rejected in (names + ("nodia_extra",), (names[0], names[0]), ("read_file",), ("nodia_" + "a" * 59,)):
+        for rejected in (
+            names + ("nodia_extra",),
+            (names[0], names[0]),
+            ("read_file",),
+            ("nodia_" + "a" * 59,),
+            ("nodia_products_prepare_update",),
+        ):
+            with self.subTest(names=rejected), self.assertRaises(ValidationError):
+                SdkChatExecuteRequest(**base, tools=_descriptors(rejected))
+
+    def test_product_proposal_requires_its_named_preparer_and_allows_only_its_lookups(self):
+        base = dict(model_id="catalog-test-model", effort_id="medium", canonical_prompt="Prepare the update",
+                    timeout_seconds=8, tool_profile="product_update_proposal")
+        preparer = "nodia_products_prepare_update"
+        allowed = ("nodia_products_get", preparer)
+        command = SdkChatExecuteRequest(**base, tools=_descriptors(allowed))
+        self.assertEqual(tuple(tool.name for tool in command.tools), allowed)
+        for rejected in (
+            ("nodia_products_get",),
+            (preparer, "nodia_products_prepare_create"),
+            (preparer, "nodia_sales_prepare_create"),
+        ):
             with self.subTest(names=rejected), self.assertRaises(ValidationError):
                 SdkChatExecuteRequest(**base, tools=_descriptors(rejected))
 

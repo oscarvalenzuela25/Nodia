@@ -121,13 +121,25 @@ conexión SDK `1`, con esfuerzo Medio.
 El detalle de cada turno, su cierre y sus recibos está en la
 [evidencia de VM](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
 Los [doce IDs sin Medio](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md#selecciones-sin-medio-en-el-menú)
-se registran como no soportados para esta matriz. El recorrido equivalente
-en Codex tiene una referencia histórica. En el clon del mismo fixture,
-`gpt-6.1-sol` y `gpt-6.2-sol` en Medio quedaron bloqueados antes de
-la lectura de Productos. La sesión estaba disponible y el callback se
-ejecutó. Las respuestas de los canarios omitieron el valor de
-verificación. Sus intentos nativos quedaron cerrados y acusados.
-[Evidencia de Codex](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md#codex-agentic-y-el-mismo-fixture).
+se registran como no soportados para esta matriz. Desde la API normal de
+NodiaAI, Codex Agentic con `gpt-6.2-sol` y Medio pasó el recorrido
+equivalente de Productos en el mismo fixture, tras acreditar sus
+herramientas. Registró dos lecturas, los cinco precios y 12 activos,
+cierre, ACK y reapertura. `gpt-6.1-sol` conserva su bloqueo histórico
+de acreditación. [Evidencia de Codex](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#codex-agentic-con-el-mismo-fixture).
+
+### Resultados de GTC-QA-04 en la VM
+
+| Selección de conexión SDK 1, Agentic y Medio | Preparación y confirmación | Cobertura |
+| --- | --- | --- |
+| `gemini-4-carbon-medium` | Desactivación de Producto preparada por NodiaAI y confirmada por la API de Nodia. El hash anterior obtuvo 409 y la misma solicitud de confirmación recuperó la única ejecución. | Pasa por API. Botón de confirmación pendiente para esta selección. |
+| `claude-opus-5-5-medium` | Preparación desde la API de chat y revisión 1 confirmada con el botón en Chromium. El hash anterior obtuvo 409. La recarga mostró el recibo completado y el producto quedó inactivo con un solo avance de versión. | Pasa revisión y confirmación gráfica de esta variante. |
+
+Los dos turnos conservan la preparación publicada y el cierre SDK v4
+con ACK. Se verificaron cero ejecuciones antes de confirmar y una
+después en el recurso nativo. Quedan las otras tres selecciones con
+Medio y las variantes restantes de AI-07.
+[Evidencia por selección](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#preparación-acotada-de-una-edición-de-producto).
 
 En las variantes con herramientas, una respuesta de texto sin llamada
 recibida o con un recibo de otro intento falla la comprobación. Exigir
@@ -213,10 +225,26 @@ Completaron tres pares Gemini 4 Carbon en Medio con el mismo negocio,
 pregunta, cinco precios y total cotejados con Market. El SDK usó dos
 lecturas y MCP usó descubrimiento y entre cuatro y cinco lecturas de
 negocio. Los seis turnos cerraron y acusaron. Esta comparación acredita
-el recorrido completo con sus respectivos perfiles. El conteo del
-mismo fixture, destinado a comparar el perfil acotado, quedó bloqueado
-tras la primera lectura en MCP.
+el recorrido completo con sus respectivos perfiles.
 [IDs, métricas y límites de la medición](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md#medición-de-gemini-climcp-y-sdk).
+
+### Resultado del conteo con dos herramientas
+
+El nuevo ensayo de GTC-QA-02 pasó en un clon del Negocio B para
+`gemini-4-carbon-medium` en Medio, Agentic, en la conexión 2
+CLI/MCP y la conexión 1 SDK. Ambas entradas de la API de chat
+completaron el mismo perfil de dos lecturas y devolvieron 12 activos,
+con cierre, ACK y reapertura verificados. El par se midió tras un
+recambio del SDK entre turnos. Quedan pares alternados con ambos
+runtimes estabilizados para estimar ahorro con el perfil equivalente.
+[Recibos y métricas](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#cotejo-de-conteo-entre-gemini-climcp-y-sdk).
+
+La reversión de API, Worker y adaptador privado se ensayó en la VM
+con cero pendientes. Volvieron el paquete y el contenedor anteriores
+con salud comprobada y se reinstaló el candidato. Queda el ensayo de
+GTC-QA-11 con conciliación de pendientes del transporte histórico y
+despacho nuevo tras revertir.
+[Recambio del piloto](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#recambio-y-reversión-del-piloto).
 
 ## Evidencia y puertas de salida
 
