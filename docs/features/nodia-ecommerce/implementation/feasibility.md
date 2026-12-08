@@ -182,6 +182,15 @@ muestras de ámbito y SEO por dominio. [Framework Mode](https://reactrouter.com/
 [Caché HTTP RFC 9111](https://datatracker.ietf.org/doc/html/rfc9111) ·
 [SEO de tiendas](https://developers.google.com/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites).
 
+**Ensayo verificado el 2026-12-08.** Una misma build de React Router
+entregó el mismo HTML indexable en los dos modos. Con caché fría,
+prerender sirvió archivos sin render ni consultas de catálogo por
+lectura. Es el carril de Inicio, Catálogo, categorías y fichas de F1.1.
+Usar Nginx en el VPS actual con el generador acotado y cachear primero
+los assets versionados en Cloudflare. La adopción por comercio
+comprueba los límites de regeneración y la vigencia del HTML externo.
+[Resultados de SEO, carga y publicación](../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
+
 ## EC-F0-04 — Probar inventario con POS y OCR
 
 **Entrada.** PostgreSQL de F0-01 y SKUs de F0-02. Usar stock rastreado y

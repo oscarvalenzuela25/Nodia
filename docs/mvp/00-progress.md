@@ -1,11 +1,18 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F0-03, 2026-12-08.** Los dos modos
+entregaron el mismo HTML rastreable. En la ronda de 208 solicitudes
+frías, el prerender evitó 208 renders y 208 consultas de catálogo.
+El ensayo calificó Nginx con archivos generados al publicar y
+Cloudflare primero para assets. Sigue EC-F0-08 para la entrada de
+Ecommerce en Market.
+[SEO, carga y margen del VPS](../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
+
 **Nodia Ecommerce — EC-F0-02, 2026-12-08.** Almacén Naranjo y Casa
 Bruma abrieron Inicio y la misma ruta de producto en sus dominios
 de laboratorio. Pasaron 12 comprobaciones HTTPS, 48 de autoridad
 en Negocios y 25 de persistencia candidata. Chromium verificó
 las sesiones de visitante y el cambio, retiro y reenlace de dominio.
-Sigue EC-F0-03.
 [Resultados y límites](../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
 
 **Nodia Ecommerce — EC-F0-01, 2026-12-08.** Base fijada en

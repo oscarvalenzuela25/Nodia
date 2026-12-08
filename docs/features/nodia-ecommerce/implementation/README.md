@@ -10,9 +10,9 @@ de una plantilla con secciones fijas y gestiona categorías planas. La
 asignación de categorías se realiza desde la ficha del producto. La
 investigación partió de `a07c0e086` y esta revisión de `0e826d7d6`.
 
-El [contrato de render y SEO](storefront-seo.md) recomienda entregar
-HTML de catálogo desde CDN y regenerar las páginas afectadas con la
-build de React Router en Node. EC-F0-03 lo compara con SSR y caché HTTP.
+El [contrato de render y SEO](storefront-seo.md) usa la build de React
+Router para regenerar las páginas afectadas y servir su HTML desde
+Nginx. EC-F0-03 lo calificó frente a SSR y caché HTTP.
 La [viabilidad de despliegue](deployment-feasibility.md) documenta el
 encaje con Pages, Truobox y Nginx, las cuotas de Cloudflare y la prueba
 local de Next.js estático y con ISR.
@@ -27,9 +27,10 @@ la configuración, borrador, vista previa y publicación para el dueño.
 
 ## 1. Punto de entrada
 
-Continuar en [EC-F0-03](feasibility.md#ec-f0-03--comparar-render-y-caché)
-con el [laboratorio de EC-F0-01](../../../evidence/ecommerce-f0-01-baseline-20261208.md)
-y el [ensayo A/B de EC-F0-02](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
+Continuar la vitrina en
+[EC-F0-08](market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación),
+con el [ámbito de EC-F0-02](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md)
+y el [render calificado en EC-F0-03](../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
 conserva el estado general. El commit de investigación es `3b6631335`, que
 parte de `origin/development` en `a07c0e086`. Si cambia la base de

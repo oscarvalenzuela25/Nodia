@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 9,
+  "revision": 10,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -91,9 +91,12 @@ ilustrativos. F2 propone colecciones manuales y filtros publicados
 según los atributos de cada tienda.
 [Boceto y estados](../../../../features/nodia-ecommerce/implementation/storefront-design.md).
 La entrega candidata genera sólo las páginas afectadas por cambios en
-la publicación y las sirve desde CDN. La cotización comprueba los
-precios y existencias vigentes en Server.
+la publicación y las sirve desde Nginx. El CDN cachea primero los
+assets versionados. EC-F0-03 observó HTML y metadatos equivalentes
+en laboratorio. La vigencia por dominio se comprueba en la adopción.
+La cotización comprueba los precios y existencias vigentes en Server.
 [Render y SEO](../../../../features/nodia-ecommerce/implementation/storefront-seo.md) ·
+[Verificación de laboratorio](../../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md) ·
 [Alcance F0](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §3](../../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata).
 
@@ -167,3 +170,4 @@ entrega de la revisión esperada.
 | 7 | Boceto de Inicio, Catálogo y Ficha con un comercio ficticio. | Contexto de discovery | Revisar composición y estados en móvil y escritorio. |
 | 8 | Segunda marca de prueba y extensión candidata de navegación y filtros. | Contexto de discovery | Validar plantillas, colecciones y variantes por tienda. |
 | 9 | Recorrido del dueño en Market desde configurar hasta comprobar la revisión visible. | Contexto de discovery | Revisar estados y validar autoridad, recibo y entrega por separado. |
+| 10 | Equivalencia de HTML y regeneración selectiva verificadas en A/B. | Contexto candidato | Implementar el módulo y verificar la entrega y el retiro con los dominios piloto. |

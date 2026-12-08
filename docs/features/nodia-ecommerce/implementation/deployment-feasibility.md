@@ -2,17 +2,19 @@
 
 > Estudio del 2026-12-07. Incluye revisión del despliegue versionado,
 > precios publicados, compatibilidad local de Next.js y prueba acotada
-> de memoria en el VPS. La integración completa y la facturación
-> efectiva del entorno se califican en EC-F0-03.
+> de memoria en el VPS. EC-F0-03 agrega la comparación de laboratorio,
+> la prueba de Nginx y la lectura de capacidad del 2026-12-08.
 
-**Resultado.** Mantener React Router para F1 y probar HTML generado al
-publicar, servido por Nginx en el VPS actual con Cloudflare Free delante.
+**Resultado.** Mantener React Router para F1 y servir desde Nginx en el
+VPS actual el HTML generado al publicar. Cloudflare Free cachea primero
+los assets versionados. Habilitar caché de HTML por host después de
+verificar vigencia y retiro con los dominios piloto.
 Next.js funciona como export estático y como servidor Node con regeneración
 incremental. Su ventaja es integrar la regeneración en el framework. En
 Nodia todavía habría que resolver el ámbito por comercio, las páginas
-afectadas y la invalidación del CDN. La arquitectura candidata usa el
-despliegue actual como límite y requiere demostrar capacidad sin subir de
-plan. [Render, regeneración y SEO](storefront-seo.md).
+afectadas y la invalidación del CDN.
+[Render, regeneración y SEO](storefront-seo.md) ·
+[Métricas de EC-F0-03](../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
 
 ## Despliegue comprobado
 
@@ -152,8 +154,10 @@ de Nodia bajo carga concurrente.
 ## Prueba de adopción con el presupuesto actual
 
 1. Usar el artefacto Linux de CI, un origen estático en Nginx y un
-   proceso de render separado y acotado en Truobox. Resolver dos
-   subdominios de prueba con el CDN Free y ámbito por hostname.
+   generador transitorio con un trabajo a la vez en Truobox. Calificar
+   la memoria, CPU, disco y el efecto sobre la API del piloto antes
+   de habilitar los dominios. Usar el perfil acotado probado como
+   referencia de arranque.
 2. Mantener checkout, preview y sesiones fuera de la caché compartida.
    Para el HTML, medir `CF-Cache-Status`, `Age`, purga por URL y el
    tiempo hasta ver un cambio/retirada desde ambas tiendas. Si una
@@ -161,8 +165,11 @@ de Nodia bajo carga concurrente.
    servir su HTML preparado desde Nginx y usar CDN para los assets
    versionados. [Estado de caché](https://developers.cloudflare.com/cache/concepts/cache-responses/) ·
    [Purga por URL](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-single-file/).
-3. Comparar el costo de CPU, RAM, disco, llamadas API/SQL y latencia
-   de Nodia con SSR y caché en el mismo fixture. Registrar la cuota
-   y consumo en las cuentas del despliegue. Adoptar el carril que
-   cumpla el contrato de SEO y vigencia y conserve el presupuesto
-   de infraestructura. [Ensayo de F0](feasibility.md#ec-f0-03--comparar-render-y-caché).
+3. Contrastar la entrega de Nginx con el recibo de F0 y los presupuestos
+   de regeneración, disco y API del piloto. Registrar cuota y consumo
+   reales de las cuentas antes de ampliar la caché de documentos. En
+   Cloudflare, la regla de HTML debe conservar host y parámetros
+   relevantes. Un `HIT` de Cloudflare y la caché del navegador se
+   verifican por separado durante una retirada.
+   [Claves de caché](https://developers.cloudflare.com/cache/how-to/cache-keys/) ·
+   [Purga y TTL del navegador](https://developers.cloudflare.com/cache/how-to/edge-browser-cache-ttl/set-browser-ttl/).
