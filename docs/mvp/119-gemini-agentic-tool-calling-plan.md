@@ -1,0 +1,214 @@
+# Retiro de MCP del chat Gemini Agentic y llamadas directas a herramientas
+
+> Estado al 2026-12-07: propuesta y plan de implementación. Revisión documental y pruebas del nuevo adaptador pendientes.
+> Rama: `codex/gemini-agentic-tool-calling`, desde `origin/development` en `7d3be2501`.
+> Decisión: [ADR-130 propuesto](../architecture/decisions/ADR-130-gemini-agentic-native-tool-calls.md). Aceptación: [plan de QA](../QA/gemini-agentic-tool-calling.md). Contexto: [ficha candidata](../nodia-ai/knowledge/nodia-ai/features/gemini-agentic-tool-calling.md).
+
+## 1. Resultado esperado
+
+Las herramientas de NodiaAI se registran como funciones del runtime Agentic
+en ambos proveedores. Gemini usa funciones Python del SDK de Antigravity.
+Codex usa las herramientas dinámicas del App Server. Ambos reciben el
+catálogo autorizado del turno y consultan los datos a través de
+`ToolGateway`. Al completar la transición, el chat Gemini Agentic deja de
+iniciar el CLI para operar herramientas y retira su puente MCP por `stdio`.
+
+La persona inicia una conversación desde `/nodia-ai`, elige Gemini Agentic,
+modelo y esfuerzo compatibles, y pregunta por un negocio al que tiene acceso.
+La misma entrada permite ver la respuesta, el resultado de la consulta, sus
+referencias y el estado al reabrir. Si hace falta autenticar el perfil SDK,
+el producto lo indica antes del envío y usa el flujo seguro de conexión.
+Una cuenta con sesión válida puede elegir un modelo compatible descubierto que
+todavía no se ha usado en Nodia.
+
+El alcance abarca el chat, su contexto y las modalidades que usan este
+adaptador. Se mantienen las reglas de Gemini API key, OpenAI, Teacher, CV y
+el OCR nativo fuera de la conversación. El plan no incorpora un servidor MCP
+externo ni una nueva capacidad comercial.
+
+## 2. Referencia de Codex y punto de partida
+
+| Paso | Codex Agentic en Nodia | Gemini Agentic actual | Gemini SDK propuesto |
+| --- | --- | --- | --- |
+| Iniciar con la selección explícita | App Server abre hilo con modelo y esfuerzo efectivos. | Antigravity CLI usa sesión y catálogo propios. | El SDK recibe el destino exacto de la conexión descubierta y el host comprueba el destino antes del envío. |
+| Presentar herramientas | Server pasa descriptores como `dynamicTools`. | El CLI descubre el MCP privado con `tools/list`. La descripción del catálogo también puede formar parte del contexto. | El host registra los descriptores como funciones Python con esquemas explícitos. |
+| Consultar Productos | El App Server entrega `item/tool/call` al adaptador y éste llama al gateway. | `tools/call` pasa por el puente Python y un intercambio privado con Server. | Un callback del SDK entrega la llamada al mismo gateway a través del canal privado existente. |
+| Terminar y reabrir | Recibo del turno y prueba de salida del proceso, con conciliación y acuse. | Recibo del gateway, terminal propio y acuse de Gemini. | Se mantiene la misma experiencia y se registra la identidad de la ejecución SDK para conciliación. |
+
+La referencia para el flujo es el [App Server de Codex documentado por OpenAI](https://learn.chatgpt.com/docs/app-server#dynamic-tool-calls-experimental)
+y el [corte AI-39 de Nodia](85-nodia-ai-ai39-codex-runtime.md), que usa el
+catálogo y el gateway comunes. La verificación del candidato parte del
+[caso AI-02](../QA/nodiaAI.md#casos) desde la interfaz habitual. No se
+deduce la disponibilidad del modelo por su nombre.
+
+El [SDK documenta funciones Python y esquemas explícitos](https://antigravity.google/docs/sdk/tools/#provide-an-explicit-json-schema-toolwithschema).
+Su [autenticación pública](https://antigravity.google/docs/sdk/authentication/)
+enumera claves, credenciales de Google Cloud y modelos locales. Nodia ya
+verificó un host acotado con OAuth personal para Teacher y texto en CV.
+Ese antecedente usó un perfil separado del CLI y un control `finish`.
+Queda por verificar que el paquete fijado permita registrar y ejecutar
+herramientas de negocio con el acceso Agentic acordado. [Teacher SDK](../architecture/decisions/ADR-094-teacher-gemini-bounded-sdk-host.md) ·
+[CV en VM](../evidence/nodia-cv-agentic-baseline-vm-20261125.md#paso-5-gemini-agentic-en-el-piloto-aislado-de-la-vm).
+
+La ronda anterior de [lecturas reales](../evidence/qa-nodiaai-lecturas-produccion-20261129.md)
+verificó resultados de Productos y también turnos inciertos después de
+lecturas completadas. El [diagnóstico de Productos](../evidence/nodia-ai-gemini-products-recovery-20261121.md#frontera-del-timeout-observado)
+registra otra espera antes de la primera llamada, con causa indeterminada.
+En el muestreo del 2026-12-07 en Truobox hubo tres turnos de texto, con
+Carbon, Neon e Hydrogen en Medio, que informaron que carecían de herramientas.
+El muestreo no observó un proceso MCP. La mediana del contenedor Gemini en
+reposo fue 172,46 MiB en una ventana de 8,01 s. Falta una comparación de
+consultas efectivamente ejecutadas para estimar el costo del puente.
+
+## 3. Integración propuesta
+
+### 3.1 Sesión Agentic, selección y disponibilidad
+
+- Fijar hashes del SDK, motor, host, puente OAuth y configuración. Reutilizar
+  las piezas verificadas de Teacher/CV cuando sus contratos sean compatibles.
+  Documentar qué perfil OAuth se vincula a la conexión Gemini y cuándo requiere
+  autorización humana. Probar alta, renovación, desconexión y cambio de época.
+  La inferencia no puede abrir un login interactivo inesperado. Si compartir un
+  perfil está autorizado, todos sus consumidores coordinan la misma exclusión
+  física y conservan sus políticas de ejecución por propósito.
+- Usar el catálogo descubierto o configurado y la selección guardada para
+  cada intento. Comprobar compatibilidad estructural del paquete, modelo,
+  esfuerzo, modalidad, credencial y permisos. Una selección compatible de
+  primera vez entra al flujo normal sin una inferencia anterior como requisito.
+  Generar el recibo real con el resultado del intento y registrar la selección
+  exacta. La evidencia necesaria para publicar el adaptador se verifica por
+  alcance antes de la adopción, conforme al [Plan91](91-ai-provider-onboarding-verification.md).
+- Separar elegibilidad de herramientas de verificación empírica. La
+  observación del candidato expresa `supports_tools` según el contrato de
+  ejecución y `supports_mcp: false`. Actualizar la resolución común por
+  contrato de adaptador para reconocer esas herramientas en Agentic.
+  Preservar la lectura del contrato histórico de Gemini y la marca heredada
+  que Codex usa hoy para sus herramientas dinámicas. Mantener el contrato del
+  chat API key. Un error de autenticación, incompatibilidad o falta de
+  autorización se muestra con su motivo. Elegir el SDK no cambia el modo,
+  modelo, esfuerzo o credencial por un error.
+
+### 3.2 Catálogo y callback de funciones
+
+- Mantener un solo registro de publicaciones y esquemas. Nodia Server calcula
+  el catálogo permitido por chat, permisos, versión y contratos. El proceso
+  Python recibe esa instantánea y registra funciones en memoria con esos
+  nombres, descripciones y esquemas. Comprobar en el binario fijado que conserva
+  los tipos, restricciones y argumentos JSON sin coerciones que cambien el
+  contrato. Usar el equivalente público a `ToolWithSchema` si existe en ese
+  paquete. Registrar desviaciones por contrato y detener la migración de una
+  capacidad que no se pueda representar o validar fielmente.
+- Reutilizar el canal privado iniciado por Nodia Server y su credencial de
+  servicio. El adaptador propone un contrato versionado para inicio, progreso,
+  solicitud/resultado de función, cancelación, observación y acuse. El worker
+  sigue consumiendo ese canal desde su proceso existente. El runtime SDK
+  entrega argumentos originales y recibe una salida acotada ya validada.
+- Ligar cada llamada a intento, operación, selección y contrato congelado.
+  Exigir un ID estable dentro de esa operación y límites de tamaño, cantidad,
+  plazo y concurrencia. El gateway revalida sesión, grant, módulo y pertenencia
+  del recurso en cada checkpoint, aplica esquema de entrada y salida, y conserva
+  el recibo de la operación. Rechazar callbacks ajenos, tardíos o duplicados con
+  argumentos cambiados. Limitar la ejecución concurrente del SDK según la
+  política común y conservar orden/resultados cuando aplique.
+- Admitir sólo las funciones autorizadas. Aislar cuenta, directorio y
+  dependencias del host. Deshabilitar herramientas nativas de shell, archivos,
+  red, subagentes, descubrimiento de skills y servidores externos. Cuando un
+  carril habilite un original de archivo, conservar su contrato y alcance
+  exactos. La generación recibe las proyecciones del gateway y no el acceso a
+  PostgreSQL, credenciales o endpoints arbitrarios.
+
+### 3.3 Presupuesto, propuestas y recuperación
+
+- Reservar antes de cada envío efectivo al proveedor, incluidas continuaciones
+  y compactación. El total del SDK y su guard se concilia con el presupuesto
+  durable del worker. Usar los topes vigentes de
+  [política50](50-nodia-ai-ai04-runtime-policy.md) y medir el contexto generado
+  por los constructores que realmente envían la inferencia. Mantener una cota
+  separada para bytes de catálogo y resultados. Sin retries implícitos del
+  transporte o SDK tras un envío incierto.
+- Mantener la preparación de propuestas y su revisión, hash, confirmación
+  humana e idempotencia. El SDK sólo consulta o prepara. Las ventas y fuentes
+  de reportes publicadas siguen en solo lectura. El ajuste
+  [Plan94 §59](94-business-point-of-sale-and-product-refactor.md#59-ajustes-de-la-revisión-ocr-y-del-detalle-de-negocios--2026-12-07)
+  retira las rutas nativas de Reportes del detalle de Negocios. Este plan
+  conserva los contratos de consultas de NodiaAI vigentes sin restaurarlas.
+- Versionar la identidad de operación para distinguir ejecución y recuperación
+  de Gemini CLI/MCP y Gemini SDK. Continuar conciliando y acusando intentos
+  anteriores por su runtime original. El terminal del SDK debe acreditar
+  selección y operación exactas, salida válida cuando corresponde y cierre
+  comprobable del host y sus procesos. Tras el commit local, procesar el ACK
+  idempotente por su runtime. Timeout, desconexión y Stop conservan el estado
+  remoto desconocido cuando carece de evidencia. Reabrir, conciliar o revertir
+  un release no vuelve a enviar una inferencia ni repite un efecto.
+
+## 4. Entregas y primer pendiente
+
+| ID | Entrega | Criterio de salida |
+| --- | --- | --- |
+| GTC-01 | Viabilidad del host en VM. Verificar SDK, herramienta dinámica con esquema cerrado, OAuth Agentic y lectura de Productos mediante el gateway. | Una selección descubierta de primera vez, con esfuerzo Medio aplicable, completa la lectura bajo autoridad, devuelve el dato contrastable y deja prueba terminal y ACK. Validar entrada inválida y revocación en ensayos aislados. Si el paquete, OAuth o el contrato fallan, registrar el bloqueo exacto y conservar el transporte vigente. |
+| GTC-02 | Candidato de chat con texto, selección, continuación y catálogo de lecturas. | Pasan las lecturas de matriz por selección, varios modelos representativos y caso de primera vez. Se comparan los resultados con el flujo de Codex y las vistas nativas. Se registran presupuesto, callbacks, cierre tras caída e incertidumbre sin reenvío. |
+| GTC-03 | Paridad del alcance de chat publicado. | Pasan propuestas confirmables humanas, recuperación, compactación, referencias/artefactos, adjuntos y modalidades habilitadas del candidato, así como las regresiones del resto de consumidores. Se comparan RAM, CPU y comportamiento del mismo flujo CLI/MCP y SDK. |
+| GTC-04 | Transición y retiro del puente del chat Gemini. | Aceptación completa de laboratorio y adopción autorizada. El nuevo tráfico de chat usa SDK. Los intentos históricos quedan conciliados o gobernados por su ruta versionada. Una vez drenado el runtime legado, retirar los puntos de inicio MCP, los descriptores y el puente dedicados que ya no tienen consumidores. Verificar ausencia de proceso `native_mcp_stdio.py` y tráfico `tools/list`/`tools/call` en el nuevo chat, historial legible y reversión ensayada. |
+
+El primer pendiente es **GTC-01**, empezando por el inventario del SDK fijado,
+su forma de registrar la función y la sesión Agentic de laboratorio. Se
+estimaron 3–5 días de trabajo para la viabilidad, 8–12 acumulados para el piloto
+de lecturas y 18–30 para paridad y retiro. Son rangos de planificación para una
+persona y dependen de reutilizar la vía autorizada de OAuth y aclarar las
+modalidades del chat en el laboratorio.
+
+## 5. Medición y decisión de retiro
+
+Comparar en la VM interna dos cortes identificados, con el mismo fixture
+sintético de Productos servido por la aplicación, modelo, esfuerzo Medio,
+contexto inicial, sesión equivalente y consulta. Separar arranque frío y
+turnos sucesivos, controlar concurrencia y registrar el tiempo de la consulta
+hasta el resultado y el acuse. Preservar intentos fallidos y registrar su
+fase. La comparación de costo sólo incluye consultas con recibo de lectura y
+resultado verificable. Una respuesta sin herramientas se clasifica como un
+caso distinto y no mide MCP.
+
+Tomar una ventana de reposo, muestrear el grupo del adaptador y sus procesos,
+y registrar RSS por proceso, PSS si es legible, pico de memoria del contenedor,
+CPU de usuario/sistema acumulada, bytes de contexto, envíos al proveedor y
+latencia. Identificar por separado el puente, los hooks y el CLI o host SDK.
+Informar unidades, ventana, límite de la frecuencia de muestreo y carga
+ajena. El ahorro es un resultado por medir. La condición de adopción es
+uniformidad del flujo con paridad comprobada, recuperación segura y recursos
+dentro del presupuesto del laboratorio acordado en el [plan de QA](../QA/gemini-agentic-tool-calling.md).
+
+En una reversión, detener nuevos envíos del candidato y resolver sus
+operaciones con el descriptor SDK original. Restaurar el bundle anterior sólo
+para nuevas intenciones. Verificar persistencia de conversaciones, grants,
+propuestas y recibos en los dos sentidos. La eliminación final exige revisar
+referencias compartidas de OCR, Teacher, CV, pruebas y cualquier consumidor
+independiente del puente; preservar los contratos históricos hasta confirmar
+su recuperación.
+
+## 6. Laboratorio preparado para GTC-01 — 2026-12-07
+
+Se arrancó `nodia-vps-lab` con el
+[helper de Hyper-V](../evidence/scripts/start-nodia-ai-lab-vm.ps1) y se
+aplicó el procedimiento de arranque y acceso documentado en la nota
+**Levantar y actualizar la VM interna** del vault Nodia de Obsidian.
+La raíz anterior tenía 166 MiB libres. La instalación nueva se preparó
+en un volumen ext4 separado con 30 GiB libres tras el despliegue, con la
+base y el release anteriores disponibles para los trabajos existentes.
+
+| Control | Resultado comprobado |
+| --- | --- |
+| Fuente y build | Server y Client construidos en Linux desde `7d3be2501f635ee1715f2297108a9923755b5708`. |
+| Procesos y dependencias | API, Worker y nginx activos. PostgreSQL 16 y Redis aislados en loopback. PostgreSQL registró 100 migraciones hasta `1794240000000`. |
+| Acceso desde Windows | [NodiaAI del laboratorio actualizado](http://localhost:5175/nodia-ai), con túnel SSH estricto hacia el nginx de la VM. Web y API devuelven 200. `/api/v1/auth/me` devuelve 401 sin sesión. La cabecera `X-Nodia-Lab-Source` corresponde al SHA fijado en las cuatro rutas comprobadas. |
+| Alcance de IA | La instalación aislada empieza con una base nueva y configuración de prueba. Gemini nativo del laboratorio se conservó como referencia. Quedan preparar la cuenta de QA, autorizar el perfil Agentic SDK y ejecutar GTC-QA-01. |
+
+Se volvió a ejecutar la reanudación documentada en Obsidian con el
+candidato activo. El ayudante confirmó el volumen, el ledger, las unidades
+y HTTP 200 con el mismo SHA. Queda por verificar la reanudación tras apagar
+la VM por completo.
+
+La rama pasó el build de Server y las 58 pruebas del compilador de
+conocimiento. El verificador confirmó los pins de fuente y distribución,
+48 documentos y 50 fragmentos publicados. La ficha candidata quedó fuera
+de la publicación. La calificación del adaptador, los casos funcionales y
+la comparación de consumo siguen en las fases del plan.

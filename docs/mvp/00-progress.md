@@ -1,5 +1,14 @@
 # Progreso del MVP — Nodia
 
+**Gemini Agentic — plan de retiro de MCP, 2026-12-07.** La rama
+`codex/gemini-agentic-tool-calling` parte de `origin/development` en
+`7d3be2501`. La propuesta mantiene el catálogo y el gateway comunes.
+La VM sirve una instalación aislada de ese SHA en `localhost:5175`.
+Queda preparar la sesión Agentic y comprobar una función del SDK con una
+lectura real de Productos.
+[Plan119](119-gemini-agentic-tool-calling-plan.md) ·
+[QA](../QA/gemini-agentic-tool-calling.md).
+
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la
 revisión. Si hay un factor configurado, la propuesta incluye la conversión.

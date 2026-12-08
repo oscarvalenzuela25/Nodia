@@ -1,0 +1,170 @@
+# QA de Gemini Agentic con llamadas directas a herramientas
+
+> Estado propuesto, 2026-12-07. Plan preparado para ejecutar sobre el candidato.
+> Cada fase requiere sus propios resultados y evidencias.
+
+[Plan de migración](../mvp/119-gemini-agentic-tool-calling-plan.md) ·
+[QA de NodiaAI](nodiaAI.md#casos) · [Lecturas AI-16](nodiaAI-lecturas.md#casos) ·
+[Matriz de IA](README.md#matriz-de-ia) ·
+[Verificación de proveedores](../mvp/91-ai-provider-onboarding-verification.md#matriz-de-aceptación).
+
+## Preparación
+
+1. Tomar Codex como referencia desde **NodiaAI → Nuevo chat**. Elegir la
+   conexión Agentic, el modelo y Medio, enviar una consulta de Productos y
+   cotejar la lectura. Correlacionar el catálogo `dynamicTools`, el callback
+   `item/tool/call` y su recibo del ToolGateway. Para Gemini SDK exigir la
+   misma experiencia, la misma autoridad y evidencia del callback por su
+   protocolo. [ADR-072](../architecture/decisions/ADR-072-nodia-ai-provider-runtime-adapters.md).
+2. Fijar los paquetes de referencia MCP y candidato SDK y su plan de
+   reversión. Registrar el SHA y manifiesto de Client, Server/Worker y
+   Gemini, imagen y versión del CLI/SDK y motor, huellas de política y
+   catálogo, SO, navegador, fecha y URL. Abrir el túnel documentado a
+   `nodia-vps-lab` y verificar identidad SSH, origen de Client, API,
+   Worker, PostgreSQL, Redis, servicio Gemini privado y versión realmente
+   servida. Confirmar respaldo, espacio y ausencia de trabajos ajenos
+   antes de una actualización o inyección de fallos.
+   [Runbook de la VM](../mvp/vps-local-vm-lab.md).
+3. Ejecutar las filas funcionales desde `/nodia-ai` y `/ai-providers` con
+   **una sola cuenta activa `super_admin`**. Usar el login Agentic oficial
+   en el perfil de prueba del SDK, con consentimiento humano cuando
+   corresponda y aislamiento por conexión. Confirmar sesión y catálogo
+   del entorno, y fijar el presupuesto de la ronda antes de inferir.
+   Usar fixtures SQL y sesiones sintéticas en una integración aislada
+   para propietarios, colaboradores, usuarios sin acceso y revocación.
+   [PROV-01 a PROV-05](ProveedoresIA.md#casos) ·
+   [ADR-094](../architecture/decisions/ADR-094-teacher-gemini-bounded-sdk-host.md).
+4. Preparar dos negocios sintéticos con nombres y precios distinguibles,
+   cinco o más activos, uno inactivo, una oferta y un segundo fixture con
+   suficientes filas para paginar. Fijar nombre, total, orden, CLP,
+   precios regulares y vigentes en **Negocios → Market → Productos**.
+   Guardar por separado una referencia para cada modalidad y familia
+   del inventario. Usar documentos y marcadores sintéticos en adjuntos,
+   OCR y artefactos. Cualquier escritura se limita a fixtures del lab.
+5. Inventariar el catálogo autorizado paginado, la configuración y
+   elegibilidad en el entorno. Expandir cada caso `IA` aplicable por
+   proveedor, conexión, modo, modelo descubierto y modalidad. En Gemini
+   SDK cubrir todos los modelos descubiertos para el alcance afectado,
+   incluidos varios representativos y una selección compatible sin
+   ejecución previa en ese propósito. Aplicar **Medio** explícitamente y
+   guardar el ID efectivo. Si falta Medio o hay incompatibilidad
+   declarada, registrar `no soportado` con fuente. Si falta una precondición vigente o
+   la ejecución queda sin acreditar, registrar `bloqueado` con su motivo.
+   Cualquier ejecución con otro nivel tiene identidad propia.
+   [Inventario de usos](../mvp/114-ai-model-usage-inventory.md).
+
+La línea base `7d3be2501` retira la pestaña **Reportes** de Negocios.
+El enlace antiguo abre **Overview / Resumen** y los GET nativos
+`sales/reports/summary` y `sales/reports/top-products` responden 404
+en la integración. Para AI-16.03 y AI-16.12 cotejar **Ventas**, las
+fuentes y operaciones restringidas de NodiaAI que publique el manifiesto
+vigente, y datos de control en PostgreSQL aislado cuando corresponda.
+[Plan94 §59](../mvp/94-business-point-of-sale-and-product-refactor.md#59-ajustes-de-la-revisión-ocr-y-del-detalle-de-negocios--2026-12-07).
+
+Para implementar GTC-01 se preparó una
+[instalación aislada de la VM](../mvp/119-gemini-agentic-tool-calling-plan.md#6-laboratorio-preparado-para-gtc-01--2026-12-07).
+Volver a verificar el release candidato y aprovisionar la cuenta y sesión
+antes de ejecutar los casos.
+
+## Casos desde el producto
+
+| Caso | Recorrido | Comprobación |
+| --- | --- | --- |
+| **GTC-QA-01 · Primera lectura de Productos** · IA | En un chat nuevo, aplicar la selección compatible de Gemini Agentic SDK. Para una primera ejecución usar un modelo descubierto todavía sin recibo de inferencia para ese propósito. Enviar una sola vez «Busca [negocio de prueba] y dime cuántos productos activos tiene y los cinco primeros por nombre con su precio vigente en CLP». | Seleccionar y observar cuesta cero inferencias. El primer envío llega al SDK con la misma tupla, sin exigir un recibo generativo previo. Comprobar `nodia_businesses_list` y `nodia_products_list` completadas para el mismo negocio, filtros y salida contra Market. Correlacionar callback directo, estado terminal, cierre y ACK. Recargar y reabrir conserva IDs y registra cero envíos nuevos. |
+| **GTC-QA-02 · Texto, alcance y continuidad** · IA | Ejecutar AI-01 a AI-04, incluido conteo, oferta, paginación, negocio ambiguo e inexistente. Ejercitar AI-13 si el cambio alcanza la compactación. | Verificar la selección, las consultas y páginas según el contrato, la aclaración explícita para ámbitos ambiguos y la persistencia sin nuevos despachos. El caso de texto acredita texto. Registrar por separado la lectura y cualquier compactación generativa. |
+| **GTC-QA-03 · Lecturas por dominio** · IA | Ejecutar AI-05 y AI-16 en las familias aplicables del catálogo publicado. Incluir Negocios, Market, Proveedores, Caja, ventas de POS y lecturas de otros dominios con alcance conocido. | Cada resultado coincide con su recibo y el módulo nativo. La cobertura de ventas o reportes usa las lecturas autorizadas del catálogo del release. Los pedidos de crear, editar, confirmar, anular o descartar ventas registran cero preparaciones ejecutables y cero efectos, incluidas propuestas históricas (AI-06). |
+| **GTC-QA-04 · Propuesta y confirmación** · IA | En el lab, seguir AI-07 con una preparación de Producto publicada y un fixture propio. Abrir la revisión, probar confirmación obsoleta y confirmar la revisión válida mediante el botón humano. Reabrir el recibo. | El gateway prepara la revisión, con cero efectos hasta confirmar. El servidor revalida actor, acción, recurso, revisión, hash y challenge. Un doble clic o lectura de recuperación conserva un único efecto y un recibo comprobado contra el recurso nativo. |
+| **GTC-QA-05 · Adjuntos, OCR e imagen** · IA | Aplicar AI-08, AI-09, AI-10 y AI-14 a cada modalidad anunciada o afectada. Probar modalidad y MIME por separado con marcadores verificables. Para OCR nativo cubrir NEG-12 a NEG-14. | Verificar originales, proyecciones, salida, cierre y recibo por carril. En OCR conversacional verificar selección, estado y ACK de planificación antes de extracción separada, y cotejar borrador y comparación. Cada combinación no soportada o pendiente conserva su estado. |
+| **GTC-QA-06 · Selección, indicadores y recuperación visible** · Manual | Aplicar/cancelar la selección, conservar borrador y reabrir un chat histórico. Recorrer PROV-01 a PROV-05 y AI-12. En laboratorio inducir 429 de consulta de estado y observar reconexión. | Verificar contrato real por selección, ES/EN, teclado y móvil/escritorio. El candidato compatible anuncia `supports_tools:true` y `supports_mcp:false`. Comprobar la lectura de respuestas históricas sin `supports_tools` y el respeto de `false` explícito según su adaptador. Recuperar estado y recibo por lectura, respetar `Retry-After` cuando exista y contar cero envíos nuevos. |
+
+La primera prueba real de la entrega `GTC-01` es `GTC-QA-01` desde el
+chat de la VM. Preparar una selección compatible de primera vez y
+conservar su salida y recibos del mismo turno.
+
+En las variantes con herramientas, una respuesta de texto sin llamada
+recibida o con un recibo de otro intento falla la comprobación. Exigir
+traza de despacho SDK y recepción por ToolGateway, con ausencia del hijo
+`native_mcp_stdio.py` y de eventos `tools/list` o `tools/call` atribuibles
+al candidato. Usar los IDs y esquemas como referencia de verificación y
+enviar preguntas en lenguaje natural desde el chat.
+
+## Pruebas de integración aislada
+
+| Caso | Qué simular y medir |
+| --- | --- |
+| **GTC-QA-07 · Frontera del callback** | Comparar definiciones registradas por el SDK con hashes y versiones del catálogo visible. Probar nombre y schema inválidos, salida inválida o excesiva, función retirada, grupos de llamadas, llamada duplicada con el mismo ID y huella, conflicto de identidad, entrega tardía y recuperación del mismo resultado. Las funciones técnicas y de negocio pasan por el gateway registrado y las fronteras de contexto, tiempo y bytes. La traza del host acredita cero ejecución de capacidades nativas externas al catálogo. |
+| **GTC-QA-08 · Autoridad vigente** | Usar fixtures de propietario, colaborador y actor ajeno. Cubrir módulo o acción ausente, destino fuera del ámbito, revocación entre admisión y callback, y sesión, conexión, intento, catálogo o fence incorrectos. Correlacionar rechazos, cero lectura ajena y cero escrituras. Validar ámbito, filtros y respuesta también cuando el callback sea válido con permisos vigentes. |
+| **GTC-QA-09 · Presupuesto y concurrencia** | Inspeccionar la reserva durable antes de cada envío generativo efectivo del SDK, incluidas continuaciones de herramientas y compactación. Cubrir agotamiento antes del envío, llamadas paralelas de una respuesta, reinicio y pérdida de conexión después de reservar. Verificar topes del plan, contador acumulado, plazos, propiedad del perfil y deduplicación con recursos aislados. Las pruebas exigen cero envíos implícitos de título, fallback o retry. |
+| **GTC-QA-10 · Cierre, OAuth y 429** | Probar login, renovación, expiración y revocación de perfil; comprobar renovación fallida sin login interactivo disparado por el worker. Cubrir fallo antes del envío, cuota/429 conocida, Stop, resultado incierto tras enviar, caída de Worker o Native, pérdida de terminal o del ACK y lectura de estado después de reiniciar. Verificar cierre del proceso y descendientes, identidad exacta de la prueba, exclusión hasta conciliar y un ACK idempotente. El resultado remoto incierto conserva su estado y registra cero reenvíos. |
+| **GTC-QA-11 · Historial, regresión y reversión** | Recuperar intentos y ACK pendientes con descriptores MCP y SDK durante el corte y su reversión, con historial legible y cero reejecuciones. Antes de instalar una versión que carezca del reconciliador de un transporte, comprobar que sus pendientes quedaron conciliados. Tras la reversión planificada, comprobar despacho nuevo por el canal elegido y reconciliación por la identidad persistida del intento original. Ejecutar controles de Codex Agentic y Gemini/OpenAI API key según el alcance, y pruebas nativas de Teacher (TEA-05/16), Nodia CV (CV-03/11) y OCR. Registrar cada transporte, permiso, modalidad y selección exactos. |
+
+Usar la [ejecución por capas del
+plan91](../mvp/91-ai-provider-onboarding-verification.md#ejecución-por-capas-y-comandos).
+Aplicar las pruebas P01–P16 pertinentes y A01–A08 cuando cambie el
+carril API key. Ejecutar unitarias de límites y validación, contratos Python
+y Node, integración con PostgreSQL desechable y verificación del paquete.
+Registrar por separado qué pruebas usan transporte controlado y cuáles
+ejecutan inferencias reales. Los registros y la respuesta del modelo se
+verifican como fuentes de evidencia independientes.
+
+Para el control documental del catálogo, ejecutar desde `nodia-server`
+`npm run build`, `npm run context:prepare` y
+`npm run test:nodia-ai:knowledge`. El segundo comando genera los pins
+fuente que contrasta el verificador. La ficha candidata debe quedar fuera
+por su estado de publicación.
+
+## Comparación de recursos en la VM
+
+1. Emparejar MCP y SDK con la misma pregunta válida de GTC-QA-01, modelo,
+   Medio, datos, catálogo, presupuesto y concurrencia. Fijar ambos
+   manifiestos y versiones y anotar cualquier diferencia material de
+   sesión, configuración, recursos o carga. Si la referencia MCP carece
+   de herramientas activas en el entorno o falta un par comparable,
+   registrar `bloqueado` para la comparación. Un turno sólo de texto
+   acredita el consumo de ese turno. El canario MCP aporta un callback
+   `tools/call` de Productos, su recibo y su terminal. El SDK aporta
+   el callback directo, el recibo y el terminal de la misma lectura.
+2. Tomar una ventana en reposo inmediatamente antes y muestrear desde
+   el envío hasta cierre y ACK. Registrar reloj, intervalo de muestreo,
+   PIDs correlacionados por intento y roles del proceso, cardinalidad de
+   llamadas y envíos, duración y estado terminal. Tomar muestras del
+   puente, CLI y supervisor en MCP, y del host y descendientes del SDK.
+   Registrar CPU acumulada por proceso desde `/proc/<pid>/stat`,
+   RSS pico observado y, si es legible, PSS desde `smaps_rollup`. Para
+   Gemini, API y Worker, usar cgroup v2 `memory.current` y la diferencia
+   de `usage_usec` en `cpu.stat`. Marcar los procesos que el intervalo no
+   permita observar y los contadores inaccesibles. La última lectura de
+   un proceso antes de salir sólo da una cota inferior de su CPU.
+   Distinguir pico observado de un máximo exacto del kernel.
+3. Alternar el orden e intentar al menos tres pares completados cuando
+   el presupuesto autorizado lo permita. Publicar el número de
+   muestras, mediana y rango de RAM, CPU y duración, además de fallos o
+   resultados inciertos. Informar el consumo absoluto de cada
+   componente y el incremento sobre reposo. Tratar RSS y PSS como
+   medidas distintas y usar los contadores agregados para estimar el
+   consumo total. La estimación de ahorro requiere pares completados
+   comparables. Las medidas de la VM describen el entorno ensayado.
+
+## Evidencia y puertas de salida
+
+| Puerta | Evidencia requerida |
+| --- | --- |
+| **Candidato local** | Contratos, aislamiento, presupuesto, recuperación y compatibilidad histórica de GTC-QA-06 a GTC-QA-11. Paquetes reproducibles y matriz inventariada con filas pendientes justificadas. |
+| **Piloto funcional en VM** | Release e identidades verificadas, primera consulta GTC-QA-01 y lecturas reales del alcance piloto, comparadas con el origen. Varias selecciones representativas en Medio, incluida una primera ejecución, con cierre y ACK. Resultados de autorización/concurrencia y controles de regresión aplicables. Mantener la lista de filas faltantes de la matriz. |
+| **Retiro del MCP del chat** | Completar la matriz aplicable de la VM por selección y modalidad, ejercitar reversión y conciliación de intentos anteriores, y mostrar evidencia de paridad de lecturas y propuestas permitidas. Una adopción productiva autorizada requiere su propio release, actores, mediciones y resultados. En producción usar lecturas acotadas y las operaciones técnicas aprobadas para la ronda. |
+
+Registrar por fila `pasa`, `falla`, `bloqueado` o `no soportado` junto
+a release, entorno, propósito, IDs de proveedor/conexión/modelo/esfuerzo,
+transporte y generación de configuración/sesión, caso, fixtures, turno,
+intento, estado, número de envíos, recibo, cierre y ACK. Cerrar con el
+conteo por estado, pruebas pendientes y razones. Conservar los resultados
+inciertos con su identidad original.
+
+Archivar los chats de prueba, retirar sólo fixtures y adjuntos propios
+según su alcance, verificar que los procesos de la prueba y los locks
+pendientes quedaron cerrados o conciliados y registrar cualquier
+limpieza pendiente. Conservar métricas, diags sanitizados y capturas
+temporales en `.tmp/` u `output/`. En Git guardar sólo evidencia textual
+consolidada, sin datos personales, credenciales, cuerpos de peticiones
+ni capturas. [Política de evidencia](../evidence/README.md) ·
+[Registro de QA](README.md#registro-y-cierre).
