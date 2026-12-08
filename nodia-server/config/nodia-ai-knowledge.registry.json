@@ -5831,15 +5831,15 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/build-nodia-ai-context.use-case.ts",
-          "sha256": "c053dcf0f3ac881dd859f72df0fa2425b7aebb74413ea9b1c2e7aacb8bf689bf"
+          "sha256": "b33c559a7105e494421ad51d6937ae4e18feb5188cf22aab00156e94d10bd9d2"
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/prepare-nodia-ai-admission.use-case.ts",
-          "sha256": "19d6498519662d280bcb784ded7253b8ab635f7e3811ef29c18b93ee415b139d"
+          "sha256": "166738b7d9fe17d4abf8e02c5a8adcd411948ae561453e16c0c8d0d2e3a8fabb"
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/process-nodia-ai-stage.use-case.ts",
-          "sha256": "8eb4dcd185337b1aade9369d1590f2cd0b7bb133ee8ba81aff867fe651edd2e2"
+          "sha256": "fd4e0ee11b34f4078bcb4da0e4eeb1bab17834c4e70ad0dc002c1dbe81a0e2dc"
         },
         {
           "path": "nodia-server/src/nodia-ai-conversation/use-case/admit-nodia-ai-message.use-case.ts",
@@ -5847,7 +5847,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-conversation/use-case/observe-nodia-ai-eligibility.use-case.ts",
-          "sha256": "22e5da360fc26d91f742926e635879e6580855566ab454d06b634998d48fddfd"
+          "sha256": "16886c7c869bf6e7b261e74456a3b8e11292c9ed527ded64ae560e6d7baa1d81"
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/adapters/products-invoice-ocr.adapter.ts",
@@ -5895,7 +5895,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-runtime/use-case/checkpoint-nodia-ai-job.use-case.ts",
-          "sha256": "ee969bdf6b957257dd83d6b3481a465801a21d7465d750164b0479a66e38c38a"
+          "sha256": "8195a4ecefedca0e64aa3b6844e17c12f479ae1f0dce4ffb78970b50c4eb2501"
         },
         {
           "path": "nodia-server/src/nodia-ai-tools/nodia-ai-tool-registry.module.ts",

@@ -1,16 +1,18 @@
 # Progreso del MVP — Nodia
 
-**Gemini Agentic — primera prueba del SDK, 2026-12-07.** La rama
+**Gemini Agentic — SDK y Worker en la VM, 2026-12-07.** La rama
 `codex/gemini-agentic-tool-calling` parte de `origin/development` en
-`7d3be2501`. En la VM, SDK `0.1.23` y su motor local ejecutaron dos
-funciones del catálogo compilado con un proveedor simulado. El gateway
-real completó las dos lecturas en PostgreSQL desechable y bloqueó el replay
-tras revocar el grant. Se comprobó el esquema y el JSON original del callback.
-`localhost:5175` tiene cuenta y datos sintéticos de QA. Queda integrar el
-host privado, autorizar la sesión SDK y calificar la primera consulta real.
+`7d3be2501`. El candidato instala un canal privado, reserva cada envío
+generativo del SDK y guarda un descriptor propio para cierre y ACK. Pasaron
+las pruebas del motor aislado, del permiso SQL y de recuperación del cgroup.
+`localhost:5175` completó la lectura autenticada de Productos con Gemini 4
+Carbon, Neon e Hydrogen y Claude Sonnet, todos en Medio. Cada lectura
+completada dejó dos recibos del gateway, cero mensajes MCP y coincidencia
+con Market, cierre y ACK. Opus quedó bloqueado en la continuación. Sigue
+GTC-02 con la revisión de ese historial y la ampliación de lecturas.
 [Plan119](119-gemini-agentic-tool-calling-plan.md) ·
 [QA](../QA/gemini-agentic-tool-calling.md) ·
-[Evidencia de VM](../evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md).
+[Evidencia de VM](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md).
 
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la

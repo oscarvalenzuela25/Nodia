@@ -45,6 +45,8 @@ const safeReasons = new Set([
   'runtime_unconfigured',
   'mcp_adapter_unverified',
   'agentic_timeout',
+  'auth_unavailable',
+  'catalog_unavailable',
   'codex_model_unavailable',
   'codex_session_required',
   'codex_session_unverified',
@@ -108,6 +110,7 @@ export class ObserveNodiaAiEligibilityUseCase {
           (contract) => contract.capability_id === 'nodia_invoices_ocr',
         ) === true &&
         baseObservation?.observation?.available === true &&
+        baseObservation.observation.source !== 'gemini_sdk_live_session_and_catalog' &&
         supportsNodiaAiTools(baseObservation.observation) &&
         actor.modules.some((module) => module.route === '/business');
     });

@@ -65,14 +65,24 @@ catálogo congelado y compone un catálogo cerrado con `AUTO` en la frontera
 HTTP propia. La comprobación fija las transformaciones observadas para ese
 paquete. [Evidencia de GTC-01](../../evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md).
 
+El SDK fijado usa `parametersJsonSchema` o la representación Protobuf
+`parameters` para el catálogo local, según la selección. El compositor
+comprueba una forma uniforme y exacta para todas las declaraciones.
+Reenvía los esquemas completos de Server y conserva los argumentos del
+JSON original para validación en la frontera del gateway.
+[Verificación de las dos formas](../../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md#segundo-formato-de-catálogo-del-sdk).
+
 El host liga la respuesta del proveedor al hook previo y al callback de
 un solo uso. El gateway recibe los argumentos del JSON original. El SDK
 puede transformar tipos y retirar campos antes de entregar sus `kwargs`.
 La identidad de la llamada se conserva dentro del intento, y la de la
-ejecución se persiste con los fences de Server. La reserva inicial y las de
-continuación se autorizarán antes de cada POST por el mismo dueño durable.
-La prueba en loopback usa un proveedor simulado. La cuenta Agentic real,
-el ciclo SQL y la recuperación requieren su verificación en el candidato.
+ejecución se persiste con los fences de Server. El Worker autoriza cada POST
+antes de enviarlo. El primero usa la reserva armada y los demás se cargan como
+continuaciones. Los ensayos del host usaron un proveedor simulado. En PostgreSQL
+desechable se observaron los permisos durables y el ACK. El supervisor de la VM
+reconcilió el cierre tras reemplazar el contenedor en el mismo arranque. El
+descriptor v4 conserva la identidad del SDK en ambos recorridos.
+[Evidencia del Worker](../../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md).
 
 ## Consecuencias
 

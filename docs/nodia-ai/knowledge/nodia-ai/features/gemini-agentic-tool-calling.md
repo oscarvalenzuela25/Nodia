@@ -7,8 +7,8 @@
   "revision": 1,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "Prototipo de transporte y composición del catálogo comprobados en una prueba aislada. La integración de chat Gemini Agentic con el SDK sigue planificada."
+    "status": "partial",
+    "notes": "Piloto de lectura de Productos integrado con Worker y host privado en la VM. La primera lectura autenticada pasó por la API del chat. La paridad de chat está pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento del módulo NodiaAI conforme a AGENTS",
@@ -32,8 +32,11 @@
   ],
   "verification": {
     "checked_on": "2026-12-07",
-    "evidence_paths": ["docs/evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md"],
-    "notes": "SDK y motor fijados con respuestas simuladas y esquemas de las lecturas publicadas. Quedan la sesión dedicada, la inferencia real del chat y el cierre durable por selección exacta."
+    "evidence_paths": [
+      "docs/evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md",
+      "docs/evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md"
+    ],
+    "notes": "Se comprobó el SDK fijado, la autorización del perfil dedicado y la lectura de Productos en cuatro selecciones con Medio, recibos, cierre y ACK. La continuación con Opus requiere revisión. La matriz por selección sigue en QA."
   },
   "approval": null
 }
@@ -84,7 +87,10 @@ el intento original, sus recibos y límites.
 - [x] Fuentes del alcance contrastadas y estado candidato documentado.
 - [x] Registro de funciones y restauración de su esquema comprobados con el
   SDK de la VM y respuestas simuladas del proveedor.
-- [ ] Sesión del SDK e integración desde el chat comprobadas.
+- [x] Canal privado y Worker candidatos instalados en la VM. Permisos y
+  recuperación verificados con pruebas controladas.
+- [x] Sesión del SDK y primera consulta autenticada por la API del chat
+  comprobadas para el piloto de Productos.
 - [ ] Lectura real, límites, permisos, confirmación y recuperación verificados.
 - [ ] Modalidades, cambio de runtime, retiro del puente y reversión verificados.
 

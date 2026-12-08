@@ -47,6 +47,7 @@ import {
   BuildNodiaAiCompactionUseCase,
   type NodiaAiCompactionResponseTransport,
 } from './build-nodia-ai-compaction.use-case.js';
+import { reserveGeminiSdkDispatch } from '../../ai-generation/reserve-gemini-sdk-dispatch.js';
 import { LoadNodiaAiRecoveryRefsUseCase } from './load-nodia-ai-recovery-refs.use-case.js';
 import {
   NODIA_AI_COMPACTION_BUILDER_VERSION,
@@ -81,7 +82,10 @@ const COMPACTION_RESPONSE_TRANSPORTS = {
   api_configuration_and_catalog: 'plain_text',
 } as const satisfies Readonly<
   Record<
-    NodiaAiAdapterObservation['source'],
+    Exclude<
+      NodiaAiAdapterObservation['source'],
+      'gemini_sdk_live_session_and_catalog'
+    >,
     NodiaAiCompactionResponseTransport
   >
 >;
@@ -159,12 +163,18 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
         ? toolSelectionProfile.profile_id
         : undefined;
     const adapterIdentity = claim.run.context_manifest.adapter_identity;
+    const adapterContract =
+      adapterIdentity &&
+      typeof adapterIdentity === 'object' &&
+      !Array.isArray(adapterIdentity)
+        ? adapterIdentity.contract_version
+        : undefined;
     const catalogUsesCodex =
       selection.mode === 'agentic' &&
-      !!adapterIdentity &&
-      typeof adapterIdentity === 'object' &&
-      !Array.isArray(adapterIdentity) &&
-      adapterIdentity.contract_version === 'nodia-ai-codex-chat/1';
+      adapterContract === 'nodia-ai-codex-chat/1';
+    const catalogUsesGeminiSdk =
+      selection.mode === 'agentic' &&
+      adapterContract === 'nodia-ai-gemini-sdk-chat/1';
     const data = await context.checkpoint((manager) =>
       this.history(
         manager,
@@ -209,6 +219,7 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
           toolSelectionProfileId,
           catalogCanSearchAllBusinesses: data.catalogCanSearchAllBusinesses,
           catalogUsesCodex,
+          ...(catalogUsesGeminiSdk ? { catalogUsesGeminiSdk } : {}),
           capabilityIndex: data.capabilityIndex,
           invoiceOcrReferenceIds: invoiceOcrReferenceIds(
             claim.run.context_manifest,
@@ -232,6 +243,8 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
             ),
         ),
       );
+    if (catalogUsesGeminiSdk && (imageGeneration || nativeRefs.length))
+      throw new NodiaAiKnownPreDispatchError('nodia_ai:modality_unavailable');
     // Pure adapter measurement includes protocol/catalog overhead and performs no inference.
     const contextBudget =
       assembled && claim.job.stage_key === 'context'
@@ -263,8 +276,11 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
       (!assemblyError ||
         (assemblyError instanceof Error &&
           assemblyError.message === 'nodia_ai:context_limit'))
-    )
+    ) {
+      if (catalogUsesGeminiSdk)
+        throw new NodiaAiKnownPreDispatchError('nodia_ai:context_limit');
       return this.compact(claim, context, selection, data, prefix);
+    }
     if (!assembled) {
       const error = assemblyError;
       const code =
@@ -513,6 +529,20 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
         resourceKey: observation.resourceKey,
         configurationGeneration: observation.configurationGeneration,
         sessionGeneration: observation.sessionGeneration,
+        ...(observation.source === 'gemini_sdk_live_session_and_catalog'
+          ? {
+              adapterIdentity: observation.adapterIdentity,
+              onProviderDispatch: (ordinal: number, signal: AbortSignal) =>
+                this.authorizeSdkDispatch(
+                  claim,
+                  context,
+                  boundReservation,
+                  observation.configurationGeneration,
+                  ordinal,
+                  signal,
+                ),
+            }
+          : {}),
         ...(boundReservation.adapterIdentity
           ? {
               onLeaseCheck: (signal: AbortSignal) =>
@@ -539,7 +569,8 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
                 if (signal.aborted) throw new Error('nodia_ai:cancelled');
                 const result = await this.tools.execute(claim, context, call);
                 // The gateway records its full, validated result before adapting the view for Gemini.
-                return observation.source === 'gemini_live_session_and_catalog' &&
+                return (observation.source === 'gemini_live_session_and_catalog' ||
+                  observation.source === 'gemini_sdk_live_session_and_catalog') &&
                   toolSelectionProfileId === 'product_catalog_reads' &&
                   call.name === 'nodia_products_list'
                   ? productCatalogPricePage(result)
@@ -573,6 +604,11 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
         status: 'unknown',
         errorCode: 'nodia_ai:invalid_provider_response',
       };
+    if (
+      observation.source === 'gemini_sdk_live_session_and_catalog' &&
+      response.terminalProof.outcome !== 'completed'
+    )
+      return { status: 'unknown', errorCode: 'nodia_ai:outcome_unknown' };
     const initialToolSelection = nodiaAiToolSelectionState(
       claim.run.context_manifest.tool_selection,
     );
@@ -1156,7 +1192,10 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
       observation.resourceKey !== claim.run.context_manifest.resource_key
     )
       throw new NodiaAiKnownPreDispatchError('nodia_ai:eligibility_changed');
-    if (!Object.hasOwn(COMPACTION_RESPONSE_TRANSPORTS, observation.source))
+    if (
+      observation.source === 'gemini_sdk_live_session_and_catalog' ||
+      !Object.hasOwn(COMPACTION_RESPONSE_TRANSPORTS, observation.source)
+    )
       throw new NodiaAiKnownPreDispatchError('nodia_ai:eligibility_changed');
     let request: ReturnType<BuildNodiaAiCompactionUseCase['execute']>;
     try {
@@ -1378,6 +1417,32 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
       },
     };
   }
+  private async authorizeSdkDispatch(
+    claim: NodiaAiClaim,
+    context: NodiaAiStageContext,
+    reservation: NodiaAiRuntimeReservation,
+    configurationGeneration: string,
+    ordinal: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    const assertActive = () => {
+      if (signal.aborted || context.signal.aborted)
+        throw new NodiaAiLostLeaseError();
+    };
+    assertActive();
+    await context.checkpoint(async (manager) => {
+      await this.adapter.verifyConfiguration(
+        claim.run.selection_snapshot,
+        configurationGeneration,
+        manager,
+      );
+      assertActive();
+      await reserveGeminiSdkDispatch(manager, claim, reservation, ordinal);
+    });
+    // A committed permit is never returned after cancellation.
+    assertActive();
+  }
+
   private async assertRuntimeLease(
     claim: NodiaAiClaim,
     context: NodiaAiStageContext,

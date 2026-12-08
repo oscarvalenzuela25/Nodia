@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { nativeDispatchRejection } from '../nodia-ai-runtime/types/native-dispatch-rejection.js';
 import { envs } from '../config/envs.config.js';
+import { parseNodiaAiStrictJson } from '../nodia-ai-context/strict-json.js';
+import { GEMINI_SDK_CHAT_ROUTE } from './gemini-sdk-chat-policy.js';
 import { NodiaAiAdapterError } from './types/nodia-ai-adapter.types.js';
 
 @Injectable()
@@ -19,11 +21,12 @@ export class NodiaAiAdapterTransport {
       throw new NodiaAiAdapterError('adapter_unconfigured', 'not_dispatched');
     }
     const requestBytes = JSON.stringify(payload);
+    const sdkChat = path.startsWith(`${GEMINI_SDK_CHAT_ROUTE}/`);
     let response: Response;
     try {
       response = await fetch(new URL(path, envs.GEMINI_MICROSERVICE_URL), {
         method: 'POST',
-        ...(path.startsWith('/cv/agentic-text/') ? { redirect: 'error' } : {}),
+        ...(sdkChat || path.startsWith('/cv/agentic-text/') ? { redirect: 'error' } : {}),
         headers: {
           'Content-Type': 'application/json',
           'X-Nodia-Service-Token': envs.GEMINI_SERVICE_TOKEN,
@@ -56,9 +59,8 @@ export class NodiaAiAdapterTransport {
         if (bytes > maximumResponseBytes) throw new Error('Response limit');
         chunks.push(item.value);
       }
-      const data: unknown = JSON.parse(
-        new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)),
-      );
+      const body = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+      const data: unknown = sdkChat ? parseNodiaAiStrictJson(body) : JSON.parse(body);
       if (!response.ok) {
         // Private consumers may validate their own bound exclusion proof. Never log
         // or attach the response body to the shared public error contract.

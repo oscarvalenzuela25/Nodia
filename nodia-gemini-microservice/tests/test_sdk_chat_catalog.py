@@ -47,6 +47,35 @@ def catalog_case():
     return catalog, request
 
 
+def proto_catalog_case():
+    catalog, request = catalog_case()
+    wire = request["tools"][0]["functionDeclarations"]
+    descriptions = wire[1]["parametersJsonSchema"]["properties"]
+    catalog[1]["inputSchema"]["properties"]["labels"] = {
+        "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": True,
+        "items": {"type": "string", "minLength": 1, "maxLength": 7, "enum": ["a", "b"]},
+    }
+    wire[0].pop("parametersJsonSchema")
+    wire[0]["parameters"] = {
+        "type": "OBJECT", "required": ["text"],
+        "properties": {"text": {"type": "STRING", "maxLength": 32768}},
+    }
+    wire[1].pop("parametersJsonSchema")
+    wire[1]["parameters"] = {
+        "type": "OBJECT", "required": ["toolSummary", "toolAction"],
+        "properties": {
+            "limit": {"type": "INTEGER", "maximum": 100}, "q": {},
+            "labels": {
+                "type": "ARRAY", "minItems": 1, "maxItems": 2,
+                "items": {"type": "STRING", "minLength": 1, "maxLength": 7, "enum": ["a", "b"]},
+            },
+            "toolSummary": {**descriptions["toolSummary"], "type": "STRING"},
+            "toolAction": {**descriptions["toolAction"], "type": "STRING"},
+        },
+    }
+    return catalog, request
+
+
 class SdkChatCatalogTests(unittest.TestCase):
     def test_restores_exact_catalog_and_enables_provider_functions(self):
         catalog, local_request = catalog_case()
@@ -63,6 +92,35 @@ class SdkChatCatalogTests(unittest.TestCase):
         self.assertEqual(local_request, before)
         declarations[1]["parametersJsonSchema"]["properties"].clear()
         self.assertIn("q", catalog[1]["inputSchema"]["properties"])
+
+    def test_restores_closed_json_schema_from_pinned_proto_declarations(self):
+        catalog, local_request = proto_catalog_case()
+        before = deepcopy(local_request)
+        forwarded = compose_sdk_chat_tools(local_request, catalog)
+
+        self.assertEqual(forwarded["tools"][0]["functionDeclarations"], [
+            {"name": item["name"], "description": item["description"], "parametersJsonSchema": item["inputSchema"]}
+            for item in catalog
+        ])
+        self.assertEqual(forwarded["toolConfig"], {"functionCallingConfig": {"mode": "AUTO"}})
+        self.assertEqual(local_request, before)
+
+    def test_rejects_altered_or_mixed_proto_declarations(self):
+        _, json_request = catalog_case()
+        catalog, request = proto_catalog_case()
+        for projected in (
+            {**request["tools"][0]["functionDeclarations"][1]["parameters"], "extra": True},
+            {**request["tools"][0]["functionDeclarations"][1]["parameters"], "required": ["toolAction"]},
+        ):
+            with self.subTest(projected=projected):
+                altered = deepcopy(request)
+                altered["tools"][0]["functionDeclarations"][1]["parameters"] = projected
+                with self.assertRaisesRegex(SdkChatCatalogError, "sdk_catalog_mismatch"):
+                    compose_sdk_chat_tools(altered, catalog)
+
+        request["tools"][0]["functionDeclarations"][1] = json_request["tools"][0]["functionDeclarations"][1]
+        with self.assertRaisesRegex(SdkChatCatalogError, "sdk_catalog_mismatch"):
+            compose_sdk_chat_tools(request, catalog)
 
     def test_rejects_unknown_declarations_or_schema_changes(self):
         def widened(schema):

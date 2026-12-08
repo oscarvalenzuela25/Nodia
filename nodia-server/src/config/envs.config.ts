@@ -21,6 +21,7 @@ export const configModuleEnvs = () => ({
   GEMINI_MICROSERVICE_URL:
     process.env.GEMINI_MICROSERVICE_URL || 'http://127.0.0.1:8000',
   GEMINI_SERVICE_TOKEN: process.env.GEMINI_SERVICE_TOKEN || '',
+  NODIA_AI_GEMINI_SDK_CONNECTION_ID: process.env.NODIA_AI_GEMINI_SDK_CONNECTION_ID || '',
   // Mistral AI
   MISTRAL_API_KEY: process.env.MISTRAL_API_KEY || '',
   MISTRAL_MODEL: process.env.MISTRAL_MODEL || '',

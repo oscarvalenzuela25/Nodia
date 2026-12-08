@@ -186,7 +186,7 @@ export class GeminiNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
     if (selection.mode === 'agentic') return 'agentic';
     throw new NodiaAiAdapterError('adapter_mode_unsupported', 'not_dispatched');
   }
-  private async generation(
+  async configurationGeneration(
     selection: NodiaAiSelection,
     manager: EntityManager = this.source.manager,
   ): Promise<string> {
@@ -238,7 +238,7 @@ export class GeminiNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
   ): Promise<void> {
     if (
       !/^[0-9a-f]{64}$/.test(generation) ||
-      (await this.generation(selection, manager)) !== generation
+      (await this.configurationGeneration(selection, manager)) !== generation
     )
       throw new NodiaAiAdapterError(
         'adapter_configuration_changed',
@@ -250,7 +250,7 @@ export class GeminiNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
     signal?: AbortSignal,
   ): Promise<NodiaAiAdapterObservation> {
     const engine = this.engine(selection);
-    const configurationGeneration = await this.generation(selection);
+    const configurationGeneration = await this.configurationGeneration(selection);
     const timeout = AbortSignal.timeout(30000);
     const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
     const value = record(

@@ -2,6 +2,7 @@ import type { NodiaAiNativeDispatchRejection } from '../../nodia-ai-runtime/type
 import type { EntityManager } from 'typeorm';
 import type {
   NodiaAiApiRuntimeProofRequest,
+  NodiaAiGeminiSdkRuntimeProofRequest,
   NodiaAiRuntimeTerminalProof,
 } from '../../nodia-ai-runtime/types/reconciliation.types.js';
 import type { NodiaAiSelection } from '../../nodia-ai-conversation/types/nodia-ai-persistence.types.js';
@@ -48,6 +49,13 @@ export type NodiaAiAdapterObservation = NodiaAiAdapterObservationBase &
         };
       }
     | {
+        source: 'gemini_sdk_live_session_and_catalog';
+        adapterContractVersion: 'nodia-ai-gemini-sdk-chat/1';
+        adapterIdentity: NodiaAiGeminiSdkRuntimeProofRequest['adapterIdentity'];
+        supportsMcp: false;
+        supportsTools: boolean;
+      }
+    | {
         source: 'api_configuration_and_catalog';
         adapterContractVersion: 'nodia-ai-api-chat/1';
         adapterIdentity: NodiaAiApiRuntimeProofRequest['adapterIdentity'];
@@ -59,7 +67,8 @@ export type NodiaAiAdapterObservation = NodiaAiAdapterObservationBase &
 export function supportsNodiaAiTools(
   observation: NodiaAiAdapterObservation,
 ): boolean {
-  return observation.source === 'api_configuration_and_catalog'
+  return observation.source === 'api_configuration_and_catalog' ||
+    observation.source === 'gemini_sdk_live_session_and_catalog'
     ? observation.supportsTools === true && observation.supportsMcp === false
     : observation.supportsMcp === true;
 }
@@ -138,7 +147,7 @@ export interface NodiaAiContextMeasureInput {
 /** Observable initial prompt only; SDK/CLI internal token windows remain unknown. */
 export interface NodiaAiContextMeasurement {
   measurementContractVersion: 'nodia-ai-context-budget/1';
-  measurementScope: 'initial_native_prompt' | 'initial_api_prompt';
+  measurementScope: 'initial_native_prompt' | 'initial_api_prompt' | 'initial_sdk_input';
   measurementKind: 'exact' | 'upper_bound';
   canonicalUtf8Bytes: number;
   catalogUtf8Bytes: number;
@@ -158,8 +167,12 @@ export interface NodiaAiAdapterRequest {
   resourceKey: string;
   sessionGeneration: string;
   configurationGeneration: string;
+  /** Bound to the durable descriptor by the worker before opening the SDK channel. */
+  adapterIdentity?: NodiaAiGeminiSdkRuntimeProofRequest['adapterIdentity'];
   /** Fenced worker authority; never supplied by a model or a public request. */
   onLeaseCheck?: (signal: AbortSignal) => Promise<void>;
+  /** Each SDK exchange must obtain a new fenced permit before provider I/O. */
+  onProviderDispatch?: (ordinal: number, signal: AbortSignal) => Promise<void>;
   attachments?: readonly {
     kind: 'image' | 'pdf' | 'audio';
     media_type: string;

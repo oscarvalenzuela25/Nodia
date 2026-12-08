@@ -1,6 +1,6 @@
 # Retiro de MCP del chat Gemini Agentic y llamadas directas a herramientas
 
-> Estado al 2026-12-07: GTC-01 en ejecución. La prueba de transporte aislada superó la primera comprobación con el SDK fijado. La aceptación desde el chat y la revisión del ADR siguen pendientes.
+> Estado al 2026-12-07. GTC-01 verificado en la VM para la primera lectura de Productos por la API del chat. La ampliación de lecturas y la revisión del ADR siguen pendientes.
 > Rama: `codex/gemini-agentic-tool-calling`, desde `origin/development` en `7d3be2501`.
 > Decisión: [ADR-130 propuesto](../architecture/decisions/ADR-130-gemini-agentic-native-tool-calls.md). Aceptación: [plan de QA](../QA/gemini-agentic-tool-calling.md). Contexto: [ficha candidata](../nodia-ai/knowledge/nodia-ai/features/gemini-agentic-tool-calling.md).
 
@@ -150,10 +150,13 @@ consultas efectivamente ejecutadas para estimar el costo del puente.
 | GTC-03 | Paridad del alcance de chat publicado. | Pasan propuestas confirmables humanas, recuperación, compactación, referencias/artefactos, adjuntos y modalidades habilitadas del candidato, así como las regresiones del resto de consumidores. Se comparan RAM, CPU y comportamiento del mismo flujo CLI/MCP y SDK. |
 | GTC-04 | Transición y retiro del puente del chat Gemini. | Aceptación completa de laboratorio y adopción autorizada. El nuevo tráfico de chat usa SDK. Los intentos históricos quedan conciliados o gobernados por su ruta versionada. Una vez drenado el runtime legado, retirar los puntos de inicio MCP, los descriptores y el puente dedicados que ya no tienen consumidores. Verificar ausencia de proceso `native_mcp_stdio.py` y tráfico `tools/list`/`tools/call` en el nuevo chat, historial legible y reversión ensayada. |
 
-El primer pendiente es **GTC-01**. El SDK fijado registra las funciones de
-Negocios y Productos y el laboratorio tiene datos de contraste. Falta cerrar
-el host privado con la reserva durable de cada envío, desplegar el candidato,
-autorizar su perfil Agentic y completar `GTC-QA-01` con la selección exacta.
+El primer pendiente de implementación es **GTC-02**, ampliar y calificar
+el catálogo de lecturas que recibe el SDK. GTC-01 completó en la VM la
+primera lectura por la API del chat con `gemini-4-carbon-medium`. Se
+cotejaron las dos consultas y la respuesta contra Market y se comprobó
+el cierre, ACK y reapertura por lectura. GTC-02 incluye aislar la
+divergencia de historial observada con `claude-opus-5-5-medium`.
+La verificación por modelo se conserva en [QA](../QA/gemini-agentic-tool-calling.md).
 Se estimaron 3–5 días de trabajo para la viabilidad, 8–12 acumulados para el piloto
 de lecturas y 18–30 para paridad y retiro. Son rangos de planificación para una
 persona y dependen de reutilizar la vía autorizada de OAuth y aclarar las
@@ -255,3 +258,37 @@ conexión Agentic del candidato requiere un perfil propio, autorización humana
 de Google y catálogo observado. Luego se mide la consulta desde `/nodia-ai`
 con el modelo exacto, Medio, recibos del gateway, prueba de cierre y ACK. El
 muestreo de RAM/CPU se mantiene en GTC-03.
+
+## 8. Worker integrado y candidato de la VM — 2026-12-07
+
+El runtime `nodia-ai-gemini-sdk-chat/1` se selecciona para una conexión
+Agentic indicada por `NODIA_AI_GEMINI_SDK_CONNECTION_ID`. Este corte admite
+la consulta de texto de Productos mediante el perfil `product_catalog_reads`.
+El gateway conserva la autorización de las dos operaciones publicadas. El
+Worker comprueba los locks, el fence, la selección y el grant para conceder
+cada ordinal de despacho. El primero usa la reserva que ya se cargó al armar
+el intento. Los siguientes se cargan antes de responder al host privado.
+
+El canal del SDK recibe callbacks y respuestas por la conexión privada que
+inicia Server. El host recompone las declaraciones fijadas, valida el JSON
+original y comprueba el resultado y el cierre local. El descriptor v4
+distingue el perfil y época del SDK y lleva el ACK al mismo runtime. El
+supervisor usa el cgroup del candidato para demostrar cierre, incluida la
+conciliación de un resultado remoto desconocido tras reemplazar el
+contenedor. La autorización no se transfiere a otra conexión, modelo o modo.
+
+Las pruebas del host con motor real y del Worker con PostgreSQL desechable
+acreditaron sus contratos con entradas controladas. El Server y el Worker
+del piloto están instalados en `localhost:5175` y su adaptador escucha en
+loopback de la VM. [Evidencia de integración](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md).
+
+El perfil dedicado quedó autorizado por su titular y el catálogo devolvió
+17 identificadores. Los primeros turnos reales de Gemini 4 Carbon, Neon e
+Hydrogen se ejecutaron en Medio. Cada uno tuvo tres envíos al proveedor,
+dos lecturas del gateway y cero mensajes MCP. Las respuestas informaron
+siete productos activos y los cinco precios vigentes de la primera
+página. Los recibos, cierre y ACK corresponden a cada intento.
+Sonnet completó el mismo recorrido tras validar el catálogo local
+Protobuf. Opus se detuvo después de la primera lectura y el Worker
+concilió su cierre sin reenviar. La revisión del ADR y los criterios de
+transición siguen pendientes.

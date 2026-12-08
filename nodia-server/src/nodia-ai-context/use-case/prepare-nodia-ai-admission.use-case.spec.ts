@@ -267,6 +267,35 @@ describe('Prepare NodiaAI admission', () => {
       expect.arrayContaining(['chat:respond']),
     );
   });
+  it('freezes only the two published read grants for the SDK catalog pilot', async () => {
+    const f = fixture();
+    const tools = ['nodia_businesses_list', 'nodia_products_list'].map((name) => ({
+      capabilityId: name, toolName: name, kind: 'read', publication: 'published',
+      contractHash: 'd'.repeat(64),
+    }));
+    Object.assign(f.eligibility, {
+      source: 'gemini_sdk_live_session_and_catalog',
+      supportsTools: true,
+      adapterContractVersion: 'nodia-ai-gemini-sdk-chat/1',
+      adapterIdentity: {
+        providerKey: 'gemini', contractVersion: 'nodia-ai-gemini-sdk-chat/1', connectionId: '2',
+      },
+    });
+    f.tools.visible.mockResolvedValue(tools);
+    f.tools.registeredCatalog.mockReturnValue(tools as unknown as NodiaAiRegisteredTool[]);
+    const observed = await f.subject.observe(identity, f.summary, {
+      productCatalogText: 'Muéstrame los productos activos de GTC-01 QA Negocio A. Muestra los primeros 5 productos ordenados por nombre con sus precios vigentes en CLP y dime cuántos productos activos hay en total.',
+    });
+    const admitted = await f.subject.prepare(f.manager, f.actor, f.chat, now, observed);
+    expect(admitted.allowedOperations).toEqual(['chat:respond', 'nodia_businesses_list', 'nodia_products_list']);
+    expect(admitted.contextManifest.tool_contracts).toEqual({
+      nodia_businesses_list: 'd'.repeat(64), nodia_products_list: 'd'.repeat(64),
+    });
+    expect(admitted.contextManifest.tool_selection).toMatchObject({ phase: 'execution' });
+    expect(admitted.contextManifest.adapter_identity).toMatchObject({ contract_version: 'nodia-ai-gemini-sdk-chat/1' });
+    f.tools.visible.mockResolvedValue([tools[0]]);
+    await expect(f.subject.prepare(f.manager, f.actor, f.chat, now, observed)).rejects.toThrow('capability_denied');
+  });
   it('never carries Codex PDF, unsupported audio or category-only claims into admission', async () => {
     const f = fixture();
     f.summary.selection!.mode = 'agentic';

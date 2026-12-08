@@ -33,6 +33,10 @@ _SDK_PRESENTATION_FIELDS = {
     },
 }
 
+_PROTO_SCHEMA_OMISSIONS = frozenset({
+    "$defs", "$id", "$ref", "$schema", "additionalProperties", "uniqueItems",
+})
+
 
 def _canonical(value: object) -> str:
     try:
@@ -61,6 +65,29 @@ def _pinned_python_schema(schema: dict[str, object]) -> dict[str, object]:
     return projected
 
 
+def _pinned_proto_schema(schema: dict[str, object]) -> dict[str, object]:
+    """Project the local SDK's protobuf form for the pinned pilot schemas."""
+    projected = {key: value for key, value in schema.items() if key not in _PROTO_SCHEMA_OMISSIONS}
+    if "type" in projected:
+        schema_type = projected["type"]
+        if not isinstance(schema_type, str):
+            raise SdkChatCatalogError("sdk_catalog_invalid")
+        projected["type"] = schema_type.upper()
+    if "properties" in projected:
+        properties = projected["properties"]
+        if not isinstance(properties, dict) or any(
+            not isinstance(field, dict) for field in properties.values()
+        ):
+            raise SdkChatCatalogError("sdk_catalog_invalid")
+        projected["properties"] = {name: _pinned_proto_schema(field) for name, field in properties.items()}
+    if "items" in projected:
+        items = projected["items"]
+        if not isinstance(items, dict):
+            raise SdkChatCatalogError("sdk_catalog_invalid")
+        projected["items"] = _pinned_proto_schema(items)
+    return projected
+
+
 def compose_sdk_chat_tools(request: dict[str, object], tools: Sequence[SdkChatTool]) -> dict[str, object]:
     """Apply the verified projection before any provider exchange.
 
@@ -79,6 +106,11 @@ def compose_sdk_chat_tools(request: dict[str, object], tools: Sequence[SdkChatTo
     if not isinstance(wire, list) or len(wire) != len(tools):
         raise SdkChatCatalogError("sdk_catalog_mismatch")
 
+    # The pinned SDK serializes a whole catalog as JSON Schema or as protobuf
+    # parameters. Verify the chosen form for every declaration, then forward
+    # only the original schemas owned by Server.
+    uses_proto = bool(wire and isinstance(wire[0], dict) and "parameters" in wire[0])
+    schema_key = "parameters" if uses_proto else "parametersJsonSchema"
     owned: dict[str, dict[str, object]] = {}
     pinned: dict[str, str] = {}
     for tool in tools:
@@ -88,8 +120,10 @@ def compose_sdk_chat_tools(request: dict[str, object], tools: Sequence[SdkChatTo
             raise SdkChatCatalogError("sdk_catalog_invalid")
         declaration = {"name": name, "description": tool["description"], "parametersJsonSchema": schema}
         owned[name] = deepcopy(declaration)
-        pinned[name] = _canonical(declaration if name == "finish" else {
-            **declaration, "parametersJsonSchema": _pinned_python_schema(schema),
+        local_schema = schema if name == "finish" else _pinned_python_schema(schema)
+        pinned[name] = _canonical({
+            "name": name, "description": tool["description"],
+            schema_key: _pinned_proto_schema(local_schema) if uses_proto else local_schema,
         })
     if "finish" not in owned:
         raise SdkChatCatalogError("sdk_catalog_invalid")

@@ -838,6 +838,57 @@ describe('Process NodiaAI stage', () => {
   function codexFixture() {
     return applyCodexIdentity(fixture());
   }
+  it('routes SDK product callbacks and rejects a cancelled POST permit', async () => {
+    const f = fixture();
+    const identity = {
+      providerKey: 'gemini',
+      contractVersion: 'nodia-ai-gemini-sdk-chat/1',
+      connectionId: f.claim.run.selection_snapshot.connection_id,
+    } as const;
+    const attemptId = '4f38c773-074e-4690-9a34-180221b742b8';
+    f.claim.attempt.id = attemptId;
+    f.reservation.operationRef = attemptId;
+    Object.assign(f.observation, {
+      source: 'gemini_sdk_live_session_and_catalog',
+      adapterContractVersion: identity.contractVersion,
+      adapterIdentity: identity,
+      supportsTools: true,
+    });
+    f.claim.run.context_manifest.adapter_identity = {
+      provider_key: identity.providerKey,
+      contract_version: identity.contractVersion,
+      connection_id: identity.connectionId,
+    };
+    f.claim.run.context_manifest.tool_selection_profile = { profile_id: 'product_catalog_reads' };
+    f.claim.run.context_manifest.tool_selection = {
+      schema_version: 1,
+      phase: 'execution',
+      catalog_hash: 'a'.repeat(64),
+    };
+    const product = { id: 'prod-1', name: 'Arroz', effective_price: 900 };
+    const call = { callId: 'product-page', name: 'nodia_products_list', arguments: { limit: 1 } };
+    const meta = { total_items: 1, total_pages: 1 };
+    f.tools.execute.mockResolvedValue({ data: [product], meta });
+    f.adapter.execute.mockImplementationOnce(async (request: NodiaAiAdapterRequest) => {
+      expect(request.adapterIdentity).toEqual(identity);
+      const cancelled = AbortSignal.abort();
+      await expect(request.onProviderDispatch!(1, cancelled)).rejects.toThrow('lease_lost');
+      await expect(request.onToolCall!(call, f.context.signal)).resolves.toEqual({
+        data: [{ name: 'Arroz', effective_price: 900 }],
+        meta,
+      });
+      return {
+        kind: 'answer',
+        text: 'Respuesta sintética',
+        terminalProof: { ...f.proof, attemptId, operationRef: attemptId, adapterIdentity: identity },
+      };
+    });
+    const outcome = await f.subject.execute(f.claim, f.context);
+    expect(outcome.status).toBe('completed');
+    expect(f.tools.execute).toHaveBeenCalledExactlyOnceWith(f.claim, f.context, call);
+    expect(f.query.mock.calls.some(([sql]) => sql.includes('FROM ai_generation_operations o'))).toBe(false);
+  });
+
   it('binds Codex observation identity before dispatch and routes callbacks through fenced checkpoints and the common gateway', async () => {
     const f = codexFixture(),
       signal = f.context.signal;
@@ -915,6 +966,7 @@ describe('Process NodiaAI stage', () => {
     await f.subject.execute(f.claim, f.context);
     const request = f.adapter.execute.mock.calls[0][0] as NodiaAiAdapterRequest;
     expect(request.onToolCall).toBeUndefined();
+    expect(request.onProviderDispatch).toBeUndefined();
     await request.onProtocolProgress!(7, f.context.signal, 2);
     expect(f.tools.progress).toHaveBeenCalledExactlyOnceWith(
       f.claim,

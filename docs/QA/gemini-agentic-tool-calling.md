@@ -1,6 +1,6 @@
 # QA de Gemini Agentic con llamadas directas a herramientas
 
-> Estado propuesto, 2026-12-07. Ensayo aislado de transporte ejecutado en VM.
+> Estado propuesto, 2026-12-07. Candidato SDK y Worker instalados en VM.
 > La primera lectura autenticada desde el chat sigue pendiente.
 
 [Plan de migración](../mvp/119-gemini-agentic-tool-calling-plan.md) ·
@@ -67,21 +67,42 @@ El [corte inicial de verificación](../evidence/nodia-ai-gemini-sdk-tool-calling
 registra los fixtures disponibles en `localhost:5175`, los valores correctos de
 Productos y el comando de la sonda aislada. Volver a verificar el release y
 autorizar la sesión del candidato antes de ejecutar los casos desde el chat.
+[Integración del Worker en la VM](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md).
+
+Antes de GTC-QA-01, verificar que el módulo Negocios y su grupo estén activos
+en la VM. Usar el destino canónico `/business` según ADR-092 y comprobar en
+el catálogo de NodiaAI que la cuenta de QA puede leer las capacidades
+`nodia_businesses_list` y `nodia_products_list`. Una base nueva con Core
+instalado puede tener los datos de prueba y requerir ese módulo antes de
+admitir el turno.
 
 ## Casos desde el producto
 
 | Caso | Recorrido | Comprobación |
 | --- | --- | --- |
-| **GTC-QA-01 · Primera lectura de Productos** · IA | En un chat nuevo, aplicar la selección compatible de Gemini Agentic SDK. Para una primera ejecución usar un modelo descubierto todavía sin recibo de inferencia para ese propósito. Enviar una sola vez «Busca [negocio de prueba] y dime cuántos productos activos tiene y los cinco primeros por nombre con su precio vigente en CLP». | Seleccionar y observar cuesta cero inferencias. El primer envío llega al SDK con la misma tupla, sin exigir un recibo generativo previo. Comprobar `nodia_businesses_list` y `nodia_products_list` completadas para el mismo negocio, filtros y salida contra Market. Correlacionar callback directo, estado terminal, cierre y ACK. Recargar y reabrir conserva IDs y registra cero envíos nuevos. |
+| **GTC-QA-01 · Primera lectura de Productos** · IA | En un chat nuevo, aplicar la selección compatible de Gemini Agentic SDK. Para una primera ejecución usar un modelo descubierto todavía sin recibo de inferencia para ese propósito. Enviar una sola vez «Muéstrame los productos activos de GTC-01 QA Negocio A. Muestra los primeros 5 productos ordenados por nombre con sus precios vigentes en CLP y dime cuántos productos activos hay en total». | Seleccionar y observar cuesta cero inferencias. El primer envío llega al SDK con la misma tupla, sin exigir un recibo generativo previo. Comprobar `nodia_businesses_list` y `nodia_products_list` completadas para el mismo negocio, filtros y salida contra Market. Correlacionar callback directo, estado terminal, cierre y ACK. Recargar y reabrir conserva IDs y registra cero envíos nuevos. |
 | **GTC-QA-02 · Texto, alcance y continuidad** · IA | Ejecutar AI-01 a AI-04, incluido conteo, oferta, paginación, negocio ambiguo e inexistente. Ejercitar AI-13 si el cambio alcanza la compactación. | Verificar la selección, las consultas y páginas según el contrato, la aclaración explícita para ámbitos ambiguos y la persistencia sin nuevos despachos. El caso de texto acredita texto. Registrar por separado la lectura y cualquier compactación generativa. |
 | **GTC-QA-03 · Lecturas por dominio** · IA | Ejecutar AI-05 y AI-16 en las familias aplicables del catálogo publicado. Incluir Negocios, Market, Proveedores, Caja, ventas de POS y lecturas de otros dominios con alcance conocido. | Cada resultado coincide con su recibo y el módulo nativo. La cobertura de ventas o reportes usa las lecturas autorizadas del catálogo del release. Los pedidos de crear, editar, confirmar, anular o descartar ventas registran cero preparaciones ejecutables y cero efectos, incluidas propuestas históricas (AI-06). |
 | **GTC-QA-04 · Propuesta y confirmación** · IA | En el lab, seguir AI-07 con una preparación de Producto publicada y un fixture propio. Abrir la revisión, probar confirmación obsoleta y confirmar la revisión válida mediante el botón humano. Reabrir el recibo. | El gateway prepara la revisión, con cero efectos hasta confirmar. El servidor revalida actor, acción, recurso, revisión, hash y challenge. Un doble clic o lectura de recuperación conserva un único efecto y un recibo comprobado contra el recurso nativo. |
 | **GTC-QA-05 · Adjuntos, OCR e imagen** · IA | Aplicar AI-08, AI-09, AI-10 y AI-14 a cada modalidad anunciada o afectada. Probar modalidad y MIME por separado con marcadores verificables. Para OCR nativo cubrir NEG-12 a NEG-14. | Verificar originales, proyecciones, salida, cierre y recibo por carril. En OCR conversacional verificar selección, estado y ACK de planificación antes de extracción separada, y cotejar borrador y comparación. Cada combinación no soportada o pendiente conserva su estado. |
 | **GTC-QA-06 · Selección, indicadores y recuperación visible** · Manual | Aplicar/cancelar la selección, conservar borrador y reabrir un chat histórico. Recorrer PROV-01 a PROV-05 y AI-12. En laboratorio inducir 429 de consulta de estado y observar reconexión. | Verificar contrato real por selección, ES/EN, teclado y móvil/escritorio. El candidato compatible anuncia `supports_tools:true` y `supports_mcp:false`. Comprobar la lectura de respuestas históricas sin `supports_tools` y el respeto de `false` explícito según su adaptador. Recuperar estado y recibo por lectura, respetar `Retry-After` cuando exista y contar cero envíos nuevos. |
 
-La primera prueba real de la entrega `GTC-01` es `GTC-QA-01` desde el
-chat de la VM. Preparar una selección compatible de primera vez y
-conservar su salida y recibos del mismo turno.
+GTC-QA-01 pasó por la API del chat de la VM para la primera selección
+`gemini-4-carbon-medium`, Agentic en Medio. La verificación se repitió
+en la primera ejecución de `gemini-4-neon-medium` y
+`gemini-4-hydrogen-medium`. En cada turno se cotejaron los datos con
+Market, ambas lecturas, tres permisos generativos, cero mensajes MCP,
+cierre, ACK y dos GET de reapertura sin nuevos envíos. El recorrido
+gráfico queda dentro de las comprobaciones de GTC-QA-06.
+[Resultados por selección](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md#primera-lectura-con-autorización-de-google).
+
+En el mismo alcance, `claude-sonnet-5-5-medium` pasó tras corregir el
+formato local de catálogo. `claude-opus-5-5-medium` llegó a la primera
+lectura y se detuvo al validar el historial de la continuación. Registrar
+Opus como bloqueado para la lectura de Productos y conservar su intento
+conciliado. Las doce selecciones restantes del catálogo carecían de Medio
+en el selector de la VM.
+[Formato y casos pendientes](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md#segundo-formato-de-catálogo-del-sdk).
 
 En las variantes con herramientas, una respuesta de texto sin llamada
 recibida o con un recibo de otro intento falla la comprobación. Exigir
@@ -108,8 +129,11 @@ El proveedor simulado rechazó antes del callback una cadena en `page` y
 campos de presentación que quedarían ocultos en el hook. El recorrido con
 ToolGateway y PostgreSQL desechable comprobó la lectura encadenada, los
 dos recibos y el rechazo tras revocar el grant, como parte de GTC-QA-08.
-El presupuesto durable, la prueba terminal con ACK, OAuth y selección real
-se verifican con el candidato desplegado en la VM.
+El segundo ensayo verificó el presupuesto durable en PostgreSQL para GTC-QA-09
+y la prueba terminal con ACK para GTC-QA-10 con resultados controlados. El
+candidato en la VM usa un perfil Agentic dedicado. La calificación funcional
+vincula OAuth, selección y recibos de un mismo turno autenticado.
+[Evidencia del Worker](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md).
 
 Usar la [ejecución por capas del
 plan91](../mvp/91-ai-provider-onboarding-verification.md#ejecución-por-capas-y-comandos).

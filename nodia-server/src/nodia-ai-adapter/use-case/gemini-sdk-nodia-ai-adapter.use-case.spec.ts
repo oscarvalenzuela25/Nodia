@@ -1,0 +1,205 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import type { NodiaAiRuntimePolicy } from '../../nodia-ai-runtime/config/runtime-policy.js';
+import type { NodiaAiAdapterTransport } from '../nodia-ai-adapter.service.js';
+import type { NodiaAiAdapterRequest } from '../types/nodia-ai-adapter.types.js';
+import type { GeminiNodiaAiAdapterUseCase } from './gemini-nodia-ai-adapter.use-case.js';
+import { GeminiSdkNodiaAiAdapterUseCase } from './gemini-sdk-nodia-ai-adapter.use-case.js';
+
+vi.mock('../../config/envs.config.js', () => ({
+  envs: { NODIA_AI_GEMINI_SDK_CONNECTION_ID: '4' },
+}));
+
+const policy = JSON.parse(
+  readFileSync(
+    new URL(
+      '../../../../docs/mvp/nodia-ai-v1-runtime-policy.json',
+      import.meta.url,
+    ),
+    'utf8',
+  ),
+) as NodiaAiRuntimePolicy;
+const identity = {
+  providerKey: 'gemini',
+  contractVersion: 'nodia-ai-gemini-sdk-chat/1',
+  connectionId: '4',
+} as const;
+
+async function fixture() {
+  const trace: string[] = [];
+  const events: Record<string, unknown>[] = [];
+  const request = vi.fn<NodiaAiAdapterTransport['request']>(
+    async (path, value) => {
+      if (path.endsWith('/observe'))
+        return {
+          available: true,
+          reason: null,
+          resource_key: `gemini-profile:${'a'.repeat(64)}`,
+          session_generation: 'b'.repeat(32),
+          supports_tools: true,
+        };
+      if (path.endsWith('/start'))
+        return { attempt_id: attemptId, state: 'running' };
+      if (path.endsWith('/events')) {
+        const event = events[(value as { after: number }).after];
+        expect(event).toBeDefined();
+        return {
+          attempt_id: attemptId,
+          state: event.kind === 'answer' ? 'completed' : 'running',
+          events: [event],
+        };
+      }
+      if (path.endsWith('/reply')) {
+        trace.push(`reply:${(value as { seq: number }).seq}`);
+        return { accepted: true };
+      }
+      if (path.endsWith('/cancel')) {
+        trace.push('cancel');
+        return {};
+      }
+      throw Error('unexpected private route');
+    },
+  );
+  const subject = new GeminiSdkNodiaAiAdapterUseCase(
+    { request },
+    {
+      configurationGeneration: async () => 'configuration',
+    } as unknown as GeminiNodiaAiAdapterUseCase,
+    policy,
+  );
+  const selection = {
+    mode: 'agentic',
+    connection_id: '4',
+    model_id: 'exact-fixture-model',
+    effort_id: 'medium',
+  } as const;
+  const attemptId = 'eadf13a7-4182-4793-b143-869529a38c49';
+  const observation = await subject.observe(selection);
+  const onProviderDispatch = vi.fn<
+    NonNullable<NodiaAiAdapterRequest['onProviderDispatch']>
+  >(async (ordinal) => {
+    trace.push(`reserve:${ordinal}`);
+  });
+  const onToolCall = vi.fn<NonNullable<NodiaAiAdapterRequest['onToolCall']>>(
+    async ({ name }) => {
+      trace.push(name);
+      return { total: 1 };
+    },
+  );
+  const input: NodiaAiAdapterRequest = {
+    attemptId,
+    selection,
+    canonicalPrompt: 'Fixture Productos',
+    deadlineAt: new Date(Date.now() + 20_000),
+    resourceKey: observation.resourceKey!,
+    sessionGeneration: observation.sessionGeneration,
+    configurationGeneration: observation.configurationGeneration,
+    adapterIdentity: identity,
+    onProviderDispatch,
+    onLeaseCheck: async () => undefined,
+    onToolCall,
+    tools: ['nodia_businesses_list', 'nodia_products_list'].map((name) => ({
+      name,
+      description: 'Fixture',
+      inputSchema: { type: 'object', additionalProperties: false },
+    })),
+  };
+  const proof = {
+    attempt_id: attemptId,
+    operation_ref: attemptId,
+    terminal_proof_id: '1797da24-fc13-4f29-a252-9562e071ca36',
+    resource_key: input.resourceKey,
+    session_generation: input.sessionGeneration,
+    process_closed: true,
+    outcome: 'completed',
+    observed_at: new Date().toISOString(),
+  };
+  events.push(
+    { seq: 1, kind: 'dispatch', ordinal: 1 },
+    {
+      seq: 2,
+      kind: 'tool_call',
+      call_id: 'business-id',
+      name: 'nodia_businesses_list',
+      arguments: { page: 1 },
+    },
+    { seq: 3, kind: 'dispatch', ordinal: 2 },
+    {
+      seq: 4,
+      kind: 'tool_call',
+      call_id: 'products-id',
+      name: 'nodia_products_list',
+      arguments: { q: { business_id_eq: 'fixture' } },
+    },
+    { seq: 5, kind: 'dispatch', ordinal: 3 },
+    { seq: 6, kind: 'answer', text: 'Un producto', proof },
+  );
+  return {
+    subject,
+    input,
+    trace,
+    onProviderDispatch,
+    onToolCall,
+    events,
+    proof,
+  };
+}
+
+describe('Gemini SDK private attempt', () => {
+  it('reserves each exchange before replying to the owning host and accepts the bound terminal proof', async () => {
+    const f = await fixture();
+    const answer = await f.subject.execute(f.input);
+    expect(f.trace).toEqual([
+      'reserve:1',
+      'reply:1',
+      'nodia_businesses_list',
+      'reply:2',
+      'reserve:2',
+      'reply:3',
+      'nodia_products_list',
+      'reply:4',
+      'reserve:3',
+      'reply:5',
+    ]);
+    expect(answer).toMatchObject({
+      text: 'Un producto',
+      terminalProof: { adapterIdentity: identity, processClosed: true },
+    });
+    expect(f.onToolCall.mock.calls[1][0]).toEqual({
+      callId: 'products-id',
+      name: 'nodia_products_list',
+      arguments: { q: { business_id_eq: 'fixture' } },
+    });
+  });
+  it('stops after a refused continuation permit without sending the reply or replaying', async () => {
+    const f = await fixture();
+    f.onProviderDispatch.mockImplementation(async (ordinal) => {
+      if (ordinal === 2) throw Error('execution_limit');
+    });
+    await expect(f.subject.execute(f.input)).rejects.toMatchObject({
+      outcome: 'unknown',
+    });
+    expect(f.trace).toEqual([
+      'reply:1',
+      'nodia_businesses_list',
+      'reply:2',
+      'cancel',
+    ]);
+    expect(f.onProviderDispatch).toHaveBeenCalledTimes(2);
+  });
+  it('rejects a repeated or skipped ordinal and a terminal proof for another session', async () => {
+    const changedOrdinal = await fixture();
+    changedOrdinal.events[2].ordinal = 1;
+    await expect(
+      changedOrdinal.subject.execute(changedOrdinal.input),
+    ).rejects.toMatchObject({ code: 'sdk_chat_protocol_invalid' });
+    expect(changedOrdinal.onProviderDispatch).toHaveBeenCalledOnce();
+
+    const changedProof = await fixture();
+    changedProof.proof.session_generation = 'c'.repeat(32);
+    await expect(
+      changedProof.subject.execute(changedProof.input),
+    ).rejects.toMatchObject({ code: 'adapter_terminal_proof_invalid' });
+    expect(changedProof.trace.at(-1)).toBe('cancel');
+  });
+});

@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { DataSource, EntityManager } from 'typeorm';
+import { envs } from '../../config/envs.config.js';
 import { ResolveNodiaAiAdapterUseCase } from './resolve-nodia-ai-adapter.use-case.js';
 import { RouteNodiaAiAdapterUseCase } from './route-nodia-ai-adapter.use-case.js';
 import { RouteNodiaAiReconciliationUseCase } from './route-nodia-ai-reconciliation.use-case.js';
 import type { GeminiNodiaAiAdapterUseCase } from './gemini-nodia-ai-adapter.use-case.js';
+import type { GeminiSdkNodiaAiAdapterUseCase } from './gemini-sdk-nodia-ai-adapter.use-case.js';
 import type { ApiNodiaAiAdapterUseCase } from './api-nodia-ai-adapter.use-case.js';
 import type { ApiNodiaAiRuntimeService } from '../api-nodia-ai-runtime.service.js';
 import type { CodexNodiaAiAdapterUseCase } from './codex-nodia-ai-adapter.use-case.js';
@@ -13,12 +15,14 @@ import type { NodiaAiSelection } from '../../nodia-ai-conversation/types/nodia-a
 import type {
   NodiaAiRuntimeProofRequest,
   NodiaAiRuntimeTerminalProof,
+  NodiaAiGeminiSdkRuntimeProofRequest,
 } from '../../nodia-ai-runtime/types/reconciliation.types.js';
 
 vi.mock('../../config/envs.config.js', () => ({
   envs: {
     GEMINI_MICROSERVICE_URL: 'http://127.0.0.1:8000',
     GEMINI_SERVICE_TOKEN: 'ab'.repeat(32),
+    NODIA_AI_GEMINI_SDK_CONNECTION_ID: '',
   },
 }));
 
@@ -45,6 +49,15 @@ const codexIdentity: NodiaAiRuntimeProofRequest = {
     connectionId: selection.connection_id,
   },
 };
+const sdkIdentity: NodiaAiGeminiSdkRuntimeProofRequest = {
+  ...geminiIdentity,
+  engine: 'agentic',
+  adapterIdentity: {
+    providerKey: 'gemini',
+    contractVersion: 'nodia-ai-gemini-sdk-chat/1',
+    connectionId: selection.connection_id,
+  },
+};
 function setup(provider = 'openai') {
   const row = {
     id: selection.connection_id,
@@ -67,6 +80,7 @@ function setup(provider = 'openai') {
     execute: vi.fn().mockResolvedValue({ kind: 'answer' }),
   });
   const gemini = port(),
+    geminiSdk = port(),
     codex = port(),
     api = port();
   const router = new RouteNodiaAiAdapterUseCase(
@@ -74,8 +88,9 @@ function setup(provider = 'openai') {
     gemini as unknown as GeminiNodiaAiAdapterUseCase,
     codex as unknown as CodexNodiaAiAdapterUseCase,
     api as unknown as ApiNodiaAiAdapterUseCase,
+    geminiSdk as unknown as GeminiSdkNodiaAiAdapterUseCase,
   );
-  return { row, query, resolver, gemini, codex, api, router };
+  return { row, query, resolver, gemini, geminiSdk, codex, api, router };
 }
 
 describe('NodiaAI runtime adapter routing', () => {
@@ -205,6 +220,32 @@ describe('NodiaAI runtime adapter routing', () => {
       manager,
     );
   });
+  it('requires the pinned SDK identity at execution and never substitutes CLI after a change', async () => {
+    const f = setup('gemini');
+    const request = {
+      selection,
+      attemptId: sdkIdentity.attemptId,
+      canonicalPrompt: 'fixture',
+      deadlineAt: new Date(Date.now() + 1000),
+      resourceKey: sdkIdentity.resourceKey,
+      sessionGeneration: sdkIdentity.sessionGeneration,
+      configurationGeneration: 'fixture',
+    };
+    try {
+      envs.NODIA_AI_GEMINI_SDK_CONNECTION_ID = selection.connection_id;
+      await f.router.observe(selection);
+      await expect(f.router.execute(request)).rejects.toMatchObject({ code: 'adapter_configuration_changed' });
+      await f.router.execute({ ...request, adapterIdentity: sdkIdentity.adapterIdentity });
+      envs.NODIA_AI_GEMINI_SDK_CONNECTION_ID = '';
+      await expect(f.router.execute({ ...request, adapterIdentity: sdkIdentity.adapterIdentity }))
+        .rejects.toMatchObject({ code: 'adapter_configuration_changed' });
+    } finally {
+      envs.NODIA_AI_GEMINI_SDK_CONNECTION_ID = '';
+    }
+    expect(f.geminiSdk.observe).toHaveBeenCalledOnce();
+    expect(f.geminiSdk.execute).toHaveBeenCalledOnce();
+    expect(f.gemini.execute).not.toHaveBeenCalled();
+  });
   it('recovers/ACKs by the persisted schema identity without querying mutable connections', async () => {
     const gemini = {
       reconcile: vi.fn(async (request) => request),
@@ -222,7 +263,7 @@ describe('NodiaAI runtime adapter routing', () => {
         acknowledge: vi.fn(),
       } as unknown as ApiNodiaAiRuntimeService,
     );
-    for (const request of [geminiIdentity, codexIdentity]) {
+    for (const request of [geminiIdentity, codexIdentity, sdkIdentity]) {
       await router.reconcile(request, new AbortController().signal);
       await router.acknowledge(
         {
@@ -235,10 +276,11 @@ describe('NodiaAI runtime adapter routing', () => {
         new AbortController().signal,
       );
     }
-    expect(gemini.reconcile).toHaveBeenCalledOnce();
+    expect(gemini.reconcile).toHaveBeenCalledTimes(2);
+    expect(gemini.reconcile.mock.calls[1][0]).toEqual(sdkIdentity);
     expect(codex.reconcile).toHaveBeenCalledOnce();
     expect(codex.reconcile.mock.calls[0][0]).toEqual(codexIdentity);
-    expect(gemini.acknowledge).toHaveBeenCalledOnce();
+    expect(gemini.acknowledge).toHaveBeenCalledTimes(2);
     expect(codex.acknowledge).toHaveBeenCalledOnce();
   });
   it('rejects mixed/fabricated runtime identities before any recovery transport', async () => {
