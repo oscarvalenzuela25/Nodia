@@ -506,7 +506,10 @@ describe("ProductInvoiceImport Component", () => {
 
   it("resumes an uncertain confirmation through its receipt and reuses the same command only on explicit retry", async () => {
     setupCashBusiness();
-    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("DRAFT-PENDING"));
+    const analysis = syntheticAnalysis("DRAFT-PENDING");
+    analysis.data.items[0].quantity = 6;
+    analysis.total_amount = 714;
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(analysis);
     vi.mocked(cashServices.sendCashMutation).mockRejectedValueOnce(new AxiosError("Synthetic network error"));
     vi.mocked(cashServices.getCashReceipt).mockImplementationOnce(async (_, request_key) => ({
       status: "unconfirmed", request_key,
@@ -519,6 +522,8 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(screen.getByTestId("analyze-invoice-btn"));
     const save = await screen.findByTestId("submit-invoice-products");
     await waitFor(() => expect(save).toBeEnabled());
+    const row = within(screen.getByTestId("invoice-row-0"));
+    expect(row.getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") })).toHaveValue("6");
     await user.click(save);
     await screen.findByRole("button", { name: i18n.t("business:cash.receipt_check") });
     const back = screen.getByRole("button", { name: i18n.t("business:back_to_catalog") });
@@ -529,6 +534,9 @@ describe("ProductInvoiceImport Component", () => {
 
     const reopened = renderWithClient(invoiceImporter);
     const [business, key, command] = vi.mocked(cashServices.sendCashMutation).mock.calls[0];
+    expect(command).toMatchObject({ operation: "invoice_ocr_confirm", fields: { items: [{
+      kind: "create", line: { quantity: 6 }, stock_action: { mode: "add", quantity: 6 },
+    }] } });
     await user.click(screen.getByRole("button", { name: "Retomar borrador" }));
     await waitFor(() => expect(cashServices.getCashReceipt).toHaveBeenCalledWith(business, key, command));
     expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
@@ -786,6 +794,9 @@ describe("ProductInvoiceImport Component", () => {
     await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
     await user.click(screen.getByTestId("analyze-invoice-btn"));
     const actions = await screen.findByTestId("invoice-row-actions-0");
+    const row = within(screen.getByTestId("invoice-row-0"));
+    const stock = () => row.getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") });
+    expect(stock()).toHaveValue("4");
     const openDivision = async () => {
       await user.click(actions);
       await user.click(screen.getByRole("menuitem", { name: "Ajustar precios y stock" }));
@@ -809,11 +820,10 @@ describe("ProductInvoiceImport Component", () => {
     expect(first.getByText("4 × 4 = 16 para stock")).toBeVisible();
     await user.click(first.getByRole("checkbox", { name: i18n.t("business:product_cost_tax") }));
     await user.click(save);
-    const row = within(screen.getByTestId("invoice-row-0"));
     expect(row.getByText("$50")).toBeInTheDocument();
     expect(row.getByText("$119")).toBeInTheDocument();
     expect(row.getByText("$80")).toBeInTheDocument();
-    expect(row.getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") })).toHaveValue("16");
+    expect(stock()).toHaveValue("16");
     expect(row.getByRole("img", { name: "Esta fila tiene precios divididos por 2" })).toHaveTextContent("÷2");
     await waitFor(() => expect(actions).toHaveFocus());
     const reopened = await openDivision();
@@ -822,6 +832,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(reopenedMultiplier).toHaveValue("4");
     fireEvent.change(reopenedMultiplier, { target: { value: "2" } });
     await user.click(reopened.getByRole("button", { name: "Cancelar" }));
+    expect(stock()).toHaveValue("16");
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
 
     await user.click(screen.getByTestId("submit-invoice-products"));
@@ -848,6 +859,7 @@ describe("ProductInvoiceImport Component", () => {
       ocr_stock_multiplier: 4,
     }], meta: cashPage });
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("PRICE-REMEMBERED", "PACK"));
+    mockConfirmation();
     renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
     await selectProvider();
     await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
@@ -857,9 +869,24 @@ describe("ProductInvoiceImport Component", () => {
     expect(row.getByText("$50")).toBeInTheDocument();
     expect(row.getByText("$119")).toBeInTheDocument();
     expect(row.getByText("$80")).toBeInTheDocument();
+    expect(row.getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") })).toHaveValue("4");
     expect(row.getByText("1 × 4 = 4 para stock")).toBeVisible();
     expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(1);
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
+
+    const save = screen.getByTestId("submit-invoice-products");
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledWith(cashBusinessId, expect.any(String), expect.objectContaining({
+      operation: "invoice_ocr_confirm",
+      fields: expect.objectContaining({ items: [expect.objectContaining({
+        kind: "update",
+        product_id: "12",
+        line: expect.objectContaining({ quantity: 1 }),
+        stock_action: { mode: "add", quantity: 4 },
+        line_stock_multiplier: 4,
+      })] }),
+    })));
   });
 
   it("prevalidates a missing update version before the invoice POST and retains the reviewed row", async () => {
@@ -1385,15 +1412,19 @@ describe("ProductInvoiceImport Component", () => {
     await waitFor(() => expect(save).toBeEnabled());
     const stockAmountName = i18n.t("business:ocr_stock_amount");
     const row = await screen.findByTestId("invoice-row-0");
-    expect(within(row).getByRole("textbox", { name: stockAmountName })).toHaveValue("");
+    expect(within(row).getByRole("textbox", { name: stockAmountName })).toHaveValue("1");
     await user.click(screen.getByTestId("invoice-row-actions-0"));
     await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
     const editor = within(screen.getByRole("dialog"));
     expect(editor.getByLabelText(i18n.t("business:stock_tracking.track"))).toBeChecked();
+    const editorStock = editor.getByRole("textbox", { name: stockAmountName });
+    expect(editorStock).toHaveValue("1");
+    await user.clear(editorStock);
+    await user.type(editorStock, "7");
     await user.click(editor.getByRole("switch", { name: i18n.t("business:stock_tracking.allow_zero_sales") }));
     await user.click(screen.getByTestId("save-row-edit"));
     const stock = await within(row).findByRole("textbox", { name: stockAmountName });
-    expect(stock).toHaveValue("");
+    expect(stock).toHaveValue("7");
     expect(within(row).getByText(/Saldo guardado: 0/)).toBeInTheDocument();
     fireEvent.change(stock, { target: { value: "1,2345" } });
     expect(stock).toHaveAttribute("aria-invalid", "true");
@@ -1404,6 +1435,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(stock).toHaveAccessibleDescription(/Saldo resultante/);
     await user.clear(stock);
     await user.click(within(row).getByRole("button", { name: /Sumar al stock/ }));
+    expect(stock).toHaveValue("");
     await user.type(stock, "0");
     expect(within(row).getByRole("button", { name: /Reemplazar el stock/ })).toBeInTheDocument();
     expect(within(row).getByText(/Saldo resultante: 0/)).toBeInTheDocument();

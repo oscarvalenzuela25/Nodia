@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  exactSaleQuantityReport,
   roundedSaleLineTotal,
   saleQuantityThousandths,
   saleQuantityTransformer,
@@ -44,16 +43,5 @@ describe('exact fractional sale quantities', () => {
     expect(saleQuantityTransformer.to(0.001)).toBe(0.001);
     for (const value of ['1.0001', '', '1e3', 'NaN', '2147483647.001'])
       expect(() => saleQuantityTransformer.from(value)).toThrow();
-  });
-  it('canonicalizes aggregate decimal text without converting it to Number', () => {
-    expect(exactSaleQuantityReport('18446744073709551614.125')).toBe(
-      '18446744073709551614.125',
-    );
-    expect(exactSaleQuantityReport('1.250')).toBe('1.25');
-    expect(exactSaleQuantityReport('0.000')).toBe('0');
-    for (const value of ['1.0001', '-1', '1e3', 0, null])
-      expect(() => exactSaleQuantityReport(value)).toThrow(
-        'business:sale_report_invalid',
-      );
   });
 });

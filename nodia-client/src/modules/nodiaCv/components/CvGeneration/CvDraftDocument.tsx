@@ -1,147 +1,140 @@
 import { Fragment } from "react";
-import { Box, Chip, Divider, Paper, Stack, Typography } from "@mui/material";
+import { Box, Paper } from "@mui/material";
 import { useTranslation } from "react-i18next";
-import type { CvRequirement } from "../../infrastructure/generationSchema";
+import { cvDefaultPdfTemplate, type CvRequirement } from "../../infrastructure/generationSchema";
+import type { CvPdfTemplate } from "../../infrastructure/pdfVersions";
 import type { CvGenerationView } from "../../infrastructure/useCvGenerationWorkflow";
-import { cvLineFactIds, type CvPreviewPresentation } from "./previewPresentation";
-import { cvEvidenceHighlight } from "./styles";
+import type { CvPreviewPart, CvPreviewPresentation } from "./previewPresentation";
+import { cvDraftDocumentStyle, cvEvidenceHighlight } from "./styles";
 
 type Props = {
   view: CvGenerationView;
   presentation: CvPreviewPresentation;
   activeRequirement: CvRequirement | null;
+  template?: CvPdfTemplate;
 };
 
-export default function CvDraftDocument({ view, presentation, activeRequirement }: Props) {
+function TextParts({ parts, highlighted }: { parts: CvPreviewPart[]; highlighted: ReadonlySet<string> }) {
+  return parts.map(({ id, before, text, factIds, emphasis }) => (
+    <Fragment key={id}>
+      {before}
+      <Box component={emphasis ? "strong" : "span"}
+        data-cv-evidence-highlighted={factIds.some((factId) => highlighted.has(factId)) || undefined}
+        sx={cvEvidenceHighlight}>
+        {text}
+      </Box>
+    </Fragment>
+  ));
+}
+
+export default function CvDraftDocument({ view, presentation, activeRequirement, template = cvDefaultPdfTemplate }: Props) {
   const { receipt, profile } = view;
   const { t } = useTranslation("nodiaCv", { lng: receipt.language });
   const highlightedFacts = new Set(activeRequirement?.evidenceIds);
   const highlightedRequirementId = activeRequirement?.id;
-  const factHighlight = (ids: readonly string[]) => ids.some((id) => highlightedFacts.has(id)) || undefined;
   const requirementHighlight = (ids: readonly string[]) =>
     (highlightedRequirementId !== undefined && ids.includes(highlightedRequirementId)) || undefined;
-  const contact = [
-    profile.contact.location,
-    profile.contact.email,
-    profile.contact.phone,
-    profile.contact.linkedin_url,
-    profile.contact.github_url,
-    profile.contact.portfolio_url,
-  ].filter(Boolean);
-  const showTechnologies = presentation.technologies.length > 0;
+  const { location, email, phone, linkedin_url, github_url, portfolio_url } = profile.contact;
+  const contact = [location, email, phone].filter(Boolean);
+  const links = [linkedin_url, github_url, portfolio_url].filter(Boolean);
   const workReferences = receipt.kind === "profile"
     ? (profile.work_references ?? []).filter(reference => reference.include_in_general_cv)
     : [];
+
   return (
-    <Stack
-      component={Paper}
-      role="article"
-      lang={receipt.language}
-      variant="outlined"
-      spacing={2.25}
-      sx={{
-        p: { xs: 2, sm: 3 },
-        minWidth: 0,
-        overflowWrap: "anywhere",
-        borderRadius: 2,
-        bgcolor: "background.paper",
-      }}
-    >
-      <Box component="header">
-        <Typography component="h3" variant="h5" sx={{ fontWeight: 750, lineHeight: 1.2 }}>
-          {profile.full_name}
-        </Typography>
-        {profile.professional_title && (
-          <Typography data-cv-evidence-highlighted={factHighlight(presentation.titleFactIds)}
-            sx={[{ mt: 0.5, fontWeight: 600 }, cvEvidenceHighlight]}>
-            {profile.professional_title}
-          </Typography>
+    <Paper component="article" lang={receipt.language} variant="outlined" data-cv-template={template}
+      sx={cvDraftDocumentStyle(template)}>
+      <Box component="header" className="CvDraftDocument-header">
+        <Box component="h3" className="CvDraftDocument-name">{profile.full_name}</Box>
+        {presentation.titles.length > 0 && (
+          <Box component="p" className="CvDraftDocument-titles">
+            <TextParts parts={presentation.titles} highlighted={highlightedFacts} />
+          </Box>
         )}
         {contact.length > 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            {contact.join(" · ")}
-          </Typography>
+          <Box component="p" className="CvDraftDocument-contact">{contact.join(" · ")}</Box>
+        )}
+        {links.length > 0 && (
+          <Box component="p" className="CvDraftDocument-contact">{links.join(" · ")}</Box>
         )}
       </Box>
-      <Divider />
-      {presentation.bySection.map(({ section, groups }) => (
-        <Fragment key={section}>
-          {section === "skills" && showTechnologies && (
-            <Stack component="section" spacing={1}>
-              <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
-                {t("document_technical_skills")}
-              </Typography>
-              <Stack component="ul" sx={{ flexDirection: "row", flexWrap: "wrap", gap: 1, listStyle: "none", m: 0, p: 0 }}>
-                {presentation.technologies.map(({ key, name, factIds, requirementIds }) => (
-                  <Chip key={key} component="li" label={name} size="small" variant="outlined"
-                    data-cv-evidence-highlighted={factHighlight(factIds) || requirementHighlight(requirementIds)}
-                    sx={[{
-                      maxWidth: "100%", height: "auto", minHeight: 24,
-                      "& .MuiChip-label": { whiteSpace: "normal", overflowWrap: "anywhere", py: 0.25 },
-                    }, cvEvidenceHighlight]} />
-                ))}
-              </Stack>
-            </Stack>
-          )}
-          {groups.length > 0 && (
-            <Stack component="section" spacing={1}>
-              <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
-                {t("document_sections." + section)}
-              </Typography>
-              {groups.map(({ id, heading, lines }) => (
-                <Stack key={id} spacing={0.25}>
+      {presentation.bySection.map(({ section, groups }) => section === "technical-skills" ? (
+        <Box component="section" key={section}>
+          <Box component="h4" className="CvDraftDocument-sectionTitle">{t("document_technical_skills")}</Box>
+          <Box component="p">
+            {presentation.technologies.map(({ key, name, factIds, requirementIds }, index) => (
+              <Fragment key={key}>
+                {index > 0 && ", "}
+                <Box component="span" sx={cvEvidenceHighlight} data-cv-evidence-highlighted={
+                  factIds.some((factId) => highlightedFacts.has(factId)) || requirementHighlight(requirementIds)
+                }>
+                  {name}
+                </Box>
+              </Fragment>
+            ))}
+          </Box>
+        </Box>
+      ) : (
+        <Box component="section" key={section}>
+          <Box component="h4" className="CvDraftDocument-sectionTitle">{t("document_sections." + section)}</Box>
+          {groups.map(({ id, heading, period, details }) => (
+            <Box key={id} className="CvDraftDocument-entry">
+              {(heading || period) && (
+                <Box className="CvDraftDocument-entryHeader">
                   {heading && (
-                    <Typography component="h5" variant="body2"
-                      data-cv-evidence-highlighted={factHighlight([heading.id])}
-                      sx={[{ fontWeight: 700 }, cvEvidenceHighlight]}>
-                      {heading.text}
-                    </Typography>
+                    <Box component="h5">
+                      <TextParts parts={heading.parts} highlighted={highlightedFacts} />
+                    </Box>
                   )}
-                  {lines.map((line) => (
-                    <Typography key={line.id} variant="body2"
-                      data-cv-evidence-highlighted={factHighlight(cvLineFactIds(line))}
-                      sx={[{ whiteSpace: "pre-wrap" }, cvEvidenceHighlight]}>
-                      {line.text}
-                    </Typography>
+                  {period && (
+                    <Box component="p" className="CvDraftDocument-period" sx={cvEvidenceHighlight}
+                      data-cv-evidence-highlighted={period.factIds.some((factId) => highlightedFacts.has(factId)) || undefined}>
+                      {period.text}
+                    </Box>
+                  )}
+                </Box>
+              )}
+              {details.map((detail) => detail.kind === "text" ? (
+                <Box component="p" key={detail.line.id} className="CvDraftDocument-detail">
+                  {detail.line.prefix}
+                  <TextParts parts={detail.line.parts} highlighted={highlightedFacts} />
+                </Box>
+              ) : (
+                <Box component="ul" key={detail.id} className="CvDraftDocument-bullets">
+                  {detail.lines.map((line) => (
+                    <Box component="li" key={line.id} className="CvDraftDocument-detail">
+                      <TextParts parts={line.parts} highlighted={highlightedFacts} />
+                    </Box>
                   ))}
-                </Stack>
+                </Box>
               ))}
-            </Stack>
-          )}
-        </Fragment>
+            </Box>
+          ))}
+        </Box>
       ))}
       {presentation.confirmed.length > 0 && (
-        <Stack component="section" spacing={0.75}>
-          <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
-            {t("document_confirmed_evidence")}
-          </Typography>
+        <Box component="section">
+          <Box component="h4" className="CvDraftDocument-sectionTitle">{t("document_confirmed_evidence")}</Box>
           {presentation.confirmed.map(({ key, source, detail, requirementIds }) => (
-            <Box key={key} data-cv-evidence-highlighted={requirementHighlight(requirementIds)} sx={cvEvidenceHighlight}>
-              <Typography variant="body2" sx={{ fontWeight: 650 }}>
-                {source}
-              </Typography>
-              <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>
-                {detail}
-              </Typography>
+            <Box key={key} className="CvDraftDocument-entry"
+              data-cv-evidence-highlighted={requirementHighlight(requirementIds)} sx={cvEvidenceHighlight}>
+              <Box component="h5">{source}</Box>
+              <Box component="p" className="CvDraftDocument-detail">{detail}</Box>
             </Box>
           ))}
-        </Stack>
+        </Box>
       )}
       {workReferences.length > 0 && (
-        <Stack component="section" spacing={1}>
-          <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
-            {t("sections.work_references")}
-          </Typography>
+        <Box component="section">
+          <Box component="h4" className="CvDraftDocument-sectionTitle">{t("sections.work_references")}</Box>
           {workReferences.map(({ id, full_name, relationship, phone }) => (
-            <Box key={id}>
-              <Typography component="h5" variant="body2" sx={{ fontWeight: 700 }}>
-                {full_name}
-              </Typography>
-              <Typography variant="body2">{relationship ? `${relationship} · ${phone}` : phone}</Typography>
+            <Box key={id} className="CvDraftDocument-entry">
+              <Box component="h5">{full_name}</Box>
+              <Box component="p">{relationship ? `${relationship} · ${phone}` : phone}</Box>
             </Box>
           ))}
-        </Stack>
+        </Box>
       )}
-    </Stack>
+    </Paper>
   );
 }

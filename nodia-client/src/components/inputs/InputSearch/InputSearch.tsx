@@ -1,9 +1,10 @@
 import type { FC, ChangeEvent, FocusEvent } from "react";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { InputAdornment, IconButton } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
+import { INPUT_SEARCH_DEBOUNCE_MS } from "./constants";
 import type { InputSearchProps } from "./types";
 import { SearchTextField } from "./styles";
 
@@ -18,7 +19,7 @@ const InputSearch: FC<InputSearchProps> = ({
   size = "small",
   variant = "standard",
   className,
-  debounceMs = 300,
+  debounceMs = INPUT_SEARCH_DEBOUNCE_MS,
   onFocus,
   onBlur,
   autoFocus = false,
@@ -28,6 +29,11 @@ const InputSearch: FC<InputSearchProps> = ({
   const [prevValue, setPrevValue] = useState<string>(value);
   const [internalValue, setInternalValue] = useState<string>(value);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPendingSearch = useCallback(() => {
+    if (timerRef.current === null) return;
+    clearTimeout(timerRef.current);
+    timerRef.current = null;
+  }, []);
   const onChangeRef = useRef(onChange);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const initialFocusRef = useRef<{ origin: Element | null; handled: boolean } | null>(null);
@@ -39,7 +45,7 @@ const InputSearch: FC<InputSearchProps> = ({
     setInternalValue(value);
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
 
@@ -57,14 +63,8 @@ const InputSearch: FC<InputSearchProps> = ({
     }
   }, [autoFocus, disabled]);
 
-  // Cleanup pending timer on unmount
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) {
-        clearTimeout(timerRef.current);
-      }
-    };
-  }, []);
+  // A replacement value supersedes the term awaiting submission.
+  useLayoutEffect(() => cancelPendingSearch, [cancelPendingSearch, value]);
 
   // Restore focus if the input was focused before being disabled
   useEffect(() => {
@@ -87,9 +87,7 @@ const InputSearch: FC<InputSearchProps> = ({
     setInternalValue(newValue);
     isFocusedRef.current = true;
 
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
+    cancelPendingSearch();
 
     if (debounceMs <= 0) {
       onChangeRef.current(newValue);
@@ -98,6 +96,7 @@ const InputSearch: FC<InputSearchProps> = ({
     }
 
     timerRef.current = setTimeout(() => {
+      timerRef.current = null;
       onChangeRef.current(newValue);
       // Ensure focus remains on input after search execution
       if (isFocusedRef.current) {
@@ -107,9 +106,7 @@ const InputSearch: FC<InputSearchProps> = ({
   };
 
   const handleClear = () => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
+    cancelPendingSearch();
     setInternalValue("");
     onChangeRef.current("");
     onClear?.();

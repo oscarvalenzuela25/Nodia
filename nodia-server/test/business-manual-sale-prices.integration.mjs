@@ -453,8 +453,8 @@ export async function verifyManualSaleLinePrices({ db, actor, check }) {
       });
       const [result] = await db.query(compiled.sql, compiled.parameters);
       assert.equal(result.totals.m0, '3911');
-      const summary = await read.summary(business, {}, actor);
-      assert.equal(summary.total_amount, '9911');
+      const { meta } = await read.list(business, { status: 'completed' }, actor);
+      assert.equal(meta.total_amount, '9911');
       assert.deepEqual((await snapshot()).products, catalog);
     },
   );

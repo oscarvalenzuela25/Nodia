@@ -4,6 +4,7 @@ import { cashCatalogIdSchema, cashUuidSchema, cashVersionSchema } from "../../..
 import type { CashMutationAttempt, CashScope, OcrConfirmationFields } from "../../../../../../infrastructure/cashTypes";
 import { INVOICE_UPDATE_FIELDS, type InvoiceProvisionalRow } from "./helpers";
 import { MAX_OCR_CONFIRMATION_ROWS } from "./invoiceOcrConfirmation";
+import type { InvoiceStockReview } from "./invoiceStock";
 
 export type InvoiceDraftProvider = { businessId: string; id: string; name?: string; tax: number | null };
 
@@ -23,6 +24,10 @@ export type InvoiceOcrDraft = {
   review: InvoiceDraftReview;
   pending?: CashMutationAttempt;
   rejection?: string;
+};
+
+type StoredInvoiceRow = Omit<InvoiceProvisionalRow, "stockReview"> & {
+  stockReview?: Omit<InvoiceStockReview, "quantity"> & { quantity?: string | null };
 };
 
 const invalidDraft = () => new Error("invalid_invoice_ocr_draft");
@@ -66,7 +71,7 @@ const reviewRowShape = reviewPrices.extend(productOptions.shape).extend({
     allowZeroSales: z.boolean(),
     observedAllowZeroSales: z.boolean(),
     mode: z.enum(["add", "replace"]),
-    quantity: z.string().optional(),
+    quantity: z.string().nullable().optional(),
     savedMultiplier: draftNumber.optional(),
     multiplierOverride: z.looseObject({ value: draftNumber, remember: z.boolean() }).optional(),
   }).optional(),
@@ -108,7 +113,7 @@ const storedDraft = z.strictObject({
   id: cashUuidSchema,
   review: z.strictObject({
     provider: z.strictObject({ businessId: cashUuidSchema, id: cashCatalogIdSchema, name: z.string().optional(), tax: z.number().nullable() }),
-    rows: z.array(z.custom<InvoiceProvisionalRow>((row) => reviewRowShape.safeParse(row).success)),
+    rows: z.array(z.custom<StoredInvoiceRow>((row) => reviewRowShape.safeParse(row).success)),
     code: z.string(),
     total: draftNumber,
     issueDate: z.string(),
@@ -160,9 +165,20 @@ export function decodeInvoiceOcrDraft(data: string, file: File, scope: CashScope
     pending.fields.invoice.provider_id !== review.provider.id || pending.fields.items.length !== review.rows.length)) {
     throw invalidDraft();
   }
+
+  // Older drafts used null for an untouched new product. A pending command already omitted that adjustment.
+  const legacyQuantity = pending ? "" : undefined;
+  const rows = review.rows.map(({ stockReview, ...row }) => stockReview ? {
+    ...row,
+    stockReview: {
+      ...stockReview,
+      quantity: stockReview.quantity === null ? legacyQuantity : stockReview.quantity,
+    },
+  } : row);
+
   return {
     id,
-    review: { ...review, file },
+    review: { ...review, file, rows },
     ...(pending ? { pending: {
       scope: { ...scope },
       requestKey: pending.requestKey,

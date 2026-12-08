@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import InputSearch from "../../../../../src/components/inputs/InputSearch";
@@ -65,29 +65,45 @@ describe("InputSearch", () => {
     expect(input).toHaveValue("Juan");
   });
 
-  it("updates input display immediately and triggers onChange after debounce when typed", async () => {
-    const handleChange = vi.fn();
-    const user = userEvent.setup();
+  it("displays typing immediately and waits 650 ms after the latest edit", () => {
+    vi.useFakeTimers();
+    try {
+      const handleChange = vi.fn();
+      render(<InputSearch value="" onChange={handleChange} />);
+      const input = screen.getByRole("textbox");
 
-    render(
-      <InputSearch
-        value=""
-        onChange={handleChange}
-        placeholder="Buscar..."
-        debounceMs={150}
-      />
-    );
+      fireEvent.change(input, { target: { value: "pa" } });
+      expect(input).toHaveValue("pa");
+      vi.advanceTimersByTime(600);
+      expect(handleChange).not.toHaveBeenCalled();
 
-    const input = screen.getByPlaceholderText("Buscar...");
-    await user.type(input, "hello");
+      fireEvent.change(input, { target: { value: "pan" } });
+      expect(input).toHaveValue("pan");
+      vi.advanceTimersByTime(649);
+      expect(handleChange).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(handleChange).toHaveBeenCalledExactlyOnceWith("pan");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
-    // Input display is updated immediately
-    expect(input).toHaveValue("hello");
+  it("cancels a pending search when its controlled value is replaced", () => {
+    vi.useFakeTimers();
+    try {
+      const handleChange = vi.fn();
+      const { rerender } = render(<InputSearch value="café" onChange={handleChange} />);
+      const input = screen.getByRole("textbox");
 
-    // Before debounce time finishes, handleChange is not yet called with full word
-    await waitFor(() => {
-      expect(handleChange).toHaveBeenCalledWith("hello");
-    });
+      fireEvent.change(input, { target: { value: "pan" } });
+      rerender(<InputSearch value="leche" onChange={handleChange} />);
+      vi.advanceTimersByTime(650);
+
+      expect(input).toHaveValue("leche");
+      expect(handleChange).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("triggers onChange immediately when debounceMs is 0", async () => {

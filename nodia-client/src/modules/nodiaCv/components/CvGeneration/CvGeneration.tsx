@@ -731,7 +731,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
             </Box>
           )}
           {preview && draftView ? (
-            <CvDraftDocument view={draftView} presentation={preview} activeRequirement={activeRequirement} />
+            <CvDraftDocument view={draftView} presentation={preview} activeRequirement={activeRequirement} template={template} />
           ) : (general ? inputsBusy : workflow.status.isLoading) ? (
             <Skeleton loading name="cv-draft-preview">
               <Box sx={{ height: 180 }} />

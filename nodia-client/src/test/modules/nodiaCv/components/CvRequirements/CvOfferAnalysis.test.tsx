@@ -152,7 +152,7 @@ describe("offer requirements and their evidence", () => {
     expect(screen.getByText("04/2021 - 09/2024")).toHaveAttribute("data-cv-evidence-highlighted");
     document.rerender(<CvDraftDocument view={updated} presentation={presented} activeRequirement={requirements[0]} />);
     expect(screen.getAllByText("Docker")).toHaveLength(1);
-    expect(screen.getByText("Docker").closest("li")).toHaveAttribute("data-cv-evidence-highlighted");
+    expect(screen.getByText("Docker")).toHaveAttribute("data-cv-evidence-highlighted");
     expect(screen.getByText("Applied Docker").parentElement).toHaveAttribute("data-cv-evidence-highlighted");
     expect(screen.queryByText("Kubernetes")).not.toBeInTheDocument();
   });

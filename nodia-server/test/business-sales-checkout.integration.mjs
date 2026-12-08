@@ -314,17 +314,15 @@ export async function verifyDirectSaleCheckout({
     },
   );
   await check(
-    'checkout reports and public reads include the completed sale immediately with immutable snapshots',
+    'checkout list and detail include the completed sale immediately with immutable snapshots',
     async () => {
       const [reference] = await db.query(
         "SELECT count(*)::text AS n,sum(total_amount)::text AS amount FROM sales WHERE business_id=$1 AND status='completed'",
         [business],
       );
-      const summary = await read.summary(business, {}, actor);
-      assert.equal(summary.sales_count, reference.n);
-      assert.equal(summary.total_amount, reference.amount);
       const listing = await read.list(business, { status: 'completed' }, actor);
       assert.equal(String(listing.meta.total), reference.n);
+      assert.equal(listing.meta.total_amount, reference.amount);
       assert.deepEqual(
         await read.get(business, completed.id, actor),
         completed,
@@ -569,12 +567,14 @@ export async function verifyDirectSaleCheckout({
     assert.equal(row.record_payment.payment_method, 'card');
     assert.deepEqual(await json('/' + row.record_payment.id, 200), row);
     await json('?payment_method=mixed', 400);
-    await json('/reports/summary?payment_method=card', 400);
     await assert.rejects(() => read.get(isolated, row.record_payment.id, other, undefined, 'payment_records'));
-    const summary = await read.summary(isolated, {}, actor);
-    assert.equal(summary.sales_count, '3');
-    assert.equal(summary.total_amount, '6000');
-    assert.equal(summary.units_sold, '4');
+    const completed = await read.list(isolated, { status: 'completed' }, actor);
+    assert.equal(completed.meta.total_items, 3);
+    assert.equal(completed.meta.total_amount, '6000');
+    assert.equal(
+      completed.data.flatMap(({ items }) => items).reduce((quantity, item) => quantity + item.quantity, 0),
+      4,
+    );
 
     const source = readFileSync(new URL('../src/nodia-ai-products/contracts/sales.schema.json', import.meta.url), 'utf8');
     const family = createNodiaAiSalesToolFamily(source, read);
@@ -601,7 +601,8 @@ export async function verifyDirectSaleCheckout({
     const cancelled = await json('?status=cancelled&search=' + sale.id, 200);
     assert.equal(cancelled.meta.total, 3);
     assert.equal(cancelled.meta.total_amount, '3000');
-    assert.equal((await read.summary(isolated, {}, actor)).total_amount, '3000');
+    const remaining = await read.list(isolated, { status: 'completed' }, actor);
+    assert.equal(remaining.meta.total_amount, '3000');
     assert.deepEqual(await balance(), { stock: '4', version: 2 });
   });
 }

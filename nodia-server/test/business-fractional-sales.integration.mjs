@@ -393,43 +393,26 @@ try {
     },
   );
   await check(
-    'native summary and ranking preserve complete quantities partitioned by frozen unit',
+    'sale list preserves complete totals and historical measurement units',
     async () => {
-      const summary = await read.summary(business, {}, actor);
-      assert.equal(summary.total_amount, '18771');
-      assert.equal(summary.sales_count, '3');
-      assert.deepEqual(summary.average_ticket, {
-        numerator: '18771',
-        denominator: '3',
-      });
-      assert.equal(summary.units_sold, '2.5');
-      assert.deepEqual(
-        Object.fromEntries(
-          summary.quantity_by_unit.map((row) => [
-            row.measurement_unit,
-            row.quantity,
-          ]),
-        ),
-        { unit: '2.5', kg: '2.345', g: '0.501', bundle: '1.25' },
+      const { data, meta } = await read.list(
+        business,
+        { status: 'completed' },
+        actor,
       );
-      const top = await read.topProducts(business, { limit: 100 }, actor);
-      assert.equal(
-        top.data.filter((row) => row.product_id === kg.id).length,
-        2,
-      );
+      assert.equal(meta.total_amount, '18771');
+      assert.equal(meta.total_items, 3);
+      const productLines = data
+        .flatMap(({ items }) => items)
+        .filter(({ product_id }) => product_id === kg.id);
+      assert.equal(productLines.length, 2);
       assert.deepEqual(
-        new Set(
-          top.data
-            .filter((row) => row.product_id === kg.id)
-            .map((row) => row.measurement_unit),
-        ),
+        new Set(productLines.map(({ measurement_unit_snapshot }) => measurement_unit_snapshot)),
         new Set(['kg', 'g']),
       );
       assert.equal(
-        top.data.find(
-          (row) => row.product_id === kg.id && row.measurement_unit === 'kg',
-        ).units_sold,
-        '2.345',
+        productLines.find(({ measurement_unit_snapshot }) => measurement_unit_snapshot === 'kg')?.quantity,
+        2.345,
       );
     },
   );

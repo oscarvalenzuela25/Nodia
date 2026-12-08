@@ -27,7 +27,6 @@ export function observeInvoiceStock(product?: Pick<ProductEntity, "track_stock" 
     observedTracking: tracking, observedBalance, tracking, mode: "add",
     observedAllowZeroSales: allowZeroSales, allowZeroSales,
     savedMultiplier: product?.ocr_stock_multiplier ?? undefined,
-    ...(product ? {} : { quantity: "" }),
   };
 }
 

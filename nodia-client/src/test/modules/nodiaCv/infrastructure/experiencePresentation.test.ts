@@ -27,12 +27,9 @@ describe("CV employment presentation", () => {
       i18n.getFixedT("en", "nodiaCv"),
     );
 
-    expect(presented.heading?.text).toBe("Cinderfield Systems");
-    expect(presented.lines.map(({ text }) => text)).toEqual([
-      "Software Engineer",
-      "04/2021 - 09/2024",
-      "Reviewed TypeScript releases",
-    ]);
+    expect(presented.heading.map(({ text }) => text)).toEqual(["Software Engineer", "Cinderfield Systems"]);
+    expect(presented.period).toEqual({ text: "04/2021 - 09/2024", factIds: ["e5", "e4"] });
+    expect(presented.lines.map(({ text }) => text)).toEqual(["Reviewed TypeScript releases"]);
   });
 
   it("labels a known start without assuming an unknown end and expresses only explicit current status", () => {
@@ -41,12 +38,13 @@ describe("CV employment presentation", () => {
       cvExperiencePresentation(
         experience({ position: "Ingeniera", status, ...(start ? { start_month: start } : {}) }),
         t,
-      ).lines.map(({ text }) => text);
+      ).period?.text;
 
-    expect(dates("unspecified")).toEqual(["Inicio: 04/2021"]);
-    expect(dates("current")).toEqual(["04/2021 - Actualidad"]);
-    expect(dates("finished")).toEqual(["Inicio: 04/2021", "Estado: Finalizado"]);
-    expect(dates("current", "")).toEqual(["Estado: Actualidad"]);
-    expect(dates("unspecified", "")).toEqual([]);
+    expect(dates("unspecified")).toBe("Inicio: 04/2021");
+    expect(dates("current")).toBe("04/2021 - Actualidad");
+    expect(dates("finished")).toBe("Inicio: 04/2021 · Estado: Finalizado");
+    expect(dates("current", "")).toBe("Estado: Actualidad");
+    expect(dates("unspecified", "")).toBeUndefined();
+    expect(cvExperiencePresentation(experience({ end_month: "2024-09" }), t).period?.text).toBe("Fin: 09/2024");
   });
 });

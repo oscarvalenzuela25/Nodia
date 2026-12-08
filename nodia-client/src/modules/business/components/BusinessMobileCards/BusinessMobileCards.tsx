@@ -41,18 +41,21 @@ function useRecordActions<T extends { is_active: boolean }>(
   record: T,
   onEdit: (record: T) => void,
   onToggle: (record: T) => void,
+  help?: { edit: string; toggle: string },
 ): MobileCardAction[] {
   const { t } = useTranslation("business");
   return [
     {
       key: "edit",
       label: t("action_update"),
+      help: help?.edit,
       icon: <EditOutlined />,
       onClick: () => onEdit(record),
     },
     {
       key: "toggle",
       label: t(record.is_active ? "action_deactivate" : "action_activate"),
+      help: help?.toggle,
       icon: record.is_active ? (
         <BlockOutlined color="error" />
       ) : (
@@ -259,10 +262,14 @@ export function ProductMobileCard({
   onOcrDivision?: (product: ProductEntity) => void;
 }) {
   const { t, i18n } = useTranslation("business");
-  const actions: (MobileCardAction | MobileCardLinkAction)[] = useRecordActions(product, onEdit, onToggle);
+  const actions: (MobileCardAction | MobileCardLinkAction)[] = useRecordActions(product, onEdit, onToggle, {
+    edit: t("product_menu_help.edit"),
+    toggle: t(product.is_active ? "product_menu_help.deactivate" : "product_menu_help.activate"),
+  });
   if (detail) actions.unshift({
     key: "product-detail",
     label: t("product_detail_open"),
+    help: t("product_menu_help.open_detail"),
     icon: <ArrowForwardOutlined />,
     link: detail.menuLink,
     disabled: detail.disabled,
@@ -270,18 +277,21 @@ export function ProductMobileCard({
   if (onHistory) actions.push({
     key: "product-history",
     label: t("product_history.action"),
+    help: t("product_menu_help.history"),
     icon: <HistoryOutlined />,
     onClick: () => onHistory(product),
   });
   if (onOcrDivision && product.version !== undefined) actions.push({
     key: "ocr-division",
     label: t("invoice_price_division.catalog_action"),
+    help: t("product_menu_help.configure_invoice"),
     icon: <CalculateOutlined />,
     onClick: () => onOcrDivision(product),
   });
   if (onPriceRule) actions.push({
     key: "price-rule",
     label: t("price_update.action"),
+    help: t("product_menu_help.update_other"),
     icon: <LinkOutlined />,
     onClick: () => onPriceRule(product),
   });
