@@ -1,6 +1,6 @@
 # Retiro de MCP del chat Gemini Agentic y llamadas directas a herramientas
 
-> Estado al 2026-12-07. GTC-01 verificado en la VM para la primera lectura de Productos por la API del chat. La ampliación de lecturas y la revisión del ADR siguen pendientes.
+> Estado al 2026-12-08. GTC-03 en verificación sobre el piloto SDK de la VM. La adopción y el retiro del puente siguen sujetos a la puerta de salida de QA.
 > Rama: `codex/gemini-agentic-tool-calling`, desde `origin/development` en `7d3be2501`.
 > Decisión: [ADR-130 propuesto](../architecture/decisions/ADR-130-gemini-agentic-native-tool-calls.md). Aceptación: [plan de QA](../QA/gemini-agentic-tool-calling.md). Contexto: [ficha candidata](../nodia-ai/knowledge/nodia-ai/features/gemini-agentic-tool-calling.md).
 
@@ -171,14 +171,13 @@ misma consulta del Negocio B. Leyó cinco precios y 12 activos mediante
 dos funciones dinámicas, con cierre y ACK. Esta prueba acredita la
 selección exacta ejecutada. [Evidencia de Codex](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#codex-agentic-con-el-mismo-fixture).
 
-GTC-03 tiene mediciones de Productos y verificó la desactivación
-de un producto sintético mediante la propuesta publicada. Carbon en
-Medio pasó por la API de confirmación y Opus en Medio por el botón
-de revisión en Chromium. En ambos casos hubo cero efectos antes de
-confirmar y exactamente uno después. Quedan los otros modelos y
-variantes de la matriz, las modalidades de chat y las pruebas de
-recuperación y reversión de la transición para avanzar a GTC-04.
-[Evidencia](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#preparación-acotada-de-una-edición-de-producto) ·
+GTC-03 verificó la desactivación sintética con el botón de revisión
+en las cinco selecciones compatibles con Medio y midió el conteo
+con runtimes estabilizados. La reversión con pendientes de ambos
+transportes pasó con PostgreSQL y un proveedor sintético. El corte
+general depende de las modalidades y variantes de chat pendientes
+y de separar las rutas nativas que importan utilidades del puente.
+[Evidencia](../evidence/nodia-ai-gemini-sdk-release-qa-20261208.md) ·
 [QA](../QA/gemini-agentic-tool-calling.md).
 
 Se estimaron 3–5 días de trabajo para la viabilidad, 8–12 acumulados para el piloto
@@ -221,9 +220,13 @@ En este par, MCP y SDK usaron 4,74 y 7,90 s de CPU total. El pico de
 Gemini fue de 355,59 y 201,38 MiB. El SDK se acababa de reemplazar y
 su base de reposo era menor. El incremento de Gemini sobre reposo
 fue de 132,76 y 147,59 MiB. El puente MCP alcanzó 16 MiB RSS en la
-muestra. Para estimar el ahorro con un catálogo equivalente quedan
-por tomar pares alternados con los runtimes estabilizados.
+muestra. Pasaron dos pares nuevos con runtimes estabilizados y
+orden alternado. El SDK midió 210,17 MiB de pico de Gemini frente a
+359,97 MiB de MCP, con 8,02 frente a 4,56 s de CPU total en
+medianas. La RAM de Gemini sobre reposo fue 147,68 frente a
+135,79 MiB. La decisión de retiro requiere paridad del chat.
 [Cotejo y métricas](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md#cotejo-de-conteo-entre-gemini-climcp-y-sdk).
+[Medición estabilizada](../evidence/nodia-ai-gemini-sdk-release-qa-20261208.md#3-medición-con-runtimes-estabilizados).
 
 En una reversión, detener nuevos envíos del candidato y resolver sus
 operaciones con el descriptor SDK original. Restaurar el bundle anterior sólo

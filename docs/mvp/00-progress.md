@@ -9,16 +9,20 @@ Medio. Pasaron las 15 combinaciones de Proveedores, Caja y Ventas
 con cinco selecciones en Medio. Codex Agentic `gpt-6.2-sol` en
 Medio acreditó sus herramientas y devolvió los mismos cinco
 precios y 12 activos en el Negocio B. El conteo con las mismas
-dos lecturas pasó en MCP y SDK y se midió un par después de
-recambiar el SDK. Carbon y Opus prepararon desactivaciones de
-Producto. La API y la interfaz confirmaron una revisión cada
-una, con un único efecto por propuesta.
-Quedan las variantes y modalidades de QA y las pruebas de
-recuperación de la transición antes del retiro del puente.
+dos lecturas pasó en MCP y SDK y se midieron dos pares adicionales
+con los runtimes estabilizados. Las cinco selecciones con Medio
+pasaron la desactivación de Producto desde la revisión del chat
+con un único efecto por propuesta.
+La reversión con intentos y acuses pendientes pasó en PostgreSQL
+desechable con un proveedor sintético. Quedan las variantes y
+modalidades de QA antes del retiro del puente. La orden `/imagen`
+se rechazó antes del despacho y el puente conserva importadores en
+las rutas nativas.
 [Plan119](119-gemini-agentic-tool-calling-plan.md) ·
 [QA](../QA/gemini-agentic-tool-calling.md) ·
 [Comparación de precios](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md) ·
-[Codex, conteo y propuestas](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md).
+[Codex, conteo y propuestas](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md) ·
+[Pruebas de cierre](../evidence/nodia-ai-gemini-sdk-release-qa-20261208.md).
 
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la
