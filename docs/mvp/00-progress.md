@@ -1,13 +1,16 @@
 # Progreso del MVP — Nodia
 
-**Gemini Agentic — plan de retiro de MCP, 2026-12-07.** La rama
+**Gemini Agentic — primera prueba del SDK, 2026-12-07.** La rama
 `codex/gemini-agentic-tool-calling` parte de `origin/development` en
-`7d3be2501`. La propuesta mantiene el catálogo y el gateway comunes.
-La VM sirve una instalación aislada de ese SHA en `localhost:5175`.
-Queda preparar la sesión Agentic y comprobar una función del SDK con una
-lectura real de Productos.
+`7d3be2501`. En la VM, SDK `0.1.23` y su motor local ejecutaron dos
+funciones del catálogo compilado con un proveedor simulado. El gateway
+real completó las dos lecturas en PostgreSQL desechable y bloqueó el replay
+tras revocar el grant. Se comprobó el esquema y el JSON original del callback.
+`localhost:5175` tiene cuenta y datos sintéticos de QA. Queda integrar el
+host privado, autorizar la sesión SDK y calificar la primera consulta real.
 [Plan119](119-gemini-agentic-tool-calling-plan.md) ·
-[QA](../QA/gemini-agentic-tool-calling.md).
+[QA](../QA/gemini-agentic-tool-calling.md) ·
+[Evidencia de VM](../evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md).
 
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la

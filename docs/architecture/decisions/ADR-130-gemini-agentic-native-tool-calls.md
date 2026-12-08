@@ -56,6 +56,24 @@ autorizada. Durante la transición el worker recupera los intentos MCP
 anteriores con su contrato previo. Retirar el puente dedicado cuando ya no
 tenga consumidores ni operaciones pendientes y exista reversión verificada.
 
+## Hallazgos del primer corte en VM
+
+El registro público `ToolWithSchema` conserva el descriptor al entregar la
+función al SDK `0.1.23`. El binario agrega campos de presentación y emite
+`NONE` en la solicitud local. El candidato compara ambas formas con el
+catálogo congelado y compone un catálogo cerrado con `AUTO` en la frontera
+HTTP propia. La comprobación fija las transformaciones observadas para ese
+paquete. [Evidencia de GTC-01](../../evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md).
+
+El host liga la respuesta del proveedor al hook previo y al callback de
+un solo uso. El gateway recibe los argumentos del JSON original. El SDK
+puede transformar tipos y retirar campos antes de entregar sus `kwargs`.
+La identidad de la llamada se conserva dentro del intento, y la de la
+ejecución se persiste con los fences de Server. La reserva inicial y las de
+continuación se autorizarán antes de cada POST por el mismo dueño durable.
+La prueba en loopback usa un proveedor simulado. La cuenta Agentic real,
+el ciclo SQL y la recuperación requieren su verificación en el candidato.
+
 ## Consecuencias
 
 - Una política común cubre llamadas de funciones, permisos, presupuestos y

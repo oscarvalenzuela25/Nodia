@@ -1,7 +1,7 @@
 # QA de Gemini Agentic con llamadas directas a herramientas
 
-> Estado propuesto, 2026-12-07. Plan preparado para ejecutar sobre el candidato.
-> Cada fase requiere sus propios resultados y evidencias.
+> Estado propuesto, 2026-12-07. Ensayo aislado de transporte ejecutado en VM.
+> La primera lectura autenticada desde el chat sigue pendiente.
 
 [Plan de migración](../mvp/119-gemini-agentic-tool-calling-plan.md) ·
 [QA de NodiaAI](nodiaAI.md#casos) · [Lecturas AI-16](nodiaAI-lecturas.md#casos) ·
@@ -63,8 +63,10 @@ vigente, y datos de control en PostgreSQL aislado cuando corresponda.
 
 Para implementar GTC-01 se preparó una
 [instalación aislada de la VM](../mvp/119-gemini-agentic-tool-calling-plan.md#6-laboratorio-preparado-para-gtc-01--2026-12-07).
-Volver a verificar el release candidato y aprovisionar la cuenta y sesión
-antes de ejecutar los casos.
+El [corte inicial de verificación](../evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md)
+registra los fixtures disponibles en `localhost:5175`, los valores correctos de
+Productos y el comando de la sonda aislada. Volver a verificar el release y
+autorizar la sesión del candidato antes de ejecutar los casos desde el chat.
 
 ## Casos desde el producto
 
@@ -97,6 +99,17 @@ enviar preguntas en lenguaje natural desde el chat.
 | **GTC-QA-09 · Presupuesto y concurrencia** | Inspeccionar la reserva durable antes de cada envío generativo efectivo del SDK, incluidas continuaciones de herramientas y compactación. Cubrir agotamiento antes del envío, llamadas paralelas de una respuesta, reinicio y pérdida de conexión después de reservar. Verificar topes del plan, contador acumulado, plazos, propiedad del perfil y deduplicación con recursos aislados. Las pruebas exigen cero envíos implícitos de título, fallback o retry. |
 | **GTC-QA-10 · Cierre, OAuth y 429** | Probar login, renovación, expiración y revocación de perfil; comprobar renovación fallida sin login interactivo disparado por el worker. Cubrir fallo antes del envío, cuota/429 conocida, Stop, resultado incierto tras enviar, caída de Worker o Native, pérdida de terminal o del ACK y lectura de estado después de reiniciar. Verificar cierre del proceso y descendientes, identidad exacta de la prueba, exclusión hasta conciliar y un ACK idempotente. El resultado remoto incierto conserva su estado y registra cero reenvíos. |
 | **GTC-QA-11 · Historial, regresión y reversión** | Recuperar intentos y ACK pendientes con descriptores MCP y SDK durante el corte y su reversión, con historial legible y cero reejecuciones. Antes de instalar una versión que carezca del reconciliador de un transporte, comprobar que sus pendientes quedaron conciliados. Tras la reversión planificada, comprobar despacho nuevo por el canal elegido y reconciliación por la identidad persistida del intento original. Ejecutar controles de Codex Agentic y Gemini/OpenAI API key según el alcance, y pruebas nativas de Teacher (TEA-05/16), Nodia CV (CV-03/11) y OCR. Registrar cada transporte, permiso, modalidad y selección exactos. |
+
+El primer ensayo cubrió parte de GTC-QA-07. Ejercitó el motor real con dos
+lecturas seriales, un ID recibido y otro asignado localmente, esquemas
+cerrados, argumentos originales, `finish` y cierre. La variante con límite
+de tres POST conservó `MAX_MODEL_CALLS_EXCEEDED` y acreditó `FINISH / DONE`.
+El proveedor simulado rechazó antes del callback una cadena en `page` y
+campos de presentación que quedarían ocultos en el hook. El recorrido con
+ToolGateway y PostgreSQL desechable comprobó la lectura encadenada, los
+dos recibos y el rechazo tras revocar el grant, como parte de GTC-QA-08.
+El presupuesto durable, la prueba terminal con ACK, OAuth y selección real
+se verifican con el candidato desplegado en la VM.
 
 Usar la [ejecución por capas del
 plan91](../mvp/91-ai-provider-onboarding-verification.md#ejecución-por-capas-y-comandos).

@@ -8,7 +8,7 @@
   "document_status": "draft",
   "implementation": {
     "status": "planned",
-    "notes": "Candidato a sustituir el puente privado MCP del chat Gemini Agentic. El SDK debe pasar la verificación de sesión, herramientas y ciclo de turno."
+    "notes": "Prototipo de transporte y composición del catálogo comprobados en una prueba aislada. La integración de chat Gemini Agentic con el SDK sigue planificada."
   },
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento del módulo NodiaAI conforme a AGENTS",
@@ -31,9 +31,9 @@
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Pendiente GTC-01 en VM y matriz de aceptación de la selección exacta. Los resultados históricos del CLI o de otros consumidores no verifican este adaptador."
+    "checked_on": "2026-12-07",
+    "evidence_paths": ["docs/evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md"],
+    "notes": "SDK y motor fijados con respuestas simuladas y esquemas de las lecturas publicadas. Quedan la sesión dedicada, la inferencia real del chat y el cierre durable por selección exacta."
   },
   "approval": null
 }
@@ -82,7 +82,9 @@ el intento original, sus recibos y límites.
 ## Integración y evidencia
 
 - [x] Fuentes del alcance contrastadas y estado candidato documentado.
-- [ ] Registro de funciones y sesión del SDK comprobados para el chat.
+- [x] Registro de funciones y restauración de su esquema comprobados con el
+  SDK de la VM y respuestas simuladas del proveedor.
+- [ ] Sesión del SDK e integración desde el chat comprobadas.
 - [ ] Lectura real, límites, permisos, confirmación y recuperación verificados.
 - [ ] Modalidades, cambio de runtime, retiro del puente y reversión verificados.
 

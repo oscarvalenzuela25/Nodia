@@ -1,6 +1,6 @@
 # Retiro de MCP del chat Gemini Agentic y llamadas directas a herramientas
 
-> Estado al 2026-12-07: propuesta y plan de implementación. Revisión documental y pruebas del nuevo adaptador pendientes.
+> Estado al 2026-12-07: GTC-01 en ejecución. La prueba de transporte aislada superó la primera comprobación con el SDK fijado. La aceptación desde el chat y la revisión del ADR siguen pendientes.
 > Rama: `codex/gemini-agentic-tool-calling`, desde `origin/development` en `7d3be2501`.
 > Decisión: [ADR-130 propuesto](../architecture/decisions/ADR-130-gemini-agentic-native-tool-calls.md). Aceptación: [plan de QA](../QA/gemini-agentic-tool-calling.md). Contexto: [ficha candidata](../nodia-ai/knowledge/nodia-ai/features/gemini-agentic-tool-calling.md).
 
@@ -150,9 +150,11 @@ consultas efectivamente ejecutadas para estimar el costo del puente.
 | GTC-03 | Paridad del alcance de chat publicado. | Pasan propuestas confirmables humanas, recuperación, compactación, referencias/artefactos, adjuntos y modalidades habilitadas del candidato, así como las regresiones del resto de consumidores. Se comparan RAM, CPU y comportamiento del mismo flujo CLI/MCP y SDK. |
 | GTC-04 | Transición y retiro del puente del chat Gemini. | Aceptación completa de laboratorio y adopción autorizada. El nuevo tráfico de chat usa SDK. Los intentos históricos quedan conciliados o gobernados por su ruta versionada. Una vez drenado el runtime legado, retirar los puntos de inicio MCP, los descriptores y el puente dedicados que ya no tienen consumidores. Verificar ausencia de proceso `native_mcp_stdio.py` y tráfico `tools/list`/`tools/call` en el nuevo chat, historial legible y reversión ensayada. |
 
-El primer pendiente es **GTC-01**, empezando por el inventario del SDK fijado,
-su forma de registrar la función y la sesión Agentic de laboratorio. Se
-estimaron 3–5 días de trabajo para la viabilidad, 8–12 acumulados para el piloto
+El primer pendiente es **GTC-01**. El SDK fijado registra las funciones de
+Negocios y Productos y el laboratorio tiene datos de contraste. Falta cerrar
+el host privado con la reserva durable de cada envío, desplegar el candidato,
+autorizar su perfil Agentic y completar `GTC-QA-01` con la selección exacta.
+Se estimaron 3–5 días de trabajo para la viabilidad, 8–12 acumulados para el piloto
 de lecturas y 18–30 para paridad y retiro. Son rangos de planificación para una
 persona y dependen de reutilizar la vía autorizada de OAuth y aclarar las
 modalidades del chat en el laboratorio.
@@ -212,3 +214,44 @@ conocimiento. El verificador confirmó los pins de fuente y distribución,
 48 documentos y 50 fragmentos publicados. La ficha candidata quedó fuera
 de la publicación. La calificación del adaptador, los casos funcionales y
 la comparación de consumo siguen en las fases del plan.
+
+## 7. Primera ejecución de GTC-01 en la VM — 2026-12-07
+
+El SDK `0.1.23` y el binario `localharness` fijados ejecutaron las funciones
+`nodia_businesses_list` y `nodia_products_list` con respuestas de modelo
+simuladas por loopback. Los descriptores se obtuvieron del catálogo compilado
+de Nodia Server. Los dos callbacks encadenaron una lectura de negocio y otra
+de Productos por el gateway real en PostgreSQL desechable. La
+[evidencia reproducible](../evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md)
+registra los recibos, las pruebas de contrato y revocación, y los hashes del
+entorno.
+
+- El motor local declara `NONE`, agrega `toolAction` y `toolSummary` como
+  requeridos y omite listas `required: []` en definiciones internas. La
+  composición experimental compara esa forma exacta y restaura los esquemas
+  originales con `AUTO` en la solicitud que consumiría el proveedor. Una
+  forma diferente se rechaza.
+- El callback Python entrega valores que pueden haber cambiado de tipo. En la
+  prueba, el transporte local representó `page: 1` como `1.0`. La frontera
+  valida el JSON de la respuesta antes de entregarla al motor, liga la llamada
+  al hook previo y usa un identificador efímero de un solo uso para entregar
+  los argumentos originales. El ID generado cuando el proveedor omite el suyo
+  sólo identifica la llamada dentro del intento. Se probaron una página con
+  tipo inválido y los campos de presentación indebidos antes del callback.
+- Un turno con Negocios, Productos y cierre necesita tres envíos. Server ya
+  reserva el primero al armar el intento y el nuevo canal deberá autorizar los
+  ordinales siguientes en el ledger con los fences vigentes. El permiso de
+  envío es una cota de consumo cuando se pierde la respuesta. `finish` exige
+  evidencia de la respuesta original, historial `FINISH / DONE` y cierre
+  local incluso si el SDK alcanza su límite de llamadas.
+- El cliente ya muestra herramientas con `supports_tools: true` y usa el
+  indicador MCP como compatibilidad histórica. La integración debe distinguir
+  el runtime SDK en la observación, descriptor, prueba y ACK. El worker debe
+  reconciliar cada intento por su identidad persistida.
+
+La base de `localhost:5175` quedó preparada con una cuenta `super_admin`
+sintética y 20 productos. La sesión de pruebas de la API quedó revocada. La
+conexión Agentic del candidato requiere un perfil propio, autorización humana
+de Google y catálogo observado. Luego se mide la consulta desde `/nodia-ai`
+con el modelo exacto, Medio, recibos del gateway, prueba de cierre y ACK. El
+muestreo de RAM/CPU se mantiene en GTC-03.
