@@ -19,7 +19,10 @@ import type {
   NodiaAiSelection,
 } from '../../nodia-ai-conversation/types/nodia-ai-persistence.types.js';
 import type { NodiaAiConversation } from '../../nodia-ai-conversation/entities/nodia-ai-conversation.entity.js';
-import { GEMINI_SDK_PRODUCT_TOOLS } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
+import {
+  GEMINI_SDK_BUSINESS_PROFILE,
+  GEMINI_SDK_PRODUCT_TOOLS,
+} from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 import {
   NodiaAiAdapterPort,
   supportsNodiaAiTools,
@@ -140,8 +143,12 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
     const codex =
       observation.eligibility.source === 'codex_live_session_and_catalog';
     const geminiSdk = eligibility.source === 'gemini_sdk_live_session_and_catalog';
-    if (geminiSdk && (!observation.productCatalogRead ||
-      (observation.toolProfileId !== undefined && observation.toolProfileId !== 'product_catalog_reads')))
+    if (
+      geminiSdk &&
+      observation.toolProfileId !== undefined &&
+      observation.toolProfileId !== 'product_catalog_reads' &&
+      observation.toolProfileId !== GEMINI_SDK_BUSINESS_PROFILE
+    )
       throw new BadRequestException('nodia_ai:sdk_pilot_scope_unsupported');
     await this.adapter.verifyConfiguration(
       selection,
@@ -166,11 +173,20 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
       GEMINI_SDK_PRODUCT_TOOLS.every((id) =>
         visible.some((tool) => tool.capabilityId === id && tool.kind === 'read'),
       );
-    if (geminiSdk && !useCatalogReadProfile)
+    if (
+      geminiSdk &&
+      (observation.toolProfileId === 'product_catalog_reads' ||
+        (observation.toolProfileId === undefined && observation.productCatalogRead)) &&
+      !useCatalogReadProfile
+    )
       throw new ForbiddenException('nodia_ai:capability_denied');
     const toolProfileId =
       observation.toolProfileId ??
-      (useCatalogReadProfile ? 'product_catalog_reads' : undefined);
+      (useCatalogReadProfile
+        ? 'product_catalog_reads'
+        : geminiSdk
+          ? GEMINI_SDK_BUSINESS_PROFILE
+          : undefined);
     let selected: ReturnType<SelectNodiaAiTurnToolsUseCase['execute']>;
     try {
       selected = this.selector.execute({
@@ -179,7 +195,9 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
         publishedCapabilityIds: knowledge.capability_contracts.map(
           (item) => item.capability_id,
         ),
-        authorizedToolNames: visible.map((item) => item.toolName),
+        authorizedToolNames: visible
+          .filter((item) => !geminiSdk || item.kind === 'read')
+          .map((item) => item.toolName),
         technicalTools: [
           ...NODIA_AI_KNOWLEDGE_TOOLS.map((descriptor) => ({
             descriptor,
@@ -215,7 +233,15 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
     }
     const automatic = selected.profile.profile_id === 'automatic_discovery';
     const contracts = geminiSdk
-      ? Object.fromEntries(GEMINI_SDK_PRODUCT_TOOLS.map((name) => [name, selected.toolContracts[name]]))
+      ? Object.fromEntries(
+          visible
+            .filter((item) =>
+              item.kind === 'read' &&
+              selected.capabilityIds.includes(item.capabilityId) &&
+              selected.toolContracts[item.toolName] === item.contractHash,
+            )
+            .map((item) => [item.toolName, item.contractHash]),
+        )
       : {
       ...selected.toolContracts,
       ...(automatic
@@ -225,6 +251,8 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
           }
         : {}),
     };
+    if (geminiSdk && Object.keys(contracts).length !== selected.capabilityIds.length)
+      throw new ConflictException('nodia_ai:tool_selection_changed');
     const verifiedCodexMediaTypes = (
       observation.eligibility.verifiedAttachmentMediaTypes ?? []
     ).filter(

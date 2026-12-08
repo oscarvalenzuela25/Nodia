@@ -8,7 +8,7 @@
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Piloto de lectura de Productos integrado con Worker y host privado en la VM. La primera lectura autenticada pasó por la API del chat. La paridad de chat está pendiente."
+    "notes": "Candidato de texto y lecturas de Negocios integrado con Worker y host privado en la VM. Se verificaron operaciones por la API del chat y desde la interfaz. La paridad de chat está pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento del módulo NodiaAI conforme a AGENTS",
@@ -31,12 +31,13 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-07",
+    "checked_on": "2026-12-08",
     "evidence_paths": [
       "docs/evidence/nodia-ai-gemini-sdk-tool-calling-vm-20261207.md",
-      "docs/evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md"
+      "docs/evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md",
+      "docs/evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md"
     ],
-    "notes": "Se comprobó el SDK fijado, la autorización del perfil dedicado y la lectura de Productos en cuatro selecciones con Medio, recibos, cierre y ACK. La continuación con Opus requiere revisión. La matriz por selección sigue en QA."
+    "notes": "En Medio se comprobaron texto con Carbon y lectura con paginación de Productos con Opus, cierre y ACK. Las listas de Proveedores, Caja y Ventas se verificaron en las cinco selecciones con Medio. Las demás variantes siguen en QA."
   },
   "approval": null
 }
@@ -59,6 +60,7 @@ privado mientras se implementa y verifica el nuevo recorrido.
 | Solicitud ilustrativa | Resultado esperado y autoridad |
 | --- | --- |
 | «¿Cuántos productos activos tiene Minimarket Prueba?» | Resolver el negocio autorizado con `nodia_businesses_list` y consultar `nodia_products_list`; el total procede de la lectura filtrada. Pedir aclaración cuando el nombre coincida con varios negocios. |
+| «¿Qué egresos manuales registró la caja de ese negocio?» | Consultar la lectura autorizada de Caja. Comunicar período, ámbito, importes y paginación del resultado. |
 | «Prepara la desactivación de un producto de mi negocio para revisar». | Sólo si el catálogo vigente tiene un preparador aplicable y el recurso está autorizado, construir la propuesta revisable. La ejecución exige confirmar la revisión exacta. |
 | «Crea o anula una venta desde aquí». | Remitir al flujo manual de Negocios. Las consultas publicadas de ventas y sus informes son de solo lectura. |
 | «Te paso mi contraseña para conectar Gemini». | Orientar al flujo seguro de autenticación de la conexión, fuera de la conversación. |
@@ -91,7 +93,12 @@ el intento original, sus recibos y límites.
   recuperación verificados con pruebas controladas.
 - [x] Sesión del SDK y primera consulta autenticada por la API del chat
   comprobadas para el piloto de Productos.
-- [ ] Lectura real, límites, permisos, confirmación y recuperación verificados.
+- [x] Texto con Carbon y continuación de Productos con Opus comprobados
+  desde NodiaAI en la VM.
+- [x] Listas de Proveedores, Caja y Ventas contrastadas con sus módulos
+  para las cinco selecciones compatibles con Medio de la conexión.
+- [ ] Matriz completa de lecturas, permisos, confirmación y recuperación
+  verificada.
 - [ ] Modalidades, cambio de runtime, retiro del puente y reversión verificados.
 
 La [matriz de QA](../../../../QA/gemini-agentic-tool-calling.md) conserva

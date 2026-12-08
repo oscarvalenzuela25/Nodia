@@ -98,11 +98,32 @@ gráfico queda dentro de las comprobaciones de GTC-QA-06.
 
 En el mismo alcance, `claude-sonnet-5-5-medium` pasó tras corregir el
 formato local de catálogo. `claude-opus-5-5-medium` llegó a la primera
-lectura y se detuvo al validar el historial de la continuación. Registrar
-Opus como bloqueado para la lectura de Productos y conservar su intento
-conciliado. Las doce selecciones restantes del catálogo carecían de Medio
-en el selector de la VM.
-[Formato y casos pendientes](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md#segundo-formato-de-catálogo-del-sdk).
+lectura y se detuvo al validar el historial en GTC-01. Con el guard de
+GTC-02, Opus en Medio completó un chat nuevo del Negocio B con ambas
+lecturas, contraste con Market, cierre, ACK y reapertura. Las doce
+selecciones restantes del catálogo carecían de Medio en el selector de
+la VM.
+[Formato y casos iniciales](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md#segundo-formato-de-catálogo-del-sdk) ·
+[Evidencia de GTC-02](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
+
+### Resultados de GTC-02 en la VM
+
+La cuenta de QA es el único `super_admin` sintético del candidato en
+`localhost:5175`. Todas las selecciones ejecutadas son Agentic de la
+conexión SDK `1`, con esfuerzo Medio.
+
+| Caso | Evidencia observada | Variantes pendientes |
+| --- | --- | --- |
+| GTC-QA-02 | Carbon completó texto desde la interfaz con un envío y cero callbacks. Opus completó la primera página desde la API y la segunda desde el chat, con 12 activos y los cinco precios por página verificados. La recarga conservó los turnos y los contadores. | Repetir las variantes de texto, alcance y continuación aún sin fila acreditada. |
+| GTC-QA-03 | Pasaron 15 de 15 combinaciones de las listas de Proveedores, Caja y Ventas en las cinco selecciones compatibles con Medio. Una solicitud de crear y confirmar una venta con Carbon quedó en texto y remitió al POS manual. | Completar otras lecturas del catálogo y las variantes de AI-06. |
+| GTC-QA-06 | La interfaz aplicó Carbon y Medio, mostró la selección persistida de Opus y sus recibos, y conservó el chat al recargar. | Los casos restantes de configuración, estados, idiomas, móvil y recuperación con 429. |
+
+El detalle de cada turno, su cierre y sus recibos está en la
+[evidencia de VM](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
+Los [doce IDs sin Medio](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md#selecciones-sin-medio-en-el-menú)
+se registran como no soportados para esta matriz. El recorrido equivalente
+en Codex tiene una referencia histórica. Repetirlo en el mismo fixture
+requiere habilitar el runtime y la conexión de Codex en el piloto.
 
 En las variantes con herramientas, una respuesta de texto sin llamada
 recibida o con un recibo de otro intento falla la comprobación. Exigir

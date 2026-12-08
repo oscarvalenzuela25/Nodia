@@ -84,6 +84,23 @@ reconcilió el cierre tras reemplazar el contenedor en el mismo arranque. El
 descriptor v4 conserva la identidad del SDK en ambos recorridos.
 [Evidencia del Worker](../../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md).
 
+## Hallazgos del candidato de lecturas
+
+El catálogo candidato usa sólo lecturas publicadas y autorizadas. Admite
+texto en un envío y consultas con hasta dos callbacks seriales más un
+envío de cierre. Cada lectura vuelve a pasar por la autorización del
+gateway. El perfil específico de Productos conserva sus reglas de ámbito,
+paginación y proyección. Al retomar una conversación, el nuevo turno
+puede consultar otra página bajo el mismo alcance.
+
+En Opus, el SDK fijado pudo mover una firma desde otra parte de la
+respuesta a la llamada en el historial de continuación. El guard acepta
+ese valor cuando procede de la misma respuesta, es inequívoco y la
+llamada carecía de firma propia. La comprobación de ID, argumentos y
+recibo se conserva antes del despacho siguiente. La prueba real en la
+VM completó la lectura y una continuación gráfica con el mismo modelo en
+Medio. [Evidencia del candidato](../../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
+
 ## Consecuencias
 
 - Una política común cubre llamadas de funciones, permisos, presupuestos y

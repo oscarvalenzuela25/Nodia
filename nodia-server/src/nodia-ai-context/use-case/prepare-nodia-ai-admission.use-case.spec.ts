@@ -296,6 +296,40 @@ describe('Prepare NodiaAI admission', () => {
     f.tools.visible.mockResolvedValue([tools[0]]);
     await expect(f.subject.prepare(f.manager, f.actor, f.chat, now, observed)).rejects.toThrow('capability_denied');
   });
+  it('admits text and freezes only authorized business reads for the SDK', async () => {
+    const f = fixture();
+    const tools = [
+      ['nodia_providers_list', 'read'],
+      ['nodia_products_prepare_update', 'prepare'],
+      ['nodia_sales_list', 'read'],
+    ].map(([name, kind]) => ({
+      capabilityId: name, toolName: name, kind, publication: 'published',
+      contractHash: 'd'.repeat(64),
+    }));
+    Object.assign(f.eligibility, {
+      source: 'gemini_sdk_live_session_and_catalog',
+      supportsTools: true,
+      adapterContractVersion: 'nodia-ai-gemini-sdk-chat/1',
+      adapterIdentity: {
+        providerKey: 'gemini', contractVersion: 'nodia-ai-gemini-sdk-chat/1', connectionId: '2',
+      },
+    });
+    f.tools.visible.mockResolvedValue(tools.slice(0, 2));
+    f.tools.registeredCatalog.mockReturnValue(tools as unknown as NodiaAiRegisteredTool[]);
+    const observation = await f.subject.observe(identity, f.summary, {
+      productCatalogText: 'Quiero ver los proveedores de mi negocio.',
+    });
+    const admitted = await f.subject.prepare(f.manager, f.actor, f.chat, now, observation);
+    expect(admitted.contextManifest.tool_selection_profile).toMatchObject({ profile_id: 'business_reads' });
+    expect(admitted.allowedOperations).toEqual(['chat:respond', 'nodia_providers_list']);
+    expect(admitted.contextManifest.tool_contracts).toEqual({ nodia_providers_list: 'd'.repeat(64) });
+    expect(admitted.contextManifest.tool_selection).toMatchObject({ phase: 'execution' });
+
+    f.tools.visible.mockResolvedValue([]);
+    const text = await f.subject.prepare(f.manager, f.actor, f.chat, now, observation);
+    expect(text.allowedOperations).toEqual(['chat:respond']);
+    expect(text.contextManifest.tool_contracts).toEqual({});
+  });
   it('never carries Codex PDF, unsupported audio or category-only claims into admission', async () => {
     const f = fixture();
     f.summary.selection!.mode = 'agentic';

@@ -6,6 +6,7 @@ import type {
   NodiaAiRuntimeTerminalProof,
 } from '../../nodia-ai-runtime/types/reconciliation.types.js';
 import type { NodiaAiSelection } from '../../nodia-ai-conversation/types/nodia-ai-persistence.types.js';
+import type { GeminiSdkToolProfile } from '../gemini-sdk-chat-policy.js';
 
 /** Current private MCP transport envelope ceilings; these are not provider/model quotas. */
 export const NODIA_AI_MCP_CATALOG_LIMITS = Object.freeze({
@@ -138,6 +139,7 @@ export interface NodiaAiAdapterToolCall {
 export interface NodiaAiContextMeasureInput {
   selection: NodiaAiSelection;
   canonicalPrompt: string;
+  geminiSdkToolProfile?: GeminiSdkToolProfile;
   tools?: readonly NodiaAiAdapterTool[];
   attachments?: readonly {
     kind: 'image' | 'pdf' | 'audio';
@@ -169,6 +171,8 @@ export interface NodiaAiAdapterRequest {
   configurationGeneration: string;
   /** Bound to the durable descriptor by the worker before opening the SDK channel. */
   adapterIdentity?: NodiaAiGeminiSdkRuntimeProofRequest['adapterIdentity'];
+  /** Frozen admission profile for the Gemini SDK channel. */
+  geminiSdkToolProfile?: GeminiSdkToolProfile;
   /** Fenced worker authority; never supplied by a model or a public request. */
   onLeaseCheck?: (signal: AbortSignal) => Promise<void>;
   /** Each SDK exchange must obtain a new fenced permit before provider I/O. */

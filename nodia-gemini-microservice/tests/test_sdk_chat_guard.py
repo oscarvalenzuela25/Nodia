@@ -4,8 +4,10 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
+from pydantic import ValidationError
+
 from sdk_chat_contract import SdkChatExecuteRequest, wire_bytes
-from sdk_chat_guard import SdkChatGuard, same_json, source_call, strict_wire_json
+from sdk_chat_guard import SdkChatGuard, _validate_history, same_json, source_call, strict_wire_json
 from teacher_sdk_policy import SDKPolicyError, TeacherSDKHostRequest
 
 
@@ -60,6 +62,141 @@ class SdkChatSourceTests(unittest.TestCase):
             source_call(_packet(_businesses({"page": 1}), _businesses({"page": 2})), streaming=True)
         with self.assertRaisesRegex(SDKPolicyError, "tool_payload_invalid"):
             source_call(_packet(_businesses({"_nodia_sdk_callback_ticket": "injected"})), streaming=True)
+
+
+class SdkChatHistoryTests(unittest.TestCase):
+    def setUp(self):
+        arguments = {"page": 1, "q": {"stock_gteq": 1.0}}
+        _, self.call = source_call(_packet(_businesses(arguments)), streaming=True)
+        self.call.sdk_id = self.call.provider_id
+        self.call.result = {"data": [{"name": "Negocio sintético", "stock": 0}]}
+        self.call.delivered = True
+        self.request = {
+            "functionCall": _businesses({"page": 1, "q": {"stock_gteq": 1}}),
+            "thoughtSignature": self.call.signature,
+        }
+        self.response = {"functionResponse": {
+            "id": self.call.sdk_id,
+            "name": self.call.name,
+            "response": {"output": self.output(self.call.result)},
+        }}
+        self.history = [
+            {"role": "user", "parts": [{"text": "Consulta sintética"}]},
+            {"role": "model", "parts": [self.request]},
+            {"role": "model", "parts": [self.response]},
+        ]
+
+    def output(self, result):
+        fence = chr(96) * 3
+        return (
+            "Created At: 2026-12-07T22:30:00Z\nCompleted At: 2026-12-07T22:30:01Z\n"
+            f"Tool response for {self.call.name}:\n{fence}json\n"
+            + wire_bytes(result).decode("utf-8") + f"\n{fence}"
+        )
+
+    def test_owned_result_and_equivalent_number_continue(self):
+        _validate_history(self.history, [self.call])
+
+    def test_distinguish_absent_changed_and_unexpected_signatures_safely(self):
+        del self.request["thoughtSignature"]
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_signature_missing$"):
+            _validate_history(self.history, [self.call])
+        self.request["thoughtSignature"] = "firma-sintética-distinta"
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_signature_changed$"):
+            _validate_history(self.history, [self.call])
+        self.call.signature = None
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_signature_unexpected$"):
+            _validate_history(self.history, [self.call])
+
+    def received_call(self, *detached, signature=None, call_id=None):
+        tool_call = _businesses(self.call.arguments)
+        if call_id is not None:
+            tool_call["id"] = call_id
+        part = {"functionCall": tool_call}
+        if signature is not None:
+            part["thoughtSignature"] = signature
+        raw_parts = [part, *({"thoughtSignature": item} for item in detached)]
+        packet = {"response": {"candidates": [{
+            "content": {"role": "model", "parts": raw_parts},
+            "finishReason": "STOP",
+        }]}}
+        _, received = source_call(b"data: " + wire_bytes(packet) + b"\n\n", streaming=True)
+        received.sdk_id = received.provider_id
+        received.result = self.call.result
+        received.delivered = True
+        return received
+
+    def test_accept_relocated_signature_with_one_value_from_its_own_source(self):
+        signature = self.call.signature
+        received = self.received_call(signature, signature)
+        _validate_history(self.history, [received])
+
+    def test_accept_omission_of_an_empty_source_signature(self):
+        received = self.received_call(signature="")
+        del self.request["thoughtSignature"]
+        _validate_history(self.history, [received])
+
+    def test_reject_relocated_signature_when_its_source_has_distinct_values(self):
+        received = self.received_call(self.call.signature, "c3ludGhldGljLW90aGVyLXNpZw==")
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_signature_ambiguous$"):
+            _validate_history(self.history, [received])
+        self.request["thoughtSignature"] = "c3ludGhldGljLWFtYmlndW91cy1zaWc="
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_signature_ambiguous$"):
+            _validate_history(self.history, [received])
+
+    def test_reject_relocated_signature_with_no_matching_source_value(self):
+        received = self.received_call("c3ludGhldGljLW90aGVyLXNpZw==")
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_signature_unexpected$"):
+            _validate_history(self.history, [received])
+
+    def test_reject_detached_signature_replacing_the_original_attached_one(self):
+        received = self.received_call(self.call.signature, signature="c3ludGhldGljLW90aGVyLXNpZw==")
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_signature_changed$"):
+            _validate_history(self.history, [received])
+
+    def test_reject_signature_moved_between_responses(self):
+        first = self.received_call(self.call.signature)
+        second = self.received_call(call_id="call-next")
+        self.history.extend([
+            {"role": "model", "parts": [{
+                **self.request,
+                "functionCall": {**self.request["functionCall"], "id": second.sdk_id},
+            }]},
+            {"role": "model", "parts": [{
+                "functionResponse": {**self.response["functionResponse"], "id": second.sdk_id}
+            }]},
+        ])
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_signature_unexpected$"):
+            _validate_history(self.history, [first, second])
+
+    def test_detect_pending_or_detached_tool_receipt(self):
+        self.call.delivered = False
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_receipt_pending$"):
+            _validate_history(self.history, [self.call])
+        self.call.delivered = True
+        self.response["functionResponse"]["id"] = "call-other"
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_result_id$"):
+            _validate_history(self.history, [self.call])
+
+    def test_detect_changed_arguments_before_reading_the_tool_result(self):
+        self.request["functionCall"]["args"]["q"]["stock_gteq"] = "1"
+        with self.assertRaisesRegex(SDKPolicyError, "^sdk_history_arguments_changed$"):
+            _validate_history(self.history, [self.call])
+
+    def test_distinguish_result_header_framing_json_and_owned_value(self):
+        output = self.response["functionResponse"]["response"]
+        formatted = output["output"]
+        variants = (
+            (formatted.replace("Created At", "Generated At"), "header"),
+            (formatted + "\nframing-extra", "framing"),
+            (formatted.replace('"stock":0', '"stock":NaN'), "json"),
+            (self.output({"data": [{"name": "Negocio sintético", "stock": False}]}), "changed"),
+        )
+        for text, reason in variants:
+            with self.subTest(reason=reason):
+                output["output"] = text
+                with self.assertRaisesRegex(SDKPolicyError, f"^sdk_history_result_{reason}$"):
+                    _validate_history(self.history, [self.call])
 
 
 class SdkChatExchangeTests(unittest.TestCase):
@@ -138,5 +275,6 @@ class SdkChatExchangeTests(unittest.TestCase):
                   "canonical_prompt": "Ensayo de productos", "tools": [descriptor, descriptor]}
         with self.assertRaisesRegex(ValueError, "sdk_catalog_invalid"):
             SdkChatExecuteRequest.model_validate(sample)
-        with self.assertRaisesRegex(ValueError, "literal_error"):
+        with self.assertRaises(ValidationError) as rejected:
             SdkChatExecuteRequest.model_validate({**sample, "tools": [descriptor, {**descriptor, "name": "finish"}]})
+        self.assertEqual(rejected.exception.errors()[0]["loc"], ("tools", 1, "name"))

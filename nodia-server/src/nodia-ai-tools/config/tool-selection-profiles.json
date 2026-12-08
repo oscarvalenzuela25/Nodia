@@ -125,6 +125,25 @@
       "required_capability_ids": ["nodia_businesses_list", "nodia_products_list"]
     },
     {
+      "profile_id": "business_reads",
+      "revision": 1,
+      "capability_ids": [
+        "nodia_businesses_get",
+        "nodia_businesses_list",
+        "nodia_products_get",
+        "nodia_products_list",
+        "nodia_providers_get",
+        "nodia_providers_list",
+        "nodia_provider_contacts_list",
+        "nodia_business_cash_categories_list",
+        "nodia_business_cash_movements_list",
+        "nodia_business_cash_monthly_summary",
+        "nodia_sales_get",
+        "nodia_sales_list"
+      ],
+      "required_capability_ids": []
+    },
+    {
       "profile_id": "automatic_discovery",
       "revision": 1,
       "capability_ids": [],

@@ -1,4 +1,4 @@
-"""Private GTC-01 channel and durable ownership for Gemini SDK chat."""
+"""Private worker channel and durable ownership for Gemini SDK chat."""
 
 from __future__ import annotations
 
@@ -23,7 +23,10 @@ from native_attempts import AcknowledgeAttempt, NativeAttemptLedger, NativeAttem
 from native_sdk_chat_owner import Action, MAX_HOST_FRAME, SdkChatProcessOwner, write_private_record
 from private_state_json import read_private_json
 from profile_admission import ProfileAdmission, ProfileReservation
-from sdk_chat_contract import MAX_DISPATCHES, MAX_TOOL_BYTES, SdkChatExecuteRequest, SdkChatSelection
+from sdk_chat_contract import (
+    MAX_DISPATCHES, MAX_TOOL_BYTES, PRODUCT_CATALOG_TOOLS,
+    SdkChatExecuteRequest, SdkChatSelection, SdkChatToolName, SdkChatToolProfile,
+)
 from service_errors import ServiceError
 from teacher_sdk_owner import _private_directory
 from teacher_sdk_policy import strict_json
@@ -32,8 +35,7 @@ from teacher_text_contract import Closed, UuidString
 ENGINE = "agentic"
 PREFIX = "/nodia-ai/agentic/sdk"
 SDK_PROFILE_ENV = "NODIA_GEMINI_CHAT_SDK_PROFILE"
-MAX_EVENTS = 6
-TOOL_NAMES = ("nodia_businesses_list", "nodia_products_list")
+MAX_EVENTS = 2 * MAX_DISPATCHES
 _HEX32 = re.compile(r"^[0-9a-f]{32}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 ResourceKey = Annotated[str, Field(pattern=r"^gemini-profile:[0-9a-f]{64}$")]
@@ -160,7 +162,7 @@ class SdkDispatchEvent(_PendingEvent):
 class SdkToolEvent(_PendingEvent):
     kind: Literal["tool_call"]
     call_id: str = Field(pattern=r"^[!-~]{1,512}$")
-    name: Literal["nodia_businesses_list", "nodia_products_list"]
+    name: SdkChatToolName
     arguments: dict[str, object]
 
     @field_validator("arguments")
@@ -305,6 +307,8 @@ class _Job:
     reference: ReconcileAttempt
     reservation: ProfileReservation
     proof: NativeAttemptProof
+    tool_profile: SdkChatToolProfile
+    tool_names: frozenset[str]
     events: list[Event] = field(default_factory=list)
     replies: dict[int, str] = field(default_factory=dict)
     pending: asyncio.Future[bytes] | None = None
@@ -509,7 +513,7 @@ class NativeSdkChatSessions:
             arming = True
             self.profiles.arm_dispatch(ENGINE, marker)
             proof = self.ledger.arm(attempt, ENGINE, reference, digest)
-            job = _Job(reference, reservation, proof)
+            job = _Job(reference, reservation, proof, command.tool_profile, frozenset(tool.name for tool in command.tools))
             self.jobs[attempt] = job
             job.task = asyncio.create_task(self._run(job, config, initial, command.timeout_seconds))
         except BaseException:
@@ -521,18 +525,21 @@ class NativeSdkChatSessions:
 
     async def _exchange(self, job: _Job, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> _HostTerminal:
         dispatches = 0
-        tools: list[str] = []
         ids: set[str] = set()
+        product_catalog = job.tool_profile == "product_catalog_reads"
         business_id = None
         while True:
             raw = await _read_frame(reader)
             kind = raw.get("kind")
             if kind == "terminal":
                 terminal = _HostTerminal.model_validate(raw)
+                expected_product_calls = len(PRODUCT_CATALOG_TOOLS) if business_id is not None else 1
                 if terminal.provider_dispatches > dispatches or (
                     terminal.outcome == "completed"
-                    and (dispatches != len(tools) + 1 or terminal.provider_dispatches != dispatches
-                         or tuple(tools) != (TOOL_NAMES if business_id is not None else TOOL_NAMES[:1]))
+                    and (
+                        dispatches != len(ids) + 1 or terminal.provider_dispatches != dispatches
+                        or (product_catalog and len(ids) != expected_product_calls)
+                    )
                 ):
                     raise ValueError("SDK terminal does not match authorized callbacks")
                 if await reader.read(1):
@@ -540,21 +547,23 @@ class NativeSdkChatSessions:
                 return terminal
             if kind == "dispatch":
                 event = SdkDispatchEvent.model_validate(raw)
-                if event.ordinal != dispatches + 1 or dispatches != len(tools):
+                if event.ordinal != dispatches + 1 or dispatches != len(ids):
                     raise ValueError("Unexpected SDK dispatch ordinal")
                 dispatches = event.ordinal
             elif kind == "tool_call":
                 event = SdkToolEvent.model_validate(raw)
                 if (
-                    len(tools) >= len(TOOL_NAMES) or dispatches != len(tools) + 1
-                    or event.name != TOOL_NAMES[len(tools)] or event.call_id in ids
+                    len(ids) >= MAX_DISPATCHES - 1 or dispatches != len(ids) + 1
+                    or event.name not in job.tool_names or event.call_id in ids
                 ):
                     raise ValueError("Unexpected SDK callback")
-                if event.name == TOOL_NAMES[1]:
-                    query = event.arguments.get("q")
-                    if business_id is None or not isinstance(query, dict) or query.get("business_id_eq") != business_id:
-                        raise ValueError("Product callback must use the resolved business")
-                tools.append(event.name)
+                if product_catalog:
+                    if event.name != PRODUCT_CATALOG_TOOLS[len(ids)]:
+                        raise ValueError("Unexpected product catalog callback order")
+                    if event.name == PRODUCT_CATALOG_TOOLS[1]:
+                        query = event.arguments.get("q")
+                        if business_id is None or not isinstance(query, dict) or query.get("business_id_eq") != business_id:
+                            raise ValueError("Product callback must use the resolved business")
                 ids.add(event.call_id)
             else:
                 raise ValueError("Unknown SDK channel event")
@@ -565,7 +574,7 @@ class NativeSdkChatSessions:
             job.pending = future
             try:
                 reply = await future
-                if kind == "tool_call" and event.name == TOOL_NAMES[0]:
+                if product_catalog and isinstance(event, SdkToolEvent) and event.name == PRODUCT_CATALOG_TOOLS[0]:
                     business_id = _resolved_business(strict_json(reply)["result"])
                 writer.write(reply + b"\n")
                 await writer.drain()

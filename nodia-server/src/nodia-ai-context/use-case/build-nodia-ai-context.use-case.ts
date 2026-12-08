@@ -23,6 +23,7 @@ import type {
 } from '../../nodia-ai-conversation/types/nodia-ai-persistence.types.js';
 import { invoiceOcrDiscoveryHint } from '../types/invoice-ocr-discovery-hint.js';
 import { nodiaAiToolSelectionState } from '../../nodia-ai-tools/types/tool-selection.types.js';
+import { GEMINI_SDK_BUSINESS_PROFILE } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 export interface ContextHistoryItem {
   seq: string;
   role: string;
@@ -291,6 +292,18 @@ export class BuildNodiaAiContextUseCase {
               (input.catalogUsesCodex ? 'como texto' : 'con finish') +
               '. Si la primera página contiene todo el catálogo, responde con una sola lectura de productos. No vuelvas a leer la misma página ni cambies el límite para verificar sus datos. ') +
           'Muestra effective_price como precio vigente y sale_price como precio regular cuando esté en oferta.'
+        : '',
+      input.catalogUsesGeminiSdk &&
+      input.toolSelectionProfileId === GEMINI_SDK_BUSINESS_PROFILE
+        ? 'Puedes responder preguntas de texto sin consultar. Para datos de negocio, usa sólo las lecturas disponibles y como máximo dos por turno. ' +
+          'Si falta el ID del negocio y conoces su nombre, resuélvelo con nodia_businesses_list y usa el ID devuelto en la consulta del dominio. ' +
+          (input.catalogCanSearchAllBusinesses
+            ? 'Como administrador, puedes incluir all_businesses: true sólo en una búsqueda de negocio por nombre específico. '
+            : '') +
+          'Si hay varios negocios posibles, pide aclaración. Conserva negocio, filtros y límite al avanzar la página solicitada. ' +
+          'Para un conteo usa meta.total_items si el resultado lo incluye. Comunica el alcance de la consulta y si quedan páginas. ' +
+          'Para precios, muestra effective_price como precio vigente. Las ventas se registran y se modifican desde el POS manual. ' +
+          'Termina siempre con finish y el texto de respuesta o la pregunta de aclaración.'
         : '',
       invoiceDiscoveryHint
         ? 'invoice_ocr_discovery_hint señala candidatos del índice autorizado para planificar el OCR, la elección explícita de negocio/proveedor o la consulta de un resultado existente; usa su catalog_version al solicitar la selección. Es metadato orientativo, no una selección, permiso ni ejecución. No elige una referencia o negocio; si hay varias compatibles, pide aclaración. El capability_index completo sigue disponible; conserva las demás capacidades necesarias.'

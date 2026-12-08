@@ -1,18 +1,21 @@
-"""Private contracts for the bounded Gemini Agentic SDK chat pilot."""
+"""Private contracts for bounded Gemini Agentic SDK chat."""
 
 import json
-from typing import Literal
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from sdk_chat_catalog import SdkChatTool
 from teacher_sdk_policy import PROMPT_LIMIT
 
-PILOT_TOOLS = frozenset({"nodia_businesses_list", "nodia_products_list"})
+PRODUCT_CATALOG_TOOLS = ("nodia_businesses_list", "nodia_products_list")
+SdkChatToolProfile = Literal["product_catalog_reads", "business_reads"]
+SdkChatToolName = Annotated[str, Field(pattern=r"^nodia_[a-z0-9_]+$", max_length=64)]
 MAX_TURN_BYTES = 262144
 MAX_TOOL_BYTES = 65536
 MAX_CATALOG_BYTES = 131072
+MAX_CATALOG_TOOLS = 12
 MAX_DISPATCHES = 3
 
 
@@ -38,7 +41,7 @@ class SdkChatSelection(_Closed):
 
 
 class SdkChatToolDescriptor(_Closed):
-    name: Literal["nodia_businesses_list", "nodia_products_list"]
+    name: SdkChatToolName
     description: str = Field(min_length=1, max_length=2048)
     input_schema: dict[str, object]
 
@@ -83,7 +86,8 @@ class SdkChatToolDescriptor(_Closed):
 class SdkChatExecuteRequest(SdkChatSelection):
     canonical_prompt: str = Field(min_length=1, max_length=PROMPT_LIMIT)
     timeout_seconds: int = Field(ge=1, le=300)
-    tools: list[SdkChatToolDescriptor] = Field(min_length=2, max_length=2)
+    tool_profile: SdkChatToolProfile = "product_catalog_reads"
+    tools: list[SdkChatToolDescriptor] = Field(max_length=MAX_CATALOG_TOOLS)
 
     @field_validator("canonical_prompt")
     @classmethod
@@ -92,10 +96,13 @@ class SdkChatExecuteRequest(SdkChatSelection):
             raise ValueError("context_limit")
         return value
 
-    @field_validator("tools")
-    @classmethod
-    def exact_pilot_catalog(cls, value: list[SdkChatToolDescriptor]) -> list[SdkChatToolDescriptor]:
-        if ({tool.name for tool in value} != PILOT_TOOLS
-                or len(wire_bytes([tool.model_dump() for tool in value])) > MAX_CATALOG_BYTES):
+    @model_validator(mode="after")
+    def validate_catalog(self) -> "SdkChatExecuteRequest":
+        names = {tool.name for tool in self.tools}
+        if (
+            len(names) != len(self.tools)
+            or (self.tool_profile == "product_catalog_reads" and names != set(PRODUCT_CATALOG_TOOLS))
+            or len(wire_bytes([tool.model_dump() for tool in self.tools])) > MAX_CATALOG_BYTES
+        ):
             raise ValueError("sdk_catalog_invalid")
-        return value
+        return self

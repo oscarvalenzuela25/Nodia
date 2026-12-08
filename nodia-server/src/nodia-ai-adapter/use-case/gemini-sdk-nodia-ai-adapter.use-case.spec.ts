@@ -137,6 +137,7 @@ async function fixture() {
   return {
     subject,
     input,
+    request,
     trace,
     onProviderDispatch,
     onToolCall,
@@ -186,6 +187,41 @@ describe('Gemini SDK private attempt', () => {
       'cancel',
     ]);
     expect(f.onProviderDispatch).toHaveBeenCalledTimes(2);
+  });
+  it('accepts text-only completion with one reserved dispatch and no business callbacks', async () => {
+    const f = await fixture();
+    f.events.splice(1, 5, { seq: 2, kind: 'answer', text: 'Hola', proof: f.proof });
+    const answer = await f.subject.execute({
+      ...f.input, geminiSdkToolProfile: 'business_reads', tools: [],
+    });
+    expect(answer).toMatchObject({ kind: 'answer', text: 'Hola' });
+    expect(f.onProviderDispatch.mock.calls.map(([ordinal]) => ordinal)).toEqual([1]);
+    expect(f.onToolCall).not.toHaveBeenCalled();
+    expect(f.request).toHaveBeenCalledWith(
+      expect.stringMatching(/\/start$/),
+      expect.objectContaining({ tool_profile: 'business_reads', tools: [] }),
+      expect.any(AbortSignal),
+      true,
+    );
+  });
+  it('allows repeated reads with distinct call IDs and rejects a callback outside the catalog', async () => {
+    const f = await fixture();
+    const input = { ...f.input, geminiSdkToolProfile: 'business_reads' as const, tools: [{
+      ...f.input.tools![0], name: 'nodia_providers_list',
+    }] };
+    f.events[1].name = 'nodia_providers_list';
+    f.events[3].name = 'nodia_providers_list';
+    await expect(f.subject.execute(input)).resolves.toMatchObject({ kind: 'answer' });
+    expect(f.onToolCall.mock.calls.map(([call]) => [call.name, call.callId])).toEqual([
+      ['nodia_providers_list', 'business-id'],
+      ['nodia_providers_list', 'products-id'],
+    ]);
+    const outsideCatalog = await fixture();
+    await expect(outsideCatalog.subject.execute({
+      ...outsideCatalog.input, geminiSdkToolProfile: 'business_reads', tools: input.tools,
+    })).rejects.toMatchObject({ code: 'sdk_chat_protocol_invalid' });
+    expect(outsideCatalog.onToolCall).not.toHaveBeenCalled();
+    expect(outsideCatalog.trace).toEqual(['reserve:1', 'reply:1', 'cancel']);
   });
   it('rejects a repeated or skipped ordinal and a terminal proof for another session', async () => {
     const changedOrdinal = await fixture();

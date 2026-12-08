@@ -1,18 +1,18 @@
 # Progreso del MVP — Nodia
 
-**Gemini Agentic — SDK y Worker en la VM, 2026-12-07.** La rama
+**Gemini Agentic — candidato de lecturas en la VM, 2026-12-08.** La rama
 `codex/gemini-agentic-tool-calling` parte de `origin/development` en
-`7d3be2501`. El candidato instala un canal privado, reserva cada envío
-generativo del SDK y guarda un descriptor propio para cierre y ACK. Pasaron
-las pruebas del motor aislado, del permiso SQL y de recuperación del cgroup.
-`localhost:5175` completó la lectura autenticada de Productos con Gemini 4
-Carbon, Neon e Hydrogen y Claude Sonnet, todos en Medio. Cada lectura
-completada dejó dos recibos del gateway, cero mensajes MCP y coincidencia
-con Market, cierre y ACK. Opus quedó bloqueado en la continuación. Sigue
-GTC-02 con la revisión de ese historial y la ampliación de lecturas.
+`7d3be2501`. En `localhost:5175`, el SDK corrigió la continuación de Opus
+y completó dos páginas de Productos contrastadas con Market. Desde
+NodiaAI pasaron texto con Carbon y la segunda página con Opus, ambos en
+Medio, con recibos, cierre y ACK según el turno. El candidato incorpora
+lecturas autorizadas de Negocios. Pasaron las 15 combinaciones de las
+listas de Proveedores, Caja y Ventas con cinco selecciones en Medio. GTC-02
+conserva en QA las variantes pendientes y el caso espejo de Codex sobre
+el mismo fixture. La paridad y la medición corresponden a GTC-03.
 [Plan119](119-gemini-agentic-tool-calling-plan.md) ·
 [QA](../QA/gemini-agentic-tool-calling.md) ·
-[Evidencia de VM](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md).
+[Evidencia de VM](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
 
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la

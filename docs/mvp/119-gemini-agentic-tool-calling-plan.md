@@ -150,13 +150,21 @@ consultas efectivamente ejecutadas para estimar el costo del puente.
 | GTC-03 | Paridad del alcance de chat publicado. | Pasan propuestas confirmables humanas, recuperación, compactación, referencias/artefactos, adjuntos y modalidades habilitadas del candidato, así como las regresiones del resto de consumidores. Se comparan RAM, CPU y comportamiento del mismo flujo CLI/MCP y SDK. |
 | GTC-04 | Transición y retiro del puente del chat Gemini. | Aceptación completa de laboratorio y adopción autorizada. El nuevo tráfico de chat usa SDK. Los intentos históricos quedan conciliados o gobernados por su ruta versionada. Una vez drenado el runtime legado, retirar los puntos de inicio MCP, los descriptores y el puente dedicados que ya no tienen consumidores. Verificar ausencia de proceso `native_mcp_stdio.py` y tráfico `tools/list`/`tools/call` en el nuevo chat, historial legible y reversión ensayada. |
 
-El primer pendiente de implementación es **GTC-02**, ampliar y calificar
-el catálogo de lecturas que recibe el SDK. GTC-01 completó en la VM la
-primera lectura por la API del chat con `gemini-4-carbon-medium`. Se
-cotejaron las dos consultas y la respuesta contra Market y se comprobó
-el cierre, ACK y reapertura por lectura. GTC-02 incluye aislar la
-divergencia de historial observada con `claude-opus-5-5-medium`.
-La verificación por modelo se conserva en [QA](../QA/gemini-agentic-tool-calling.md).
+El candidato de **GTC-02** está instalado en la VM. Corrige la
+continuación de Opus en el SDK y ofrece texto más doce lecturas publicadas
+de Negocios, Market, Proveedores, Caja y Ventas. Se cotejó con Market el
+primer turno de Opus y su paginación desde la interfaz. El caso de texto
+desde la interfaz usó Carbon con cero callbacks. Pasaron las 15
+combinaciones de Proveedores, Caja y Ventas con cinco selecciones en
+Medio y el cotejo con el módulo nativo. [Evidencia de GTC-02](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
+
+El primer pendiente de QA es completar las variantes de GTC-02 que quedan
+por selección en la matriz. El recorrido de Codex del 2026-11-21 aporta
+una referencia real para Negocios y Market. Repetirlo en la misma base
+del piloto requiere una conexión Codex operativa en el entorno aislado.
+El siguiente alcance de implementación, GTC-03, cubre paridad funcional
+y medición comparable de RAM y CPU. [QA](../QA/gemini-agentic-tool-calling.md).
+
 Se estimaron 3–5 días de trabajo para la viabilidad, 8–12 acumulados para el piloto
 de lecturas y 18–30 para paridad y retiro. Son rangos de planificación para una
 persona y dependen de reutilizar la vía autorizada de OAuth y aclarar las
@@ -289,6 +297,7 @@ dos lecturas del gateway y cero mensajes MCP. Las respuestas informaron
 siete productos activos y los cinco precios vigentes de la primera
 página. Los recibos, cierre y ACK corresponden a cada intento.
 Sonnet completó el mismo recorrido tras validar el catálogo local
-Protobuf. Opus se detuvo después de la primera lectura y el Worker
-concilió su cierre sin reenviar. La revisión del ADR y los criterios de
-transición siguen pendientes.
+Protobuf. El intento de Opus de GTC-01 se detuvo después de la primera
+lectura y el Worker concilió su cierre sin reenviar. El candidato GTC-02
+corrige ese caso. La revisión del ADR y los criterios de transición
+siguen pendientes.

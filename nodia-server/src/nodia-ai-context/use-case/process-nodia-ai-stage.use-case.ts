@@ -75,6 +75,10 @@ import { NODIA_AI_INVOICE_OCR_TOOL } from '../../nodia-ai-invoice-ocr/types/invo
 import type { NodiaAiAuthorizedActor } from '../../nodia-ai/types/nodia-ai-authorization.types.js';
 import { imageGenerationCommand } from '../types/image-generation-command.js';
 import { productCatalogPricePage } from '../types/product-catalog-price-page.js';
+import {
+  GEMINI_SDK_BUSINESS_PROFILE,
+  GEMINI_SDK_CHAT_CONTRACT,
+} from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 import { StoreNodiaAiGeneratedImageUseCase } from '../../nodia-ai-attachment/use-case/store-nodia-ai-generated-image.use-case.js';
 const COMPACTION_RESPONSE_TRANSPORTS = {
   gemini_live_session_and_catalog: 'gemini_answer_envelope',
@@ -174,12 +178,21 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
       adapterContract === 'nodia-ai-codex-chat/1';
     const catalogUsesGeminiSdk =
       selection.mode === 'agentic' &&
-      adapterContract === 'nodia-ai-gemini-sdk-chat/1';
+      adapterContract === GEMINI_SDK_CHAT_CONTRACT;
+    const geminiSdkToolProfile =
+      catalogUsesGeminiSdk &&
+      (toolSelectionProfileId === 'product_catalog_reads' ||
+        toolSelectionProfileId === GEMINI_SDK_BUSINESS_PROFILE)
+        ? toolSelectionProfileId
+        : undefined;
+    if (catalogUsesGeminiSdk && !geminiSdkToolProfile)
+      throw new NodiaAiKnownPreDispatchError('nodia_ai:tool_selection_changed');
     const data = await context.checkpoint((manager) =>
       this.history(
         manager,
         claim,
-        toolSelectionProfileId === 'product_catalog_reads',
+        toolSelectionProfileId === 'product_catalog_reads' ||
+          geminiSdkToolProfile === GEMINI_SDK_BUSINESS_PROFILE,
       ),
     );
     let imageGeneration:
@@ -253,6 +266,7 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
               selection,
               canonicalPrompt: assembled.prompt,
               tools: await this.tools.descriptors(claim, context),
+              ...(geminiSdkToolProfile ? { geminiSdkToolProfile } : {}),
               ...(nativeRefs.length
                 ? {
                     attachments: nativeRefs.map((part) => ({
@@ -432,6 +446,7 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
         selection,
         canonicalPrompt: readyContext.prompt,
         tools,
+        ...(geminiSdkToolProfile ? { geminiSdkToolProfile } : {}),
         ...(nativeAttachments.length
           ? {
               attachments: nativeAttachments.map(({ kind, media_type }) => ({
@@ -532,6 +547,7 @@ export class ProcessNodiaAiStageUseCase implements NodiaAiStageHandler {
         ...(observation.source === 'gemini_sdk_live_session_and_catalog'
           ? {
               adapterIdentity: observation.adapterIdentity,
+              geminiSdkToolProfile,
               onProviderDispatch: (ordinal: number, signal: AbortSignal) =>
                 this.authorizeSdkDispatch(
                   claim,

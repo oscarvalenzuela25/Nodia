@@ -133,6 +133,7 @@ class _Call:
     ticket: str | None = None
     result: dict[str, object] | None = None
     delivered: bool = False
+    detached_signatures: frozenset[str] = frozenset()
 
 
 def _typed_metadata(part: dict[str, object], allowed: set[str]) -> None:
@@ -152,7 +153,7 @@ def _read_call(part: dict[str, object]) -> _Call:
     provider_id = value.get("id")
     if (not isinstance(name, str) or ("id" in value and provider_id != "" and not _identifier(provider_id))):
         raise SDKPolicyError("provider_call_invalid")
-    return _Call(name, _tool_object(value.get("args")), provider_id or None, part.get("thoughtSignature"))
+    return _Call(name, _tool_object(value.get("args")), provider_id or None, part.get("thoughtSignature") or None)
 
 
 def _read_packets(raw: bytes, streaming: bool) -> list[dict[str, object]]:
@@ -186,6 +187,7 @@ def source_call(raw: bytes, streaming: bool) -> tuple[bytes, _Call]:
     """Capture the raw call before localharness rewrites provider arguments."""
     packets = _read_packets(raw, streaming)
     called = None
+    detached_signatures: set[str] = set()
     stopped = False
     for packet in packets:
         candidates = packet.get("candidates", [])
@@ -212,6 +214,9 @@ def source_call(raw: bytes, streaming: bool) -> tuple[bytes, _Call]:
                     _typed_metadata(part, {"text", "thought", "thoughtSignature"})
                     if not set(part) & {"text", "thoughtSignature"}:
                         raise SDKPolicyError("provider_parts_invalid")
+                    signature = part.get("thoughtSignature")
+                    if isinstance(signature, str) and signature:
+                        detached_signatures.add(signature)
             reason = candidate.get("finishReason")
             if reason is not None:
                 if reason != "STOP":
@@ -219,6 +224,8 @@ def source_call(raw: bytes, streaming: bool) -> tuple[bytes, _Call]:
                 stopped = True
     if not stopped or called is None:
         raise SDKPolicyError("provider_call_missing")
+    if called.signature is None:
+        called.detached_signatures = frozenset(detached_signatures)
     if called.name == FINISH:
         try:
             TeacherSDKAnswer.model_validate(called.arguments)
@@ -229,42 +236,79 @@ def source_call(raw: bytes, streaming: bool) -> tuple[bytes, _Call]:
     return body, called
 
 
+def _validate_history_signature(call: _Call, signature: str | None) -> None:
+    if signature == call.signature:
+        return
+    if call.signature is not None:
+        raise SDKPolicyError("sdk_history_signature_missing" if signature is None else "sdk_history_signature_changed")
+    # localharness can move a detached thought signature onto the tool call.
+    # Accept only an unambiguous value from that call's single source response.
+    if len(call.detached_signatures) > 1:
+        raise SDKPolicyError("sdk_history_signature_ambiguous")
+    if signature not in call.detached_signatures:
+        raise SDKPolicyError("sdk_history_signature_unexpected")
+
+
 def _validate_history(contents: list[object], calls: list[_Call]) -> None:
+    """Verify the owned continuation with diagnostic codes that carry no wire values."""
     history: list[dict[str, object]] = []
     for message in contents[1:]:
         if (not isinstance(message, dict) or set(message) != {"role", "parts"}
                 or message["role"] not in ("model", "user") or not isinstance(message["parts"], list)):
-            raise SDKPolicyError("sdk_history_invalid")
+            raise SDKPolicyError("sdk_history_message_shape")
         for part in message["parts"]:
             if not isinstance(part, dict):
-                raise SDKPolicyError("sdk_history_invalid")
+                raise SDKPolicyError("sdk_history_part_shape")
             if "functionCall" in part or "functionResponse" in part:
                 history.append(part)
             else:
-                _typed_metadata(part, {"text", "thought", "thoughtSignature"})
+                try:
+                    _typed_metadata(part, {"text", "thought", "thoughtSignature"})
+                except SDKPolicyError:
+                    raise SDKPolicyError("sdk_history_part_metadata") from None
     if len(history) != 2 * len(calls):
-        raise SDKPolicyError("sdk_history_invalid")
+        raise SDKPolicyError("sdk_history_tool_count")
     for index, call in enumerate(calls):
-        if call.name == FINISH or not call.delivered or call.result is None:
-            raise SDKPolicyError("sdk_history_invalid")
+        if call.name == FINISH or not call.delivered or call.result is None or call.sdk_id is None:
+            raise SDKPolicyError("sdk_history_receipt_pending")
         first, second = history[index * 2:index * 2 + 2]
         if "functionCall" not in first or set(second) != {"functionResponse"}:
-            raise SDKPolicyError("sdk_history_invalid")
-        request = _read_call(first)
+            raise SDKPolicyError("sdk_history_tool_order")
+        try:
+            request = _read_call(first)
+        except SDKPolicyError:
+            raise SDKPolicyError("sdk_history_call_shape") from None
+        if request.name != call.name:
+            raise SDKPolicyError("sdk_history_call_name")
+        if request.provider_id != call.sdk_id:
+            raise SDKPolicyError("sdk_history_call_id")
+        _validate_history_signature(call, request.signature)
+        if not same_json(request.arguments, call.arguments):
+            raise SDKPolicyError("sdk_history_arguments_changed")
         response = second["functionResponse"]
-        if (request.name != call.name or request.provider_id != call.sdk_id
-                or request.signature != call.signature or not same_json(request.arguments, call.arguments)
-                or not isinstance(response, dict) or set(response) != {"id", "name", "response"}
-                or response["id"] != call.sdk_id or response["name"] != call.name):
-            raise SDKPolicyError("sdk_history_invalid")
+        if not isinstance(response, dict) or set(response) != {"id", "name", "response"}:
+            raise SDKPolicyError("sdk_history_result_shape")
+        if response["id"] != call.sdk_id:
+            raise SDKPolicyError("sdk_history_result_id")
+        if response["name"] != call.name:
+            raise SDKPolicyError("sdk_history_result_name")
         payload = response["response"]
         if not isinstance(payload, dict) or set(payload) != {"output"} or not isinstance(payload["output"], str):
-            raise SDKPolicyError("sdk_history_invalid")
+            raise SDKPolicyError("sdk_history_result_payload")
         prefix = (rf"Created At: {_TIMESTAMP}\nCompleted At: {_TIMESTAMP}\n"
                   rf"Tool response for {re.escape(call.name)}:\n")
-        match = re.fullmatch(prefix + _FENCE + r"json\n(.+)\n" + _FENCE, payload["output"], flags=re.DOTALL)
-        if (not match or not same_json(strict_wire_json(match[1].encode("utf-8")), call.result)):
-            raise SDKPolicyError("sdk_history_invalid")
+        header = re.match(prefix, payload["output"])
+        if not header:
+            raise SDKPolicyError("sdk_history_result_header")
+        match = re.fullmatch(_FENCE + r"json\n(.+)\n" + _FENCE, payload["output"][header.end():], flags=re.DOTALL)
+        if not match:
+            raise SDKPolicyError("sdk_history_result_framing")
+        try:
+            result = strict_wire_json(match[1].encode("utf-8"))
+        except (SDKPolicyError, UnicodeError):
+            raise SDKPolicyError("sdk_history_result_json") from None
+        if not same_json(result, call.result):
+            raise SDKPolicyError("sdk_history_result_changed")
 
 
 class _Validator(Protocol):

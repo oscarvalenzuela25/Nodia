@@ -10,9 +10,11 @@ import {
 } from '../../nodia-ai-runtime/config/runtime-policy.js';
 import type { NodiaAiGeminiSdkRuntimeProofRequest } from '../../nodia-ai-runtime/types/reconciliation.types.js';
 import {
+  GEMINI_SDK_BUSINESS_PROFILE,
   GEMINI_SDK_CHAT_CONTRACT,
   GEMINI_SDK_CHAT_ROUTE,
   GEMINI_SDK_PRODUCT_TOOLS,
+  type GeminiSdkToolProfile,
 } from '../gemini-sdk-chat-policy.js';
 import { parseNativeTerminalProof } from '../native-terminal-proof.js';
 import { NodiaAiAdapterTransport } from '../nodia-ai-adapter.service.js';
@@ -32,7 +34,9 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
 const generation = /^[a-f0-9]{32}$/u;
 const profile = /^gemini-profile:[a-f0-9]{64}$/u;
 const maximumDispatches = 3;
-const maxEventCount = maximumDispatches + GEMINI_SDK_PRODUCT_TOOLS.length + 1;
+const maximumBusinessTools = 12;
+const maximumCatalogBytes = 128 * 1024;
+const maxEventCount = maximumDispatches * 2;
 // Allowance for the pinned harness envelope measured in GTC-01. The guard checks
 // the actual encoded request, including continuations, before reserving a POST.
 const initialEnvelopeAllowance = 16 * 1024;
@@ -59,23 +63,34 @@ function text(value: unknown, limit: number): value is string {
   );
 }
 
-function privateTools(tools: NodiaAiContextMeasureInput['tools']) {
+function privateTools(
+  tools: NodiaAiContextMeasureInput['tools'],
+  toolProfile: GeminiSdkToolProfile = 'product_catalog_reads',
+) {
+  const names = new Set(tools?.map(({ name }) => name));
   if (
-    tools?.length !== GEMINI_SDK_PRODUCT_TOOLS.length ||
-    !GEMINI_SDK_PRODUCT_TOOLS.every((name) =>
-      tools.some((tool) => tool.name === name),
+    !tools ||
+    names.size !== tools.length ||
+    !tools.every(
+      (tool) => tool.name.startsWith('nodia_') && isNodiaAiMcpToolDescriptorValid(tool),
     ) ||
-    !tools.every(isNodiaAiMcpToolDescriptorValid)
+    (toolProfile === 'product_catalog_reads'
+      ? names.size !== GEMINI_SDK_PRODUCT_TOOLS.length ||
+        !GEMINI_SDK_PRODUCT_TOOLS.every((name) => names.has(name))
+      : toolProfile !== GEMINI_SDK_BUSINESS_PROFILE || names.size > maximumBusinessTools)
   )
     throw new NodiaAiAdapterError(
       'sdk_pilot_scope_unsupported',
       'not_dispatched',
     );
-  return tools.map(({ name, description, inputSchema }) => ({
+  const catalog = tools.map(({ name, description, inputSchema }) => ({
     name,
     description,
     input_schema: inputSchema,
   }));
+  if (Buffer.byteLength(JSON.stringify(catalog)) > maximumCatalogBytes)
+    throw new NodiaAiAdapterError('context_limit', 'not_dispatched');
+  return catalog;
 }
 
 function protocolError(): never {
@@ -215,7 +230,7 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
     const maxUtf8Bytes = this.policy.results.assembled_context_utf8_bytes;
     if (!text(input.canonicalPrompt, Math.min(maxUtf8Bytes, sdkPromptLimit)))
       throw new NodiaAiAdapterError('context_limit', 'not_dispatched');
-    const tools = privateTools(input.tools);
+    const tools = privateTools(input.tools, input.geminiSdkToolProfile);
     const canonicalUtf8Bytes = Buffer.byteLength(input.canonicalPrompt);
     const catalogUtf8Bytes = Buffer.byteLength(JSON.stringify(tools));
     const overheadUtf8Bytes =
@@ -294,6 +309,10 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
       operation_ref: expected.operationRef,
     };
     const path = `${GEMINI_SDK_CHAT_ROUTE}/attempts/${request.attemptId}`;
+    const toolProfile = request.geminiSdkToolProfile ?? 'product_catalog_reads';
+    const productCatalog = toolProfile === 'product_catalog_reads';
+    const tools = privateTools(request.tools, toolProfile);
+    const authorizedNames = new Set(tools.map(({ name }) => name));
     await onLeaseCheck(abort);
     abort.throwIfAborted();
     try {
@@ -307,7 +326,8 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
           resource_key: reference.resource_key,
           session_generation: reference.session_generation,
           timeout_seconds: seconds,
-          tools: privateTools(request.tools),
+          ...(productCatalog ? {} : { tool_profile: toolProfile }),
+          tools,
         },
         abort,
         true,
@@ -358,7 +378,8 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
             event.kind !== 'answer' ||
             event.seq !== seq ||
             !text(event.text, this.policy.results.assistant_text_utf8_bytes) ||
-            calls.size === 0 ||
+            (productCatalog && calls.size === 0) ||
+            dispatches !== calls.size + 1 ||
             dispatches <= lastToolDispatch
           )
             protocolError();
@@ -395,10 +416,11 @@ export class GeminiSdkNodiaAiAdapterUseCase extends NodiaAiAdapterPort {
             !/^[!-~]{1,512}$/u.test(event.call_id) ||
             calls.has(event.call_id) ||
             typeof event.name !== 'string' ||
-            !GEMINI_SDK_PRODUCT_TOOLS.includes(event.name) ||
-            names.has(event.name) ||
-            (event.name === 'nodia_businesses_list' &&
-              names.has('nodia_products_list'))
+            !authorizedNames.has(event.name) ||
+            dispatches >= maximumDispatches ||
+            (productCatalog &&
+              (names.has(event.name) ||
+                (event.name === 'nodia_products_list' && !names.has('nodia_businesses_list'))))
           )
             protocolError();
           await onLeaseCheck(abort);

@@ -15,10 +15,17 @@ from pydantic import ValidationError
 
 from native_attempts import AcknowledgeAttempt
 from native_sdk_chat_sessions import (
-    PREFIX, TOOL_NAMES, NativeSdkChatSessions, SdkAttemptPoll, SdkAttemptReply, SdkChatStart,
+    PREFIX, NativeSdkChatSessions, SdkAttemptPoll, SdkAttemptReply, SdkChatStart,
 )
+from sdk_chat_contract import PRODUCT_CATALOG_TOOLS, SdkChatExecuteRequest
 from service_errors import ServiceError
 from test_support import AppTestCase, HEADERS
+
+
+def _descriptors(names: tuple[str, ...]) -> list[dict]:
+    return [{"name": name, "description": "A synthetic read", "input_schema": {
+        "type": "object", "additionalProperties": False,
+    }} for name in names]
 
 
 class _PipeWriter:
@@ -39,26 +46,26 @@ class _OwnedChild:
         self.provider_permits = []
         self.business = str(uuid4())
         self.ambiguous = False
+        self.tool_names = PRODUCT_CATALOG_TOOLS
+        self.duplicate_id = False
 
     def idle_root(self):
         pass
 
     def _frames(self):
         seq = 1
-        for index, name in enumerate(TOOL_NAMES, 1):
+        names = self.tool_names[:1] if self.ambiguous else self.tool_names
+        for index, name in enumerate(names, 1):
             yield {"seq": seq, "kind": "dispatch", "ordinal": index}
             seq += 1
             yield {
-                "seq": seq, "kind": "tool_call", "call_id": "opaque-" + str(index),
-                "name": name, "arguments": {"limit": index} if index == 1 else {
+                "seq": seq, "kind": "tool_call", "call_id": "opaque-" + str(1 if self.duplicate_id else index),
+                "name": name, "arguments": {"limit": index} if name != PRODUCT_CATALOG_TOOLS[1] else {
                     "limit": index, "q": {"business_id_eq": self.business},
                 },
             }
             seq += 1
-            if self.ambiguous:
-                yield {"seq": seq, "kind": "dispatch", "ordinal": 2}
-                return
-        yield {"seq": seq, "kind": "dispatch", "ordinal": 3}
+        yield {"seq": seq, "kind": "dispatch", "ordinal": len(names) + 1}
 
     async def run(self, reference, action, command, initial, timeout, exchange):
         self.record = reference
@@ -72,7 +79,7 @@ class _OwnedChild:
                     self.provider_permits.append(event["ordinal"])
             terminal = {
                 "kind": "terminal", "outcome": "completed", "text": "Observed prices",
-                "provider_dispatches": 2 if self.ambiguous else 3, "known_child_closed": True,
+                "provider_dispatches": len(self.provider_permits), "known_child_closed": True,
             }
             reader.feed_data(json.dumps(terminal).encode() + b"\n")
             reader.feed_eof()
@@ -131,10 +138,13 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         return SdkChatStart(
             attempt_id=str(uuid4()), resource_key=resource, session_generation=generation,
             model_id="discovered-test-model", effort_id="medium", canonical_prompt="List products", timeout_seconds=8,
-            tools=[{"name": name, "description": "A synthetic read", "input_schema": {
-                "type": "object", "additionalProperties": False,
-            }} for name in TOOL_NAMES],
+            tools=_descriptors(PRODUCT_CATALOG_TOOLS),
         )
+
+    def _select_business_reads(self, names: tuple[str, ...]):
+        self.request = SdkChatStart.model_validate({
+            **self.request.model_dump(), "tool_profile": "business_reads", "tools": _descriptors(names),
+        })
 
     async def _event(self, *, after=0):
         for _ in range(25):
@@ -170,7 +180,7 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
             event = await self._event(after=seq - 1)
             self.assertEqual(event.seq, seq)
             if event.kind == "tool_call":
-                self._reply(seq, result=self._business_result() if event.name == TOOL_NAMES[0] else {"rows": [seq]})
+                self._reply(seq, result=self._business_result() if event.name == PRODUCT_CATALOG_TOOLS[0] else {"rows": [seq]})
             else:
                 self._reply(seq, permit=True)
         answer = await self._event(after=5)
@@ -233,6 +243,103 @@ class SdkChatSessionTests(unittest.IsolatedAsyncioTestCase):
         self._reply((await self._event(after=2)).seq, permit=True)
         self.assertEqual((await self._event(after=3)).kind, "answer")
         self.assertEqual(self.child.provider_permits, [1, 2])
+
+    async def test_business_reads_allows_a_text_turn_with_a_single_permit_and_no_tools(self):
+        self._select_business_reads(())
+        self.child.tool_names = ()
+        self._start()
+        first = await self._event()
+        self.assertEqual(first.kind, "dispatch")
+        self._reply(first.seq, permit=True)
+        terminal = await self._event(after=first.seq)
+        self.assertEqual(terminal.kind, "answer")
+        self.assertEqual(terminal.proof.outcome, "completed")
+        self.assertEqual(self.child.provider_permits, [1])
+
+    async def test_default_product_lookup_still_requires_a_business_callback(self):
+        self.child.tool_names = ()
+        self._start()
+        self._reply((await self._event()).seq, permit=True)
+        await asyncio.wait_for(self.sessions.jobs[self.attempt].task, 1)
+        proof = self.sessions.reconcile(self.attempt, self.reference)
+        self.assertEqual(proof.outcome, "abandoned_unknown")
+
+    async def test_business_reads_can_repeat_a_frozen_tool_with_another_call_id(self):
+        name = "nodia_read_activity"
+        self._select_business_reads((name,))
+        self.child.tool_names = (name, name)
+        self._start()
+        call_ids = []
+        for cursor in range(5):
+            event = await self._event(after=cursor)
+            if event.kind == "dispatch":
+                self._reply(event.seq, permit=True)
+            else:
+                self.assertEqual(event.name, name)
+                call_ids.append(event.call_id)
+                self._reply(event.seq, result={"data": [{"id": event.call_id}]})
+        self.assertEqual(call_ids, ["opaque-1", "opaque-2"])
+        self.assertEqual((await self._event(after=5)).kind, "answer")
+        self.assertEqual(self.child.provider_permits, [1, 2, 3])
+
+    async def test_business_reads_rejects_a_callback_outside_the_frozen_snapshot(self):
+        self._select_business_reads(("nodia_read_activity",))
+        self.child.tool_names = ("nodia_another_read",)
+        self._start()
+        self._reply((await self._event()).seq, permit=True)
+        await asyncio.wait_for(self.sessions.jobs[self.attempt].task, 1)
+        poll = self.sessions.poll(self.attempt, SdkAttemptPoll(**self.reference.model_dump(), after=1))
+        self.assertEqual((poll.state, poll.events), ("unknown", []))
+        self.assertEqual(self.child.provider_permits, [1])
+
+    async def test_business_reads_rejects_a_second_callback_with_a_duplicate_call_id(self):
+        name = "nodia_read_activity"
+        self._select_business_reads((name,))
+        self.child.tool_names = (name, name)
+        self.child.duplicate_id = True
+        self._start()
+        self._reply((await self._event()).seq, permit=True)
+        self._reply((await self._event(after=1)).seq, result={"data": []})
+        self._reply((await self._event(after=2)).seq, permit=True)
+        await asyncio.wait_for(self.sessions.jobs[self.attempt].task, 1)
+        poll = self.sessions.poll(self.attempt, SdkAttemptPoll(**self.reference.model_dump(), after=3))
+        self.assertEqual((poll.state, poll.events), ("unknown", []))
+        self.assertEqual(self.child.provider_permits, [1, 2])
+
+    async def test_business_reads_rejects_a_tool_callback_on_the_final_dispatch(self):
+        name = "nodia_read_activity"
+        self._select_business_reads((name,))
+        self.child.tool_names = (name, name, name)
+        self._start()
+        for cursor in range(5):
+            event = await self._event(after=cursor)
+            if event.kind == "dispatch":
+                self._reply(event.seq, permit=True)
+            else:
+                self._reply(event.seq, result={"data": []})
+        await asyncio.wait_for(self.sessions.jobs[self.attempt].task, 1)
+        poll = self.sessions.poll(self.attempt, SdkAttemptPoll(**self.reference.model_dump(), after=5))
+        self.assertEqual((poll.state, poll.events), ("unknown", []))
+        self.assertEqual(self.child.provider_permits, [1, 2, 3])
+
+
+class SdkChatCatalogTests(unittest.TestCase):
+    def test_default_profile_preserves_the_exact_product_catalog(self):
+        base = dict(model_id="catalog-test-model", effort_id="medium", canonical_prompt="List products", timeout_seconds=8)
+        command = SdkChatExecuteRequest(**base, tools=_descriptors(PRODUCT_CATALOG_TOOLS))
+        self.assertEqual(command.tool_profile, "product_catalog_reads")
+        with self.assertRaises(ValidationError):
+            SdkChatExecuteRequest(**base, tools=_descriptors(("nodia_read_activity",)))
+
+    def test_business_read_catalog_accepts_up_to_twelve_distinct_registered_names(self):
+        base = dict(model_id="catalog-test-model", effort_id="medium", canonical_prompt="Read records",
+                    timeout_seconds=8, tool_profile="business_reads")
+        names = tuple(f"nodia_read_{index}" for index in range(12))
+        command = SdkChatExecuteRequest(**base, tools=_descriptors(names))
+        self.assertEqual(tuple(tool.name for tool in command.tools), names)
+        for rejected in (names + ("nodia_extra",), (names[0], names[0]), ("read_file",), ("nodia_" + "a" * 59,)):
+            with self.subTest(names=rejected), self.assertRaises(ValidationError):
+                SdkChatExecuteRequest(**base, tools=_descriptors(rejected))
 
 
 class SdkChatRouteTests(AppTestCase):
