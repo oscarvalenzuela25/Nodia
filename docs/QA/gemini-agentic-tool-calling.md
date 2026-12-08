@@ -122,8 +122,12 @@ El detalle de cada turno, su cierre y sus recibos está en la
 [evidencia de VM](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
 Los [doce IDs sin Medio](../evidence/nodia-ai-gemini-sdk-worker-vm-20261207.md#selecciones-sin-medio-en-el-menú)
 se registran como no soportados para esta matriz. El recorrido equivalente
-en Codex tiene una referencia histórica. Repetirlo en el mismo fixture
-requiere habilitar el runtime y la conexión de Codex en el piloto.
+en Codex tiene una referencia histórica. En el clon del mismo fixture,
+`gpt-6.1-sol` y `gpt-6.2-sol` en Medio quedaron bloqueados antes de
+la lectura de Productos. La sesión estaba disponible y el callback se
+ejecutó. Las respuestas de los canarios omitieron el valor de
+verificación. Sus intentos nativos quedaron cerrados y acusados.
+[Evidencia de Codex](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md#codex-agentic-y-el-mismo-fixture).
 
 En las variantes con herramientas, una respuesta de texto sin llamada
 recibida o con un recibo de otro intento falla la comprobación. Exigir
@@ -202,6 +206,17 @@ por su estado de publicación.
    medidas distintas y usar los contadores agregados para estimar el
    consumo total. La estimación de ahorro requiere pares completados
    comparables. Las medidas de la VM describen el entorno ensayado.
+
+### Resultado de la consulta de precios en la VM
+
+Completaron tres pares Gemini 4 Carbon en Medio con el mismo negocio,
+pregunta, cinco precios y total cotejados con Market. El SDK usó dos
+lecturas y MCP usó descubrimiento y entre cuatro y cinco lecturas de
+negocio. Los seis turnos cerraron y acusaron. Esta comparación acredita
+el recorrido completo con sus respectivos perfiles. El conteo del
+mismo fixture, destinado a comparar el perfil acotado, quedó bloqueado
+tras la primera lectura en MCP.
+[IDs, métricas y límites de la medición](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md#medición-de-gemini-climcp-y-sdk).
 
 ## Evidencia y puertas de salida
 

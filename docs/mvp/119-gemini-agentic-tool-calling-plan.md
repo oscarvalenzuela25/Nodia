@@ -160,10 +160,13 @@ Medio y el cotejo con el módulo nativo. [Evidencia de GTC-02](../evidence/nodia
 
 El primer pendiente de QA es completar las variantes de GTC-02 que quedan
 por selección en la matriz. El recorrido de Codex del 2026-11-21 aporta
-una referencia real para Negocios y Market. Repetirlo en la misma base
-del piloto requiere una conexión Codex operativa en el entorno aislado.
-El siguiente alcance de implementación, GTC-03, cubre paridad funcional
-y medición comparable de RAM y CPU. [QA](../QA/gemini-agentic-tool-calling.md).
+una referencia real para Negocios y Market. En el clon del mismo fixture
+se comprobó la conexión Codex y su callback. La lectura de Productos
+queda bloqueada porque el canario de herramientas omitió el valor de
+verificación en ambas selecciones con Medio. [Evidencia de Codex](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md#codex-agentic-y-el-mismo-fixture).
+GTC-03 ya tiene mediciones del recorrido completo de Productos.
+Siguen pendientes la paridad funcional y la comparación con un
+perfil de herramientas equivalente. [QA](../QA/gemini-agentic-tool-calling.md).
 
 Se estimaron 3–5 días de trabajo para la viabilidad, 8–12 acumulados para el piloto
 de lecturas y 18–30 para paridad y retiro. Son rangos de planificación para una
@@ -186,9 +189,17 @@ y registrar RSS por proceso, PSS si es legible, pico de memoria del contenedor,
 CPU de usuario/sistema acumulada, bytes de contexto, envíos al proveedor y
 latencia. Identificar por separado el puente, los hooks y el CLI o host SDK.
 Informar unidades, ventana, límite de la frecuencia de muestreo y carga
-ajena. El ahorro es un resultado por medir. La condición de adopción es
+ajena. Calcular el ahorro con pares verificados. La condición de adopción es
 uniformidad del flujo con paridad comprobada, recuperación segura y recursos
 dentro del presupuesto del laboratorio acordado en el [plan de QA](../QA/gemini-agentic-tool-calling.md).
+
+En tres pares del Negocio B, la mediana de CPU del conjunto medido
+bajó de 13,83 a 7,55 s y el tiempo hasta ACK de 141,81 a 53,93 s.
+La RAM pico de Gemini bajó de 363,6 a 351,1 MiB. El incremento sobre
+reposo fue de 142,0 MiB con MCP y 148,8 MiB con SDK. La misma pregunta
+activó un perfil acotado en SDK y descubrimiento con más lecturas en
+MCP. El ensayo del mismo perfil de conteo quedó bloqueado en MCP.
+[Resultados de VM](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md).
 
 En una reversión, detener nuevos envíos del candidato y resolver sus
 operaciones con el descriptor SDK original. Restaurar el bundle anterior sólo

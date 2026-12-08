@@ -7,12 +7,16 @@ y completó dos páginas de Productos contrastadas con Market. Desde
 NodiaAI pasaron texto con Carbon y la segunda página con Opus, ambos en
 Medio, con recibos, cierre y ACK según el turno. El candidato incorpora
 lecturas autorizadas de Negocios. Pasaron las 15 combinaciones de las
-listas de Proveedores, Caja y Ventas con cinco selecciones en Medio. GTC-02
-conserva en QA las variantes pendientes y el caso espejo de Codex sobre
-el mismo fixture. La paridad y la medición corresponden a GTC-03.
+listas de Proveedores, Caja y Ventas con cinco selecciones en Medio.
+En el mismo fixture, el canario de Codex alcanzó el gateway y quedó
+bloqueado al acreditar sus herramientas. Tres pares de la consulta
+Gemini de precios midieron la CPU del recorrido completo de 13,83 s
+con CLI/MCP y 7,55 s con SDK, en medianas. Siguen pendientes la paridad
+y el cotejo con el mismo perfil de herramientas.
 [Plan119](119-gemini-agentic-tool-calling-plan.md) ·
 [QA](../QA/gemini-agentic-tool-calling.md) ·
-[Evidencia de VM](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md).
+[Lecturas en la VM](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md) ·
+[Comparación y Codex](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md).
 
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la
