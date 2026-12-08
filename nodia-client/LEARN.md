@@ -72,19 +72,9 @@ Para mantener la integridad del repositorio, los agentes deben seguir un flujo e
 - Crear un ADR (`docs/architecture/decisions/ADR-template.md`) cuando una decisión sea costosa de revertir o afecte múltiples áreas.
 - **Autorización Previa:** El usuario ha concedido autorización explícita y total (Readiness Review aprobado). Se debe proceder de forma autónoma tomando las mejores decisiones técnicas, asegurando tests y calidad en cada commit/entrega.
 
-### 3.3 Catálogo de Skills Locales (`nodia-client/skills/`)
-Antes de abordar tareas relacionadas con estas tecnologías, consultar `nodia-client/skills/<nombre>/SKILL.md`:
-- **`accessibility`**: Auditorías y mejoras de accesibilidad web (a11y) siguiendo WCAG 2.2.
-- **`composition-patterns`**: Patrones de composición en React escalables (compound components, render props, context).
-- **`create-component`**: **Obligatorio** al crear o modificar componentes, páginas o layouts en React (MUI, Emotion, Axios, TanStack Query).
-- **`frontend-design`**: Interfaces con alta calidad visual, evitando estéticas genéricas ("AI slop").
-- **`nodejs-backend-patterns`**: Patrones para servicios backend Node.js (Express/Fastify, REST, microservicios).
-- **`nodejs-best-practices`**: Decisiones de arquitectura, seguridad y patrones asíncronos en Node.js.
-- **`react-best-practices`**: Optimización de rendimiento para aplicaciones React (guía Vercel).
-- **`seo`**: Optimización técnica SEO, meta tags y datos estructurados.
-- **`typescript-advanced-types`**: Tipado estricto avanzado en TypeScript (genéricos, conditional types, utility types).
-- **`vite`**: Configuración de Vite, plugins, SSR y optimizaciones.
-- **`vitest`**: Testing unitario y de integración rápido (configuración, mocks, coverage).
+### 3.3 Skills locales de Client
+
+Consultar el [inventario y los criterios de uso en AGENTS](AGENTS.md#skills-locales-y-prioridad-sobre-superpowers). Las rutas de las guías de backend están en [AGENTS de Server](../nodia-server/AGENTS.md).
 
 ---
 

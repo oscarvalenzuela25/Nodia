@@ -7,18 +7,11 @@ metadata:
   source: Generated from https://github.com/vitest-dev/vitest, scripts located at https://github.com/antfu/skills
 ---
 
-Vitest is a next-generation testing framework powered by Vite. It provides a Jest-compatible API with native ESM, TypeScript, and JSX support out of the box. Vitest shares the same config, transformers, resolvers, and plugins with your Vite app.
+# Vitest
 
-**Key Features:**
-- Vite-native: Uses Vite's transformation pipeline for fast HMR-like test updates
-- Jest-compatible: Drop-in replacement for most Jest test suites
-- Smart watch mode: Only reruns affected tests based on module graph
-- Native ESM, TypeScript, JSX support without configuration
-- Multi-threaded workers for parallel test execution
-- Built-in coverage via V8 or Istanbul
-- Snapshot testing, mocking, and spy utilities
+Usar la versión del manifiesto y lockfile del paquete. Client usa Vitest 4 con `jsdom` y setup de Testing Library en su [configuración Vite](../../vite.config.ts). Importar las APIs explícitamente desde `vitest` y conservar las pruebas de Client en `src/test`. Para código de render exclusivo de Node, seleccionar el entorno `node` cuando el caso lo requiera. [Reglas de pruebas de Client](../../AGENTS.md#tests) · [Entornos en Vitest](https://vitest.dev/guide/environment).
 
-> The skill is based on Vitest 3.x, generated at 2026-01-28.
+Al tocar configuración verificar las APIs de Vitest 4, en particular workers, proyectos y cobertura. Usar pruebas de comportamiento enfocadas según el alcance. Usar el navegador y la respuesta HTTP real para comprobar hidratación, aislamiento por host y caché en el flujo de publicación. [Migración a Vitest 4](https://vitest.dev/guide/migration.html) · [Verificación de Ecommerce](../../../docs/features/nodia-ecommerce/implementation/verification-and-rollout.md).
 
 ## Core
 

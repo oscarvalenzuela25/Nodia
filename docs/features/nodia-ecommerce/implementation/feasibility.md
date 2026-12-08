@@ -60,6 +60,12 @@ Un fallo de herramienta o dependencia queda asociado al ensayo que afecta.
 [Harness de ventas](../../../../nodia-server/test/business-sales.integration.mjs) ·
 [Laboratorio Nodia](../../../mvp/vps-local-vm-lab.md).
 
+**Base verificada el 2026-12-08.** El commit `7d3be2501` arrancó
+Server y worker en Docker Desktop con PostgreSQL 16 y Redis 7
+dedicados. El recibo conserva las 100 migraciones aplicadas, las
+regresiones existentes, la reproducción y la limpieza del ensayo.
+[Evidencia EC-F0-01](../../../evidence/ecommerce-f0-01-baseline-20261208.md).
+
 ## EC-F0-02 — Probar ámbito y dominio
 
 **Entrada.** F0-01 y el ámbito candidato del ADR-128. Trabajar con dos

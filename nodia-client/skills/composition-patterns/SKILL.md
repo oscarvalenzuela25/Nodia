@@ -66,7 +66,7 @@ Reference these guidelines when:
 
 > **⚠️ React 19+ only.** Skip this section if using React 18 or earlier.
 
-- `react19-no-forwardref` - Don't use `forwardRef`; use `use()` instead of `useContext()`
+- [React 19 refs and context](rules/react19-no-forwardref.md) - Use the `ref` prop in new compatible components and choose the context API that fits the component.
 
 ## How to Use
 
@@ -83,7 +83,3 @@ Each rule file contains:
 - Incorrect code example with explanation
 - Correct code example with explanation
 - Additional context and references
-
-## Full Compiled Document
-
-For the complete guide with all rules expanded: `AGENTS.md`

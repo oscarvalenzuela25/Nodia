@@ -39,9 +39,6 @@ defineConfig({
         '**/*.test.ts',
       ],
       
-      // Report uncovered files
-      all: true,
-      
       // Thresholds
       thresholds: {
         lines: 80,
@@ -197,7 +194,7 @@ vitest --merge-reports --coverage --reporter=json
 
 - V8 is faster, Istanbul is more compatible
 - Use `--coverage` flag or `coverage.enabled: true`
-- Include `all: true` to see uncovered files
+- Use `coverage.include` for source files that should appear even when no test loads them. [Coverage migration](https://vitest.dev/guide/migration.html)
 - Set thresholds to enforce minimum coverage
 - Use `@preserve` comment to keep ignore hints
 

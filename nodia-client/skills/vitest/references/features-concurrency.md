@@ -176,51 +176,16 @@ describe.shuffle('random order', () => {
 })
 ```
 
-## Pool Options
+## Configurar workers
 
-### Threads (Default)
-
-```ts
-defineConfig({
-  test: {
-    pool: 'threads',
-    poolOptions: {
-      threads: {
-        maxThreads: 8,
-        minThreads: 2,
-        isolate: true,
-      },
-    },
-  },
-})
-```
-
-### Forks
-
-Better isolation, slower:
+En Vitest 4, `maxWorkers` e `isolate` son opciones de `test`. Elegir el pool y ajustar concurrencia según el entorno medido. [Migración a Vitest 4](https://vitest.dev/guide/migration.html).
 
 ```ts
 defineConfig({
   test: {
     pool: 'forks',
-    poolOptions: {
-      forks: {
-        maxForks: 4,
-        isolate: true,
-      },
-    },
-  },
-})
-```
-
-### VM Threads
-
-Full VM isolation per file:
-
-```ts
-defineConfig({
-  test: {
-    pool: 'vmThreads',
+    maxWorkers: 4,
+    isolate: true,
   },
 })
 ```
