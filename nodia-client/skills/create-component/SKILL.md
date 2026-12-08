@@ -14,30 +14,11 @@ Antes de editar:
 3. Mantener la arquitectura existente; no introducir una segunda solucion para auth, API, rutas, estado, traducciones o theme.
 4. Consultar la documentacion de la version instalada cuando una prop o comportamiento de MUI, React Router o TanStack Query no sea evidente.
 
-## Stack validado
+## Stack del paquete
 
-| Area | Version |
-| --- | --- |
-| Node.js | `>=24.20.0` (`.nvmrc`: `24.20.0`) |
-| React / React DOM | `19.2.8` |
-| TypeScript | `6.0.3` |
-| Vite | `8.2.1` |
-| MUI Material / Icons | `9.3.1` |
-| Emotion React / Styled | `11.14.x` |
-| React Router | `8.3.0` |
-| React Hook Form | `7.86.0` (`@hookform/resolvers`: `5.9.1`) |
-| Zod | `4.4.3` |
-| Sileo (Snackbars) | `0.1.5` |
-| Boneyard (Skeletons) | `1.9.0` |
-| TanStack React Query | `5.101.4` |
-| Axios | `1.19.0` |
-| i18next / react-i18next | `26.3.6` / `17.0.11` |
-| Zustand | `5.0.15` |
-| Babel | `8.0.1` |
-| ESLint | `10.8.1` |
-| Tests | Vitest `4.1.11` + Testing Library `16.3.2` |
+Confirmar las versiones instaladas en el manifiesto y lockfile del destino. En Client usar [package.json](../../package.json) y [package-lock.json](../../package-lock.json). Los ejemplos usan React, TypeScript, MUI, Emotion y los contratos del panel de Client.
 
-No subir TypeScript a v7 mientras `typescript-eslint` declare soporte `<6.1.0`. Verificar nuevamente su peer dependency antes de cambiar esta restriccion.
+El panel de Ecommerce dentro de Market sigue esos contratos. Para reutilizar un patrón en la vitrina pública, aplicar sus instrucciones de render, rutas, traducciones y datos. El estado de sesión, las rutas privadas, el tema del shell y Axios autenticado corresponden al panel. [Contrato de la vitrina](../../../docs/features/nodia-ecommerce/implementation/storefront-seo.md).
 
 ## Flujo obligatorio
 
@@ -188,15 +169,15 @@ Aplicar estas reglas al crear o migrar componentes:
 ## React Router 8
 
 - Importar APIs generales (`Link`, `Navigate`, `useNavigate`, hooks) desde `react-router`.
-- Importar `RouterProvider` desde `react-router/dom`.
+- En Client, importar `RouterProvider` desde `react-router/dom`.
 - No agregar `react-router-dom`; el paquete de reexport fue eliminado en v8.
 - Usar `loaderData`, no el campo deprecado `data`, al consumir resultados de `useMatches` o argumentos de rutas.
-- Registrar rutas en `src/routes/index.tsx` y respetar `Guard`/`NoGuard`.
-- No duplicar auth en loaders o componentes; consumir `authStore` mediante `useAuth` según la arquitectura existente.
+- En Client, registrar rutas en `src/routes/index.tsx` y respetar `Guard`/`NoGuard`.
+- En Client, consumir `authStore` mediante `useAuth` según la arquitectura existente.
 
 ## Axios y TanStack Query 5
 
-No crear instancias Axios aisladas. Usar `mainInstance` o `createApiInstance` desde `src/config/api.ts`, que instala y comparte la configuración de sesión de `authSession.ts`. La fábrica de transporte en `axiosInstance.ts` no debe usarse directamente desde servicios.
+En Client, usar `mainInstance` o `createApiInstance` desde `src/config/api.ts`, que instala y comparte la configuración de sesión de `authSession.ts`. La fábrica de transporte en `axiosInstance.ts` no debe usarse directamente desde servicios.
 
 Separar transporte y cache:
 

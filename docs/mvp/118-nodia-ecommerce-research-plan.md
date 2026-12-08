@@ -4,8 +4,10 @@
 > Repositorio examinado en `origin/development`, commit `a07c0e086`.
 
 La [especificación técnica del 2026-12-05](../features/nodia-ecommerce/implementation/README.md)
-detalla el orden, contratos, migraciones y pruebas de cada ticket. Para
-implementar, empezar por [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio).
+detalla el orden, contratos, migraciones y pruebas de cada ticket.
+Con la [base de EC-F0-01](../evidence/ecommerce-f0-01-baseline-20261208.md)
+verificada, la implementación continúa por
+[EC-F0-02](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-02--probar-ámbito-y-dominio).
 
 **Ajuste F0 del 2026-12-07.** La administración comienza en **Negocios →
 Market → Ecommerce**. El panel y sus consultas se cargan al seleccionarlo.
@@ -278,10 +280,14 @@ autorización aisladas para roles específicos.
   [Decisiones para revisar](../features/nodia-ecommerce/implementation/market-editorial-flow.md#decisiones-para-revisar).
 - [ ] **EC-00.1** Calificar la frontera de tienda, negocio, dominio y render
   para la vitrina de F0.
-  Iniciar en [EC-F0-01](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio)
-  y preparar dos comercios sintéticos con dos dominios de prueba. Ensayar
-  publicación y caché por host y comparar SSR y prerender en el mismo
-  catálogo. Registrar el resultado en el ADR y el criterio de elección.
+  - [x] **EC-F0-01.** Fijar la revisión y verificar el laboratorio.
+    [Versiones, migraciones y resultados](../evidence/ecommerce-f0-01-baseline-20261208.md).
+  - [ ] **EC-F0-02.** Preparar dos comercios sintéticos con dos dominios
+    de prueba y comprobar el aislamiento.
+    [Ámbito y dominio](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-02--probar-ámbito-y-dominio).
+  - [ ] **EC-F0-03.** Ensayar publicación y caché por host, comparar SSR
+    y prerender en el mismo catálogo y registrar el criterio de elección.
+    [Render y caché](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-03--comparar-render-y-caché).
 - [ ] **EC-00.2** Identificar el comercio de la vitrina y reunir marca,
   contenidos, dominio, catálogo de ejemplo y necesidades de alta en
   [EC-F0-06](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio).
@@ -301,6 +307,7 @@ autorización aisladas para roles específicos.
   los resultados del piloto y las solicitudes de clientes.
   [Criterios y pendientes](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md#continuidad).
 
-La revisión actual es documental. Los valores del piloto y el alojamiento
-final del render permanecen como hipótesis. La sección de integraciones conserva
-qué requiere ensayo técnico y qué requiere una cuenta o comercio real.
+El laboratorio de EC-F0-01 usa datos sintéticos. Los valores del piloto
+y el alojamiento final del render permanecen como hipótesis. La sección
+de integraciones conserva qué requiere ensayo técnico y qué requiere
+una cuenta o comercio real.

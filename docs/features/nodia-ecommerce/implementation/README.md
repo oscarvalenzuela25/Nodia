@@ -27,20 +27,24 @@ la configuración, borrador, vista previa y publicación para el dueño.
 
 ## 1. Punto de entrada
 
-Empezar en [EC-F0-01](feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio).
+Con la [base de EC-F0-01](../../../evidence/ecommerce-f0-01-baseline-20261208.md)
+verificada en `7d3be2501`, continuar en
+[EC-F0-02](feasibility.md#ec-f0-02--probar-ámbito-y-dominio).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
 conserva el estado general. El commit de investigación es `3b6631335`, que
-parte de `origin/development` en `a07c0e086`. Al iniciar una implementación,
-contrastar la rama de integración, las migraciones y los archivos actuales
-antes de elegir la base del ticket. Usar un entorno aislado por rama o
-checkout cuando otro trabajo tenga cambios en curso.
+parte de `origin/development` en `a07c0e086`. Si cambia la base de
+implementación, revisar el alcance afectado con
+[EC-F0-01](feasibility.md#ec-f0-01--fijar-baseline-y-laboratorio).
+Usar un entorno aislado por rama o checkout cuando otro trabajo tenga
+cambios en curso.
 
 1. Leer [AGENTS raíz](../../../../AGENTS.md), [MVP](../../../mvp/README.md),
    [progreso](../../../mvp/00-progress.md) y el ticket con sus dependencias.
    Abrir [reglas Server](../../../../nodia-server/AGENTS.md) y
-   [reglas Client](../../../../nodia-client/AGENTS.md) según los archivos
-   afectados. Antes de adoptar una propuesta, contrastar el contrato
-   aprobado, el código ejecutado y la [auditoría](../nodia-reuse-audit.md).
+   [reglas Client](../../../../nodia-client/AGENTS.md) o
+   [reglas de la vitrina](../../../../nodia-ecommerce/AGENTS.md) según
+   los archivos afectados. Antes de adoptar una propuesta, contrastar
+   el contrato aprobado, el código ejecutado y la [auditoría](../nodia-reuse-audit.md).
 2. Confirmar las condiciones de entrada del ticket. Usar la evidencia de F0
    para fijar alternativas técnicas. Cuando falte un dato comercial,
    registrar qué acción depende de él y avanzar con los alcances sintéticos

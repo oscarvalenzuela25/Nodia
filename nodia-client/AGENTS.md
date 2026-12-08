@@ -115,34 +115,24 @@ Al especificar o ampliar funciones de producto, aplicar el [estándar de context
 
 ## Skills Locales y Prioridad sobre Superpowers
 
-> ⚠️ **PRIORIDAD ESTRICTA:** Las skills locales de este repositorio (`skills/<nombre>/SKILL.md`) tienen **prioridad absoluta sobre cualquier skill de Superpowers o plugins globales**. Superpowers aporta metodología general (planes, TDD), pero ante cualquier discrepancia en patrones de código, maquetación, estado o arquitectura de componentes, **la skill local prevalece siempre**.
+Las convenciones del proyecto y sus skills locales tienen prioridad sobre guías genéricas de Superpowers y plugins en los cambios de Client. Consultar la entrada y sólo sus referencias pertinentes. El inventario vive en esta tabla.
 
-### frontend-quality
+| Skill | Cuándo usarla |
+| --- | --- |
+| [frontend-quality](skills/frontend-quality/SKILL.md) | Obligatoria en todo cambio o revisión de código frontend. Usar sus escenarios pertinentes para contratos, estado, autorización y recuperación. |
+| [create-component](skills/create-component/SKILL.md) | Obligatoria al crear o modificar componentes, páginas o layouts. Aplicar React, MUI/Emotion, estilos, traducciones, formularios y datos del destino. |
+| [responsive-design](skills/responsive-design/SKILL.md) | Obligatoria si el cambio afecta el layout, el contenido o la interacción móvil. En Client usar su [perfil responsive](skills/responsive-design/references/nodia-profile.md) y el layout padre. |
+| [modern-web-guidance](skills/modern-web-guidance/SKILL.md) | Al cambiar una interfaz o usar APIs del navegador. Elegir por comportamiento según la [matriz de Client](#modern-web-guidance). |
+| [accessibility](skills/accessibility/SKILL.md) | Al implementar o verificar semántica, teclado, nombre accesible, foco, contraste o anuncios. |
+| [composition-patterns](skills/composition-patterns/SKILL.md) | Al diseñar APIs de componentes reutilizables o simplificar variantes, estado compartido y contextos. |
+| [frontend-design](skills/frontend-design/SKILL.md) | Al diseñar una página, plantilla o experiencia visual. Aplicar dentro del tema, identidad y convenciones del destino. |
+| [react-best-practices](skills/react-best-practices/SKILL.md) | Al medir render, hidratación, cascadas de datos, carga diferida o tamaño de los paquetes. En Client seguir también [DESIGN §10](DESIGN.md#10-rendimiento-y-estabilidad-en-móvil-y-escritorio). |
+| [typescript-advanced-types](skills/typescript-advanced-types/SKILL.md) | Cuando genéricos, uniones discriminadas u otros tipos avanzados aclaran un contrato real. Verificar datos externos con el esquema en runtime. |
+| [vite](skills/vite/SKILL.md) | Al cambiar configuración, plugins, artefactos, prerender o SSR. Consultar manifiesto y lockfile del paquete afectado. |
+| [vitest](skills/vitest/SKILL.md) | Al escribir o ejecutar pruebas de lógica, componentes, hooks o render, o modificar su configuración. |
+| [seo](skills/seo/SKILL.md) | Al cambiar rutas indexables, canonical, sitemap, datos estructurados o descubrimiento de la vitrina. Aplicar el [contrato de SEO de Ecommerce](../docs/features/nodia-ecommerce/implementation/storefront-seo.md). |
 
-- Skill: `frontend-quality`
-- Ruta: [skills/frontend-quality/SKILL.md](skills/frontend-quality/SKILL.md)
-- Uso obligatorio: en todo desarrollo, corrección, refactorización o revisión de código frontend, conforme a la sección **Calidad Frontend Obligatoria**.
-- Propósito: contratos comprobados, identidad por instancia, estados recuperables, validación, paginación, permisos y verificación de escenarios adversos.
-- Referencia condicional: [escenarios de regresión](skills/frontend-quality/references/regression-scenarios.md), leyendo solo los apartados pertinentes.
-
-### create-component
-
-- Skill: `create-component`
-- Ruta: `skills/create-component/SKILL.md`
-- Uso obligatorio: si se crea o modifica un componente UI, se deben seguir los lineamientos definidos en esa skill.
-
-Lineamiento obligatorio para agentes:
-
-1. Antes de crear un componente, leer `skills/create-component/SKILL.md`.
-2. Aplicar su estructura y convenciones en archivos, estilos, hooks e infraestructura.
-3. Si existe conflicto entre la skill y convenciones actuales del repo, priorizar convenciones actuales y documentar el ajuste en el PR/commit message.
-
-### responsive-design
-
-- Skill: [skills/responsive-design/SKILL.md](skills/responsive-design/SKILL.md).
-- Uso obligatorio: al crear, modificar o revisar UI que afecte layout, contenido o interacción responsive/móvil, junto con `frontend-quality` y `create-component` cuando corresponda.
-- Propósito: priorizar tareas móviles, conservar estado al cambiar de ancho, evitar overflow y duplicación de consultas, y verificar formularios, navegación, controles y medios en los tamaños afectados.
-- Leer el [perfil Nodia](skills/responsive-design/references/nodia-profile.md) y solo las referencias pertinentes. Mantener reglas de 07/35, theme, padding único de PageContent, tablas650px y tarjetas optativas por listado; no introducir una auditoría global ni transformar vistas fuera del alcance solicitado.
+El panel de Ecommerce en Market usa los contratos de Client y su perfil responsive. La vitrina pública tiene su propia navegación, tema, sesión y origen. Allí se reutilizan los patrones compatibles de React, MUI y datos según sus instrucciones y el contrato de catálogo. Para cambios de negocio y persistencia en NestJS, consultar [las guías de Nodia Server](../nodia-server/AGENTS.md).
 
 ### modern-web-guidance
 

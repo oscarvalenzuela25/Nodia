@@ -87,18 +87,9 @@ export default defineConfig({
 })
 ```
 
-## SSR Development
+## Integración SSR
 
-**Note:** Vite's SSR support is **low-level** and designed mostly for meta-framework authors, not application developers. If you need SSR for your app, use a Vite-based meta-framework instead:
-
-- **Nuxt** (Vue) - https://nuxt.com
-- **SvelteKit** (Svelte) - https://svelte.dev/docs/kit
-- **SolidStart** (Solid) - https://start.solidjs.com
-- **TanStack Start** (React) - https://tanstack.com/start
-
-These frameworks build on top of Vite's SSR primitives so you don't have to wire them up yourself.
-
-**Need a server?** Consider [Nitro](https://nitro.build) -- think of it as "Vite for servers." Nitro provides a portable, framework-agnostic server layer with file-based API routing, auto-imports, and deployment presets for dozens of platforms (Node.js, Deno, Bun, Cloudflare Workers, Vercel, Netlify, etc.). It integrates naturally with Vite and is what powers Nuxt's server engine. See the [Nitro docs](https://nitro.build) for more details.
+Las APIs SSR de Vite sirven para integrar un runtime o desarrollar un framework. En el storefront de Nodia la construcción y los entrypoints corresponden al framework que se califique. Fijar las versiones del runtime y del artefacto. Comprobar el contrato del modo de entrega y el despliegue previsto en el experimento de catálogo. [SSR en Vite](https://vite.dev/guide/ssr) · [Render de Ecommerce](../../../../docs/features/nodia-ecommerce/implementation/storefront-seo.md).
 
 ## JavaScript API
 
