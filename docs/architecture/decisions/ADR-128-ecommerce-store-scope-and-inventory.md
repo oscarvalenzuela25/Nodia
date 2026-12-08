@@ -122,6 +122,29 @@ storefront usa host y revisión sólo para respuestas públicas. Carrito, pedido
 datos personales y retorno del PSP usan respuestas privadas y sin caché
 compartida. La pausa de compras mantiene recepción y conciliación terminal.
 
+## Resultado de EC-F0-02 — 2026-12-08
+
+- El candidato enlazó dos tiendas a negocios distintos y resolvió el
+  mismo slug y SKU por host y revisión. Las FKs compuestas rechazaron
+  vínculos cruzados. El origen privado aceptó el ámbito informado por
+  el proxy autenticado. La revalidación antes de servir caché bloqueó
+  el host retirado y el pendiente incluso con objetos ya calentados.
+  Mantener esas garantías al comparar los dos modos de render en
+  EC-F0-03.
+- La autoridad vigente de Negocios separó módulo, membresía y datos
+  ajenos. Productos permitió al colaborador activo editar un alias de
+  un SKU propio. Para EC-F0-08 y EC-F0-09 se conserva el guard
+  `/business` y una comprobación específica de negocio, tienda y
+  dueño o `super_admin`.
+- Las consultas por `business_id` y `store_id` y las FKs compuestas
+  quedan como base del candidato. RLS funcionó con un lector acotado
+  en la misma conexión y se comprobó el reinicio de su contexto al
+  volver al pool. Evaluar su adopción cuando las identidades del
+  runtime, los workers, las escrituras y las migraciones puedan pasar
+  la prueba completa.
+
+[Recibo de EC-F0-02](../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
+
 ## Consecuencias
 
 - Provisionar un segundo cliente exige configuración, dominio y credenciales

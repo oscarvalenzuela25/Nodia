@@ -108,6 +108,15 @@ verificable para todas las conexiones, workers y migraciones.
 [Datos de Negocios](../../../architecture/decisions/ADR-081-module-access-and-business-data-scope.md) ·
 [Rutas estables](../../../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
 
+**Ensayo verificado el 2026-12-08.** El mismo slug y SKU resolvieron
+Almacén Naranjo y Casa Bruma según el host, incluidos caché caliente,
+cambio de canonical, retiro y reenlace. La API real de Negocios y el
+esquema candidato verificaron el ámbito de datos, la revocación y el
+acceso a pedidos. El recibo registra los límites de la prueba de RLS
+y la regla de dueño o `super_admin` que deberá probar el módulo de
+Ecommerce al implementarse.
+[Evidencia de EC-F0-02](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
+
 ## EC-F0-03 — Comparar render y caché
 
 **Entrada.** Fixture A/B de F0-02 y versiones bloqueadas de Client.

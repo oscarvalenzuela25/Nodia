@@ -27,9 +27,9 @@ la configuración, borrador, vista previa y publicación para el dueño.
 
 ## 1. Punto de entrada
 
-Con la [base de EC-F0-01](../../../evidence/ecommerce-f0-01-baseline-20261208.md)
-verificada en `7d3be2501`, continuar en
-[EC-F0-02](feasibility.md#ec-f0-02--probar-ámbito-y-dominio).
+Continuar en [EC-F0-03](feasibility.md#ec-f0-03--comparar-render-y-caché)
+con el [laboratorio de EC-F0-01](../../../evidence/ecommerce-f0-01-baseline-20261208.md)
+y el [ensayo A/B de EC-F0-02](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
 conserva el estado general. El commit de investigación es `3b6631335`, que
 parte de `origin/development` en `a07c0e086`. Si cambia la base de

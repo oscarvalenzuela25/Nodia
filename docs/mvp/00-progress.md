@@ -1,10 +1,18 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F0-02, 2026-12-08.** Almacén Naranjo y Casa
+Bruma abrieron Inicio y la misma ruta de producto en sus dominios
+de laboratorio. Pasaron 12 comprobaciones HTTPS, 48 de autoridad
+en Negocios y 25 de persistencia candidata. Chromium verificó
+las sesiones de visitante y el cambio, retiro y reenlace de dominio.
+Sigue EC-F0-03.
+[Resultados y límites](../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
+
 **Nodia Ecommerce — EC-F0-01, 2026-12-08.** Base fijada en
 `development` `7d3be2501`. El laboratorio aislado aplicó 100
 migraciones y verificó API, worker y navegador. Pasaron 47
 comprobaciones de Core, 49 de POS y catálogo y 11 de OCR y precios.
-Client y la vitrina comparten 12 skills locales. Sigue EC-F0-02.
+Client y la vitrina comparten 12 skills locales.
 [Evidencia y reproducción](../evidence/ecommerce-f0-01-baseline-20261208.md) ·
 [AGENTS de Ecommerce](../../nodia-ecommerce/AGENTS.md).
 

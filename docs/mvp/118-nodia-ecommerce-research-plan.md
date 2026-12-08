@@ -5,9 +5,9 @@
 
 La [especificación técnica del 2026-12-05](../features/nodia-ecommerce/implementation/README.md)
 detalla el orden, contratos, migraciones y pruebas de cada ticket.
-Con la [base de EC-F0-01](../evidence/ecommerce-f0-01-baseline-20261208.md)
-verificada, la implementación continúa por
-[EC-F0-02](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-02--probar-ámbito-y-dominio).
+El [ensayo A/B de EC-F0-02](../evidence/ecommerce-f0-02-scope-and-domains-20261208.md)
+deja el fixture listo para
+[EC-F0-03](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-03--comparar-render-y-caché).
 
 **Ajuste F0 del 2026-12-07.** La administración comienza en **Negocios →
 Market → Ecommerce**. El panel y sus consultas se cargan al seleccionarlo.
@@ -282,9 +282,9 @@ autorización aisladas para roles específicos.
   para la vitrina de F0.
   - [x] **EC-F0-01.** Fijar la revisión y verificar el laboratorio.
     [Versiones, migraciones y resultados](../evidence/ecommerce-f0-01-baseline-20261208.md).
-  - [ ] **EC-F0-02.** Preparar dos comercios sintéticos con dos dominios
-    de prueba y comprobar el aislamiento.
-    [Ámbito y dominio](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-02--probar-ámbito-y-dominio).
+  - [x] **EC-F0-02.** Comprobar dominio y aislamiento con dos comercios
+    sintéticos en PostgreSQL, la API de Negocios y HTTPS de laboratorio.
+    [Ámbito, autoridades y resultados](../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
   - [ ] **EC-F0-03.** Ensayar publicación y caché por host, comparar SSR
     y prerender en el mismo catálogo y registrar el criterio de elección.
     [Render y caché](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-03--comparar-render-y-caché).
@@ -307,7 +307,7 @@ autorización aisladas para roles específicos.
   los resultados del piloto y las solicitudes de clientes.
   [Criterios y pendientes](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md#continuidad).
 
-El laboratorio de EC-F0-01 usa datos sintéticos. Los valores del piloto
+El laboratorio de EC-F0-01 y EC-F0-02 usa datos sintéticos. Los valores del piloto
 y el alojamiento final del render permanecen como hipótesis. La sección
 de integraciones conserva qué requiere ensayo técnico y qué requiere
 una cuenta o comercio real.
