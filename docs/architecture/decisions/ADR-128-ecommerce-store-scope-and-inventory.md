@@ -54,11 +54,11 @@ determinan si el inventario compartido es viable desde el piloto.
   resuelven el ámbito por un intento y conexión persistidos, con verificación
   propia del proveedor y del medio. Una señal del browser sólo inicia
   observación o el paso server-to-server que documenta el PSP.
-- Probar entrega del catálogo desde CDN con HTML generado por
-  cambios efectivos, usando una build de React Router 8 en Node.
-  Resolver host activo y publicación vigente antes de servir HTML,
-  canonical, datos estructurados o sitemap. EC-F0-03 compara con
-  SSR y caché HTTP y mide reducción de carga, convergencia y retiro.
+- Generar HTML por cambios efectivos con una build de React Router 8
+  en Node y servirlo desde el origen estático. Resolver host activo
+  y publicación vigente antes de servir HTML, canonical, datos
+  estructurados o sitemap. Habilitar la caché de HTML en el CDN
+  después de medir convergencia y retiro en los dominios piloto.
   [Render y SEO por dominio](../../features/nodia-ecommerce/implementation/storefront-seo.md).
 - Hacer explícito el ámbito en todas las consultas y escrituras. Usar FKs
   compuestas donde sirvan para impedir asociaciones cruzadas y constraints
@@ -144,6 +144,24 @@ compartida. La pausa de compras mantiene recepción y conciliación terminal.
   la prueba completa.
 
 [Recibo de EC-F0-02](../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
+
+## Resultado de EC-F0-03 — 2026-12-08
+
+El carril de F1.1 prepara los documentos con una build de React Router,
+promueve las rutas cambiadas por tienda y sirve el resultado desde
+Nginx en el VPS actual. El HTML inicial igualó al del SSR con caché.
+Con caché fría, el origen de archivos evitó renderizar y leer la
+proyección por solicitud. Calificar la caché externa de Cloudflare
+para HTML antes de habilitarla y usar inicialmente el CDN para los
+assets versionados.
+
+El manifiesto activo controla la revisión, el estado y los medios por
+host. Activar sólo lotes completos. Si el trabajo falla, conservar el
+manifiesto elegible anterior. El retiro bloquea la entrega aunque
+existan archivos de la revisión previa. Un rollback respeta las
+retiradas y la elegibilidad vigente. F1 implementa estas garantías
+con el evento durable y los controles del despliegue.
+[Recibo de EC-F0-03](../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
 
 ## Consecuencias
 

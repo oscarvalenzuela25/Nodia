@@ -5,9 +5,9 @@
 
 La [especificación técnica del 2026-12-05](../features/nodia-ecommerce/implementation/README.md)
 detalla el orden, contratos, migraciones y pruebas de cada ticket.
-El [ensayo A/B de EC-F0-02](../evidence/ecommerce-f0-02-scope-and-domains-20261208.md)
-deja el fixture listo para
-[EC-F0-03](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-03--comparar-render-y-caché).
+El ámbito A/B y la entrega estática están calificados en laboratorio.
+La vitrina continúa por
+[EC-F0-08](../features/nodia-ecommerce/implementation/market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación).
 
 **Ajuste F0 del 2026-12-07.** La administración comienza en **Negocios →
 Market → Ecommerce**. El panel y sus consultas se cargan al seleccionarlo.
@@ -125,16 +125,16 @@ el negocio, la tienda y la acción. [Stack de Client](../../nodia-client/package
 [Guía de diseño](../../nodia-client/DESIGN.md) ·
 [Rutas estables](../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
 
-**Render público.** La línea recomendada genera el HTML de las rutas
-afectadas al publicar y lo sirve desde CDN. Una build de React Router
-8 en Node genera los documentos de cada dominio. EC-F0-03 compara
-esta entrega con SSR y caché HTTP midiendo carga, actualización y
-retiro. F1 implementa canónicos, paginación enlazable, sitemap por
-tienda y datos estructurados desde la misma proyección pública.
-La viabilidad considera Cloudflare Pages y el VPS con Nginx actuales,
-con el presupuesto de infraestructura como criterio de adopción.
+**Render público.** Una build de React Router 8 genera el HTML de
+las rutas afectadas al publicar. Nginx lo sirve desde el VPS actual.
+Cloudflare cachea primero los assets versionados. EC-F0-03 verificó
+la equivalencia del HTML y la diferencia de carga frente a SSR con
+caché. F1 implementa canónicos, paginación enlazable, sitemap y datos
+estructurados desde la misma proyección. La adopción por comercio
+verifica el presupuesto y la vigencia de la caché de documentos.
 [Stack, regeneración y QA SEO](../features/nodia-ecommerce/implementation/storefront-seo.md) ·
-[Estudio de CDN y Next.js](../features/nodia-ecommerce/implementation/deployment-feasibility.md).
+[Estudio de CDN y Next.js](../features/nodia-ecommerce/implementation/deployment-feasibility.md) ·
+[Medición EC-F0-03](../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
 
 **Server.** Módulo vertical NestJS, TypeORM y PostgreSQL, con DTOs, controladores
 delgados y casos de uso. La versión HTTP existente aloja las superficies
@@ -278,16 +278,16 @@ autorización aisladas para roles específicos.
 - [ ] **EC-00.0i** Revisar la secuencia y los mensajes del dueño
   con el boceto provisional y el alcance de F0 y F1.1.
   [Decisiones para revisar](../features/nodia-ecommerce/implementation/market-editorial-flow.md#decisiones-para-revisar).
-- [ ] **EC-00.1** Calificar la frontera de tienda, negocio, dominio y render
+- [x] **EC-00.1** Calificar la frontera de tienda, negocio, dominio y render
   para la vitrina de F0.
   - [x] **EC-F0-01.** Fijar la revisión y verificar el laboratorio.
     [Versiones, migraciones y resultados](../evidence/ecommerce-f0-01-baseline-20261208.md).
   - [x] **EC-F0-02.** Comprobar dominio y aislamiento con dos comercios
     sintéticos en PostgreSQL, la API de Negocios y HTTPS de laboratorio.
     [Ámbito, autoridades y resultados](../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
-  - [ ] **EC-F0-03.** Ensayar publicación y caché por host, comparar SSR
-    y prerender en el mismo catálogo y registrar el criterio de elección.
-    [Render y caché](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-03--comparar-render-y-caché).
+  - [x] **EC-F0-03.** Comparar publicación, retiro, SSR y prerender
+    con el mismo catálogo y contrastar los resultados con el VPS actual.
+    [Resultados de carga y SEO](../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
 - [ ] **EC-00.2** Identificar el comercio de la vitrina y reunir marca,
   contenidos, dominio, catálogo de ejemplo y necesidades de alta en
   [EC-F0-06](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio).
