@@ -44,15 +44,3 @@ export function roundedSaleLineTotal(
 ): bigint {
   return (unitPrice * saleQuantityThousandths(quantity) + scale / 2n) / scale;
 }
-
-/** Exact nonnegative report quantities, including zero and unbounded aggregates. */
-export function exactSaleQuantityReport(value: unknown): string {
-  if (
-    typeof value !== 'string' ||
-    !/^(?:0|[1-9]\d*)(?:\.\d{1,3})?$/.test(value)
-  )
-    throw new Error('business:sale_report_invalid');
-  return value.includes('.')
-    ? value.replace(/0+$/, '').replace(/\.$/, '')
-    : value;
-}

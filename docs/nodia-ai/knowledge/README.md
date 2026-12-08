@@ -8,7 +8,9 @@ con el mismo ámbito.
 
 La [ficha candidata de stock](businesses/features/product-stock-tracking.md#multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05)
 describe la conversión de cantidad de compra a unidades de inventario
-y la configuración recordada en la revisión nativa de Facturas OCR.
+y la configuración recordada en la revisión nativa de Facturas OCR. Para
+productos nuevos, la columna Stock muestra la cantidad extraída con la
+conversión aplicada desde el inicio de la revisión.
 
 El [producto candidato Nodia Ecommerce](nodia-ecommerce/README.md) reúne
 tiendas, catálogo público, compra y expansión según el

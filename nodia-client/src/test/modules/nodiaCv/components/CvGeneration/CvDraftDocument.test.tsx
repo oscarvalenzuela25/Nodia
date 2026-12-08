@@ -65,7 +65,7 @@ const view: CvGenerationView = {
 function documentFor(view: CvGenerationView, activeRequirement: Parameters<typeof CvDraftDocument>[0]["activeRequirement"] = null) {
   const presentation = cvPreviewPresentation(view, i18n.getFixedT(view.receipt.language, "nodiaCv"));
   if (!presentation) throw new Error("Expected fixture draft");
-  return <CvDraftDocument view={view} presentation={presentation} activeRequirement={activeRequirement} />;
+  return <CvDraftDocument view={view} presentation={presentation} activeRequirement={activeRequirement} template="professional" />;
 }
 
 const headings = () => screen.getAllByRole("heading", { level: 4 }).map(({ textContent }) => textContent);
@@ -109,11 +109,85 @@ describe("CV draft document", () => {
     expect(screen.queryByText("Excluded certificate")).not.toBeInTheDocument();
   });
 
+  it("groups reviewed titles, dates and technologies into readable text and retains evidence links", () => {
+    const { draft } = view.receipt;
+    if (!draft) throw new Error("Expected fixture draft");
+    const moreFacts: typeof draft.selectedFacts = [
+      { id: "e6", section: "profile", groupId: "g1", field: "professional_title", text: "Senior Frontend Engineer" },
+      { id: "e7", section: "profile", groupId: "g1", field: "second_title", text: "Full-stack Developer" },
+      { id: "e8", section: "experience", groupId: "g2", field: "position", text: "Frontend Engineer" },
+      { id: "e9", section: "experience", groupId: "g2", field: "start_month", text: "2022-03" },
+      { id: "e10", section: "experience", groupId: "g2", field: "end_month", text: "2024-07" },
+      { id: "e11", section: "experience", groupId: "g2", field: "highlights", text: "Maintained the component library" },
+      { id: "e12", section: "experience", groupId: "g2", field: "technologies", text: "React" },
+      { id: "e13", section: "experience", groupId: "g2", field: "technologies", text: "Node.js" },
+      { id: "e14", section: "profile", groupId: "g1", field: "main_stack", text: "CSS" },
+      { id: "e15", section: "skills", groupId: "g5", field: "name", text: "Data" },
+      { id: "e16", section: "skills", groupId: "g5", field: "skills", text: "SQL" },
+      { id: "e17", section: "skills", groupId: "g5", field: "skills", text: "PostgreSQL" },
+      { id: "e18", section: "project", groupId: "g6", field: "name", text: "Design system" },
+      { id: "e19", section: "project", groupId: "g6", field: "status", text: "Production" },
+      { id: "e20", section: "project", groupId: "g6", field: "validation_context", text: "Validated by the product team" },
+      { id: "e21", section: "certification", groupId: "g7", field: "name", text: "Web Foundations" },
+      { id: "e22", section: "certification", groupId: "g7", field: "issuer", text: "Sample Institute" },
+    ];
+    const requirement = { id: "r1", quote: "Employment and React", evidenceIds: ["e7", "e9", "e12", "e20", "e22"],
+      kind: "required", coverage: "supported" } as const;
+    const activeRequirement = { ...requirement, evidenceIds: [...requirement.evidenceIds] };
+    const selected = [...draft.selectedFacts, ...moreFacts];
+    const expandedView = {
+      ...view,
+      profile: { ...profile, professional_title: "Senior Frontend Engineer", second_title: "Full-stack Developer" },
+      receipt: {
+        ...view.receipt,
+        draft: { ...draft, selectedFacts: selected },
+        review: { ...review, included_fact_ids: selected.map(({ id }) => id) },
+      },
+    };
+    const { rerender } = render(documentFor(expandedView, activeRequirement));
+
+    const header = screen.getByRole("heading", { level: 3 }).closest("header");
+    expect(header).toHaveTextContent("Senior Frontend Engineer - Full-stack Developer");
+    expect(screen.getAllByText("Full-stack Developer")).toHaveLength(1);
+    expect(screen.getByText("Full-stack Developer")).toHaveAttribute("data-cv-evidence-highlighted", "true");
+    expect(screen.getByRole("heading", { name: "Frontend Engineer - Test company" })).toBeInTheDocument();
+    expect(screen.getByText("03/2022 - 07/2024")).toHaveAttribute("data-cv-evidence-highlighted", "true");
+    expect(screen.getByRole("listitem")).toHaveTextContent("Maintained the component library");
+    expect(screen.getByText("React").closest("p")).toHaveTextContent("Technologies: React, Node.js");
+    expect(screen.getByText("React")).toHaveAttribute("data-cv-evidence-highlighted", "true");
+    expect(screen.getByText("Node.js")).not.toHaveAttribute("data-cv-evidence-highlighted");
+    expect(screen.getByText("TypeScript").closest("p")).toHaveTextContent("TypeScript, CSS");
+    expect(screen.getByText("SQL").closest("p")).toHaveTextContent("Data: SQL, PostgreSQL");
+    expect(screen.getByText("Production").closest("p")).toHaveTextContent("Production · Validated by the product team");
+    expect(screen.getByText("Validated by the product team")).toHaveAttribute("data-cv-evidence-highlighted");
+    expect(screen.getByRole("heading", { name: "Web Foundations - Sample Institute" })).toBeInTheDocument();
+    expect(screen.getByText("Sample Institute")).toHaveAttribute("data-cv-evidence-highlighted");
+    expect(headings()).toEqual([
+      "Professional summary", "Technical skills", "Professional experience", "Projects", "Skills", "Education", "Certifications",
+    ]);
+
+    rerender(documentFor({
+      ...expandedView,
+      receipt: {
+        ...expandedView.receipt,
+        review: {
+          ...review,
+          section_order: ["skills", "experience"],
+          included_fact_ids: selected.map(({ id }) => id).filter((id) => id !== "e7"),
+        },
+      },
+    }));
+    expect(screen.queryByText("Full-stack Developer")).not.toBeInTheDocument();
+    expect(headings()).toEqual([
+      "Technical skills", "Skills", "Professional experience", "Professional summary", "Projects", "Education", "Certifications",
+    ]);
+  });
+
   it("links historical stack facts and selected technologies to their evidence without showing unselected entries", () => {
     const requirement = { id: "r1", quote: "Technical experience", kind: "required", coverage: "supported", evidenceIds: ["e2"] } as const;
     const activeRequirement = { ...requirement, evidenceIds: [...requirement.evidenceIds] };
     const { rerender } = render(documentFor(view, activeRequirement));
-    expect(screen.getByText("TypeScript").closest("li")).toHaveAttribute("data-cv-evidence-highlighted", "true");
+    expect(screen.getByText("TypeScript")).toHaveAttribute("data-cv-evidence-highlighted", "true");
 
     rerender(documentFor({
       ...view,
@@ -129,6 +203,6 @@ describe("CV draft document", () => {
 
     expect(headings()).toEqual(["Resumen profesional", "Habilidades técnicas", "Formación", "Experiencia profesional"]);
     expect(screen.queryByText("TypeScript")).not.toBeInTheDocument();
-    expect(screen.getByText("PostgreSQL").closest("li")).toHaveAttribute("data-cv-evidence-highlighted", "true");
+    expect(screen.getByText("PostgreSQL")).toHaveAttribute("data-cv-evidence-highlighted", "true");
   });
 });

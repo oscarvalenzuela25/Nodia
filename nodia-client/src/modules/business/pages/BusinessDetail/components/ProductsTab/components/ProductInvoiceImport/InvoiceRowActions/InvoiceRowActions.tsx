@@ -1,12 +1,13 @@
 import { useId, useState } from "react";
 import type { FC } from "react";
-import { IconButton, ListItemIcon, ListItemText, MenuItem, Tooltip } from "@mui/material";
+import { IconButton, ListItemIcon, ListItemText, Tooltip } from "@mui/material";
 import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
 import LinkOutlined from "@mui/icons-material/LinkOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import CalculateOutlined from "@mui/icons-material/CalculateOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import { useTranslation } from "react-i18next";
+import MenuItemWithHelp from "../../../../../../../../../components/MenuItemWithHelp";
 import { ActionsMenu } from "./styles";
 
 interface Props {
@@ -55,26 +56,45 @@ export const InvoiceRowActions: FC<Props> = ({ index, disabled, onMatch, onEdit,
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         slotProps={{ list: { id: `${id}-menu`, "aria-labelledby": `${id}-trigger` } }}
     >
-      <MenuItem disabled={disabled} onClick={() => run(onMatch)}>
-        <ListItemIcon><LinkOutlined fontSize="small" /></ListItemIcon>
-        <ListItemText>{t("business:invoice_match_title")}</ListItemText>
-      </MenuItem>
-      <MenuItem disabled={disabled} onClick={() => run(onEdit)} data-testid={`edit-row-${index}`}>
+      <MenuItemWithHelp
+        help={t("business:product_menu_help.ocr_edit")}
+        disabled={disabled}
+        onClick={() => run(onEdit)}
+        data-testid={`edit-row-${index}`}
+      >
         <ListItemIcon><EditOutlined fontSize="small" color="primary" /></ListItemIcon>
         <ListItemText>{t("business:edit_row_tooltip")}</ListItemText>
-      </MenuItem>
-      {onDividePrices && <MenuItem disabled={disabled} onClick={() => run(() => onDividePrices(anchor))}>
+      </MenuItemWithHelp>
+      {onDividePrices && <MenuItemWithHelp
+        help={t("business:product_menu_help.ocr_adjust")}
+        disabled={disabled}
+        onClick={() => run(() => onDividePrices(anchor))}
+      >
         <ListItemIcon><CalculateOutlined fontSize="small" /></ListItemIcon>
         <ListItemText>{t("business:invoice_price_division.action")}</ListItemText>
-      </MenuItem>}
-      {onPriceRule && <MenuItem disabled={disabled} onClick={() => run(onPriceRule)}>
+      </MenuItemWithHelp>}
+      {onPriceRule && <MenuItemWithHelp
+        help={t("business:product_menu_help.ocr_update_other")}
+        disabled={disabled}
+        onClick={() => run(onPriceRule)}
+      >
         <ListItemIcon><LinkOutlined fontSize="small" /></ListItemIcon>
         <ListItemText>{t("business:price_update.action")}</ListItemText>
-      </MenuItem>}
-      <MenuItem disabled={disabled} onClick={() => run(() => onRemove(anchor))} data-testid={`delete-row-${index}`} sx={{ color: "error.main" }}>
+      </MenuItemWithHelp>}
+      <MenuItemWithHelp help={t("business:product_menu_help.ocr_match")} disabled={disabled} onClick={() => run(onMatch)}>
+        <ListItemIcon><LinkOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:invoice_match_title")}</ListItemText>
+      </MenuItemWithHelp>
+      <MenuItemWithHelp
+        help={t("business:product_menu_help.ocr_remove")}
+        disabled={disabled}
+        onClick={() => run(() => onRemove(anchor))}
+        data-testid={`delete-row-${index}`}
+        sx={{ color: "error.main" }}
+      >
         <ListItemIcon><DeleteOutlined fontSize="small" color="error" /></ListItemIcon>
         <ListItemText>{t("business:remove_row_tooltip")}</ListItemText>
-      </MenuItem>
+      </MenuItemWithHelp>
     </ActionsMenu>
   </>;
 };

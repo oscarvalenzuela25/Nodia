@@ -4,7 +4,7 @@
   "document_id": "businesses.multi-sale-workspace",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 14,
+  "revision": 15,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -142,10 +142,6 @@
       "kind": "implementation"
     },
     {
-      "path": "nodia-client/src/modules/business/pages/BusinessDetail/components/SalesWorkspace/SalesReports.tsx",
-      "kind": "implementation"
-    },
-    {
       "path": "nodia-client/src/theme/tablePanel.ts",
       "kind": "implementation"
     },
@@ -236,6 +232,14 @@
 }
 ---
 # Varias ventas locales — contexto funcional candidato
+
+## Navegación vigente — 2026-12-07
+
+La revisión local mantiene **Punto de venta** y **Ventas**. El acceso
+histórico a **Reportes** abre **Resumen** del negocio. Ventas conserva
+filtros, paginado y total de coincidencias. La pestaña de Reportes y su
+API se retiran. La lectura conversacional autorizada sigue su contrato.
+[Ventas y reportes de solo lectura](sales-and-reporting-read-only.md).
 
 ## Distribución y orden del carrito — 2026-11-25
 

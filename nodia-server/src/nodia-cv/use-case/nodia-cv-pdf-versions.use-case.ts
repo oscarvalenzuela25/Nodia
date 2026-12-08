@@ -17,6 +17,7 @@ import { NodiaCvGenerationScope } from '../nodia-cv-generation-scope.service.js'
 import { NodiaCvGenerationStore } from '../nodia-cv-generation.store.js';
 import { NodiaCvPdfVersionsStore } from '../nodia-cv-pdf-versions.store.js';
 import { composeCvApplicationDocument } from '../pdf/nodia-cv-application-document.js';
+import { cvPdfRendererIncludesFactLinks } from '../pdf/nodia-cv-pdf-contract.js';
 import {
   CV_PDF_RENDERER,
   NodiaCvPdfRenderer,
@@ -284,7 +285,7 @@ export class NodiaCvPdfVersionsUseCase {
           },
           snapshot: {
             ...snapshotCvPdfSource(sourceOf(draft), {
-              includeLinks: pdf.renderer === CV_PDF_RENDERER,
+              includeLinks: cvPdfRendererIncludesFactLinks(pdf.renderer),
             }),
             profile_id: draft.profile_id,
             profile_revision: draft.profile_revision,

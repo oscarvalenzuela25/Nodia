@@ -310,7 +310,9 @@ export function catalogInvoiceOptions(product: ProductEntity): InvoiceProvisiona
   };
 }
 
-export function invoiceStockUnitChanged(row: InvoiceProvisionalRow): boolean {
+export function invoiceStockUnitChanged(
+  row: Pick<InvoiceProvisionalRow, "id" | "measurement_unit" | "manual_match" | "catalogOptions">,
+): boolean {
   return row.id !== undefined && row.measurement_unit !== undefined &&
     (!row.manual_match || row.manual_match.fields.includes("measurement_unit")) &&
     row.measurement_unit !== (row.catalogOptions?.measurement_unit ?? "unit");

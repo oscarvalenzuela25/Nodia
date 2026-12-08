@@ -4,7 +4,7 @@
   "document_id": "businesses.product-price-calculator-and-invoice-binding",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 24,
+  "revision": 25,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -589,3 +589,12 @@ autorizados. Descartarlo quita la copia local. El recibo conserva la vía de
 consulta bajo la autoridad del actor original.
 [Plan94 §58](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05) ·
 [ADR129](../../../../architecture/decisions/ADR-129-encrypted-ocr-invoice-draft.md).
+
+## Ayudas para elegir una acción — 2026-12-07
+
+Productos y la revisión de facturas muestran explicaciones breves en sus
+menús de acciones. El icono de información y el foco mediante teclado
+permiten consultar para qué sirve cada opción antes de elegirla.
+El impacto en el contexto de NodiaAI es exclusivamente de presentación,
+pues las explicaciones describen operaciones existentes.
+[Plan94 §60](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#60-ayudas-en-los-menús-de-productos-y-ocr--2026-12-07).

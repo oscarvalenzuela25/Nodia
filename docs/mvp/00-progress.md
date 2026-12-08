@@ -1,5 +1,25 @@
 # Progreso del MVP — Nodia
 
+**Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
+Stock de un producto nuevo propone la cantidad extraída al abrir la
+revisión. Si hay un factor configurado, la propuesta incluye la conversión.
+La confirmación conserva por separado la cantidad original de la factura.
+[Plan94 §61](94-business-point-of-sale-and-product-refactor.md#61-stock-inicial-desde-la-factura-ocr--2026-12-07).
+
+**Negocios — revisión OCR y navegación, 2026-12-07.** El candidato
+local muestra la carga de proveedores, unifica la cantidad de stock entre
+la fila y sus editores, y devuelve el nombre a la cabecera expandida.
+El buscador compartido espera 650 ms. Reportes se retira del detalle y las
+dos rutas nativas de informes responden 404 en la integración de Server.
+[Plan94 §59](94-business-point-of-sale-and-product-refactor.md#59-ajustes-de-la-revisión-ocr-y-del-detalle-de-negocios--2026-12-07).
+
+**Nodia CV — formato de las cinco plantillas, 2026-12-07.** El candidato
+local centra la cabecera, reúne los cargos seleccionados y muestra
+tecnologías con comas y períodos mensuales. Con el mismo perfil de
+revisión, las plantillas pasaron de cinco o seis páginas a dos. Se
+comprobaron vista, texto extraído y descarga en el navegador interno.
+[Plan113 §30](113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07).
+
 **Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
 guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
 Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.

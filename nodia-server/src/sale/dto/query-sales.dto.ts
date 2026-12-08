@@ -23,5 +23,4 @@ export class QuerySalesDto {
   @IsOptional() @IsString() @MaxLength(40) from?: string;
   @IsOptional() @IsString() @MaxLength(40) to_exclusive?: string;
   @IsOptional() @IsString() @MaxLength(255) search?: string;
-  @IsOptional() @IsIn(['units', 'amount']) metric?: 'units' | 'amount';
 }

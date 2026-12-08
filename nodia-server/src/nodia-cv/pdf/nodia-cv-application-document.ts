@@ -43,5 +43,5 @@ export function composeCvApplicationDocument(
   if (input.kind === 'recommendation')
     blocks.push({ kind: 'subtitle', text: copy.watermark, keepWithNext: true });
   blocks.push(...lines.map((text): CvPdfBlock => ({ kind: 'body', text })));
-  return { language, blocks, missing_contact: false };
+  return { language, blocks, missing_contact: false, kind: 'letter' };
 }
