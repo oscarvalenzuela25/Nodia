@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.profiles",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -46,9 +46,11 @@
 En modo demo, **Perfiles** permite crear, editar, duplicar y eliminar
 perfiles de ejemplo con el editor habitual. Los registros persisten
 en el perfil y origen del navegador. La copia recibe una identidad local
-independiente. El acceso a **Generar CV** y **CV guardados** requiere iniciar
-sesión. Los perfiles de demo se restablecen desde Inicio. El editor con
-sesión usa los datos privados de la cuenta. [Plan117 §10](../../../../mvp/117-browser-demo-mode-plan.md#10-candidato-demo-03--2026-11-30) ·
+independiente. **Generar CV** usa los perfiles locales para preparar el
+CV general. Los perfiles y PDF locales se restablecen desde Inicio.
+El editor con sesión usa los datos privados de la cuenta.
+[Alcance de CV local](tailoring-and-verified-versions.md#cv-general-en-modo-demo) ·
+[Plan117 §14](../../../../mvp/117-browser-demo-mode-plan.md#14-cv-general-y-pdfs-locales--2026-12-08) ·
 [Modo demo](../../general-settings/features/browser-demo-mode.md).
 
 ## Qué resuelve y qué significa
@@ -172,5 +174,6 @@ verificación del [proceso de publicación](../../../../mvp/52-nodia-ai-ai06-kno
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 4 | El perfil de demo alimenta el CV general local. | [Generación y PDFs de demo](tailoring-and-verified-versions.md#cv-general-en-modo-demo) | El perfil conserva su ámbito local. Cambiar la fuente no modifica los archivos guardados. |
 | 1 | Perfiles, copia editable, eliminación y relación con versiones según [Plan113](../../../../mvp/113-nodia-cv-implementation-plan.md) | Sin registro de herramientas o fragmentos publicados | Implementación, validación y evidencia pendientes |
 | 2 | Perfiles manuales en IndexedDB según [Plan117](../../../../mvp/117-browser-demo-mode-plan.md#10-candidato-demo-03--2026-11-30) | Candidato de Client. Herramientas de Chat fuera del alcance. | Datos de la demo independientes de los perfiles de cuenta. |

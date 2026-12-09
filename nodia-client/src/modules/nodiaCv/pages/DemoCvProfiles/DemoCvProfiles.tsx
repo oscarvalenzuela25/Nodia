@@ -4,11 +4,9 @@ import { Alert, Box, Button, LinearProgress, Paper, Stack, Tab, Typography, useM
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
-import LockOutlined from "@mui/icons-material/LockOutlined";
 import PersonOutline from "@mui/icons-material/PersonOutlineOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router";
 import { sileo } from "sileo";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
@@ -16,9 +14,11 @@ import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../
 import { ProductHeading } from "../../../../theme/productBrand";
 import ProfileEditor from "../../components/ProfileEditor/ProfileEditor";
 import ProfilesList from "../../components/ProfilesList/ProfilesList";
-import { DemoProfileError, readDemoProfile, readDemoProfiles, writeDemoProfile } from "../../infrastructure/demoProfiles";
+import { demoCvProfilesKey, DemoProfileError, readDemoProfile, readDemoProfiles, writeDemoProfile } from "../../infrastructure/demoProfiles";
 import { emptyProfile, profileEditorValues, profilesPageSize, type ProfileInput, type ProfileRecord, type ProfileSummary } from "../../infrastructure/profileSchema";
 import { DemoPage, DemoTabs, ProfileNotice, ProfilesHeader, profileAction } from "./styles";
+import DemoCvGeneration from "./DemoCvGeneration";
+import DemoCvSavedVersions from "./DemoCvSavedVersions";
 
 const tabs = [
   { value: "profiles", icon: PersonOutline },
@@ -28,8 +28,6 @@ const tabs = [
 type Panel = (typeof tabs)[number]["value"];
 type EditorTarget = { kind: "create" } | { kind: "edit" | "copy"; profile: ProfileRecord };
 type LoginState = { demoReturnPath: string };
-
-const listKey = ["demo", "cv-profiles"] as const;
 
 function failureKey(error: unknown) {
   return error instanceof DemoProfileError ? error.key : demoStorageErrorKey(error);
@@ -44,7 +42,7 @@ function DemoProfileList() {
   const deleting = useRef(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const profiles = useQuery({
-    queryKey: listKey, queryFn: ({ signal }) => readDemoProfiles(signal),
+    queryKey: demoCvProfilesKey, queryFn: ({ signal }) => readDemoProfiles(signal),
     gcTime: 0, networkMode: "always", retry: false,
     meta: { errorNotification: "handled-locally" },
   });
@@ -61,7 +59,7 @@ function DemoProfileList() {
       if (!canUseDemoData() || !key) return;
       sileo.error({ title: t(key) });
       if (error instanceof DemoProfileError && error.code === "conflict") {
-        await client.invalidateQueries({ queryKey: listKey });
+        await client.invalidateQueries({ queryKey: demoCvProfilesKey });
       }
     },
   });
@@ -162,6 +160,10 @@ export default function DemoCvProfiles({ loginState }: { loginState: LoginState 
   const changeTab = (next: string | null) => {
     if (next === "profiles" || next === "generate" || next === "saved") setTab(next);
   };
+  const openPanel = (next: Panel) => {
+    setTab(next);
+    requestAnimationFrame(() => document.getElementById(`${id}-panel-${next}`)?.focus());
+  };
   return (
     <DemoPage aria-labelledby={`${id}-title`}>
       <ProductHeading id={`${id}-title`}>{t("title")}</ProductHeading>
@@ -174,15 +176,12 @@ export default function DemoCvProfiles({ loginState }: { loginState: LoginState 
           ))}
         </DemoTabs>}
       {tabs.map(({ value }) => (
-        <Box key={value} hidden={value !== tab} id={`${id}-panel-${value}`} role={narrow ? "region" : "tabpanel"}
+        <Box key={value} hidden={value !== tab} id={`${id}-panel-${value}`} tabIndex={-1} role={narrow ? "region" : "tabpanel"}
           aria-label={narrow ? t(`tabs.${value}`) : undefined} aria-labelledby={narrow ? undefined : `${id}-tab-${value}`}>
-          {value === tab && (value === "profiles" ? <Stack spacing={2.5}><DemoProfileList /></Stack> :
-            <ProfileNotice variant="outlined">
-              <LockOutlined color="primary" sx={{ alignSelf: "center" }} />
-              <Typography component="h2" variant="h6">{t(`tabs.${value}`)}</Typography>
-              <Typography color="text.secondary">{t("core:demo_preview.function_locked")}</Typography>
-              <Button component={Link} to="/login" state={loginState} variant="contained" sx={profileAction}>{t("auth:login_title")}</Button>
-            </ProfileNotice>)}
+          {value === tab && value === "profiles" && <Stack spacing={2.5}><DemoProfileList /></Stack>}
+          {value === tab && value === "generate" &&
+            <DemoCvGeneration loginState={loginState} onOpenProfiles={() => openPanel("profiles")} onOpenVersions={() => openPanel("saved")} />}
+          {value === tab && value === "saved" && <DemoCvSavedVersions onGoToGeneration={() => openPanel("generate")} />}
         </Box>
       ))}
     </DemoPage>

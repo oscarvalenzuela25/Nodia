@@ -58,8 +58,11 @@ también el análisis de requisitos y su evidencia de esa misma revisión.
 **Generar CV** para revisar otra plantilla o, en CV para oferta, pedir
 cambios con una selección de IA aplicada.
 
-En la demo de Client, **Perfiles** permite probar el editor con datos
-guardados en IndexedDB. **Generar CV** y **CV guardados** requieren sesión.
+El alcance de demo comprende el perfil local, la preparación del **CV
+general** y las versiones de **CV guardados** en IndexedDB. El mismo
+navegador recupera el PDF guardado. **CV para oferta** y las acciones de
+IA requieren sesión. La cuenta conserva su propia biblioteca.
+[CV general en modo demo](features/tailoring-and-verified-versions.md#cv-general-en-modo-demo) ·
 [Perfiles en demo](features/profiles.md#perfiles-en-demo--candidato-2026-11-30).
 
 ## Conceptos y relaciones
@@ -148,3 +151,7 @@ para intentar reproducir el flujo en el chat.
 | 3 | Piloto VM, lectura pública OneATS y bajas de CV comprobadas en restore | [Plan113 §15](../../../mvp/113-nodia-cv-implementation-plan.md#15-piloto-en-vm-y-lectura-externa-cv-06--2026-11-24) | Fichas candidatas, sin registro de herramientas |
 | 2 | PDF verificado en Clásica y Compacta, descarga e historial privado | [Plan113 §14](../../../mvp/113-nodia-cv-implementation-plan.md#14-pdf-verificado-y-cv-guardados-cv-05--2026-11-24) | Fichas candidatas, sin registro de herramientas |
 | 1 | Descripción inicial de perfiles, generación en UI y versiones verificables | [Plan113](../../../mvp/113-nodia-cv-implementation-plan.md), [guía UI](../../../features/nodia-cv/ui-design.md) y [ADR119 propuesto](../../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md). Evidencia de producto pendiente | Dos fichas de funcionalidad en borrador, sin registro de herramientas |
+
+La ampliación de la visita conecta perfiles, preparación y archivo local.
+La ficha de modo demo registra esa evolución y sus límites de sesión.
+[Modo demo de Nodia](../general-settings/features/browser-demo-mode.md#evolución-y-compatibilidad).
