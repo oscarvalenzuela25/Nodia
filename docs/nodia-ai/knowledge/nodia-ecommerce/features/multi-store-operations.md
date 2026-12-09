@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/market-f0.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/shared-runtime.md",
       "kind": "specification"
@@ -33,7 +37,7 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
+    "notes": "Especificación candidata de Market del 2026-12-07. Comprobación funcional pendiente."
   },
   "approval": null
 }
@@ -49,6 +53,12 @@ El contrato técnico propone publicación del contenido, control separado de nue
 La propuesta permite habilitar una tienda para un negocio con configuración
 propia y verificar el proceso con dos comercios. El dominio es un alias
 verificado de una tienda. Su ID conserva identidad aunque se cambie el dominio.
+El operador abre Negocios → Market → Ecommerce en el negocio autorizado.
+En F0, el dueño o `super_admin` abre el panel para guardar el borrador
+interno y gestionar categorías planas. La plantilla mantiene Inicio y
+Productos y permite activar Nosotros, Contacto y Preguntas frecuentes
+por tienda.
+[F0 de Market](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).
 
 ## Solicitudes en lenguaje natural
@@ -64,6 +74,7 @@ verificado de una tienda. Su ID conserva identidad aunque se cambie el dominio.
 | Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
 | --- | --- | --- | --- |
 | Consultar configuración | Lectura de estado por tienda | Sin registrar | PENDIENTE de DTO. Mostrar status de dominio y etiquetas de conexiones. |
+| Guardar secciones y gestionar categorías | Configuración administrativa interna | Sin registrar | F0 prevé guardar contenido y switches del borrador y crear, editar o archivar categorías planas. Las secciones opcionales empiezan desactivadas. |
 | Preparar tienda y dominio | Operación administrativa con efecto externo eventual | Sin registrar | PENDIENTE de caso de uso. Confirmar ajustes y acreditar control. |
 | Pausar o exportar | Estado comercial o artefacto privado | Sin registrar | PENDIENTE de contrato. Resolver alcance y conservación de efectos pendientes. |
 
@@ -107,3 +118,4 @@ PENDIENTE de precondiciones y recibos en Server.
 | --- | --- | --- | --- |
 | 1 | Alta y retirada candidatas en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md). | Contexto documental | F0 y contrato de administración. |
 | 2 | Alta, trabajos y retención detallados. | Contexto candidato | Validar permisos, dominios y recuperación desde F0. |
+| 3 | Borrador de secciones fijas y categorías en Market para dueño o `super_admin`. | Contexto candidato | Comprobar el panel y el borrador en F0. |

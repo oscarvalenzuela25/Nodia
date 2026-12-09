@@ -4,7 +4,7 @@
   "document_id": "general-settings.browser-demo-mode",
   "product_id": "general-settings",
   "kind": "feature",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -62,6 +62,7 @@ restablecer los datos locales.
 | «¿Dónde quedó mi negocio de ejemplo?». | Encontrar un registro. | Si se creó en demo o en una cuenta. | Aclarar el contexto. En demo, abrir Negocios en el mismo perfil del navegador. |
 | «Pasa estos datos a mi cuenta». | Trasladar datos locales. | Alcance del origen y destino. | Explicar que los datos se quedan en su contexto. Una operación en la cuenta crea su propio registro autenticado. |
 | «Genera las tarjetas en demo». | Solicitar una generación. | La acción es de IA. | Remitir a iniciar sesión para generación. La biblioteca manual se abre en la pestaña Tarjetas. |
+| «Quiero mi CV con el perfil de demo». | Preparar un CV general local. | Elegir un perfil guardado en el navegador. | En **Generar CV**, preparar y revisar el PDF. Buscar la versión en **CV guardados** después de guardarla. |
 | «Quiero probar una deuda y ver el saldo». | Probar un registro manual de Finanzas. | Categoría, monto y pagos de prueba. | Abrir Finanzas personales y elegir Préstamos y deudas. Los movimientos vinculados se consultan en el navegador que los guardó. |
 | «¿Puedo probar una reserva en demo?». | Probar el flujo manual de Arriendos. | Alojamiento de ejemplo, fechas y datos de prueba. | Abrir Reservas de alojamiento y crear un alojamiento local. La disponibilidad se calcula con las reservas y bloqueos del navegador. |
 | «Quiero hacer una venta de prueba». | Usar el POS manual. | Negocio, producto, cantidad y medio de pago de prueba. | Abrir el negocio de la demo y elegir Punto de venta. El comprobante y el stock se guardan al confirmar. |
@@ -91,7 +92,9 @@ origen de un registro, aclarar primero dónde se creó.
 
 La propuesta se aplica al estado `anonymous`. Restauración y fallos de sesión
 siguen la recuperación de [Autenticación](../../../../mvp/14-authentication.md).
-NodiaAI, Noticias, los generadores de IA y CV guardados requieren sesión.
+NodiaAI, Noticias y los generadores de IA requieren sesión. El CV general
+de demo y su PDF guardado forman parte de los datos locales de CV.
+[CV general en modo demo](../../nodia-cv/features/tailoring-and-verified-versions.md#cv-general-en-modo-demo).
 Las operaciones manuales de Teacher, CV, Finanzas y Arriendos dependen de
 IndexedDB. Iniciar sesión abre los datos de cuenta y salir recupera los datos
 de demo del mismo origen y perfil del navegador. Cada contexto conserva sus
@@ -133,3 +136,4 @@ La ficha consta como borrador y el QA sigue el checklist del Plan117.
 | 6 | DEMO-05 añade Productos, inventario y ventas del POS. | Historial, comprobantes y reportes de prueba. [Negocios](../../businesses/README.md#productos-inventario-y-pos-sin-sesión--candidato-2026-11-30). |
 | 7 | Precisa la separación permanente entre demo y cuenta en Plan117 y añade Listas del candidato de Negocios. | Cambiar de sesión conserva ambos ámbitos. Las listas, cantidades y marcas de demo se guardan en IndexedDB. [Plan110](../../../../mvp/110-market-shopping-lists-plan.md#12-listas-de-market-en-modo-demo--2026-12-01). |
 | 8 | Completa las operaciones manuales de Negocios de la matriz Plan117 y verifica el cambio entre demo y cuenta. | Proveedores, contactos, visitas, facturas, fotos, adjuntos y Caja se guardan por negocio en el navegador. [Evidencia local](../../../../evidence/demo-activation-local-20261201.md). |
+| 9 | Amplía CV general y PDFs guardados al navegador. | El restablecimiento abarca los archivos locales. [Plan117 §14](../../../../mvp/117-browser-demo-mode-plan.md#14-cv-general-y-pdfs-locales--2026-12-08). |

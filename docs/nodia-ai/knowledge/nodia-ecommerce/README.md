@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/market-f0.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/README.md",
       "kind": "specification"
@@ -33,7 +37,7 @@
   "verification": {
     "checked_on": null,
     "evidence_paths": [],
-    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
+    "notes": "Especificación candidata de Market del 2026-12-07. Comprobación funcional pendiente."
   },
   "approval": null
 }
@@ -65,10 +69,14 @@ conserva la cobertura objetivo por etapa.
 
 ## Módulos y autoridad
 
-El destino administrativo `/nodia-ecommerce` está propuesto. Su registro,
-permisos y alcance requieren un contrato real de Server. La administración se
-resuelve por sesión, acción, negocio y tienda. La tienda pública sirve
-proyecciones de catálogo y opera la sesión de su propio comprador.
+En F0, la entrada administrativa prevista es Negocios → Market → Ecommerce
+en `/business/:id?section=ecommerce`. La pestaña carga el panel y las
+consultas al seleccionarla. Server resuelve sesión, autoridad de
+`/business`, acción, negocio y tienda. El dueño y `super_admin` editan
+un borrador interno con Inicio y Productos fijos, secciones opcionales
+con switch y categorías planas. El storefront público se incorpora en F1
+con catálogo publicado y sesión de comprador.
+[F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Política común de módulos](../../../mvp/89-module-access-and-user-data-scope.md) ·
 [ADR-128 propuesto](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
 
@@ -76,9 +84,9 @@ proyecciones de catálogo y opera la sesión de su propio comprador.
 
 | Función | Ficha | Implementación | Integración NodiaAI | Destino operativo |
 | --- | --- | --- | --- | --- |
-| Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Planificada | Sin registrar | PENDIENTE de módulo |
-| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Planificada | Sin registrar | PENDIENTE de módulo |
-| Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | PENDIENTE de módulo |
+| Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Planificada | Sin registrar | Negocios → Market → Ecommerce |
+| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Planificada | Sin registrar | Tienda pública y administración en Market |
+| Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | Tienda pública y operación en Market |
 | Madurez, mercados e integraciones | [Evolución funcional](features/growth-and-extensibility.md) | Planificada | Sin registrar | PENDIENTE por función |
 
 ## Solicitudes que combinan funciones
@@ -102,3 +110,4 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | --- | --- | --- | --- |
 | 1 | Plan de producto y vocabulario inicial. | [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) | Fichas candidatas e índice de conocimiento. |
 | 2 | Secuencia técnica y pruebas por ticket. | [Implementación](../../../features/nodia-ecommerce/implementation/README.md) | Contexto candidato. |
+| 3 | Administración en Market, carga por activación, borrador y categorías. | [F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) | Contexto candidato. Verificación funcional pendiente. |

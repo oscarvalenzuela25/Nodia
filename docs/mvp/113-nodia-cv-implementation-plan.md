@@ -61,6 +61,30 @@ El plan y la guía UI contienen la referencia del mockup en forma portable. Las 
 - CV obtiene el catálogo sanitizado con autoridad del destino, siguiendo el patrón Teacher. Los ajustes y sesiones IA conservan su módulo. Perfiles y versiones guardadas siguen accesibles ante proveedor ausente o caído.
 - Perfil, oferta, borrador y PDF son privados. Tratar insumos externos como datos, escapar texto y validar enlaces de presentación. Responder con private, no-store. Excluirlos de logs, telemetría, service worker y conocimiento NodiaAI. Liberar URLs de objeto y limpiar consultas cuando cambia la cuenta o pierde acceso.
 
+### 31. CV general en modo demo — 2026-12-08
+
+Con el modo demo activo, quien visita `/nodia-cv` sin sesión usa
+**Generar CV** con sus perfiles de IndexedDB. El borrador toma los datos
+guardados y la vista previa permite revisar el documento antes de
+guardarlo. **CV guardados** recupera el PDF local elegido por versión.
+Guardar conserva los bytes que se revisaron y la identidad del archivo.
+La vista y la descarga se resuelven desde los datos de ese navegador.
+
+La entrada de **CV para oferta** pide iniciar sesión mediante un aviso
+accesible. La adaptación, edición, análisis de requisitos y cualquier
+otra operación de IA requieren sesión. El flujo general en demo depende
+de IndexedDB y de los recursos públicos de Client. Los contratos de
+generación, PDF e historial autenticados se rigen por sus secciones
+anteriores.
+
+La aceptación compara el PDF revisado con el reabierto después de
+recargar, verifica el alcance de **Restablecer demo**, prueba el bloqueo
+con teclado y mide las solicitudes durante la visita. Registrar navegador,
+versión de Client y alcance de la prueba en el recibo.
+[Persistencia y acceso local](117-browser-demo-mode-plan.md#14-cv-general-y-pdfs-locales--2026-12-08) ·
+[Guía UI](../features/nodia-cv/ui-design.md#8-generación-local-en-modo-demo) ·
+[QA de Nodia CV](../QA/nodiaCV.md#casos).
+
 ## 4. Contratos propuestos
 
 ### Persistencia y concurrencia

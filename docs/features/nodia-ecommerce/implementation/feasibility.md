@@ -6,6 +6,23 @@
 [Índice de ejecución](README.md) · [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) ·
 [ADR-128 propuesto](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
 
+F0 incorpora también el corte de [Market → Ecommerce](market-f0.md).
+La prueba administrativa de ámbito puede alimentar EC-F0-08 mientras se
+califica el acceso público por host.
+
+## Orden de los ensayos
+
+La vitrina toma los ensayos EC-F0-01, EC-F0-02 y EC-F0-03,
+la gestión de EC-F0-08 y EC-F0-09, y el perfil editorial de EC-F0-06.
+EC-F0-07 conserva la evidencia de cierre de ese alcance. El catálogo
+F1.1 y el primer corte de catálogo y navegación de F2 consumen esa base.
+
+Después de validar la vitrina, retomar el bloque de compra. EC-F0-04
+califica reserva y concurrencia de stock con POS/OCR, EC-F0-05
+califica la pasarela y EC-F0-06 completa la operación comercial,
+incluidos despacho, fiscalización y devoluciones.
+[Secuencia confirmada](f1-scope.md#secuencia-confirmada).
+
 ## EC-F0-01 — Fijar baseline y laboratorio
 
 **Entrada.** Rama de Ecommerce y acceso a las dependencias locales de
@@ -88,46 +105,64 @@ verificable para todas las conexiones, workers y migraciones.
 ## EC-F0-03 — Comparar render y caché
 
 **Entrada.** Fixture A/B de F0-02 y versiones bloqueadas de Client.
-Comparar un render React/Vite en Server de presentación con un prerender
-por revisión. El backend de negocio en ambos casos usa el módulo en
-`nodia-server`.
+Comparar la entrega recomendada de HTML por CDN con regeneración
+selectiva y el SSR en Node con caché HTTP. Ambos usan Framework Mode
+de React Router y la proyección del módulo en `nodia-server`.
+[Contrato de SEO](storefront-seo.md#entrega-estática-y-regeneración-selectiva).
+El [estudio de despliegue](deployment-feasibility.md) ya verificó
+export estático y Next.js standalone con ISR en local. El
+[ensayo de RAM](deployment-feasibility.md#ram-del-vps-y-ensayo-de-regeneración)
+comprobó margen para regenerar 27 páginas sintéticas en el VPS. La
+adopción requiere medir publicación, lecturas concurrentes y
+vigencia del contenido en CDN con el presupuesto actual.
 
-1. Construir dos muestras descartables. Usar el mismo parser de datos,
-   rutas, CSS, imágenes y respuesta de API para cada una. Incluir
-   portada, colección, producto con variante, producto agotado, slug
-   retirado y página inexistente. La lista sintética incluye un conjunto
-   pequeño manejable y otro mayor con tamaño declarado y repetible.
+1. Construir las dos muestras con versiones bloqueadas y build de
+   producción. Usar el mismo parser de datos, rutas, CSS, imágenes y
+   respuesta de API. Incluir inicio, catálogo, categoría con página 2,
+   producto con variante, producto agotado, búsqueda con `noindex`,
+   slug redirigido y ficha retirada. La lista sintética incluye un
+   conjunto pequeño y otro mayor con tamaño declarado y repetible.
 2. Probar la respuesta HTML y HTTP sin depender de hidratación. Revisar
    título, meta, enlace canónico, contenido, imagen crítica, `Product`,
    `Offer`, `ProductGroup` si aplica, robots y sitemap. Registrar el
    comportamiento para ruta inexistente, producto en borrador y
    dependencia pública temporalmente indisponible. Comprobar hidratación,
-   ownership de la consulta por request y manejo del foco al navegar.
+   datos de navegación de la misma build, apertura directa de variante
+   y manejo del foco al navegar.
 3. Medir en frío y caliente con la misma máquina, red, navegador, perfil
-   y conjunto de datos. Registrar TTFB, LCP, CLS, interacción representativa
-   y descarga JavaScript/medios. Reportar repeticiones, dispersión y
-   observación de caché. Para el prototipo, tratar INP de campo como una
-   medición futura y distinguirla de latencia aproximada de laboratorio.
-   Cuantificar consultas por página y regeneración por actualización.
-4. Publicar una revisión con cambio de precio y portada, medir convergencia
-   de HTML, API, imágenes y sitemap. Retirar producto y medio con caché
-   caliente. Repetir con worker reiniciado, invalidación retrasada y
-   dos dominios con el mismo slug. La cotización siempre observa la
-   oferta vigente desde Server. Para la vista pública, comprobar
-   revocación, purga y límites de TTL desde los orígenes reales del ensayo.
+   y conjunto de datos. Registrar TTFB, LCP, CLS, interacción
+   representativa y descarga JavaScript/medios. Medir CPU, RAM,
+   renders en Node y consultas a Server/SQL durante tráfico de
+   lectura, edición y pico de publicaciones. Si comparten máquina,
+   observar la latencia de POS y API durante la regeneración.
+   Contar lecturas en
+   almacenamiento de artefactos por separado. Calificar la navegación
+   del catálogo con cero render y cero llamadas de catálogo a
+   `nodia-server` en aciertos de caché del modo estático. Reportar
+   repeticiones, dispersión y el carácter de laboratorio de INP.
+4. Cambiar precio, portada, pertenencia y orden de productos con dos
+   dominios de slugs iguales. Registrar qué páginas se regeneran y
+   qué artefactos se reutilizan. Verificar que una variación de saldo
+   con la misma disponibilidad pública conserva los artefactos.
+   Medir convergencia de HTML, navegación, datos estructurados y sitemap.
+   Retirar ficha, medio y host con caché caliente. Repetir con worker
+   reiniciado, eventos duplicados o fuera de orden y purga retrasada.
+   La cotización sigue consultando la oferta vigente en Server.
 5. Probar que las respuestas de sesión, carrito, pedido, preview, error
    dependiente del actor y retorno de pago quedan fuera de la caché
    compartida. Verificar que el HTML público cacheable carece de cookie o
    estado privado serializado. Incluir el efecto del service worker
    existente si la topología comparte origen con Client.
-6. Firmar una recomendación técnica con métricas, carga operativa, forma de
-   invalidación, ruta de rollback y costo medible por tienda. Si el modo
-   candidato no puede demostrar revocación sin fuga en una ruta, probar esa
-   ruta sin caché compartida y medirla de nuevo.
+6. Registrar la decisión técnica con métricas, carga operativa, forma de
+   invalidación, plazo medido de publicación y retiro, rollback y costo
+   medible por tienda. Elegir entrega estática para las rutas donde
+   reduzca carga, conserve el contrato SEO y supere el ensayo de
+   vigencia y aislamiento. Medir SSR con la política de caché aplicable
+   al resto de rutas.
 
-**Cierre.** Elegir hosting y modo de rendering para F1, con estrategia por
-tipo de ruta y presupuestos verificables. Adjuntar muestras de seguridad
-y de SEO por dominio. [Vite SSR](https://vite.dev/guide/ssr) ·
+**Cierre.** Elegir hosting y confirmar el modo de render para F1, con
+estrategia por tipo de ruta y presupuestos verificables. Adjuntar
+muestras de ámbito y SEO por dominio. [Framework Mode](https://reactrouter.com/start/framework/rendering) ·
 [Prerender con React Router](https://reactrouter.com/how-to/pre-rendering) ·
 [Caché HTTP RFC 9111](https://datatracker.ietf.org/doc/html/rfc9111) ·
 [SEO de tiendas](https://developers.google.com/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites).
@@ -233,6 +268,12 @@ identidades distintas. La pasarela real se activa en F1-21.
 
 ## EC-F0-06 — Preparar perfil y operación del comercio
 
+Para vitrina, completar identidad, marca, contenidos, dominio y
+responsable de DNS/TLS, idioma, moneda, zona horaria, catálogo de
+muestra y origen de los datos. El perfil de checkout reúne ubicación
+de stock, zonas y tarifas de despacho, retiro, políticas de compra,
+emisión y devoluciones cuando se retome el bloque comercial.
+
 **Entrada.** Identificar qué comercio puede validar las hipótesis y qué
 persona de esa operación confirma catálogo, cobros, impuestos, entrega,
 datos y soporte. Mientras falta el comercio real, completar los fixtures
@@ -276,7 +317,9 @@ sintéticos. [Pagos, logística, tributación y migración](../integrations-and-
    datos de entrada mínimos y que los archivos que dependen del mismo
    contrato apunten a su fuente.
 3. Autorizar el paso técnico a F1.1 cuando ámbito y render tienen
-   evidencia suficiente. F1-09 requiere decisión de inventario propia.
+   evidencia suficiente. Para ampliar la gestión desde Client, adjuntar
+   el cierre de carga al seleccionar y de administración inicial de
+   [EC-F0-08 y EC-F0-09](market-f0.md). F1-09 requiere decisión de inventario propia.
    F1-12 y su adopción siguen el alcance del carril y la cuenta calificados.
    La apertura comercial usa los requisitos de F1-21. Anotar el próximo
    ticket viable por carril y el motivo de los pendientes.

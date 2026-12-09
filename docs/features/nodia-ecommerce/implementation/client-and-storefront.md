@@ -6,17 +6,17 @@
 [QA y release](verification-and-rollout.md).
 
 La tienda pública es una aplicación React/Vite. El equipo del comercio opera
-en una sección autenticada de Nodia Client. Los datos de ejemplo de este
-anexo pertenecen a pruebas. Las rutas son el contrato propuesto de la
-implementación y se validan junto con sus APIs.
+desde **Negocios → Market → Ecommerce** en Nodia Client. La composición
+administrativa amplía [el primer corte F0](market-f0.md). Los datos de
+ejemplo pertenecen a pruebas. Las rutas se validan con sus APIs.
 
 ## EC-F1-01 — Crear la base de las aplicaciones
 
-**Entrada.** Resultados de host, ámbito y modelo de render de F0. Trabajar
-en vertical y montar un caso sencillo de configuración de tienda desde su
-ruta, con un par de hosts sintéticos.
+**Entrada.** Resultados de host, ámbito y modelo de render de F0 y entrada
+de Market de EC-F0-08. Trabajar en vertical y comprobar una configuración de
+tienda desde el panel y un par de hosts sintéticos.
 
-1. Crear el módulo `nodia-server/src/ecommerce` según el patrón vertical
+1. Ampliar el módulo `nodia-server/src/ecommerce` según el patrón vertical
    de Server. Definir imports de autoridad, Catálogo/Inventario y
    almacenamiento en la frontera que les corresponda. Componer los
    casos de uso, controladores delgados, DTOs, repositorios y worker de
@@ -24,13 +24,12 @@ ruta, con un par de hosts sintéticos.
    [AppModule](../../../../nodia-server/src/app.module.ts) y revisar
    [política HTTP](../../../../nodia-server/src/authorization/http-module-policy.ts),
    arranque compilado, guards y registro de entidades/migraciones.
-2. Registrar el destino candidato `/nodia-ecommerce` en los mapas de
-   [Client](../../../../nodia-client/src/routes/moduleDestinations.ts) y
-   [Server](../../../../nodia-server/src/authorization/canonical-module-route.ts)
-   y su entrada de router. Añadir asignaciones por el mecanismo autorizado
-   de Core. Comprobar el principal y el enlace directo. Las subrutas de
-   Ecommerce conservan el destino de autoridad cuando cambian los grupos
-   del menú. La pertenencia a negocio se vuelve a verificar en Server.
+2. Conectar las vistas a `/business/:id?section=ecommerce` mediante la
+   entrada desarrollada en F0. La sesión y autoridad del destino
+   `/business` rigen el acceso. Comprobar el acceso desde el detalle y el
+   enlace directo. Server verifica pertenencia a negocio, tienda y
+   capacidad por acción. Los grupos del menú conservan su papel de
+   presentación.
 3. Crear `nodia-ecommerce/` como paquete independiente del monorepo con
    `package.json`, lockfile, configuración TypeScript/Vite, lint,
    Vitest, entrypoints del render elegido, ejemplos de configuración y
@@ -113,27 +112,30 @@ verifican 200, 404 y error de dependencia desde las entradas normales.
 
 ## EC-F1-07 — Administración de tienda y catálogo
 
-**Entrada.** Contratos administrativos F1-02 a F1-06 disponibles para la
-vista. Empezar con la navegación y los estados de lectura. Habilitar
+**Entrada.** EC-F0-09 y contratos administrativos F1-02 a F1-06 por vista.
+Extender la configuración ya disponible desde el negocio. Habilitar
 controles con la autoridad efectiva de Server.
+[Recorrido de configuración y publicación de Almacén Naranjo](market-editorial-flow.md).
 
-1. Crear `nodia-client/src/modules/ecommerce` con páginas del recurso,
-   componentes próximos y servicios/hooks con alcance por tienda. Usar
-   carga diferida de secciones y recuperación local del chunk. La ruta
-   alternativa de sesión conserva sólo un retorno canónico verificado.
-2. Montar las rutas bajo `/nodia-ecommerce` y construir la matriz de
-   campos y acciones con las entradas del backend.
+1. Extender el panel diferido de Ecommerce en el árbol de Negocios con
+   servicios y hooks por tienda. Aplicar la misma regla de carga exclusiva
+   del tab y diferir editores secundarios por intención. El retorno de
+   sesión pasa por el destino verificado del negocio.
+2. Resolver la tienda desde el negocio seleccionado. Si una vista necesita
+   enlace directo, conservar `section=ecommerce` y usar un parámetro interno
+   como `ecommerceView`. Los IDs de recurso se revalidan en Server. La
+   tabla describe funciones del panel a medida que su alcance se califica.
 
-   | Ruta relativa | Datos y acciones |
+   | Vista de Market | Datos y acciones |
    | --- | --- |
-   | `/` y `/:storeId` | Selector/lista autorizada, negocio, estado, host canónico y avance del alta. Crear tienda elegible y consultar recibo. Verificar vacío y permiso. |
-   | `/:storeId/settings` | Identidad visual, texto, locale/moneda/zona y configuración de retiro/entrega según disponibilidad. Editar por revisión, publicar la vista pública y presentar por separado los requisitos para habilitar checkout. |
-   | `/:storeId/domains` | Host, prueba DNS, estado TLS, alias, canónico y retiro. Copiar el valor de verificación y revalidar el resultado. Informar alcance de cambio antes de confirmar dominio activo. |
-   | `/:storeId/catalog` | Listado paginado por servidor, búsqueda de título y SKU, filtros de publicación y acciones por autoridad. Enlace a detalle, alta/import y export inicial. |
-   | `/:storeId/catalog/:listingId` | Título, slug, texto, opciones, SKU vinculado, oferta, colección, medios y estado. Guardar edición de revisión y vista previa de esa tienda. Publicación/retirada son acciones explícitas con recibo. |
-   | `/:storeId/collections` | Lista de colecciones y editor ordenado de pertenencias. Confirmar cambios con la versión de la colección y actualizar sólo sus consultas. |
-   | `/:storeId/imports` | Subir CSV autorizado, mostrar conteos y errores por fila, corregir o confirmar el mismo lote, consultar progreso/recibo y export de errores. |
-   | `/:storeId/inventory` | Saldo, reservado y disponible por SKU con fuente y timestamp, cuando F1-09 esté listo. Enlazar el ajuste autorizado de Productos, con tienda y SKU correctos. |
+   | Ecommerce / Inicio | Negocio, tienda autorizada, estado, host canónico y avance del alta. Crear borrador elegible y consultar recibo. |
+   | Ecommerce / Ajustes | Identidad visual, texto, idioma, moneda y zona horaria de la vitrina. Editar por revisión y publicar la vista pública. Los ajustes de compra, retiro y entrega llegan con el modelo final de F1.2/F1.3. |
+   | Ecommerce / Dominios | Host, prueba DNS, estado TLS, alias, canónico y retiro. Copiar el valor de verificación y observar el resultado. Informar alcance antes de confirmar dominio activo. |
+   | Ecommerce / Publicaciones | Listado de fichas de tienda, búsqueda por título y SKU, filtros y acciones de publicación autorizadas. Vincular SKUs existentes de Productos y exportar la configuración. |
+   | Ecommerce / Ficha pública | Título, slug, texto, opciones, SKU vinculado, medios y estado editorial. Guardar revisión y vista previa de la tienda. Publicar y retirar mediante acciones con recibo. |
+   | Ecommerce / Organización | Ampliar el contenido de las secciones fijas y la gestión de categorías planas de F0. La pertenencia a una categoría se edita desde la ficha privada de Productos. |
+   | Productos / Importación | Alta comercial y actualización autorizada de SKUs, con vista previa, recibo y errores por fila. Los vínculos de tienda se gestionan desde Ecommerce para productos existentes. |
+   | Ecommerce / Disponibilidad | Saldo, reservado y disponible por SKU con fuente e instante, cuando F1-09 esté listo. Enlazar el ajuste autorizado de Productos. |
 
 3. Mostrar la ficha del catálogo de Negocios como origen comercial del
    SKU. La revisión editorial existente y la publicación de tienda
@@ -151,53 +153,58 @@ controles con la autoridad efectiva de Server.
    usa acceso privado y revisión explícita. Verificar borrador con
    error, reordenar por teclado, viewport estrecho y salida con cambios.
 6. Implementar activación de tienda/dominio y confirmaciones en el
-   flujo propio. Si Server marca TLS, fiscalización o publicación
-   pendiente, mostrar el estado preciso y recuperar a la misma revisión
-   tras la comprobación. La UI presenta un estado comercial sólo cuando
-   lo obtiene de la fuente de verdad.
+   flujo propio. Si Server marca TLS o publicación pendiente, mostrar
+   el estado y recuperar la misma revisión tras la comprobación. Las
+   pantallas de habilitación de compra y fiscalización corresponden
+   al bloque comercial.
 
-**Cierre.** A y B se aprovisionan desde las rutas privadas del mismo
+**Cierre.** A y B se aprovisionan desde Market → Ecommerce en el mismo
 artefacto. Un actor de A recibe sólo sus tiendas y activos. Validar carga
 inicial, refetch, estado vacío, autoridad revocada, error de importación,
 conflicto de edición, foco y recorrido responsive en ambos idiomas de UI.
 
 ## EC-F1-08 — Tienda pública y descubrimiento
 
-**Entrada.** Configuración, oferta, colección, medios y revisiones devueltos
-por F1-05. Modo de render fijado en F0-03.
+**Entrada.** Configuración, catálogo, categorías, medios y revisiones
+devueltos por F1-05. Modo de render calificado en F0-03.
+[Contrato de HTML e indexación](storefront-seo.md).
 
 1. Resolver tienda antes de montar el árbol. Aplicar tokens y
    vocabulario de la configuración publicada. Validar representación
    de logo, colores, tipografía y navegación desde el esquema permitido.
    Mantener navegación accesible y contenido semántico con encabezado y pie
    propios de la marca. El hostname canónico procede de Server.
-2. Montar portada `/`, `/colecciones/:slug`, `/productos/:slug`,
-   `/buscar` y `/paginas/:slug` con menús y enlaces reales. Renderizar
-   las políticas vigentes e información comercial precontractual desde
-   la revisión pública. Usar 404 real para ruta no publicada y el
-   error recuperable que defina el carril de prerender/SSR para caída.
-3. Construir grilla y paginado desde API. Guardar filtros admitidos en la
-   URL, reiniciar cursor al cambiar búsqueda o colección y preservar una
-   selección válida al volver. Mantener carga inicial, revalidación,
-   sin resultados y error como estados observables. La vista de error
-   incorpora acción para volver a la colección o reintentar búsqueda.
-4. Mostrar en ficha título, descripción, imágenes, selección de variante,
-   precio, moneda, disponibilidad y acción de añadir. Resolver la
-   variante con un ID estable. La UI muestra ausencias y agotado según
-   la oferta del servidor. El estado de inventario informado orienta al
-   comprador y el checkout confirma disponibilidad mediante el contrato
-   transaccional. Al conectar el carrito en F1-13, añadir sólo variantes
-   vendibles y reflejar respuesta real de la API.
-5. Generar canonical, robots, sitemap y metadatos en el modo elegido.
-   Mantener datos estructurados y HTML alineados con el precio y
-   disponibilidad mostrados. Dar dimensiones a medios, generar
-   `srcset`/sizes según variantes reales y priorizar la imagen crítica.
-   Las URLs de búsqueda/filtros aplican el contrato de indexación de F0.
+2. Montar Inicio `/` y Productos `/productos` de la plantilla publicada y
+   añadir ficha `/productos/:slug`, categorías `/categorias/:slug`,
+   búsqueda `/buscar` y páginas bajo
+   `/paginas/:slug`. Proyectar visibilidad y políticas vigentes. Resolver
+   el estado de la ruta antes de enviar HTML, incluido `404` para una
+   sección deshabilitada y `503` si falla una dependencia necesaria.
+3. Construir catálogo y categorías con enlaces HTML a páginas numeradas
+   y carga directa de cada página desde API. Guardar filtros admitidos
+   en la URL de búsqueda y reiniciar cursor al cambiar búsqueda u
+   orden. Preservar una selección válida al volver. Cubrir revalidación,
+   estado vacío y error con vuelta al listado o reintento local.
+4. Mostrar título, descripción, imágenes, precio, moneda y las
+   variantes de la ficha con identificadores estables. Mostrar el
+   indicador de disponibilidad cuando la fuente esté calificada y
+   omitirlo si Server devuelve `unknown`. Habilitar la acción de añadir
+   en F1-13 con el carrito operativo y la tienda habilitada. La
+   cotización confirma existencia y precio mediante su contrato
+   transaccional.
+5. Generar el canonical, robots, sitemap y metadatos de cada dominio
+   desde su publicación. Activar la representación del catálogo
+   según el modo calificado en EC-F0-03. Usar la misma proyección para los datos
+   estructurados, precio y disponibilidad visibles. Servir `noindex`
+   en búsqueda y filtros. Dar dimensiones a los medios, generar
+   `srcset` y `sizes` según variantes reales y priorizar la imagen
+   principal cuando sea el LCP.
 6. Comprobar hidratar, navegar por teclado y recuperar una actualización
    editorial, desde el dominio de A y B con el mismo slug, incluido el
    cambio de dominio canónico. Probar tamaños estrecho, tablet y
    escritorio, zoom y errores de imagen. Inspeccionar HTML y cabeceras
-   iniciales con JS deshabilitado.
+   iniciales con JS deshabilitado. Probar página 2, canonical de variante,
+   agotado, retiro, cambio de slug y sitemap con caché caliente.
 
 **Cierre.** Cada dominio expone su marca, catálogo, SEO y políticas, con
 precio y variante correctos. Un retiro o actualización editorial se ve
@@ -281,8 +288,8 @@ local. Los totales y estados visibles se contrastan con su recibo.
 disponibles por vista. Las acciones con efecto real se habilitan por
 permiso, tienda, entorno y estado que Server acredita.
 
-1. Añadir `/:storeId/orders` y `/:storeId/orders/:orderId` bajo el
-   módulo. Mostrar lista server-side con paginado y filtros de
+1. Añadir la lista y detalle de **Pedidos** dentro de Market → Ecommerce
+   según el alcance de F1.3. Mostrar lista server-side con paginado y filtros de
    referencia, fechas y estados autorizados. En detalle, separar
    importes, pago, preparación, postventa, documentos, avisos y
    auditoría. Recuperar los mismos filtros y foco al volver.
@@ -299,8 +306,8 @@ permiso, tienda, entorno y estado que Server acredita.
    autorizada de Server y enviar el `refundQuoteId` al confirmar.
    Probar rechazo por estado, revisión obsoleta,
    quien carece de permiso y operación que quedó pendiente tras timeout.
-4. Añadir `/:storeId/reconciliation` y `/:storeId/reports` con
-   selección de moneda/fechas, estado y búsqueda por referencia.
+4. Añadir **Conciliación** e **Informes** dentro de Ecommerce con
+   selección de moneda, fechas, estado y búsqueda por referencia.
    Mostrar intento verificado, discrepancia, nota del operador y
    acción de observación. Importar liquidación con acuse y fila de
    problema, exportar resultados de ámbito autorizado y revisar
@@ -310,7 +317,7 @@ permiso, tienda, entorno y estado que Server acredita.
    registrar una referencia requiere confirmación exacta y mensaje
    de error que mantenga el modal y sus campos. Un trabajo en
    conciliación o una boleta pendiente no se presenta como concluido.
-6. Añadir `/:storeId/privacy` para operaciones del rol autorizado según
+6. Añadir **Privacidad** dentro de Ecommerce para el rol autorizado según
    [el contrato de ciclo de datos](shared-runtime.md#privacidad-retención-y-salida-de-f1-17-a-f1-22).
    Mostrar solicitud, vigencia, decisión y referencia de artefacto con
    acceso temporal. Pedir confirmación y motivo en las acciones que

@@ -18,6 +18,15 @@ tiendas, catálogo público, compra y expansión según el
 [especificación de implementación](../../features/nodia-ecommerce/implementation/README.md).
 Las fichas describen alcance planificado y su integración conversacional
 está sin registrar.
+La [revisión del 2026-12-07](../../features/nodia-ecommerce/implementation/market-f0.md)
+sitúa el borrador interno de secciones y la gestión de categorías en
+Negocios → Market → Ecommerce. El catálogo comercial y la asignación
+de categorías se administran desde Productos.
+El [recorrido editorial en Market](../../features/nodia-ecommerce/implementation/market-editorial-flow.md)
+documenta la configuración, el borrador, la vista previa y la publicación.
+El [discovery de catálogo de F2](../../features/nodia-ecommerce/implementation/f2-catalog-discovery.md)
+propone colecciones manuales y filtros por atributos públicos para
+dos comercios de ejemplo.
 
 La [ficha candidata de detalle de producto](businesses/features/product-detail-and-publication.md)
 registra la publicación base, la confirmación desde Facturas OCR y la ficha
@@ -959,7 +968,7 @@ Todos los productos/módulos actuales pertenecen al alcance funcional confirmado
 
 | Producto | Carpeta documental elegida | Fuentes de partida | Fichas de contexto |
 |---|---|---|---|
-| Nodia CV (propuesto) | `nodia-cv/` | [Plan113](../../mvp/113-nodia-cv-implementation-plan.md), [guía UI](../../features/nodia-cv/ui-design.md) y [ADR119 propuesto](../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) | [Producto](nodia-cv/README.md), [perfiles](nodia-cv/features/profiles.md) y [preparación y versiones](nodia-cv/features/tailoring-and-verified-versions.md). Las fichas candidatas describen el CV general desde el perfil, la adaptación a ofertas y el PDF versionado. Integración conversacional sin registrar. |
+| Nodia CV (propuesto) | `nodia-cv/` | [Plan113](../../mvp/113-nodia-cv-implementation-plan.md), [guía UI](../../features/nodia-cv/ui-design.md) y [ADR119 propuesto](../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) | [Producto](nodia-cv/README.md), [perfiles](nodia-cv/features/profiles.md), [preparación y versiones](nodia-cv/features/tailoring-and-verified-versions.md) y [CV general en demo](nodia-cv/features/tailoring-and-verified-versions.md#cv-general-en-modo-demo). Integración conversacional sin registrar. |
 | Nodia Ecommerce (propuesto) | `nodia-ecommerce/` | [Plan118](../../mvp/118-nodia-ecommerce-research-plan.md) y [ADR-128 propuesto](../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md) | [Producto](nodia-ecommerce/README.md), [alta y operación](nodia-ecommerce/features/multi-store-operations.md), [catálogo público](nodia-ecommerce/features/storefront-and-publication.md), [compra y pedidos](nodia-ecommerce/features/checkout-orders-and-fulfillment.md) y [evolución](nodia-ecommerce/features/growth-and-extensibility.md). Borradores planificados, con integración sin registrar. |
 | Noticias | `news/` | [Plan105 §18](../../mvp/105-on-demand-tech-news.md#18-plan-de-noticias-personales) | [Producto](news/README.md), [lectura pública histórica](news/features/on-demand-reading.md) y [conexiones personales](news/features/personal-connections.md). Fichas draft/unregistered para documentación |
 | Nodia Teacher en Estudios | `studies/` | [Especificación95](../../mvp/95-studies-adaptive-learning.md), [plan96](../../mvp/96-nodia-teacher-implementation-plan.md), [upgrade101 en revisión](../../mvp/101-nodia-teacher-adaptive-upgrade-plan.md) y [ADR098 propuesto](../../architecture/decisions/ADR-098-teacher-learning-evidence-and-adaptive-progression.md) | [Producto](studies/README.md), cuatro funciones base parciales y seis nuevas planned; fichas draft/unregistered, sin publicación. Evidencia/gates de V1 no acreditan el upgrade |

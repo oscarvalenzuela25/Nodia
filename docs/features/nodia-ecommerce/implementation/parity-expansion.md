@@ -6,7 +6,12 @@ La numeración mantiene los IDs de la [matriz Shopify](../shopify-capability-mat
 
 ## Punto de partida y contratos comunes
 
-F1 entrega un recorrido verificado con dos tiendas, producto físico, precio base y oferta, una ubicación por tienda, cobro alojado, despacho tarifado o retiro, devolución básica por líneas, conciliación y exportación mínima. F2 amplía esos contratos. Antes de abrir el primer ticket de expansión, registrar el commit que cerró el recorrido, sus contratos definitivos y los carriles habilitados por tienda. Los nombres técnicos de este backlog son propuestas que se ajustan al código y al ADR aceptado.
+F1.1 aporta la base de tiendas, publicaciones, fichas, variantes y
+regeneración que usa el primer corte de catálogo de F2. La expansión
+de inventario, compra y operación se apoya en sus recorridos
+verificados de F1.2 y F1.3. Al iniciar un ticket, registrar el
+commit que acredita las dependencias de su alcance y los carriles
+habilitados por tienda. [Secuencia confirmada](f1-scope.md#secuencia-confirmada).
 
 - Aplicar los cambios al módulo Ecommerce de `nodia-server`, al admin en `nodia-client` y al storefront `nodia-ecommerce` donde se indiquen. Reutilizar DTOs y políticas de F1. Cada entrada administrativa verifica autorización por acción, negocio y tienda. La entrada pública resuelve la tienda desde su dominio vigente y limita los datos a la proyección pública o a la cuenta de comprador verificada.
 - Conservar autoridad de inventario y contabilidad de pedidos de F1. Una operación que toca dinero o saldo persiste su intención, recibe una clave de idempotencia por ámbito, compara la huella ante repetición y entrega un recibo. Los bloqueos se ordenan de forma estable. Las llamadas remotas salen de la transacción y se observan antes de reintentar efectos inciertos.
@@ -17,7 +22,11 @@ F1 entrega un recorrido verificado con dos tiendas, producto físico, precio bas
 
 ## F2 · Madurez local y omnicanal
 
-Implementar las dependencias explícitas indicadas en cada ticket. EC-F2-02 y EC-F2-04 pueden avanzar en paralelo tras la base operativa. Inventario y cotización preceden a envío dividido y POS. Cuenta, consentimiento y métricas fundan la operación de retención. El corte de migración reúne los contratos que el comercio realmente adoptará.
+Validar el primer corte de catálogo y navegación sobre F1.1. Para
+los demás tickets, aplicar las dependencias por capacidad. Inventario
+y cotización preceden a envío dividido y POS. Cuenta, consentimiento y
+métricas fundan la operación de retención. El corte de migración reúne
+los contratos que el comercio realmente adoptará.
 
 | Ticket | Filas de matriz | Entrega |
 | --- | --- | --- |
@@ -46,6 +55,37 @@ Implementar las dependencias explícitas indicadas en cada ticket. EC-F2-02 y EC
 | EC-F2-23 | CHN-01 | Feed de canales y recepción de órdenes calificadas |
 | EC-F2-24 | OPS-03 | Migración controlada y corte |
 
+### Primer corte de F2
+
+El 2026-12-07 el usuario priorizó **catálogo y navegación** como
+ampliación de la vitrina F1.1. Este corte va antes del modelo de
+checkout, pago, despacho y operación de F1.2/F1.3. Validar la
+publicación versionada, autoridad por tienda e invalidación de F1.1
+antes de abrir su desarrollo. [Secuencia confirmada](f1-scope.md#secuencia-confirmada).
+
+| Capacidad | Resultado del primer corte propuesto | Ticket |
+| --- | --- | --- |
+| Colecciones manuales | El comercio crea una selección de fichas de su tienda, les asigna un orden, revisa el borrador y publica una página propia. Las categorías de Productos siguen organizando la navegación general. | EC-F2-04 y [contrato de colecciones](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio). |
+| Atributos | El comercio agrega datos tipados de ficha o variante y define qué campos son públicos y filtrables. Reutilizar opciones como talla y color cuando ya estén definidas por las variantes de F1. | EC-F2-04. |
+| Filtros de catálogo | El comprador combina atributos en una categoría o colección publicada. El orden y la paginación se conservan al volver. El primer ensayo usa la proyección y la búsqueda de PostgreSQL de F1. | Facetas de EC-F2-06. |
+
+El ejemplo de aceptación combina una colección ordenada, una ficha
+incluida en varias categorías y dos filtros sobre el listado público.
+Al actualizar o retirar una ficha, sus resultados, facetas y rutas
+publicadas convergen con la versión vigente. Repetir en una segunda
+tienda con slugs y atributos coincidentes y catálogo independiente.
+Aplicar la política de URLs para filtros de
+[SEO](storefront-seo.md#rutas-y-reglas-de-indexación).
+
+El [discovery de catálogo de F2](f2-catalog-discovery.md) propone la
+colección manual Para la once, atributos Marca y Presentación y
+su combinación en Almacén Naranjo. Define el flujo candidato de
+edición, proyección, publicación y navegación que se debe validar con
+el piloto. Las colecciones automáticas, cambios masivos, recomendaciones y
+los demás carriles se priorizan con la evidencia de la vitrina o del
+piloto comercial según el contrato que usen. El despliegue se evalúa
+con el presupuesto de infraestructura vigente.
+
 ### EC-F2-01 · Operación móvil y ciclo de vida
 
 **Entrada** · Cierre F1, incluidos provisión, recuperación, exportación y cuenta operativa.
@@ -72,9 +112,17 @@ Implementar las dependencias explícitas indicadas en cada ticket. EC-F2-02 y EC
 
 ### EC-F2-04 · Atributos, catálogo y edición masiva
 
-**Entrada** · EC-F2-01 y publicaciones F1 con revisión.
+**Entrada** · Publicación, autoridad por tienda e invalidación de F1.1
+para colecciones manuales y atributos públicos. Los cambios que usan
+grants de ubicación, conexiones o ciclo operativo requieren el
+alcance correspondiente de EC-F2-01.
 
-1. Definir `AttributeDefinition` tipada, valor por ficha/variante, etiquetas, entidades editoriales reutilizables y regla versionada de colección automática. Validar operadores, límites y ámbito en Server, construir proyección por revisión con campos autorizados. Mantener colección manual y recalcular las automáticas por evento de catálogo reintentable.
+1. Incorporar la colección manual según el alcance del primer corte.
+   Definir `AttributeDefinition` tipada y valor por ficha o variante.
+   Validar límites y ámbito en Server y construir la proyección por
+   revisión con campos autorizados. En la ampliación de colecciones
+   automáticas, añadir etiquetas, entidades editoriales reutilizables y
+   reglas versionadas, con recálculo por evento de catálogo reintentable.
 2. Añadir precio comparativo y vigencia, metadatos de disponibilidad por canal y trabajos de edición masiva con simulación previa, revisión por fila y efectos idempotentes. Preservar la precedencia F1 de precio base y oferta y conservar el precio confirmado de cada pedido. Normalizar video o modelos aprobados según tipo y publicar sólo derivados, con cuota y invalidación.
 3. En Client, agregar formulario de esquema, reglas, medios y vista previa de cambios en lote. En storefront, usar únicamente atributos visibles y medios compatibles, con alternativa textual y carga por intención para formatos pesados. Adoptar metadatos vacíos y publicación existente como base de migración. Probar duplicados, cambios masivos conflictivos, indexación/retirada, precios fuera de vigencia y enlaces privados que no aparecen en la proyección.
 
@@ -88,11 +136,14 @@ Implementar las dependencias explícitas indicadas en cada ticket. EC-F2-02 y EC
 
 ### EC-F2-06 · Búsqueda, facetas y recomendaciones
 
-**Entrada** · EC-F2-04 y EC-F2-05 para inserción editorial.
+**Entrada** · Atributos públicos de EC-F2-04 para filtros. EC-F2-05
+se requiere para los bloques editoriales de recomendaciones. El
+filtro por inventario reservable pertenece al alcance comercial
+después de EC-F1-09.
 
 1. Medir relevancia y latencia del índice F1. Añadir diccionario versionado de sinónimos, prioridad por término y relación editorial de productos. Construir proyección paginada por tienda, canal y revisión con atributos públicos y políticas de disponibilidad. Medir antes de decidir si se amplía PostgreSQL o se adopta un motor especializado.
 2. En Client, exponer términos, reglas de relevancia y bloques de artículos relacionados con simulación sobre publicaciones activas. Storefront consume resultados, facetas y sugerencias con filtros saneados, enlaces pertinentes y métricas de búsqueda sujetas a EC-F2-21. Mantener la búsqueda básica mientras se construye el nuevo índice y cambiar alias sólo tras comparar recuentos y documentos.
-3. Probar sinónimos, filtrado por stock/atributo, multitema, paginado estable, baja inmediata de datos privados y reconstrucción después de un evento perdido. Registrar consultas de referencia, latencia y pruebas de aislamiento con el mismo producto publicado de manera diferente en dos tiendas.
+3. Para el corte de vitrina, probar filtrado por atributo, paginado estable, retiro de datos y reconstrucción después de un evento perdido. En sus ampliaciones probar sinónimos, inventario reservable y multitema. Registrar consultas de referencia, latencia y aislamiento con el mismo producto publicado de manera diferente en dos tiendas.
 
 ### EC-F2-07 · Perfiles y tarifas de despacho
 
