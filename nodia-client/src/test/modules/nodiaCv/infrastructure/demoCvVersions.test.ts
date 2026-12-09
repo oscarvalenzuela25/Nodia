@@ -5,7 +5,8 @@ import {
   demoCvVersionIndexKey, readDemoRecord, withVisitorAccess, writeDemoCvVersionIndex,
 } from "../../../../demo/demoStorage";
 import {
-  deleteDemoCvVersion, listDemoCvVersions, readDemoCvVersion, saveDemoCvVersion, type SaveDemoCvVersion,
+  deleteDemoCvVersion, listDemoCvVersions, nextDemoCvVersionNumber, readDemoCvVersion, renameDemoCvVersion,
+  saveDemoCvVersion, type SaveDemoCvVersion,
 } from "../../../../modules/nodiaCv/infrastructure/demoCvVersions";
 import { emptyProfile, profileRecordSchema } from "../../../../modules/nodiaCv/infrastructure/profileSchema";
 
@@ -53,14 +54,14 @@ beforeEach(() => {
     signal?.throwIfAborted();
     return run(signal ?? new AbortController().signal);
   });
-  vi.mocked(writeDemoCvVersionIndex).mockImplementation(async (update, signal) => {
+  vi.mocked(writeDemoCvVersionIndex).mockImplementation(async (update, signal, relatedKey = "current") => {
     signal?.throwIfAborted();
     const next = new Map(store);
     const txn = {
       put: (value: unknown, key: IDBValidKey) => next.set(key, value),
       delete: (key: IDBValidKey) => next.delete(key),
     } as unknown as IDBObjectStore;
-    const commit = update(store.get(demoCvVersionIndexKey), store.get("current"), txn);
+    const commit = update(store.get(demoCvVersionIndexKey), store.get(relatedKey), txn);
     next.set(demoCvVersionIndexKey, commit.data);
     store = next;
     return commit.result;
@@ -133,4 +134,41 @@ it("rejects mismatched content before committing and validates downloaded bytes 
   const saved = store.get(key) as Record<string, unknown>;
   store.set(key, { ...saved, pdf: new Blob([new Uint8Array(input.pdf.size)], { type: "application/pdf" }) });
   await expect(readDemoCvVersion(firstId)).rejects.toMatchObject({ key: "nodiaCv:pdf_integrity_failed" });
+});
+
+it("normalizes names, rejects duplicates and renames without modifying the PDF or save receipt", async () => {
+  const original = { ...candidate(), name: "  Ingenieri\u0301a  " };
+  expect(await nextDemoCvVersionNumber()).toBe(1);
+  const saved = await saveDemoCvVersion(original);
+  expect(saved.name).toBe("Ingeniería");
+
+  await expect(saveDemoCvVersion({ ...candidate(secondId), name: "INGENIERÍA" }))
+    .rejects.toMatchObject({ key: "nodiaCv:version_name_conflict" });
+  expect(await nextDemoCvVersionNumber()).toBe(2);
+  await saveDemoCvVersion({ ...candidate(secondId), name: "Portafolio" });
+
+  await expect(renameDemoCvVersion(firstId, " pOrTaFoLiO ")).rejects
+    .toMatchObject({ key: "nodiaCv:version_name_conflict" });
+  const renamed = await renameDemoCvVersion(firstId, " Ingeniería de plataforma ");
+  expect(renamed).toMatchObject({ id: firstId, name: "Ingeniería de plataforma", sha256: saved.sha256 });
+  expect(await renameDemoCvVersion(firstId, renamed.name!)).toEqual(renamed);
+  expect(await saveDemoCvVersion(original)).toEqual(renamed);
+  await expect(saveDemoCvVersion({ ...original, name: renamed.name }))
+    .rejects.toMatchObject({ key: "nodiaCv:request_key_conflict" });
+
+  const reopened = await readDemoCvVersion(firstId);
+  expect(reopened.name).toBe(renamed.name);
+  expect(reopened.profile).toEqual(profile);
+  expect(reopened.bytes).toEqual({ buffer: await original.pdf.arrayBuffer(), sha256: saved.sha256 });
+});
+
+it("reserves both localized labels of a legacy version until that version is renamed", async () => {
+  await saveDemoCvVersion(candidate());
+  for (const name of ["versión 1 · cv general", "Version 1 · General CV"]) {
+    await expect(saveDemoCvVersion({ ...candidate(secondId), name }))
+      .rejects.toMatchObject({ key: "nodiaCv:version_name_conflict" });
+  }
+  await renameDemoCvVersion(firstId, "Archivo histórico");
+  const saved = await saveDemoCvVersion({ ...candidate(secondId), name: "Versión 1 · CV general" });
+  expect(saved.version_number).toBe(2);
 });

@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Alert, Box, Button, Stack } from "@mui/material";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
-import PictureAsPdfOutlined from "@mui/icons-material/PictureAsPdfOutlined";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Skeleton } from "boneyard-js/react";
@@ -11,10 +10,10 @@ import BaseModal from "../../../../components/BaseModal";
 import useAuthStore, { hasActiveSession } from "../../../../store/authStore";
 import { copySavedCvDraft } from "../../infrastructure/generations";
 import { cvPdfErrorMessage, notifyCvPdfError } from "../../infrastructure/pdfFeedback";
-import { fetchCvVersionPdf, readCvVersion, type CvVersionSummary } from "../../infrastructure/pdfVersions";
+import { fetchCvVersionPdf, readCvVersion, readCvVersionPreview, type CvPdfTemplate, type CvVersionSummary } from "../../infrastructure/pdfVersions";
 import { useProfileScope } from "../../infrastructure/profiles";
 import { cvHttpStatus, type CvGenerationView } from "../../infrastructure/useCvGenerationWorkflow";
-import CvPdfReview from "../CvPdfReview";
+import CvSavedTemplatePreview from "./CvSavedTemplatePreview";
 import CvRequirements from "../CvRequirements/CvRequirements";
 import { cvVersionLabel } from "./versionPresentation";
 
@@ -31,7 +30,6 @@ const button = { minHeight: 44, width: { xs: "100%", sm: "auto" } };
 export default function CvSavedVersionDetail({ target, onClose, onMissing, onDelete, onDenial, onEditCopy }: Props) {
   const { t } = useTranslation("nodiaCv");
   const { scope, active } = useProfileScope();
-  const [wantFile, setWantFile] = useState(false);
   const copyKey = useRef<string | null>(null);
   const copying = useRef(false);
   const mounted = useRef(true);
@@ -53,27 +51,24 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDel
     retry: false,
     gcTime: 0,
   });
-  const file = useQuery({
-    queryKey: [...scope, "version-pdf", target.id, data?.sha256] as const,
-    queryFn: ({ queryKey, signal }) => {
-      const id = queryKey[4];
-      const sha256 = queryKey[5];
-      if (!sha256) throw new Error("Missing Nodia CV version digest");
-      return fetchCvVersionPdf({ id, sha256 }, { version: queryKey[2], signal });
-    },
-    enabled: active && wantFile && Boolean(data) && !detail.isError,
-    meta: { errorNotification: "handled-locally" },
-    retry: false,
-    gcTime: 0,
-  });
-  const error = detail.error ?? file.error;
-  const unavailable = [401, 403, 404, 410].includes(cvHttpStatus(error) ?? 0);
-  useEffect(() => {
-    if (!error) return;
+  const reportError = useCallback((error: unknown) => {
     notifyCvPdfError(error, onDenial);
     if (cvHttpStatus(error) === 404) onMissing();
-  }, [error, onDenial, onMissing]);
-  const canCopy = active && data && !unavailable && !detail.isError && !detail.isFetching && !file.isFetching;
+  }, [onDenial, onMissing]);
+  const error = detail.error;
+  const unavailable = [401, 403, 404, 410].includes(cvHttpStatus(error) ?? 0);
+  useEffect(() => {
+    if (error) reportError(error);
+  }, [error, reportError]);
+
+  async function loadPreview(template: CvPdfTemplate, signal: AbortSignal) {
+    if (!data || !active) throw new Error("Missing Nodia CV version");
+    const context = { version: scope[2], signal };
+    if (template !== data.template) return readCvVersionPreview(data, template, context);
+    return { description: data, bytes: await fetchCvVersionPdf(data, context) };
+  }
+
+  const canCopy = active && data && !unavailable && !detail.isError && !detail.isFetching;
   const requestCopy = async () => {
     if (!canCopy || copying.current) return;
     copying.current = true;
@@ -98,11 +93,10 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDel
   };
 
   return (
-    <BaseModal open size="lg" title={cvVersionLabel(target, t)} onClose={onClose}
+    <BaseModal open size="lg" title={cvVersionLabel(data ?? target, t)} onClose={onClose}
       showCloseButton={!copy.isPending} disableEscapeKeyDown={copy.isPending}
-      subtitle={t("version_detail_subtitle", {
-        profile: target.profile_name, template: t(`pdf_templates.${target.template}`),
-        language: t(`document_language.${target.language}`),
+      subtitle={t("version_preview_context", {
+        profile: target.profile_name, language: t(`document_language.${target.language}`),
       })}
       actions={<>
         <Button variant="contained" startIcon={<EditOutlined />} loading={copy.isPending}
@@ -120,26 +114,20 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDel
           <Stack spacing={1}>
             {cvPdfErrorMessage(error)}
             {!unavailable && (
-              <Button variant="outlined" color="inherit" disabled={detail.isFetching || file.isFetching}
+              <Button variant="outlined" color="inherit" disabled={detail.isFetching}
                 sx={{ ...button, alignSelf: { sm: "flex-start" } }}
-                onClick={() => { void (detail.isError ? detail.refetch() : file.refetch()); }}>
+                onClick={() => { void detail.refetch(); }}>
                 {t("core:retry")}
               </Button>
             )}
           </Stack>
         </Alert>
       )}
-      {!unavailable && data && (
+      {active && !unavailable && data && (
         <Stack spacing={2} sx={{ minWidth: 0 }}>
-          {!file.data && !file.isError && (
-            <Button variant="outlined" startIcon={<PictureAsPdfOutlined />} loading={file.isFetching}
-              disabled={detail.isFetching || detail.isError || copy.isPending} sx={{ ...button, alignSelf: { sm: "flex-start" } }}
-              onClick={() => setWantFile(true)}>
-              {t("pdf_verify_file")}
-            </Button>
-          )}
-          <CvPdfReview key={data.id + ":" + data.sha256} description={data} bytes={file.data ?? null}
-            filename={`nodia-cv-${data.version_number}.pdf`} showTextOnOpen />
+          <CvSavedTemplatePreview key={data.id} originalTemplate={data.template} versionNumber={data.version_number}
+            queryKey={[...scope, "version-pdf", data.id, data.sha256]} load={loadPreview}
+            describeError={cvPdfErrorMessage} onError={reportError} disabled={detail.isFetching || copy.isPending} />
           {data.kind !== "profile" && <CvRequirements analysis={data.analysis} />}
         </Stack>
       )}

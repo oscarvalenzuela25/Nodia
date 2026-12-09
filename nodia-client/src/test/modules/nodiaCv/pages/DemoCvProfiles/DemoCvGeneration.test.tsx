@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +7,7 @@ import { mainInstance } from "../../../../../config/api";
 import { DemoStorageError } from "../../../../../demo/demoStorage";
 import { generateDemoCvPdf } from "../../../../../modules/nodiaCv/infrastructure/demoCvPdf";
 import { readDemoProfiles } from "../../../../../modules/nodiaCv/infrastructure/demoProfiles";
-import { saveDemoCvVersion } from "../../../../../modules/nodiaCv/infrastructure/demoCvVersions";
+import { nextDemoCvVersionNumber, saveDemoCvVersion } from "../../../../../modules/nodiaCv/infrastructure/demoCvVersions";
 import { emptyProfile, profileRecordSchema } from "../../../../../modules/nodiaCv/infrastructure/profileSchema";
 import DemoCvGeneration from "../../../../../modules/nodiaCv/pages/DemoCvProfiles/DemoCvGeneration";
 
@@ -24,6 +24,7 @@ vi.mock("../../../../../modules/nodiaCv/infrastructure/demoProfiles", async (imp
 }));
 vi.mock("../../../../../modules/nodiaCv/infrastructure/demoCvVersions", async (importOriginal) => ({
   ...await importOriginal<typeof import("../../../../../modules/nodiaCv/infrastructure/demoCvVersions")>(),
+  nextDemoCvVersionNumber: vi.fn(),
   saveDemoCvVersion: vi.fn(),
 }));
 
@@ -58,6 +59,7 @@ function openGeneration() {
 describe("generación local de CV en demo", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    vi.mocked(nextDemoCvVersionNumber).mockResolvedValue(2);
     vi.mocked(readDemoProfiles).mockResolvedValue([profile]);
     vi.mocked(generateDemoCvPdf).mockResolvedValue({ description, bytes: { buffer, sha256: description.sha256 } });
   });
@@ -94,16 +96,27 @@ describe("generación local de CV en demo", () => {
     expect(await screen.findByText(description.extracted_text)).toBeVisible();
     const save = screen.getByRole("button", { name: "Guardar versión" });
     await user.click(save);
-    await waitFor(() => expect(save).toBeEnabled());
-    expect(screen.getByText(description.extracted_text)).toBeVisible();
-    await user.click(save);
+    expect(saveDemoCvVersion).not.toHaveBeenCalled();
+    const modal = await screen.findByRole("dialog", { name: "Guardar versión" });
+    const name = within(modal).getByRole("textbox");
+    await waitFor(() => expect(name).toHaveValue("Versión 2 · CV general"));
+    await user.clear(name);
+    await user.type(name, "Perfil de demostración");
+    const confirm = within(modal).getByRole("button", { name: "Guardar" });
+    await user.click(confirm);
+    await waitFor(() => expect(confirm).toBeEnabled());
+    expect(name).toHaveValue("Perfil de demostración");
+    await user.click(confirm);
 
     const first = vi.mocked(saveDemoCvVersion).mock.calls[0][0];
     const retry = vi.mocked(saveDemoCvVersion).mock.calls[1][0];
     expect(first.profile).toEqual({ id: profile.id, revision: profile.revision });
     expect(first.description).toEqual(description);
+    expect(first.name).toBe("Perfil de demostración");
     expect(first.pdf.size).toBe(buffer.byteLength);
     expect(retry.requestKey).toBe(first.requestKey);
+    expect(retry.name).toBe(first.name);
+    expect(screen.getByText(description.extracted_text)).toBeVisible();
     expect(generateDemoCvPdf).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,7 +2,9 @@ import { z } from "zod";
 import {
   DemoStorageError, demoCvVersionIndexKey, readDemoRecord, withVisitorAccess, writeDemoCvVersionIndex,
 } from "../../../demo/demoStorage";
+import i18n from "../../../translate";
 import { cvPdfTemplateSchema } from "./generationSchema";
+import { cvVersionDefaultName, cvVersionNameSchema, normalizeCvVersionName } from "./versionNames";
 import type { CvPdfDescription, CvPdfTemplate, CvVerifiedBytes } from "./pdfVersions";
 import { profileRecordSchema, type ProfileRecord } from "./profileSchema";
 
@@ -25,6 +27,8 @@ const summarySchema = z.object({
   id: z.uuidv4(),
   kind: z.literal("profile"),
   version_number: z.int().positive(),
+  name: cvVersionNameSchema.optional(),
+  request_name: cvVersionNameSchema.optional(),
   profile_id: z.uuidv4(),
   profile_revision: z.int().positive(),
   profile_name: z.string().min(1).max(240),
@@ -58,6 +62,7 @@ const indexSchema = z.object({
 });
 const saveSchema = z.object({
   requestKey: z.uuidv4(),
+  name: cvVersionNameSchema.optional(),
   profile: profileIdentitySchema,
   description: descriptionSchema,
   pdf: pdfSchema,
@@ -70,6 +75,7 @@ export type DemoCvVersionSummary = z.output<typeof summarySchema>;
 export type DemoCvVersion = z.output<typeof versionSchema> & { bytes: CvVerifiedBytes };
 export type SaveDemoCvVersion = {
   requestKey: string;
+  name?: string;
   profile: Pick<ProfileRecord, "id" | "revision">;
   description: CvPdfDescription;
   pdf: Blob;
@@ -78,7 +84,7 @@ export type SaveDemoCvVersion = {
 };
 
 type ErrorKey = "version_not_found" | "profile_not_found" | "stale_profile" |
-  "pdf_integrity_failed" | "request_key_conflict" | "request_closed";
+  "pdf_integrity_failed" | "request_key_conflict" | "request_closed" | "version_name_conflict";
 
 export class DemoCvVersionError extends DemoStorageError {
   readonly key: `nodiaCv:${ErrorKey}`;
@@ -97,6 +103,20 @@ function parse<T extends z.ZodType>(schema: T, value: unknown): z.output<T> {
 
 function parseIndex(value: unknown): z.output<typeof indexSchema> {
   return value === undefined ? { version: 1, last_version: 0, records: [], closed: [] } : parse(indexSchema, value);
+}
+
+function assertNameAvailable(records: DemoCvVersionSummary[], name: string, currentId?: string): void {
+  const requested = name.toLowerCase();
+  const taken = records.some(record => {
+    if (record.id === currentId) return false;
+    if (record.name) return record.name.toLowerCase() === requested;
+    return (["es", "en"] as const).some(language => {
+      const t = i18n.getFixedT(language, "nodiaCv");
+      return normalizeCvVersionName(cvVersionDefaultName(record.version_number, t("generation_mode_general"), t))
+        .toLowerCase() === requested;
+    });
+  });
+  if (taken) throw new DemoCvVersionError("version_name_conflict");
 }
 
 function versionKey(id: string): string {
@@ -134,6 +154,11 @@ export async function listDemoCvVersions(signal?: AbortSignal): Promise<DemoCvVe
   return index.records.sort((left, right) => right.version_number - left.version_number);
 }
 
+export async function nextDemoCvVersionNumber(signal?: AbortSignal): Promise<number> {
+  const index = parseIndex(await readDemoRecord("cvProfiles", demoCvVersionIndexKey, signal));
+  return index.last_version + 1;
+}
+
 export function readDemoCvVersion(id: string, signal?: AbortSignal): Promise<DemoCvVersion> {
   return withVisitorAccess(signal, async scope => {
     const key = parse(z.uuidv4(), id).toLowerCase();
@@ -158,17 +183,19 @@ export function saveDemoCvVersion(command: SaveDemoCvVersion, signal?: AbortSign
       if (saved) {
         if (saved.profile_id !== input.profile.id || saved.profile_revision !== input.profile.revision ||
             saved.template !== input.template || saved.language !== input.language ||
-            saved.sha256 !== input.description.sha256) {
+            saved.sha256 !== input.description.sha256 || saved.request_name !== input.name) {
           throw new DemoCvVersionError("request_key_conflict");
         }
         return { data: index, result: saved };
       }
 
       const profile = findProfile(profiles, input.profile);
+      if (input.name !== undefined) assertNameAvailable(index.records, input.name);
       const summary = parse(summarySchema, {
         id,
         kind: "profile",
         version_number: index.last_version + 1,
+        ...(input.name === undefined ? {} : { name: input.name, request_name: input.name }),
         profile_id: profile.id,
         profile_revision: profile.revision,
         profile_name: profile.profile_name,
@@ -187,6 +214,29 @@ export function saveDemoCvVersion(command: SaveDemoCvVersion, signal?: AbortSign
       };
     }, scope);
   });
+}
+
+export async function renameDemoCvVersion(id: string, name: string, signal?: AbortSignal): Promise<DemoCvVersionSummary> {
+  const key = parse(z.uuidv4(), id).toLowerCase();
+  const nextName = parse(cvVersionNameSchema, name);
+  const recordKey = versionKey(key);
+  return writeDemoCvVersionIndex((value, record, store) => {
+    const index = parseIndex(value);
+    const current = index.records.find(version => version.id === key);
+    if (!current) throw new DemoCvVersionError("version_not_found");
+    const saved = parse(versionSchema, record);
+    if (saved.id !== key || saved.sha256 !== current.sha256 || saved.name !== current.name ||
+        saved.request_name !== current.request_name) throw new DemoStorageError("invalid");
+
+    assertNameAvailable(index.records, nextName, key);
+    if (current.name === nextName) return { data: index, result: current };
+    const renamed = { ...current, name: nextName };
+    store.put({ ...saved, name: nextName }, recordKey);
+    return {
+      data: { ...index, records: index.records.map(version => version.id === key ? renamed : version) },
+      result: renamed,
+    };
+  }, signal, recordKey);
 }
 
 export async function deleteDemoCvVersion(id: string, signal?: AbortSignal): Promise<void> {
