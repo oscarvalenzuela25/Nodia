@@ -164,8 +164,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
   );
   const visibleReview = visible?.receipt.review;
   const revisionKey = visible && visibleReview ? visible.receipt.id + ":" + visibleReview.revision : null;
-  const versionKey = revisionKey && revisionKey + ":" + template;
-  const unsaved = Boolean(versionKey && versionKey !== savedRevisions[currentMode] &&
+  const unsaved = Boolean(revisionKey && revisionKey !== savedRevisions[currentMode] &&
     (!general || initialCopy || templateChoice?.draftId === draftId));
   const exit = useCvDraftExit({
     unsaved,
@@ -720,11 +719,12 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
             <Box hidden={!forPreviewAvailable}>
               <CvDraftPdf key={revisionKey} ref={pdfRef} generationId={visible.receipt.id}
                 revision={visibleReview.revision} language={visible.receipt.language} active={active}
+                nameTitle={general ? t("generation_mode_general") : visible.receipt.vacancy_title || visible.profile.profile_name}
                 initialTemplate={template}
                 onTemplateChange={(next) => setTemplateChoice({ draftId: visible.receipt.id, template: next })}
                 disabled={!pdfReady || Boolean(reviewTarget)} onDenial={onDenial}
                 onSaved={() => {
-                  if (versionKey) setSavedRevisions(previous => ({ ...previous, [currentMode]: versionKey }));
+                  if (revisionKey) setSavedRevisions(previous => ({ ...previous, [currentMode]: revisionKey }));
                 }} onSavingChange={setWritingVersion}
                 onRefresh={general && !initialCopy ? fromProfile.refresh : () => { void workflow.status.refetch(); }}
                 onOpenVersions={onOpenVersions} />

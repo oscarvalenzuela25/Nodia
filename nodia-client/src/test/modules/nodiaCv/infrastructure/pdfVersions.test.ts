@@ -2,12 +2,12 @@ import { createHash, webcrypto } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mainInstance } from "../../../../config/api";
 import {
-  CvPdfIntegrityError, prepareCvPdf, readCvVersion, saveCvVersion, verifyCvPdfBytes,
+  CvPdfIntegrityError, nextCvVersionNumber, prepareCvPdf, readCvVersion, readCvVersionPreview, renameCvVersion, saveCvVersion, verifyCvPdfBytes,
 } from "../../../../modules/nodiaCv/infrastructure/pdfVersions";
 import { cvPdfErrorMessage } from "../../../../modules/nodiaCv/infrastructure/pdfFeedback";
 import i18n from "../../../../translate";
 
-vi.mock("../../../../config/api", () => ({ mainInstance: { get: vi.fn(), post: vi.fn() } }));
+vi.mock("../../../../config/api", () => ({ mainInstance: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }));
 
 function pdfBytes(content: string) {
   const buffer = new ArrayBuffer(content.length);
@@ -47,6 +47,49 @@ describe("exact PDF delivery", () => {
     expect(cvPdfErrorMessage(error("nodiaCv:pdf_not_found"))).toBe(i18n.t("nodiaCv:pdf_not_found"));
     expect(cvPdfErrorMessage(error("private upstream error"))).toBe(i18n.t("core:server_error_toast"));
   });
+
+  it("verifies the template, language and exact bytes received for a saved version preview", async () => {
+    const content = "%PDF-1.7 synthetic preview";
+    const sha256 = createHash("sha256").update(content).digest("hex");
+    const version = { id: "85412a96-3594-41fb-bcdb-1938b07257a7", language: "es" as const };
+    const description = {
+      format: "a4", renderer: "fixture/1", sha256, page_count: 1, extracted_text: "Synthetic", missing_contact: false,
+    };
+    const preview = { ...description, template: "editorial", language: "es", pdf_base64: btoa(content) };
+    vi.mocked(mainInstance.get)
+      .mockResolvedValueOnce({ data: preview })
+      .mockResolvedValueOnce({ data: { ...preview, template: "classic" } })
+      .mockResolvedValueOnce({ data: { ...preview, pdf_base64: btoa(content + "!") } });
+
+    await expect(readCvVersionPreview(version, "editorial", { version: 5 })).resolves.toEqual({
+      description, bytes: { buffer: pdfBytes(content), sha256 },
+    });
+    await expect(readCvVersionPreview(version, "editorial", { version: 5 })).rejects.toBeInstanceOf(CvPdfIntegrityError);
+    await expect(readCvVersionPreview(version, "editorial", { version: 5 })).rejects.toBeInstanceOf(CvPdfIntegrityError);
+  });
+});
+
+it("uses the authenticated counter and binds rename responses to the requested version and name", async () => {
+  const context = { version: 7 };
+  const summary = {
+    id: "85412a96-3594-41fb-bcdb-1938b07257a7",
+    version_number: 3,
+    kind: "profile",
+    name: "CV de Ana",
+    profile_name: "Perfil sintético",
+    vacancy_title: null,
+    vacancy_company: null,
+    language: "es",
+    template: "compact",
+    created_at: "2026-12-02T12:00:00.000Z",
+  };
+  vi.mocked(mainInstance.get).mockResolvedValueOnce({ data: { version_number: 4 } });
+  await expect(nextCvVersionNumber(context)).resolves.toBe(4);
+
+  vi.mocked(mainInstance.patch).mockResolvedValueOnce({ data: summary })
+    .mockResolvedValueOnce({ data: { ...summary, name: "Otro nombre" } });
+  await expect(renameCvVersion(summary.id, "CV de Ana", context)).resolves.toEqual(summary);
+  await expect(renameCvVersion(summary.id, "CV de Ana", context)).rejects.toBeInstanceOf(CvPdfIntegrityError);
 });
 
 it("prepares, saves and reopens a CV general with more than four pages", async () => {

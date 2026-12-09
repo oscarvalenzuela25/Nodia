@@ -16,7 +16,7 @@ import type { ProfileRecord } from "./profileSchema";
 
 export { DemoCvPdfError } from "./demoCvPdfDocument";
 
-const renderer = "nodia-cv/demo-pdfkit-0.21.0";
+const renderer = "nodia-cv/demo-pdfkit-0.21.0/2";
 const fontUrls = { sansRegular: sansRegularUrl, sansBold: sansBoldUrl, serifRegular: serifRegularUrl, serifBold: serifBoldUrl };
 type FontName = keyof typeof fontUrls;
 type DocumentFont = { bytes: Uint8Array<ArrayBuffer>; font: Font };
@@ -30,6 +30,7 @@ const templates = {
   contemporary: { margin: 35, title: 24, heading: 11.75, body: 10, accent: "#29477a", serifTitle: false, serifBody: false, rule: "side" },
 } as const satisfies Record<CvPdfTemplate, object>;
 type Template = typeof templates[CvPdfTemplate];
+type KeepTogether = "section" | "entry" | "required";
 
 function affordance(block: CvPdfBlock, template: Template) {
   const heading = block.kind === "section";
@@ -76,12 +77,41 @@ function drawHeadingRule(pdf: PDFKit.PDFDocument, template: Template, y: number,
   }
 }
 
-async function renderPdf(document: CvPdfDocument, template: Template, signal?: AbortSignal) {
-  const styles = document.blocks.map(block => affordance(block, template));
-  const names = new Set(styles.map(style => style.font));
-  const fonts = new Map(await Promise.all([...names].map(async name => [name, await loadFont(name)] as const)));
-  signal?.throwIfAborted();
+function measureBlock(
+  pdf: PDFKit.PDFDocument,
+  block: CvPdfBlock,
+  style: ReturnType<typeof affordance>,
+  template: Template,
+  fonts: Map<FontName, DocumentFont>,
+) {
+  const value = block.bullet ? "• " + block.text : block.text;
+  const asset = fonts.get(style.font);
+  if (!asset || [...value].some(char => !asset.font.hasGlyphForCodePoint(char.codePointAt(0)!))) {
+    throw new DemoCvPdfError("pdf_text_mismatch");
+  }
+  pdf.font(style.font).fontSize(style.size);
+  const leading = style.heading && template.rule === "side" ? 7 : 0;
+  const options: PDFKit.Mixins.TextOptions = {
+    align: style.centered ? "center" : "left",
+    width: pdf.page.width - template.margin * 2 - leading,
+    lineGap: 1,
+    link: block.url,
+    underline: !!block.url,
+  };
+  const after = block.kind === "title" || style.heading ? 3 : 1.25;
+  const height = style.before + pdf.heightOfString(value, options) + after;
+  const firstLine = style.before + pdf.currentLineHeight(true);
+  return { style, value, leading, options, height, firstLine, after };
+}
 
+function renderPages(
+  document: CvPdfDocument,
+  template: Template,
+  styles: ReturnType<typeof affordance>[],
+  fonts: Map<FontName, DocumentFont>,
+  keep: KeepTogether,
+  signal?: AbortSignal,
+) {
   const pdf = new PDFDocument({
     size: "A4",
     margin: template.margin,
@@ -91,9 +121,16 @@ async function renderPdf(document: CvPdfDocument, template: Template, signal?: A
     // PDFKit 0.21.0 accepts null to skip loading unregistered standard browser fonts.
     font: null as unknown as PDFKit.PDFDocumentOptions["font"],
   });
-  for (const [name, asset] of fonts) pdf.registerFont(name, asset.bytes);
-
   return new Promise<ArrayBuffer>((resolve, reject) => {
+    for (const [name, asset] of fonts) pdf.registerFont(name, asset.bytes);
+
+    const { blocks } = document;
+    const prepared = blocks.map((block, index) => measureBlock(pdf, block, styles[index], template, fonts));
+    const offsets = [0];
+    for (const { height } of prepared) offsets.push(offsets.at(-1)! + height);
+    const heightOf = (start: number, end: number) => offsets[end] - offsets[start];
+    const margin = template.margin;
+    const usableHeight = pdf.page.height - margin * 2;
     const chunks: Uint8Array[] = [];
     let size = 0;
     let pages = 1;
@@ -120,39 +157,63 @@ async function renderPdf(document: CvPdfDocument, template: Template, signal?: A
       if (pages > demoCvPdfLimits.pages) throw new DemoCvPdfError("pdf_limits");
     });
 
-    for (const [index, block] of document.blocks.entries()) {
+    for (let start = 0; start < blocks.length;) {
       signal?.throwIfAborted();
-      const style = styles[index];
-      const value = block.bullet ? "• " + block.text : block.text;
-      const asset = fonts.get(style.font);
-      if (!asset || [...value].some(char => !asset.font.hasGlyphForCodePoint(char.codePointAt(0)!))) {
-        throw new DemoCvPdfError("pdf_text_mismatch");
+      const section = blocks[start].kind === "section";
+      let end = start + 1;
+      while (end < blocks.length && blocks[end - 1].keepWithNext) end++;
+      if (keep !== "required") {
+        const entry = section ? start + 1 : start;
+        if (blocks[entry]?.kind === "group") {
+          let afterEntry = entry + 1;
+          while (afterEntry < blocks.length && blocks[afterEntry].kind !== "group" &&
+            blocks[afterEntry].kind !== "section") afterEntry++;
+          if (heightOf(start, afterEntry) <= usableHeight) end = Math.max(end, afterEntry);
+        }
+        if (section && keep === "section") {
+          let afterSection = start + 1;
+          while (afterSection < blocks.length && blocks[afterSection].kind !== "section") afterSection++;
+          if (heightOf(start, afterSection) <= usableHeight) end = Math.max(end, afterSection);
+        }
       }
-      pdf.font(style.font).fontSize(style.size).fillColor(style.color);
-      const margin = template.margin;
-      const leading = style.heading && template.rule === "side" ? 7 : 0;
-      const options: PDFKit.Mixins.TextOptions = {
-        align: style.centered ? "center" : "left",
-        width: pdf.page.width - margin * 2 - leading,
-        lineGap: 1,
-        link: block.url,
-        underline: !!block.url,
-      };
-      const height = pdf.heightOfString(value, options);
-      const nextLine = block.keepWithNext && index + 1 < styles.length ? styles[index + 1].size + 3 : 0;
-      const required = Math.min(height + nextLine, pdf.page.height - margin * 2);
-      if (pdf.y > margin && pdf.y + style.before + required > pdf.page.height - margin) {
-        pdf.addPage();
-      } else {
+
+      const height = heightOf(start, end);
+      // An oversized paragraph continues on the next page. Reserve its first
+      // line with the heading to avoid a heading alone at the page bottom.
+      const required = height <= usableHeight ? height :
+        Math.min(heightOf(start, end - 1) + prepared[end - 1].firstLine, usableHeight);
+      if (pdf.y > margin && pdf.y + required > pdf.page.height - margin) pdf.addPage();
+      for (const { style, value, leading, options, after } of prepared.slice(start, end)) {
+        pdf.font(style.font).fontSize(style.size).fillColor(style.color);
         pdf.y += style.before;
+        if (style.heading) drawHeadingRule(pdf, template, pdf.y, false);
+        pdf.text(value, margin + leading, pdf.y, options);
+        if (style.heading) drawHeadingRule(pdf, template, pdf.y, true);
+        pdf.y += after;
       }
-      if (style.heading) drawHeadingRule(pdf, template, pdf.y, false);
-      pdf.text(value, margin + leading, pdf.y, options);
-      if (style.heading) drawHeadingRule(pdf, template, pdf.y, true);
-      pdf.y += block.kind === "title" || style.heading ? 3 : 1.25;
+      start = end;
     }
     pdf.end();
+  }).finally(() => {
+    // PDFKit's bundled browser stream does not implement Node's destroy method.
+    pdf.destroy?.();
   });
+}
+
+async function renderPdf(document: CvPdfDocument, template: Template, signal?: AbortSignal) {
+  const styles = document.blocks.map(block => affordance(block, template));
+  const names = new Set(styles.map(style => style.font));
+  const fonts = new Map(await Promise.all([...names].map(async name => [name, await loadFont(name)] as const)));
+  for (const keep of ["section", "entry"] as const) {
+    signal?.throwIfAborted();
+    try {
+      return await renderPages(document, template, styles, fonts, keep, signal);
+    } catch (error) {
+      if (!(error instanceof DemoCvPdfError) || error.code !== "pdf_limits") throw error;
+    }
+  }
+  signal?.throwIfAborted();
+  return renderPages(document, template, styles, fonts, "required", signal);
 }
 
 async function readPdf(buffer: ArrayBuffer, signal?: AbortSignal) {

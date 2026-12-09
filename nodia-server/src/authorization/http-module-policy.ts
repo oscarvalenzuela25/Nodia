@@ -48,11 +48,14 @@ const nodiaCvOperations = new Set([
   'POST drafts/:id/application-documents/pdf',
   'GET drafts/:id/pdf/:artifactId',
   'GET versions',
+  'GET versions/next-number',
   'POST versions',
   'GET versions/:id',
+  'PATCH versions/:id',
   'POST versions/:id/draft-copy',
   'DELETE versions/:id',
   'GET versions/:id/pdf',
+  'GET versions/:id/preview',
 ]);
 
 const ownWebPushOperations = new Set([

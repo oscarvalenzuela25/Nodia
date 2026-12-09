@@ -2,7 +2,7 @@ import { isAxiosError } from "axios";
 import { sileo } from "sileo";
 import { claimHttpErrorNotification, getHttpErrorMessage, notifyHttpError } from "../../../config/httpFeedback";
 import i18n from "../../../translate";
-import { CvPdfIntegrityError } from "./pdfVersions";
+import { CvPdfIntegrityError, cvVersionErrorCode } from "./pdfVersions";
 import { profileAccessDenied } from "./profiles";
 
 const binaryErrors = new Set([
@@ -27,6 +27,11 @@ function localMessage(error: unknown) {
     // Invalid or unrelated error bodies use the normal HTTP fallback.
   }
   return null;
+}
+
+export function isCvVersionNameConflict(error: unknown): boolean {
+  return isAxiosError(error) && error.response?.status === 409 &&
+    cvVersionErrorCode(error) === "nodiaCv:version_name_conflict";
 }
 
 export function cvPdfErrorMessage(error: unknown) {

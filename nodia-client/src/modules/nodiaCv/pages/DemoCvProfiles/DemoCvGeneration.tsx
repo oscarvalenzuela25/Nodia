@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Box, Button, LinearProgress, Paper, Stack, ToggleButton, Tooltip, Typography } from "@mui/material";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
@@ -10,12 +10,14 @@ import { sileo } from "sileo";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../../demo/demoQuerySync";
 import CvPdfReview from "../../components/CvPdfReview";
+import CvVersionNameDialog from "../../components/CvVersionNameDialog";
 import { DemoCvPdfError } from "../../infrastructure/demoCvPdfDocument";
 import { demoCvProfilesKey, DemoProfileError, readDemoProfiles } from "../../infrastructure/demoProfiles";
-import { DemoCvVersionError, saveDemoCvVersion } from "../../infrastructure/demoCvVersions";
+import { DemoCvVersionError, nextDemoCvVersionNumber, saveDemoCvVersion } from "../../infrastructure/demoCvVersions";
 import { cvDefaultPdfTemplate, cvPdfTemplateSchema } from "../../infrastructure/generationSchema";
 import { CvPdfIntegrityError, type CvPdfTemplate } from "../../infrastructure/pdfVersions";
 import type { ProfileRecord } from "../../infrastructure/profileSchema";
+import { cvVersionDefaultName } from "../../infrastructure/versionNames";
 import { ProfilesHeader, ProfileNotice, profileAction } from "./styles";
 import useDemoCvLifetime from "./useDemoCvLifetime";
 
@@ -33,6 +35,10 @@ function pdfErrorKey(error: unknown) {
   return error instanceof DemoCvPdfError ? error.code : "pdf_render_failed";
 }
 
+function errorKey(error: unknown) {
+  return error instanceof DemoProfileError || error instanceof DemoCvVersionError ? error.key : demoStorageErrorKey(error);
+}
+
 export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVersions }: Props) {
   const { t, i18n } = useTranslation("nodiaCv");
   const client = useQueryClient();
@@ -40,8 +46,10 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
   const [language, setLanguage] = useState<"es" | "en">(() => i18n.language.startsWith("en") ? "en" : "es");
   const [template, setTemplate] = useState<CvPdfTemplate>(cvDefaultPdfTemplate);
   const [aiHintOpen, setAiHintOpen] = useState(false);
+  const [naming, setNaming] = useState(false);
   const lifetime = useDemoCvLifetime();
   const busyOperation = useRef(false);
+  const saveKeys = useRef(new Map<string, string>());
 
   const profiles = useQuery({
     queryKey: demoCvProfilesKey,
@@ -80,18 +88,31 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
   const prepared = prepare.data;
   const draft = prepared && selected && selected.id === prepared.profileId &&
     selected.revision === prepared.profileRevision ? prepared : undefined;
+  const nextNumber = useQuery({
+    queryKey: ["demo", "cv-version-next-number", naming ? draft?.requestKey : null],
+    queryFn: ({ signal }) => nextDemoCvVersionNumber(signal),
+    enabled: naming && Boolean(draft),
+    gcTime: 0,
+    networkMode: "always",
+    retry: false,
+    meta: { errorNotification: "handled-locally" },
+  });
   const busy = profiles.isLoading || profiles.isFetching || prepare.isPending || save.isPending;
   const obsolete = Boolean(prepared && !draft && profiles.data);
   const prepareError = prepare.isError && pdfErrorKey(prepare.error);
-  function errorKey(error: unknown) {
-    return error instanceof DemoProfileError || error instanceof DemoCvVersionError ? error.key : demoStorageErrorKey(error);
-  }
   const saveError = save.isError && errorKey(save.error);
   const profileReadError = profiles.isError && demoStorageErrorKey(profiles.error);
+  const nextNumberError = nextNumber.isError ? errorKey(nextNumber.error) : undefined;
+
+  useEffect(() => {
+    if (nextNumberError && canUseDemoData()) sileo.error({ title: t(nextNumberError) });
+  }, [nextNumber.error, nextNumberError, t]);
 
   function clearPrepared() {
     prepare.reset();
     save.reset();
+    setNaming(false);
+    saveKeys.current.clear();
   }
 
   function signalForAction() {
@@ -116,23 +137,28 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
     }
   }
 
-  async function savePdf() {
+  async function savePdf(name: string) {
     const signal = signalForAction();
     if (!signal || !selected || !draft || save.isSuccess) return;
     busyOperation.current = true;
+    const prior = saveKeys.current.get(name);
+    const requestKey = prior ?? (saveKeys.current.size === 0 ? draft.requestKey : crypto.randomUUID());
+    saveKeys.current.set(name, requestKey);
     try {
       const version = await save.mutateAsync({ input: {
-        requestKey: draft.requestKey,
+        requestKey,
+        name,
         profile: { id: selected.id, revision: selected.revision },
         template,
         language,
         pdf: new Blob([draft.bytes.buffer], { type: "application/pdf" }),
         description: draft.description,
       }, signal });
-      await notifyDemoChange(client);
       if (!signal.aborted && canUseDemoData()) {
+        setNaming(false);
         sileo.success({ title: t("version_saved", { number: version.version_number }) });
       }
+      await notifyDemoChange(client);
     } catch (error) {
       if (!signal.aborted && canUseDemoData()) {
         const key = errorKey(error);
@@ -215,7 +241,6 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
           <Typography component="h3" variant="h6">{t("pdf_panel_title")}</Typography>
           <CvPdfReview key={draft.requestKey} description={draft.description} bytes={draft.bytes}
             filename="cv-general.pdf" showTextOnOpen />
-          {saveError && <Alert severity="error">{t(saveError)}</Alert>}
           {save.data ? (
             <ProfilesHeader>
               <Typography role="status" color="text.secondary">{t("version_saved", { number: save.data.version_number })}</Typography>
@@ -224,7 +249,17 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
           ) : (
             <Button variant="contained" loading={save.isPending} disabled={busy || profiles.isError}
               sx={{ ...profileAction, alignSelf: { xs: "stretch", sm: "flex-start" } }}
-              onClick={() => { void savePdf(); }}>{t("version_save")}</Button>
+              onClick={() => { save.reset(); setNaming(true); }}>{t("version_save")}</Button>
+          )}
+          {naming && (
+            <CvVersionNameDialog mode="save" preparing={nextNumber.isFetching} busy={busy}
+              initialName={nextNumber.data === undefined ? undefined :
+                cvVersionDefaultName(nextNumber.data, t("generation_mode_general"), t)}
+              error={saveError && saveError !== "nodiaCv:version_name_conflict" ? t(saveError) :
+                nextNumberError ? t(nextNumberError) : null}
+              fieldError={saveError === "nodiaCv:version_name_conflict" ? t(saveError) : null}
+              onRetrySuggestion={nextNumber.isError && !saveError ? () => { void nextNumber.refetch(); } : undefined}
+              onClose={() => { save.reset(); setNaming(false); }} onSubmit={savePdf} />
           )}
         </Stack>
       )}

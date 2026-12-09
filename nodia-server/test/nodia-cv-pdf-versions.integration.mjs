@@ -25,6 +25,7 @@ import { ExpandNodiaCvPdfTemplates1794110000000 } from '../dist/migrations/17941
 import { AddNodiaCvProfessionalTemplate1794150000000 } from '../dist/migrations/1794150000000-AddNodiaCvProfessionalTemplate.js';
 import { AllowNodiaCvProfileDrafts1794190000000 } from '../dist/migrations/1794190000000-AllowNodiaCvProfileDrafts.js';
 import { ExpandNodiaCvPdfPageCapacity1794200000000 } from '../dist/migrations/1794200000000-ExpandNodiaCvPdfPageCapacity.js';
+import { NameNodiaCvVersions1794250000000 } from '../dist/migrations/1794250000000-NameNodiaCvVersions.js';
 import {
   buildCvDraft,
   prepareCvTailoring,
@@ -34,6 +35,7 @@ import {
   nodiaCvBodyParser,
 } from '../dist/nodia-cv/nodia-cv-body-parser.js';
 import { NodiaCvModule } from '../dist/nodia-cv/nodia-cv.module.js';
+import { CV_PDF_RENDERER } from '../dist/nodia-cv/pdf/nodia-cv-pdf-contract.js';
 
 const url = new URL(process.env.NODIA_CV_TEST_DATABASE_URL ?? 'invalid:');
 assert.ok(
@@ -189,10 +191,10 @@ async function openHttp() {
 function request(method, path, actor = owner, body) {
   const headers = actor ? { Authorization: authorizations.get(actor) } : {};
   if (body === undefined) return fetch(base + path, { method, headers });
-  assert.ok(method === 'POST' || method === 'PUT');
+  assert.ok(['POST', 'PUT', 'PATCH'].includes(method));
   headers['Content-Type'] = 'application/json';
   return fetch(base + path, {
-    method: method === 'PUT' ? 'PUT' : 'POST',
+    method,
     headers,
     body: JSON.stringify(body),
   });
@@ -499,10 +501,18 @@ try {
   assert.ok(
     migrations.some((migration) => migration.timestamp === 1794200000000),
   );
+  assert.ok(
+    migrations.some((migration) => migration.timestamp === 1794250000000),
+  );
   const cvModule = await seedAuthority();
   await openHttp();
   await json(request('GET', '/versions', null), 401);
   await json(request('GET', '/versions', unassigned), 403);
+  const nextNumber = '/versions/next-number';
+  await json(request('GET', nextNumber, null), 401);
+  await json(request('GET', nextNumber, unassigned), 403);
+  assert.deepEqual(await json(request('GET', nextNumber), 200), { version_number: 1 });
+  assert.deepEqual(await json(request('GET', nextNumber, other), 200), { version_number: 1 });
   assert.deepEqual(
     (await json(request('GET', '/versions', other), 200)).items,
     [],
@@ -607,7 +617,7 @@ try {
     assert.equal(artifact.revision, 1);
     assert.equal(artifact.format, 'a4');
     assert.match(artifact.sha256, /^[a-f0-9]{64}$/);
-    assert.match(artifact.renderer, /\/5$/);
+    assert.equal(artifact.renderer, CV_PDF_RENDERER);
     assert.ok(Date.parse(artifact.expires_at) > Date.now());
     const bytes = await readPdf(
       draftPdf(source.generationId) + '/' + artifact.id,
@@ -905,6 +915,7 @@ try {
   for (const item of published) {
     assert.ok(item.created_at.endsWith('Z'));
     assert.ok(Number.isFinite(Date.parse(item.created_at)));
+    assert.equal(item.name, null);
   }
   assert.deepEqual(
     published.map((item) => item.id).sort(),
@@ -915,6 +926,7 @@ try {
       'created_at',
       'id',
       'language',
+      'name',
       'profile_name',
       'template',
       'vacancy_company',
@@ -1157,7 +1169,7 @@ try {
   );
   assertSelectedPdfLinks(await readPdfWithPdfJs(copiedBytes));
   // Exercise a pending artifact that was verified before the renderer upgrade.
-  const previousRenderer = copiedArtifact.renderer.replace(/\/5$/, '/4');
+  const previousRenderer = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/4';
   await db.query('UPDATE nodia_cv_draft_pdfs SET renderer=$2 WHERE id=$1', [
     copiedArtifact.id,
     previousRenderer,
@@ -1290,7 +1302,13 @@ try {
     assert.ok(parsedGeneral.text.includes(field), field);
   assert.ok(!parsedGeneral.text.includes(privateReference.full_name));
   assert.ok(!parsedGeneral.text.includes(privateReference.phone));
-  const generalVersion = await save(bodyFor(generalPdf));
+  const suggested = await json(request('GET', nextNumber), 200);
+  const namedGeneralInput = { ...bodyFor(generalPdf), name: '  Aplicacio\u0301n principal  ' };
+  await json(request('POST', '/versions', owner, { ...namedGeneralInput, name: null }), 400);
+  await json(request('POST', '/versions', owner, { ...namedGeneralInput, name: '  ' }), 400);
+  const generalVersion = await save(namedGeneralInput);
+  assert.equal(generalVersion.name, 'Aplicación principal');
+  assert.equal(generalVersion.version_number, suggested.version_number);
   assert.equal(generalVersion.kind, 'profile');
   assert.equal(generalVersion.analysis, null);
   const generalList = await json(request('GET', '/versions'), 200);
@@ -1320,6 +1338,88 @@ try {
   const updatedPdf = await prepare(updatedGeneral.id, 'compact', updatedGeneral.review.revision);
   assert.doesNotMatch(updatedPdf.extracted_text, /Professional references/i);
   assert.ok(!updatedPdf.extracted_text.includes(publishedReference.phone));
+  const nextAfterNamedSave = await json(request('GET', nextNumber), 200);
+  const historicalTitle = professionalVersion.vacancy_title || professionalVersion.profile_name;
+  for (const label of ['Versión', 'Version']) {
+    await json(
+      request('POST', '/versions', owner, {
+        ...bodyFor(updatedPdf),
+        name: `${label} ${professionalVersion.version_number} · ${historicalTitle}`,
+      }),
+      409,
+      'version_name_conflict',
+    );
+  }
+  await json(
+    request('POST', '/versions', owner, { ...bodyFor(updatedPdf), name: 'APLICACIO\u0301N PRINCIPAL' }),
+    409,
+    'version_name_conflict',
+  );
+  await json(
+    request('POST', '/versions', owner, { ...bodyFor(generalPdf), name: 'Otro nombre' }),
+    409,
+    'version_already_saved',
+  );
+  assert.equal((await json(request('GET', nextNumber), 200)).version_number, nextAfterNamedSave.version_number);
+
+  const candidate = { name: '  CV para desarrollo  ' };
+  await json(request('PATCH', generalVersionPath, null, candidate), 401);
+  await json(request('PATCH', generalVersionPath, unassigned, candidate), 403);
+  await json(request('PATCH', generalVersionPath, other, candidate), 404, 'version_not_found');
+  await json(request('PATCH', generalVersionPath, owner, { name: null }), 400);
+  await json(request('PATCH', generalVersionPath, owner, { name: 'a\nb' }), 400);
+  await json(request('PATCH', generalVersionPath, owner, { name: 'x'.repeat(201) }), 400);
+  await json(request('PATCH', generalVersionPath, owner, { ...candidate, template: 'classic' }), 400);
+  const renamed = await json(request('PATCH', generalVersionPath, owner, candidate), 200);
+  assert.equal(renamed.name, 'CV para desarrollo');
+  assert.equal(renamed.id, generalVersion.id);
+  assert.equal(renamed.version_number, generalVersion.version_number);
+  assert.equal(renamed.template, generalVersion.template);
+  assert.deepEqual(await json(request('PATCH', generalVersionPath, owner, candidate), 200), renamed);
+  assert.deepEqual(await save(namedGeneralInput), { ...generalVersion, name: renamed.name });
+  await json(
+    request('POST', '/versions', owner, { ...namedGeneralInput, name: renamed.name }),
+    409,
+    'idempotency_conflict',
+  );
+  await json(
+    request('PATCH', versionPath(professionalVersion), owner, { name: 'cv PARA DESARROLLO' }),
+    409,
+    'version_name_conflict',
+  );
+  assert.deepEqual(await readPdf(generalVersionPath + '/pdf', generalPdf.sha256), generalBytes);
+  const nameMigration = new NameNodiaCvVersions1794250000000();
+  await assert.rejects(
+    db.transaction(({ queryRunner }) => nameMigration.down(queryRunner)),
+    /nodiaCv:version_name_rollback_would_lose_data/,
+  );
+
+  const previewPath = generalVersionPath + '/preview?template=professional';
+  await json(request('GET', previewPath, null), 401);
+  await json(request('GET', previewPath, unassigned), 403);
+  await json(request('GET', previewPath, other), 404, 'version_not_found');
+  await json(request('GET', generalVersionPath + '/preview?template=unknown'), 400);
+  const variantReply = await request('GET', previewPath);
+  assert.equal(variantReply.headers.get('cache-control'), 'private, no-store');
+  const variant = await json(variantReply, 200);
+  assert.deepEqual(Object.keys(variant).sort(), [
+    'extracted_text', 'format', 'language', 'missing_contact', 'page_count',
+    'pdf_base64', 'renderer', 'sha256', 'template',
+  ]);
+  assert.equal(variant.template, 'professional');
+  assert.equal(variant.language, generalVersion.language);
+  const alternateBytes = Buffer.from(variant.pdf_base64, 'base64');
+  assert.equal(digest(alternateBytes), variant.sha256);
+  assert.notEqual(variant.sha256, generalVersion.sha256);
+  const alternateDocument = await readPdfWithPdfJs(alternateBytes);
+  assert.equal(alternateDocument.pages, variant.page_count);
+  assert.ok(alternateDocument.text.includes(publishedReference.phone));
+  assert.ok(!alternateDocument.text.includes(privateReference.phone));
+  assert.ok(alternateDocument.text.includes(generalExperiences.at(-1).highlights.at(-1)));
+  assert.deepEqual(await readPdf(generalVersionPath + '/pdf', generalPdf.sha256), generalBytes);
+  assert.deepEqual(await json(request('GET', generalVersionPath), 200), { ...generalVersion, name: renamed.name });
+  assert.deepEqual(await json(request('GET', nextNumber), 200), nextAfterNamedSave);
+
   const generalCopy = await json(
     request('POST', generalVersionPath + '/draft-copy', owner, { request_key: randomUUID() }),
     200,
@@ -1338,7 +1438,48 @@ try {
   assert.ok(generalCopyPdf.extracted_text.includes(lastHighlight));
   assert.ok(generalCopyPdf.extracted_text.includes(publishedReference.phone));
   assert.ok(!generalCopyPdf.extracted_text.includes(privateReference.phone));
-  assert.equal((await save(bodyFor(generalCopyPdf))).kind, 'profile');
+  const simultaneousInputs = [
+    { ...bodyFor(updatedPdf), name: 'Aprendizaje continuo' },
+    { ...bodyFor(generalCopyPdf), name: 'APRENDIZAJE CONTINUO' },
+  ];
+  const simultaneousReplies = await Promise.all(
+    simultaneousInputs.map((input) => request('POST', '/versions', owner, input)),
+  );
+  assert.deepEqual(simultaneousReplies.map(({ status }) => status).sort(), [201, 409]);
+  const simultaneousRejected = simultaneousReplies.findIndex(({ status }) => status === 409);
+  const simultaneousSaved = 1 - simultaneousRejected;
+  await json(simultaneousReplies[simultaneousRejected], 409, 'version_name_conflict');
+  const concurrentVersion = await json(simultaneousReplies[simultaneousSaved], 201);
+  assert.equal(concurrentVersion.kind, 'profile');
+  assert.equal(concurrentVersion.version_number, nextAfterNamedSave.version_number);
+  const retried = await save({ ...simultaneousInputs[simultaneousRejected], name: 'Segundo contenido' });
+  assert.equal(retried.kind, 'profile');
+  assert.equal(retried.version_number, concurrentVersion.version_number + 1);
+  const separateProfile = await json(request('POST', '/profiles', other, {
+    request_key: randomUUID(),
+    profile: {
+      profile_name: 'Perfil personal QA',
+      full_name: 'Otro perfil sintético',
+      summary: 'Experiencia comprobada en un laboratorio.',
+    },
+  }), 201);
+  const separateDraft = await json(request('POST', fromProfile, other, {
+    request_key: randomUUID(),
+    profile_id: separateProfile.id,
+    profile_revision: separateProfile.revision,
+    language: 'es',
+  }), 200);
+  const separatePdf = await json(request('POST', draftPdf(separateDraft.id), other, {
+    revision: separateDraft.review.revision,
+    template: 'classic',
+  }), 200);
+  const sameNameOtherOwner = await json(request('POST', '/versions', other, {
+    ...bodyFor(separatePdf),
+    name: renamed.name,
+  }), 201);
+  assert.equal(sameNameOtherOwner.name, renamed.name);
+  assert.equal(sameNameOtherOwner.version_number, 1);
+  assert.deepEqual(await json(request('GET', nextNumber, other), 200), { version_number: 2 });
   await assert.rejects(
     db.transaction(({ queryRunner }) => profileDraftMigration.down(queryRunner)),
     /Preserve Nodia CV profile drafts and versions before reverting/,

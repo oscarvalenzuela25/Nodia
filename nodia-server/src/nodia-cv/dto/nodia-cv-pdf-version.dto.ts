@@ -9,12 +9,15 @@ import {
   IsInt,
   IsString,
   IsUUID,
+  Length,
   Matches,
   Max,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import {
   CV_GENERAL_PDF_CAPACITY,
+  CV_PDF_LIMITS,
   CV_PDF_TEMPLATES,
   type CvPdfTemplate,
 } from '../pdf/nodia-cv-pdf-contract.js';
@@ -32,6 +35,11 @@ const queryInteger = Transform(({ value }: { value: unknown }) =>
     ? Number(value)
     : value,
 );
+const versionNameLength = 200;
+const validVersionName = /^[^\p{Cc}\p{Cs}\p{Bidi_Control}]+$/u;
+const normalizeVersionName = Transform(({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.normalize('NFC').trim() : value,
+);
 
 class NodiaCvDraftRevisionDto {
   @ApiProperty({ type: Number, minimum: 1, maximum: 2147483647 })
@@ -45,6 +53,21 @@ export class PrepareNodiaCvPdfDto extends NodiaCvDraftRevisionDto {
   @ApiProperty({ enum: CV_PDF_TEMPLATES })
   @IsIn(CV_PDF_TEMPLATES)
   template!: CvPdfTemplate;
+}
+
+export class PreviewNodiaCvVersionDto {
+  @ApiProperty({ enum: CV_PDF_TEMPLATES })
+  @IsIn(CV_PDF_TEMPLATES)
+  template!: CvPdfTemplate;
+}
+
+export class RenameNodiaCvVersionDto {
+  @ApiProperty({ type: String, minLength: 1, maxLength: versionNameLength })
+  @normalizeVersionName
+  @IsString()
+  @Length(1, versionNameLength)
+  @Matches(validVersionName)
+  name!: string;
 }
 
 export class CopyNodiaCvVersionDto {
@@ -70,6 +93,19 @@ export class SaveNodiaCvVersionDto extends NodiaCvDraftRevisionDto {
   @IsString()
   @Matches(/^[0-9a-f]{64}$/)
   sha256!: string;
+
+  @ApiPropertyOptional({ type: String, minLength: 1, maxLength: versionNameLength })
+  @ValidateIf((_input: unknown, value: unknown) => value !== undefined)
+  @normalizeVersionName
+  @IsString()
+  @Length(1, versionNameLength)
+  @Matches(validVersionName)
+  name?: string;
+}
+
+export class NodiaCvNextVersionNumberDto {
+  @ApiProperty({ type: Number, minimum: 1, maximum: 2147483647 })
+  version_number!: number;
 }
 
 export class ListNodiaCvVersionsDto {
@@ -107,10 +143,19 @@ export class NodiaCvPreparedPdfDto extends NodiaCvPdfVerificationDto {
   @ApiProperty({ type: String, format: 'date-time' }) expires_at!: Date;
 }
 
+export class NodiaCvSavedPreviewDto extends NodiaCvPdfVerificationDto {
+  @ApiProperty({ enum: CV_PDF_TEMPLATES }) template!: CvPdfTemplate;
+  @ApiProperty({ enum: languages }) language!: (typeof languages)[number];
+  @ApiProperty({ type: String, format: 'byte', maxLength: Math.ceil(CV_PDF_LIMITS.bytes / 3) * 4 })
+  pdf_base64!: string;
+}
+
 export class NodiaCvVersionSummaryDto {
   @ApiProperty({ type: String, format: 'uuid' }) id!: string;
   @ApiPropertyOptional({ enum: ['profile'] }) kind?: 'profile';
   @ApiProperty({ type: Number, minimum: 1 }) version_number!: number;
+  @ApiProperty({ type: String, nullable: true, maxLength: versionNameLength })
+  name!: string | null;
   @ApiProperty({ type: String }) profile_name!: string;
   @ApiProperty({ type: String, nullable: true }) vacancy_title!: string | null;
   @ApiProperty({ type: String, nullable: true }) vacancy_company!:

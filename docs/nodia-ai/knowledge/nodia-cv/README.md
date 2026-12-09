@@ -74,7 +74,7 @@ IA requieren sesión. La cuenta conserva su propia biblioteca.
 | Oferta | Texto pegado por el usuario que orienta el contenido y la revisión | Se procesa como datos externos. [Preparación y versiones](features/tailoring-and-verified-versions.md) |
 | Borrador de CV | Documento temporal preparado desde el perfil o adaptado a la oferta | La preparación se inicia en Nodia CV y la versión se guarda con una acción posterior. [Guía UI](../../../features/nodia-cv/ui-design.md#31-preparación-y-requisitos) |
 | Plantilla | Presentación del mismo contenido con estructura de documento definida | Profesional es el formato inicial de los CV nuevos. Una copia abre con la plantilla del original. [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) |
-| Versión guardada | CV de una revisión concreta con su propio contenido y PDF | Se puede volver a abrir una vez guardada. El borrado de perfiles y el de versiones son operaciones independientes. [Guía UI](../../../features/nodia-cv/ui-design.md#5-cv-guardados-y-confirmaciones) |
+| Versión guardada | CV de una revisión concreta con su propio contenido y PDF | Se puede reabrir, renombrar y descargar con otra plantilla en el candidato. El borrado del perfil y el de la versión son operaciones independientes. [Guía UI](../../../features/nodia-cv/ui-design.md#5-cv-guardados-y-confirmaciones) |
 
 El usuario puede decir «currículo», «currículum» o «CV» para referirse al
 documento. Si alguien dice «mi perfil», aclarar cuál cuando tenga varios.

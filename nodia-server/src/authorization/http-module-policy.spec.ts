@@ -50,12 +50,15 @@ describe('HTTP module policy', () => {
       ['POST', 'drafts/:id/application-documents/pdf'],
       ['GET', 'drafts/:id/pdf/:artifactId'],
       ['GET', 'versions'],
+      ['GET', 'versions/next-number'],
       ['POST', 'versions'],
       ['GET', 'versions/:id'],
+      ['PATCH', 'versions/:id'],
       ['DELETE', 'versions/:id'],
       ['POST', 'versions/:id/draft-copy'],
       ['POST', 'drafts/from-profile'],
       ['GET', 'versions/:id/pdf'],
+      ['GET', 'versions/:id/preview'],
     ]) {
       expect(resolveHttpModulePolicy(controller, [path], method)).toEqual({
         routes: ['/nodia-cv'],

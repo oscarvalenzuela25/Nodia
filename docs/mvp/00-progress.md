@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV — nombre y plantillas de versiones, 2026-12-09.** El
+candidato abre un modal al guardar, comprueba nombres repetidos y
+permite renombrar desde la biblioteca. La vista previa cambia la
+plantilla de la descarga con el contenido archivado. La paginación
+mueve Proyectos cuando la sección completa cabe en una hoja.
+[Plan113 §32](113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) ·
+[QA](../evidence/nodia-cv-saved-versions-20261209.md).
+
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la
 revisión. Si hay un factor configurado, la propuesta incluye la conversión.

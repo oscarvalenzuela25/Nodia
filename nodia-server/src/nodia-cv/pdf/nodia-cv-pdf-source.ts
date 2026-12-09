@@ -364,6 +364,7 @@ function entryBlocks(
       ),
     );
   }
+  if (blocks.length) blocks[0].startsEntry = true;
   return blocks;
 }
 
@@ -462,7 +463,12 @@ export function composeCvPdfDocument(
     technologies?.additions.flatMap(({ name, source, detail }): CvPdfBlock[] =>
       source && detail
         ? [
-            { kind: 'group', text: `${name} · ${source}`, keepWithNext: true },
+            {
+              kind: 'group',
+              text: `${name} · ${source}`,
+              keepWithNext: true,
+              startsEntry: true,
+            },
             { kind: 'body', text: detail },
           ]
         : [],
@@ -471,7 +477,12 @@ export function composeCvPdfDocument(
     blocks.push(heading(labels.evidence));
     for (const entry of evidence) {
       blocks.push(
-        { kind: 'group', text: entry.source, keepWithNext: true },
+        {
+          kind: 'group',
+          text: entry.source,
+          keepWithNext: true,
+          startsEntry: true,
+        },
         { kind: 'body', text: entry.detail },
       );
     }
@@ -482,7 +493,12 @@ export function composeCvPdfDocument(
     blocks.push(heading(labels.workReferences));
     for (const reference of profile.work_references) {
       blocks.push(
-        { kind: 'group', text: reference.full_name, keepWithNext: true },
+        {
+          kind: 'group',
+          text: reference.full_name,
+          keepWithNext: true,
+          startsEntry: true,
+        },
         {
           kind: 'body',
           text: [reference.relationship, reference.phone]

@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 19,
+  "revision": 20,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -112,6 +112,18 @@ sesión y operar desde la cuenta. Esta vía local de Client carece de
 herramientas NodiaAI.
 [Plan113 §31](../../../../mvp/113-nodia-cv-implementation-plan.md#31-cv-general-en-modo-demo--2026-12-08) ·
 [Casos CV-DEMO](../../../../QA/nodiaCV.md#casos).
+
+## Nombre y plantillas en CV guardados
+
+En el candidato, **Guardar versión** propone una etiqueta editable y
+conserva el formulario si el nombre está ocupado. El lápiz cambia el
+nombre de esa versión. Desde la vista previa se puede abrir y descargar
+el mismo contenido con cualquiera de las cinco plantillas. La plantilla
+original recupera el PDF guardado. Las alternativas se preparan a partir
+del contenido de la versión y mantienen su idioma. El recorrido
+corresponde a la interfaz nativa con sesión y al CV general en demo.
+[Plan113 §32](../../../../mvp/113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) ·
+[QA](../../../../evidence/nodia-cv-saved-versions-20261209.md).
 
 ## Agentic en el piloto de la VM
 
@@ -291,6 +303,7 @@ requeriría contrato, registro y verificación según el
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 20 | Nombre al guardar, renombrado y selección de plantilla desde el mismo CV. | [Plan113 §32](../../../../mvp/113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) | Candidato local. |
 | 19 | Formato compacto de las cinco plantillas y períodos mensuales. | [Plan113 §30](../../../../mvp/113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07) | Las versiones archivadas conservan sus bytes. |
 | 18 | El resumen identifica el origen del CV general y conserva las verificaciones del flujo para oferta. | Ajuste documental. | Se conserva la evidencia por selección y entorno. |
 | 15 | DOI y certificaciones enlazados desde el PDF cuando sus datos están presentes en el contenido seleccionado. [Plan113 §28](../../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | Forma parte de la preparación de PDF existente | Las copias recuperan los enlaces de la versión guardada. Los PDF históricos conservan los bytes de origen |
