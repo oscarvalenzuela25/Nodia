@@ -3,6 +3,12 @@
 Consultar las [suites de QA por producto](../QA/README.md) para ejecutar y
 documentar las verificaciones funcionales de este MVP.
 
+**Nodia CV — CV general en demo, 2026-12-08.** El alcance añade
+preparación desde el perfil local y reapertura del PDF guardado.
+Las funciones de IA piden iniciar sesión.
+[Plan113 §31](113-nodia-cv-implementation-plan.md#31-cv-general-en-modo-demo--2026-12-08) ·
+[Casos CV-DEMO](../QA/nodiaCV.md#casos).
+
 **Nodia Ecommerce — ajuste F0 del 2026-12-07.** El borrador de secciones
 fijas y categorías se abre en Negocios → Market → Ecommerce, que carga
 su panel y datos al seleccionarlo. Para la tienda pública se propone

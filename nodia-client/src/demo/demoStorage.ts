@@ -11,6 +11,7 @@ const seedShortcutKey = "nodia_teacher";
 const teacherAndCvStores = ["teacherCalendars", "teacherFlashcards", "teacherFlashcardImages", "cvProfiles"] as const;
 const financeAndRentalStores = ["personalFinance", "rentals"] as const;
 const businessStore = "businesses";
+export const demoCvVersionIndexKey = "cv-versions";
 type ProductStore = typeof teacherAndCvStores[number] | typeof financeAndRentalStores[number] | typeof businessStore;
 type AggregateStore = Exclude<ProductStore, "teacherFlashcardImages">;
 
@@ -256,7 +257,7 @@ export function resetDemoWorkspace(signal?: AbortSignal): Promise<DemoWorkspace>
   }, signal);
 }
 
-async function withVisitorAccess<T>(signal: AbortSignal | undefined, run: (scope: AbortSignal) => Promise<T>): Promise<T> {
+export async function withVisitorAccess<T>(signal: AbortSignal | undefined, run: (scope: AbortSignal) => Promise<T>): Promise<T> {
   signal?.throwIfAborted();
   const eligible = () => isDemoPreviewEnabled(useAuthStore.getState().sessionStatus === "anonymous");
   if (!eligible()) throw new DOMException("Visitor context ended", "AbortError");
@@ -271,6 +272,23 @@ async function withVisitorAccess<T>(signal: AbortSignal | undefined, run: (scope
     unsubscribe();
     signal?.removeEventListener("abort", cancel);
   }
+}
+
+// Separate keys in the existing CV store keep profiles readable on older builds.
+export function writeDemoCvVersionIndex<T>(
+  update: (index: unknown, profiles: unknown, store: IDBObjectStore) => { data: unknown; result: T },
+  signal?: AbortSignal,
+): Promise<T> {
+  return withVisitorAccess(signal, scope => transact<T>(["cvProfiles"], "readwrite", (transaction, finish, fail) => {
+    const store = transaction.objectStore("cvProfiles");
+    withRecord(store, demoCvVersionIndexKey, index => {
+      withRecord(store, "current", profiles => {
+        const next = update(index, profiles, store);
+        store.put(next.data, demoCvVersionIndexKey);
+        finish(next.result);
+      }, fail);
+    }, fail);
+  }, scope));
 }
 
 export function readDemoRecord(store: ProductStore, key: IDBValidKey, signal?: AbortSignal): Promise<unknown> {

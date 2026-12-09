@@ -23,6 +23,7 @@ verifica en [Proveedores de IA](ProveedoresIA.md).
 | CORE-DEMO-07 · Entrada y salida con datos separados | En el mismo perfil y con ON, crear un registro de demo identificable y recargar. Entrar por Login con la cuenta de QA y crear otro registro mediante el flujo autenticado. Salir desde el avatar y reabrir el producto. Recargar, volver a iniciar sesión y verificar el estado de la cuenta. Restablecer la demo y volver a la cuenta. | Cada ámbito muestra sólo el registro creado en él. Al salir, la demo recupera su propio registro desde IndexedDB. Al volver a la cuenta, el registro privado conserva su estado. El restablecimiento sólo modifica IndexedDB de la demo. Revisar la ausencia de peticiones de producto durante la visita y de migraciones o importaciones al cambiar de contexto. |
 
 [Autenticación](../mvp/14-authentication.md) ·
+[Restablecimiento de perfiles y PDFs locales](nodiaCV.md#casos) ·
 [Rutas canónicas](../architecture/decisions/ADR-092-stable-module-navigation-routes.md) ·
 [Catálogos Core y orden](../mvp/87-core-feedback-module-order-plan.md) ·
 [Atajos móviles](../mvp/35-mobile-cards-shortcuts-plan.md) ·

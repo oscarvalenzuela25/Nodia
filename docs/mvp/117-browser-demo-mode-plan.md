@@ -94,7 +94,7 @@ lector PWA de Teacher.
 | `/nodia-teacher` · Calendario | Calendarios propios de demo por fechas o días numerados, jornadas, categorías, actividades y avance, filtros, duplicado e importación por pegado con vista previa. | Cualquier acción que abriese material o fuentes de una cuenta. |
 | `/nodia-teacher` · Tarjetas | Sets, mazos con y sin set, tarjetas manuales, imagen local, importación JSON, orden y repaso de biblioteca. | Texto e imagen por IA, regeneración, creación desde una cita de un plan privado y sus propuestas. |
 | `/nodia-teacher/downloads` | El lector PWA conserva su entrada y presenta su estado de acceso. | Abrir o sincronizar copias privadas. La demo no usa la base cifrada de Teacher. |
-| `/nodia-cv` | Perfiles manuales, edición y duplicado con las validaciones existentes. Puede mostrarse un PDF de ejemplo rotulado en la vista bloqueada. | Generación y adaptación a oferta, análisis y edición IA, extracción IA de archivos, historial de generaciones y documentos/PDF ligados a revisiones verificadas. |
+| `/nodia-cv` | Perfiles manuales y CV general desde un perfil local. Vista previa, guardado y reapertura del PDF en **CV guardados**, con datos en IndexedDB. | CV para oferta, selector de modelos, análisis, edición y extracción con IA. Acceso a versiones y documentos privados de la cuenta. |
 | `/business` y `/business/:id` · Gestión y Market | Crear negocios de ejemplo y operar Resumen, Proveedores/Contactos, Productos, Facturas manuales, Listas, y horarios/fecha de visita. Precios, stock, archivos permitidos y cálculos de demo. | Facturas OCR, comparación y propuestas IA, adjuntos de Server, colaboradores/cuentas y envío de recordatorios. |
 | `/business/:id` · Caja, POS, Ventas y Reportes | Caja, borradores concurrentes de POS, cobro de práctica con los medios comerciales del contrato, historial, recibos locales y agregados con los datos de demo. | Cobro o emisión externa, sincronización y cualquier operación de NodiaAI. |
 | `/finances-personal` | General, Movimientos, Préstamos y deudas, categorías/grupos y filtros, pagos y agregados propios del conjunto local. | Selector administrativo y datos de otras cuentas. |
@@ -105,10 +105,10 @@ lector PWA de Teacher.
 
 **Decisiones de alcance propuestas.** La administración de usuarios y permisos
 se muestra con previsualizaciones. Crear una identidad demo aparente sería
-confuso porque no puede iniciar sesión ni otorgar acceso. En CV se habilita la
-edición real de perfiles locales. La producción de un documento verificado
-depende hoy del renderer, el historial y los recibos de Server. Un eventual
-editor manual con PDF local requeriría un contrato de producto adicional.
+confuso porque no puede iniciar sesión ni otorgar acceso. En CV el visitante
+usa su perfil y conserva sus versiones en el navegador. El PDF de la cuenta
+sigue su contrato de render, historial y recibos autenticados.
+[Corte de CV general en demo](#14-cv-general-y-pdfs-locales--2026-12-08).
 Los recordatorios salientes y la sincronización con terceros permanecen
 autenticados. Guardar un horario, adjuntar una imagen permitida, filtrar y
 exportar un reporte que ya admite generación local son operaciones distintas.
@@ -425,8 +425,10 @@ calendario conserva el contenido y empieza con el avance en cero.
 Tarjetas admite sets, mazos con o sin set, creación y edición manual, carga
 de imágenes locales, importación JSON con revisión y repaso. En CV, **Perfiles**
 usa las validaciones del editor existente y admite altas, edición, copia y
-eliminación. **Mis planes**, las acciones IA de Tarjetas, **Generar CV** y
-**CV guardados** requieren sesión, igual que NodiaAI y Noticias. El lector
+eliminación. En este corte inicial, **Mis planes**, las acciones IA de
+Tarjetas, **Generar CV** y **CV guardados** requieren sesión, igual que
+NodiaAI y Noticias. El alcance vigente de CV está en
+[§14](#14-cv-general-y-pdfs-locales--2026-12-08). El lector
 privado de Teacher conserva sus reglas de acceso y su almacenamiento aparte.
 
 La versión física 2 de `nodia-demo` conserva el registro `workspace/current`
@@ -743,3 +745,28 @@ de Server.
    del API durante la convivencia de versiones. Verificar el estado OFF en
    el navegador actualizado y volver a ON en el mismo origen del laboratorio
    para confirmar que se recuperan los registros guardados.
+
+## 14. CV general y PDFs locales — 2026-12-08
+
+En `/nodia-cv`, una visita anónima con la demo activa abre las tres
+pestañas. **Perfiles** conserva la edición local. **Generar CV** usa un
+perfil guardado de esa demo para producir y revisar su CV general.
+**CV guardados** lista las versiones locales y permite recuperar el PDF
+exacto. Cada versión conserva su archivo y sus metadatos de identificación
+en IndexedDB aunque después se edite o retire el perfil de origen.
+
+El acceso a **CV para oferta** muestra la indicación de iniciar sesión,
+alcanzable con puntero y teclado. El CTA usa el Login normal y devuelve a
+Nodia CV cuando la cuenta tiene acceso. La rama de demo se monta con
+operaciones locales y registra cero solicitudes de catálogo, modelos,
+generación, análisis o persistencia al Server o a proveedores.
+
+Los perfiles existentes conservan sus claves. Las versiones y
+sus PDFs usan claves propias del almacén local de CV.
+**Restablecer demo** elimina también esos registros. Una sesión
+iniciada abre la biblioteca de la cuenta.
+Cuando se vuelve al modo visitante, se recupera la biblioteca del
+navegador. Los casos de aceptación incluyen recarga, cambio de contexto,
+restablecimiento y el bloqueo de las acciones de IA.
+[Plan113 §31](113-nodia-cv-implementation-plan.md#31-cv-general-en-modo-demo--2026-12-08) ·
+[QA de Nodia CV](../QA/nodiaCV.md#casos).

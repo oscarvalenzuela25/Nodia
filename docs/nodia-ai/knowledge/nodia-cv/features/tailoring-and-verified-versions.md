@@ -8,7 +8,7 @@
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El CV general se prepara desde una revisión guardada del perfil. Generación API key para oferta, revisión, PDF e historial comprobados en VM. El piloto verificó Agentic con GPT-6.2 Sol y Gemini 4 Hydrogen en Alto. Producción verificó el recorrido de ChatGPT por selección."
+    "notes": "El CV general se prepara desde una revisión guardada del perfil. Generación API key para oferta, revisión, PDF e historial comprobados en VM. El piloto verificó Agentic con GPT-6.2 Sol y Gemini 4 Hydrogen en Alto. Producción calificó GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto y comprobó sus PDF desde la interfaz."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -51,8 +51,9 @@ usa el perfil, el texto de la vacante y una selección de IA. Muestra qué
 requisitos encuentran respaldo y cuáles requieren revisión. En ambos
 modos, **Guardar versión** fija el documento y el PDF revisados.
 
-El PDF del **CV general** y de sus copias editables admite hasta 12
-páginas. El PDF de **CV para oferta** admite hasta cuatro páginas.
+En el flujo autenticado, el PDF del **CV general** y de sus copias
+editables admite hasta 12 páginas. El PDF de **CV para oferta** admite
+hasta cuatro páginas.
 El CV general incluye las referencias laborales habilitadas en la
 revisión del perfil. Al guardar, la versión fija los contactos que se
 incluyeron. Sus copias editables los recuperan de esa versión.
@@ -99,6 +100,18 @@ presentación se puede editar a partir de la oferta y hechos seleccionados.
 La de recomendación puede provenir de un PDF recibido o de un
 borrador para revisión y firma. El usuario descarga cada documento
 desde el borrador activo. [Plan113 §25](../../../../mvp/113-nodia-cv-implementation-plan.md#25-requisitos-tecnologías-y-documentos-de-postulación--2026-11-27).
+
+## CV general en modo demo
+
+En modo demo, preparar el CV general desde un perfil local guardado y
+revisar el PDF. Guardar conserva ese archivo en IndexedDB, dentro del
+perfil del navegador. **CV guardados** recupera esa versión después de
+recargar. **Restablecer demo** retira perfiles y PDFs del navegador.
+Para adaptar un CV a una oferta o usar otras acciones de IA, iniciar
+sesión y operar desde la cuenta. Esta vía local de Client carece de
+herramientas NodiaAI.
+[Plan113 §31](../../../../mvp/113-nodia-cv-implementation-plan.md#31-cv-general-en-modo-demo--2026-12-08) ·
+[Casos CV-DEMO](../../../../QA/nodiaCV.md#casos).
 
 ## Agentic en el piloto de la VM
 
@@ -278,6 +291,7 @@ requeriría contrato, registro y verificación según el
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 19 | Formato compacto de las cinco plantillas y períodos mensuales. | [Plan113 §30](../../../../mvp/113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07) | Las versiones archivadas conservan sus bytes. |
 | 18 | El resumen identifica el origen del CV general y conserva las verificaciones del flujo para oferta. | Ajuste documental. | Se conserva la evidencia por selección y entorno. |
 | 15 | DOI y certificaciones enlazados desde el PDF cuando sus datos están presentes en el contenido seleccionado. [Plan113 §28](../../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | Forma parte de la preparación de PDF existente | Las copias recuperan los enlaces de la versión guardada. Los PDF históricos conservan los bytes de origen |
 | 14 | Profesional como plantilla inicial de un nuevo CV y habilidades técnicas después del resumen. [Plan113 §27](../../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) | Cambia la presentación y elección inicial de PDF. Catálogo y autoridad de CV conservan su alcance | Los PDF guardados conservan sus bytes. Importación externa de Profesional pendiente |
@@ -286,3 +300,8 @@ requeriría contrato, registro y verificación según el
 | 3 | Piloto VM y lectura pública de las dos plantillas en OneATS. Restore con bajas preservadas | Sin herramientas registradas o fragmentos publicados | CI, Agentic y adopción en destino pendientes |
 | 2 | Render verificado en Clásica y Compacta, descarga e historial por versión según [Plan113 §14](../../../../mvp/113-nodia-cv-implementation-plan.md#14-pdf-verificado-y-cv-guardados-cv-05--2026-11-24) | Sin herramientas registradas o fragmentos publicados | Agentic y evidencia por importador pendientes |
 | 1 | Generación acotada, comprobación del PDF y archivo manual según [Plan113](../../../../mvp/113-nodia-cv-implementation-plan.md) | Sin herramientas registradas o fragmentos publicados | Implementación, pruebas del flujo y evidencia por importador pendientes |
+
+La ampliación local se registra en la revisión de modo demo.
+Sus casos de aceptación se verifican por separado de los contratos
+autenticados de preparación y archivo.
+[Modo demo de Nodia](../../general-settings/features/browser-demo-mode.md#evolución-y-compatibilidad).
