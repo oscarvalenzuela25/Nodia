@@ -16,6 +16,7 @@ import {
   composeCvPdfDocument,
   snapshotCvPdfSource,
   type CvPdfSource,
+  type CvPdfSourceSnapshot,
 } from './nodia-cv-pdf-source.js';
 
 export {
@@ -94,6 +95,17 @@ export class NodiaCvPdfRenderer implements OnModuleDestroy {
           template,
           source.profileOnly,
         ),
+      template,
+    );
+  }
+
+  renderSnapshot(
+    snapshot: CvPdfSourceSnapshot,
+    template: CvPdfTemplate,
+    profileOnly: boolean,
+  ): Promise<CvPdfResult> {
+    return this.renderPrepared(
+      () => composeCvPdfDocument(snapshot, template, profileOnly),
       template,
     );
   }

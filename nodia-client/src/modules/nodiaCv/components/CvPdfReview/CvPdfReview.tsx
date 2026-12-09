@@ -22,24 +22,31 @@ type Props = {
   bytes: CvVerifiedBytes | null;
   filename: string;
   showTextOnOpen?: boolean;
+  showPdfOnOpen?: boolean;
 };
 
-export default function CvPdfReview({ description, bytes, filename, showTextOnOpen = false }: Props) {
+export default function CvPdfReview({ description, bytes, filename, showTextOnOpen = false, showPdfOnOpen = false }: Props) {
   const { t } = useTranslation("nodiaCv");
   const bodyId = useId();
-  const [mode, setMode] = useState<"text" | "pdf" | null>(showTextOnOpen ? "text" : null);
-  const [viewer, setViewer] = useState<{ Component: ComponentType<CvPdfViewerProps> }>();
+  const [mode, setMode] = useState<"text" | "pdf" | null>(showPdfOnOpen ? "pdf" : showTextOnOpen ? "text" : null);
+  const [viewer, setViewer] = useState<ComponentType<CvPdfViewerProps> | "error">();
   const [generation, setGeneration] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [moduleError, setModuleError] = useState(false);
-  const request = useRef(0);
   const downloads = useRef(new Map<string, number>());
   const verified = bytes?.sha256 === description.sha256 ? bytes : null;
+  const shouldLoadViewer = mode === "pdf" && Boolean(verified) && !viewer;
+  useEffect(() => {
+    if (!shouldLoadViewer) return;
+    let current = true;
+    void loadViewer().then(
+      module => { if (current) setViewer(() => module.default); },
+      () => { if (current) setViewer("error"); },
+    );
+    return () => { current = false; };
+  }, [shouldLoadViewer]);
 
   useEffect(() => {
     const activeDownloads = downloads.current;
     return () => {
-      request.current += 1;
       for (const [url, timeout] of activeDownloads) {
         window.clearTimeout(timeout);
         URL.revokeObjectURL(url);
@@ -48,27 +55,15 @@ export default function CvPdfReview({ description, bytes, filename, showTextOnOp
     };
   }, []);
 
-  const showPdf = async () => {
-    if (!verified || loading) return;
-    setMode("pdf");
-    if (viewer) return;
-    const attempt = ++request.current;
-    setLoading(true);
-    setModuleError(false);
-    try {
-      const module = await loadViewer();
-      if (attempt === request.current) setViewer({ Component: module.default });
-    } catch {
-      if (attempt === request.current) setModuleError(true);
-    } finally {
-      if (attempt === request.current) setLoading(false);
+  const showPdf = () => {
+    if (viewer === "error") {
+      setViewer(undefined);
+      setMode("pdf");
+    } else {
+      setMode(mode === "pdf" ? null : "pdf");
     }
   };
-  const showText = () => {
-    request.current += 1;
-    setLoading(false);
-    setMode(mode === "text" ? null : "text");
-  };
+  const showText = () => setMode(mode === "text" ? null : "text");
   const download = () => {
     if (!verified) return;
     const url = URL.createObjectURL(new Blob([verified.buffer], { type: "application/pdf" }));
@@ -84,7 +79,7 @@ export default function CvPdfReview({ description, bytes, filename, showTextOnOp
     }, 30_000);
     downloads.current.set(url, timeout);
   };
-  const Viewer = viewer?.Component;
+  const Viewer = viewer === "error" ? undefined : viewer;
 
   return (
     <Stack spacing={1.5} sx={{ minWidth: 0 }}>
@@ -98,8 +93,8 @@ export default function CvPdfReview({ description, bytes, filename, showTextOnOp
       <Typography variant="caption" color="text.secondary">{t("pdf_external_import_pending")}</Typography>
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, flexWrap: "wrap" }}>
         <Button variant={mode === "pdf" ? "contained" : "outlined"} startIcon={<PictureAsPdfOutlined />}
-          aria-expanded={mode === "pdf"} aria-controls={bodyId} loading={loading} disabled={!verified}
-          sx={[control, mode === "pdf" && cvPrimaryHover]} onClick={() => { if (mode === "pdf" && !moduleError) setMode(null); else void showPdf(); }}>
+          aria-expanded={mode === "pdf"} aria-controls={bodyId} loading={shouldLoadViewer} disabled={!verified}
+          sx={[control, mode === "pdf" && cvPrimaryHover]} onClick={showPdf}>
           {t("pdf_open")}
         </Button>
         <Button variant={mode === "text" ? "contained" : "outlined"} startIcon={<DescriptionOutlined />}
@@ -119,9 +114,9 @@ export default function CvPdfReview({ description, bytes, filename, showTextOnOp
             {description.extracted_text}
           </Box>
         )}
-        {mode === "pdf" && moduleError && (
+        {mode === "pdf" && viewer === "error" && (
           <Alert severity="error" action={
-            <Button variant="outlined" color="inherit" disabled={loading} sx={{ minHeight: 44 }} onClick={() => void showPdf()}>
+            <Button variant="outlined" color="inherit" sx={{ minHeight: 44 }} onClick={showPdf}>
               {t("core:retry")}
             </Button>
           }>{t("pdf_view_failed")}</Alert>

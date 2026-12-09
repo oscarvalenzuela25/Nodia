@@ -1,8 +1,11 @@
-const CV_PDF_LINKS_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/4';
-export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/5';
+const CV_PDF_LINKS_RENDERERS = [
+  'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/4',
+  'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/5',
+];
+export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/6';
 
 export function cvPdfRendererIncludesFactLinks(renderer: string) {
-  return renderer === CV_PDF_RENDERER || renderer === CV_PDF_LINKS_RENDERER;
+  return renderer === CV_PDF_RENDERER || CV_PDF_LINKS_RENDERERS.includes(renderer);
 }
 
 export const CV_PDF_LIMITS = {
@@ -61,6 +64,7 @@ export interface CvPdfBlock {
   text: string;
   url?: string;
   keepWithNext?: boolean;
+  startsEntry?: boolean;
   bullet?: boolean;
   trailingDate?: boolean;
 }

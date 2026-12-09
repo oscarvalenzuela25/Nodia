@@ -770,3 +770,17 @@ navegador. Los casos de aceptación incluyen recarga, cambio de contexto,
 restablecimiento y el bloqueo de las acciones de IA.
 [Plan113 §31](113-nodia-cv-implementation-plan.md#31-cv-general-en-modo-demo--2026-12-08) ·
 [QA de Nodia CV](../QA/nodiaCV.md#casos).
+
+## 15. Nombre y selección de plantilla en CV guardados — 2026-12-09
+
+La biblioteca de CV sugiere el próximo nombre automático y permite
+editarlo antes de guardar. IndexedDB comprueba los duplicados y conserva
+el registro y su nombre dentro de la misma transacción de escritura.
+El lápiz actualiza el nombre de la versión existente. La vista previa
+usa el archivo original para su plantilla y genera las demás a partir
+del perfil archivado, con las solicitudes privadas fuera del recorrido
+de visitante. El cambio de plantilla permite descargar archivos
+independientes desde el mismo CV guardado.
+
+[Plan113 §32](113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) ·
+[QA de Nodia CV](../QA/nodiaCV.md#casos).

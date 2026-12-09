@@ -276,14 +276,15 @@ export async function withVisitorAccess<T>(signal: AbortSignal | undefined, run:
 
 // Separate keys in the existing CV store keep profiles readable on older builds.
 export function writeDemoCvVersionIndex<T>(
-  update: (index: unknown, profiles: unknown, store: IDBObjectStore) => { data: unknown; result: T },
+  update: (index: unknown, source: unknown, store: IDBObjectStore) => { data: unknown; result: T },
   signal?: AbortSignal,
+  sourceKey: IDBValidKey = "current",
 ): Promise<T> {
   return withVisitorAccess(signal, scope => transact<T>(["cvProfiles"], "readwrite", (transaction, finish, fail) => {
     const store = transaction.objectStore("cvProfiles");
     withRecord(store, demoCvVersionIndexKey, index => {
-      withRecord(store, "current", profiles => {
-        const next = update(index, profiles, store);
+      withRecord(store, sourceKey, record => {
+        const next = update(index, record, store);
         store.put(next.data, demoCvVersionIndexKey);
         finish(next.result);
       }, fail);

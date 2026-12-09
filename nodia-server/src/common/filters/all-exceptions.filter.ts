@@ -40,6 +40,8 @@ const nodiaCvErrors = new Set([
   'nodiaCv:pdf_text_mismatch',
   'nodiaCv:pdf_integrity_failed',
   'nodiaCv:version_not_found',
+  'nodiaCv:version_name_conflict',
+  'nodiaCv:version_already_saved',
   'nodiaCv:idempotency_conflict',
   'nodiaCv:generation_invalid_input',
   'nodiaCv:generation_input_too_large',

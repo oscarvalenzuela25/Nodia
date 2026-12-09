@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
-import type { EntityManager } from 'typeorm';
+import { QueryFailedError, type EntityManager } from 'typeorm';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
 import {
   NODIA_AI_DELETION_JOURNAL,
@@ -10,6 +10,7 @@ import type { PrepareNodiaCvApplicationDocumentDto } from '../dto/nodia-cv-appli
 import type {
   CopyNodiaCvVersionDto,
   ListNodiaCvVersionsDto,
+  NodiaCvSavedPreviewDto,
   PrepareNodiaCvPdfDto,
   SaveNodiaCvVersionDto,
 } from '../dto/nodia-cv-pdf-version.dto.js';
@@ -57,6 +58,17 @@ const sha256 = (input: string | Buffer) =>
 function assertPdfIntegrity(pdf: { bytes: Buffer; sha256: string }) {
   if (sha256(pdf.bytes) !== pdf.sha256)
     cvGenerationError('pdf_integrity_failed', 500);
+}
+
+function mapVersionNameConflict<T>(work: Promise<T>): Promise<T> {
+  return work.catch((error: unknown) => {
+    const cause: unknown = error instanceof QueryFailedError ? error.driverError : null;
+    if (cause && typeof cause === 'object' && 'code' in cause && cause.code === '23505' &&
+        'constraint' in cause && cause.constraint === 'uq_nodia_cv_version_owner_name') {
+      cvGenerationError('version_name_conflict');
+    }
+    throw error;
+  });
 }
 
 function sourceOf(draft: CurrentDraft): CvPdfSource {
@@ -162,10 +174,59 @@ export class NodiaCvPdfVersionsUseCase {
     );
   }
 
+  nextNumber(actor: ActorReference) {
+    return this.authorized(actor, async (manager, owner) => {
+      const number = await this.store.nextNumber(manager, owner);
+      if (number > 2147483647) cvGenerationError('request_failed', 500);
+      return { version_number: number };
+    });
+  }
+
   detail(actor: ActorReference, id: string) {
     return this.authorized(actor, (manager, owner) =>
       this.version(manager, owner, id),
     );
+  }
+
+  rename(actor: ActorReference, id: string, name: string) {
+    return mapVersionNameConflict(this.authorized(actor, async (manager, owner) => {
+      await this.store.lockVersions(manager, owner);
+      if (!(await this.store.hasVersion(manager, owner, id)))
+        cvGenerationError('version_not_found', 404);
+      await this.assertVersionNameAvailable(manager, owner, name, id);
+      const renamed = await this.store.renameVersion(manager, owner, id, name);
+      if (!renamed) cvGenerationError('version_not_found', 404);
+      return renamed;
+    }));
+  }
+
+  async preview(
+    actor: ActorReference,
+    id: string,
+    template: CvPdfTemplate,
+  ): Promise<NodiaCvSavedPreviewDto> {
+    const snapshot = await this.authorized(actor, async (manager, owner) => {
+      const source = await this.store.previewSource(manager, owner, id);
+      if (!source) cvGenerationError('version_not_found', 404);
+      return source;
+    });
+
+    const pdf = await this.renderer.renderSnapshot(snapshot, template, snapshot.kind === 'profile');
+    if (pdf.renderer !== CV_PDF_RENDERER)
+      cvGenerationError('pdf_integrity_failed', 500);
+    assertPdfIntegrity(pdf);
+    const { bytes, ...diagnostics } = pdf;
+    return this.authorized(actor, async (manager, owner) => {
+      if (!(await this.store.hasVersion(manager, owner, id)))
+        cvGenerationError('version_not_found', 404);
+      return {
+        ...diagnostics,
+        format: 'a4',
+        template,
+        language: snapshot.language,
+        pdf_base64: bytes.toString('base64'),
+      };
+    });
   }
 
   copy(actor: ActorReference, id: string, input: CopyNodiaCvVersionDto) {
@@ -234,9 +295,10 @@ export class NodiaCvPdfVersionsUseCase {
         input.revision,
         input.artifact_id.toLowerCase(),
         input.sha256,
+        ...(input.name === undefined ? [] : [input.name]),
       ]),
     );
-    return this.authorized(actor, async (manager, owner) => {
+    return mapVersionNameConflict(this.authorized(actor, async (manager, owner) => {
       await this.store.lockVersions(manager, owner);
       const previous = await this.store.receipt(
         manager,
@@ -259,8 +321,15 @@ export class NodiaCvPdfVersionsUseCase {
       if (!pdf || pdf.sha256 !== input.sha256) cvGenerationError('pdf_stale');
       assertPdfIntegrity(pdf);
 
-      let id = await this.store.versionByArtifact(manager, owner, pdf.id);
-      if (!id) {
+      const existing = await this.store.versionByArtifact(manager, owner, pdf.id);
+      let id: string;
+      if (existing) {
+        if (input.name !== undefined && existing.name !== input.name)
+          cvGenerationError('version_already_saved');
+        id = existing.id;
+      } else {
+        if (input.name !== undefined)
+          await this.assertVersionNameAvailable(manager, owner, input.name);
         id = randomUUID();
         const { requirements, selectedFacts, remainingFacts } = draft.draft;
         const evidenceIds = new Set(
@@ -269,6 +338,7 @@ export class NodiaCvPdfVersionsUseCase {
         const requirementIds = new Set(requirements.map(({ id }) => id));
         await this.store.insertVersion(manager, draft, pdf, {
           id,
+          name: input.name,
           profileName: draft.profile_snapshot.profile_name,
           analysis: draft.kind === 'profile' ? null : {
             requirements,
@@ -298,7 +368,7 @@ export class NodiaCvPdfVersionsUseCase {
       }
       await this.store.addReceipt(manager, owner, input.request_key, id, hash);
       return this.version(manager, owner, id);
-    });
+    }));
   }
 
   remove(actor: ActorReference, id: string) {
@@ -384,5 +454,15 @@ export class NodiaCvPdfVersionsUseCase {
     const detail = await this.store.detail(manager, owner, id);
     if (!detail) cvGenerationError('version_not_found', 404);
     return detail;
+  }
+
+  private async assertVersionNameAvailable(
+    manager: EntityManager,
+    owner: string,
+    name: string,
+    except?: string,
+  ) {
+    if (await this.store.nameExists(manager, owner, name, except))
+      cvGenerationError('version_name_conflict');
   }
 }

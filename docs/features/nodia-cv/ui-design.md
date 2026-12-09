@@ -418,3 +418,24 @@ por registro y acceso al archivo guardado. Contemplar estados de
 carga, vacío y error. El restablecimiento de la demo se hace desde
 Inicio con el diálogo habitual.
 [Alcance en Plan113](../../mvp/113-nodia-cv-implementation-plan.md#31-cv-general-en-modo-demo--2026-12-08).
+
+## 9. Nombre y plantillas de versiones guardadas
+
+- **Guardar versión** abre un diálogo con el nombre automático
+  en el campo de texto. El mismo diálogo se abre con el nombre
+  actual desde el lápiz de la fila o tarjeta en **CV guardados**.
+  Si hay un conflicto de nombre, el campo conserva el valor y asocia
+  el mensaje con su descripción accesible. Enter confirma el formulario
+  y Escape lo cierra mientras la escritura esté disponible para cancelar.
+- La vista previa carga el PDF al abrir. El grupo **Plantilla del PDF**
+  mantiene las cinco opciones visibles y adapta la cantidad de columnas
+  al ancho disponible. Mientras se prepara la selección se bloquea
+  la descarga. Al terminar, el visor y la descarga corresponden
+  a la misma opción y a los bytes verificados. El texto extraído y el
+  paginado del PDF permanecen disponibles. El error de preparación
+  ofrece reintento en el mismo modal.
+- La tabla y las tarjetas exponen un lápiz con nombre accesible que
+  identifica el CV. Al terminar un renombrado, el foco vuelve a esa acción.
+  El flujo de demo utiliza sus perfiles y versiones locales.
+
+[Plan113 §32](../../mvp/113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09).

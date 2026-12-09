@@ -15,12 +15,14 @@ import MobileRecordCard from "../../../../components/MobileRecordCard";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
 import useAuthStore from "../../../../store/authStore";
 import { useCvHttpNotice } from "../../infrastructure/generations";
-import { cvPdfErrorMessage, notifyCvPdfError } from "../../infrastructure/pdfFeedback";
-import { cvVersionsPageSize, deleteCvVersion, listCvVersions, readCvVersion, type CvVersionSummary } from "../../infrastructure/pdfVersions";
+import { cvPdfErrorMessage, isCvVersionNameConflict, notifyCvPdfError } from "../../infrastructure/pdfFeedback";
+import { cvVersionsPageSize, deleteCvVersion, listCvVersions, readCvVersion, renameCvVersion, type CvVersionSummary } from "../../infrastructure/pdfVersions";
 import { profileAccessDenied, useProfileScope } from "../../infrastructure/profiles";
 import { cvHttpStatus, type CvGenerationView } from "../../infrastructure/useCvGenerationWorkflow";
 import { cvPrimaryHover } from "../CvGeneration/styles";
+import CvVersionNameDialog from "../CvVersionNameDialog";
 import CvSavedVersionDetail from "./CvSavedVersionDetail";
+import CvVersionRenameButton from "./CvVersionRenameButton";
 import { cvVersionLabel } from "./versionPresentation";
 
 const touch = { minWidth: 44, minHeight: 44 };
@@ -38,11 +40,15 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
   const [target, setTarget] = useState<CvVersionSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<unknown>(null);
+  const [renaming, setRenaming] = useState<CvVersionSummary | null>(null);
+  const [renameBusy, setRenameBusy] = useState(false);
+  const [renameError, setRenameError] = useState<unknown>(null);
   const lock = useRef(false);
+  const renameLock = useRef(false);
   const section = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const emptyAction = useRef<HTMLButtonElement>(null);
-  const focusPending = useRef<string | null | undefined>(undefined);
+  const focusPending = useRef<{ id: string | null; action: "open" | "rename" } | undefined>(undefined);
   const versions = useQuery({
     queryKey: [...scope, "versions", page] as const,
     queryFn: ({ queryKey, signal }) => listCvVersions(queryKey[4], { version: queryKey[2], signal }),
@@ -55,13 +61,17 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
   const data = denied ? undefined : versions.data;
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / cvVersionsPageSize));
   if (data && page > pages) setPage(pages);
-  const busy = versions.isFetching || deleting;
+  const busy = versions.isFetching || deleting || renameBusy;
+  const valid = () => {
+    const state = useAuthStore.getState();
+    return state.user?.id === scope[1] && state.sessionVersion === scope[2];
+  };
 
   useEffect(() => {
     if (busy || focusPending.current === undefined) return;
-    const id = focusPending.current;
+    const { id, action } = focusPending.current;
     const row = id ? section.current?.querySelector(`[data-cv-version='${id}']`) : null;
-    const candidate = row?.querySelector<HTMLElement>("[data-cv-open]")
+    const candidate = row?.querySelector<HTMLElement>(`[data-cv-${action}]`)
       ?? row?.querySelector<HTMLElement>("button:not([disabled])");
     (candidate ?? emptyAction.current ?? heading.current)?.focus();
     focusPending.current = undefined;
@@ -69,7 +79,7 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
 
   const onDetailMissing = useCallback(() => {
     setOpened(null);
-    focusPending.current = null;
+    focusPending.current = { id: null, action: "open" };
     void cache.invalidateQueries({ queryKey: scope.concat("versions") });
   }, [cache, scope]);
   const requestRemoval = (version: CvVersionSummary) => {
@@ -81,10 +91,6 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
     lock.current = true;
     setDeleting(true);
     setDeleteError(null);
-    const valid = () => {
-      const state = useAuthStore.getState();
-      return state.user?.id === scope[1] && state.sessionVersion === scope[2];
-    };
     const context = { version: scope[2] };
     let wasDeleted = true;
     try {
@@ -104,7 +110,7 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
       if (!valid()) return;
       const index = data?.items.findIndex(({ id }) => id === target.id) ?? -1;
       const neighbor = index >= 0 ? data?.items[index + 1] ?? data?.items[index - 1] : undefined;
-      focusPending.current = neighbor?.id ?? null;
+      focusPending.current = { id: neighbor?.id ?? null, action: "open" };
       setOpened((current) => current?.id === target.id ? null : current);
       setTarget(null);
       if (page > 1 && data?.items.length === 1) setPage(page - 1);
@@ -122,6 +128,35 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
     }
   };
 
+  function requestRename(version: CvVersionSummary) {
+    setRenameError(null);
+    setRenaming(version);
+  }
+
+  async function rename(name: string) {
+    if (!renaming || !active || renameLock.current) return;
+    renameLock.current = true;
+    setRenameBusy(true);
+    setRenameError(null);
+    try {
+      const updated = await renameCvVersion(renaming.id, name, { version: scope[2] });
+      if (!valid()) return;
+      await cache.invalidateQueries({ queryKey: [...scope, "versions"] });
+      if (!valid()) return;
+      focusPending.current = { id: updated.id, action: "rename" };
+      setRenaming(null);
+      sileo.success({ title: t("version_renamed") });
+    } catch (error) {
+      if (!valid()) return;
+      setRenameError(error);
+      notifyCvPdfError(error, onDenial);
+    } finally {
+      renameLock.current = false;
+      if (valid()) setRenameBusy(false);
+    }
+  }
+
+  const renameConflict = isCvVersionNameConflict(renameError);
   const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium" });
   const rows = data?.items ?? [];
   if (denied) return null;
@@ -147,6 +182,8 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
           {rows.map((version) => (
             <Box component="li" key={version.id} data-cv-version={version.id}>
               <MobileRecordCard title={cvVersionLabel(version, t)} disabled={busy}
+                leadingAction={<CvVersionRenameButton label={cvVersionLabel(version, t)} disabled={busy}
+                  onClick={() => requestRename(version)} />}
                 fields={[
                   { key: "profile", label: t("fields.profile_name"), value: version.profile_name, fullWidth: true },
                   ...(version.vacancy_company ? [{ key: "company", label: t("fields.company"), value: version.vacancy_company, fullWidth: true }] : []),
@@ -190,6 +227,8 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
                           <VisibilityOutlined fontSize="small" />
                         </IconButton>
                       </span></Tooltip>
+                      <CvVersionRenameButton label={cvVersionLabel(version, t)} disabled={busy}
+                        onClick={() => requestRename(version)} />
                       <Tooltip title={t("version_delete")}><span>
                         <IconButton color="error" sx={touch} disabled={busy} onClick={() => requestRemoval(version)}
                           aria-label={t("version_delete_named", { version: cvVersionLabel(version, t) })}>
@@ -217,6 +256,12 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
       )}
       {opened && <CvSavedVersionDetail key={opened.id} target={opened} onClose={() => setOpened(null)}
         onMissing={onDetailMissing} onDelete={() => requestRemoval(opened)} onDenial={onDenial} onEditCopy={onEditCopy} />}
+      {renaming && (
+        <CvVersionNameDialog mode="rename" initialName={cvVersionLabel(renaming, t)} busy={renameBusy}
+          fieldError={renameConflict ? t("version_name_conflict") : null}
+          error={renameError && !renameConflict ? cvPdfErrorMessage(renameError) : null}
+          onSubmit={rename} onClose={() => setRenaming(null)} />
+      )}
       {target && (
         <ConfirmDialog open title={t("version_delete")} confirmText={t("version_delete")}
           message={t("version_delete_message", { version: cvVersionLabel(target, t), profile: target.profile_name })}

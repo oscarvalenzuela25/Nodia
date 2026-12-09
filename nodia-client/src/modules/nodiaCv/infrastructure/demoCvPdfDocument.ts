@@ -83,21 +83,26 @@ export function composeDemoCvPdf(profile: ProfileRecord, language: CvPdfLanguage
     if (!rows.length) return;
     section(title);
     for (const row of rows) {
-      push("group", row.title, { keepWithNext: true });
+      const start = blocks.length;
+      push("group", row.title);
+      const date = blocks.length;
       push("body", row.date, { trailingDate: true });
       for (const detail of row.details) push("body", detail);
       for (const line of row.highlights ?? []) push("body", line, { bullet: true });
       if (row.technologies?.length) push("body", text.entryTechnologies + ": " + row.technologies.join(", "));
       if (row.url) push("body", row.url, { url: row.url });
+      if (blocks.length > start + 1) blocks[start].keepWithNext = true;
+      if (row.date && blocks.length > date + 1) blocks[date].keepWithNext = true;
     }
   };
 
-  push("title", source.full_name, { keepWithNext: true });
+  push("title", source.full_name);
   push("subtitle", joined([source.professional_title, source.second_title], " - "));
   push("contact", joined([contact.location, contact.email, contact.phone]));
   for (const url of [contact.linkedin_url, contact.github_url, contact.portfolio_url]) {
     if (url) push("contact", url, { url });
   }
+  for (const block of blocks.slice(0, -1)) block.keepWithNext = true;
   if (source.summary) {
     section(text.summary);
     push("body", source.summary);

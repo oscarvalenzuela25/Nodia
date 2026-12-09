@@ -298,6 +298,63 @@ interface PreparedBlock {
   inline: boolean;
 }
 
+type PageRange = { start: number; end: number };
+type KeepTogether = 'section' | 'entry' | 'required';
+
+function pageRanges(
+  blocks: CvPdfBlock[],
+  prepared: PreparedBlock[],
+  usableHeight: number,
+  maximumPages: number,
+  keep: KeepTogether,
+): PageRange[] | null {
+  const offsets = [0];
+  for (const { height } of prepared) offsets.push(offsets.at(-1)! + height);
+  const heightOf = (start: number, end: number) => offsets[end] - offsets[start];
+  const pages: PageRange[] = [];
+  let first = 0;
+
+  for (let start = 0; start < blocks.length;) {
+    const section = blocks[start].kind === 'section';
+    let end = start + 1;
+    while (end < blocks.length && blocks[end - 1].keepWithNext) end++;
+
+    if (keep !== 'required') {
+      const entry = section ? start + 1 : start;
+      if (blocks[entry]?.startsEntry) {
+        let afterEntry = entry + 1;
+        while (
+          afterEntry < blocks.length &&
+          blocks[afterEntry].kind !== 'section' &&
+          !blocks[afterEntry].startsEntry
+        )
+          afterEntry++;
+        if (heightOf(start, afterEntry) <= usableHeight)
+          end = Math.max(end, afterEntry);
+      }
+      if (keep === 'section' && section) {
+        let afterSection = start + 1;
+        while (
+          afterSection < blocks.length &&
+          blocks[afterSection].kind !== 'section'
+        )
+          afterSection++;
+        if (heightOf(start, afterSection) <= usableHeight)
+          end = Math.max(end, afterSection);
+      }
+    }
+
+    if (heightOf(start, end) > usableHeight) return null;
+    if (heightOf(first, end) > usableHeight) {
+      if (pages.length + 1 >= maximumPages) return null;
+      pages.push({ start: first, end: start });
+      first = start;
+    }
+    start = end;
+  }
+  return [...pages, { start: first, end: blocks.length }];
+}
+
 const segmenter = new Intl.Segmenter();
 function wrapText(
   text: string,
@@ -460,25 +517,21 @@ function layoutPdf(
   if (document.kind !== 'letter')
     alignContactLinks(blocks, prepared, margin, maximumWidth);
 
-  const pages: CvPdfPageLine[][] = [[]];
-  let page = pages[0];
-  let top = margin;
-  for (let start = 0; start < prepared.length;) {
-    let end = start + 1;
-    while (end < prepared.length && blocks[end - 1].keepWithNext) end++;
-    const group = prepared.slice(start, end);
-    const minimumHeight = group.reduce(
-      (total, block) => total + block.height,
-      0,
-    );
-    if (minimumHeight > usableHeight) throw new CvPdfError('pdf_limits');
-    if (top + minimumHeight > CV_A4_HEIGHT - margin) {
-      if (pages.length >= maximumPages) throw new CvPdfError('pdf_limits');
-      page = [];
-      pages.push(page);
-      top = margin;
-    }
-    for (const [offset, { lines, style, inline }] of group.entries()) {
+  // Prefer complete sections, then entries. Documents near the existing page
+  // cap can still use the mandatory heading/first-block breaks.
+  const preferredRanges =
+    document.kind === 'letter'
+      ? null
+      : (pageRanges(blocks, prepared, usableHeight, maximumPages, 'section') ??
+        pageRanges(blocks, prepared, usableHeight, maximumPages, 'entry'));
+  const ranges = preferredRanges ??
+    pageRanges(blocks, prepared, usableHeight, maximumPages, 'required');
+  if (!ranges) throw new CvPdfError('pdf_limits');
+  const pages = ranges.map(({ start, end }) => {
+    const page: CvPdfPageLine[] = [];
+    let top = margin;
+    const pageBlocks = prepared.slice(start, end);
+    for (const [offset, { lines, style, inline }] of pageBlocks.entries()) {
       const block = start + offset;
       if (inline) {
         const line = page.at(-1)!;
@@ -506,8 +559,8 @@ function layoutPdf(
       }
       top += style.after;
     }
-    start = end;
-  }
+    return page;
+  });
 
   return { margin, pages };
 }
