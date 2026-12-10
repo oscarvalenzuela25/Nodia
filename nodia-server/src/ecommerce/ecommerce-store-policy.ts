@@ -6,7 +6,7 @@ export type EcommerceStoreState = (typeof ecommerceStoreStates)[number];
 export const ecommerceStoreTransitions = ['activate', 'pause', 'resume', 'retire'] as const;
 export type EcommerceStoreTransition = (typeof ecommerceStoreTransitions)[number];
 
-export const ecommerceStaffCapabilities = ['store:read', 'store:manage', 'catalog:write'] as const;
+export const ecommerceStaffCapabilities = ['store:read', 'store:manage', 'catalog:write', 'catalog:publish'] as const;
 export type EcommerceStaffCapability = (typeof ecommerceStaffCapabilities)[number];
 
 export const ecommerceOwnerCapabilities = [...ecommerceStaffCapabilities, 'domain:manage', 'staff:manage'] as const;

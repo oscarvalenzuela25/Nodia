@@ -46,6 +46,22 @@ function assertListing(scope: StoreScope, listing: ListingDetail, listingId?: st
   if (listingId && listing.id !== listingId) throw new Error("Ecommerce response has another listing");
 }
 
+export function archiveListingCommand(scope: StoreScope, listingId: string, expectedVersion: string) {
+  return {
+    method: "POST",
+    path: listingsPath(scope, listingId) + "/archive",
+    operation: "archive_listing",
+    storeId: scope.storeId,
+    body: { businessId: scope.businessId, expectedVersion },
+    parse: (data, key) => {
+      const result = savedListing.parse(data);
+      assertReceipt(key, result);
+      assertListing(scope, result, listingId);
+      return result;
+    },
+  } satisfies EcommerceCommand<ListingDetail>;
+}
+
 export function saveListingCommand(scope: StoreScope, values: ListingForm, current?: Pick<ListingDetail, "id" | "version">) {
   return {
     method: current ? "PUT" : "POST",

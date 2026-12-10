@@ -48,12 +48,12 @@ export class EcommerceListingsUseCase {
   }
 
   list(actor: ActorReference, storeId: string, query: ListEcommerceListingsDto) {
-    return this.authority.readStore(actor, query.businessId, storeId, 'catalog:write', scope =>
+    return this.authority.readCatalog(actor, query.businessId, storeId, scope =>
       this.listings.list(scope, query));
   }
 
   detail(actor: ActorReference, businessId: string, storeId: string, listingId: string) {
-    return this.authority.readStore(actor, businessId, storeId, 'catalog:write', async scope => {
+    return this.authority.readCatalog(actor, businessId, storeId, async scope => {
       const listing = await this.listings.requireListing(scope, listingId);
       return this.listings.detail(scope, listing);
     });

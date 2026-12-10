@@ -255,7 +255,9 @@ export async function withBusinessHttpLab(
       });
       return {
         status: response.status,
-        body: await response.json(),
+        body: response.headers.get('content-type')?.startsWith('image/jpeg')
+          ? Buffer.from(await response.arrayBuffer())
+          : await response.json(),
         headers: response.headers,
       };
     };

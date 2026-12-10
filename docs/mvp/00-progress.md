@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-04, 2026-12-10.** Market prepara la
+galería, mantiene una revisión editorial y confirma publicación
+o retiro. Server congela la revisión y persiste recibo y evento.
+La ruta de medios comprueba el puntero vigente y el host antes
+de servir bytes. EC-F1-05 continúa con catálogo público e
+invalidación.
+[QA y evidencia](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
+
 **Nodia Ecommerce — EC-F1-03, 2026-12-10.** Market guarda fichas web
 privadas y variantes ligadas al SKU del negocio. Server comprueba
 revisión, ámbito, combinación y recibo. Precio y oferta provienen

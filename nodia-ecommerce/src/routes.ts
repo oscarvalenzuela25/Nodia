@@ -5,5 +5,6 @@ const storefrontEntry = "routes/StorefrontPage/index.ts";
 
 export default [
   index(storefrontEntry, { id: "storefront-home" }),
+  route("media/:derivativeId/:digest", "routes/storefront-media.ts"),
   route("*", storefrontEntry),
 ] satisfies RouteConfig;

@@ -13,7 +13,7 @@ type BootstrapResult =
   | { status: 308; canonicalHost: string }
   | { status: 404 | 503 };
 
-function serverOrigin(raw: string | undefined): string | null {
+export function serverOrigin(raw: string | undefined): string | null {
   if (!raw || !/^https?:\/\/[^\s/?#]+\/?$/.test(raw)) return null;
   try {
     const url = new URL(raw);

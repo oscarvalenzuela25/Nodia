@@ -17,30 +17,39 @@ import { listingStatus, maxCatalogSearch } from "./listingSchemas";
 import { StoreReadFeedback } from "./StoreReadFeedback";
 import { useStoreDetail } from "./infrastructure/useAdminServices";
 import { useEcommerceListings } from "./infrastructure/useListingServices";
+import type { ListingScope } from "./infrastructure/editorialServices";
 import { isEcommerceAccessError } from "./infrastructure/services";
 import { ecommerceKeys } from "./infrastructure/useServices";
 import { CardActions } from "./styles";
 import type { StoreScope } from "./types";
 
 type ListingTarget = { kind: "new" } | { kind: "existing"; id: string };
+type EditorialTarget = { kind: "editorial"; id: string };
 
 export function PublicationsView({ scope, busy }: { scope: StoreScope; busy: boolean }) {
   const { t } = useTranslation("business");
   const store = useStoreDetail(scope);
   const denied = isEcommerceAccessError(store.error);
-  const canRead = !denied && store.data?.capabilities.includes("store:read")
-    && store.data.capabilities.includes("catalog:write");
+  const capabilities = store.data?.capabilities ?? [];
+  const canEdit = capabilities.includes("catalog:write");
+  const canPublish = capabilities.includes("catalog:publish");
+  const canRead = !denied && capabilities.includes("store:read") && (canEdit || canPublish);
   return (
     <Stack spacing={2} aria-busy={store.isFetching}>
       <StoreReadFeedback error={store.error} loading={store.isLoading} fetching={store.isFetching} retry={store.refetch} />
       {store.data && !denied && !canRead && <Alert severity="error">{t("business:ecommerce.catalog_access_required")}</Alert>}
       {canRead && <ListingWorkspace scope={scope} busy={busy || store.isFetching || store.isError}
-        writable={store.data?.state !== "retired"} />}
+        writable={canEdit && store.data?.state !== "retired"} publishWritable={canPublish} />}
     </Stack>
   );
 }
 
-function ListingWorkspace({ scope, busy, writable }: { scope: StoreScope; busy: boolean; writable: boolean }) {
+function ListingWorkspace({ scope, busy, writable, publishWritable }: {
+  scope: StoreScope;
+  busy: boolean;
+  writable: boolean;
+  publishWritable: boolean;
+}) {
   const { t } = useTranslation("business");
   const client = useQueryClient();
   const mobile = useMediaQuery((theme: Theme) => theme.breakpoints.down("sm"));
@@ -49,13 +58,13 @@ function ListingWorkspace({ scope, busy, writable }: { scope: StoreScope; busy: 
   const [status, setStatus] = useState<ListingStatus>("draft");
   const [search, setSearch] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
-  const [target, setTarget] = useState<ListingTarget>();
+  const [target, setTarget] = useState<ListingTarget | EditorialTarget>();
   const listings = useEcommerceListings(scope, { status, q: search.trim(), cursor: cursors.at(-1) });
   const denied = isEcommerceAccessError(listings.error);
   const items = denied ? undefined : listings.data?.items;
   const disabled = busy || listings.isFetching || denied;
 
-  const open = (next: ListingTarget) => {
+  const open = (next: ListingTarget | EditorialTarget) => {
     origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setTarget(next);
   };
@@ -78,6 +87,8 @@ function ListingWorkspace({ scope, busy, writable }: { scope: StoreScope; busy: 
   const actionLabel = (item: ListingSummary) => t(item.state === "draft" && writable
     ? "business:ecommerce.edit_listing" : "business:ecommerce.read_listing");
   const openListing = (item: ListingSummary) => open({ kind: "existing", id: item.id });
+  const openEditorial = (item: ListingSummary) => open({ kind: "editorial", id: item.id });
+  const editorialLabel = t("business:ecommerce.editorial_open");
 
   return (
     <Stack spacing={2} aria-busy={listings.isFetching}>
@@ -120,6 +131,7 @@ function ListingWorkspace({ scope, busy, writable }: { scope: StoreScope; busy: 
             }] : []),
           ]}
           primaryAction={{ key: "read", label: actionLabel(item), onClick: () => openListing(item) }}
+          actions={[{ key: "editorial", label: editorialLabel, onClick: () => openEditorial(item) }]}
           disabled={disabled} />
       )) : (
         <TableContainer component={Paper} variant="outlined">
@@ -142,10 +154,16 @@ function ListingWorkspace({ scope, busy, writable }: { scope: StoreScope; busy: 
                   <TableCell align="right">{item.variantCount}</TableCell>
                   <TableCell><CatalogReasons codes={item.reasonCodes} /></TableCell>
                   <TableCell align="right">
-                    <Button variant="outlined" disabled={disabled} onClick={() => openListing(item)}
-                      aria-label={t("business:ecommerce.named_action", { action: actionLabel(item), name: item.title })}>
-                      {actionLabel(item)}
-                    </Button>
+                    <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
+                      <Button variant="outlined" disabled={disabled} onClick={() => openListing(item)}
+                        aria-label={t("business:ecommerce.named_action", { action: actionLabel(item), name: item.title })}>
+                        {actionLabel(item)}
+                      </Button>
+                      <Button variant="outlined" disabled={disabled} onClick={() => openEditorial(item)}
+                        aria-label={t("business:ecommerce.named_action", { action: editorialLabel, name: item.title })}>
+                        {editorialLabel}
+                      </Button>
+                    </Stack>
                   </TableCell>
                 </TableRow>
               ))}
@@ -163,9 +181,41 @@ function ListingWorkspace({ scope, busy, writable }: { scope: StoreScope; busy: 
           }}>{t("business:ecommerce.next")}</Button>
         </CardActions>
       )}
-      {!denied && target && <ListingDialogEntry scope={scope} target={target} busy={busy} writable={writable}
-        onClose={close} onSaved={save} />}
+      {!denied && target && (target.kind === "editorial"
+        ? <EditorialDialogEntry scope={{ ...scope, listingId: target.id }} busy={busy} mediaWritable={writable}
+          publishWritable={publishWritable} onClose={close} />
+        : <ListingDialogEntry scope={scope} target={target} busy={busy} writable={writable}
+          onClose={close} onSaved={save} />)}
     </Stack>
+  );
+}
+
+function EditorialDialogEntry({ scope, busy, mediaWritable, publishWritable, onClose }: {
+  scope: ListingScope;
+  busy: boolean;
+  mediaWritable: boolean;
+  publishWritable: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("business");
+  const entry = useQuery({
+    queryKey: ["business-ecommerce-view-code", "listing-editorial"],
+    queryFn: async ({ signal }) => {
+      const { ListingEditorialEntry } = await import("./ListingEditorial");
+      signal.throwIfAborted();
+      return ListingEditorialEntry;
+    },
+    retry: false,
+    staleTime: Infinity,
+    gcTime: Infinity,
+    networkMode: "always",
+  });
+  const Editorial = entry.data;
+  return Editorial ? <Editorial scope={scope} busy={busy} mediaWritable={mediaWritable}
+    publishWritable={publishWritable} onClose={onClose} /> : (
+    <BaseModal open title={t("business:ecommerce.editorial_open")} onClose={onClose}>
+      <StoreReadFeedback error={entry.error} loading={entry.isLoading} fetching={entry.isFetching} retry={entry.refetch} />
+    </BaseModal>
   );
 }
 

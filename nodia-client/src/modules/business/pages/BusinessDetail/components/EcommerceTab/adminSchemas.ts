@@ -12,16 +12,16 @@ export const storeDetail = storeSummary.extend({
   timeZone: z.string().max(64).nullable(),
   templateKey: z.literal("standard").nullable(),
   templateVersion: z.literal(1).nullable(),
-  capabilities: z.array(z.enum(["store:read", "store:manage", "domain:manage", "staff:manage", "catalog:write"])).max(5),
+  capabilities: z.array(z.enum(["store:read", "store:manage", "domain:manage", "staff:manage", "catalog:write", "catalog:publish"])).max(6),
   hasPublication: z.boolean(),
   canonicalHostname: z.string().min(1).max(253).nullable(),
 });
 
-const editorCapability = z.enum(["store:read", "store:manage", "catalog:write"]);
+const editorCapability = z.enum(["store:read", "store:manage", "catalog:write", "catalog:publish"]);
 export const staffMember = z.object({
   userId: positiveId,
   name: z.string().nullable(),
-  capabilities: z.array(editorCapability).max(3).refine(values =>
+  capabilities: z.array(editorCapability).max(4).refine(values =>
     !values.length || values.includes("store:read")),
 });
 

@@ -82,3 +82,48 @@ test("the same compiled handler renders each home with its own HTML, theme and c
   assert.equal(alias.headers.get("cache-control"), "private, no-store");
   assert.ok(!(await alias.text()).includes(secret));
 });
+
+test("a compiled media resource uses the host and rechecks delivery on every request", async (t) => {
+  const secret = "d".repeat(64);
+  const path = "/media/b1569d73-18ec-432e-8761-0ba83e4212ab/" + "f".repeat(64);
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+  const calls = [];
+  let visible = true;
+  const origin = createServer((request, response) => {
+    calls.push({ url: request.url, headers: request.headers });
+    if (request.headers["x-nodia-storefront-host"] !== first.host || !visible) {
+      response.writeHead(404, { "Content-Type": "application/json" });
+      response.end(JSON.stringify({ code: "STOREFRONT_MEDIA_NOT_FOUND" }));
+      return;
+    }
+    response.writeHead(200, { "Content-Type": "image/jpeg" }).end(image);
+  });
+  await new Promise((resolve) => origin.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => origin.close(resolve)));
+  process.env.NODIA_STOREFRONT_SERVER_ORIGIN = "http://127.0.0.1:" + origin.address().port;
+  process.env.NODIA_STOREFRONT_INTERNAL_TOKEN = secret;
+
+  const request = (host) => new Request("https://" + host + path, {
+    headers: {
+      Authorization: "Bearer synthetic-browser-token",
+      Cookie: "session=synthetic",
+      "X-Forwarded-Host": first.host,
+      "X-Nodia-Storefront-Key": "synthetic-override",
+    },
+  });
+  const firstResponse = await renderStorefront(request(first.host));
+  assert.equal(firstResponse.status, 200);
+  assert.equal(firstResponse.headers.get("content-type"), "image/jpeg");
+  assert.equal(firstResponse.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(Buffer.from(await firstResponse.arrayBuffer()), image);
+  assert.equal(calls[0].url, "/api/v1/ecommerce/storefront" + path);
+  assert.equal(calls[0].headers["x-nodia-storefront-key"], secret);
+  assert.equal(calls[0].headers.authorization, undefined);
+  assert.equal(calls[0].headers.cookie, undefined);
+  assert.equal((await renderStorefront(request(second.host))).status, 404);
+  visible = false;
+  const withdrawn = await renderStorefront(request(first.host));
+  assert.equal(withdrawn.status, 404);
+  assert.equal(withdrawn.headers.get("cache-control"), "private, no-store");
+  assert.equal(calls.length, 3);
+});

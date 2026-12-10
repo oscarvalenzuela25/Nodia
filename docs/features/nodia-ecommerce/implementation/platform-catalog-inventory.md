@@ -207,6 +207,7 @@ se verifican en EC-F1-06 y EC-F1-10, respectivamente.
 | `PUT /media` | `{expectedVersion,items:[{mediaId,position,altText}]}`. Sustituye pertenencia/orden del borrador validando unicidad y medios propios listos. Devuelve versión y orden. |
 | `POST /publications` | `{expectedVersion,action,reason?}` con clave y acción `publish` o `withdraw`. Publish devuelve `202 {publicationRequestId,status:"preparing"}` si aún espera derivados o `201` cuando activa en la petición. Withdraw limpia referencia pública en SQL y devuelve versión, dejando efectos de purga observables. |
 | `GET /publications/:publicationRequestId` | `{id,status,listingVersion,publicationId?,catalogRevision?,errorCode?}`. Mismo actor con permiso vigente recupera previa respuesta o estado pendiente. La escritura inicial enlaza el recibo común al intento. |
+| `POST /archive` | `{businessId,expectedVersion}` con clave de intención y `catalog:write`. Archiva la ficha sin publicación vigente. Devuelve su detalle versionado y conserva el historial. |
 
 ### Implementación ordenada
 
@@ -220,6 +221,57 @@ se verifican en EC-F1-06 y EC-F1-10, respectivamente.
 **Errores y recuperación.** `409 VERSION_CONFLICT`, `PUBLICATION_INELIGIBLE`, `MEDIA_NOT_READY` y `MEDIA_INTENT_CONFLICT`. `400` por mime, partes u orden inválidos, `413` por límite, `503` por almacenamiento temporalmente no observable. Una caída entre copia de derivado y commit deja el intento reparable y el medio fuera de la proyección pública. La limpieza actúa sobre el ámbito del intento. Revocar permisos durante preparación impide publicar el intento antiguo.
 
 **Pruebas y terminado.** Publicar/retirar con dos tiendas, intento de asociar medio de tercero, portada/carga privada heredada, media 404 antes de publicar y tras retirar conforme a la barrera F0. Verificar timeout de PUT, repetición, permiso revocado, versión obsoleta, una variante despublicada con otra visible, todas agotadas, rollback de SQL con R2 listo, purga retrasada y limpieza bajo referencias concurrentes. Comprobar PD-06 y compatibilidad de portada legado. Vínculos [ficha, OCR y galería](../../businesses/06-product-detail-publishing-plan.md) y [evidencia previa](../../../evidence/product-detail-pd06-20261202.md).
+
+### Corte implementado en Market y el origen de medios
+
+En **Market → Ecommerce → Publicaciones → Medios y publicación**
+se guardan hasta diez imágenes, con orden, portada y texto
+alternativo. Se pueden cargar JPEG, PNG y WebP de hasta 8 MiB o
+elegir imágenes listas de SKUs ligados a la ficha. Server usa la
+normalización de Productos y prepara una rendición JPEG web de
+hasta 1024 px y 2 MiB. El ingreso admite dos cargas concurrentes
+antes del parser multipart y responde con un error recuperable
+si el cupo está ocupado. Cada tienda puede mantener hasta 30
+intentos vigentes sin asociar a una galería.
+
+La carga reserva una intención antes de escribir al almacenamiento
+privado. Si se pierde la respuesta, el worker comprueba el mismo
+objeto y su digest. La galería sólo vincula medios listos y
+guarda la revisión de la ficha. La vista previa se entrega como
+bytes autenticados, separados del origen público. La importación
+prepara una copia del derivado en el ámbito de la ficha.
+El piloto usa el almacenamiento privado existente, con prefijos
+distintos para fuente y derivado. El renderer tiene su propia
+credencial de acceso al origen HTTP.
+
+`catalog:write` permite editar borradores y medios.
+`catalog:publish` permite leer el borrador, comprobar la galería
+y confirmar publicación o retiro. Ambas capacidades requieren
+`store:read`, módulo y pertenencia efectiva. Publicar exige el
+dominio principal activo, una tienda activa o pausada y al menos
+un SKU de la ficha elegible. Guardar media, publicar y retirar
+avanzan la versión de la ficha. Publicar congela el contenido,
+los precios observados, las variantes y la galería, y cambia
+el puntero vigente en la misma transacción que su recibo y evento.
+Las ediciones posteriores pertenecen a una revisión de borrador.
+En este corte el worker prepara los medios antes de agregarlos a
+la galería. La confirmación con medios listos activa la revisión
+en la misma petición y su recibo permite recuperarla.
+El historial muestra las últimas 20 publicaciones. Archivar una
+ficha tras retirar libera el vínculo activo de los SKUs y conserva
+sus referencias históricas y el slug de la ficha.
+
+La ruta de vitrina `/media/:derivativeId/:digest` consulta el origen
+con la credencial de renderer. Server comprueba dominio, tienda,
+puntero publicado y un SKU vigente antes y después de leer el
+objeto. Retirar la ficha revoca la entrega aunque continúen
+almacenados sus derivados históricos. El origen entrega los medios
+con `private, no-store`. La regeneración de páginas y la calificación
+de CDN consumirán los eventos durables de publicación y retiro en
+EC-F1-05.
+
+[Casos de QA](../../../QA/nodiaEcommerce.md#medios-revisiones-y-publicación--ec-f1-04) ·
+[Evidencia de laboratorio](../../../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
 
 ## EC-F1-05 · API pública, búsqueda y caché
 
