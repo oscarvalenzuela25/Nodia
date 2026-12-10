@@ -1,38 +1,12 @@
 ---
-title: Minimize Serialization at RSC Boundaries
+title: Project Loader Data for the Browser
 impact: HIGH
 impactDescription: reduces data transfer size
-tags: server, rsc, serialization, props
+tags: server, loader, serialization
 ---
 
-## Minimize Serialization at RSC Boundaries
+## Proyectar datos de loader para el navegador
 
-The React Server/Client boundary serializes all object properties into strings and embeds them in the HTML response and subsequent RSC requests. This serialized data directly impacts page weight and load time, so **size matters a lot**. Only pass fields that the client actually uses.
+En React Router, el loader construye los datos que necesita el árbol y su navegación. Usar la proyección pública de Server y seleccionar los campos que la UI usa. Verificar la pertenencia al host antes de serializar. La configuración de sesión, credenciales, PII y objetos internos del Server quedan fuera del HTML y de los datos públicos de navegación.
 
-**Incorrect (serializes all 50 fields):**
-
-```tsx
-async function Page() {
-  const user = await fetchUser()  // 50 fields
-  return <Profile user={user} />
-}
-
-'use client'
-function Profile({ user }: { user: User }) {
-  return <div>{user.name}</div>  // uses 1 field
-}
-```
-
-**Correct (serializes only 1 field):**
-
-```tsx
-async function Page() {
-  const user = await fetchUser()
-  return <Profile name={user.name} />
-}
-
-'use client'
-function Profile({ name }: { name: string }) {
-  return <div>{name}</div>
-}
-```
+Comprobar HTML, respuesta de datos e hidratación con la misma tienda y revisión. Medir bytes y evitar pedir de nuevo en el montaje lo que ya entregó el loader. [Carga de datos en React Router](https://reactrouter.com/start/framework/data-loading) · [Contrato de publicación](../../../../docs/features/nodia-ecommerce/implementation/storefront-seo.md).

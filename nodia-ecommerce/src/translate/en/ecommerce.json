@@ -1,0 +1,17 @@
+{
+  "skip": "Skip to content",
+  "navigation": "Main navigation",
+  "pages": {
+    "home": "Home",
+    "products": "Products",
+    "about": "About us"
+  },
+  "viewProducts": "Browse products",
+  "emptyProducts": "There are no published products yet.",
+  "notFound": "Page unavailable",
+  "notFoundDescription": "You can return to the storefront home page.",
+  "unavailable": "Store temporarily unavailable",
+  "unavailableDescription": "Try loading this page again in a moment.",
+  "goHome": "Back to home",
+  "retry": "Try again"
+}

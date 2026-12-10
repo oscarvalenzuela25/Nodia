@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 
-const FLAGS = ['client', 'server', 'python', 'native', 'contracts', 'docs', 'ci', 'docs_only'];
-const JOBS = ['changes', 'client', 'server', 'python', 'native'];
+const FLAGS = ['client', 'server', 'ecommerce', 'python', 'native', 'contracts', 'docs', 'ci', 'docs_only'];
+const JOBS = ['changes', 'client', 'server', 'ecommerce', 'python', 'native'];
 
 /** A skipped or failed dependency must never turn into a successful required CI check. */
 export function checkResults(needs) {
@@ -17,6 +17,7 @@ export function checkResults(needs) {
   const selected = {
     client: outputs.client === 'true',
     server: outputs.server === 'true' || outputs.contracts === 'true',
+    ecommerce: outputs.ecommerce === 'true',
     python: outputs.python === 'true',
     native: outputs.native === 'true',
   };

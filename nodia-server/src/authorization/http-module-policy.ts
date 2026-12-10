@@ -21,6 +21,32 @@ const productDetailOperations = new Set([
   'PUT :productId/detail/image-uploads/:id/content',
 ]);
 
+const ecommerceOperations = new Set([
+  'GET stores',
+  'POST stores',
+  'GET stores/creation-receipts/:requestKey',
+  'GET stores/:storeId/receipts/:requestKey',
+  'GET stores/:storeId',
+  'PATCH stores/:storeId',
+  'POST stores/:storeId/transitions',
+  'GET stores/:storeId/staff',
+  'PUT stores/:storeId/staff/:userId',
+  'GET stores/:storeId/domains',
+  'POST stores/:storeId/domains',
+  'POST stores/:storeId/domains/:domainId/verify',
+  'POST stores/:storeId/domains/:domainId/canonical',
+  'POST stores/:storeId/domains/:domainId/revoke',
+  'POST stores/:storeId/domains/:domainId/renew',
+  'GET stores/:storeId/content',
+  'PUT stores/:storeId/content/draft',
+  'GET stores/:storeId/categories',
+  'POST stores/:storeId/categories',
+  'GET stores/:storeId/categories/:categoryId',
+  'PATCH stores/:storeId/categories/:categoryId',
+  'PATCH stores/:storeId/categories/:categoryId/status',
+]);
+const ecommerceAssignmentPath = 'ecommerce/businesses/:businessId/products/:productId/category-assignment';
+
 const personalNewsOperations = new Set([
   'GET connections',
   'GET articles',
@@ -173,6 +199,18 @@ function policyForPath(
   }
   if (path === 'businesses/:businessId/cash-mutation-requests') {
     return method === 'GET' && handlerPaths.length === 1 && normalize(handlerPaths[0]) === ':key'
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === 'ecommerce') {
+    return handlerPaths.length === 1 &&
+      ecommerceOperations.has(`${method} ${normalize(handlerPaths[0])}`)
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === ecommerceAssignmentPath) {
+    return handlerPaths.length === 1 && normalize(handlerPaths[0]) === '' &&
+      (method === 'GET' || method === 'PUT')
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
   }

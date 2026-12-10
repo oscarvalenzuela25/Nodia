@@ -12,17 +12,18 @@ ejemplo pertenecen a pruebas. Las rutas se validan con sus APIs.
 
 ## EC-F1-01 — Crear la base de las aplicaciones
 
-**Entrada.** Resultados de host, ámbito y modelo de render de F0 y entrada
-de Market de EC-F0-08. Trabajar en vertical y comprobar una configuración de
-tienda desde el panel y un par de hosts sintéticos.
+**Entrada.** [Cierre técnico de F0](f0-handoff.md) y
+[perfiles sintéticos de vitrina](storefront-pilot-profile.md).
+Comprobar el panel de Market, las dos configuraciones y ambos hosts
+con el mismo artefacto.
 
 1. Ampliar el módulo `nodia-server/src/ecommerce` según el patrón vertical
    de Server. Definir imports de autoridad, Catálogo/Inventario y
    almacenamiento en la frontera que les corresponda. Componer los
    casos de uso, controladores delgados, DTOs, repositorios y worker de
-   trabajos durables según el ticket que los necesite. Agregarlo al
-   [AppModule](../../../../nodia-server/src/app.module.ts) y revisar
-   [política HTTP](../../../../nodia-server/src/authorization/http-module-policy.ts),
+   trabajos durables según el ticket que los necesite. Conservar el
+   registro existente en [AppModule](../../../../nodia-server/src/app.module.ts)
+   y revisar la [política HTTP](../../../../nodia-server/src/authorization/http-module-policy.ts),
    arranque compilado, guards y registro de entidades/migraciones.
 2. Conectar las vistas a `/business/:id?section=ecommerce` mediante la
    entrada desarrollada en F0. La sesión y autoridad del destino
@@ -63,6 +64,39 @@ el router privado comprueba sesión/módulo y la tienda pública renderiza
 la configuración correcta para A/B. El build y CI reproducen la versión a
 partir de los lockfiles. Curl o el cliente HTTP de pruebas y el navegador
 verifican 200, 404 y error de dependencia desde las entradas normales.
+
+### Base implementada
+
+`nodia-ecommerce` compila un artefacto React Router Framework Mode con
+React, Vite, TypeScript y MUI/Emotion. La plantilla `standard` v1 toma la
+identidad y el contenido del host. Un transporte Axios del servidor
+valida la respuesta con Zod. i18next traduce la interfaz en español e
+inglés. El HTML trae título, descripción, canonical y CSS de la tienda
+desde la primera respuesta. Las rutas son `/`, `/productos` y
+`/paginas/nosotros` cuando la revisión muestra esa sección.
+
+Nodia Server atiende `GET /api/v1/ecommerce/storefront/bootstrap` con
+`X-Nodia-Storefront-Key` y `X-Nodia-Storefront-Host`. El renderer fija el
+origen con `NODIA_STOREFRONT_SERVER_ORIGIN` y ambos procesos reciben el
+mismo `NODIA_STOREFRONT_INTERNAL_TOKEN` del entorno. El dominio canónico
+activo recibe la revisión publicada de su tienda activa o pausada.
+Un alias activo recibe sólo el destino canónico en ese contrato privado.
+La vitrina convierte ese destino en una redirección de navegación.
+[Dominio y verificación de EC-F1-02](platform-catalog-inventory.md#corte-de-vitrina). La lectura cruza dominio, tienda y publicación por
+`business_id` y `store_id`. Los borradores siguen en el carril privado
+de Market. La proyección de esta fase lleva `acceptsNewOrders: false`.
+
+En `nodia-ecommerce`, ejecutar `npm ci`, `npm run typecheck`,
+`npm run lint`, `npm test`, `npm run build` y `npm run test:build`.
+`npm run start` sirve el build en loopback para QA. `runtime/render.mjs`
+expone `renderStorefront(request)` para generar los documentos desde ese
+mismo build. El laboratorio mapea los hosts `.test` a loopback y esas
+respuestas llevan `noindex`. El job Ecommerce de CI valida el paquete y
+Server comprueba la frontera HTTP con PostgreSQL descartable.
+
+[Resultados y reproducción de EC-F1-01](../../../evidence/ecommerce-f1-01-two-stores-20261210.md) ·
+[Casos de QA](../../../QA/nodiaEcommerce.md) ·
+[Gestión de tienda y dominio · EC-F1-02](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración).
 
 ## Reglas de interacción y datos
 

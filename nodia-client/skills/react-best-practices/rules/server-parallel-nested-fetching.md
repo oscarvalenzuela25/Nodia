@@ -2,12 +2,12 @@
 title: Parallel Nested Data Fetching
 impact: CRITICAL
 impactDescription: eliminates server-side waterfalls
-tags: server, rsc, parallel-fetching, promise-chaining
+tags: server, parallel-fetching, promise-chaining
 ---
 
 ## Parallel Nested Data Fetching
 
-When fetching nested data in parallel, chain dependent fetches within each item's promise so a slow item doesn't block the rest.
+When fetching nested data in parallel, chain dependent fetches within each item's promise so a slow item doesn't block the rest. For a catalog list, prefer a single scoped projection or a bounded batch over a request per item.
 
 **Incorrect (a single slow item blocks all nested fetches):**
 

@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 9,
+  "revision": 13,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "Plan de catálogo web y publicación por tienda. Existe una selección editorial previa en Negocios."
+    "status": "partial",
+    "notes": "EC-F1-02 verifica dominio principal, aliases y retirada en la base pública. Fichas y publicación editorial siguen en desarrollo."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -52,12 +52,28 @@
     {
       "path": "docs/features/businesses/06-product-detail-publishing-plan.md",
       "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/category-assignment.controller.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/client-and-storefront.md",
+      "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/storefront/storefront.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Especificación candidata de Market y SEO del 2026-12-07. Comprobación funcional pendiente."
+    "checked_on": "2026-12-10",
+    "evidence_paths": [
+      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
+      "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
+      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md"
+    ],
+    "notes": "Rutas vigentes verificadas con la misma build. Alias al principal, 404 al revocar y borradores aislados."
   },
   "approval": null
 }
@@ -74,10 +90,19 @@ Ecommerce proyectaría fichas públicas de producto, categorías, ofertas y
 variantes por tienda. La [ficha privada de Negocios](../../businesses/features/product-detail-and-publication.md)
 ya documenta `is_publish` y su revisión editorial. La publicación en una tienda
 y la disponibilidad para vender son estados propuestos de Ecommerce.
-Los productos se cargan en Market → Productos. F0 prevé categorías planas
-administradas desde Ecommerce. En la ficha privada, el dueño o
-`super_admin` abre un selector para asignar varias categorías a cada
-producto. La tienda pública usa una revisión publicada desde F1.
+Los productos se cargan en Market → Productos. EC-F0-09 permite al
+dueño o `super_admin` administrar categorías planas desde Ecommerce y
+asignar varias por producto en su ficha. El botón abre un selector
+paginado al pulsarlo. Archivar conserva los vínculos existentes y cierra
+la categoría para nuevas asignaciones. EC-F1-01 lee una revisión
+publicada por dominio y sirve Inicio, Productos y Nosotros cuando
+corresponde. En el ensayo las revisiones se sembraron en PostgreSQL y la
+compra quedó desactivada.
+EC-F1-02 permite registrar y verificar dominios desde Market. La vitrina
+redirige los alias activos al dominio principal de su propia tienda.
+Los dominios pendientes y revocados quedan fuera de la resolución.
+[Dominios A/B](../../../../evidence/ecommerce-f1-02-store-domains-20261210.md) ·
+[Comprobación A/B](../../../../evidence/ecommerce-f1-01-two-stores-20261210.md).
 F1.1 contempla catálogo público con productos simples y variantes
 básicas ligadas a SKUs, categorías de F0 y un dominio existente del
 comercio. La publicación habilita su presencia en el sitemap del
@@ -91,9 +116,12 @@ ilustrativos. F2 propone colecciones manuales y filtros publicados
 según los atributos de cada tienda.
 [Boceto y estados](../../../../features/nodia-ecommerce/implementation/storefront-design.md).
 La entrega candidata genera sólo las páginas afectadas por cambios en
-la publicación y las sirve desde CDN. La cotización comprueba los
-precios y existencias vigentes en Server.
+la publicación y las sirve desde Nginx. El CDN cachea primero los
+assets versionados. EC-F0-03 observó HTML y metadatos equivalentes
+en laboratorio. La vigencia por dominio se comprueba en la adopción.
+La cotización comprueba los precios y existencias vigentes en Server.
 [Render y SEO](../../../../features/nodia-ecommerce/implementation/storefront-seo.md) ·
+[Verificación de laboratorio](../../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md) ·
 [Alcance F0](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §3](../../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata).
 
@@ -150,7 +178,8 @@ entrega de la revisión esperada.
 
 ## Integración y evidencia
 
-- [ ] Comprobados DTOs, catálogo por host, publicación y retiro desde la tienda.
+- [x] Comprobada la base de Inicio, Productos y Nosotros por host y revisión con un build.
+- [ ] Comprobados el catálogo por SKU, el flujo editorial de publicación y el retiro desde la tienda.
 - [ ] Verificados autoridad, vigencia de precio y coexistencia con POS/OCR.
 - [ ] Resuelta integración conversacional y evidencia por alcance si se solicita.
 
@@ -167,3 +196,6 @@ entrega de la revisión esperada.
 | 7 | Boceto de Inicio, Catálogo y Ficha con un comercio ficticio. | Contexto de discovery | Revisar composición y estados en móvil y escritorio. |
 | 8 | Segunda marca de prueba y extensión candidata de navegación y filtros. | Contexto de discovery | Validar plantillas, colecciones y variantes por tienda. |
 | 9 | Recorrido del dueño en Market desde configurar hasta comprobar la revisión visible. | Contexto de discovery | Revisar estados y validar autoridad, recibo y entrega por separado. |
+| 10 | Equivalencia de HTML y regeneración selectiva verificadas en A/B. | Contexto candidato | Implementar el módulo y verificar la entrega y el retiro con los dominios piloto. |
+| 12 | Base pública por host y revisión comprobada en EC-F1-01. | Contexto candidato | Dominio comercial, proyección de SKU y publicación editorial. |
+| 13 | Dominio principal, aliases y retiro comprobados con Server en EC-F1-02. | Contexto candidato | Catálogo por SKU y publicación editorial. |

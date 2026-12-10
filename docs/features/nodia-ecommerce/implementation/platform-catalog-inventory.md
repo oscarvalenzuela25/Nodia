@@ -51,6 +51,58 @@ La configuración pública de nombre, idioma, moneda y plantilla es propiedad de
 
 **Pruebas y terminado.** Con Nest/PostgreSQL aislados, crear dos negocios y hosts con el mismo binario. Probar carrera entre activaciones de dos tiendas del mismo negocio, dos registros del mismo host canónico, desafío expirado, DNS correcto/TLS pendiente, cambio de canónico en concurrencia, revocación durante verificación y error de infraestructura sin activar la tienda. Verificar tienda de tercero, permiso revocado con UI abierta, negocio equivocado y dueño frente a colaborador sólo lector. Confirmar redirección, activación pública sin checkout, habilitación de sandbox sin efecto en live, rechazo de habilitación live con evidencia ajena, pausa concurrente con intento, conciliación de pendientes y release con ambas tiendas. Documentar operador responsable, endpoints medidos y recibos observados. [Ámbito de Negocios](../../../../nodia-server/src/business-access/business-access.ts) y [transacción de autoridad](../../../../nodia-server/src/authorization/authority-transaction.ts).
 
+### Corte de vitrina
+
+Market amplía la tienda única de cada negocio con **Configuración**,
+**Dominios** y **Permisos**. Conserva el GET de resumen de F0. El GET
+por tienda entrega la configuración vigente, versión, dominio principal,
+presencia de revisión pública y capacidades efectivas. Cambiar nombre,
+idioma o zona edita la configuración privada. La revisión pública
+permanece asociada al contenido que ya se publicó. La moneda se fija
+en el alta de F0. Las secciones y categorías usan sus editores existentes.
+
+El dueño y `super_admin` gestionan dominios y el ciclo de la tienda.
+Pueden conceder lectura o lectura y edición de configuración a un
+colaborador activo del negocio. La edición delegada aplica sólo a ese
+recurso. El servidor vuelve a comprobar colaboración, módulo y permiso
+en cada comando y al recuperar su recibo. La lista privada de
+colaboradores pagina por ID. La compra sigue desactivada durante F1.1
+según la [secuencia confirmada](f1-scope.md#secuencia-confirmada).
+
+1. Desde Dominios, registrar un nombre exacto. Server normaliza su
+   forma IDNA y reserva el host mediante la restricción de PostgreSQL.
+   La lectura autorizada muestra nombre, valor TXT y vencimiento.
+2. El operador del dominio instala el TXT en
+   `_nodia-storefront.<host>`. Operación de Nodia prepara el vhost con
+   un certificado válido y el marcador `nodia-ecommerce <host>` en
+   `/.well-known/nodia-ecommerce`. Preparar ese marcador con el host
+   fijo del vhost. La ruta predeterminada del ingreso devuelve `404`.
+3. **Verificar dominio** registra el intento y responde `202`.
+   El proceso de Server reclama el trabajo en PostgreSQL y verifica
+   TXT y HTTPS fuera de la transacción. HTTPS sale al ingreso configurado
+   por Operación, con SNI y validación de certificado del dominio
+   solicitado. El navegador del comercio consulta el progreso en
+   Dominios. Renovar un desafío vencido genera otro valor TXT.
+4. Elegir **Definir como principal** después de comprobar TLS. Activar
+   desde Configuración con la revisión vigente. La vitrina requiere una
+   proyección publicada para abrir. Publicar esa proyección desde
+   Market corresponde a EC-F1-04.
+5. Cambiar principal o revocar un dominio registra auditoría y las
+   rutas afectadas. Revocar el último principal pausa la tienda activa
+   y deja de resolver el host. Retirar la tienda revoca sus dominios.
+   El bootstrap privado devuelve el destino de un alias como dato.
+   La vitrina emite el `308` en la lectura de comprador.
+
+Server requiere una clave separada para los desafíos y un ingreso
+HTTPS configurado por Operación para completar la verificación.
+Las opciones están en el [ejemplo de entorno](../../../../nodia-server/.env.example).
+El ensayo parte de los hosts sintéticos. El alta de un dominio del
+comercio, el aprovisionamiento de TLS y la convergencia en sus cachés
+se verifican durante la adopción.
+
+[Casos de QA](../../../QA/nodiaEcommerce.md#tienda-dominios-y-permisos--ec-f1-02) ·
+[Evidencia de laboratorio](../../../evidence/ecommerce-f1-02-store-domains-20261210.md).
+
 ## EC-F1-03 · Ficha, SKU, variante, colección y precio
 
 **Cobertura** CAT-01, CAT-02 y base de CAT-03. **Depende de** EC-F1-02 para ámbito y F0 para unidades, precio y límite de combinaciones. **Entrega** catálogo editorial en borrador ligado a SKUs del negocio.

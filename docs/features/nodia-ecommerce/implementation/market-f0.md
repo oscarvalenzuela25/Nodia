@@ -1,6 +1,6 @@
 # F0 — Ecommerce dentro de Market
 
-> Ajuste solicitado el 2026-12-07. Alcance y contratos candidatos.
+> Ajuste solicitado el 2026-12-07. EC-F0-08 y EC-F0-09 tienen implementación local verificada.
 > Relevamiento de `origin/development` en `0e826d7d6`.
 
 [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) ·
@@ -77,6 +77,9 @@ hosts públicos puede avanzar por su propio carril.
    de tienda que permite una lectura real
    `GET /api/v1/ecommerce/stores?businessId=…`. Aplicar el guard
    `/business`, sesión, dueño o `super_admin` y filtro SQL por negocio.
+   Comprobar dueño o `super_admin` en Server aunque Negocios permita
+   al colaborador activo editar el SKU propio.
+   [Resultado de autoridad vigente](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md#datos-y-permisos).
    Probar respuesta vacía y tienda existente con fixtures de laboratorio.
    Iniciar la lectura en Client después del montaje. Resolver la
    visibilidad del tab usando el negocio y la sesión ya disponibles.
@@ -107,6 +110,24 @@ apertura directa, fallo de import y de API con
 reintento local, salida durante carga, cambio A→B y cambio móvil/escritorio
 con el panel abierto. Medir el diferencial del grafo/transferencia con
 el perfil de [DESIGN §10](../../../../nodia-client/DESIGN.md#10-rendimiento-y-estabilidad-en-móvil-y-escritorio).
+
+### Contrato implementado en EC-F0-08
+
+- `GET /api/v1/ecommerce/stores?businessId=<uuid>` devuelve `{ "store": null }`
+  o `{ "store": { "id": "...", "businessId": "...", "displayName": "..." } }`.
+  Aplica `Cache-Control: private, no-store`, la autoridad de `/business`
+  y el ámbito de dueño o `super_admin`. Una solicitud inválida da
+  `400`, una sesión ausente o revocada `401` y la falta de módulo `403`.
+  Un negocio fuera del ámbito de Ecommerce o inexistente devuelve `404`.
+- La migración `1794260000000` crea la identidad de tienda con una fila
+  por negocio, FK a `businesses` y unicidad del par `(business_id,id)`.
+  La reversión comprueba que la tabla esté vacía bajo lock.
+  F1 ampliará la unicidad por estado conforme al
+  [modelo de plataforma](platform-catalog-inventory.md#modelo-y-contrato).
+- La entrada local muestra el nombre persistido o el aviso de tienda sin
+  configurar. EC-F0-09 incorpora el alta, el borrador y las categorías.
+
+[Verificación en navegador y PostgreSQL](../../../evidence/ecommerce-f0-08-market-activation-20261210.md).
 
 ## EC-F0-09 — Borrador de secciones y categorías
 
@@ -205,7 +226,7 @@ para montar las secciones de la revisión publicada e incluye sólo las
 opcionales habilitadas. El switch modifica la configuración guardada
 con la acción **Guardar borrador**.
 
-### Contratos candidatos de datos y API
+### Contratos de datos y API
 
 | Recurso | Contrato mínimo |
 | --- | --- |
@@ -219,6 +240,37 @@ con la acción **Guardar borrador**.
 | Borrador | Usar `GET /content` y `PUT /content/draft` bajo `/api/v1/ecommerce/stores/:storeId`. Guardar la revisión interna validada y devolver su recibo. |
 | Categorías | Usar `GET/POST /categories` y cambios versionados en `/categories/:categoryId` bajo la tienda. Las acciones de archivo y reactivación reciben motivo/confirmación cuando afecten vínculos. |
 | Asignación desde Producto | Proponer `GET/PUT /api/v1/ecommerce/businesses/:businessId/products/:productId/category-assignment`. GET devuelve estado de configuración, selección, revisión y candidatos acotados con cursor de búsqueda. PUT recibe `{storeId,expectedVersion,categoryIds}` y comprueba autoridad, negocio y tienda de cada recurso. Sólo la acción de editar dispara estas lecturas. |
+
+### Contrato de EC-F0-09 en el candidato local
+
+- El alta recibe nombre, locale BCP 47, moneda ISO y zona IANA. Registra
+  la plantilla `standard` versión `1`, la tienda, el contenido inicial y
+  su recibo en una transacción. Una identidad creada en EC-F0-08 conserva
+  su ID al confirmarse por primera vez.
+- Las rutas de contenido y categorías incluyen `businessId` además del
+  `storeId`. Las consultas privadas devuelven `Cache-Control: private, no-store`.
+  Las acciones versionadas reciben `expectedVersion` como string decimal
+  e `Idempotency-Key` UUID v4. Actores con sesión y autoridad vigente
+  recuperan su resultado antes de volver a ejecutar una intención.
+- El recibo de alta se lee en `GET /stores/creation-receipts/:requestKey?businessId=…`.
+  Para otros comandos, usar `GET /stores/:storeId/receipts/:requestKey?businessId=…&operation=…`
+  bajo `/api/v1/ecommerce`. El cuerpo lleva `receipt: null` o un recibo
+  con la clave, la operación y el resultado. El servidor separa
+  `VERSION_CONFLICT` de `IDEMPOTENCY_KEY_REUSED`.
+- Las categorías salen en páginas limitadas. El filtro recibe
+  `status=active|inactive|all`, `search`, `cursor` y `limit`.
+  La vista de detalle `GET /categories/:categoryId` permite comparar
+  una edición si cambia el nombre, slug o actividad. El archivo y la
+  reactivación usan `PATCH /categories/:categoryId/status`. Si hay
+  asignaciones, el comando pide un motivo. La asignación se guarda
+  con revisión propia y conserva los vínculos históricos inactivos.
+- Las migraciones aditivas de contenido y asignaciones conservan las filas
+  base de Negocios y la identidad de tienda. Las FKs compuestas validan
+  el ámbito entre tienda, producto y categoría. La reversión protege las
+  filas guardadas y el escritor bloquea el negocio antes de cambiar sus
+  agregados.
+
+[QA de EC-F0-09](../../../evidence/ecommerce-f0-09-market-draft-20261210.md).
 
 ## Decisiones de primera versión
 
@@ -242,5 +294,5 @@ I1–I6 recogen las respuestas del usuario del 2026-12-07.
 | EC-F0-MKT-03 · Borrador y autoridad | Configurar dos tiendas en un artefacto. Comprobar Inicio y Productos obligatorios y los switches de Nosotros, Contacto y Preguntas frecuentes apagados al crear. Guardar contenido, apagar, recargar y volver a encender. Incluir orden de preguntas, formato de contacto, permiso revocado y datos de otro negocio. Usar roles aislados para autorización y una cuenta `super_admin` en QA funcional. |
 | EC-F0-MKT-04 · Productos | Dar de alta un producto en Productos y abrir su ficha. Comprobar cero llamadas de categorización antes del editor y una lectura acotada al abrirlo. Asignar dos categorías, reabrir y probar archivo, categoría ajena y edición simultánea. Cotejar ficha y elegibilidad POS/OCR. |
 
-Estas son pruebas planificadas. La primera ronda de F0 y la adopción en
-un ambiente funcional registran resultados propios.
+Los resultados locales están en la [evidencia de EC-F0-08](../../../evidence/ecommerce-f0-08-market-activation-20261210.md)
+y [EC-F0-09](../../../evidence/ecommerce-f0-09-market-draft-20261210.md).

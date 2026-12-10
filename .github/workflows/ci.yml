@@ -67,6 +67,7 @@ jobs:
     outputs:
       client: ${{ steps.changes.outputs.client }}
       server: ${{ steps.changes.outputs.server }}
+      ecommerce: ${{ steps.changes.outputs.ecommerce }}
       python: ${{ steps.changes.outputs.python }}
       native: ${{ steps.changes.outputs.native }}
       contracts: ${{ steps.changes.outputs.contracts }}
@@ -295,6 +296,15 @@ jobs:
         env:
           DOTENV_CONFIG_PATH: /dev/null
         run: node test/market-shopping-lists.integration.mjs
+      - name: Verify Ecommerce drafts, category assignments, administration and storefront scope on disposable PostgreSQL
+        env:
+          DOTENV_CONFIG_PATH: /dev/null
+        run: |
+          node test/business-ecommerce-store.integration.mjs
+          node test/business-ecommerce-draft.integration.mjs
+          node test/business-ecommerce-storefront.integration.mjs
+          node test/business-ecommerce-store-admin.integration.mjs
+          node test/business-ecommerce-domains.integration.mjs
       - name: Verify NodiaAI Market Lists and Business Cash authority on disposable PostgreSQL
         env:
           DOTENV_CONFIG_PATH: /dev/null
@@ -346,6 +356,37 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
+
+  ecommerce:
+    name: Ecommerce - typecheck, lint, tests and build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.ecommerce == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: nodia-ecommerce
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: nodia-ecommerce/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck the generated route types and app
+        run: npm run typecheck
+      - name: Lint the storefront
+        run: npm run lint
+      - name: Run storefront contract tests
+        run: npm test
+      - name: Build the storefront
+        run: npm run build
+      - name: Verify HTML from the compiled storefront
+        run: npm run test:build
 
   python:
     name: Python adapter - isolated unit tests
@@ -411,7 +452,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [changes, client, server, python, native]
+    needs: [changes, client, server, ecommerce, python, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
