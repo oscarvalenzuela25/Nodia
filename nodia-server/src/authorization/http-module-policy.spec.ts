@@ -39,6 +39,17 @@ describe('HTTP module policy', () => {
       [controller, 'POST', 'stores'],
       [controller, 'GET', 'stores/creation-receipts/:requestKey'],
       [controller, 'GET', 'stores/:storeId/receipts/:requestKey'],
+      [controller, 'GET', 'stores/:storeId'],
+      [controller, 'PATCH', 'stores/:storeId'],
+      [controller, 'POST', 'stores/:storeId/transitions'],
+      [controller, 'GET', 'stores/:storeId/staff'],
+      [controller, 'PUT', 'stores/:storeId/staff/:userId'],
+      [controller, 'GET', 'stores/:storeId/domains'],
+      [controller, 'POST', 'stores/:storeId/domains'],
+      [controller, 'POST', 'stores/:storeId/domains/:domainId/verify'],
+      [controller, 'POST', 'stores/:storeId/domains/:domainId/canonical'],
+      [controller, 'POST', 'stores/:storeId/domains/:domainId/revoke'],
+      [controller, 'POST', 'stores/:storeId/domains/:domainId/renew'],
       [controller, 'GET', 'stores/:storeId/content'],
       [controller, 'PUT', 'stores/:storeId/content/draft'],
       [controller, 'GET', 'stores/:storeId/categories'],
@@ -55,7 +66,7 @@ describe('HTTP module policy', () => {
         match: 'all',
       });
     }
-    expect(resolveHttpModulePolicy([controller], ['stores/:storeId'], 'GET')).toBeUndefined();
+    expect(resolveHttpModulePolicy([controller], ['stores/:storeId'], 'DELETE')).toBeUndefined();
     expect(resolveHttpModulePolicy([controller], ['stores/:storeId/content/draft'], 'POST')).toBeUndefined();
     expect(resolveHttpModulePolicy([assignment], [''], 'POST')).toBeUndefined();
     expect(resolveHttpModulePolicy([assignment], ['other'], 'GET')).toBeUndefined();
