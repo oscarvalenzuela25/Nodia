@@ -1,4 +1,10 @@
 {
+  "ecommerce": {
+    "tab": "Ecommerce",
+    "store": "Store settings",
+    "not_configured": "This business has not set up an ecommerce store yet.",
+    "access_denied": "You do not have access to this business’s store."
+  },
   "market_lists": {
     "market": "Market",
     "title": "Lists",

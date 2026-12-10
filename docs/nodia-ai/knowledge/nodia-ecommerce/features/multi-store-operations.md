@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "El alta, aislamiento, dominio y operación independiente por comercio se encuentran en diseño."
+    "status": "partial",
+    "notes": "EC-F0-08 verifica la entrada privada a Market y la lectura por negocio. Alta, borrador, dominios y operación siguen por etapas."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -32,12 +32,18 @@
     {
       "path": "docs/features/nodia-ecommerce/integrations-and-chile.md",
       "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Especificación candidata de Market del 2026-12-07. Comprobación funcional pendiente."
+    "checked_on": "2026-12-10",
+    "evidence_paths": [
+      "docs/evidence/ecommerce-f0-08-market-activation-20261210.md"
+    ],
+    "notes": "Candidato local de EC-F0-08 con Client y PostgreSQL aislado."
   },
   "approval": null
 }
@@ -53,11 +59,12 @@ El contrato técnico propone publicación del contenido, control separado de nue
 La propuesta permite habilitar una tienda para un negocio con configuración
 propia y verificar el proceso con dos comercios. El dominio es un alias
 verificado de una tienda. Su ID conserva identidad aunque se cambie el dominio.
-El operador abre Negocios → Market → Ecommerce en el negocio autorizado.
-En F0, el dueño o `super_admin` abre el panel para guardar el borrador
-interno y gestionar categorías planas. La plantilla mantiene Inicio y
-Productos y permite activar Nosotros, Contacto y Preguntas frecuentes
-por tienda.
+En el candidato local, el dueño o `super_admin` abre
+Negocios → Market → Ecommerce en el negocio autorizado. La lectura
+muestra el nombre registrado o el aviso de tienda sin configurar.
+EC-F0-09 incorpora el borrador interno y las categorías planas.
+La plantilla mantiene Inicio y Productos y permite activar Nosotros,
+Contacto y Preguntas frecuentes por tienda.
 [F0 de Market](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).
 
@@ -73,7 +80,7 @@ por tienda.
 
 | Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
 | --- | --- | --- | --- |
-| Consultar configuración | Lectura de estado por tienda | Sin registrar | PENDIENTE de DTO. Mostrar status de dominio y etiquetas de conexiones. |
+| Consultar tienda | Lectura privada por negocio | Sin registrar | EC-F0-08 implementa `GET /api/v1/ecommerce/stores?businessId=…`. Devuelve `store: null` o `id`, `businessId` y `displayName`. Dominio y conexiones corresponden a fases posteriores. |
 | Guardar secciones y gestionar categorías | Configuración administrativa interna | Sin registrar | F0 prevé guardar contenido y switches del borrador y crear, editar o archivar categorías planas. Las secciones opcionales empiezan desactivadas. |
 | Preparar tienda y dominio | Operación administrativa con efecto externo eventual | Sin registrar | PENDIENTE de caso de uso. Confirmar ajustes y acreditar control. |
 | Pausar o exportar | Estado comercial o artefacto privado | Sin registrar | PENDIENTE de contrato. Resolver alcance y conservación de efectos pendientes. |
@@ -108,7 +115,8 @@ PENDIENTE de precondiciones y recibos en Server.
 
 ## Integración y evidencia
 
-- [ ] Contrastados actores, DNS/TLS, exportaciones y operación del mismo artefacto para dos negocios.
+- [x] Verificadas la lectura, autoridad y separación de dos negocios en [EC-F0-08](../../../../evidence/ecommerce-f0-08-market-activation-20261210.md).
+- [ ] Contrastados DNS/TLS, exportaciones y operación del mismo artefacto para dos negocios.
 - [ ] Comprobados revocación, rechazo de cruce de ámbitos y recuperación tras fallo.
 - [ ] Resuelta integración conversacional y publicación si se solicita.
 
@@ -119,3 +127,4 @@ PENDIENTE de precondiciones y recibos en Server.
 | 1 | Alta y retirada candidatas en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md). | Contexto documental | F0 y contrato de administración. |
 | 2 | Alta, trabajos y retención detallados. | Contexto candidato | Validar permisos, dominios y recuperación desde F0. |
 | 3 | Borrador de secciones fijas y categorías en Market para dueño o `super_admin`. | Contexto candidato | Comprobar el panel y el borrador en F0. |
+| 4 | Pestaña y lectura autenticada comprobadas en el candidato local. | Contexto candidato | Alta y borrador en EC-F0-09. |

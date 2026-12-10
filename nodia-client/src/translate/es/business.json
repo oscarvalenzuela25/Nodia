@@ -1,4 +1,10 @@
 {
+  "ecommerce": {
+    "tab": "Ecommerce",
+    "store": "Configuración de tienda",
+    "not_configured": "Este negocio todavía no tiene una tienda configurada.",
+    "access_denied": "No tienes acceso a la tienda de este negocio."
+  },
   "market_lists": {
     "market": "Market",
     "title": "Listas",

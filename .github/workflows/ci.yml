@@ -295,6 +295,10 @@ jobs:
         env:
           DOTENV_CONFIG_PATH: /dev/null
         run: node test/market-shopping-lists.integration.mjs
+      - name: Verify Ecommerce store scope and migration on disposable PostgreSQL
+        env:
+          DOTENV_CONFIG_PATH: /dev/null
+        run: node test/business-ecommerce-store.integration.mjs
       - name: Verify NodiaAI Market Lists and Business Cash authority on disposable PostgreSQL
         env:
           DOTENV_CONFIG_PATH: /dev/null

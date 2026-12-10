@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "Plan de tiendas para comercios, con storefront público y administración en Nodia Client."
+    "status": "partial",
+    "notes": "Pestaña de Market y lectura privada de tienda verificadas en el candidato local. Borradores, categorías y tienda pública por etapas."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -32,12 +32,18 @@
     {
       "path": "docs/architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md",
       "kind": "specification"
+    },
+    {
+      "path": "nodia-client/src/modules/business/pages/BusinessDetail/BusinessDetail.tsx",
+      "kind": "implementation"
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Especificación candidata de Market del 2026-12-07. Comprobación funcional pendiente."
+    "checked_on": "2026-12-10",
+    "evidence_paths": [
+      "docs/evidence/ecommerce-f0-08-market-activation-20261210.md"
+    ],
+    "notes": "Candidato local de EC-F0-08 con Client y PostgreSQL aislado."
   },
   "approval": null
 }
@@ -69,12 +75,12 @@ conserva la cobertura objetivo por etapa.
 
 ## Módulos y autoridad
 
-En F0, la entrada administrativa prevista es Negocios → Market → Ecommerce
-en `/business/:id?section=ecommerce`. La pestaña carga el panel y las
-consultas al seleccionarla. Server resuelve sesión, autoridad de
-`/business`, acción, negocio y tienda. El dueño y `super_admin` editan
-un borrador interno con Inicio y Productos fijos, secciones opcionales
-con switch y categorías planas. El storefront público se incorpora en F1
+EC-F0-08 incorpora Negocios → Market → Ecommerce en
+`/business/:id?section=ecommerce`. El dueño o `super_admin` abre el
+panel y activa la lectura de tienda con una sesión y el módulo `/business`
+autorizados. La vista muestra el nombre registrado o un estado vacío.
+EC-F0-09 incorpora el borrador con Inicio y Productos fijos, switches
+para secciones opcionales y categorías planas. F1 abre la tienda pública
 con catálogo publicado y sesión de comprador.
 [F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Política común de módulos](../../../mvp/89-module-access-and-user-data-scope.md) ·
@@ -84,7 +90,7 @@ con catálogo publicado y sesión de comprador.
 
 | Función | Ficha | Implementación | Integración NodiaAI | Destino operativo |
 | --- | --- | --- | --- | --- |
-| Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Planificada | Sin registrar | Negocios → Market → Ecommerce |
+| Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Lectura privada local. Alta y dominio por etapas. | Sin registrar | Negocios → Market → Ecommerce |
 | Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Planificada | Sin registrar | Tienda pública y administración en Market |
 | Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | Tienda pública y operación en Market |
 | Madurez, mercados e integraciones | [Evolución funcional](features/growth-and-extensibility.md) | Planificada | Sin registrar | PENDIENTE por función |
@@ -110,4 +116,5 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | --- | --- | --- | --- |
 | 1 | Plan de producto y vocabulario inicial. | [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) | Fichas candidatas e índice de conocimiento. |
 | 2 | Secuencia técnica y pruebas por ticket. | [Implementación](../../../features/nodia-ecommerce/implementation/README.md) | Contexto candidato. |
-| 3 | Administración en Market, carga por activación, borrador y categorías. | [F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) | Contexto candidato. Verificación funcional pendiente. |
+| 3 | Administración en Market, carga por activación, borrador y categorías. | [F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) | Contexto candidato. |
+| 4 | Entrada y consulta privada en el candidato local. | [QA EC-F0-08](../../../evidence/ecommerce-f0-08-market-activation-20261210.md) | Integración conversacional sin registrar. |

@@ -31,6 +31,16 @@ describe('HTTP module policy', () => {
     expect(resolveHttpModulePolicy(preferences, ['other-type'], 'GET')).toBeUndefined();
   });
 
+  it('requires the Business module only for the registered Ecommerce read', () => {
+    const controller = ['ecommerce'];
+    expect(resolveHttpModulePolicy(controller, ['stores'], 'GET')).toEqual({
+      routes: ['/business'],
+      match: 'all',
+    });
+    expect(resolveHttpModulePolicy(controller, ['stores'], 'POST')).toBeUndefined();
+    expect(resolveHttpModulePolicy(controller, ['stores/:id'], 'GET')).toBeUndefined();
+  });
+
   it('requires the CV module for exact profile, generation, PDF and version operations', () => {
     const controller = ['nodia-cv'];
     for (const [method, path] of [
