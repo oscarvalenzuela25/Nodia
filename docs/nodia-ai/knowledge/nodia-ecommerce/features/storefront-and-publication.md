@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 11,
+  "revision": 12,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F0-09 comprobó las categorías y asignación privada desde la ficha de un SKU. Las proyecciones públicas y la publicación corresponden a F1."
+    "notes": "EC-F0-09 comprobó la asignación privada de categorías desde un SKU. EC-F1-01 comprobó la base pública por host y revisión de tienda."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -56,14 +56,19 @@
     {
       "path": "nodia-server/src/ecommerce/category-assignment.controller.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/client-and-storefront.md",
+      "kind": "specification"
     }
   ],
   "verification": {
     "checked_on": "2026-12-10",
     "evidence_paths": [
-      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md"
+      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
+      "docs/evidence/ecommerce-f1-01-two-stores-20261210.md"
     ],
-    "notes": "Corte local de EC-F0-09 sobre borradores privados y categorías."
+    "notes": "HTML y contenido publicado aislado con Server y un build de vitrina en dos dominios sintéticos."
   },
   "approval": null
 }
@@ -84,8 +89,11 @@ Los productos se cargan en Market → Productos. EC-F0-09 permite al
 dueño o `super_admin` administrar categorías planas desde Ecommerce y
 asignar varias por producto en su ficha. El botón abre un selector
 paginado al pulsarlo. Archivar conserva los vínculos existentes y cierra
-la categoría para nuevas asignaciones. La tienda pública usa una revisión
-publicada desde F1.
+la categoría para nuevas asignaciones. EC-F1-01 lee una revisión
+publicada por dominio y sirve Inicio, Productos y Nosotros cuando
+corresponde. En el ensayo las revisiones se sembraron en PostgreSQL y la
+compra quedó desactivada.
+[Comprobación A/B](../../../../evidence/ecommerce-f1-01-two-stores-20261210.md).
 F1.1 contempla catálogo público con productos simples y variantes
 básicas ligadas a SKUs, categorías de F0 y un dominio existente del
 comercio. La publicación habilita su presencia en el sitemap del
@@ -161,7 +169,8 @@ entrega de la revisión esperada.
 
 ## Integración y evidencia
 
-- [ ] Comprobados DTOs, catálogo por host, publicación y retiro desde la tienda.
+- [x] Comprobada la base de Inicio, Productos y Nosotros por host y revisión con un build.
+- [ ] Comprobados el catálogo por SKU, el flujo editorial de publicación y el retiro desde la tienda.
 - [ ] Verificados autoridad, vigencia de precio y coexistencia con POS/OCR.
 - [ ] Resuelta integración conversacional y evidencia por alcance si se solicita.
 
@@ -179,3 +188,4 @@ entrega de la revisión esperada.
 | 8 | Segunda marca de prueba y extensión candidata de navegación y filtros. | Contexto de discovery | Validar plantillas, colecciones y variantes por tienda. |
 | 9 | Recorrido del dueño en Market desde configurar hasta comprobar la revisión visible. | Contexto de discovery | Revisar estados y validar autoridad, recibo y entrega por separado. |
 | 10 | Equivalencia de HTML y regeneración selectiva verificadas en A/B. | Contexto candidato | Implementar el módulo y verificar la entrega y el retiro con los dominios piloto. |
+| 12 | Base pública por host y revisión comprobada en EC-F1-01. | Contexto candidato | Dominio comercial, proyección de SKU y publicación editorial. |

@@ -84,6 +84,18 @@ test('administrative prose and unconsumed JSON evidence need docs, without appli
   assert.ok(checks.filter(check => check !== 'docs').every(check => result[check] === false));
 });
 
+test('storefront code and lockfile select Ecommerce and storefront prose selects docs', t => {
+  const f = fixture(t);
+  const base = f.commit();
+  f.write('nodia-ecommerce/package-lock.json', '{}\n');
+  f.write('nodia-ecommerce/app/root.tsx');
+  const head = f.commit();
+  const result = classifyChanges({ repo: f.repo, base, head });
+  assert.deepEqual(checks.filter(check => result[check]), ['ecommerce']);
+  f.write('nodia-ecommerce/AGENTS.md');
+  assert.equal(classifyChanges({ repo: f.repo, base: head, head: f.commit() }).docs_only, true);
+});
+
 test('requirements and text fixtures inside components activate their owning checks', t => {
   for (const [name, expected] of [
     ['nodia-gemini-microservice/requirements.txt', ['python', 'server', 'contracts']],

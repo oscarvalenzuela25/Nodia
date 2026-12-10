@@ -13,14 +13,31 @@ import { EcommerceService } from './ecommerce.service.js';
 import { EcommerceCategory } from './entities/ecommerce-category.entity.js';
 import { EcommerceStoreContent } from './entities/ecommerce-store-content.entity.js';
 import { EcommerceStore } from './entities/ecommerce-store.entity.js';
+import { EcommerceStoreDomain } from './entities/ecommerce-store-domain.entity.js';
+import { EcommerceStorefrontPublication } from './entities/ecommerce-storefront-publication.entity.js';
+import { StorefrontAccessGuard } from './storefront/storefront-access.guard.js';
+import { StorefrontController } from './storefront/storefront.controller.js';
+import { StorefrontRepository } from './storefront/storefront.repository.js';
+import { ReadStorefrontBootstrapUseCase } from './use-case/read-storefront-bootstrap.use-case.js';
 import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-case.js';
 
 @Module({
   imports: [
     AuthorizationModule,
-    TypeOrmModule.forFeature([EcommerceStore, EcommerceStoreContent, EcommerceCategory]),
+    TypeOrmModule.forFeature([
+      EcommerceStore,
+      EcommerceStoreContent,
+      EcommerceCategory,
+      EcommerceStoreDomain,
+      EcommerceStorefrontPublication,
+    ]),
   ],
-  controllers: [EcommerceController, EcommerceReceiptController, CategoryAssignmentController],
+  controllers: [
+    EcommerceController,
+    EcommerceReceiptController,
+    CategoryAssignmentController,
+    StorefrontController,
+  ],
   providers: [
     EcommerceAuthority,
     EcommerceService,
@@ -29,6 +46,9 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
     EcommerceStoreDraftUseCase,
     EcommerceCategoriesUseCase,
     CategoryAssignmentUseCase,
+    StorefrontAccessGuard,
+    StorefrontRepository,
+    ReadStorefrontBootstrapUseCase,
   ],
 })
 export class EcommerceModule {}

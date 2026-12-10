@@ -65,6 +65,37 @@ la configuración correcta para A/B. El build y CI reproducen la versión a
 partir de los lockfiles. Curl o el cliente HTTP de pruebas y el navegador
 verifican 200, 404 y error de dependencia desde las entradas normales.
 
+### Base implementada
+
+`nodia-ecommerce` compila un artefacto React Router Framework Mode con
+React, Vite, TypeScript y MUI/Emotion. La plantilla `standard` v1 toma la
+identidad y el contenido del host. Un transporte Axios del servidor
+valida la respuesta con Zod. i18next traduce la interfaz en español e
+inglés. El HTML trae título, descripción, canonical y CSS de la tienda
+desde la primera respuesta. Las rutas son `/`, `/productos` y
+`/paginas/nosotros` cuando la revisión muestra esa sección.
+
+Nodia Server atiende `GET /api/v1/ecommerce/storefront/bootstrap` con
+`X-Nodia-Storefront-Key` y `X-Nodia-Storefront-Host`. El renderer fija el
+origen con `NODIA_STOREFRONT_SERVER_ORIGIN` y ambos procesos reciben el
+mismo `NODIA_STOREFRONT_INTERNAL_TOKEN` del entorno. El endpoint sólo
+proyecta la revisión de la tienda activa o pausada asociada al dominio
+canónico activo. La lectura cruza dominio, tienda y publicación por
+`business_id` y `store_id`. Los borradores siguen en el carril privado
+de Market. La proyección de esta fase lleva `acceptsNewOrders: false`.
+
+En `nodia-ecommerce`, ejecutar `npm ci`, `npm run typecheck`,
+`npm run lint`, `npm test`, `npm run build` y `npm run test:build`.
+`npm run start` sirve el build en loopback para QA. `runtime/render.mjs`
+expone `renderStorefront(request)` para generar los documentos desde ese
+mismo build. El laboratorio mapea los hosts `.test` a loopback y esas
+respuestas llevan `noindex`. El job Ecommerce de CI valida el paquete y
+Server comprueba la frontera HTTP con PostgreSQL descartable.
+
+[Resultados y reproducción de EC-F1-01](../../../evidence/ecommerce-f1-01-two-stores-20261210.md) ·
+[Casos de QA](../../../QA/nodiaEcommerce.md) ·
+[Siguiente ticket · EC-F1-02](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración).
+
 ## Reglas de interacción y datos
 
 - Usar un namespace `ecommerce` para interfaz y errores en ES/EN.

@@ -1,0 +1,42 @@
+import { Controller, Get, Header, Headers, UseGuards } from '@nestjs/common';
+import {
+  ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse, ApiOkResponse, ApiOperation,
+  ApiServiceUnavailableResponse, ApiTags,
+} from '@nestjs/swagger';
+import { Public } from '../../auth/auth.guard.js';
+import { StorefrontBootstrapDto, StorefrontErrorDto } from '../dto/storefront-bootstrap.dto.js';
+import { ReadStorefrontBootstrapUseCase } from '../use-case/read-storefront-bootstrap.use-case.js';
+import {
+  STOREFRONT_HOST_HEADER, STOREFRONT_KEY_HEADER, StorefrontAccessGuard, storefrontKeyPattern,
+} from './storefront-access.guard.js';
+
+@ApiTags('Ecommerce')
+@Controller('ecommerce/storefront')
+export class StorefrontController {
+  constructor(private readonly bootstrap: ReadStorefrontBootstrapUseCase) {}
+
+  @Get('bootstrap')
+  @Public()
+  @UseGuards(StorefrontAccessGuard)
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({ summary: 'Read the published storefront for an authenticated renderer host' })
+  @ApiHeader({
+    name: STOREFRONT_HOST_HEADER,
+    required: true,
+    description: 'Domain normalized to ASCII by the trusted storefront frontend',
+    schema: { type: 'string', maxLength: 254 },
+  })
+  @ApiHeader({
+    name: STOREFRONT_KEY_HEADER,
+    required: true,
+    description: 'Private renderer credential',
+    schema: { type: 'string', pattern: storefrontKeyPattern.source },
+  })
+  @ApiOkResponse({ type: StorefrontBootstrapDto })
+  @ApiForbiddenResponse({ type: StorefrontErrorDto })
+  @ApiNotFoundResponse({ type: StorefrontErrorDto })
+  @ApiServiceUnavailableResponse({ type: StorefrontErrorDto })
+  read(@Headers(STOREFRONT_HOST_HEADER) host: string | string[] | undefined): Promise<StorefrontBootstrapDto> {
+    return this.bootstrap.execute(host);
+  }
+}

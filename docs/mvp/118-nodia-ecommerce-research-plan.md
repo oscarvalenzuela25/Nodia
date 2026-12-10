@@ -11,8 +11,10 @@ La pestaña y la lectura privada de tienda están implementadas en
 EC-F0-09 verifica el alta, el borrador y las categorías.
 [QA de Market](../evidence/ecommerce-f0-09-market-draft-20261210.md).
 EC-F0-07 cierra la administración y la preparación técnica de la vitrina.
-El siguiente corte es abrir el paquete y el recorrido A/B de EC-F1-01.
-[Cierre y evidencias](../features/nodia-ecommerce/implementation/f0-handoff.md).
+EC-F1-01 verificó el build de vitrina con dos comercios y Server aislado.
+Continuar con la gestión del dominio en EC-F1-02.
+[Cierre de F0](../features/nodia-ecommerce/implementation/f0-handoff.md) ·
+[Evidencia de la vitrina base](../evidence/ecommerce-f1-01-two-stores-20261210.md).
 
 **Ajuste F0 del 2026-12-07.** La administración comienza en **Negocios →
 Market → Ecommerce**. El panel y sus consultas se cargan al seleccionarlo.
@@ -309,6 +311,11 @@ autorización aisladas para roles específicos.
   [Ensayos previos a la compra](../features/nodia-ecommerce/implementation/feasibility.md#orden-de-los-ensayos).
 - [ ] **EC-01** Construir y validar F1.1, F1.2 y F1.3 por alcance con evidencia.
   [Orden y dependencias de F1](../features/nodia-ecommerce/implementation/README.md#2-orden-de-ejecución).
+  - [x] **EC-F1-01.** Comprobar Almacén Naranjo y Casa Bruma con un build,
+    su revisión de contenido y sus rutas iniciales.
+    [Evidencia de laboratorio](../evidence/ecommerce-f1-01-two-stores-20261210.md).
+  - [ ] **EC-F1-02.** Completar tienda, dominio, configuración y autoridad.
+    [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
   Revisar Marca y Presentación, la secuencia editorial y las reglas
   de filtros con un surtido del comercio piloto. Verificar sus casos
