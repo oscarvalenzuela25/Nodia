@@ -6,9 +6,11 @@ import type { StorefrontSnapshot } from "./contract";
 const BOOTSTRAP_PATH = "/api/v1/ecommerce/storefront/bootstrap";
 const REQUEST_TIMEOUT_MS = 4000;
 const STORE_NOT_FOUND = z.object({ code: z.literal("STORE_NOT_FOUND") });
+const STORE_ALIAS = z.strictObject({ canonicalHost: z.string() });
 
 type BootstrapResult =
   | { status: 200; snapshot: StorefrontSnapshot }
+  | { status: 308; canonicalHost: string }
   | { status: 404 | 503 };
 
 function serverOrigin(raw: string | undefined): string | null {
@@ -52,6 +54,13 @@ export async function loadStorefront(request: Request): Promise<BootstrapResult>
       return { status: 404 };
     }
     if (response.status !== 200) return { status: 503 };
+
+    const alias = STORE_ALIAS.safeParse(response.data);
+    if (alias.success) {
+      const canonicalHost = normalizeStorefrontHost(alias.data.canonicalHost);
+      if (canonicalHost !== alias.data.canonicalHost || canonicalHost === host) return { status: 503 };
+      return { status: 308, canonicalHost };
+    }
 
     const parsed = storefrontSchema.safeParse(response.data);
     if (!parsed.success || parsed.data.host !== host) return { status: 503 };

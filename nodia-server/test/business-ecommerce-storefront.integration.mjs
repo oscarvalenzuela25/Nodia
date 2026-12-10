@@ -147,8 +147,12 @@ await withBusinessHttpLab(
       ...brumaPublication,
       acceptsNewOrders: false,
     });
+    const aliasResponse = await read('alias.ecommerce.test', { 'X-Forwarded-Host': brumaHost });
+    assert.deepEqual(expectResponse(aliasResponse, 200), { canonicalHost: naranjoHost });
+    assert.equal(aliasResponse.headers.has('location'), false, 'internal credential must never follow an HTTP redirect');
+
     for (const host of [
-      'unknown.ecommerce.test', 'pending.ecommerce.test', 'alias.ecommerce.test',
+      'unknown.ecommerce.test', 'pending.ecommerce.test',
       'revoked.ecommerce.test', 'a.ecommerce.test,b.ecommerce.test',
     ]) expectResponse(await read(host), 404, 'STORE_NOT_FOUND');
     expectResponse(

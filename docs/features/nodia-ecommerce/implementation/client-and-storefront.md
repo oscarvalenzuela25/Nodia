@@ -78,9 +78,11 @@ desde la primera respuesta. Las rutas son `/`, `/productos` y
 Nodia Server atiende `GET /api/v1/ecommerce/storefront/bootstrap` con
 `X-Nodia-Storefront-Key` y `X-Nodia-Storefront-Host`. El renderer fija el
 origen con `NODIA_STOREFRONT_SERVER_ORIGIN` y ambos procesos reciben el
-mismo `NODIA_STOREFRONT_INTERNAL_TOKEN` del entorno. El endpoint sólo
-proyecta la revisión de la tienda activa o pausada asociada al dominio
-canónico activo. La lectura cruza dominio, tienda y publicación por
+mismo `NODIA_STOREFRONT_INTERNAL_TOKEN` del entorno. El dominio canónico
+activo recibe la revisión publicada de su tienda activa o pausada.
+Un alias activo recibe sólo el destino canónico en ese contrato privado.
+La vitrina convierte ese destino en una redirección de navegación.
+[Dominio y verificación de EC-F1-02](platform-catalog-inventory.md#corte-de-vitrina). La lectura cruza dominio, tienda y publicación por
 `business_id` y `store_id`. Los borradores siguen en el carril privado
 de Market. La proyección de esta fase lleva `acceptsNewOrders: false`.
 
@@ -94,7 +96,7 @@ Server comprueba la frontera HTTP con PostgreSQL descartable.
 
 [Resultados y reproducción de EC-F1-01](../../../evidence/ecommerce-f1-01-two-stores-20261210.md) ·
 [Casos de QA](../../../QA/nodiaEcommerce.md) ·
-[Siguiente ticket · EC-F1-02](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración).
+[Gestión de tienda y dominio · EC-F1-02](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración).
 
 ## Reglas de interacción y datos
 

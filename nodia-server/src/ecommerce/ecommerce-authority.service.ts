@@ -7,6 +7,12 @@ import {
 import { CheckModuleAccessUseCase } from '../authorization/use-case/check-module-access.use-case.js';
 import { resolveBusinessAccess } from '../business-access/business-access.js';
 import { ecommerceError } from './ecommerce-errors.js';
+import { readEcommerceStoreGrants } from './ecommerce-store-grants.js';
+import {
+  ecommerceOwnerCapabilities, type EcommerceStaffCapability, type EcommerceStoreCapability,
+} from './ecommerce-store-policy.js';
+import { requireEcommerceStore } from './ecommerce-store-scope.js';
+import type { EcommerceStore } from './entities/ecommerce-store.entity.js';
 
 export interface EcommerceTransaction {
   manager: EntityManager;
@@ -14,7 +20,13 @@ export interface EcommerceTransaction {
   actorId: string;
 }
 
+export interface EcommerceStoreTransaction extends EcommerceTransaction {
+  store: EcommerceStore;
+  capabilities: EcommerceStoreCapability[];
+}
+
 type EcommerceWork<T> = (scope: EcommerceTransaction) => Promise<T>;
+type EcommerceStoreWork<T> = (scope: EcommerceStoreTransaction) => Promise<T>;
 
 @Injectable()
 export class EcommerceAuthority {
@@ -24,32 +36,77 @@ export class EcommerceAuthority {
   ) {}
 
   read<T>(actor: ActorReference, businessId: string, work: EcommerceWork<T>): Promise<T> {
-    return this.run(actor, businessId, work, false);
+    return this.run(actor, businessId, false, false, work);
   }
 
   write<T>(actor: ActorReference, businessId: string, work: EcommerceWork<T>): Promise<T> {
-    return this.run(actor, businessId, work, true);
+    return this.run(actor, businessId, true, false, work);
+  }
+
+  readStore<T>(
+    actor: ActorReference,
+    businessId: string,
+    storeId: string,
+    capability: EcommerceStaffCapability,
+    work: EcommerceStoreWork<T>,
+  ): Promise<T> {
+    return this.runStore(actor, businessId, storeId, capability, false, work);
+  }
+
+  writeStore<T>(
+    actor: ActorReference,
+    businessId: string,
+    storeId: string,
+    work: EcommerceStoreWork<T>,
+  ): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'store:manage', true, work);
+  }
+
+  private runStore<T>(
+    actor: ActorReference,
+    businessId: string,
+    storeId: string,
+    capability: EcommerceStaffCapability,
+    write: boolean,
+    work: EcommerceStoreWork<T>,
+  ): Promise<T> {
+    return this.run(actor, businessId, write, true, async (scope, isManager) => {
+      const store = await requireEcommerceStore(scope, storeId);
+      const capabilities: EcommerceStoreCapability[] = isManager
+        ? [...ecommerceOwnerCapabilities]
+        : await readEcommerceStoreGrants(scope.manager, scope.businessId, store.id, scope.actorId);
+      if (!capabilities.includes('store:read')) throw new NotFoundException('business:resource_not_found');
+      if (!capabilities.includes(capability)) {
+        throw ecommerceError(403, 'STORE_CAPABILITY_REQUIRED', 'store_capability_required');
+      }
+      return work({ ...scope, store, capabilities });
+    });
   }
 
   private async run<T>(
     actor: ActorReference,
     businessId: string,
-    work: EcommerceWork<T>,
     write: boolean,
+    allowCollaborator: boolean,
+    work: (scope: EcommerceTransaction, isManager: boolean) => Promise<T>,
   ): Promise<T> {
     try {
       return await this.source.transaction(write ? 'READ COMMITTED' : 'REPEATABLE READ', async manager => {
         if (write) await lockAuthority(manager, false, actor?.statementTimeoutMs);
         const scope = await resolveBusinessAccess(manager, actor);
         await this.modules.execute(scope.userId, ['/business'], manager);
-        // This parent lock orders every Ecommerce writer, including assignments and archiving.
-        const [business]: { id: string }[] = await manager.query(
-          `SELECT id::text AS id FROM businesses WHERE id=$1
-           AND ($3::boolean OR owner_id=$2)${write ? ' FOR UPDATE' : ''}`,
-          [businessId, scope.userId, scope.isSuperAdmin],
+        // Membership and Ecommerce writes share this business lock. Read delegated grants after it.
+        const [business]: { id: string; isManager: boolean }[] = await manager.query(
+          `SELECT business.id::text AS id, ($3::boolean OR business.owner_id=$2) AS "isManager"
+           FROM businesses business
+           WHERE business.id=$1 AND ($3::boolean OR business.owner_id=$2 OR ($4::boolean AND EXISTS (
+             SELECT 1 FROM business_collaborators collaborator
+             WHERE collaborator.business_id=business.id AND collaborator.user_id=$2 AND collaborator.is_active
+           )))${write ? ' FOR UPDATE OF business' : ''}`,
+          [businessId, scope.userId, scope.isSuperAdmin, allowCollaborator],
         );
         if (!business) throw new NotFoundException('business:resource_not_found');
-        return work({ manager, businessId: business.id, actorId: scope.userId });
+        return work({ manager, businessId: business.id, actorId: scope.userId }, business.isManager);
       });
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error &&

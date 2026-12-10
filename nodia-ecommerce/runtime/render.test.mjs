@@ -37,9 +37,11 @@ const second = {
 
 test("the same compiled handler renders each home with its own HTML, theme and canonical", async (t) => {
   const fixtures = new Map([[first.host, first], [second.host, second]]);
+  const aliasHost = "alias.ecommerce.test";
   const secret = "b".repeat(64);
   const origin = createServer((request, response) => {
-    const snapshot = fixtures.get(request.headers["x-nodia-storefront-host"]);
+    const host = request.headers["x-nodia-storefront-host"];
+    const snapshot = fixtures.get(host) ?? (host === aliasHost ? { canonicalHost: first.host } : undefined);
     const authorized = request.headers["x-nodia-storefront-key"] === secret;
     if (!snapshot || !authorized) {
       response.writeHead(503).end();
@@ -73,4 +75,10 @@ test("the same compiled handler renders each home with its own HTML, theme and c
     assert.ok(!html.includes(other.displayName));
     assert.ok(!html.includes(secret));
   }));
+
+  const alias = await renderStorefront(new Request("https://" + aliasHost + "/productos?utm_source=lab"));
+  assert.equal(alias.status, 308);
+  assert.equal(alias.headers.get("location"), "https://" + first.host + "/productos");
+  assert.equal(alias.headers.get("cache-control"), "private, no-store");
+  assert.ok(!(await alias.text()).includes(secret));
 });

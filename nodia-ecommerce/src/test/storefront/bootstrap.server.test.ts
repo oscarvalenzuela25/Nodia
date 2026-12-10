@@ -109,6 +109,10 @@ describe("the internal storefront bootstrap", () => {
 
   it.each([
     [200, bruma],
+    [200, { canonicalHost: a }],
+    [200, { canonicalHost: "https://" + b }],
+    [200, { canonicalHost: b + ":3100" }],
+    [200, { canonicalHost: b + "/", token }],
     [200, { ...naranjo, content: { ...naranjo.content, draft: "private" } }],
     [200, { ...naranjo, theme: { ...naranjo.theme, accent: "red" } }],
     [200, { ...naranjo, acceptsNewOrders: true }],
@@ -121,6 +125,14 @@ describe("the internal storefront bootstrap", () => {
     };
 
     expect(await loadStorefront(request(a))).toEqual({ status: 503 });
+  });
+
+  it("resolves an active alias as data without forwarding the credential to its canonical host", async () => {
+    respond = (_incoming, outgoing) => {
+      outgoing.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify({ canonicalHost: b }));
+    };
+    expect(await loadStorefront(request(a))).toEqual({ status: 308, canonicalHost: b });
+    expect(calls).toHaveLength(1);
   });
 
   it("does not follow a redirect with the service credential", async () => {

@@ -2,8 +2,14 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthorizationModule } from '../authorization/authorization.module.js';
 import { CategoryAssignmentController } from './category-assignment.controller.js';
+import { EcommerceDomainController } from './domains/ecommerce-domain.controller.js';
+import { EcommerceDomainVerificationWorker } from './domains/ecommerce-domain-verification-worker.service.js';
+import { EcommerceDomainVerifier } from './domains/ecommerce-domain-verifier.service.js';
+import { EcommerceDomainsService } from './domains/ecommerce-domains.service.js';
 import { EcommerceAuthority } from './ecommerce-authority.service.js';
 import { EcommerceReceiptController } from './ecommerce-receipt.controller.js';
+import { EcommerceStoreAdminController } from './ecommerce-store-admin.controller.js';
+import { EcommerceStoreAdminUseCase } from './use-case/ecommerce-store-admin.use-case.js';
 import { CategoryAssignmentUseCase } from './use-case/category-assignment.use-case.js';
 import { EcommerceCategoriesUseCase } from './use-case/ecommerce-categories.use-case.js';
 import { EcommerceStoreDraftUseCase } from './use-case/ecommerce-store-draft.use-case.js';
@@ -11,6 +17,9 @@ import { ReadEcommerceReceiptUseCase } from './use-case/read-ecommerce-receipt.u
 import { EcommerceController } from './ecommerce.controller.js';
 import { EcommerceService } from './ecommerce.service.js';
 import { EcommerceCategory } from './entities/ecommerce-category.entity.js';
+import { EcommerceRoutingEvent } from './entities/ecommerce-routing-event.entity.js';
+import { EcommerceStoreAudit } from './entities/ecommerce-store-audit.entity.js';
+import { EcommerceStoreGrant } from './entities/ecommerce-store-grant.entity.js';
 import { EcommerceStoreContent } from './entities/ecommerce-store-content.entity.js';
 import { EcommerceStore } from './entities/ecommerce-store.entity.js';
 import { EcommerceStoreDomain } from './entities/ecommerce-store-domain.entity.js';
@@ -29,18 +38,27 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
       EcommerceStoreContent,
       EcommerceCategory,
       EcommerceStoreDomain,
+      EcommerceStoreGrant,
+      EcommerceStoreAudit,
+      EcommerceRoutingEvent,
       EcommerceStorefrontPublication,
     ]),
   ],
   controllers: [
     EcommerceController,
     EcommerceReceiptController,
+    EcommerceStoreAdminController,
+    EcommerceDomainController,
     CategoryAssignmentController,
     StorefrontController,
   ],
   providers: [
     EcommerceAuthority,
     EcommerceService,
+    EcommerceStoreAdminUseCase,
+    EcommerceDomainsService,
+    EcommerceDomainVerifier,
+    EcommerceDomainVerificationWorker,
     ReadEcommerceStoreUseCase,
     ReadEcommerceReceiptUseCase,
     EcommerceStoreDraftUseCase,

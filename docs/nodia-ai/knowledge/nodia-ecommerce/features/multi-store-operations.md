@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 6,
+  "revision": 7,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F0-09 verifica alta, borrador y categorías. EC-F1-01 lee una revisión publicada por dominio canónico activo con Server aislado."
+    "notes": "EC-F1-02 comprueba ajustes, dominio, estado y permisos por tienda en Market. La gestión comercial sigue por etapas."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -44,6 +44,10 @@
     {
       "path": "nodia-server/src/ecommerce/storefront/storefront.controller.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce-store-admin.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
@@ -51,9 +55,10 @@
     "evidence_paths": [
       "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
       "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
-      "docs/evidence/ecommerce-f1-01-two-stores-20261210.md"
+      "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
+      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md"
     ],
-    "notes": "Autoridad privada, revisión por dominio y dos perfiles en el mismo artefacto verificados en laboratorio."
+    "notes": "Doble comercio en PostgreSQL aislado, verificación DNS y TLS del dominio y permisos por colaboración activa."
   },
   "approval": null
 }
@@ -76,10 +81,13 @@ EC-F0-09 permite configurar y guardar el borrador interno y las
 categorías planas. La plantilla mantiene Inicio y Productos y permite
 activar Nosotros, Contacto y Preguntas frecuentes por tienda. Apagar
 una sección conserva su contenido para otro guardado.
-EC-F1-01 resuelve dos hosts sintéticos con su tienda y revisión publicada.
-La asociación del dominio y la revisión se sembraron en laboratorio.
-La gestión de dominio real continúa en EC-F1-02.
-[Evidencia A/B](../../../../evidence/ecommerce-f1-01-two-stores-20261210.md) ·
+EC-F1-02 agrega Configuración, Dominios y Permisos en Market.
+El dueño o `super_admin` registra el host, consulta el TXT, verifica
+DNS y TLS y elige el principal. Puede activar, pausar, reanudar o
+retirar la tienda. Puede conceder lectura o edición de ajustes a un
+colaborador activo del negocio. La revisión publicada conserva su
+identidad y se administra en el flujo editorial.
+[Evidencia A/B](../../../../evidence/ecommerce-f1-02-store-domains-20261210.md) ·
 [F0 de Market](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).
 
@@ -97,8 +105,8 @@ La gestión de dominio real continúa en EC-F1-02.
 | --- | --- | --- | --- |
 | Consultar tienda | Lectura privada por negocio | Sin registrar | EC-F0-08 implementa `GET /api/v1/ecommerce/stores?businessId=…`. Devuelve `store: null` o `id`, `businessId` y `displayName`. Dominio y conexiones corresponden a fases posteriores. |
 | Guardar secciones y gestionar categorías | Configuración administrativa interna | Sin registrar | EC-F0-09 guarda el borrador con revisión y permite crear, editar, archivar y reactivar categorías planas. Las secciones opcionales empiezan desactivadas. Los recibos recuperan intentos del mismo actor con autoridad vigente. |
-| Preparar tienda y dominio | Operación administrativa con efecto externo eventual | Sin registrar | PENDIENTE de caso de uso. Confirmar ajustes y acreditar control. |
-| Pausar o exportar | Estado comercial o artefacto privado | Sin registrar | PENDIENTE de contrato. Resolver alcance y conservación de efectos pendientes. |
+| Preparar tienda y dominio | Operación administrativa | Sin registrar | EC-F1-02 guarda ajustes, registra TXT, comprueba el ingreso HTTPS y permite cambiar principal o revocar. Operación configura el ingreso del comercio. |
+| Activar, pausar o retirar | Cambio de estado de la tienda | Sin registrar | EC-F1-02 registra revisión, recibo y auditoría. Pausar conserva la navegación y retirar revoca los dominios. |
 
 ## Datos mínimos y resolución de dudas
 
@@ -133,7 +141,7 @@ PENDIENTE de precondiciones y recibos en Server.
 - [x] Verificadas la lectura, autoridad y separación de dos negocios en [EC-F0-08](../../../../evidence/ecommerce-f0-08-market-activation-20261210.md).
 - [x] Operación del mismo artefacto para dos negocios en laboratorio.
 - [ ] Contrastados DNS/TLS del comercio y exportaciones.
-- [ ] Comprobados revocación, rechazo de cruce de ámbitos y recuperación tras fallo.
+- [x] Comprobados revocación, rechazo de cruce de ámbitos y recuperación por recibo en laboratorio.
 - [ ] Resuelta integración conversacional y publicación si se solicita.
 
 ## Evolución y compatibilidad
@@ -146,3 +154,4 @@ PENDIENTE de precondiciones y recibos en Server.
 | 4 | Pestaña y lectura autenticada comprobadas en el candidato local. | Contexto candidato | Alta y borrador en EC-F0-09. |
 | 5 | Alta y borrador versionados, categorías y recibos locales. | Contexto candidato | Publicación de vitrina en F1. |
 | 6 | Lectura de vitrina por dominio canónico y revisión en EC-F1-01. | Contexto candidato | Administración de dominio en EC-F1-02. |
+| 7 | Gestión de tienda, pruebas TXT/HTTPS y permisos vigentes de colaboradores. | Contexto candidato | Alta del dominio comercial y adopción del piloto. |

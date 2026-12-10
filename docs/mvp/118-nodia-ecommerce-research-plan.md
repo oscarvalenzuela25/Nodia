@@ -12,7 +12,8 @@ EC-F0-09 verifica el alta, el borrador y las categorías.
 [QA de Market](../evidence/ecommerce-f0-09-market-draft-20261210.md).
 EC-F0-07 cierra la administración y la preparación técnica de la vitrina.
 EC-F1-01 verificó el build de vitrina con dos comercios y Server aislado.
-Continuar con la gestión del dominio en EC-F1-02.
+EC-F1-02 comprobó configuración, permisos, TXT, HTTPS y dominio principal.
+Continuar con fichas, SKUs y variantes en EC-F1-03.
 [Cierre de F0](../features/nodia-ecommerce/implementation/f0-handoff.md) ·
 [Evidencia de la vitrina base](../evidence/ecommerce-f1-01-two-stores-20261210.md).
 
@@ -314,8 +315,10 @@ autorización aisladas para roles específicos.
   - [x] **EC-F1-01.** Comprobar Almacén Naranjo y Casa Bruma con un build,
     su revisión de contenido y sus rutas iniciales.
     [Evidencia de laboratorio](../evidence/ecommerce-f1-01-two-stores-20261210.md).
-  - [ ] **EC-F1-02.** Completar tienda, dominio, configuración y autoridad.
-    [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración).
+  - [x] **EC-F1-02.** Completar tienda, dominio, configuración y autoridad.
+    [Evidencia de laboratorio](../evidence/ecommerce-f1-02-store-domains-20261210.md).
+  - [ ] **EC-F1-03.** Ligar fichas web y variantes a SKUs de Market.
+    [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
   Revisar Marca y Presentación, la secuencia editorial y las reglas
   de filtros con un surtido del comercio piloto. Verificar sus casos

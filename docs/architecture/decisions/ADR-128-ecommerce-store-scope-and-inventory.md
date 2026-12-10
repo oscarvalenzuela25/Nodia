@@ -54,6 +54,12 @@ determinan si el inventario compartido es viable desde el piloto.
   resuelven el ámbito por un intento y conexión persistidos, con verificación
   propia del proveedor y del medio. Una señal del browser sólo inicia
   observación o el paso server-to-server que documenta el PSP.
+- Verificar propiedad mediante TXT por ámbito y comprobar TLS en un
+  ingreso fijo del operador. Un trabajo persistido registra cada observación.
+  El alias activo resuelve su principal en Server y la vitrina emite
+  la redirección de documento. El cliente HTTP interno recibe ese
+  destino como dato con caché privada.
+  [Contrato EC-F1-02](../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#corte-de-vitrina).
 - Generar HTML por cambios efectivos con una build de React Router 8
   en Node y servirlo desde el origen estático. Resolver host activo
   y publicación vigente antes de servir HTML, canonical, datos

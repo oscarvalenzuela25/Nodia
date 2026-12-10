@@ -73,6 +73,11 @@ export class StorefrontBootstrapDto extends StorefrontPublicationDto {
   acceptsNewOrders: false;
 }
 
+export class StorefrontAliasDto {
+  @ApiProperty({ maxLength: 253, pattern: storefrontHostnamePattern.source })
+  canonicalHost: string;
+}
+
 export class StorefrontErrorDto {
   @ApiProperty()
   statusCode: number;

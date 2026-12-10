@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { StorefrontBootstrapDto } from '../dto/storefront-bootstrap.dto.js';
+import type { StorefrontAliasDto, StorefrontBootstrapDto } from '../dto/storefront-bootstrap.dto.js';
 import { ecommerceError } from '../ecommerce-errors.js';
 import { normalizeStorefrontHost } from '../storefront/storefront-host.js';
 import { parseStorefrontPublication } from '../storefront/storefront-projection.js';
@@ -17,7 +17,7 @@ function notFound() {
 export class ReadStorefrontBootstrapUseCase {
   constructor(private readonly storefront: StorefrontRepository) {}
 
-  async execute(rawHost: unknown): Promise<StorefrontBootstrapDto> {
+  async execute(rawHost: unknown): Promise<StorefrontBootstrapDto | StorefrontAliasDto> {
     const hostname = normalizeStorefrontHost(rawHost);
     if (!hostname) throw notFound();
 
@@ -30,6 +30,7 @@ export class ReadStorefrontBootstrapUseCase {
     if (!projection) throw unavailable();
 
     const { host, storeId, revision } = published;
+    if (host !== hostname) return { canonicalHost: host };
     return { host, storeId, revision, ...projection, acceptsNewOrders: false };
   }
 }

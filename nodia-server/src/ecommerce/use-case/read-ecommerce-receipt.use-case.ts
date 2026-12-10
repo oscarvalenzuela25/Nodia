@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
-import { EcommerceAuthority } from '../ecommerce-authority.service.js';
+import { EcommerceAuthority, type EcommerceTransaction } from '../ecommerce-authority.service.js';
 import { ecommerceRequestKey } from '../ecommerce-command.js';
 
 export const ecommerceStoreReceiptOperations = [
@@ -9,6 +9,14 @@ export const ecommerceStoreReceiptOperations = [
   'update_category',
   'change_category_status',
   'assign_product_categories',
+  'update_store',
+  'transition_store',
+  'update_staff',
+  'register_domain',
+  'verify_domain',
+  'set_canonical_domain',
+  'revoke_domain',
+  'renew_domain_challenge',
 ] as const;
 
 type StoreOperation = (typeof ecommerceStoreReceiptOperations)[number];
@@ -27,24 +35,38 @@ export class ReadEcommerceReceiptUseCase {
     { storeId, operation }: ReceiptScope,
   ) {
     const requestId = ecommerceRequestKey(requestKey);
-    return this.authority.read(actor, businessId, async scope => {
-      const { manager, businessId, actorId } = scope;
-      if (storeId !== null) {
-        const [store]: { id: string }[] = await manager.query(
-          'SELECT id FROM ecommerce_stores WHERE business_id=$1 AND id=$2',
-          [businessId, storeId],
-        );
-        if (!store) throw new NotFoundException('business:resource_not_found');
-      }
+    const read = async (
+      { manager, businessId, actorId }: EcommerceTransaction,
+      authorizedStoreId: string | null,
+    ) => {
       const [receipt]: { result: Record<string, unknown> }[] = await manager.query(
         `SELECT result FROM ecommerce_admin_receipts
          WHERE business_id=$1 AND actor_id=$2 AND operation=$3 AND request_key=$4
            AND ($5::uuid IS NULL OR store_id=$5)`,
-        [businessId, actorId, operation, requestId, storeId],
+        [businessId, actorId, operation, requestId, authorizedStoreId],
       );
       return {
         receipt: receipt ? { requestKey: requestId, operation, result: receipt.result } : null,
       };
+    };
+
+    if (operation === 'update_store') {
+      return this.authority.readStore(actor, businessId, storeId, 'store:manage', async scope => {
+        const { receipt } = await read(scope, scope.store.id);
+        const store = receipt?.result.store;
+        if (!receipt || !store || typeof store !== 'object' || Array.isArray(store)) return { receipt: null };
+        return { receipt: { ...receipt, result: { ...receipt.result, store: { ...store, capabilities: scope.capabilities } } } };
+      });
+    }
+    return this.authority.read(actor, businessId, async scope => {
+      if (storeId !== null) {
+        const [store]: { id: string }[] = await scope.manager.query(
+          'SELECT id FROM ecommerce_stores WHERE business_id=$1 AND id=$2',
+          [scope.businessId, storeId],
+        );
+        if (!store) throw new NotFoundException('business:resource_not_found');
+      }
+      return read(scope, storeId);
     });
   }
 }

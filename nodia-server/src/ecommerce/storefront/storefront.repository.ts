@@ -26,13 +26,19 @@ export class StorefrontRepository {
         'publication',
         'publication.business_id = store.business_id AND publication.store_id = store.id',
       )
-      .select('domain.hostname', 'host')
+      .innerJoin(
+        EcommerceStoreDomain,
+        'canonical',
+        'canonical.business_id = domain.business_id AND canonical.store_id = domain.store_id'
+          + " AND canonical.state = 'active' AND canonical.is_canonical",
+      )
+      .select('canonical.hostname', 'host')
       .addSelect('store.id', 'storeId')
       .addSelect('CAST(publication.revision AS text)', 'revision')
       .addSelect('publication.projection', 'projection')
       .where('domain.hostname = :host', { host })
       // Repeat the partial-index predicate so Postgres can use it for the host lookup.
-      .andWhere("domain.state <> 'revoked' AND domain.state = 'active' AND domain.is_canonical")
+      .andWhere("domain.state <> 'revoked' AND domain.state = 'active'")
       .andWhere("store.state IN ('active', 'paused')")
       .getRawOne<PublishedStorefrontRow>();
   }

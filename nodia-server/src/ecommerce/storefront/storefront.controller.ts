@@ -1,16 +1,17 @@
 import { Controller, Get, Header, Headers, UseGuards } from '@nestjs/common';
 import {
-  ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse, ApiOkResponse, ApiOperation,
-  ApiServiceUnavailableResponse, ApiTags,
+  ApiExtraModels, ApiForbiddenResponse, ApiHeader, ApiNotFoundResponse, ApiOkResponse,
+  ApiOperation, ApiServiceUnavailableResponse, ApiTags, getSchemaPath,
 } from '@nestjs/swagger';
 import { Public } from '../../auth/auth.guard.js';
-import { StorefrontBootstrapDto, StorefrontErrorDto } from '../dto/storefront-bootstrap.dto.js';
+import { StorefrontAliasDto, StorefrontBootstrapDto, StorefrontErrorDto } from '../dto/storefront-bootstrap.dto.js';
 import { ReadStorefrontBootstrapUseCase } from '../use-case/read-storefront-bootstrap.use-case.js';
 import {
   STOREFRONT_HOST_HEADER, STOREFRONT_KEY_HEADER, StorefrontAccessGuard, storefrontKeyPattern,
 } from './storefront-access.guard.js';
 
 @ApiTags('Ecommerce')
+@ApiExtraModels(StorefrontBootstrapDto, StorefrontAliasDto)
 @Controller('ecommerce/storefront')
 export class StorefrontController {
   constructor(private readonly bootstrap: ReadStorefrontBootstrapUseCase) {}
@@ -32,11 +33,19 @@ export class StorefrontController {
     description: 'Private renderer credential',
     schema: { type: 'string', pattern: storefrontKeyPattern.source },
   })
-  @ApiOkResponse({ type: StorefrontBootstrapDto })
+  @ApiOkResponse({
+    description: 'Published snapshot or canonical destination for an active alias',
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(StorefrontBootstrapDto) },
+        { $ref: getSchemaPath(StorefrontAliasDto) },
+      ],
+    },
+  })
   @ApiForbiddenResponse({ type: StorefrontErrorDto })
   @ApiNotFoundResponse({ type: StorefrontErrorDto })
   @ApiServiceUnavailableResponse({ type: StorefrontErrorDto })
-  read(@Headers(STOREFRONT_HOST_HEADER) host: string | string[] | undefined): Promise<StorefrontBootstrapDto> {
+  read(@Headers(STOREFRONT_HOST_HEADER) host: string | string[] | undefined): Promise<StorefrontBootstrapDto | StorefrontAliasDto> {
     return this.bootstrap.execute(host);
   }
 }

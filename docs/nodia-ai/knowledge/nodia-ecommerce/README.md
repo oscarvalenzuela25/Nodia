@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Administración privada de F0 y vitrina base EC-F1-01 verificadas. Dos tiendas sintéticas obtienen su revisión publicada desde Server con un build."
+    "notes": "EC-F1-02 amplía la administración de F0. Configuración, dominios y permisos por tienda verificados en laboratorio con un build de vitrina."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -48,6 +48,10 @@
     {
       "path": "docs/features/nodia-ecommerce/implementation/client-and-storefront.md",
       "kind": "specification"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/platform-catalog-inventory.md",
+      "kind": "specification"
     }
   ],
   "verification": {
@@ -55,9 +59,10 @@
     "evidence_paths": [
       "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
       "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
-      "docs/evidence/ecommerce-f1-01-two-stores-20261210.md"
+      "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
+      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md"
     ],
-    "notes": "QA local en Market, Nest/PostgreSQL, Edge y entrega de archivos por host."
+    "notes": "QA de configuración y permisos de Market, resolución por dominio y revisión pública con dos tiendas."
   },
   "approval": null
 }
@@ -107,7 +112,7 @@ avanzan en sus propios tickets.
 
 | Función | Ficha | Implementación | Integración NodiaAI | Destino operativo |
 | --- | --- | --- | --- | --- |
-| Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Alta, borrador y categorías en el candidato local. Dominio por etapas. | Sin registrar | Negocios → Market → Ecommerce |
+| Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Alta, borrador, dominios y permisos en el candidato local. | Sin registrar | Negocios → Market → Ecommerce |
 | Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Asignación privada en F0. Vitrina base A/B en EC-F1-01. | Sin registrar | Tienda pública y administración en Market |
 | Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | Tienda pública y operación en Market |
 | Madurez, mercados e integraciones | [Evolución funcional](features/growth-and-extensibility.md) | Planificada | Sin registrar | PENDIENTE por función |
@@ -123,7 +128,7 @@ solicitud de Ecommerce y remitir a la ficha de la función que corresponda.
 ## Restricciones y pendientes
 
 La vitrina base se comprobó con Almacén Naranjo y Casa Bruma.
-EC-F1-02 continúa con la gestión de tienda, dominio y autoridad.
+EC-F1-02 verifica ajustes, dominio y permisos. Fichas y variantes continúan en EC-F1-03.
 [Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
 PENDIENTE de confirmar primer comercio, dominio y carril comercial y fiscal.
@@ -140,3 +145,4 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | 3 | Administración en Market, carga por activación, borrador y categorías. | [F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) | Contexto candidato. |
 | 4 | Entrada y consulta privada en el candidato local. | [QA EC-F0-08](../../../evidence/ecommerce-f0-08-market-activation-20261210.md) | Integración conversacional sin registrar. |
 | 7 | Vitrina base, ámbito por host y revisiones A/B. | [QA EC-F1-01](../../../evidence/ecommerce-f1-01-two-stores-20261210.md) | Contexto candidato. |
+| 8 | Configuración, dominios y permisos por tienda. | [QA EC-F1-02](../../../evidence/ecommerce-f1-02-store-domains-20261210.md) | Contexto candidato. |
