@@ -12,17 +12,18 @@ ejemplo pertenecen a pruebas. Las rutas se validan con sus APIs.
 
 ## EC-F1-01 — Crear la base de las aplicaciones
 
-**Entrada.** Resultados de host, ámbito y modelo de render de F0 y entrada
-de Market de EC-F0-08. Trabajar en vertical y comprobar una configuración de
-tienda desde el panel y un par de hosts sintéticos.
+**Entrada.** [Cierre técnico de F0](f0-handoff.md) y
+[perfiles sintéticos de vitrina](storefront-pilot-profile.md).
+Comprobar el panel de Market, las dos configuraciones y ambos hosts
+con el mismo artefacto.
 
 1. Ampliar el módulo `nodia-server/src/ecommerce` según el patrón vertical
    de Server. Definir imports de autoridad, Catálogo/Inventario y
    almacenamiento en la frontera que les corresponda. Componer los
    casos de uso, controladores delgados, DTOs, repositorios y worker de
-   trabajos durables según el ticket que los necesite. Agregarlo al
-   [AppModule](../../../../nodia-server/src/app.module.ts) y revisar
-   [política HTTP](../../../../nodia-server/src/authorization/http-module-policy.ts),
+   trabajos durables según el ticket que los necesite. Conservar el
+   registro existente en [AppModule](../../../../nodia-server/src/app.module.ts)
+   y revisar la [política HTTP](../../../../nodia-server/src/authorization/http-module-policy.ts),
    arranque compilado, guards y registro de entidades/migraciones.
 2. Conectar las vistas a `/business/:id?section=ecommerce` mediante la
    entrada desarrollada en F0. La sesión y autoridad del destino

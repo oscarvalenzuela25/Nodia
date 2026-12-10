@@ -10,6 +10,9 @@ La pestaña y la lectura privada de tienda están implementadas en
 [EC-F0-08](../features/nodia-ecommerce/implementation/market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación).
 EC-F0-09 verifica el alta, el borrador y las categorías.
 [QA de Market](../evidence/ecommerce-f0-09-market-draft-20261210.md).
+EC-F0-07 cierra la administración y la preparación técnica de la vitrina.
+El siguiente corte es abrir el paquete y el recorrido A/B de EC-F1-01.
+[Cierre y evidencias](../features/nodia-ecommerce/implementation/f0-handoff.md).
 
 **Ajuste F0 del 2026-12-07.** La administración comienza en **Negocios →
 Market → Ecommerce**. El panel y sus consultas se cargan al seleccionarlo.
@@ -277,9 +280,10 @@ autorización aisladas para roles específicos.
 - [x] **EC-00.0h** Detallar en discovery cómo el dueño configura
   Almacén Naranjo, guarda, previsualiza, publica y retira fichas.
   [Recorrido editorial](../features/nodia-ecommerce/implementation/market-editorial-flow.md).
-- [ ] **EC-00.0i** Revisar la secuencia y los mensajes del dueño
-  con el boceto provisional y el alcance de F0 y F1.1.
-  [Decisiones para revisar](../features/nodia-ecommerce/implementation/market-editorial-flow.md#decisiones-para-revisar).
+- [x] **EC-00.0i** Revisar la secuencia y los mensajes del dueño
+  con el candidato de Market y el boceto provisional. Probar vista previa
+  y publicación con el dueño en la vitrina integrada de F1.1.
+  [Revisión editorial](../features/nodia-ecommerce/implementation/f0-handoff.md#recorrido-editorial-revisado).
 - [x] **EC-00.1** Calificar la frontera de tienda, negocio, dominio y render
   para la vitrina de F0.
   - [x] **EC-F0-01.** Fijar la revisión y verificar el laboratorio.
@@ -290,9 +294,12 @@ autorización aisladas para roles específicos.
   - [x] **EC-F0-03.** Comparar publicación, retiro, SSR y prerender
     con el mismo catálogo y contrastar los resultados con el VPS actual.
     [Resultados de carga y SEO](../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
-- [ ] **EC-00.2** Identificar el comercio de la vitrina y reunir marca,
-  contenidos, dominio, catálogo de ejemplo y necesidades de alta en
-  [EC-F0-06](../features/nodia-ecommerce/implementation/feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio).
+- [x] **EC-00.1a** Consolidar la evidencia administrativa y de vitrina
+  de F0 y dejar entradas verificables para F1.1.
+  [EC-F0-07](../features/nodia-ecommerce/implementation/f0-handoff.md).
+- [ ] **EC-00.2** Confirmar el comercio real, marca, contenidos, dominio
+  y surtido para el alta pública. El desarrollo comienza con los
+  [perfiles editoriales sintéticos de EC-F0-06](../features/nodia-ecommerce/implementation/storefront-pilot-profile.md).
 - [ ] **EC-00.3** Después de validar la vitrina, cerrar el modelo de
   checkout y calificar inventario compartido, despacho, PSP y operación
   del comercio. Confirmar
