@@ -31,14 +31,34 @@ describe('HTTP module policy', () => {
     expect(resolveHttpModulePolicy(preferences, ['other-type'], 'GET')).toBeUndefined();
   });
 
-  it('requires the Business module only for the registered Ecommerce read', () => {
-    const controller = ['ecommerce'];
-    expect(resolveHttpModulePolicy(controller, ['stores'], 'GET')).toEqual({
-      routes: ['/business'],
-      match: 'all',
-    });
-    expect(resolveHttpModulePolicy(controller, ['stores'], 'POST')).toBeUndefined();
-    expect(resolveHttpModulePolicy(controller, ['stores/:id'], 'GET')).toBeUndefined();
+  it('requires the Business module for each registered Ecommerce operation', () => {
+    const controller = 'ecommerce';
+    const assignment = 'ecommerce/businesses/:businessId/products/:productId/category-assignment';
+    const operations = [
+      [controller, 'GET', 'stores'],
+      [controller, 'POST', 'stores'],
+      [controller, 'GET', 'stores/creation-receipts/:requestKey'],
+      [controller, 'GET', 'stores/:storeId/receipts/:requestKey'],
+      [controller, 'GET', 'stores/:storeId/content'],
+      [controller, 'PUT', 'stores/:storeId/content/draft'],
+      [controller, 'GET', 'stores/:storeId/categories'],
+      [controller, 'POST', 'stores/:storeId/categories'],
+      [controller, 'GET', 'stores/:storeId/categories/:categoryId'],
+      [controller, 'PATCH', 'stores/:storeId/categories/:categoryId'],
+      [controller, 'PATCH', 'stores/:storeId/categories/:categoryId/status'],
+      [assignment, 'GET', ''],
+      [assignment, 'PUT', ''],
+    ];
+    for (const [path, method, handler] of operations) {
+      expect(resolveHttpModulePolicy([path], [handler], method)).toEqual({
+        routes: ['/business'],
+        match: 'all',
+      });
+    }
+    expect(resolveHttpModulePolicy([controller], ['stores/:storeId'], 'GET')).toBeUndefined();
+    expect(resolveHttpModulePolicy([controller], ['stores/:storeId/content/draft'], 'POST')).toBeUndefined();
+    expect(resolveHttpModulePolicy([assignment], [''], 'POST')).toBeUndefined();
+    expect(resolveHttpModulePolicy([assignment], ['other'], 'GET')).toBeUndefined();
   });
 
   it('requires the CV module for exact profile, generation, PDF and version operations', () => {

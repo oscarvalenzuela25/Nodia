@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 4,
+  "revision": 5,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F0-08 verifica la entrada privada a Market y la lectura por negocio. Alta, borrador, dominios y operación siguen por etapas."
+    "notes": "EC-F0-09 comprueba alta privada, guardado de borrador, categorías y recuperación por recibo. Dominio y operación pública por etapas."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -36,14 +36,19 @@
     {
       "path": "nodia-server/src/ecommerce/ecommerce.controller.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/use-case/ecommerce-store-draft.use-case.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
     "checked_on": "2026-12-10",
     "evidence_paths": [
-      "docs/evidence/ecommerce-f0-08-market-activation-20261210.md"
+      "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
+      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md"
     ],
-    "notes": "Candidato local de EC-F0-08 con Client y PostgreSQL aislado."
+    "notes": "Corte local de EC-F0-09 sobre borradores privados y categorías."
   },
   "approval": null
 }
@@ -62,9 +67,10 @@ verificado de una tienda. Su ID conserva identidad aunque se cambie el dominio.
 En el candidato local, el dueño o `super_admin` abre
 Negocios → Market → Ecommerce en el negocio autorizado. La lectura
 muestra el nombre registrado o el aviso de tienda sin configurar.
-EC-F0-09 incorpora el borrador interno y las categorías planas.
-La plantilla mantiene Inicio y Productos y permite activar Nosotros,
-Contacto y Preguntas frecuentes por tienda.
+EC-F0-09 permite configurar y guardar el borrador interno y las
+categorías planas. La plantilla mantiene Inicio y Productos y permite
+activar Nosotros, Contacto y Preguntas frecuentes por tienda. Apagar
+una sección conserva su contenido para otro guardado.
 [F0 de Market](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).
 
@@ -81,7 +87,7 @@ Contacto y Preguntas frecuentes por tienda.
 | Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
 | --- | --- | --- | --- |
 | Consultar tienda | Lectura privada por negocio | Sin registrar | EC-F0-08 implementa `GET /api/v1/ecommerce/stores?businessId=…`. Devuelve `store: null` o `id`, `businessId` y `displayName`. Dominio y conexiones corresponden a fases posteriores. |
-| Guardar secciones y gestionar categorías | Configuración administrativa interna | Sin registrar | F0 prevé guardar contenido y switches del borrador y crear, editar o archivar categorías planas. Las secciones opcionales empiezan desactivadas. |
+| Guardar secciones y gestionar categorías | Configuración administrativa interna | Sin registrar | EC-F0-09 guarda el borrador con revisión y permite crear, editar, archivar y reactivar categorías planas. Las secciones opcionales empiezan desactivadas. Los recibos recuperan intentos del mismo actor con autoridad vigente. |
 | Preparar tienda y dominio | Operación administrativa con efecto externo eventual | Sin registrar | PENDIENTE de caso de uso. Confirmar ajustes y acreditar control. |
 | Pausar o exportar | Estado comercial o artefacto privado | Sin registrar | PENDIENTE de contrato. Resolver alcance y conservación de efectos pendientes. |
 
@@ -128,3 +134,4 @@ PENDIENTE de precondiciones y recibos en Server.
 | 2 | Alta, trabajos y retención detallados. | Contexto candidato | Validar permisos, dominios y recuperación desde F0. |
 | 3 | Borrador de secciones fijas y categorías en Market para dueño o `super_admin`. | Contexto candidato | Comprobar el panel y el borrador en F0. |
 | 4 | Pestaña y lectura autenticada comprobadas en el candidato local. | Contexto candidato | Alta y borrador en EC-F0-09. |
+| 5 | Alta y borrador versionados, categorías y recibos locales. | Contexto candidato | Publicación de vitrina en F1. |

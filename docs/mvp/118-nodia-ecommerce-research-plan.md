@@ -6,10 +6,10 @@
 La [especificación técnica del 2026-12-05](../features/nodia-ecommerce/implementation/README.md)
 detalla el orden, contratos, migraciones y pruebas de cada ticket.
 El ámbito A/B y la entrega estática están calificados en laboratorio.
-La pestaña y la lectura privada de tienda están implementadas localmente
-en [EC-F0-08](../features/nodia-ecommerce/implementation/market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación).
-El alta, el borrador y las categorías siguen en
-[EC-F0-09](../features/nodia-ecommerce/implementation/market-f0.md#ec-f0-09--borrador-de-secciones-y-categorías).
+La pestaña y la lectura privada de tienda están implementadas en
+[EC-F0-08](../features/nodia-ecommerce/implementation/market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación).
+EC-F0-09 verifica el alta, el borrador y las categorías.
+[QA de Market](../evidence/ecommerce-f0-09-market-draft-20261210.md).
 
 **Ajuste F0 del 2026-12-07.** La administración comienza en **Negocios →
 Market → Ecommerce**. El panel y sus consultas se cargan al seleccionarlo.

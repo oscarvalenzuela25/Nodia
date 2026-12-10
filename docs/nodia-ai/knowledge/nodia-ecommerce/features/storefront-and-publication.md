@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 10,
+  "revision": 11,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "Plan de catálogo web y publicación por tienda. Existe una selección editorial previa en Negocios."
+    "status": "partial",
+    "notes": "EC-F0-09 comprobó las categorías y asignación privada desde la ficha de un SKU. Las proyecciones públicas y la publicación corresponden a F1."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -52,12 +52,18 @@
     {
       "path": "docs/features/businesses/06-product-detail-publishing-plan.md",
       "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/category-assignment.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Especificación candidata de Market y SEO del 2026-12-07. Comprobación funcional pendiente."
+    "checked_on": "2026-12-10",
+    "evidence_paths": [
+      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md"
+    ],
+    "notes": "Corte local de EC-F0-09 sobre borradores privados y categorías."
   },
   "approval": null
 }
@@ -74,10 +80,12 @@ Ecommerce proyectaría fichas públicas de producto, categorías, ofertas y
 variantes por tienda. La [ficha privada de Negocios](../../businesses/features/product-detail-and-publication.md)
 ya documenta `is_publish` y su revisión editorial. La publicación en una tienda
 y la disponibilidad para vender son estados propuestos de Ecommerce.
-Los productos se cargan en Market → Productos. F0 prevé categorías planas
-administradas desde Ecommerce. En la ficha privada, el dueño o
-`super_admin` abre un selector para asignar varias categorías a cada
-producto. La tienda pública usa una revisión publicada desde F1.
+Los productos se cargan en Market → Productos. EC-F0-09 permite al
+dueño o `super_admin` administrar categorías planas desde Ecommerce y
+asignar varias por producto en su ficha. El botón abre un selector
+paginado al pulsarlo. Archivar conserva los vínculos existentes y cierra
+la categoría para nuevas asignaciones. La tienda pública usa una revisión
+publicada desde F1.
 F1.1 contempla catálogo público con productos simples y variantes
 básicas ligadas a SKUs, categorías de F0 y un dominio existente del
 comercio. La publicación habilita su presencia en el sitemap del

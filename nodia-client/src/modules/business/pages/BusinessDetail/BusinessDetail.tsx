@@ -141,7 +141,7 @@ function ListsSectionEntry(scope: CashScope) {
   return <ListsTab {...scope} />;
 }
 
-function EcommerceSectionEntry(scope: EcommerceScope) {
+function EcommerceSectionEntry({ businessName, ...scope }: EcommerceScope & { businessName: string }) {
   const { t } = useTranslation("business");
   const section = useQuery({
     queryKey: ["business-ecommerce-section-code"],
@@ -164,7 +164,7 @@ function EcommerceSectionEntry(scope: EcommerceScope) {
     );
   }
   const EcommerceTab = section.data.default;
-  return <EcommerceTab {...scope} />;
+  return <EcommerceTab {...scope} businessName={businessName} />;
 }
 
 const BusinessDetail: FC = () => {
@@ -537,6 +537,7 @@ const BusinessDetail: FC = () => {
               <EcommerceSectionEntry
                 key={`${ecommerceScope.businessId}:${ecommerceScope.actorId}:${ecommerceScope.sessionVersion}`}
                 {...ecommerceScope}
+                businessName={business.name}
               />
             </Box>
           )}
