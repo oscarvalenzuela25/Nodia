@@ -2,7 +2,8 @@
 
 > Borrador del 2026-12-05 para ejecución por etapas. Los nombres de tablas, DTOs,
 > rutas y acciones nuevas son propuestas de trabajo. Este documento registra
-> lo que se debe construir y comprobar. EC-F0-08 y EC-F0-09 completan la administración inicial de Market en el candidato local.
+> lo que se debe construir y comprobar. EC-F0-07 reúne el cierre técnico
+> de administración y preparación de vitrina en el candidato local.
 
 La [revisión de Market del 2026-12-07](market-f0.md) incorpora la
 administración inicial en F0. El dueño o `super_admin` guarda borradores
@@ -27,12 +28,12 @@ la configuración, borrador, vista previa y publicación para el dueño.
 
 ## 1. Punto de entrada
 
-Consolidar el carril administrativo en
-[EC-F0-07](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril), con el
-[QA de EC-F0-09](../../../evidence/ecommerce-f0-09-market-draft-20261210.md).
-La base de la vitrina sigue en [EC-F1-01](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones),
-con el [ámbito de EC-F0-02](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md)
-y el [render calificado en EC-F0-03](../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
+El [cierre técnico EC-F0-07](f0-handoff.md) reúne la evidencia y las
+condiciones de adopción. Retomar en
+[EC-F1-01](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones)
+con los [dos perfiles sintéticos de vitrina](storefront-pilot-profile.md).
+Los ensayos de reserva, cobro y operación siguen el
+[orden comercial confirmado](f1-scope.md#secuencia-confirmada).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
 conserva el estado general. El commit de investigación es `3b6631335`, que
 parte de `origin/development` en `a07c0e086`. Si cambia la base de
@@ -72,11 +73,11 @@ cambios en curso.
 | EC-F0-03 | Calificación de regeneración selectiva, SSR con caché y publicación por host | F0-02 | [Viabilidad](feasibility.md#ec-f0-03--comparar-render-y-caché) · [Contrato SEO](storefront-seo.md) |
 | EC-F0-04 | Escritores de stock, orden de locks y carreras | F0-01, F0-02 | [Viabilidad](feasibility.md#ec-f0-04--probar-inventario-con-pos-y-ocr) |
 | EC-F0-05 | Pasarelas alojadas, caducidad y estados inciertos | F0-01 | [Viabilidad](feasibility.md#ec-f0-05--calificar-carriles-de-pago) |
-| EC-F0-06 | Perfil, logística, privacidad y emisión | En paralelo desde F0-01 | [Viabilidad](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio) |
+| EC-F0-06 | Perfil editorial de prueba listo. Perfil del comercio y operación comercial por etapas. | F0-01. Validación del piloto para el alta real. | [Perfil editorial](storefront-pilot-profile.md) · [Operación](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio) |
 | EC-F0-08 | Pestaña Ecommerce en Market, autorización y carga por activación implementadas en el candidato local | F0-01 y fixtures de ámbito F0-02 | [Entrada de Market](market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación) |
 | EC-F0-09 | Borrador, categorías y asignación desde la ficha, comprobados en el candidato local | F0-08 y plantilla inicial definida | [Administración inicial](market-f0.md#ec-f0-09--borrador-de-secciones-y-categorías) |
-| EC-F0-07 | Decisiones, límites y evidencia reutilizable | F0-02 a F0-06 o F0-08 a F0-09 según carril | [Viabilidad](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril) |
-| EC-F1-01 | Ampliar Server y Client de F0, crear app pública, contratos y CI inicial | F0-02, F0-08 y decisión F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
+| EC-F0-07 | Cierre técnico de administración y vitrina verificado. Cierre comercial por carril. | F0-01 a F0-03, perfil editorial F0-06 y F0-08 a F0-09. Para compra, F0-04 a F0-06 comercial. | [Cierre técnico](f0-handoff.md) |
+| EC-F1-01 | Ampliar Server y Client de F0, crear app pública, contratos y CI inicial | Cierre técnico F0-07 y dos perfiles sintéticos | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
 | EC-F1-02 | Tienda, dominio, configuración y autoridad | F1-01, F0-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración) |
 | EC-F1-03 | Ficha web, variantes básicas, SKU y precio | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
 | EC-F1-04 | Publicación, revisiones y medios | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |

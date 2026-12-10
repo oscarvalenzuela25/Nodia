@@ -14,8 +14,9 @@ califica el acceso público por host.
 
 La vitrina toma los ensayos EC-F0-01, EC-F0-02 y EC-F0-03,
 la gestión de EC-F0-08 y EC-F0-09, y el perfil editorial de EC-F0-06.
-EC-F0-07 conserva la evidencia de cierre de ese alcance. El catálogo
-F1.1 y el primer corte de catálogo y navegación de F2 consumen esa base.
+El [cierre técnico EC-F0-07](f0-handoff.md) conserva la evidencia de ese
+alcance. El catálogo F1.1 y el primer corte de catálogo y navegación de F2
+consumen esa base.
 
 Después de validar la vitrina, retomar el bloque de compra. EC-F0-04
 califica reserva y concurrencia de stock con POS/OCR, EC-F0-05
@@ -329,7 +330,16 @@ para ensayar la integración.
 Identificar supuestos pendientes y tickets que pueden avanzar con datos
 sintéticos. [Pagos, logística, tributación y migración](../integrations-and-chile.md).
 
+**Perfil editorial preparado.** Almacén Naranjo y Casa Bruma disponen
+de [datos sintéticos para F1.1](storefront-pilot-profile.md). La confirmación
+del comercio, dominio y fuentes reales precede su alta pública.
+
 ## EC-F0-07 — Cerrar decisiones por carril
+
+**Cierre de administración y vitrina, 2026-12-10.** El
+[traspaso a F1.1](f0-handoff.md) registra las decisiones, recibos,
+comprobaciones y límites. Los demás criterios se aplican al carril
+comercial en la secuencia acordada.
 
 1. Reunir la evidencia de F0-02 a F0-06 por tema. Registrar interpretación,
    resultado, alternativa descartada por una observación y costo de

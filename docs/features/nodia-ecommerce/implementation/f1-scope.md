@@ -8,18 +8,16 @@
 
 ## Punto de partida desde F0
 
-El primer corte administrativo de F0 está especificado para comenzar
-desde EC-F0-01 cuando se abra el desarrollo. Están definidas la pestaña
-bajo demanda de Market, la plantilla de Inicio y Productos con tres
-secciones opcionales, las categorías planas asignadas desde la ficha
-del producto y el borrador interno para el dueño o `super_admin`.
-Los tickets EC-F0-08 y EC-F0-09 delimitan su entrega y aceptación.
+La administración de EC-F0-08 y EC-F0-09 está implementada y
+verificada en el candidato local. Market carga la pestaña por intención.
+El dueño o `super_admin` configura la tienda, guarda el borrador y
+administra categorías. La ficha de Producto guarda sus asignaciones.
 
-El carril de vitrina de F0 requiere ensayos de ámbito A/B y dominio,
-render y retirada de contenido. Hay evidencia parcial de compatibilidad
-y RAM de la regeneración. EC-F0-07 registrará los resultados por alcance.
-Los ensayos de reserva de inventario con POS/OCR, pago y entrega se
-retoman al preparar el bloque comercial.
+El [cierre técnico EC-F0-07](f0-handoff.md) reúne las pruebas de
+ámbito y render, los límites del entorno y las entradas de F1.1.
+Los [perfiles sintéticos](storefront-pilot-profile.md) permiten arrancar
+con Almacén Naranjo y Casa Bruma. Los ensayos de reserva, pago y entrega
+se retoman tras validar la vitrina.
 [Ensayos y dependencias de F0](feasibility.md) ·
 [Evidencia de despliegue](deployment-feasibility.md).
 

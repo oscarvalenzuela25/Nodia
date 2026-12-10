@@ -240,6 +240,14 @@ operaciones recuperables mantienen su clave de intención.
 [Tienda, fichas y recibos](platform-catalog-inventory.md) ·
 [Revisiones de contenido](shared-runtime.md#marca-navegación-páginas-y-políticas-de-f1-02-a-f1-08).
 
+## Revisión al cierre de F0
+
+El [traspaso EC-F0-07](f0-handoff.md#recorrido-editorial-revisado)
+contrasta los mensajes del alta, el borrador y las asignaciones con el
+candidato de Market. Los estados de vista previa y publicación se
+validan con los [perfiles de prueba](storefront-pilot-profile.md)
+durante F1.1.
+
 ## Decisiones para revisar
 
 - Confirmar que el dueño identifica el borrador, la vista previa y

@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F0-07, 2026-12-10.** Cerrada la verificación
+técnica de administración y preparación de vitrina. Se conservaron
+los contratos de ámbito, el render de archivos y el QA de Market.
+Las integraciones HTTP de EC-F0-08 y EC-F0-09 pasaron de nuevo en
+PostgreSQL aislado. Dos perfiles sintéticos habilitan EC-F1-01.
+[Cierre y traspaso](../features/nodia-ecommerce/implementation/f0-handoff.md).
+
 **Nodia Ecommerce — EC-F0-09, 2026-12-10.** Market configura la
 tienda y guarda el borrador versionado. Categorías administra el
 catálogo plano. La ficha de Productos abre el selector bajo demanda

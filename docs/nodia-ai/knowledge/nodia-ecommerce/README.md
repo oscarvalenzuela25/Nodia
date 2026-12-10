@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 5,
+  "revision": 6,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -40,6 +40,10 @@
     {
       "path": "nodia-server/src/ecommerce/ecommerce.controller.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/f0-handoff.md",
+      "kind": "specification"
     }
   ],
   "verification": {
@@ -48,7 +52,7 @@
       "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
       "docs/evidence/ecommerce-f0-09-market-draft-20261210.md"
     ],
-    "notes": "Corte local de EC-F0-09 sobre borradores privados y categorías."
+    "notes": "Administración local comprobada en F0 y revalidada para el traspaso a F1.1."
   },
   "approval": null
 }
@@ -110,6 +114,11 @@ rige las capacidades ya publicadas en Negocios. Informar el pendiente ante una
 solicitud de Ecommerce y remitir a la ficha de la función que corresponda.
 
 ## Restricciones y pendientes
+
+El cierre técnico de F0 permite iniciar la vitrina integrada con los
+perfiles sintéticos de Almacén Naranjo y Casa Bruma. Su catálogo público
+corresponde a F1.1.
+[Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
 PENDIENTE de confirmar primer comercio, dominio y carril comercial y fiscal.
 Las operaciones propuestas corresponden a los flujos nativos del producto. El

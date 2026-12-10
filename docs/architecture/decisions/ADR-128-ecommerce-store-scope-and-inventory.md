@@ -1,6 +1,6 @@
 # ADR-128 — Ámbito de tienda e inventario para Nodia Ecommerce
 
-> Estado propuesto. La viabilidad se prueba en F0.
+> Estado propuesto. Administración y preparación de vitrina calificadas en EC-F0-07.
 > Fecha 2026-12-04.
 > Alcance administrativo y recomendación de render actualizados el 2026-12-07.
 
@@ -162,6 +162,19 @@ existan archivos de la revisión previa. Un rollback respeta las
 retiradas y la elegibilidad vigente. F1 implementa estas garantías
 con el evento durable y los controles del despliegue.
 [Recibo de EC-F0-03](../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
+
+## Resultado de EC-F0-07 — 2026-12-10
+
+El candidato local y sus pruebas cubren el guard `/business`, el ámbito
+de tienda, el borrador y la revisión independiente de las asignaciones.
+El [cierre técnico](../../features/nodia-ecommerce/implementation/f0-handoff.md)
+fija los contratos y límites para iniciar F1.1 con dos tiendas de prueba.
+La aplicación integrada debe verificar publicación y retiro bajo la
+caché externa durante la adopción.
+
+Las reservas de inventario, el retorno de pago y la operación del
+comercio conservan su calificación por carril después de validar la
+vitrina. EC-F1-09 requiere la evidencia de EC-F0-04.
 
 ## Consecuencias
 
