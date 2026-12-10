@@ -1,10 +1,14 @@
+import { isAxiosError } from "axios";
 import { z } from "zod";
 import { mainInstance } from "../../../config/api";
 import { apiPath } from "../../../config/apiPath";
+import { getServerErrorCode } from "../../../config/axiosInstance";
 import { cvDraftKindSchema, cvPdfTemplateSchema as template, cvSavedAnalysisSchema } from "./generationSchema";
+import { cvVersionNameSchema, normalizeCvVersionName } from "./versionNames";
 
 const root = apiPath("/nodia-cv");
 const language = z.enum(["es", "en"]);
+const maxPdfBytes = 256 * 1024;
 const pdfDetails = z.object({
   format: z.literal("a4"),
   renderer: z.string().min(1).max(120),
@@ -27,6 +31,7 @@ const versionSummarySchema = z.object({
   kind: cvDraftKindSchema.optional(),
   version_number: z.int().positive(),
   profile_name: z.string().min(1).max(240),
+  name: cvVersionNameSchema.nullish(),
   vacancy_title: z.string().nullable(),
   vacancy_company: z.string().nullable(),
   language,
@@ -42,6 +47,12 @@ const pageSchema = z.object({
   page: z.int().positive(),
   limit: z.literal(10),
   total: z.int().nonnegative(),
+});
+const nextNumberSchema = z.object({ version_number: z.int().positive() });
+const previewSchema = pdfDetails.extend({
+  template,
+  language,
+  pdf_base64: z.base64().max(4 * Math.ceil(maxPdfBytes / 3)),
 });
 
 export type CvPdfTemplate = z.infer<typeof template>;
@@ -69,7 +80,7 @@ export async function verifyCvPdfBytes(
   expectedHash: string,
 ): Promise<CvVerifiedBytes> {
   if (
-    !(data instanceof ArrayBuffer) || data.byteLength < 5 || data.byteLength > 256 * 1024 ||
+    !(data instanceof ArrayBuffer) || data.byteLength < 5 || data.byteLength > maxPdfBytes ||
     typeof declaredType !== "string" || declaredType.split(";")[0]?.trim().toLowerCase() !== "application/pdf" ||
     declaredHash !== expectedHash || !globalThis.crypto?.subtle ||
     new TextDecoder().decode(new Uint8Array(data, 0, 5)) !== "%PDF-"
@@ -106,10 +117,15 @@ export const fetchCvDraftPdf = (artifact: CvPdfArtifact, context: ReadContext) =
 export const fetchCvVersionPdf = (version: Pick<CvVersionDetail, "id" | "sha256">, context: ReadContext) =>
   fetchPdf(`${root}/versions/${version.id}/pdf`, version.sha256, context);
 
-export async function saveCvVersion(artifact: CvPdfArtifact, requestKey: string, context: ReadContext) {
+export async function nextCvVersionNumber(context: ReadContext): Promise<number> {
+  const response = await mainInstance.get<unknown>(`${root}/versions/next-number`, auth(context));
+  return nextNumberSchema.parse(response.data).version_number;
+}
+
+export async function saveCvVersion(artifact: CvPdfArtifact, requestKey: string, context: ReadContext, name?: string) {
   const result = await mainInstance.post<unknown>(`${root}/versions`, {
     request_key: requestKey, generation_id: artifact.generation_id, revision: artifact.revision,
-    artifact_id: artifact.id, sha256: artifact.sha256,
+    artifact_id: artifact.id, sha256: artifact.sha256, ...(name === undefined ? {} : { name }),
   }, auth(context));
   const version = versionDetailSchema.parse(result.data);
   if (
@@ -118,6 +134,34 @@ export async function saveCvVersion(artifact: CvPdfArtifact, requestKey: string,
     version.extracted_text !== artifact.extracted_text || version.missing_contact !== artifact.missing_contact
   ) throw new CvPdfIntegrityError();
   return version;
+}
+
+export function cvVersionErrorCode(error: unknown): string | undefined {
+  if (!isAxiosError(error)) return;
+  const code: unknown = getServerErrorCode(error) ?? error.response?.data?.message;
+  return typeof code === "string" ? code : undefined;
+}
+
+export async function renameCvVersion(id: string, name: string, context: ReadContext): Promise<CvVersionSummary> {
+  const response = await mainInstance.patch<unknown>(`${root}/versions/${id}`, { name }, auth(context));
+  const version = versionSummarySchema.parse(response.data);
+  if (version.id !== id || version.name !== normalizeCvVersionName(name)) throw new CvPdfIntegrityError();
+  return version;
+}
+
+export async function readCvVersionPreview(
+  version: Pick<CvVersionDetail, "id" | "language">,
+  selectedTemplate: CvPdfTemplate,
+  context: ReadContext,
+): Promise<{ description: CvPdfDescription; bytes: CvVerifiedBytes }> {
+  const response = await mainInstance.get<unknown>(`${root}/versions/${version.id}/preview`, {
+    ...auth(context), params: { template: selectedTemplate },
+  });
+  const { pdf_base64, template: actualTemplate, language: actualLanguage, ...description } = previewSchema.parse(response.data);
+  if (actualTemplate !== selectedTemplate || actualLanguage !== version.language) throw new CvPdfIntegrityError();
+  const buffer = Uint8Array.from(atob(pdf_base64), character => character.charCodeAt(0)).buffer;
+  const bytes = await verifyCvPdfBytes(buffer, "application/pdf", description.sha256, description.sha256);
+  return { description, bytes };
 }
 
 export async function listCvVersions(page: number, context: ReadContext) {

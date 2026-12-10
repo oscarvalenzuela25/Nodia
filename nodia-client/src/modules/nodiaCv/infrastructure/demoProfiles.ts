@@ -3,6 +3,8 @@ import { DemoStorageError, readDemoRecord, writeDemoAggregate } from "../../../d
 import { profileEditorSchema, profileRecordSchema, type ProfileInput, type ProfileRecord } from "./profileSchema";
 import type { ProfileWrite } from "./profiles";
 
+export const demoCvProfilesKey = ["demo", "cv-profiles"] as const;
+
 const receiptSchema = z.object({
   requestKey: z.uuidv4(),
   profileId: z.uuidv4(),

@@ -35,7 +35,7 @@ type CvVersionSummaryJson = CvVersionRow<Omit<NodiaCvVersionSummaryDto, 'created
 
 const selection = `id,generation_id,review_revision AS revision,template,language,
   format,renderer,sha256,page_count,extracted_text,missing_contact`;
-const summary = `v.id,v.version_number,v.profile_name,v.vacancy_title,v.vacancy_company,
+const summary = `v.id,v.version_number,v.name,v.profile_name,v.vacancy_title,v.vacancy_company,
   v.language,v.template,v.created_at`;
 const kindProjection = `CASE WHEN v.snapshot->>'kind'='profile' THEN 'profile' END AS kind`;
 const diagnostic =
@@ -153,6 +153,22 @@ export class NodiaCvPdfVersionsStore {
     return row;
   }
 
+  async previewSource(manager: EntityManager, owner: string, id: string) {
+    const [row] = await manager.query<{ snapshot: CvSavedDraftSource['snapshot'] }[]>(
+      'SELECT snapshot FROM nodia_cv_versions WHERE owner_user_id=$1 AND id=$2',
+      [owner, id],
+    );
+    return row?.snapshot;
+  }
+
+  async hasVersion(manager: EntityManager, owner: string, id: string) {
+    const [row] = await manager.query<{ exists: boolean }[]>(
+      'SELECT EXISTS (SELECT 1 FROM nodia_cv_versions WHERE owner_user_id=$1 AND id=$2)',
+      [owner, id],
+    );
+    return row?.exists === true;
+  }
+
   async versionPdf(manager: EntityManager, owner: string, id: string) {
     const [row] = await manager.query<CvSavedPdfBytes[]>(
       `SELECT p.bytes,p.sha256,v.version_number
@@ -174,6 +190,48 @@ export class NodiaCvPdfVersionsStore {
       'SELECT last_number FROM nodia_cv_version_counters WHERE owner_user_id=$1 FOR UPDATE',
       [owner],
     );
+  }
+
+  async nextNumber(manager: EntityManager, owner: string) {
+    const [row] = await manager.query<{ last_number: number }[]>(
+      'SELECT last_number FROM nodia_cv_version_counters WHERE owner_user_id=$1',
+      [owner],
+    );
+    return (row?.last_number ?? 0) + 1;
+  }
+
+  async nameExists(manager: EntityManager, owner: string, name: string, except?: string) {
+    // Older entries derive their labels in the client's UI language.
+    const title = `COALESCE(NULLIF(v.vacancy_title, ''), v.profile_name)`;
+    const isGeneral = `v.snapshot->>'kind'='profile'`;
+    const [row] = await manager.query<{ exists: boolean }[]>(
+      `SELECT EXISTS (
+        SELECT 1 FROM nodia_cv_versions v
+        WHERE v.owner_user_id=$1 AND v.id IS DISTINCT FROM $3::uuid AND (
+          lower(v.name)=lower($2::text)
+          OR (v.name IS NULL AND lower($2::text) IN (
+            lower(normalize('Versión ' || v.version_number || ' · ' || CASE WHEN ${isGeneral} THEN 'CV general' ELSE ${title} END)),
+            lower(normalize('Version ' || v.version_number || ' · ' || CASE WHEN ${isGeneral} THEN 'General CV' ELSE ${title} END))
+          ))
+        )
+      )`,
+      [owner, name, except ?? null],
+    );
+    return row?.exists === true;
+  }
+
+  async renameVersion(manager: EntityManager, owner: string, id: string, name: string) {
+    const [row] = await manager.query<CvVersionRow<NodiaCvVersionSummaryDto>[]>(
+      `WITH renamed AS (
+        UPDATE nodia_cv_versions v SET name=$3
+        WHERE v.owner_user_id=$1 AND v.id=$2
+        RETURNING ${summary},${kindProjection}
+      ) SELECT * FROM renamed`,
+      [owner, id, name],
+    );
+    if (!row) return undefined;
+    const { kind, ...item } = row;
+    return kind ? { ...item, kind } : item;
   }
 
   async receipt(manager: EntityManager, owner: string, key: string) {
@@ -205,11 +263,11 @@ export class NodiaCvPdfVersionsStore {
     owner: string,
     artifact: string,
   ) {
-    const [row] = await manager.query<{ id: string }[]>(
-      'SELECT id FROM nodia_cv_versions WHERE owner_user_id=$1 AND source_artifact_id=$2',
+    const [row] = await manager.query<{ id: string; name: string | null }[]>(
+      'SELECT id,name FROM nodia_cv_versions WHERE owner_user_id=$1 AND source_artifact_id=$2',
       [owner, artifact],
     );
-    return row?.id;
+    return row;
   }
 
   async insertVersion(
@@ -219,6 +277,7 @@ export class NodiaCvPdfVersionsStore {
     pdf: CvPdfArtifact,
     version: {
       id: string;
+      name?: string;
       profileName: string;
       snapshot: unknown;
       analysis: NodiaCvVersionAnalysisDto | null;
@@ -231,8 +290,8 @@ export class NodiaCvPdfVersionsStore {
       )
       INSERT INTO nodia_cv_versions
         (id,owner_user_id,version_number,source_artifact_id,profile_name,
-         vacancy_title,vacancy_company,language,template,snapshot,analysis)
-      SELECT $1,$2,next.last_number,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb FROM next`,
+         vacancy_title,vacancy_company,language,template,snapshot,analysis,name)
+      SELECT $1,$2,next.last_number,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11 FROM next`,
       [
         version.id,
         draft.owner_user_id,
@@ -244,6 +303,7 @@ export class NodiaCvPdfVersionsStore {
         pdf.template,
         JSON.stringify(version.snapshot),
         version.analysis ? JSON.stringify(version.analysis) : null,
+        version.name ?? null,
       ],
     );
     await manager.query(

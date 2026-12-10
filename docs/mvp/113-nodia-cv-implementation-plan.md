@@ -49,7 +49,7 @@ El plan y la guía UI contienen la referencia del mockup en forma portable. Las 
 2. Extraer requisitos obligatorios, deseables e inciertos con fragmentos de origen. Mostrar todos los requisitos detectados. Clasificar su cobertura como **Con evidencia**, **Por confirmar**, **En el perfil, aún ausente del borrador** o **Brecha**. Presentar inferencias como tales.
 3. Una habilidad omitida puede añadirse aportando evidencia real y confirmándola en el borrador. Si se quiere reutilizar en futuras ofertas, se edita y guarda en Perfiles. Registrar vínculo con empleo, proyecto, formación u otra fuente declarada. Mantener hechos, niveles, fechas y métricas en el sentido confirmado por la persona.
 4. La IA adapta redacción y prioridades. El borrador permite revisar contenido, requisito y evidencia. Server valida IDs y reconstruye los campos invariantes desde los datos autorizados. La revisión humana cubre la equivalencia semántica.
-5. **Guardar versión** fija perfil, contenido, idioma, plantilla, análisis de requisitos y PDF revisados. La versión es inmutable. Los cambios guardados generan otra versión. Renombrar o borrar el perfil conserva el resultado archivado.
+5. **Guardar versión** fija perfil, contenido, idioma, plantilla, análisis de requisitos y PDF revisados. El contenido y el PDF original son inmutables. El nombre de la versión se puede cambiar. Los cambios de contenido guardados generan otra versión. Renombrar o borrar el perfil conserva el resultado archivado.
 6. **CV guardados** distingue un mismo cargo por número de versión, perfil, idioma, plantilla y fecha. Abrir recupera el análisis guardado en modo de lectura y el PDF de esa versión. Eliminar confirma la versión exacta y retira ese registro y su PDF. Si esa versión estaba abierta, limpiar su vista previa y enlace.
 
 ## 3. Ruta, UI y autoridad
@@ -61,6 +61,73 @@ El plan y la guía UI contienen la referencia del mockup en forma portable. Las 
 - CV obtiene el catálogo sanitizado con autoridad del destino, siguiendo el patrón Teacher. Los ajustes y sesiones IA conservan su módulo. Perfiles y versiones guardadas siguen accesibles ante proveedor ausente o caído.
 - Perfil, oferta, borrador y PDF son privados. Tratar insumos externos como datos, escapar texto y validar enlaces de presentación. Responder con private, no-store. Excluirlos de logs, telemetría, service worker y conocimiento NodiaAI. Liberar URLs de objeto y limpiar consultas cuando cambia la cuenta o pierde acceso.
 
+### 31. CV general en modo demo — 2026-12-08
+
+Con el modo demo activo, quien visita `/nodia-cv` sin sesión usa
+**Generar CV** con sus perfiles de IndexedDB. El borrador toma los datos
+guardados y la vista previa permite revisar el documento antes de
+guardarlo. **CV guardados** recupera el PDF local elegido por versión.
+Guardar conserva los bytes que se revisaron y la identidad del archivo.
+La vista y la descarga se resuelven desde los datos de ese navegador.
+
+La entrada de **CV para oferta** pide iniciar sesión mediante un aviso
+accesible. La adaptación, edición, análisis de requisitos y cualquier
+otra operación de IA requieren sesión. El flujo general en demo depende
+de IndexedDB y de los recursos públicos de Client. Los contratos de
+generación, PDF e historial autenticados se rigen por sus secciones
+anteriores.
+
+La aceptación compara el PDF revisado con el reabierto después de
+recargar, verifica el alcance de **Restablecer demo**, prueba el bloqueo
+con teclado y mide las solicitudes durante la visita. Registrar navegador,
+versión de Client y alcance de la prueba en el recibo.
+[Persistencia y acceso local](117-browser-demo-mode-plan.md#14-cv-general-y-pdfs-locales--2026-12-08) ·
+[Guía UI](../features/nodia-cv/ui-design.md#8-generación-local-en-modo-demo) ·
+[QA de Nodia CV](../QA/nodiaCV.md#casos).
+
+### 32. Nombres y plantillas en CV guardados — 2026-12-09
+
+El candidato de Nodia CV abre un modal antes de guardar el documento
+revisado. El campo inicia con la etiqueta automática del próximo número
+de versión y el título correspondiente al tipo de CV. El número se
+asigna al confirmar el guardado. El nombre admite de 1 a 200 puntos de
+código Unicode y no se puede repetir dentro de la cuenta o la biblioteca
+local. Al comparar se ignoran mayúsculas y espacios extremos. Un nombre
+ocupado mantiene abierto el modal y el valor ingresado.
+
+El lápiz de **CV guardados** abre el mismo formulario con el nombre
+actual. Cambiarlo actualiza sólo la etiqueta. Los históricos conservan
+su etiqueta automática hasta que se les ponga un nombre. El archivo
+original, su SHA-256, el contenido y el análisis siguen asociados a la
+misma identidad.
+
+La vista previa abre con la plantilla archivada y permite seleccionar
+cualquiera de las cinco plantillas. Las opciones alternativas componen
+el PDF desde el contenido de esa versión, con su idioma y selecciones
+guardadas. Cada opción comprueba sus bytes y permite descargarlos con
+la plantilla en el nombre del archivo. Elegir una plantilla carece de
+despachos de IA y de escrituras de versión. Al volver a la original,
+se muestra el binario archivado exacto.
+
+Server agrega la sugerencia mediante `GET /nodia-cv/versions/next-number`,
+el nombre opcional de alta y `PATCH /nodia-cv/versions/:id`. El índice
+por titular y el lock del contador protegen la unicidad y el
+guardado concurrente. `GET /nodia-cv/versions/:id/preview?template=…`
+vuelve a comprobar autoridad después de renderizar el snapshot.
+La demo conserva las mismas operaciones en IndexedDB y asocia
+cada nombre a la versión en la transacción de escritura.
+
+La paginación mide los bloques de cada plantilla. Si una sección cabe
+completa en una hoja y no cabe al pie de la actual, la mueve a la
+siguiente. Las secciones largas priorizan divisiones entre entradas y
+conservan el encabezado unido a su primer contenido. Si el agrupamiento
+preferente supera el límite vigente de páginas, el render usa la
+distribución compacta con las uniones requeridas. La regla se aplica al
+generar un PDF y conserva los bytes históricos al abrirlos.
+
+[Guía de la interfaz](../features/nodia-cv/ui-design.md#9-nombre-y-plantillas-de-versiones-guardadas) ·
+[Casos de QA](../QA/nodiaCV.md#casos).
+
 ## 4. Contratos propuestos
 
 ### Persistencia y concurrencia
@@ -70,7 +137,7 @@ El plan y la guía UI contienen la referencia del mockup en forma portable. Las 
 | Perfil | UUID, titular de sesión, revisión entera, timestamps y agregado tipado/versionado. IDs estables de elementos. El listado proyecta resumen acotado, con orden y paginado por dueño. |
 | Generación y borrador | UUID, dueño, idempotencia, referencia y revisión del perfil, selección exacta, estados, plazos y snapshot temporal. Revisiones separadas para cambios y resultados de PDF. |
 | Artefacto | ID, dueño, revisión de contenido, plantilla, idioma y formato, bytes, SHA-256 y diagnóstico de lectura. Se sirve a través del borrador autorizado o de su versión. Probar bytea acotado separado del listado antes de elegir en CV-00. |
-| Versión | UUID, titular, número monotónico por dueño, snapshot inmutable, descriptor de oferta, referencia opcional a perfil y artefacto. Admitir huecos de numeración tras eliminar. |
+| Versión | UUID, titular, número monotónico por dueño, nombre editable, snapshot inmutable, descriptor de oferta, referencia opcional a perfil y artefacto. Admitir huecos de numeración tras eliminar. |
 
 - Confirmar entidades/DTOs, FK, nulabilidad y límites durante CV-00. Relaciones bidireccionales con Relation<T>, índices por consultas comprobadas, migraciones aditivas y arquitectura vertical de [Server](../../nodia-server/AGENTS.md).
 - Alta idempotente y edición CAS. Un PUT obsoleto devuelve 409 y conserva el editor local para reconciliar y reintentar. Confirmar borrados por el ID y la revisión mostrados. Guardar cada agregado en transacción.

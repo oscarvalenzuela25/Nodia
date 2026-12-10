@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV — nombre y plantillas de versiones, 2026-12-09.** El
+candidato abre un modal al guardar, comprueba nombres repetidos y
+permite renombrar desde la biblioteca. La vista previa cambia la
+plantilla de la descarga con el contenido archivado. La paginación
+mueve Proyectos cuando la sección completa cabe en una hoja.
+[Plan113 §32](113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) ·
+[QA](../evidence/nodia-cv-saved-versions-20261209.md).
+
 **Nodia Ecommerce — EC-F0-03, 2026-12-08.** Los dos modos
 entregaron el mismo HTML rastreable. En la ronda de 208 solicitudes
 frías, el prerender evitó 208 renders y 208 consultas de catálogo.
@@ -42,6 +50,33 @@ tecnologías con comas y períodos mensuales. Con el mismo perfil de
 revisión, las plantillas pasaron de cinco o seis páginas a dos. Se
 comprobaron vista, texto extraído y descarga en el navegador interno.
 [Plan113 §30](113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07).
+
+**Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
+guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
+Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.
+[Plan94 §58](94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05).
+
+**Negocios — diagnóstico y recuperación de Facturas OCR, 2026-12-05.**
+La revisión identifica la otra fila o producto con el mismo código,
+permite buscar el proveedor por ID y recupera el borrador en la misma
+pestaña. Edge verificó la recuperación del envío con transporte sintético.
+PostgreSQL 16 aislado comprobó la búsqueda por ID exacto.
+[Plan94 §57](94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05).
+
+**Negocios — cantidad de stock desde OCR, 2026-12-05.** El candidato local
+incorpora un multiplicador por producto al diálogo de precios y stock.
+Edge con transporte simulado y Nest con PostgreSQL aislado comprobaron
+la vista previa, la persistencia del factor y su reutilización.
+[Plan94 §56](94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
+
+**Nodia CV — CV general en demo, 2026-12-08.** El candidato local
+prepara el CV desde el perfil guardado y conserva sus versiones y el
+PDF en IndexedDB. Las funciones de IA piden iniciar sesión.
+En el navegador interno se comprobó el PDF exacto tras recargar,
+el bloqueo accesible de IA y el guardado sin peticiones privadas.
+[Plan113 §31](113-nodia-cv-implementation-plan.md#31-cv-general-en-modo-demo--2026-12-08) ·
+[Casos CV-DEMO](../QA/nodiaCV.md#casos) ·
+[Recibo de QA](../evidence/nodia-cv-demo-browser-20261208.md).
 
 **Nodia Ecommerce — recorrido editorial, 2026-12-07.** Documentado
 el flujo del dueño en Almacén Naranjo, desde configurar y guardar
@@ -99,24 +134,6 @@ y Preguntas frecuentes. Las categorías se gestionan desde Ecommerce y
 se asignarán desde la ficha del producto. Implementación y pruebas
 funcionales pendientes.
 [Alcance y decisiones](../features/nodia-ecommerce/implementation/market-f0.md).
-
-**Negocios — borrador OCR al recargar, 2026-12-05.** El candidato local
-guarda una copia cifrada de la revisión y su archivo en la misma pestaña.
-Edge verificó la recarga, el descarte y la recuperación por recibo con datos sintéticos.
-[Plan94 §58](94-business-point-of-sale-and-product-refactor.md#58-recuperar-la-revisión-ocr-al-recargar--2026-12-05).
-
-**Negocios — diagnóstico y recuperación de Facturas OCR, 2026-12-05.**
-La revisión identifica la otra fila o producto con el mismo código,
-permite buscar el proveedor por ID y recupera el borrador en la misma
-pestaña. Edge verificó la recuperación del envío con transporte sintético.
-PostgreSQL 16 aislado comprobó la búsqueda por ID exacto.
-[Plan94 §57](94-business-point-of-sale-and-product-refactor.md#57-conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05).
-
-**Negocios — cantidad de stock desde OCR, 2026-12-05.** El candidato local
-incorpora un multiplicador por producto al diálogo de precios y stock.
-Edge con transporte simulado y Nest con PostgreSQL aislado comprobaron
-la vista previa, la persistencia del factor y su reutilización.
-[Plan94 §56](94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05).
 
 **Nodia Ecommerce — especificación del 2026-12-05.** El plan incorpora
 tickets con dependencias, pasos, contratos, pruebas y evidencia por

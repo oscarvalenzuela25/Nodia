@@ -7,6 +7,7 @@ import {
   HttpCode,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   Req,
@@ -30,10 +31,15 @@ import { PrepareNodiaCvApplicationDocumentDto } from './dto/nodia-cv-application
 import {
   CopyNodiaCvVersionDto,
   ListNodiaCvVersionsDto,
+  NodiaCvNextVersionNumberDto,
   NodiaCvPreparedPdfDto,
+  NodiaCvSavedPreviewDto,
   NodiaCvVersionDetailDto,
   NodiaCvVersionPageDto,
+  NodiaCvVersionSummaryDto,
   PrepareNodiaCvPdfDto,
+  PreviewNodiaCvVersionDto,
+  RenameNodiaCvVersionDto,
   SaveNodiaCvVersionDto,
 } from './dto/nodia-cv-pdf-version.dto.js';
 import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-case.js';
@@ -108,6 +114,13 @@ export class NodiaCvPdfVersionsController {
     return this.pdfVersions.list(actorReference(request.auth), query);
   }
 
+  @Get('versions/next-number')
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvNextVersionNumberDto })
+  nextNumber(@Req() request: AuthRequest) {
+    return this.pdfVersions.nextNumber(actorReference(request.auth));
+  }
+
   @Post('drafts/:id/application-documents/pdf')
   @HttpCode(200)
   @Header('Cache-Control', privateResponse)
@@ -140,6 +153,31 @@ export class NodiaCvPdfVersionsController {
   @ApiNotFoundResponse()
   detail(@Req() request: AuthRequest, @Param('id', uuid) id: string) {
     return this.pdfVersions.detail(actorReference(request.auth), id);
+  }
+
+  @Patch('versions/:id')
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvVersionSummaryDto })
+  @ApiConflictResponse({ description: 'A saved CV already has this name.' })
+  @ApiNotFoundResponse()
+  rename(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Body() input: RenameNodiaCvVersionDto,
+  ) {
+    return this.pdfVersions.rename(actorReference(request.auth), id, input.name);
+  }
+
+  @Get('versions/:id/preview')
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvSavedPreviewDto })
+  @ApiNotFoundResponse()
+  preview(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Query() input: PreviewNodiaCvVersionDto,
+  ) {
+    return this.pdfVersions.preview(actorReference(request.auth), id, input.template);
   }
 
   @Post('versions/:id/draft-copy')
@@ -185,7 +223,7 @@ export class NodiaCvPdfVersionsController {
   @ApiCreatedResponse({ type: NodiaCvVersionDetailDto })
   @ApiConflictResponse({
     description:
-      'Draft revision or digest changed, or the request key belongs to a different save.',
+      'The draft or digest changed, a name conflicts, or the request key belongs to a different save.',
   })
   @ApiGoneResponse({ description: 'Draft has expired.' })
   save(@Req() request: AuthRequest, @Body() input: SaveNodiaCvVersionDto) {

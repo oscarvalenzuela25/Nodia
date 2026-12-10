@@ -3,7 +3,7 @@ import { useBlocker } from "react-router";
 
 type DraftExitOptions = {
   unsaved: boolean;
-  save: () => Promise<boolean>;
+  save: () => Promise<boolean | null>;
   retire: (saved: boolean) => void;
 };
 
@@ -57,8 +57,9 @@ export function useCvDraftExit({ unsaved, save, retire }: DraftExitOptions) {
     setSaving(true);
     setSaveFailed(false);
     try {
-      if (await save()) finish(true);
-      else setSaveFailed(true);
+      const result = await save();
+      if (result === true) finish(true);
+      if (result === false) setSaveFailed(true);
     } catch {
       setSaveFailed(true);
     } finally {

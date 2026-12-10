@@ -18,6 +18,8 @@ usa tabla nativa en escritorio, tarjetas en móvil y un editor modal amplio.
   [Módulos](../../../nodia-client/src/modules/generalSettings/pages/Modules/CONTRACT.md)
   y administración de usuarios. El grupo de navegación cumple el
   [ADR092](../../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
+- El visitante con demo activa usa la misma ruta con el contexto
+  local de [generación en modo demo](#8-generación-local-en-modo-demo).
 - Cabecera compacta con título **Nodia CV**, con la tipografía y el
   degradado de producto compartidos con **Nodia IA** y **Nodia Teacher**.
   Las pestañas son **Perfiles**, **Generar CV** y **CV guardados**. La
@@ -395,3 +397,45 @@ cerrarse. El diálogo de salida muestra la explicación en el cuerpo y las tres
 acciones juntas en escritorio. En móvil se apilan a ancho completo. **Seguir
 editando** recibe el foco inicial. En el detalle guardado se muestran primero el
 archivo, su comprobación y sus acciones. El análisis de la oferta queda debajo.
+
+## 8. Generación local en modo demo
+
+**Generar CV** abre el modo **CV general** y permite elegir un perfil
+local guardado. Con la lista vacía, guiar hacia **Perfiles**.
+Mantener los pasos de revisar el documento y guardar una versión.
+Durante la preparación o el guardado, evitar envíos repetidos.
+Ante un fallo, conservar el formulario y permitir reintentar.
+
+En el selector, **CV para oferta** queda bloqueado con un tooltip
+traducido que pide iniciar sesión para usar IA. Mantener el
+disparador del aviso alcanzable con puntero, teclado y toque.
+La acción de Login queda separada del inicio de generación y usa
+el retorno de la ruta vigente. Los controles de sesión y
+proveedores permanecen fuera del árbol de la visita.
+
+**CV guardados** muestra las versiones del navegador, con identidad
+por registro y acceso al archivo guardado. Contemplar estados de
+carga, vacío y error. El restablecimiento de la demo se hace desde
+Inicio con el diálogo habitual.
+[Alcance en Plan113](../../mvp/113-nodia-cv-implementation-plan.md#31-cv-general-en-modo-demo--2026-12-08).
+
+## 9. Nombre y plantillas de versiones guardadas
+
+- **Guardar versión** abre un diálogo con el nombre automático
+  en el campo de texto. El mismo diálogo se abre con el nombre
+  actual desde el lápiz de la fila o tarjeta en **CV guardados**.
+  Si hay un conflicto de nombre, el campo conserva el valor y asocia
+  el mensaje con su descripción accesible. Enter confirma el formulario
+  y Escape lo cierra mientras la escritura esté disponible para cancelar.
+- La vista previa carga el PDF al abrir. El grupo **Plantilla del PDF**
+  mantiene las cinco opciones visibles y adapta la cantidad de columnas
+  al ancho disponible. Mientras se prepara la selección se bloquea
+  la descarga. Al terminar, el visor y la descarga corresponden
+  a la misma opción y a los bytes verificados. El texto extraído y el
+  paginado del PDF permanecen disponibles. El error de preparación
+  ofrece reintento en el mismo modal.
+- La tabla y las tarjetas exponen un lápiz con nombre accesible que
+  identifica el CV. Al terminar un renombrado, el foco vuelve a esa acción.
+  El flujo de demo utiliza sus perfiles y versiones locales.
+
+[Plan113 §32](../../mvp/113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09).

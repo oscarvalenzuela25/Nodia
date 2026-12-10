@@ -38,6 +38,8 @@ function fixture() {
   const status = vi.fn().mockResolvedValue(row);
   const prepared = vi.fn().mockResolvedValue(undefined);
   const insertPrepared = vi.fn();
+  const previewSource = vi.fn().mockResolvedValue({ kind: 'profile', language: 'en' });
+  const hasVersion = vi.fn().mockResolvedValue(true);
   const bytes = Buffer.from('synthetic renderer reply');
   const output = {
     bytes,
@@ -55,10 +57,10 @@ function fixture() {
   const useCase = new NodiaCvPdfVersionsUseCase(
     { transaction, authorize } as unknown as NodiaCvGenerationScope,
     { status } as unknown as NodiaCvGenerationStore,
-    { prepared, insertPrepared } as unknown as NodiaCvPdfVersionsStore,
-    { render, renderDocument: render } as unknown as NodiaCvPdfRenderer,
+    { prepared, insertPrepared, previewSource, hasVersion } as unknown as NodiaCvPdfVersionsStore,
+    { render, renderDocument: render, renderSnapshot: render } as unknown as NodiaCvPdfRenderer,
   );
-  return { status, row, authorize, insertPrepared, render, complete, useCase };
+  return { status, row, authorize, insertPrepared, hasVersion, render, complete, useCase };
 }
 
 describe('Nodia CV publication fence for verified PDFs', () => {
@@ -93,6 +95,33 @@ describe('Nodia CV publication fence for verified PDFs', () => {
       message: 'nodiaCv:stale_draft',
     });
     expect(test.insertPrepared).not.toHaveBeenCalled();
+  });
+});
+
+describe('Nodia CV archived template previews', () => {
+  it('rechecks module authority after rendering a saved snapshot', async () => {
+    const test = fixture();
+    const work = test.useCase.preview(actor, id, 'editorial');
+    await vi.waitFor(() => expect(test.render).toHaveBeenCalled());
+    test.authorize.mockRejectedValueOnce(
+      new ForbiddenException('core:module_access_required'),
+    );
+    test.complete();
+
+    await expect(work).rejects.toMatchObject({ status: 403 });
+  });
+
+  it('withholds a rendered preview when its archived version was removed', async () => {
+    const test = fixture();
+    const work = test.useCase.preview(actor, id, 'compact');
+    await vi.waitFor(() => expect(test.render).toHaveBeenCalled());
+    test.hasVersion.mockResolvedValueOnce(false);
+    test.complete();
+
+    await expect(work).rejects.toMatchObject({
+      status: 404,
+      message: 'nodiaCv:version_not_found',
+    });
   });
 });
 
