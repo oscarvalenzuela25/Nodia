@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { categoryFields, configurationFields, draftSections } from "./schemas";
 
-export const storeViews = ["content", "categories", "settings", "domains", "permissions"] as const;
+export const storeViews = ["content", "categories", "settings", "domains", "permissions", "publications"] as const;
 export type StoreView = (typeof storeViews)[number];
 
 export type EcommerceScope = {
@@ -36,7 +36,9 @@ export type EcommerceOperation =
   | "verify_domain"
   | "set_canonical_domain"
   | "revoke_domain"
-  | "renew_domain_challenge";
+  | "renew_domain_challenge"
+  | "create_listing"
+  | "update_listing";
 
 export type EcommerceCommand<Result> = {
   method: "POST" | "PUT" | "PATCH";

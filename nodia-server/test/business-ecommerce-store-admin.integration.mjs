@@ -1,10 +1,12 @@
 // Exercise the compiled Nest routes on the disposable PostgreSQL 16 fixture.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 process.env.DOTENV_CONFIG_PATH = process.platform === 'win32' ? 'NUL' : '/dev/null';
 process.env.NODE_ENV = 'test';
 process.env.RATE_LIMIT_STORAGE = 'memory';
+const rendererKey = randomBytes(32).toString('hex');
+process.env.NODIA_STOREFRONT_INTERNAL_TOKEN = rendererKey;
 
 const { EcommerceModule } = await import('../dist/ecommerce/ecommerce.module.js');
 const { CreateEcommerceStores1794260000000 } =
@@ -17,12 +19,17 @@ const { AddEcommerceStoreAdministration1794300000000 } =
   await import('../dist/migrations/1794300000000-AddEcommerceStoreAdministration.js');
 const { AddEcommerceDomainVerification1794310000000 } =
   await import('../dist/migrations/1794310000000-AddEcommerceDomainVerification.js');
+const { CreateEcommerceCatalogDrafts1794320000000 } =
+  await import('../dist/migrations/1794320000000-CreateEcommerceCatalogDrafts.js');
+const { ECOMMERCE_LISTINGS_HTTP_PATH, ecommerceDraftBodyParser } =
+  await import('../dist/ecommerce/ecommerce-body-parser.js');
 const { withBusinessHttpLab } = await import('./fixtures/business-cash-http.fixture.mjs');
+const { seedCatalogProducts, verifyEcommerceCatalog } = await import('./fixtures/business-ecommerce-catalog.fixture.mjs');
 
 const businessId = randomUUID();
 const otherBusiness = randomUUID();
 const storeEndpoint = '/ecommerce/stores';
-const ownerCapabilities = ['store:read', 'store:manage', 'domain:manage', 'staff:manage'];
+const ownerCapabilities = ['store:read', 'store:manage', 'catalog:write', 'domain:manage', 'staff:manage'];
 
 function expectResponse(response, status, code) {
   assert.equal(response.status, status, JSON.stringify(response.body));
@@ -132,7 +139,7 @@ async function verifyStaff(source, send, path, given, otherStore) {
   return removed.store;
 }
 
-async function verifyState(source, send, path, configured, otherStore) {
+async function verifyState(source, send, path, configured, otherStore, originalProducts) {
   const query = '?businessId=' + businessId;
   const transition = (expectedVersion, action, reason, key = randomUUID()) =>
     send('POST', path + '/transitions', '1',
@@ -154,9 +161,13 @@ async function verifyState(source, send, path, configured, otherStore) {
   assert.equal(active.state, 'active');
   assert.equal(active.canonicalHostname, 'a.ecommerce.test');
   assert.equal(active.hasPublication, false);
-  expectResponse(await transition(active.version, 'retire', 'Retiro confirmado'), 409, 'INVALID_STORE_TRANSITION');
+  const withCatalog = await verifyEcommerceCatalog({
+    source, send, primaryStore: active, otherStore, otherBusinessId: otherBusiness,
+    rendererKey, expectResponse, originalProducts,
+  });
+  expectResponse(await transition(withCatalog.version, 'retire', 'Retiro confirmado'), 409, 'INVALID_STORE_TRANSITION');
 
-  const paused = expectResponse(await transition(active.version, 'pause'), 200).store;
+  const paused = expectResponse(await transition(withCatalog.version, 'pause'), 200).store;
   assert.equal(paused.state, 'paused');
   const resumed = expectResponse(await transition(paused.version, 'resume'), 200).store;
   assert.equal(resumed.state, 'active');
@@ -197,6 +208,7 @@ await withBusinessHttpLab(
       CreateEcommerceStorefrontBootstrap1794290000000,
       AddEcommerceStoreAdministration1794300000000,
       AddEcommerceDomainVerification1794310000000,
+      CreateEcommerceCatalogDrafts1794320000000,
     ],
     modules: [EcommerceModule],
     business: businessId,
@@ -205,17 +217,23 @@ await withBusinessHttpLab(
   async ({ source, startHttp }) => {
     // The reduced authority fixture needs the same candidate key as production.
     await source.query('CREATE UNIQUE INDEX uq_business_collaborator_user ON business_collaborators(business_id,user_id)');
-    assert.equal((await source.runMigrations()).length, 5);
+    const originalProducts = await seedCatalogProducts(source, businessId, otherBusiness);
+    assert.equal((await source.runMigrations()).length, 6);
     const [{ id: otherStore }] = await source.query(
       "INSERT INTO ecommerce_stores (business_id,display_name) VALUES ($1,'Casa Bruma') RETURNING id",
       [otherBusiness],
     );
     await source.undoLastMigration();
+    assert.deepEqual(await source.query("SELECT to_regclass('ecommerce_listings') AS name"), [{ name: null }]);
+    await source.undoLastMigration();
     await source.undoLastMigration();
     assert.deepEqual(await source.query("SELECT to_regclass('ecommerce_store_grants') AS name"), [{ name: null }]);
-    assert.equal((await source.runMigrations()).length, 2);
+    assert.deepEqual(await source.query('SELECT * FROM products ORDER BY id'), originalProducts);
+    assert.equal((await source.runMigrations()).length, 3);
 
-    const send = await startHttp();
+    const send = await startHttp({
+      configureApp: app => app.use(ECOMMERCE_LISTINGS_HTTP_PATH, ecommerceDraftBodyParser),
+    });
     const legacy = expectResponse(await send('GET', storeEndpoint + '/' + otherStore + '?businessId=' + otherBusiness, '2'), 200).store;
     assert.equal(legacy.state, 'draft');
     assert.equal(legacy.defaultLocale, null);
@@ -228,7 +246,8 @@ await withBusinessHttpLab(
     const initial = expectResponse(await send('GET', path + '?businessId=' + businessId), 200).store;
     const settings = await verifySettings(source, send, path, initial);
     const store = await verifyStaff(source, send, path, settings, otherStore);
-    await verifyState(source, send, path, store, otherStore);
+    await verifyState(source, send, path, store, otherStore, originalProducts);
+    await assert.rejects(source.undoLastMigration(), /ecommerce:catalog_rollback_would_lose_data/);
 
     const [creationAudit] = await source.query(
       "SELECT changes FROM ecommerce_store_audit WHERE store_id=$1 AND action='create_store'", [initial.id],
@@ -241,4 +260,4 @@ await withBusinessHttpLab(
   },
 );
 
-console.log('EC-F1-02 store admin: scoped settings, CAS and receipts, delegated grants, lifecycle and migration on compiled Nest/PostgreSQL 16.');
+console.log('EC-F1-02 and EC-F1-03: store administration, private catalog, SKU projection, and migration on compiled Nest/PostgreSQL 16.');

@@ -5,7 +5,7 @@ import { EcommerceStore } from './ecommerce-store.entity.js';
 
 @Entity('ecommerce_store_audit')
 @Index('idx_ecommerce_store_audit_store', ['store_id', 'occurred_at', 'id'])
-@Check('ck_ecommerce_store_audit_resource', "resource_type IN ('store', 'domain', 'staff')")
+@Check('ck_ecommerce_store_audit_resource', "resource_type IN ('store', 'domain', 'staff', 'listing')")
 @Check('ck_ecommerce_store_audit_version', 'version > 0')
 @Check('ck_ecommerce_store_audit_changes', "jsonb_typeof(changes) = 'object'")
 export class EcommerceStoreAudit {
@@ -25,7 +25,7 @@ export class EcommerceStoreAudit {
   action: string;
 
   @Column('varchar', { length: 24 })
-  resource_type: 'store' | 'domain' | 'staff';
+  resource_type: 'store' | 'domain' | 'staff' | 'listing';
 
   @Column('varchar', { length: 64 })
   resource_id: string;

@@ -7,6 +7,14 @@ import { EcommerceDomainVerificationWorker } from './domains/ecommerce-domain-ve
 import { EcommerceDomainVerifier } from './domains/ecommerce-domain-verifier.service.js';
 import { EcommerceDomainsService } from './domains/ecommerce-domains.service.js';
 import { EcommerceAuthority } from './ecommerce-authority.service.js';
+import { EcommerceListingsController } from './ecommerce-listings.controller.js';
+import { EcommerceListingRepository } from './ecommerce-listing.repository.js';
+import { EcommerceListingsUseCase } from './use-case/ecommerce-listings.use-case.js';
+import { EcommerceListing } from './entities/ecommerce-listing.entity.js';
+import { EcommerceListingOption } from './entities/ecommerce-listing-option.entity.js';
+import { EcommerceOptionValue } from './entities/ecommerce-option-value.entity.js';
+import { EcommerceVariant } from './entities/ecommerce-variant.entity.js';
+import { EcommerceVariantValue } from './entities/ecommerce-variant-value.entity.js';
 import { EcommerceReceiptController } from './ecommerce-receipt.controller.js';
 import { EcommerceStoreAdminController } from './ecommerce-store-admin.controller.js';
 import { EcommerceStoreAdminUseCase } from './use-case/ecommerce-store-admin.use-case.js';
@@ -42,11 +50,17 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
       EcommerceStoreAudit,
       EcommerceRoutingEvent,
       EcommerceStorefrontPublication,
+      EcommerceListing,
+      EcommerceListingOption,
+      EcommerceOptionValue,
+      EcommerceVariant,
+      EcommerceVariantValue,
     ]),
   ],
   controllers: [
     EcommerceController,
     EcommerceReceiptController,
+    EcommerceListingsController,
     EcommerceStoreAdminController,
     EcommerceDomainController,
     CategoryAssignmentController,
@@ -54,6 +68,8 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
   ],
   providers: [
     EcommerceAuthority,
+    EcommerceListingRepository,
+    EcommerceListingsUseCase,
     EcommerceService,
     EcommerceStoreAdminUseCase,
     EcommerceDomainsService,

@@ -145,6 +145,45 @@ La combinación es el conjunto ordenado de pares de IDs de opción y valor. La c
 
 **Pruebas y terminado.** Ficha simple, 3 opciones, combinación omitida/duplicada, importación de SKU previamente histórico, reorden de opciones sin pérdida de UUID, SKU ajeno, alias repetido en distinta tienda, conflicto de escrituras y oferta con o sin importe. Verificar que catálogo edita y exporta los mismos SKUs operativos y que la lectura de un pedido conserva el snapshot al alterar el precio. Referencias [Product](../../../../nodia-server/src/product/entities/product.entity.ts), [API de Productos](../../../../nodia-server/src/product/product.controller.ts), [cálculo POS](../../../../nodia-server/src/sale/policies/sale-policy.ts) y [contrato editorial PD-02](../../businesses/06-product-detail-publishing-plan.md).
 
+### Corte implementado en Market
+
+**Negocios → Market → Ecommerce → Publicaciones** lista fichas
+privadas por título, slug, SKU y estado. La ficha consulta su detalle
+al abrirla. El selector consulta los SKUs del negocio por nombre,
+código o barcode al abrirse. La lista y el selector paginan por cursor,
+con límite de 50 por consulta. Los campos de texto y SEO son del
+borrador editorial; el precio y la unidad se leen de Productos.
+La proyección de precio de este corte está calificada en CLP. Un
+precio cero válido se conserva. Una oferta habilitada sin importe
+válido devuelve precio desconocido con un motivo para el operador.
+
+Las lecturas privadas y los comandos requieren `store:read` y
+`catalog:write` sobre la tienda, además del módulo `/business` y
+la pertenencia vigente al negocio. El dueño y `super_admin` tienen
+ambas capacidades. El dueño y `super_admin` pueden delegar el
+catálogo a un colaborador activo. El cuerpo de alta o edición
+incluye `businessId`; la edición reemplaza el borrador con
+`expectedVersion`. El recibo privado recupera la misma ficha y
+revisión para el mismo actor y comando.
+
+La posición se deriva del orden de los arrays. El borrador admite
+hasta tres opciones, 100 valores por opción y de una a 100 variantes.
+Cada variante activa informa un valor por opción. Los IDs de opción
+y valor se conservan al renombrar o reordenar. El cambio de SKU o de
+combinación retira la variante anterior y crea otro UUID. El borrador
+preserva las asociaciones retiradas para que puedan referenciarse en
+revisiones posteriores. La marca `is_publish` y la actividad del
+SKU señalan elegibilidad editorial; la disponibilidad de compra
+pertenece al inventario unificado.
+
+La migración `1794320000000` añade el catálogo privado, el grant y
+el tipo de auditoría. El corte siguiente prepara medios, revisiones
+y publicación expresa. La exportación de vínculos y la cotización
+se verifican en EC-F1-06 y EC-F1-10, respectivamente.
+
+[Casos de QA](../../../QA/nodiaEcommerce.md#catálogo-privado--ec-f1-03) ·
+[Evidencia de laboratorio](../../../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+
 ## EC-F1-04 · Medios y publicación editorial
 
 **Cobertura** WEB-01, CAT-01 y CAT-03. **Depende de** EC-F1-02 y EC-F1-03, almacenamiento probado y contrato de eventos de EC-F1-05. **Entrega** publicación expresa, reproducible y retirable con sus medios aprobados. Negocios aporta fuentes privadas y la marca `is_publish`.

@@ -19,13 +19,17 @@ const options = {
   none: [],
   read: ["store:read"],
   manage: ["store:read", "store:manage"],
+  catalog: ["store:read", "catalog:write"],
+  manage_catalog: ["store:read", "store:manage", "catalog:write"],
 } satisfies Record<string, StaffMember["capabilities"]>;
 
 type StaffAccess = keyof typeof options;
 type EditTarget = { member: StaffMember; version: string };
 
 function staffAccess(member: StaffMember): StaffAccess {
-  if (member.capabilities.includes("store:manage")) return "manage";
+  const manage = member.capabilities.includes("store:manage");
+  if (member.capabilities.includes("catalog:write")) return manage ? "manage_catalog" : "catalog";
+  if (manage) return "manage";
   if (member.capabilities.includes("store:read")) return "read";
   return "none";
 }

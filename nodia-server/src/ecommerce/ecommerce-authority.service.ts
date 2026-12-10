@@ -62,6 +62,15 @@ export class EcommerceAuthority {
     return this.runStore(actor, businessId, storeId, 'store:manage', true, work);
   }
 
+  writeCatalog<T>(
+    actor: ActorReference,
+    businessId: string,
+    storeId: string,
+    work: EcommerceStoreWork<T>,
+  ): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'catalog:write', true, work);
+  }
+
   private runStore<T>(
     actor: ActorReference,
     businessId: string,
@@ -71,7 +80,7 @@ export class EcommerceAuthority {
     work: EcommerceStoreWork<T>,
   ): Promise<T> {
     return this.run(actor, businessId, write, true, async (scope, isManager) => {
-      const store = await requireEcommerceStore(scope, storeId);
+      const store = await requireEcommerceStore(scope, storeId, write);
       const capabilities: EcommerceStoreCapability[] = isManager
         ? [...ecommerceOwnerCapabilities]
         : await readEcommerceStoreGrants(scope.manager, scope.businessId, store.id, scope.actorId);

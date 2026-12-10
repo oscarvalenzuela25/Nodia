@@ -9,6 +9,7 @@ const viewLoaders = {
   settings: () => import("./StoreSettingsView").then(module => module.StoreSettingsView),
   domains: () => import("./StoreDomainsView").then(module => module.StoreDomainsView),
   permissions: () => import("./StorePermissionsView").then(module => module.StorePermissionsView),
+  publications: () => import("./PublicationsView").then(module => module.PublicationsView),
 } satisfies Record<AdminView, () => Promise<(props: { scope: StoreScope; busy: boolean }) => ReactNode>>;
 
 export function StoreAdministrationEntry({ view, scope, busy }: { view: AdminView; scope: StoreScope; busy: boolean }) {

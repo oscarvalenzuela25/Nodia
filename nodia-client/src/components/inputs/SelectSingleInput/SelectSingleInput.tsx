@@ -158,6 +158,8 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
       aria-haspopup="listbox"
       aria-expanded={isOpen}
       aria-disabled={disabled || loadingOptions}
+      aria-invalid={error || undefined}
+      aria-describedby={helperText ? inputId + "-helper" : undefined}
       onClick={handleOpen}
       onKeyDown={handleKeyDown}
       isOpen={isOpen}
@@ -326,7 +328,7 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
       </StyledPopover>
 
       {helperText && (
-        <HelperTypography isError={error}>{helperText}</HelperTypography>
+        <HelperTypography id={inputId + "-helper"} isError={error}>{helperText}</HelperTypography>
       )}
     </SelectContainer>
   );

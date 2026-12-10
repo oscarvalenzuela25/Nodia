@@ -4,15 +4,19 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 13,
+  "revision": 14,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-02 verifica dominio principal, aliases y retirada en la base pública. Fichas y publicación editorial siguen en desarrollo."
+    "notes": "EC-F1-03 guarda el borrador de ficha con variantes. Medios, revisión publicada y API de catálogo público siguen en desarrollo."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce-listings.controller.ts",
+      "kind": "implementation"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/f1-scope.md",
       "kind": "specification"
@@ -71,9 +75,10 @@
     "evidence_paths": [
       "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
       "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
-      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md"
+      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md",
+      "docs/evidence/ecommerce-f1-03-catalog-drafts-20261210.md"
     ],
-    "notes": "Rutas vigentes verificadas con la misma build. Alias al principal, 404 al revocar y borradores aislados."
+    "notes": "Fichas, variantes, precio y permisos verificados con PostgreSQL descartable y dos tiendas."
   },
   "approval": null
 }
@@ -103,6 +108,13 @@ redirige los alias activos al dominio principal de su propia tienda.
 Los dominios pendientes y revocados quedan fuera de la resolución.
 [Dominios A/B](../../../../evidence/ecommerce-f1-02-store-domains-20261210.md) ·
 [Comprobación A/B](../../../../evidence/ecommerce-f1-01-two-stores-20261210.md).
+EC-F1-03 crea y edita fichas privadas en Market → Ecommerce →
+Publicaciones. Enlaza uno o más SKUs existentes de ese negocio y
+muestra su precio efectivo vigente en CLP. La variante identifica
+una combinación de opciones y un SKU. El borrador y la revisión
+pública tienen recorridos diferentes.
+[QA EC-F1-03](../../../../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+
 F1.1 contempla catálogo público con productos simples y variantes
 básicas ligadas a SKUs, categorías de F0 y un dominio existente del
 comercio. La publicación habilita su presencia en el sitemap del
@@ -139,7 +151,7 @@ La cotización comprueba los precios y existencias vigentes en Server.
 | --- | --- | --- | --- |
 | Listar o consultar oferta web | Lectura de proyección de tienda | Sin registrar | PENDIENTE de DTO público. Devuelve la oferta visible en el host correcto. |
 | Asignar categorías a un producto | Escritura nativa desde la ficha privada de Productos | Sin registrar | F0 prevé un conjunto versionado de categorías de la tienda. El selector consulta el conjunto al abrirse. |
-| Enlazar SKU y editar publicación | Escritura editorial nativa | Sin registrar | PENDIENTE de entidad y caso de uso. El comprador puede ver la revisión activa. |
+| Enlazar SKU y guardar ficha | Escritura de borrador en Publicaciones | Sin registrar | EC-F1-03 guarda la revisión privada y su recibo. La autoridad vigente exige pertenencia, módulo y `catalog:write`. |
 | Importar productos y vincular fichas | Alta comercial en Productos y vínculo editorial en Ecommerce | Sin registrar | PENDIENTE de entradas y recibos por alcance. [Contrato candidato](../../../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial). |
 
 ## Datos mínimos y resolución de dudas
@@ -199,3 +211,4 @@ entrega de la revisión esperada.
 | 10 | Equivalencia de HTML y regeneración selectiva verificadas en A/B. | Contexto candidato | Implementar el módulo y verificar la entrega y el retiro con los dominios piloto. |
 | 12 | Base pública por host y revisión comprobada en EC-F1-01. | Contexto candidato | Dominio comercial, proyección de SKU y publicación editorial. |
 | 13 | Dominio principal, aliases y retiro comprobados con Server en EC-F1-02. | Contexto candidato | Catálogo por SKU y publicación editorial. |
+| 14 | Ficha privada, variantes y precio vinculados a Productos en EC-F1-03. | Contexto candidato | Medios y publicación en EC-F1-04. |

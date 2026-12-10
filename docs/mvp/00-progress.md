@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-03, 2026-12-10.** Market guarda fichas web
+privadas y variantes ligadas al SKU del negocio. Server comprueba
+revisión, ámbito, combinación y recibo. Precio y oferta provienen
+de Productos. El corte conserva la revisión pública de las dos
+tiendas. EC-F1-04 continúa con medios, revisiones y publicación.
+[QA y evidencia](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+
 **Nodia Ecommerce — EC-F1-02, 2026-12-10.** Market administra ajustes,
 dominios y permisos por tienda. Server comprueba TXT y HTTPS, mantiene
 un único dominio principal y registra cambios con revisión, recibo y
