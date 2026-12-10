@@ -1,6 +1,24 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthorizationModule } from '../authorization/authorization.module.js';
+import { StorageModule } from '../common/storage/storage.module.js';
+import { ProductImage } from '../product-image/entities/product-image.entity.js';
+import { EcommerceListingMedia } from './entities/ecommerce-listing-media.entity.js';
+import { EcommerceListingMediaPosition } from './entities/ecommerce-listing-media-position.entity.js';
+import { EcommerceMediaDerivative } from './entities/ecommerce-media-derivative.entity.js';
+import { EcommerceCatalogPublication } from './entities/ecommerce-catalog-publication.entity.js';
+import { EcommercePublicationMedia } from './entities/ecommerce-publication-media.entity.js';
+import { EcommercePublicationRequest } from './entities/ecommerce-publication-request.entity.js';
+import { EcommerceOutbox } from './entities/ecommerce-outbox.entity.js';
+import { EcommerceMediaController } from './media/ecommerce-media.controller.js';
+import { EcommerceMediaRepository } from './media/ecommerce-media.repository.js';
+import { EcommerceMediaService } from './media/ecommerce-media.service.js';
+import { EcommerceMediaWorker } from './media/ecommerce-media.worker.js';
+import { EcommercePublicationRepository } from './publications/ecommerce-publication.repository.js';
+import { EcommercePublicationsController } from './publications/ecommerce-publications.controller.js';
+import { EcommercePublicationsUseCase } from './publications/ecommerce-publications.use-case.js';
+import { EcommerceStorefrontMediaController } from './storefront/ecommerce-storefront-media.controller.js';
+import { ReadEcommerceStorefrontMedia } from './use-case/read-ecommerce-storefront-media.use-case.js';
 import { CategoryAssignmentController } from './category-assignment.controller.js';
 import { EcommerceDomainController } from './domains/ecommerce-domain.controller.js';
 import { EcommerceDomainVerificationWorker } from './domains/ecommerce-domain-verification-worker.service.js';
@@ -41,6 +59,7 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
 @Module({
   imports: [
     AuthorizationModule,
+    StorageModule,
     TypeOrmModule.forFeature([
       EcommerceStore,
       EcommerceStoreContent,
@@ -55,6 +74,14 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
       EcommerceOptionValue,
       EcommerceVariant,
       EcommerceVariantValue,
+      EcommerceListingMedia,
+      EcommerceListingMediaPosition,
+      EcommerceMediaDerivative,
+      EcommerceCatalogPublication,
+      EcommercePublicationMedia,
+      EcommercePublicationRequest,
+      EcommerceOutbox,
+      ProductImage,
     ]),
   ],
   controllers: [
@@ -65,6 +92,9 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
     EcommerceDomainController,
     CategoryAssignmentController,
     StorefrontController,
+    EcommerceMediaController,
+    EcommercePublicationsController,
+    EcommerceStorefrontMediaController,
   ],
   providers: [
     EcommerceAuthority,
@@ -83,6 +113,12 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
     StorefrontAccessGuard,
     StorefrontRepository,
     ReadStorefrontBootstrapUseCase,
+    EcommerceMediaRepository,
+    EcommerceMediaService,
+    EcommerceMediaWorker,
+    EcommercePublicationRepository,
+    EcommercePublicationsUseCase,
+    ReadEcommerceStorefrontMedia,
   ],
 })
 export class EcommerceModule {}

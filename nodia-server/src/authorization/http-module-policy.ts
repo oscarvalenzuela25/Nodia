@@ -49,6 +49,17 @@ const ecommerceOperations = new Set([
   'POST stores/:storeId/listings',
   'GET stores/:storeId/listings/:listingId',
   'PUT stores/:storeId/listings/:listingId',
+  'GET stores/:storeId/listings/:listingId/media',
+  'PUT stores/:storeId/listings/:listingId/media',
+  'GET stores/:storeId/listings/:listingId/product-images',
+  'POST stores/:storeId/listings/:listingId/media-uploads',
+  'PUT stores/:storeId/listings/:listingId/media-uploads/:uploadId/content',
+  'GET stores/:storeId/listings/:listingId/media-uploads/:uploadId',
+  'GET stores/:storeId/listings/:listingId/media-uploads/:uploadId/preview',
+  'GET stores/:storeId/listings/:listingId/publications',
+  'POST stores/:storeId/listings/:listingId/publications',
+  'POST stores/:storeId/listings/:listingId/archive',
+  'GET stores/:storeId/listings/:listingId/publications/:publicationRequestId',
 ]);
 const ecommerceAssignmentPath = 'ecommerce/businesses/:businessId/products/:productId/category-assignment';
 

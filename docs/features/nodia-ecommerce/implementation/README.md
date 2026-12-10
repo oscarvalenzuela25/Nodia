@@ -36,8 +36,10 @@ comprobó la base de Server y vitrina con los
 dominio y permisos verificados en laboratorio.
 [EC-F1-03](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio)
 guarda fichas y variantes privadas ligadas a SKUs de Market.
-Retomar en [EC-F1-04](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial)
-para preparar medios, revisiones y publicación.
+[EC-F1-04](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial)
+incorpora galería privada, publicación por revisión y retiro de medios.
+Retomar en [EC-F1-05](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché)
+para proyectar el catálogo público y consumir los eventos.
 Los ensayos de reserva, cobro y operación siguen el
 [orden comercial confirmado](f1-scope.md#secuencia-confirmada).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
@@ -86,7 +88,7 @@ cambios en curso.
 | EC-F1-01 | Base de vitrina, contrato de Server y CI inicial. Dos perfiles comprobados con un build en laboratorio. | Cierre técnico F0-07 y dos perfiles sintéticos | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
 | EC-F1-02 | Configuración, permisos y dominios con TXT/HTTPS verificados en laboratorio | F1-01, F0-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración) |
 | EC-F1-03 | Borrador de ficha web, variantes básicas, SKU y precio verificados en laboratorio | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
-| EC-F1-04 | Publicación, revisiones y medios | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |
+| EC-F1-04 | Publicación, medios derivados y retiro verificados en laboratorio | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |
 | EC-F1-05 | API pública, búsqueda, categorías y caché | F0-09, F1-02 a F1-04. F1-09 para disponibilidad reservable | [Plataforma](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) |
 | EC-F1-06 | Importación comercial desde Productos y vínculos editoriales/export de tienda | F1-02, F1-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial) |
 | EC-F1-07 | Ampliar la administración en Market → Ecommerce | F0-09 y F1-02 a F1-06 por vista | [Aplicaciones](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) |

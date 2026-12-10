@@ -56,6 +56,23 @@ desde la integración HTTP con PostgreSQL descartable.
 [Contrato EC-F1-03](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) ·
 [Evidencia](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
 
+## Medios, revisiones y publicación · EC-F1-04
+
+Preparar ambas tiendas activas con dominios canónicos sintéticos,
+SKUs elegibles y almacenamiento HTTP compatible con S3 aislado.
+En navegador usar una cuenta sintética `super_admin`. Usar la
+integración HTTP para probar delegación y concurrencia.
+
+| Caso | Pasos | Resultado esperado |
+| --- | --- | --- |
+| ECO-13 · Galería privada | Abrir Medios y publicación, cargar un PNG y reutilizar una imagen del SKU. Ordenar como portada, completar textos alternativos y guardar. Intentar adjuntar un medio de la otra tienda. | Vista previa privada, orden y alt recuperables desde el borrador. El medio ajeno se rechaza. Conteos, bytes y dimensiones respetan los límites. |
+| ECO-14 · Publicar una revisión | Guardar y confirmar publicación. Editar texto o galería del borrador. Abrir el historial y consultar la imagen desde ambos hosts. Repetir la confirmación con la misma clave. | Una revisión fija y un recibo por intención. La edición del borrador se refleja como pendiente. El derivado responde en el dominio de su revisión vigente. |
+| ECO-15 · Retiro y autoridad | Retirar con una descarga del derivado en curso. Archivar la ficha retirada. Simular purga retrasada. Revocar permiso de publicación y repetir comando/recibo. Cambiar la marca de publicación de uno y luego de todos los SKUs. | El retiro revoca la entrega del medio. El recurso de la otra tienda sigue disponible. La autoridad vigente controla comandos y recibos. La ficha conserva visibilidad con al menos un SKU elegible. |
+| ECO-16 · Recuperación | Hacer que el almacenamiento confirme el PUT y pierda la respuesta. Consultar el intento y dejar que el worker verifique el objeto. Vencer una imagen lista sin referencias. | La misma intención recupera la carga por digest. El worker retira el huérfano y preserva derivados referenciados. |
+
+[Contrato EC-F1-04](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) ·
+[Evidencia](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
+
 El flujo privado conserva los [casos de Market](Negocios.md#ecommerce-en-market).
-Publicación editorial, dominio comercial y compra corresponden a sus
-propios tickets.
+Catálogo público, caché externa, dominio comercial y compra
+continúan en sus propios tickets.

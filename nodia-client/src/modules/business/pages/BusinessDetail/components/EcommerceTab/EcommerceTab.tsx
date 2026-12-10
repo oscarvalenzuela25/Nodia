@@ -61,9 +61,9 @@ function StoreWorkspace({ scope, store, busy, ownerControls }: {
   const id = useId();
   const [selection, setView] = useState<StoreView>("content");
   const delegatedStore = useStoreDetail(scope, !ownerControls);
-  const canEditCatalog = !isEcommerceAccessError(delegatedStore.error)
-    && delegatedStore.data?.capabilities.includes("catalog:write");
-  const views: readonly StoreView[] = ownerControls ? storeViews : canEditCatalog ? ["settings", "publications"] : ["settings"];
+  const canReadCatalog = !isEcommerceAccessError(delegatedStore.error)
+    && delegatedStore.data?.capabilities.some(capability => capability === "catalog:write" || capability === "catalog:publish");
+  const views: readonly StoreView[] = ownerControls ? storeViews : canReadCatalog ? ["settings", "publications"] : ["settings"];
   const view = views.includes(selection) ? selection : "settings";
   const content = useEcommerceDraft(scope, ownerControls && view === "content");
   const draft = content.data?.draft;

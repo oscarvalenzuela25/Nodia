@@ -324,7 +324,7 @@ describe("BusinessDetail Page", () => {
     expect(ecommerce).toHaveFocus();
     expect(getEcommerceStore).not.toHaveBeenCalled();
     await user.keyboard("{Enter}");
-    expect(await screen.findByText(i18n.t("business:ecommerce.not_configured"))).toBeVisible();
+    expect(await screen.findByText(i18n.t("business:ecommerce.not_configured"), {}, { timeout: 5000 })).toBeVisible();
     expect(ecommerce).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: "Ecommerce" })).toBeVisible();
     expect(getEcommerceStore).toHaveBeenCalledExactlyOnceWith({

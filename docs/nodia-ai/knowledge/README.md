@@ -18,8 +18,9 @@ tiendas, catálogo público, compra y expansión según el
 [especificación de implementación](../../features/nodia-ecommerce/implementation/README.md).
 EC-F0-08 y EC-F0-09 incorporan la pestaña privada, el borrador y las
 categorías por negocio. EC-F1-02 verifica ajustes, dominio y permisos.
-EC-F1-03 incorpora fichas de catálogo privadas ligadas a SKUs de
-Productos. La integración conversacional sigue sin registrar.
+EC-F1-03 incorpora fichas privadas ligadas a SKUs de Productos.
+EC-F1-04 guarda medios, revisiones y publicación editorial.
+La integración conversacional sigue sin registrar.
 [Operación por tienda](nodia-ecommerce/features/multi-store-operations.md) ·
 [Catálogo y publicación](nodia-ecommerce/features/storefront-and-publication.md).
 La [revisión del 2026-12-07](../../features/nodia-ecommerce/implementation/market-f0.md)

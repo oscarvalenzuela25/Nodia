@@ -21,6 +21,10 @@ const options = {
   manage: ["store:read", "store:manage"],
   catalog: ["store:read", "catalog:write"],
   manage_catalog: ["store:read", "store:manage", "catalog:write"],
+  publish: ["store:read", "catalog:publish"],
+  manage_publish: ["store:read", "store:manage", "catalog:publish"],
+  catalog_publish: ["store:read", "catalog:write", "catalog:publish"],
+  manage_catalog_publish: ["store:read", "store:manage", "catalog:write", "catalog:publish"],
 } satisfies Record<string, StaffMember["capabilities"]>;
 
 type StaffAccess = keyof typeof options;
@@ -28,7 +32,12 @@ type EditTarget = { member: StaffMember; version: string };
 
 function staffAccess(member: StaffMember): StaffAccess {
   const manage = member.capabilities.includes("store:manage");
-  if (member.capabilities.includes("catalog:write")) return manage ? "manage_catalog" : "catalog";
+  const catalog = member.capabilities.includes("catalog:write");
+  if (member.capabilities.includes("catalog:publish")) {
+    if (catalog) return manage ? "manage_catalog_publish" : "catalog_publish";
+    return manage ? "manage_publish" : "publish";
+  }
+  if (catalog) return manage ? "manage_catalog" : "catalog";
   if (manage) return "manage";
   if (member.capabilities.includes("store:read")) return "read";
   return "none";

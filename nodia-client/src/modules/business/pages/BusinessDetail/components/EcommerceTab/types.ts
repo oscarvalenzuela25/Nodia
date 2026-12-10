@@ -38,7 +38,12 @@ export type EcommerceOperation =
   | "revoke_domain"
   | "renew_domain_challenge"
   | "create_listing"
-  | "update_listing";
+  | "update_listing"
+  | "archive_listing"
+  | "reserve_listing_media"
+  | "save_listing_media"
+  | "publish_listing"
+  | "withdraw_listing";
 
 export type EcommerceCommand<Result> = {
   method: "POST" | "PUT" | "PATCH";
