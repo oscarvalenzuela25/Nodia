@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 4,
+  "revision": 5,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Pestaña de Market y lectura privada de tienda verificadas en el candidato local. Borradores, categorías y tienda pública por etapas."
+    "notes": "Administración privada de tienda, borrador y categorías comprobada en laboratorio. Dominio y vitrina pública por etapas."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -36,14 +36,19 @@
     {
       "path": "nodia-client/src/modules/business/pages/BusinessDetail/BusinessDetail.tsx",
       "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
     "checked_on": "2026-12-10",
     "evidence_paths": [
-      "docs/evidence/ecommerce-f0-08-market-activation-20261210.md"
+      "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
+      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md"
     ],
-    "notes": "Candidato local de EC-F0-08 con Client y PostgreSQL aislado."
+    "notes": "Corte local de EC-F0-09 sobre borradores privados y categorías."
   },
   "approval": null
 }
@@ -79,8 +84,9 @@ EC-F0-08 incorpora Negocios → Market → Ecommerce en
 `/business/:id?section=ecommerce`. El dueño o `super_admin` abre el
 panel y activa la lectura de tienda con una sesión y el módulo `/business`
 autorizados. La vista muestra el nombre registrado o un estado vacío.
-EC-F0-09 incorpora el borrador con Inicio y Productos fijos, switches
-para secciones opcionales y categorías planas. F1 abre la tienda pública
+EC-F0-09 agrega la configuración y el guardado del borrador con Inicio y
+Productos fijos, switches opcionales y categorías planas. La ficha de
+Productos conserva sus propios datos al asignar categorías. F1 abre la tienda pública
 con catálogo publicado y sesión de comprador.
 [F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Política común de módulos](../../../mvp/89-module-access-and-user-data-scope.md) ·
@@ -90,8 +96,8 @@ con catálogo publicado y sesión de comprador.
 
 | Función | Ficha | Implementación | Integración NodiaAI | Destino operativo |
 | --- | --- | --- | --- | --- |
-| Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Lectura privada local. Alta y dominio por etapas. | Sin registrar | Negocios → Market → Ecommerce |
-| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Planificada | Sin registrar | Tienda pública y administración en Market |
+| Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Alta, borrador y categorías en el candidato local. Dominio por etapas. | Sin registrar | Negocios → Market → Ecommerce |
+| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Asignación privada en F0. Vitrina planificada. | Sin registrar | Tienda pública y administración en Market |
 | Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | Tienda pública y operación en Market |
 | Madurez, mercados e integraciones | [Evolución funcional](features/growth-and-extensibility.md) | Planificada | Sin registrar | PENDIENTE por función |
 

@@ -2,7 +2,7 @@
 
 > Borrador del 2026-12-05 para ejecución por etapas. Los nombres de tablas, DTOs,
 > rutas y acciones nuevas son propuestas de trabajo. Este documento registra
-> lo que se debe construir y comprobar. EC-F0-08 incorpora la lectura privada de Market en el candidato local.
+> lo que se debe construir y comprobar. EC-F0-08 y EC-F0-09 completan la administración inicial de Market en el candidato local.
 
 La [revisión de Market del 2026-12-07](market-f0.md) incorpora la
 administración inicial en F0. El dueño o `super_admin` guarda borradores
@@ -27,8 +27,10 @@ la configuración, borrador, vista previa y publicación para el dueño.
 
 ## 1. Punto de entrada
 
-Continuar la vitrina en
-[EC-F0-08](market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación),
+Consolidar el carril administrativo en
+[EC-F0-07](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril), con el
+[QA de EC-F0-09](../../../evidence/ecommerce-f0-09-market-draft-20261210.md).
+La base de la vitrina sigue en [EC-F1-01](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones),
 con el [ámbito de EC-F0-02](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md)
 y el [render calificado en EC-F0-03](../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
@@ -72,7 +74,7 @@ cambios en curso.
 | EC-F0-05 | Pasarelas alojadas, caducidad y estados inciertos | F0-01 | [Viabilidad](feasibility.md#ec-f0-05--calificar-carriles-de-pago) |
 | EC-F0-06 | Perfil, logística, privacidad y emisión | En paralelo desde F0-01 | [Viabilidad](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio) |
 | EC-F0-08 | Pestaña Ecommerce en Market, autorización y carga por activación implementadas en el candidato local | F0-01 y fixtures de ámbito F0-02 | [Entrada de Market](market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación) |
-| EC-F0-09 | Borrador de secciones fijas, categorías y asignación desde la ficha del producto | F0-08 y plantilla inicial definida | [Administración inicial](market-f0.md#ec-f0-09--borrador-de-secciones-y-categorías) |
+| EC-F0-09 | Borrador, categorías y asignación desde la ficha, comprobados en el candidato local | F0-08 y plantilla inicial definida | [Administración inicial](market-f0.md#ec-f0-09--borrador-de-secciones-y-categorías) |
 | EC-F0-07 | Decisiones, límites y evidencia reutilizable | F0-02 a F0-06 o F0-08 a F0-09 según carril | [Viabilidad](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril) |
 | EC-F1-01 | Ampliar Server y Client de F0, crear app pública, contratos y CI inicial | F0-02, F0-08 y decisión F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
 | EC-F1-02 | Tienda, dominio, configuración y autoridad | F1-01, F0-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración) |

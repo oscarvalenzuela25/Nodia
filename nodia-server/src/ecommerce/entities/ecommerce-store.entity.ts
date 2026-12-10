@@ -26,6 +26,33 @@ export class EcommerceStore {
   @Column('varchar', { length: 120 })
   display_name: string;
 
+  @Column('varchar', { length: 10, default: 'draft' })
+  state: 'draft';
+
+  @Column('bigint', { default: 1 })
+  version: string;
+
+  @Column('varchar', { length: 16, nullable: true })
+  default_locale: string | null;
+
+  @Column('char', { length: 3, nullable: true })
+  base_currency: string | null;
+
+  @Column('varchar', { length: 64, nullable: true })
+  time_zone: string | null;
+
+  @Column('varchar', { length: 40, nullable: true })
+  template_key: string | null;
+
+  @Column('integer', { nullable: true })
+  template_version: number | null;
+
+  @Column('bigint', { nullable: true })
+  created_by: string | null;
+
+  @Column('bigint', { nullable: true })
+  updated_by: string | null;
+
   @Column('timestamptz', { default: () => 'clock_timestamp()' })
   created_at: Date;
 

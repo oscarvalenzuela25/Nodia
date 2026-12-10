@@ -1,11 +1,18 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F0-09, 2026-12-10.** Market configura la
+tienda y guarda el borrador versionado. Categorías administra el
+catálogo plano. La ficha de Productos abre el selector bajo demanda
+y guarda sus vínculos con revisión propia. PostgreSQL y Edge
+comprobaron dos negocios, conflictos, recibos y conservación de los
+datos de producto.
+[QA y evidencia](../evidence/ecommerce-f0-09-market-draft-20261210.md).
+
 **Nodia Ecommerce — EC-F0-08, 2026-12-10.** El candidato local abre
 Ecommerce en Market con sesión de dueño o `super_admin` y consulta una
 tienda por negocio. Edge verificó cero descargas y GET de Ecommerce
 antes de elegir la pestaña, reintentos locales y cambio de ámbito.
 PostgreSQL verificó el aislamiento y la migración aditiva.
-Sigue EC-F0-09 para el borrador, las secciones y las categorías.
 [QA y evidencia](../evidence/ecommerce-f0-08-market-activation-20261210.md).
 
 **Nodia CV — nombre y plantillas de versiones, 2026-12-09.** El

@@ -6,7 +6,7 @@ import { Link, MemoryRouter, Route, Routes } from "react-router";
 import type { ReactElement } from "react";
 import BusinessDetail from "../../../../../modules/business/pages/BusinessDetail/BusinessDetail";
 import * as businessServices from "../../../../../modules/business/infrastructure/services";
-import { getEcommerceStore } from "../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/services";
+import { getEcommerceDraft, getEcommerceStore } from "../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/services";
 import type { BusinessEntity } from "../../../../../modules/business/infrastructure/types";
 import useAuthStore from "../../../../../store/authStore";
 import useGeneralSettingsStore from "../../../../../store/generalSettings/generalSettingsStore";
@@ -64,6 +64,7 @@ vi.mock("../../../../../modules/business/infrastructure/services", () => ({
 vi.mock(import("../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/services"), async importOriginal => ({
   ...(await importOriginal()),
   getEcommerceStore: vi.fn(),
+  getEcommerceDraft: vi.fn(),
 }));
 
 const mockBusiness: BusinessEntity = {
@@ -138,6 +139,7 @@ describe("BusinessDetail Page", () => {
     vi.clearAllMocks();
     vi.mocked(businessServices.getBusinessById).mockResolvedValue(mockBusiness);
     vi.mocked(getEcommerceStore).mockReset().mockResolvedValue({ store: null });
+    vi.mocked(getEcommerceDraft).mockReset().mockResolvedValue({ draft: null });
     vi.mocked(businessServices.getProducts).mockResolvedValue({
       data: [],
       meta: { total_items: 0, page: 1, limit: 10, total_pages: 1 },

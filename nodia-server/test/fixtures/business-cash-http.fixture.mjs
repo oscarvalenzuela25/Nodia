@@ -172,7 +172,7 @@ export async function withBusinessHttpLab(
 
   async function startHttp(
     settings,
-    { imports = [], controllers = [], providers = [], overrides = [] } = {},
+    { imports = [], controllers = [], providers = [], overrides = [], configureApp } = {},
   ) {
     const builder = Test.createTestingModule({
       imports: [
@@ -202,6 +202,7 @@ export async function withBusinessHttpLab(
       }),
     );
     app.useGlobalFilters(new AllExceptionsFilter());
+    configureApp?.(app);
     const tokens = new AuthTokenService(new JwtService(), {
       secret: randomBytes(48).toString('hex'),
       issuer: database + ':isolated',
@@ -234,9 +235,11 @@ export async function withBusinessHttpLab(
       authorization.set(id, 'Bearer ' + response.token);
     }
     const base = (await app.getUrl()) + '/api/v1';
-    return async function send(method, path, actor = '1', body) {
-      const headers =
-        actor === null ? {} : { Authorization: authorization.get(actor) };
+    return async function send(method, path, actor = '1', body, extraHeaders = {}) {
+      const headers = {
+        ...extraHeaders,
+        ...(actor === null ? {} : { Authorization: authorization.get(actor) }),
+      };
       const response = await fetch(base + path, {
         method,
         headers:
