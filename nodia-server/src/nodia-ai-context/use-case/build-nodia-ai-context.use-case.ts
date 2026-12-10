@@ -23,6 +23,11 @@ import type {
 } from '../../nodia-ai-conversation/types/nodia-ai-persistence.types.js';
 import { invoiceOcrDiscoveryHint } from '../types/invoice-ocr-discovery-hint.js';
 import { nodiaAiToolSelectionState } from '../../nodia-ai-tools/types/tool-selection.types.js';
+import {
+  GEMINI_SDK_BUSINESS_PROFILE,
+  GEMINI_SDK_PRODUCT_UPDATE_PROFILE,
+  GEMINI_SDK_PRODUCT_UPDATE_TOOL,
+} from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 export interface ContextHistoryItem {
   seq: string;
   role: string;
@@ -146,6 +151,7 @@ export class BuildNodiaAiContextUseCase {
     toolSelectionProfileId?: NodiaAiJsonValue;
     catalogCanSearchAllBusinesses?: boolean;
     catalogUsesCodex?: boolean;
+    catalogUsesGeminiSdk?: boolean;
     capabilityIndex?: NodiaAiJsonObject;
     invoiceOcrReferenceIds?: readonly string[];
   }) {
@@ -268,26 +274,56 @@ export class BuildNodiaAiContextUseCase {
           'Para un nombre coloquial, omite el tratamiento («Sr.», «Sra.», «don», «doña») y los descriptores genéricos como «tienda» o «negocio». Busca el término distintivo con q.name_cont. ' +
           (input.catalogCanSearchAllBusinesses
             ? 'Incluye all_businesses: true en nodia_businesses_list sólo junto a q.name_cont con un término específico' +
-              (input.mode === 'api_key' ? '' : ', también al probar una variante con tilde') +
+              (input.mode === 'api_key' || input.catalogUsesGeminiSdk ? '' : ', también al probar una variante con tilde') +
               '. Si falta un nombre específico, conserva el ámbito propio. '
             : '') +
-          (input.mode === 'api_key'
+          (input.mode === 'api_key' || input.catalogUsesGeminiSdk
             ? 'Haz como máximo una búsqueda de negocio. Conserva las tildes del nombre indicado. Si no encuentras coincidencias, pide el nombre registrado. '
             : 'Sólo si la búsqueda devuelve cero coincidencias, prueba como máximo una variante plausible que cambie la tilde del mismo término. Si no encuentras coincidencias, pide el nombre registrado. ') +
           'Si hay varias coincidencias posibles, pide aclaración (comprueba meta.total_items aunque la página muestre una sola fila). Usa el ID devuelto para el negocio identificado. ' +
           'Llama a nodia_products_list con q.business_id_eq y page: 1. ' +
           (input.mode === 'api_key'
             ? 'Haz una sola lectura de productos. Si sólo se pide el total, usa limit: 1. Si se piden los primeros N productos, usa limit: N dentro del límite admitido y q.s: "name asc" cuando se solicite ordenar por nombre. Cuando se pida el total de productos activos, toma meta.total_items con el filtro activo. Responde con texto después de recibir el resultado, indica si quedan páginas y continúa sólo si el usuario pide otra en un turno posterior. '
+            : input.catalogUsesGeminiSdk
+              ? 'Haz una sola lectura de productos activos. Si sólo se pide el total, usa limit: 1. Si se piden los primeros N productos, usa limit: N y q.s: "name asc" cuando se solicite ordenar por nombre. Obtén el total de meta.total_items y menciona si hay más páginas. Llama a finish una sola vez con el texto de respuesta o la pregunta de aclaración. '
             : 'Si sólo se pide cuántos productos hay, usa limit: 1 y toma meta.total_items como total exacto de productos activos. Devuelve ese total ' +
               (input.catalogUsesCodex ? 'como texto' : 'con finish') +
               ' sin contar filas ni consultar otras páginas. ' +
               (input.catalogUsesCodex
                 ? 'Si se piden los primeros N productos, usa limit: N dentro del límite admitido y q.s: "name asc" si se solicita ordenar por nombre. Con la muestra solicitada en mano, toma el total de activos de meta.total_items y responde como texto. Para un catálogo completo usa el límite predeterminado. '
-                : 'Para listar precios, usa el límite predeterminado. ') +
-              'Cada respuesta contiene las filas en data y el número de páginas en meta.total_pages. Consulta otra página sólo si meta.page < meta.total_pages, con el mismo negocio, filtros y límite, avanzando de una en una. Al llegar a la última página, usa los datos recibidos y responde ' +
+                : 'Termina el conteo con la herramienta nativa finish, fuera de call_mcp_tool. Para listar precios, usa el límite predeterminado. ') +
+              'Cada respuesta contiene las filas en data y el número de páginas en meta.total_pages. ' +
+              (input.catalogUsesCodex ? 'Consulta otra página' : 'Sólo para listados, consulta otra página') +
+              ' sólo si meta.page < meta.total_pages, con el mismo negocio, filtros y límite, avanzando de una en una. Al llegar a la última página, usa los datos recibidos y responde ' +
               (input.catalogUsesCodex ? 'como texto' : 'con finish') +
               '. Si la primera página contiene todo el catálogo, responde con una sola lectura de productos. No vuelvas a leer la misma página ni cambies el límite para verificar sus datos. ') +
           'Muestra effective_price como precio vigente y sale_price como precio regular cuando esté en oferta.'
+        : '',
+      input.catalogUsesGeminiSdk &&
+      input.toolSelectionProfileId === GEMINI_SDK_BUSINESS_PROFILE
+        ? 'Puedes responder preguntas de texto sin consultar. Usa sólo herramientas disponibles y como máximo dos llamadas de negocio por turno. ' +
+          'Si falta el ID del negocio y conoces su nombre, resuélvelo con nodia_businesses_list y usa el ID devuelto en la consulta del dominio. ' +
+          (input.catalogCanSearchAllBusinesses
+            ? 'Como administrador, puedes incluir all_businesses: true sólo en una búsqueda de negocio por nombre específico. '
+            : '') +
+          'Si hay varios negocios posibles, pide aclaración. Conserva negocio, filtros y límite al avanzar la página solicitada. ' +
+          'Para un conteo usa meta.total_items si el resultado lo incluye. Comunica el alcance de la consulta y si quedan páginas. ' +
+          'Para solicitar un archivo usa la herramienta de artefactos publicada que corresponda y describe su resultado. Nodia presenta el control de descarga autenticado. ' +
+          (input.recoveryRefs?.invoice_ocr_references
+            ? 'Para solicitar la extracción de una factura con preparación y proveedor ya elegido, usa nodia_invoices_ocr con action request como única llamada de negocio del turno. Termina después con finish para reservar un envío separado a la extracción. '
+            : '') +
+          'Para precios, muestra effective_price como precio vigente. Las ventas se registran y se modifican desde el POS manual. ' +
+          'Termina siempre con finish y el texto de respuesta o la pregunta de aclaración.'
+        : '',
+      input.catalogUsesGeminiSdk &&
+      toolSelection?.phase === 'execution' &&
+      input.toolSelectionProfileId === GEMINI_SDK_PRODUCT_UPDATE_PROFILE
+        ? 'Puedes preparar una revisión de actualización para un solo producto. Realiza como máximo dos llamadas de negocio en este turno, incluida la preparación. ' +
+          'Identifica el negocio y el producto mediante recibos autorizados o las lecturas disponibles. Conserva el ámbito del negocio y pide aclaración si hay varias coincidencias. ' +
+          'Si necesitas dos lecturas para ubicar negocio y producto, usa ambas y pide al usuario repetir el cambio solicitado con el producto identificado en un nuevo turno. No inventes identificadores, datos ni revisiones. ' +
+          `Usa ${GEMINI_SDK_PRODUCT_UPDATE_TOOL} sólo después de identificar negocio y producto, con partial que contenga business_id, id y command con los cambios solicitados. ` +
+          'Muestra la revisión devuelta para que el usuario la confirme por separado en Nodia. La preparación no actualiza el producto. Las ventas se gestionan desde el POS manual. ' +
+          'Termina con finish y el resultado o la aclaración necesaria.'
         : '',
       invoiceDiscoveryHint
         ? 'invoice_ocr_discovery_hint señala candidatos del índice autorizado para planificar el OCR, la elección explícita de negocio/proveedor o la consulta de un resultado existente; usa su catalog_version al solicitar la selección. Es metadato orientativo, no una selección, permiso ni ejecución. No elige una referencia o negocio; si hay varias compatibles, pide aclaración. El capability_index completo sigue disponible; conserva las demás capacidades necesarias.'

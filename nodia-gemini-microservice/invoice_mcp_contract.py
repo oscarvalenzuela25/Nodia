@@ -11,7 +11,7 @@ from fastapi import FastAPI, Request
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from invoice_parser import build_invoice_prompt, clean_and_parse_invoice_json
-from native_mcp_stdio import bounded_json
+from native_wire import bounded_json
 from schemas import InvoiceAnalysisResponse, InvoiceData, InvoiceItem
 from service_errors import InvalidExtraction, ServiceError
 

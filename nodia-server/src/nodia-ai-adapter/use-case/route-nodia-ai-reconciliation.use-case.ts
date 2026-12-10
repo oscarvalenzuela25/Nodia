@@ -27,7 +27,7 @@ export class RouteNodiaAiReconciliationUseCase extends NodiaAiRuntimeReconciliat
   ): NodiaAiRuntimeReconciliationPort {
     const identity = readRuntimeProofRequest(runtimeProofDescriptor(request));
     if (identity.engine === 'api_key') return this.api;
-    return identity.adapterIdentity ? this.codex : this.gemini;
+    return identity.adapterIdentity?.providerKey === 'openai' ? this.codex : this.gemini;
   }
   async reconcile(request: NodiaAiRuntimeProofRequest, signal: AbortSignal) {
     return this.adapter(request).reconcile(request, signal);

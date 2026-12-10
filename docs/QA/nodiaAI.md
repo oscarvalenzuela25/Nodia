@@ -2,6 +2,9 @@
 
 [Volver al índice de QA](README.md) · [Matriz de IA](README.md#matriz-de-ia)
 
+Para calificar el candidato Gemini Agentic con el SDK, usar también la
+[matriz de migración](gemini-agentic-tool-calling.md).
+
 ## Preparación
 
 - Abre `/nodia-ai` con una cuenta autenticada `super_admin`. Verifica el entorno y la versión desplegada. Para cada caso de IA elige explícitamente la conexión, el modo, el modelo y el razonamiento Medio que correspondan a la fila de la matriz. AI-16 también cubre las variantes Agentic que sólo ofrecen otro esfuerzo publicado.

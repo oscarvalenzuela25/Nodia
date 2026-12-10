@@ -1,4 +1,4 @@
-"""Supervisor-owned stdio IPC bridge. No network, app imports, DB or secrets."""
+"""Supervisor-owned stdio IPC bridge with standard-library and wire helpers."""
 from __future__ import annotations
 import hashlib
 import json
@@ -7,17 +7,22 @@ import sys
 import time
 from uuid import uuid4
 
-MAX_BYTES = 65536
-# Private transport envelopes, not CLI/model quotas. Ordinary RPC/callback limits stay unchanged.
-# AI-31 complete read catalog: 67 product reads plus seven technical tools.
-# This verified transport ceiling is independent from model/provider quotas.
-MAX_CATALOG_TOOLS = 74
-MAX_CATALOG_BYTES = 131072
+from native_wire import (
+    MAX_BYTES,
+    MAX_CATALOG_BYTES,
+    MAX_CATALOG_TOOLS,
+    MAX_CONTROLLED_CONTEXT_BYTES,
+    MAX_JSON_DEPTH,
+    MAX_RPC_ID_UTF8_BYTES,
+    _bounded_json,
+    bounded_json,
+    pairs as pairs,
+    rpc_result,
+    wire_reply_bytes,
+)
+
 MAX_MANIFEST_BYTES = MAX_CATALOG_BYTES + 4096
-MAX_CONTROLLED_CONTEXT_BYTES = 262144
-MAX_RPC_ID_UTF8_BYTES = 512
 MAX_RPC_ID_INTEGER = 9007199254740991
-MAX_JSON_DEPTH = 16
 RPC_DIAGNOSTIC_METHODS = {
     "initialize": "initialize", "notifications/initialized": "notifications_initialized",
     "tools/list": "tools_list", "tools/call": "tools_call", "ping": "ping",
@@ -30,14 +35,6 @@ CLOSED_RPC_METHODS = {**RPC_DIAGNOSTIC_METHODS,
 CLOSED_RPC_REASONS = frozenset({"unknown", "envelope", "initialize_params", "pre_ready",
     "unsupported_method", "invalid_tool_params", "replayed_identity", "rpc_budget", "tool_budget",
     "initialize", "notification", "tools_list", "ping", "tool_result"})
-
-
-def rpc_result(identity, value):
-    return {"jsonrpc": "2.0", "id": identity, "result": value}
-
-
-def wire_reply_bytes(reply):
-    return json.dumps(reply, ensure_ascii=False).encode("utf-8") + b"\n"
 
 
 def mark_context_failure(directory: Path, category: str):
@@ -63,36 +60,6 @@ def check_context_budget(directory: Path, final=False):
             or not 0 <= state["used_utf8_bytes"] <= state["maximum_utf8_bytes"]):
         raise ValueError("Controlled context accounting invalid")
     return state
-
-
-def pairs(items):
-    result = {}
-    for key, value in items:
-        if key in result:
-            raise ValueError("Duplicate JSON key")
-        result[key] = value
-    return result
-
-
-def _bounded_json(raw, max_bytes, max_depth):
-    if len(raw) > max_bytes:
-        raise ValueError("Message budget")
-    value = json.loads(raw, object_pairs_hook=pairs,
-        parse_constant=lambda _: (_ for _ in ()).throw(ValueError("Non-finite JSON")))
-    pending = [(value, 0)]
-    while pending:
-        item, depth = pending.pop()
-        if depth > max_depth:
-            raise ValueError("JSON depth")
-        if isinstance(item, (dict, list)):
-            if len(item) > 128:
-                raise ValueError("JSON collection")
-            pending.extend((child, depth+1) for child in (item.values() if isinstance(item, dict) else item))
-    return value
-
-
-def bounded_json(raw, max_bytes=MAX_BYTES):
-    return _bounded_json(raw, max_bytes, MAX_JSON_DEPTH)
 
 
 def atomic(path, value, max_bytes=MAX_BYTES):

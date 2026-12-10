@@ -36,6 +36,7 @@ from teacher_text_contract import CV_CONTRACT
 from teacher_sdk_runtime import create_teacher_sdk_runtime
 from native_attempts import ReconcileAttempt, AcknowledgeAttempt
 from native_mcp_sessions import NativeMcpSessions, McpChatRequest, McpPoll, McpResult
+from native_sdk_chat_sessions import NativeSdkChatSessions, register_sdk_chat_routes
 from analysis_observations import AnalysisObservations
 from attachment_inspector import AttachmentInspector, register_attachment_inspector_routes
 from schemas import (AgenticLoginJobResponse, AgenticLoginCode, AgenticLogoutResponse, AgenticStatusResponse,
@@ -154,6 +155,10 @@ def create_app(*, agentic_service: Any = None,
         state.durable_login = DurableLoginRequests(STATE_DIR / "login_requests", state.profiles)
         state.mcp = NativeMcpSessions(state.chat)
         state.chat.mcp_sessions = state.mcp
+        state.sdk_chat = NativeSdkChatSessions(
+            STATE_DIR / "sdk_chat", state.agentic_home, os.environ,
+            workdir=state.temp_dir / "sdk_chat",
+        )
         state.agentic_start_deferred = False
         try:
             if isinstance(state.agentic, AntigravityAgentService):
@@ -170,11 +175,14 @@ def create_app(*, agentic_service: Any = None,
             yield
         finally:
             try:
-                await state.cv_text.close()
-                await state.teacher_text.close()
-                await state.mcp.close()
-                await state.durable_login.close()
-                await state.agentic_login.close()
+                try:
+                    await state.sdk_chat.close()
+                finally:
+                    await state.cv_text.close()
+                    await state.teacher_text.close()
+                    await state.mcp.close()
+                    await state.durable_login.close()
+                    await state.agentic_login.close()
             finally:
                 try:
                     await state.teacher_backend.close()
@@ -191,6 +199,7 @@ def create_app(*, agentic_service: Any = None,
     register_native_image_routes(application)
     register_teacher_text_routes(application)
     register_cv_text_routes(application)
+    register_sdk_chat_routes(application)
 
     async def durable_job(engine: str, job_id: str, actor: str, action: str, payload: dict | None = None):
         job = await application.state.durable_login.legacy(engine, job_id, actor, action, payload)

@@ -1,6 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID, createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { reserveGeminiSdkDispatch } from '../../ai-generation/reserve-gemini-sdk-dispatch.js';
+import { invoiceOcrMediaTypes } from '../invoice-ocr-delivery.js';
 import type { EntityManager } from 'typeorm';
 import { AuthorizeNodiaAiUseCase } from '../../nodia-ai/use-case/authorize-nodia-ai.use-case.js';
 import { NodiaAiAdapterPort } from '../../nodia-ai-adapter/types/nodia-ai-adapter.types.js';
@@ -180,6 +182,9 @@ export class ProcessNodiaAiInvoiceOcrStageUseCase {
     )
       throw new NodiaAiKnownPreDispatchError('nodia_ai:eligibility_changed');
     this.port.assertSupported(selection, observation);
+    if (observation.source === 'gemini_sdk_live_session_and_catalog' &&
+        !invoiceOcrMediaTypes(observation).includes(String(source.media_type)))
+      throw new NodiaAiKnownPreDispatchError('nodia_ai:invoice_ocr_mode_unavailable');
     const file = await this.attachments.content(
       claim.identity,
       String(source.attachment_id),
@@ -269,6 +274,17 @@ export class ProcessNodiaAiInvoiceOcrStageUseCase {
       deadlineAt,
       signal: context.signal,
       assertLease,
+      ...(observation.source === 'gemini_sdk_live_session_and_catalog'
+        ? {
+            onProviderDispatch: (ordinal: number, signal: AbortSignal) => {
+              if (signal.aborted || context.signal.aborted) throw new NodiaAiLostLeaseError();
+              return context.checkpoint(async (manager) => {
+                await revalidate(manager);
+                await reserveGeminiSdkDispatch(manager, claim, reservation, ordinal);
+              });
+            },
+          }
+        : {}),
     });
     const failed = (): NodiaAiStageOutcome => ({
       status: 'failed',

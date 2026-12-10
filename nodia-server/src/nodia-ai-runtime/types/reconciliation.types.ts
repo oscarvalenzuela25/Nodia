@@ -19,6 +19,15 @@ export interface NodiaAiCodexRuntimeProofRequest extends NodiaAiRuntimeProofIden
     connectionId: string;
   };
 }
+/** The SDK profile has its own native execution and recovery protocol. */
+export interface NodiaAiGeminiSdkRuntimeProofRequest extends NodiaAiRuntimeProofIdentity {
+  engine: 'agentic';
+  adapterIdentity: {
+    providerKey: 'gemini';
+    contractVersion: 'nodia-ai-gemini-sdk-chat/1';
+    connectionId: string;
+  };
+}
 export interface NodiaAiApiRuntimeProofRequest {
   engine: 'api_key';
   attemptId: string;
@@ -32,10 +41,11 @@ export interface NodiaAiApiRuntimeProofRequest {
   };
 }
 export type NodiaAiNativeRuntimeProofRequest =
-  NodiaAiGeminiRuntimeProofRequest | NodiaAiCodexRuntimeProofRequest;
-export type NodiaAiRuntimeProofRequest =
   | NodiaAiGeminiRuntimeProofRequest
   | NodiaAiCodexRuntimeProofRequest
+  | NodiaAiGeminiSdkRuntimeProofRequest;
+export type NodiaAiRuntimeProofRequest =
+  | NodiaAiNativeRuntimeProofRequest
   | NodiaAiApiRuntimeProofRequest;
 export type NodiaAiNativeRuntimeTerminalProof =
   NodiaAiNativeRuntimeProofRequest & {

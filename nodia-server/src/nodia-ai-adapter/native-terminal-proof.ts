@@ -3,6 +3,7 @@ import type {
   NodiaAiRuntimeTerminalProof,
 } from '../nodia-ai-runtime/types/reconciliation.types.js';
 import { NodiaAiAdapterError } from './types/nodia-ai-adapter.types.js';
+import { GEMINI_SDK_CHAT_CONTRACT } from './gemini-sdk-chat-policy.js';
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 export function parseNativeTerminalProof(
   input: unknown,
@@ -23,7 +24,11 @@ export function parseNativeTerminalProof(
     'observed_at',
   ];
   if (
-    expected.adapterIdentity !== undefined ||
+    (expected.adapterIdentity !== undefined && (
+      expected.engine !== 'agentic' ||
+      expected.adapterIdentity.providerKey !== 'gemini' ||
+      expected.adapterIdentity.contractVersion !== GEMINI_SDK_CHAT_CONTRACT
+    )) ||
     !value ||
     Object.keys(value).length !== keys.length ||
     keys.some((key) => !Object.hasOwn(value, key)) ||

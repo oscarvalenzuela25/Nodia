@@ -2,9 +2,22 @@
 // Synthetic claims and a transaction checkpoint isolate tool authorization from worker leases and provider dispatch.
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
+import { accessSync, constants, statSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { createNodiaAiIntegrationFixture, loadAi } from './nodia-ai.integration.fixture.mjs';
+
+let sdkProbe;
+if (process.argv.length > 2) {
+  const [flag, executable, catalogFile] = process.argv.slice(2);
+  const usage = '--sdk-gateway-probe <absolute-executable> <absolute-catalog-file>';
+  assert.ok(process.argv.length === 5 && flag === '--sdk-gateway-probe' &&
+    isAbsolute(executable) && isAbsolute(catalogFile), usage);
+  assert.ok(statSync(executable).isFile(), usage);
+  accessSync(executable, constants.X_OK);
+  sdkProbe = { executable, catalogFile };
+}
 
 const shopping = {
   list: 'nodia_business_shopping_lists_list',
@@ -51,16 +64,16 @@ async function seedBusiness(db, owner, label, amount) {
   return { id, listId, itemId, categoryId, movementId };
 }
 
-async function createClaim(db, identity, mode, registry, manifest, selectionFlow) {
+async function createClaim(db, identity, mode, registry, manifest, selectionFlow, requestedTools = names) {
   const id = randomUUID();
   const conversationId = randomUUID();
   const message = randomUUID();
   const selectionSnapshot = { mode };
   const routingSnapshot = {};
-  const granted = selectionFlow ? ['chat:respond', 'nodia_capabilities_select'] : names;
+  const granted = selectionFlow ? ['chat:respond', 'nodia_capabilities_select'] : requestedTools;
   const toolContracts = selectionFlow
     ? { nodia_capabilities_select: selectionFlow.contractHash() }
-    : Object.fromEntries(names.map(name => [name, registry.get(name).contractHash]));
+    : Object.fromEntries(requestedTools.map(name => [name, registry.get(name).contractHash]));
   const contextManifest = {
     module_routes: routes,
     tool_contracts: toolContracts,
@@ -302,6 +315,12 @@ try {
   assert.deepEqual(await descriptors(owner), [shopping.list]);
   await assert.rejects(() => invoke(owner, cash.monthly), deniedTool);
   assert.deepEqual(await invoke(owner, shopping.list), ownerResults[shopping.list]);
+  if (sdkProbe) {
+    const { runNodiaAiSdkGatewayProbe } = await import('./fixtures/nodia-ai-sdk-gateway-stdio.mjs');
+    const claim = await createClaim(db, owner.identity, 'agentic', registry, manifest, undefined,
+      ['nodia_businesses_list', productList]);
+    await runNodiaAiSdkGatewayProbe({ ...sdkProbe, db, gateway, context, claim, businessId: local.id });
+  }
   assert.equal(externalCalls, 0);
   console.log(JSON.stringify({
     test: 'nodia_ai_business_reads', status: 'passed', source: 'compiled_publication', tools: names,
