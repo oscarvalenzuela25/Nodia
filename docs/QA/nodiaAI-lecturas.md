@@ -89,3 +89,9 @@ incorrecta queda `falla`.
   autoridad con el recurso, omitir credenciales, datos personales y
   payloads completos. [Registro de QA](README.md#registro-y-cierre) ·
   [Manifiesto de referencia](../../nodia-server/config/nodia-ai-knowledge.registry.json).
+
+## Evidencia histórica
+
+El [registro del 2026-11-27](../evidence/nodia-ai-production-qa-20261127.md)
+reúne los resultados observados para lecturas, búsqueda de Productos
+y conciliación de turnos en ese release.
