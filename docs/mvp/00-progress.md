@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-01, 2026-12-10.** Almacén Naranjo y Casa Bruma
+usan el mismo build con su dominio, tema y contenido publicado. Se
+comprobó HTML inicial y aislamiento del borrador de Market usando
+Server compilado y PostgreSQL descartable. EC-F1-02 continúa con
+tienda, dominio y autoridad.
+[QA y evidencia](../evidence/ecommerce-f1-01-two-stores-20261210.md).
+
 **Nodia Ecommerce — EC-F0-07, 2026-12-10.** Cerrada la verificación
 técnica de administración y preparación de vitrina. Se conservaron
 los contratos de ámbito, el render de archivos y el QA de Market.

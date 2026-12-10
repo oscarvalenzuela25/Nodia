@@ -5,7 +5,7 @@ import { appendFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const checks = Object.freeze(['client', 'server', 'python', 'native', 'contracts', 'docs', 'ci']);
+export const checks = Object.freeze(['client', 'server', 'ecommerce', 'python', 'native', 'contracts', 'docs', 'ci']);
 const registryPath = 'nodia-server/config/nodia-ai-knowledge.registry.json';
 const policyInputs = new Set([
   'docs/mvp/nodia-ai-v1-runtime-policy.json',
@@ -31,7 +31,7 @@ export const nativeContractInputs = Object.freeze([
   'nodia-server/src/common/ai/codex/codex-process-ownership.ts',
 ]);
 const nativeContracts = new Set(nativeContractInputs);
-const roots = ['docs/', 'nodia-client/', 'nodia-server/', 'nodia-gemini-microservice/'];
+const roots = ['docs/', 'nodia-client/', 'nodia-server/', 'nodia-ecommerce/', 'nodia-gemini-microservice/'];
 const ensure = (condition, code) => { if (!condition) throw new Error(code); };
 const decode = bytes => {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
@@ -110,6 +110,7 @@ function ownerChecks(name) {
   if (name.startsWith('nodia-server/native/')) return ['native', 'python', 'server', 'contracts'];
   if (name.startsWith('nodia-server/')) return ['server', 'contracts'];
   if (name.startsWith('nodia-client/')) return ['client'];
+  if (name.startsWith('nodia-ecommerce/')) return ['ecommerce'];
   if (name.startsWith('nodia-gemini-microservice/')) return ['python', 'server', 'contracts'];
   return [];
 }
@@ -157,15 +158,15 @@ function dependencies(git, sha) {
   // Cross-root literals in build tools, runtime and tests are also dependencies.
   // Git grep reads committed objects, not a potentially sparse/dirty working tree.
   const matches = git(['grep', '-z', '-l', '-I', '-F', '-e', 'docs/', '-e', 'nodia-client/',
-    '-e', 'nodia-server/', '-e', 'nodia-gemini-microservice/', sha, '--',
-    'nodia-server', 'nodia-client', 'nodia-gemini-microservice'], { allowNoMatch: true });
+    '-e', 'nodia-server/', '-e', 'nodia-ecommerce/', '-e', 'nodia-gemini-microservice/', sha, '--',
+    'nodia-server', 'nodia-client', 'nodia-ecommerce', 'nodia-gemini-microservice'], { allowNoMatch: true });
   if (matches.length) ensure(matches.at(-1) === 0, 'incomplete_git_grep');
   for (const record of decode(matches).split('\0').filter(Boolean)) {
     ensure(record.startsWith(sha + ':'), 'invalid_git_grep');
     const name = record.slice(sha.length + 1);
     if (!/\.(?:[cm]?js|[cm]?ts|tsx|py|rs)$/.test(name)) continue;
     const units = ownerChecks(name);
-    for (const match of read(name).matchAll(/(?:docs|nodia-client|nodia-server|nodia-gemini-microservice)\/[A-Za-z0-9_./-]+/g)) {
+    for (const match of read(name).matchAll(/(?:docs|nodia-client|nodia-server|nodia-ecommerce|nodia-gemini-microservice)\/[A-Za-z0-9_./-]+/g)) {
       const reference = match[0];
       // Comments and synthetic fixture names are not required committed files.
       if (referencedPath(reference) && tree.has(reference)) add(reference, units);
@@ -200,6 +201,7 @@ export function classifyPaths(changes, dependencyMaps = []) {
       select(['native', 'python', 'server', 'contracts'], 'native_source'); continue;
     }
     if (name.startsWith('nodia-client/')) { select(['client'], 'client_source'); continue; }
+    if (name.startsWith('nodia-ecommerce/')) { select(['ecommerce'], 'ecommerce_source'); continue; }
     if (name.startsWith('nodia-server/')) { select(['server', 'contracts'], 'server_source'); continue; }
     if (name.startsWith('nodia-gemini-microservice/')) {
       select(['python', 'server', 'contracts'], 'python_source');

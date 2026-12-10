@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 5,
+  "revision": 6,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F0-09 comprueba alta privada, guardado de borrador, categorías y recuperación por recibo. Dominio y operación pública por etapas."
+    "notes": "EC-F0-09 verifica alta, borrador y categorías. EC-F1-01 lee una revisión publicada por dominio canónico activo con Server aislado."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -40,15 +40,20 @@
     {
       "path": "nodia-server/src/ecommerce/use-case/ecommerce-store-draft.use-case.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/storefront/storefront.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
     "checked_on": "2026-12-10",
     "evidence_paths": [
       "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
-      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md"
+      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
+      "docs/evidence/ecommerce-f1-01-two-stores-20261210.md"
     ],
-    "notes": "Corte local de EC-F0-09 sobre borradores privados y categorías."
+    "notes": "Autoridad privada, revisión por dominio y dos perfiles en el mismo artefacto verificados en laboratorio."
   },
   "approval": null
 }
@@ -71,6 +76,10 @@ EC-F0-09 permite configurar y guardar el borrador interno y las
 categorías planas. La plantilla mantiene Inicio y Productos y permite
 activar Nosotros, Contacto y Preguntas frecuentes por tienda. Apagar
 una sección conserva su contenido para otro guardado.
+EC-F1-01 resuelve dos hosts sintéticos con su tienda y revisión publicada.
+La asociación del dominio y la revisión se sembraron en laboratorio.
+La gestión de dominio real continúa en EC-F1-02.
+[Evidencia A/B](../../../../evidence/ecommerce-f1-01-two-stores-20261210.md) ·
 [F0 de Market](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).
 
@@ -122,7 +131,8 @@ PENDIENTE de precondiciones y recibos en Server.
 ## Integración y evidencia
 
 - [x] Verificadas la lectura, autoridad y separación de dos negocios en [EC-F0-08](../../../../evidence/ecommerce-f0-08-market-activation-20261210.md).
-- [ ] Contrastados DNS/TLS, exportaciones y operación del mismo artefacto para dos negocios.
+- [x] Operación del mismo artefacto para dos negocios en laboratorio.
+- [ ] Contrastados DNS/TLS del comercio y exportaciones.
 - [ ] Comprobados revocación, rechazo de cruce de ámbitos y recuperación tras fallo.
 - [ ] Resuelta integración conversacional y publicación si se solicita.
 
@@ -135,3 +145,4 @@ PENDIENTE de precondiciones y recibos en Server.
 | 3 | Borrador de secciones fijas y categorías en Market para dueño o `super_admin`. | Contexto candidato | Comprobar el panel y el borrador en F0. |
 | 4 | Pestaña y lectura autenticada comprobadas en el candidato local. | Contexto candidato | Alta y borrador en EC-F0-09. |
 | 5 | Alta y borrador versionados, categorías y recibos locales. | Contexto candidato | Publicación de vitrina en F1. |
+| 6 | Lectura de vitrina por dominio canónico y revisión en EC-F1-01. | Contexto candidato | Administración de dominio en EC-F1-02. |

@@ -1,0 +1,17 @@
+{
+  "skip": "Ir al contenido",
+  "navigation": "Navegación principal",
+  "pages": {
+    "home": "Inicio",
+    "products": "Productos",
+    "about": "Nosotros"
+  },
+  "viewProducts": "Ver productos",
+  "emptyProducts": "Todavía no hay productos publicados.",
+  "notFound": "Página no disponible",
+  "notFoundDescription": "Puedes volver al inicio de la tienda.",
+  "unavailable": "Tienda temporalmente no disponible",
+  "unavailableDescription": "Intenta cargar la página de nuevo en unos momentos.",
+  "goHome": "Volver al inicio",
+  "retry": "Reintentar"
+}

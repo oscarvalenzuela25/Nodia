@@ -38,6 +38,12 @@ archivos de datos pasan por la misma promoción e invalidación.
 [Prerender de React Router](https://reactrouter.com/how-to/pre-rendering) ·
 [Salida de archivos en 8.3.0](https://github.com/remix-run/react-router/blob/react-router%408.3.0/packages/react-router-dev/vite/plugin.ts#L3549-L3595).
 
+EC-F1-01 fijó React Router 8.5.4 y Vite 8.4.2 para la vitrina base.
+El mismo handler compilado consultó Server por los dos hosts y generó
+cinco documentos. Nginx los sirvió durante una pausa de Server. La
+regeneración por eventos y la promoción por revisión pertenecen a F1.
+[Build y resultados A/B](../../../evidence/ecommerce-f1-01-two-stores-20261210.md).
+
 ## Entrega estática y regeneración selectiva
 
 1. Guardar en `nodia-server` la revisión de catálogo y el evento

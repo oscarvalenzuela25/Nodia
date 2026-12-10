@@ -14,6 +14,7 @@ import { Business } from '../../business/entities/business.entity.js';
 @Unique('uq_ecommerce_stores_business', ['business_id'])
 @Unique('uq_ecommerce_stores_business_id', ['business_id', 'id'])
 @Check('ck_ecommerce_stores_display_name', "display_name ~ '[^[:space:]]'")
+@Check('ck_ecommerce_stores_state', "state IN ('draft', 'active', 'paused', 'retired')")
 export class EcommerceStore {
   @PrimaryGeneratedColumn('uuid', {
     primaryKeyConstraintName: 'pk_ecommerce_stores',
@@ -27,7 +28,7 @@ export class EcommerceStore {
   display_name: string;
 
   @Column('varchar', { length: 10, default: 'draft' })
-  state: 'draft';
+  state: 'draft' | 'active' | 'paused' | 'retired';
 
   @Column('bigint', { default: 1 })
   version: string;

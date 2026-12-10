@@ -5,11 +5,12 @@ import { checkResults } from './check-results.mjs';
 function results(flags = {}) {
   return {
     changes: { result: 'success', outputs: {
-      client: 'false', server: 'false', python: 'false', native: 'false', contracts: 'false',
+      client: 'false', server: 'false', ecommerce: 'false', python: 'false', native: 'false', contracts: 'false',
       docs: 'true', ci: 'false', docs_only: 'true', ...flags,
     } },
     client: { result: flags.client === 'true' ? 'success' : 'skipped' },
     server: { result: flags.server === 'true' || flags.contracts === 'true' ? 'success' : 'skipped' },
+    ecommerce: { result: flags.ecommerce === 'true' ? 'success' : 'skipped' },
     python: { result: flags.python === 'true' ? 'success' : 'skipped' },
     native: { result: flags.native === 'true' ? 'success' : 'skipped' },
   };
@@ -31,6 +32,13 @@ test('contract changes cannot silently bypass the backend verification', () => {
   assert.equal(checkResults(state).selected.server, true);
   state.server.result = 'skipped';
   assert.throws(() => checkResults(state), /server must be success/);
+});
+
+test('a storefront change requires the Ecommerce job without requiring Client or Server', () => {
+  const state = results({ ecommerce: 'true', docs_only: 'false' });
+  assert.equal(checkResults(state).selected.ecommerce, true);
+  state.ecommerce.result = 'skipped';
+  assert.throws(() => checkResults(state), /ecommerce must be success/);
 });
 
 test('failed, cancelled or incomplete selection never passes the required check', () => {

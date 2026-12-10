@@ -29,9 +29,11 @@ la configuración, borrador, vista previa y publicación para el dueño.
 ## 1. Punto de entrada
 
 El [cierre técnico EC-F0-07](f0-handoff.md) reúne la evidencia y las
-condiciones de adopción. Retomar en
-[EC-F1-01](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones)
-con los [dos perfiles sintéticos de vitrina](storefront-pilot-profile.md).
+condiciones de adopción. [EC-F1-01](client-and-storefront.md#base-implementada)
+comprobó la base de Server y vitrina con los
+[dos perfiles sintéticos](storefront-pilot-profile.md).
+Retomar en [EC-F1-02](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración)
+para gestionar tienda, dominio y autoridad.
 Los ensayos de reserva, cobro y operación siguen el
 [orden comercial confirmado](f1-scope.md#secuencia-confirmada).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
@@ -77,7 +79,7 @@ cambios en curso.
 | EC-F0-08 | Pestaña Ecommerce en Market, autorización y carga por activación implementadas en el candidato local | F0-01 y fixtures de ámbito F0-02 | [Entrada de Market](market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación) |
 | EC-F0-09 | Borrador, categorías y asignación desde la ficha, comprobados en el candidato local | F0-08 y plantilla inicial definida | [Administración inicial](market-f0.md#ec-f0-09--borrador-de-secciones-y-categorías) |
 | EC-F0-07 | Cierre técnico de administración y vitrina verificado. Cierre comercial por carril. | F0-01 a F0-03, perfil editorial F0-06 y F0-08 a F0-09. Para compra, F0-04 a F0-06 comercial. | [Cierre técnico](f0-handoff.md) |
-| EC-F1-01 | Ampliar Server y Client de F0, crear app pública, contratos y CI inicial | Cierre técnico F0-07 y dos perfiles sintéticos | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
+| EC-F1-01 | Base de vitrina, contrato de Server y CI inicial. Dos perfiles comprobados con un build en laboratorio. | Cierre técnico F0-07 y dos perfiles sintéticos | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
 | EC-F1-02 | Tienda, dominio, configuración y autoridad | F1-01, F0-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración) |
 | EC-F1-03 | Ficha web, variantes básicas, SKU y precio | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
 | EC-F1-04 | Publicación, revisiones y medios | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |
