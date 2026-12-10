@@ -11,6 +11,7 @@ import { StoreLoading } from "./StoreReadFeedback";
 import { StoreViews } from "./StoreViews";
 import { createStoreCommand, isEcommerceAccessError } from "./infrastructure/services";
 import type { EcommerceDraft, StoreSummary } from "./infrastructure/services";
+import { useStoreDetail } from "./infrastructure/useAdminServices";
 import { ecommerceKeys, useEcommerceDraft, useEcommerceStore } from "./infrastructure/useServices";
 import { StorePanel } from "./styles";
 import { storeViews } from "./types";
@@ -59,7 +60,11 @@ function StoreWorkspace({ scope, store, busy, ownerControls }: {
   const { t } = useTranslation("business");
   const id = useId();
   const [selection, setView] = useState<StoreView>("content");
-  const view = ownerControls ? selection : "settings";
+  const delegatedStore = useStoreDetail(scope, !ownerControls);
+  const canEditCatalog = !isEcommerceAccessError(delegatedStore.error)
+    && delegatedStore.data?.capabilities.includes("catalog:write");
+  const views: readonly StoreView[] = ownerControls ? storeViews : canEditCatalog ? ["settings", "publications"] : ["settings"];
+  const view = views.includes(selection) ? selection : "settings";
   const content = useEcommerceDraft(scope, ownerControls && view === "content");
   const draft = content.data?.draft;
 
@@ -70,7 +75,6 @@ function StoreWorkspace({ scope, store, busy, ownerControls }: {
     return <StoreSetup scope={scope} name={store.displayName} busy={busy || content.isFetching} reload={content.refetch} />;
   }
 
-  const views: readonly StoreView[] = ownerControls ? storeViews : ["settings"];
   return (
     <>
       <StoreViews id={id} selected={view} views={views} onSelect={setView} disabled={busy || content.isFetching} />

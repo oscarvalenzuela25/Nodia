@@ -6,10 +6,11 @@ import { EcommerceStore } from './entities/ecommerce-store.entity.js';
 export async function requireEcommerceStore(
   { manager, businessId }: EcommerceTransaction,
   storeId: string,
+  lock = false,
 ) {
-  const store = await manager.getRepository(EcommerceStore).findOneBy({
-    id: storeId,
-    business_id: businessId,
+  const store = await manager.getRepository(EcommerceStore).findOne({
+    where: { id: storeId, business_id: businessId },
+    ...(lock ? { lock: { mode: 'pessimistic_write' } } : {}),
   });
   if (!store) throw new NotFoundException('business:resource_not_found');
   return store;

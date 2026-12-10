@@ -4,15 +4,19 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-02 amplía la administración de F0. Configuración, dominios y permisos por tienda verificados en laboratorio con un build de vitrina."
+    "notes": "EC-F1-03 incorpora fichas, variantes y SKUs en el catálogo privado de Market. La revisión pública del laboratorio permanece aislada."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce-listings.controller.ts",
+      "kind": "implementation"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/market-f0.md",
       "kind": "specification"
@@ -60,9 +64,10 @@
       "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
       "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
       "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
-      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md"
+      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md",
+      "docs/evidence/ecommerce-f1-03-catalog-drafts-20261210.md"
     ],
-    "notes": "QA de configuración y permisos de Market, resolución por dominio y revisión pública con dos tiendas."
+    "notes": "QA de catálogo privado en Market, ámbito, SKU, precio y recibos con dos tiendas sintéticas."
   },
   "approval": null
 }
@@ -102,8 +107,11 @@ EC-F0-09 agrega la configuración y el guardado del borrador con Inicio y
 Productos fijos, switches opcionales y categorías planas. La ficha de
 Productos conserva sus propios datos al asignar categorías. EC-F1-01 abre
 Inicio, Productos y Nosotros cuando la revisión lo permite. Server entrega
-contenido publicado por host. Catálogo por SKU y operación comercial
-avanzan en sus propios tickets.
+contenido publicado por host. EC-F1-03 permite crear o editar
+fichas privadas con título, slug, opciones, variantes y campos SEO
+en Publicaciones. El precio se consulta desde el SKU de Productos.
+El módulo `/business` y las capacidades de tienda delimitan la
+administración de catálogo.
 [F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Política común de módulos](../../../mvp/89-module-access-and-user-data-scope.md) ·
 [ADR-128 propuesto](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
@@ -113,7 +121,7 @@ avanzan en sus propios tickets.
 | Función | Ficha | Implementación | Integración NodiaAI | Destino operativo |
 | --- | --- | --- | --- | --- |
 | Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Alta, borrador, dominios y permisos en el candidato local. | Sin registrar | Negocios → Market → Ecommerce |
-| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Asignación privada en F0. Vitrina base A/B en EC-F1-01. | Sin registrar | Tienda pública y administración en Market |
+| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Asignación privada en F0, vitrina base A/B y fichas privadas ligadas a SKU. | Sin registrar | Tienda pública y administración en Market |
 | Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | Tienda pública y operación en Market |
 | Madurez, mercados e integraciones | [Evolución funcional](features/growth-and-extensibility.md) | Planificada | Sin registrar | PENDIENTE por función |
 
@@ -128,7 +136,9 @@ solicitud de Ecommerce y remitir a la ficha de la función que corresponda.
 ## Restricciones y pendientes
 
 La vitrina base se comprobó con Almacén Naranjo y Casa Bruma.
-EC-F1-02 verifica ajustes, dominio y permisos. Fichas y variantes continúan en EC-F1-03.
+EC-F1-02 verifica ajustes, dominio y permisos. EC-F1-03 verifica el
+borrador de catálogo. Medios y publicación editorial continúan en
+EC-F1-04.
 [Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
 PENDIENTE de confirmar primer comercio, dominio y carril comercial y fiscal.
@@ -146,3 +156,4 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | 4 | Entrada y consulta privada en el candidato local. | [QA EC-F0-08](../../../evidence/ecommerce-f0-08-market-activation-20261210.md) | Integración conversacional sin registrar. |
 | 7 | Vitrina base, ámbito por host y revisiones A/B. | [QA EC-F1-01](../../../evidence/ecommerce-f1-01-two-stores-20261210.md) | Contexto candidato. |
 | 8 | Configuración, dominios y permisos por tienda. | [QA EC-F1-02](../../../evidence/ecommerce-f1-02-store-domains-20261210.md) | Contexto candidato. |
+| 9 | Fichas privadas ligadas a SKU y sus variantes. | [QA EC-F1-03](../../../evidence/ecommerce-f1-03-catalog-drafts-20261210.md) | Contexto candidato. |

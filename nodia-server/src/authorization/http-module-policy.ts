@@ -44,6 +44,11 @@ const ecommerceOperations = new Set([
   'GET stores/:storeId/categories/:categoryId',
   'PATCH stores/:storeId/categories/:categoryId',
   'PATCH stores/:storeId/categories/:categoryId/status',
+  'GET stores/:storeId/sku-candidates',
+  'GET stores/:storeId/listings',
+  'POST stores/:storeId/listings',
+  'GET stores/:storeId/listings/:listingId',
+  'PUT stores/:storeId/listings/:listingId',
 ]);
 const ecommerceAssignmentPath = 'ecommerce/businesses/:businessId/products/:productId/category-assignment';
 

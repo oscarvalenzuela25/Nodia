@@ -39,7 +39,23 @@ comprobar la resolución de la vitrina.
 
 [Contrato EC-F1-02](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración).
 
+## Catálogo privado · EC-F1-03
+
+Preparar Almacén Naranjo y Casa Bruma con SKUs separados. Usar una
+cuenta sintética `super_admin` en el navegador. Los permisos
+delegados, revocaciones y restricciones concurrentes se verifican
+desde la integración HTTP con PostgreSQL descartable.
+
+| Caso | Pasos | Resultado esperado |
+| --- | --- | --- |
+| ECO-09 · Activación y ámbito | Abrir Market y recorrer Ecommerce antes de elegir Publicaciones. Abrir la lista y luego el selector de SKU. Cambiar de negocio y volver. | Consultas de catálogo al activar Publicaciones y consultas de SKUs al abrir el selector. El catálogo y los SKUs pertenecen al negocio y tienda seleccionados. |
+| ECO-10 · Borrador y precio | Crear una ficha simple, vincular un SKU, guardar y reabrir. Editar título, slug y opciones. Revisar en móvil y consultar un SKU con oferta inválida. | Datos editoriales y metadatos conservados. El precio vigente viene de Productos. Cero es válido; una oferta habilitada sin importe devuelve motivo. Los cambios del borrador preservan las respuestas públicas. |
+| ECO-11 · Variantes, conflictos y recibo | Reordenar tres opciones. Omitir una asignación, repetir combinación y usar un SKU ajeno o ya vinculado. Repetir intención y guardar dos ediciones con la misma revisión. | UUID estable al reordenar. Catálogo consistente ante un error. La edición obsoleta devuelve `409` y conserva lo escrito. El recibo recupera una única alta o edición. |
+| ECO-12 · Permiso y proyección | Probar `catalog:write` con y sin colaboración vigente. Revocar el permiso y repetir la consulta, el guardado y la lectura del recibo. Comparar los datos comerciales del SKU y el bootstrap publicado. | Escrituras y lecturas sujetas a la autoridad actual. El catálogo sólo expone los campos admitidos. Los cambios se limitan al borrador de su tienda. |
+
+[Contrato EC-F1-03](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) ·
+[Evidencia](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+
 El flujo privado conserva los [casos de Market](Negocios.md#ecommerce-en-market).
-Productos presenta la introducción del catálogo. Las pruebas de fichas,
-variantes, publicación editorial, dominio comercial y compra corresponden
-a sus tickets.
+Publicación editorial, dominio comercial y compra corresponden a sus
+propios tickets.

@@ -17,6 +17,8 @@ export const ecommerceStoreReceiptOperations = [
   'set_canonical_domain',
   'revoke_domain',
   'renew_domain_challenge',
+  'create_listing',
+  'update_listing',
 ] as const;
 
 type StoreOperation = (typeof ecommerceStoreReceiptOperations)[number];
@@ -50,6 +52,9 @@ export class ReadEcommerceReceiptUseCase {
       };
     };
 
+    if (operation === 'create_listing' || operation === 'update_listing') {
+      return this.authority.readStore(actor, businessId, storeId, 'catalog:write', scope => read(scope, scope.store.id));
+    }
     if (operation === 'update_store') {
       return this.authority.readStore(actor, businessId, storeId, 'store:manage', async scope => {
         const { receipt } = await read(scope, scope.store.id);
