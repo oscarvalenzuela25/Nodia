@@ -5831,27 +5831,27 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/build-nodia-ai-context.use-case.ts",
-          "sha256": "c053dcf0f3ac881dd859f72df0fa2425b7aebb74413ea9b1c2e7aacb8bf689bf"
+          "sha256": "7eb012a5855c05bdbfed3a09ddca4fd1c99404521cc5e07d6dad3ff9f461c5eb"
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/prepare-nodia-ai-admission.use-case.ts",
-          "sha256": "19d6498519662d280bcb784ded7253b8ab635f7e3811ef29c18b93ee415b139d"
+          "sha256": "f92bc218815bc61c98b9349ba0e23fcba928f3dd045ae251273b536cfbffca72"
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/process-nodia-ai-stage.use-case.ts",
-          "sha256": "8eb4dcd185337b1aade9369d1590f2cd0b7bb133ee8ba81aff867fe651edd2e2"
+          "sha256": "c75964929d718f33a6d530400ffca306c02a9afc3db6088eb5c386a2045f09dd"
         },
         {
           "path": "nodia-server/src/nodia-ai-conversation/use-case/admit-nodia-ai-message.use-case.ts",
-          "sha256": "1261c8a331e65ff9f13fd80be60b89852bf3dadb95ef25f3f34280358b8b575a"
+          "sha256": "9976d61fdc273b843210bcb5fd7500f7b60b7ead8a2ffaf575aacb9a0142f844"
         },
         {
           "path": "nodia-server/src/nodia-ai-conversation/use-case/observe-nodia-ai-eligibility.use-case.ts",
-          "sha256": "22e5da360fc26d91f742926e635879e6580855566ab454d06b634998d48fddfd"
+          "sha256": "917102dae9cbdbc9687ebe77f2d8b11601c31278827fa7764c63cd125388f829"
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/adapters/products-invoice-ocr.adapter.ts",
-          "sha256": "9495e5079369bcdfb9f26b5caac102449931cf4207bc7dc05b47db9e9de93542"
+          "sha256": "f9a7a218712257a4c6a49fae8305df64d52ea04dc9d5d230e88510f93c836fa1"
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/compare-invoice-prices.ts",
@@ -5863,7 +5863,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/invoice-ocr-delivery.ts",
-          "sha256": "6bff13d02de42295598e8d2614223bf7acfd636748c53e2c124ebbb9198faa72"
+          "sha256": "a731b499be92e0ca30ab1fea470dcdcb12667aaab2976278ba731f070c4a673a"
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/nodia-ai-invoice-ocr.module.ts",
@@ -5871,7 +5871,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/types/invoice-ocr-port.ts",
-          "sha256": "0ec731dca2f9d09793709ae5a08dc36c158f0187b9eae804119e526511a8c93a"
+          "sha256": "2283f8e77eaffdfad50b2eb7033514666290fc2d09bcf4c64c5f3692f3faf3a5"
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/types/invoice-ocr-references.ts",
@@ -5887,7 +5887,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/use-case/process-nodia-ai-invoice-ocr-stage.use-case.ts",
-          "sha256": "e644745fa7449063107f900f5c51a42ff8cf4fd88e86336a7cb64d6ab03dd8bb"
+          "sha256": "3e6f07ddbacee0d8d72489078cbc52eb8b12cb7f41739080a5f2b51aa6593c1b"
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/use-case/snapshot-nodia-ai-invoice-ocr.use-case.ts",
@@ -5895,7 +5895,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-runtime/use-case/checkpoint-nodia-ai-job.use-case.ts",
-          "sha256": "ee969bdf6b957257dd83d6b3481a465801a21d7465d750164b0479a66e38c38a"
+          "sha256": "8195a4ecefedca0e64aa3b6844e17c12f479ae1f0dce4ffb78970b50c4eb2501"
         },
         {
           "path": "nodia-server/src/nodia-ai-tools/nodia-ai-tool-registry.module.ts",

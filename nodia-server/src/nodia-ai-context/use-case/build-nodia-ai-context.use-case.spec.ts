@@ -402,7 +402,8 @@ describe('BuildNodiaAiContextUseCase', () => {
       'limit: 1 y toma meta.total_items como total exacto de productos activos',
     );
     expect(execution).toContain('sin contar filas ni consultar otras páginas');
-    expect(execution).toContain('meta.page < meta.total_pages');
+    expect(execution).toContain('Termina el conteo con la herramienta nativa finish, fuera de call_mcp_tool.');
+    expect(execution).toContain('Sólo para listados, consulta otra página sólo si meta.page < meta.total_pages');
     expect(execution).toContain('una sola lectura de productos');
     expect(execution).toContain('effective_price');
     expect(execution).toContain('sale_price');
@@ -427,6 +428,39 @@ describe('BuildNodiaAiContextUseCase', () => {
     expect(api).not.toContain('responde con finish');
     expect(instructions('execution', 'product_catalog_reads', false, 'api_key'))
       .not.toContain('all_businesses');
+  });
+  it('limits the Product proposal guidance to the SDK execution profile and preserves human confirmation', () => {
+    const useCase = new BuildNodiaAiContextUseCase(
+      knowledge() as unknown as LoadNodiaAiKnowledgeUseCase,
+      policy,
+    );
+    const instructions = (
+      catalogUsesGeminiSdk: boolean,
+      toolSelectionProfileId: string,
+      phase: 'discovery' | 'execution' = 'execution',
+    ): string => JSON.parse(useCase.execute({
+      moduleRoutes: ['/nodia-ai', '/business'],
+      throughSeq: '1',
+      history: [],
+      mode: 'agentic',
+      toolSelection: {
+        schema_version: 1,
+        phase,
+        catalog_hash: 'a'.repeat(64),
+      },
+      toolSelectionProfileId,
+      catalogUsesGeminiSdk,
+    }).prompt).instructions;
+    const proposal = instructions(true, 'product_update_proposal');
+    expect(proposal).toContain('como máximo dos llamadas de negocio en este turno, incluida la preparación');
+    expect(proposal).toContain('Si necesitas dos lecturas');
+    expect(proposal).toContain('repetir el cambio solicitado con el producto identificado en un nuevo turno');
+    expect(proposal).toContain('nodia_products_prepare_update');
+    expect(proposal).toContain('partial que contenga business_id, id y command');
+    expect(proposal).toContain('la confirme por separado en Nodia');
+    expect(instructions(false, 'product_update_proposal')).not.toContain('nodia_products_prepare_update');
+    expect(instructions(true, 'product_update_proposal', 'discovery')).not.toContain('nodia_products_prepare_update');
+    expect(instructions(true, 'business_reads')).not.toContain('nodia_products_prepare_update');
   });
   const snapshot = (): NodiaAiCompactionSnapshot => ({
     id: 'f32a0ebe-9865-4e5d-9b38-25a886a6c694',

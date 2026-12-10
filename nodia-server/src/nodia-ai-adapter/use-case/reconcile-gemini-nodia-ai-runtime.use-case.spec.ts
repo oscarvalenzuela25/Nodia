@@ -145,6 +145,23 @@ describe('ReconcileGeminiNodiaAiRuntimeUseCase', () => {
       `/nodia-ai/agentic/attempts/${request.attemptId}/acknowledge`,
     );
   });
+  it('reads and acknowledges a closed SDK operation on its own path', async () => {
+    const f = setup();
+    const signal = new AbortController().signal;
+    const proof = await f.usecase.reconcile({
+      ...request,
+      engine: 'agentic',
+      adapterIdentity: {
+        providerKey: 'gemini', contractVersion: 'nodia-ai-gemini-sdk-chat/1', connectionId: '4',
+      },
+    }, signal);
+    f.transport.request.mockResolvedValueOnce({ acknowledged: true });
+    await f.usecase.acknowledge(proof, signal);
+    expect(f.transport.request.mock.calls.map(([path]) => path)).toEqual([
+      `/nodia-ai/agentic/sdk/attempts/${request.attemptId}/reconcile`,
+      `/nodia-ai/agentic/sdk/attempts/${request.attemptId}/acknowledge`,
+    ]);
+  });
   it('retains a pending cleanup when native acknowledgement is malformed', async () => {
     const f = setup();
     const proof = await f.usecase.reconcile(

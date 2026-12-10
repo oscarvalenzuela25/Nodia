@@ -5,8 +5,15 @@ import json
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from native_mcp_stdio import (bounded_json, MAX_CATALOG_TOOLS, MAX_CATALOG_BYTES, MAX_CONTROLLED_CONTEXT_BYTES,
-                             MAX_RPC_ID_UTF8_BYTES, rpc_result, wire_reply_bytes)
+from native_wire import (
+    MAX_CATALOG_BYTES,
+    MAX_CATALOG_TOOLS,
+    MAX_CONTROLLED_CONTEXT_BYTES,
+    MAX_RPC_ID_UTF8_BYTES,
+    bounded_json,
+    rpc_result,
+    wire_reply_bytes,
+)
 from service_errors import ServiceError
 from native_execution_agents import execution_agent_definition
 

@@ -1,5 +1,7 @@
 """Initial native prompt bytes, isolated HTTP metadata and pre-dispatch boundaries."""
 import test_support
+import subprocess
+import sys
 import unittest
 import tempfile
 from pathlib import Path
@@ -27,6 +29,26 @@ def request(**values):
 
 
 class NativeContextBudgetTests(unittest.TestCase):
+    def test_context_ocr_and_images_import_without_the_bridge(self):
+        source = Path(__file__).resolve().parents[1]
+        script = (
+            "import sys\n"
+            "from importlib import import_module\n"
+            "from unittest.mock import patch\n"
+            "sys.modules['native_mcp_stdio'] = None\n"
+            "with patch('socket.socket.connect', side_effect=AssertionError('Network forbidden')):\n"
+            "    for module_name in sys.argv[1:]:\n"
+            "        import_module(module_name)\n"
+        )
+        result = subprocess.run(
+            [
+                sys.executable, "-B", "-c", script, "native_context_budget",
+                "invoice_mcp_contract", "native_invoice_analysis", "native_image_generation",
+            ],
+            cwd=source, capture_output=True, text=True, encoding="utf-8", timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
     def test_owned_mcp_role_has_only_dispatch_finish_and_explicit_attachment_reader(self):
         for attached in (False,True):
             with self.subTest(attached=attached),tempfile.TemporaryDirectory() as directory:

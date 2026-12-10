@@ -67,6 +67,36 @@ Client y la vitrina comparten 12 skills locales.
 [Evidencia y reproducción](../evidence/ecommerce-f0-01-baseline-20261208.md) ·
 [AGENTS de Ecommerce](../../nodia-ecommerce/AGENTS.md).
 
+**Gemini Agentic — lecturas y propuesta de Producto en la VM, 2026-12-08.** La rama
+`codex/gemini-agentic-tool-calling` parte de `origin/development` en
+`7d3be2501`. En `localhost:5175`, el SDK corrigió la continuación de Opus
+y completó dos páginas de Productos contrastadas con Market. Desde
+NodiaAI pasaron texto con Carbon y la segunda página con Opus, ambos en
+Medio. Pasaron las 15 combinaciones de Proveedores, Caja y Ventas
+con cinco selecciones en Medio. Codex Agentic `gpt-6.2-sol` en
+Medio acreditó sus herramientas y devolvió los mismos cinco
+precios y 12 activos en el Negocio B. El conteo con las mismas
+dos lecturas pasó en MCP y SDK y se midieron dos pares adicionales
+con los runtimes estabilizados. Las cinco selecciones con Medio
+pasaron la desactivación de Producto desde la revisión del chat
+con un único efecto por propuesta.
+La reversión con intentos y acuses pendientes pasó en PostgreSQL
+desechable con un proveedor sintético. El candidato de modalidades
+acreditó originales PNG, JPEG, WebP, PDF y WAV en una sonda real con
+Carbon en Medio. Incorpora OCR conversacional, artefactos privados y
+compactación y separa del puente los validadores que usan las rutas
+nativas. Desde la API del chat, Carbon leyó PNG, PDF y WAV originales y
+entregó el CSV de Productos. Opus recuperó historial compactado. Ambos
+usaron esfuerzo Medio. El OCR queda pendiente de extracción válida.
+La conexión SDK carece de un destino acreditado para `/imagen`. La
+matriz de QA y el retiro del MCP siguen pendientes.
+[Plan119](119-gemini-agentic-tool-calling-plan.md) ·
+[QA](../QA/gemini-agentic-tool-calling.md) ·
+[Comparación de precios](../evidence/nodia-ai-gemini-mcp-sdk-comparison-vm-20261208.md) ·
+[Codex, conteo y propuestas](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md) ·
+[Pruebas de cierre](../evidence/nodia-ai-gemini-sdk-release-qa-20261208.md) ·
+[Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md).
+
 **Negocios — stock inicial desde la factura OCR, 2026-12-07.** El campo
 Stock de un producto nuevo propone la cantidad extraída al abrir la
 revisión. Si hay un factor configurado, la propuesta incluye la conversión.

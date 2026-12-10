@@ -1,5 +1,11 @@
 # Contrato funcional de conexiones IA y regresiones
 
+El [Plan119](119-gemini-agentic-tool-calling-plan.md) documenta la propuesta
+para el chat de Gemini Agentic con el SDK. La selección de primera vez,
+la distinción entre soporte de herramientas y MCP, y la recuperación de
+intentos históricos tienen [verificación específica](../QA/gemini-agentic-tool-calling.md).
+El contrato operativo de abajo conserva su alcance vigente.
+
 ## Actividad y proveedor predeterminado — 2026-11-30
 
 En Ajustes IA, cada conexión tiene un interruptor **Activo / Inactivo**.

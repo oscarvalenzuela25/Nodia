@@ -1,6 +1,7 @@
 import { Injectable, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { parseGeminiInvoiceExtraction } from '../../common/ai/invoice-extraction.js';
+import { API_INVOICE_SCHEMA, invoicePrompt, parseApiInvoice } from '../../common/ai/api-invoice-contract.js';
 import { invoiceAnalysisResponse } from '../../invoice/invoice-analysis-response.js';
 import { MAX_INVOICE_FILE_BYTES, validateInvoiceFile } from '../../invoice/invoice-file-validation.js';
 import { parseNativeTerminalProof } from '../../nodia-ai-adapter/native-terminal-proof.js';
@@ -11,6 +12,7 @@ import { NodiaAiKnownPreDispatchError } from '../../nodia-ai-runtime/types/worke
 import { NodiaAiInvoiceOcrPort, type NodiaAiInvoiceOcrExecution } from '../types/invoice-ocr-port.js';
 import { ExecuteCodexInvoiceUseCase } from '../../ai-provider/use-case/execute-codex-invoice.use-case.js';
 import { ApiInvoiceOcrExecutor } from './api-invoice-ocr-executor.js';
+import { invoiceOcrMediaTypes } from '../invoice-ocr-delivery.js';
 
 function fail(): never { throw new NodiaAiKnownPreDispatchError('nodia_ai:invoice_ocr_input_invalid'); }
 
@@ -28,6 +30,8 @@ export class ProductsInvoiceOcrAdapter extends NodiaAiInvoiceOcrPort {
     if (selection.mode === 'api_key' && this.api && observation.source === 'api_configuration_and_catalog' &&
         observation.adapterIdentity.connectionId === selection.connection_id) return;
     if (selection.mode !== 'api_key' && observation.source === 'gemini_live_session_and_catalog' && !observation.adapterIdentity) return;
+    if (selection.mode === 'agentic' && observation.source === 'gemini_sdk_live_session_and_catalog' &&
+        observation.adapterIdentity.connectionId === selection.connection_id && invoiceOcrMediaTypes(observation).length) return;
     if (selection.mode === 'agentic' && observation.source === 'codex_live_session_and_catalog' && this.codex &&
         observation.adapterIdentity?.providerKey === 'openai' && observation.adapterIdentity.connectionId === selection.connection_id) return;
     throw new NodiaAiKnownPreDispatchError('nodia_ai:invoice_ocr_mode_unavailable');
@@ -67,6 +71,46 @@ export class ProductsInvoiceOcrAdapter extends NodiaAiInvoiceOcrPort {
     const signal = AbortSignal.any([input.signal, AbortSignal.timeout(seconds * 1000 + 5000)]);
     await input.assertLease(signal);
     if (input.selection.mode === 'api_key' && this.api) return this.api.execute(input, source);
+    if (observation.source === 'gemini_sdk_live_session_and_catalog') {
+      if (!input.onProviderDispatch || !invoiceOcrMediaTypes(observation).includes(source.media_type))
+        throw new NodiaAiKnownPreDispatchError('nodia_ai:invoice_ocr_mode_unavailable');
+      const reply = await this.adapters.execute({
+        attemptId,
+        selection: input.selection,
+        canonicalPrompt: [
+          invoicePrompt(input.commercial.providerFields ?? undefined, input.commercial.tax),
+          'Put only one complete JSON object in finish.text, without Markdown.',
+          JSON.stringify(API_INVOICE_SCHEMA),
+        ].join('\n'),
+        deadlineAt: input.deadlineAt,
+        resourceKey: observation.resourceKey,
+        configurationGeneration: observation.configurationGeneration,
+        sessionGeneration: observation.sessionGeneration,
+        adapterIdentity: observation.adapterIdentity,
+        geminiSdkToolProfile: 'business_reads',
+        tools: [],
+        attachments: [{
+          kind: source.kind,
+          media_type: source.media_type,
+          sha256: source.content_hash,
+          content_base64: source.buffer.toString('base64'),
+        }],
+        onLeaseCheck: input.assertLease,
+        onProviderDispatch: input.onProviderDispatch,
+      }, signal);
+      if (reply.kind !== 'answer' || reply.terminalProof.outcome !== 'completed')
+        throw new NodiaAiAdapterError('adapter_invalid_reply', 'unknown');
+      let extraction: ReturnType<typeof parseApiInvoice>;
+      try { extraction = parseApiInvoice(reply.text); }
+      catch { throw new NodiaAiAdapterError('adapter_invalid_reply', 'unknown'); }
+      if (extraction.items.length > 100)
+        throw new NodiaAiAdapterError('adapter_invalid_reply', 'unknown');
+      await this.verifyAfterDispatch(input.selection, observation.configurationGeneration);
+      return {
+        extraction: invoiceAnalysisResponse(input.input.business_id, input.input.provider_id, extraction),
+        terminalProof: reply.terminalProof,
+      };
+    }
     if (observation.source === 'codex_live_session_and_catalog' && this.codex) {
       const result = await this.codex.executeNative({
         identity: { engine: 'agentic', attemptId, resourceKey: observation.resourceKey,

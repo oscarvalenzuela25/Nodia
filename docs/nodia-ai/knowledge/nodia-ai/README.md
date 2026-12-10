@@ -446,6 +446,13 @@ MCP/PNG/JPEG/WebP quedan legítimamente invalidados en el scope operativo. Los r
 
 # NodiaAI — contexto de producto
 
+## Gemini Agentic — llamadas directas a herramientas
+
+La [ficha candidata](features/gemini-agentic-tool-calling.md) enlaza el
+[Plan119](../../../mvp/119-gemini-agentic-tool-calling-plan.md) y la
+[matriz de verificación](../../../QA/gemini-agentic-tool-calling.md). El
+alcance propuesto conserva el catálogo del chat, los permisos y los recibos.
+
 ## OpenCode — propuesta de integración
 
 La [ficha candidata de OpenCode](features/opencode-provider.md) enlaza el

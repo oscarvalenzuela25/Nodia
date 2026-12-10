@@ -18,7 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from invoice_mcp_contract import InvoiceProviderFields
 from native_attachments import NativeAttachment, materialize
 from native_attempts import NativeTerminalReply, ReconcileAttempt
-from native_mcp_stdio import bounded_json
+from native_wire import bounded_json
 from schemas import InvoiceAnalysisResponse
 from service_errors import ServiceError
 

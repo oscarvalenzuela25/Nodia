@@ -1,5 +1,9 @@
 # Contexto funcional de productos para NodiaAI
 
+La [ficha candidata de llamadas a herramientas con Gemini Agentic](nodia-ai/features/gemini-agentic-tool-calling.md)
+enlaza la propuesta de migración al SDK, con el catálogo y la autoridad
+comunes de NodiaAI.
+
 La [ficha candidata de revisión OCR](businesses/features/product-price-calculator-and-invoice-binding.md#conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05)
 describe el conflicto de código de barras, la búsqueda del proveedor
 y la recuperación de una confirmación desde la pestaña original.

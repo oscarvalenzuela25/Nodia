@@ -64,6 +64,11 @@ const errorCodes = new Set([
   'adapter_invalid_observation',
   'adapter_invalid_request',
   'adapter_attachments_unverified',
+  'context_limit',
+  'sdk_pilot_scope_unsupported',
+  'sdk_chat_deadline_expired',
+  'sdk_chat_protocol_invalid',
+  'sdk_chat_outcome_unknown',
   'mcp_catalog_invalid',
 ]);
 const sqlStates = new Set([

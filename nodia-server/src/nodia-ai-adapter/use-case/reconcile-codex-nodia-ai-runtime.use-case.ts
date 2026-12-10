@@ -19,11 +19,10 @@ function identity(
   request: NodiaAiRuntimeProofRequest,
 ): NodiaAiCodexRuntimeProofRequest {
   const normalized = readRuntimeProofRequest(runtimeProofDescriptor(request));
-  if (normalized.engine !== 'agentic' || !normalized.adapterIdentity)
+  if (normalized.engine !== 'agentic' || normalized.adapterIdentity?.contractVersion !== 'nodia-ai-codex-chat/1')
     throw Error('nodia_ai:invalid_reconciliation');
   Object.freeze(normalized.adapterIdentity);
-  Object.freeze(normalized);
-  return normalized;
+  return Object.freeze({ ...normalized, engine: 'agentic', adapterIdentity: normalized.adapterIdentity });
 }
 @Injectable()
 export class ReconcileCodexNodiaAiRuntimeUseCase extends NodiaAiRuntimeReconciliationPort {
