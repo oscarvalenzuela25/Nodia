@@ -28,6 +28,22 @@ Los casos `NEG-DEMO` usan un perfil de navegador de laboratorio sin sesión.
   Para las verificaciones entre pantallas, usar el mismo período civil de
   `America/Santiago` y cotejar identidades, importes y estado después de recargar.
 
+## Ecommerce en Market
+
+Usar una build de Client con la PWA habilitada, Server y PostgreSQL aislados.
+Una cuenta `super_admin` opera el navegador. Preparar Almacén Naranjo con
+tienda y SKU diferenciables y Casa Bruma con catálogo y sin tienda. Ejecutar
+la autoridad de dueño y colaborador en la integración HTTP de Server.
+
+| Caso | Pasos | Resultado y evidencia |
+| --- | --- | --- |
+| NEG-EC-01 · Carga por activación | Desde Negocios abrir Almacén Naranjo y recorrer Overview, Productos, su ficha, Proveedores, Facturas y Listas. Dar foco y pasar el puntero por Ecommerce sin activarla. Repetir con la PWA activa y caché caliente. | Hasta seleccionar Ecommerce hay cero descargas de su panel y cero GET de tiendas. El manifiesto muestra su carga dinámica y el precache conserva la carga por intención. |
+| NEG-EC-02 · Ruta y estado | Activar Ecommerce con teclado y abrir su enlace directo. Cambiar entre móvil y escritorio con el panel abierto. Salir y volver mediante historial. Abrir Casa Bruma. | El ámbito y la selección coinciden con la URL. Almacén Naranjo muestra su tienda y Casa Bruma muestra el estado vacío. Una reapertura fresca reutiliza la lectura del mismo negocio. |
+| NEG-EC-03 · Fallo y cambio de ámbito | Fallar una vez la descarga del panel y una vez el GET. Reintentar desde cada aviso. Retener un GET de Almacén Naranjo al salir del panel y abrir Casa Bruma. Cerrar sesión y volver a un enlace privado. | El reintento recupera cada lectura sin recargar la página. Salir cancela la lectura pendiente. La respuesta de Almacén Naranjo no aparece en Casa Bruma. La sesión cerrada no carga ni lee el panel privado. |
+| NEG-EC-04 · Autoridad y demo | Consultar en PostgreSQL aislado con dueño, `super_admin`, colaborador, actor ajeno y visitante. Abrir como visitante Negocios demo y solicitar el enlace directo a Ecommerce en un negocio demo. | Server delimita la tienda por negocio y concede acceso sólo a los roles previstos con el módulo autorizado. En demo se conserva Market local con cero solicitudes de Ecommerce. |
+
+[Contrato EC-F0-08](../features/nodia-ecommerce/implementation/market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación).
+
 ## Casos
 
 | Caso | Tipo | Preparación y pasos | Resultado y evidencia |

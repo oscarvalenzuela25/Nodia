@@ -2,7 +2,7 @@
 
 > Borrador del 2026-12-05 para ejecución por etapas. Los nombres de tablas, DTOs,
 > rutas y acciones nuevas son propuestas de trabajo. Este documento registra
-> lo que se debe construir y comprobar. El estado de la implementación sigue pendiente.
+> lo que se debe construir y comprobar. EC-F0-08 incorpora la lectura privada de Market en el candidato local.
 
 La [revisión de Market del 2026-12-07](market-f0.md) incorpora la
 administración inicial en F0. El dueño o `super_admin` guarda borradores
@@ -71,7 +71,7 @@ cambios en curso.
 | EC-F0-04 | Escritores de stock, orden de locks y carreras | F0-01, F0-02 | [Viabilidad](feasibility.md#ec-f0-04--probar-inventario-con-pos-y-ocr) |
 | EC-F0-05 | Pasarelas alojadas, caducidad y estados inciertos | F0-01 | [Viabilidad](feasibility.md#ec-f0-05--calificar-carriles-de-pago) |
 | EC-F0-06 | Perfil, logística, privacidad y emisión | En paralelo desde F0-01 | [Viabilidad](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio) |
-| EC-F0-08 | Pestaña Ecommerce en Market, autorización y carga por activación | F0-01 y fixtures de ámbito F0-02 | [Entrada de Market](market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación) |
+| EC-F0-08 | Pestaña Ecommerce en Market, autorización y carga por activación implementadas en el candidato local | F0-01 y fixtures de ámbito F0-02 | [Entrada de Market](market-f0.md#ec-f0-08--entrada-y-carga-exclusiva-por-activación) |
 | EC-F0-09 | Borrador de secciones fijas, categorías y asignación desde la ficha del producto | F0-08 y plantilla inicial definida | [Administración inicial](market-f0.md#ec-f0-09--borrador-de-secciones-y-categorías) |
 | EC-F0-07 | Decisiones, límites y evidencia reutilizable | F0-02 a F0-06 o F0-08 a F0-09 según carril | [Viabilidad](feasibility.md#ec-f0-07--cerrar-decisiones-por-carril) |
 | EC-F1-01 | Ampliar Server y Client de F0, crear app pública, contratos y CI inicial | F0-02, F0-08 y decisión F0-03 | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |

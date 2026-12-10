@@ -16,6 +16,7 @@ import { AiProviderModule } from './ai-provider/ai-provider.module.js';
 import { BusinessModule } from './business/business.module.js';
 import { BusinessCashModule } from './business-cash/business-cash.module.js';
 import { BusinessShoppingListModule } from './business-shopping-list/business-shopping-list.module.js';
+import { EcommerceModule } from './ecommerce/ecommerce.module.js';
 import { BusinessActionModule } from './business-action/business-action.module.js';
 import { ProviderModule } from './provider/provider.module.js';
 import { ProviderContactModule } from './provider-contact/provider-contact.module.js';
@@ -55,6 +56,7 @@ import { NodiaCvModule } from './nodia-cv/nodia-cv.module.js';
     BusinessModule,
     BusinessCashModule,
     BusinessShoppingListModule,
+    EcommerceModule,
     ProviderModule,
     ProviderContactModule,
     VisitNotificationsModule,

@@ -1,6 +1,6 @@
 # F0 — Ecommerce dentro de Market
 
-> Ajuste solicitado el 2026-12-07. Alcance y contratos candidatos.
+> Ajuste solicitado el 2026-12-07. EC-F0-08 tiene implementación local. Los siguientes cortes conservan sus contratos candidatos.
 > Relevamiento de `origin/development` en `0e826d7d6`.
 
 [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) ·
@@ -110,6 +110,24 @@ apertura directa, fallo de import y de API con
 reintento local, salida durante carga, cambio A→B y cambio móvil/escritorio
 con el panel abierto. Medir el diferencial del grafo/transferencia con
 el perfil de [DESIGN §10](../../../../nodia-client/DESIGN.md#10-rendimiento-y-estabilidad-en-móvil-y-escritorio).
+
+### Contrato implementado en EC-F0-08
+
+- `GET /api/v1/ecommerce/stores?businessId=<uuid>` devuelve `{ "store": null }`
+  o `{ "store": { "id": "...", "businessId": "...", "displayName": "..." } }`.
+  Aplica `Cache-Control: private, no-store`, la autoridad de `/business`
+  y el ámbito de dueño o `super_admin`. Una solicitud inválida da
+  `400`, una sesión ausente o revocada `401` y la falta de módulo `403`.
+  Un negocio fuera del ámbito de Ecommerce o inexistente devuelve `404`.
+- La migración `1794260000000` crea la identidad de tienda con una fila
+  por negocio, FK a `businesses` y unicidad del par `(business_id,id)`.
+  La reversión comprueba que la tabla esté vacía bajo lock.
+  F1 ampliará la unicidad por estado conforme al
+  [modelo de plataforma](platform-catalog-inventory.md#modelo-y-contrato).
+- La entrada local muestra el nombre persistido o el aviso de tienda sin
+  configurar. EC-F0-09 incorpora el alta, el borrador y las categorías.
+
+[Verificación en navegador y PostgreSQL](../../../evidence/ecommerce-f0-08-market-activation-20261210.md).
 
 ## EC-F0-09 — Borrador de secciones y categorías
 

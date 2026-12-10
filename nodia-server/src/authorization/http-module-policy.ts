@@ -176,6 +176,12 @@ function policyForPath(
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
   }
+  if (path === 'ecommerce') {
+    return method === 'GET' && handlerPaths.length === 1 &&
+      normalize(handlerPaths[0]) === 'stores'
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
   if (path === 'businesses/:businessId/products') {
     return handlerPaths.length === 1 &&
       productDetailOperations.has(`${method} ${normalize(handlerPaths[0])}`)

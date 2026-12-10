@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -6,8 +6,10 @@ import { Link, MemoryRouter, Route, Routes } from "react-router";
 import type { ReactElement } from "react";
 import BusinessDetail from "../../../../../modules/business/pages/BusinessDetail/BusinessDetail";
 import * as businessServices from "../../../../../modules/business/infrastructure/services";
+import { getEcommerceStore } from "../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/services";
 import type { BusinessEntity } from "../../../../../modules/business/infrastructure/types";
 import useAuthStore from "../../../../../store/authStore";
+import useGeneralSettingsStore from "../../../../../store/generalSettings/generalSettingsStore";
 import i18n from "../../../../../translate";
 
 vi.mock("../../../../../modules/business/pages/BusinessDetail/components/SalesWorkspace", () => ({
@@ -57,6 +59,11 @@ vi.mock("../../../../../modules/business/infrastructure/services", () => ({
   getInvoiceEditSource: vi.fn(),
   createInvoice: vi.fn(),
   updateInvoice: vi.fn(),
+}));
+
+vi.mock(import("../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/services"), async importOriginal => ({
+  ...(await importOriginal()),
+  getEcommerceStore: vi.fn(),
 }));
 
 const mockBusiness: BusinessEntity = {
@@ -122,6 +129,7 @@ const renderWithClient = (ui: ReactElement, initialEntry = "/business/biz-123") 
 
 describe("BusinessDetail Page", () => {
   beforeEach(() => {
+    useGeneralSettingsStore.getState().clearContext();
     useAuthStore.getState().login({
       token: "test-jwt",
       expiresAt: Date.now() + 900_000,
@@ -129,6 +137,7 @@ describe("BusinessDetail Page", () => {
     });
     vi.clearAllMocks();
     vi.mocked(businessServices.getBusinessById).mockResolvedValue(mockBusiness);
+    vi.mocked(getEcommerceStore).mockReset().mockResolvedValue({ store: null });
     vi.mocked(businessServices.getProducts).mockResolvedValue({
       data: [],
       meta: { total_items: 0, page: 1, limit: 10, total_pages: 1 },
@@ -271,7 +280,7 @@ describe("BusinessDetail Page", () => {
     ).toBeInTheDocument();
   });
 
-  it("groups Proveedores, Productos, Facturas and Listas in Market", async () => {
+  it("groups the business subsections in Market and reads Ecommerce only on activation", async () => {
     const user = userEvent.setup();
     renderWithClient(<BusinessDetail />);
 
@@ -285,7 +294,7 @@ describe("BusinessDetail Page", () => {
     const market = within(screen.getByRole("tablist", { name: "Market" }));
     const products = market.getByRole("tab", { name: /Productos/i });
     expect(market.getAllByRole("tab").map((tab) => tab.getAttribute("data-testid"))).toEqual([
-      "tab-providers", "tab-products", "tab-invoices", "tab-lists",
+      "tab-providers", "tab-products", "tab-invoices", "tab-lists", "tab-ecommerce",
     ]);
     expect(products).toHaveAttribute("aria-selected", "true");
     expect(
@@ -302,11 +311,80 @@ describe("BusinessDetail Page", () => {
       await screen.findByRole("button", { name: /Registrar Factura/i })
     ).toBeInTheDocument();
 
+    const ecommerce = market.getByRole("tab", { name: "Ecommerce" });
+    await user.hover(ecommerce);
+    await user.keyboard("{End}");
+    expect(ecommerce).toHaveFocus();
+    expect(getEcommerceStore).not.toHaveBeenCalled();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText(i18n.t("business:ecommerce.not_configured"))).toBeVisible();
+    expect(ecommerce).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Ecommerce" })).toBeVisible();
+    expect(getEcommerceStore).toHaveBeenCalledExactlyOnceWith({
+      businessId: mockBusiness.id, actorId: "42", sessionVersion: useAuthStore.getState().sessionVersion,
+    }, expect.any(AbortSignal));
+
     const collaboratorsTab = screen.getByRole("tab", { name: /Colaboradores/i });
     await user.click(collaboratorsTab);
 
     expect(await screen.findByText("Carlos Sanchez")).toBeInTheDocument();
     expect(screen.getByText("Jefe de Compras")).toBeInTheDocument();
+  });
+
+  it("blocks an Ecommerce deep link for a collaborator and keeps Product navigation", async () => {
+    vi.mocked(businessServices.getBusinessById).mockResolvedValue({ ...mockBusiness, owner_id: "99", user_role: "collaborator" });
+    useGeneralSettingsStore.getState().setContext({ roles: [], modules: [], actions: [] });
+    renderWithClient(<BusinessDetail />, "/business/biz-123?section=ecommerce");
+
+    expect(await screen.findByRole("button", { name: /Administrar productos/i })).toBeVisible();
+    expect(screen.queryByRole("tab", { name: "Ecommerce" })).not.toBeInTheDocument();
+    expect(getEcommerceStore).not.toHaveBeenCalled();
+  });
+
+  it("loads the canonical business for super_admin and removes the panel when that role is revoked", async () => {
+    const businessId = "2719e615-9451-42e1-bce7-3d396973fc4a";
+    vi.mocked(businessServices.getBusinessById).mockResolvedValue({ ...mockBusiness, id: businessId, owner_id: "99" });
+    vi.mocked(getEcommerceStore).mockResolvedValue({
+      store: { id: "synthetic-store", businessId, displayName: "Tienda de prueba" },
+    });
+    useGeneralSettingsStore.getState().setContext({ roles: ["super_admin"], modules: [], actions: [] });
+    renderWithClient(<BusinessDetail />, `/business/${businessId.toUpperCase()}?section=ecommerce`);
+
+    expect(await screen.findByText("Tienda de prueba")).toBeVisible();
+    expect(getEcommerceStore).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ businessId }), expect.any(AbortSignal));
+    act(() => useGeneralSettingsStore.getState().setContext({ roles: [], modules: [], actions: [] }));
+    expect(screen.queryByText("Tienda de prueba")).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Ecommerce" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Administrar productos/i })).toBeVisible();
+  });
+
+  it("aborts the former store read when switching businesses before its response", async () => {
+    const otherBusiness = { ...mockBusiness, id: "biz-456", name: "Tienda B" };
+    vi.mocked(businessServices.getBusinessById).mockImplementation(async id => id === mockBusiness.id ? mockBusiness : otherBusiness);
+    type StoreResponse = Awaited<ReturnType<typeof getEcommerceStore>>;
+    let deliverStore!: (store: StoreResponse) => void;
+    const delayedStore = new Promise<StoreResponse>(resolve => { deliverStore = resolve; });
+    vi.mocked(getEcommerceStore)
+      .mockReturnValueOnce(delayedStore)
+      .mockResolvedValueOnce({ store: { id: "store-b", businessId: otherBusiness.id, displayName: "Tienda B confirmada" } });
+
+    const user = userEvent.setup();
+    renderWithClient(<>
+      <BusinessDetail />
+      <Link to="/business/biz-456?section=ecommerce">Cambiar de negocio</Link>
+    </>, "/business/biz-123?section=ecommerce");
+    await waitFor(() => expect(getEcommerceStore).toHaveBeenCalledTimes(1));
+    const firstReadSignal = vi.mocked(getEcommerceStore).mock.calls[0][1];
+    await user.click(screen.getByRole("link", { name: "Cambiar de negocio" }));
+    expect(await screen.findByText("Tienda B confirmada")).toBeVisible();
+    expect(firstReadSignal.aborted).toBe(true);
+
+    await act(async () => {
+      deliverStore({ store: { id: "store-a", businessId: mockBusiness.id, displayName: "Tienda A tardía" } });
+      await delayedStore;
+    });
+    expect(screen.queryByText("Tienda A tardía")).not.toBeInTheDocument();
+    expect(screen.getByText("Tienda B confirmada")).toBeVisible();
   });
 
   it("opens the existing invoice deep link with Market and Facturas selected", async () => {
