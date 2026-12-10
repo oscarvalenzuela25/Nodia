@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CanceledError, isCancel } from "axios";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sileo } from "sileo";
@@ -7,13 +7,14 @@ import i18n from "../../../../../../../translate";
 import {
   ecommerceError, isEcommerceAccessError, isUncertainEcommerceWrite, readEcommerceReceipt, sendEcommerceCommand,
 } from "../infrastructure/services";
-import { assertEcommerceSession, ownsEcommerceSession, useActiveEcommerce } from "../infrastructure/useServices";
+import { assertEcommerceSession, ecommerceKeys, ownsEcommerceSession, useActiveEcommerce } from "../infrastructure/useServices";
 import type { EcommerceCommand, EcommerceScope } from "../types";
 
 type Attempt<Result> = { command: EcommerceCommand<Result>; requestKey: string; recover: boolean };
 
 export function useEcommerceWrite<Result>(scope: EcommerceScope, successMessage: string) {
   const active = useActiveEcommerce(scope);
+  const client = useQueryClient();
   const mounted = useRef(false);
   const locked = useRef(false);
   const [uncertain, setUncertain] = useState<Attempt<Result>>();
@@ -52,6 +53,10 @@ export function useEcommerceWrite<Result>(scope: EcommerceScope, successMessage:
     } catch (error) {
       if (!mounted.current || !ownsEcommerceSession(scope) || isCancel(error)) return undefined;
       setFailure(error);
+      const storeId = attempt.command.storeId;
+      if (storeId && isEcommerceAccessError(error)) {
+        void client.invalidateQueries({ queryKey: ecommerceKeys.detail({ ...scope, storeId }), exact: true });
+      }
       setUncertain(isUncertainEcommerceWrite(error) ? { ...attempt, recover: true } : undefined);
       notifyHttpError(error);
       return undefined;

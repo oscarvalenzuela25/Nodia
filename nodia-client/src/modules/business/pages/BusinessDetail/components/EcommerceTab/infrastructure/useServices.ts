@@ -6,11 +6,16 @@ import {
 } from "./services";
 import type { CategoryFilter, EcommerceScope, StoreScope } from "../types";
 
-const scopeKey = ({ actorId, sessionVersion, businessId }: EcommerceScope) =>
-  ["ecommerce", actorId, sessionVersion, businessId] as const;
+const scopeKey = ({ actorId, sessionVersion, businessId, delegated }: EcommerceScope) => {
+  const businessScope = ["ecommerce", actorId, sessionVersion, businessId] as const;
+  return delegated ? [...businessScope, "delegated"] as const : businessScope;
+};
 
 export const ecommerceKeys = {
   store: (scope: EcommerceScope) => [...scopeKey(scope), "store"] as const,
+  detail: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "detail"] as const,
+  domains: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "domains"] as const,
+  staff: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "staff"] as const,
   draft: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "draft"] as const,
   categories: (scope: StoreScope) => [...scopeKey(scope), "categories", scope.storeId] as const,
   category: (scope: StoreScope, id: string) => [...scopeKey(scope), scope.storeId, "category", id] as const,

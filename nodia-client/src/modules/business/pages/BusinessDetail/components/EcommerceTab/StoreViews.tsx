@@ -1,27 +1,25 @@
 import { Tab, Tabs } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
-export type StoreView = "content" | "categories";
+import type { StoreView } from "./types";
 
-export function StoreViews({ id, selected, onSelect, disabled = false }: {
+export function StoreViews({ id, selected, views, onSelect, disabled = false }: {
   id: string;
   selected: StoreView;
+  views: readonly StoreView[];
   onSelect: (view: StoreView) => void;
   disabled?: boolean;
 }) {
   const { t } = useTranslation("business");
   return (
-    <Tabs
-      value={selected}
-      onChange={(_event, view: StoreView) => onSelect(view)}
-      variant="fullWidth"
+    <Tabs value={selected} onChange={(_event, view: StoreView) => onSelect(view)}
+      variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile
       aria-label={t("business:ecommerce.store")}
-      sx={{ borderBottom: 1, borderColor: "divider" }}
-    >
-      <Tab value="content" label={t("business:ecommerce.content")} disabled={disabled}
-        id={id + "-content"} aria-controls={id + "-content-panel"} />
-      <Tab value="categories" label={t("business:ecommerce.categories")} disabled={disabled}
-        id={id + "-categories"} aria-controls={id + "-categories-panel"} />
+      sx={{ borderBottom: 1, borderColor: "divider", "& .MuiTab-root": { minHeight: 44 } }}>
+      {views.map(view => (
+        <Tab key={view} value={view} label={t(`business:ecommerce.${view}`)} disabled={disabled}
+          id={id + "-" + view} aria-controls={id + "-" + view + "-panel"} />
+      ))}
     </Tabs>
   );
 }

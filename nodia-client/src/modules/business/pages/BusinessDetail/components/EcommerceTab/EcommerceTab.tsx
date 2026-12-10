@@ -1,23 +1,26 @@
-import { Alert, Button, LinearProgress, Skeleton as Placeholder, Stack, Typography } from "@mui/material";
+import { Alert, Button, LinearProgress, Stack, Typography } from "@mui/material";
 import { useQueryClient } from "@tanstack/react-query";
-import { Skeleton } from "boneyard-js/react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { CategoriesView } from "./CategoriesView";
 import { ConfigureStoreDialog } from "./ConfigureStoreDialog";
 import { DraftEditor } from "./DraftEditor";
-import { StoreViews, type StoreView } from "./StoreViews";
+import { StoreAdministrationEntry } from "./StoreAdministrationEntry";
+import { StoreLoading } from "./StoreReadFeedback";
+import { StoreViews } from "./StoreViews";
 import { createStoreCommand, isEcommerceAccessError } from "./infrastructure/services";
 import type { EcommerceDraft, StoreSummary } from "./infrastructure/services";
 import { ecommerceKeys, useEcommerceDraft, useEcommerceStore } from "./infrastructure/useServices";
 import { StorePanel } from "./styles";
-import type { EcommerceScope, StoreScope } from "./types";
+import { storeViews } from "./types";
+import type { EcommerceScope, StoreScope, StoreView } from "./types";
 
-type Props = EcommerceScope & { businessName: string };
+type Props = EcommerceScope & { businessName: string; ownerControls: boolean };
 
-export default function EcommerceTab({ businessName, ...scope }: Props) {
+export default function EcommerceTab({ businessName, ownerControls, ...authority }: Props) {
   const { t } = useTranslation("business");
+  const scope: EcommerceScope = ownerControls ? authority : { ...authority, delegated: true };
   const { query, canRead } = useEcommerceStore(scope);
   const accessDenied = isEcommerceAccessError(query.error);
   const store = query.data?.store;
@@ -30,55 +33,67 @@ export default function EcommerceTab({ businessName, ...scope }: Props) {
       </Stack>
       {query.isFetching && !query.isPending && <LinearProgress aria-label={t("business:ecommerce.loading")} />}
       {accessDenied
-        ? <Alert severity="error">{t("business:ecommerce.access_denied")}</Alert>
+        ? <Alert severity="error" action={
+          <Button color="inherit" size="small" disabled={!canRead || query.isFetching} onClick={() => { void query.refetch(); }}>
+            {t("business:ecommerce.read_store")}
+          </Button>
+        }>{t("business:ecommerce.access_denied")}</Alert>
         : <QueryErrorAlert isError={query.isError} isFetching={!canRead || query.isFetching} onRetry={query.refetch} />}
-      {query.isLoading && <ContentPlaceholder />}
+      {query.isLoading && <StoreLoading />}
       {!accessDenied && store &&
-        <StoreWorkspace key={store.id} scope={{ ...scope, storeId: store.id }} store={store} busy={!canRead || query.isFetching} />}
-      {!accessDenied && store === null &&
-        <StoreSetup scope={scope} name={businessName} busy={!canRead || query.isFetching} reload={query.refetch} />}
+        <StoreWorkspace key={store.id + (ownerControls ? ":owner" : ":staff")} scope={{ ...scope, storeId: store.id }} store={store}
+          ownerControls={ownerControls} busy={!canRead || query.isFetching} />}
+      {!accessDenied && store === null && (ownerControls
+        ? <StoreSetup scope={scope} name={businessName} busy={!canRead || query.isFetching} reload={query.refetch} />
+        : <Alert severity="info">{t("business:ecommerce.not_configured")}</Alert>)}
     </StorePanel>
   );
 }
 
-function StoreWorkspace({ scope, store, busy }: { scope: StoreScope; store: StoreSummary; busy: boolean }) {
+function StoreWorkspace({ scope, store, busy, ownerControls }: {
+  scope: StoreScope;
+  store: StoreSummary;
+  busy: boolean;
+  ownerControls: boolean;
+}) {
   const { t } = useTranslation("business");
   const id = useId();
-  const [view, setView] = useState<StoreView>("content");
-  const content = useEcommerceDraft(scope, view === "content");
-  const denied = isEcommerceAccessError(content.error);
+  const [selection, setView] = useState<StoreView>("content");
+  const view = ownerControls ? selection : "settings";
+  const content = useEcommerceDraft(scope, ownerControls && view === "content");
   const draft = content.data?.draft;
 
-  if (denied) return <Alert severity="error">{t("business:ecommerce.access_denied")}</Alert>;
+  if (ownerControls && isEcommerceAccessError(content.error)) {
+    return <Alert severity="error">{t("business:ecommerce.access_denied")}</Alert>;
+  }
+  if (ownerControls && draft === null) {
+    return <StoreSetup scope={scope} name={store.displayName} busy={busy || content.isFetching} reload={content.refetch} />;
+  }
 
+  const views: readonly StoreView[] = ownerControls ? storeViews : ["settings"];
   return (
     <>
-      <QueryErrorAlert isError={content.isError} isFetching={busy || content.isFetching} onRetry={content.refetch} />
-      {content.isLoading && <ContentPlaceholder />}
-      {draft === null && <StoreSetup scope={scope} name={store.displayName} busy={busy || content.isFetching}
-        reload={content.refetch} />}
-      {draft && (
-        <>
-          <StoreViews id={id} selected={view} onSelect={setView} disabled={busy || content.isFetching} />
-          <div role="tabpanel" id={id + "-content-panel"} aria-labelledby={id + "-content"} hidden={view !== "content"}>
-            <DraftEditor
-              scope={scope}
-              draft={draft}
-              refreshing={busy || content.isFetching}
-              showContent={() => setView("content")}
-              readCurrent={async () => {
-                const result = await content.refetch();
-                return result.isError ? null : result.data?.draft ?? null;
-              }}
-            />
-          </div>
-          {view === "categories" && (
-            <div role="tabpanel" id={id + "-categories-panel"} aria-labelledby={id + "-categories"}>
-              <CategoriesView scope={scope} />
-            </div>
-          )}
-        </>
-      )}
+      <StoreViews id={id} selected={view} views={views} onSelect={setView} disabled={busy || content.isFetching} />
+      {views.map(panel => (
+        <div key={panel} role="tabpanel" id={id + "-" + panel + "-panel"} aria-labelledby={id + "-" + panel}
+          hidden={view !== panel}>
+          {panel === "content" && <>
+            <QueryErrorAlert isError={content.isError} isFetching={busy || content.isFetching} onRetry={content.refetch} />
+            {content.isLoading && <StoreLoading />}
+            {draft && (
+              <DraftEditor scope={scope} draft={draft} refreshing={busy || content.isFetching}
+                showContent={() => setView("content")}
+                readCurrent={async () => {
+                  const result = await content.refetch();
+                  return result.isError ? null : result.data?.draft ?? null;
+                }} />
+            )}
+          </>}
+          {view === panel && panel === "categories" && <CategoriesView scope={scope} />}
+          {view === panel && panel !== "content" && panel !== "categories" &&
+            <StoreAdministrationEntry view={panel} scope={scope} busy={busy} />}
+        </div>
+      ))}
     </>
   );
 }
@@ -111,13 +126,5 @@ function StoreSetup({ scope, name, busy, reload }: {
           onReload={() => { setOpen(false); void reload(); }} />
       )}
     </Stack>
-  );
-}
-
-function ContentPlaceholder() {
-  return (
-    <Skeleton loading fallback={<Placeholder variant="rounded" height={72} />}>
-      <Stack sx={{ minHeight: 72 }} />
-    </Skeleton>
   );
 }

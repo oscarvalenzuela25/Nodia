@@ -36,6 +36,15 @@ export const CategoryCard = styled(Paper)(({ theme }) => ({
   [theme.breakpoints.up("sm")]: { gridTemplateColumns: "minmax(0, 1fr) auto" },
 }));
 
+export const CardActions = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexDirection: "column",
+  flexWrap: "wrap",
+  gap: theme.spacing(1),
+  "& .MuiButton-root": { minHeight: 44 },
+  [theme.breakpoints.up("sm")]: { flexDirection: "row" },
+}));
+
 export const ActivityControl = styled(Box)(({ theme }) => ({
   display: "flex",
   alignItems: "center",

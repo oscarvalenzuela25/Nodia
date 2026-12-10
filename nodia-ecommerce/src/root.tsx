@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { Links, Outlet, Scripts, useRouteLoaderData } from "react-router";
+import { Links, Outlet, redirectDocument, Scripts, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/root";
 import { StorefrontLayout, StorefrontStatus } from "./StorefrontLayout";
 import { StorefrontProviders } from "./providers/StorefrontProviders";
 import { loadStorefront } from "./storefront/bootstrap.server";
-import { storefrontPage } from "./storefront/pages";
+import { storefrontPage, storefrontPaths } from "./storefront/pages";
 import type { StorefrontView } from "./storefront/pages";
 import stylesheet from "./global.css?url";
 
@@ -19,6 +19,12 @@ export async function loader({ request }: Route.LoaderArgs): Promise<StorefrontV
   const page = storefrontPage(new URL(request.url).pathname);
   if (!page) throw new Response(null, { status: 404 });
   const result = await loadStorefront(request);
+  if (result.status === 308) {
+    throw redirectDocument("https://" + result.canonicalHost + storefrontPaths[page], {
+      status: 308,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   if (result.status !== 200) throw new Response(null, { status: result.status });
 
   const { content, host, revision, displayName, locale, theme } = result.snapshot;

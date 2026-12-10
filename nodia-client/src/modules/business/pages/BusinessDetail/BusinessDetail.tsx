@@ -141,7 +141,10 @@ function ListsSectionEntry(scope: CashScope) {
   return <ListsTab {...scope} />;
 }
 
-function EcommerceSectionEntry({ businessName, ...scope }: EcommerceScope & { businessName: string }) {
+function EcommerceSectionEntry({ businessName, ownerControls, ...scope }: EcommerceScope & {
+  businessName: string;
+  ownerControls: boolean;
+}) {
   const { t } = useTranslation("business");
   const section = useQuery({
     queryKey: ["business-ecommerce-section-code"],
@@ -164,7 +167,7 @@ function EcommerceSectionEntry({ businessName, ...scope }: EcommerceScope & { bu
     );
   }
   const EcommerceTab = section.data.default;
-  return <EcommerceTab {...scope} businessName={businessName} />;
+  return <EcommerceTab {...scope} businessName={businessName} ownerControls={ownerControls} />;
 }
 
 const BusinessDetail: FC = () => {
@@ -181,14 +184,15 @@ const BusinessDetail: FC = () => {
   const activeSection = sectionParams.get("section") ?? "overview";
   const { data: business, isLoading, isFetching, isError, refetch } = useBusiness(id);
   const routeBusinessId = id?.toLowerCase();
+  const ecommerceOwnerControls = Boolean(user?.id && (business?.owner_id === user.id || isSuperAdmin));
   const ecommerceScope: EcommerceScope | undefined =
     isSessionValid && user?.id && business && business.id === routeBusinessId && !isError &&
-    (business.owner_id === user.id || isSuperAdmin)
+    (ecommerceOwnerControls || business.user_role === "collaborator")
       ? { businessId: business.id, actorId: user.id, sessionVersion }
       : undefined;
-  const canManageEcommerce = Boolean(ecommerceScope);
-  const visibleMarketSections = canManageEcommerce ? marketSections : marketSections.filter(({ value }) => value !== "ecommerce");
-  const selectedMarketSection = activeSection === "ecommerce" && !canManageEcommerce
+  const canOpenEcommerce = Boolean(ecommerceScope);
+  const visibleMarketSections = canOpenEcommerce ? marketSections : marketSections.filter(({ value }) => value !== "ecommerce");
+  const selectedMarketSection = activeSection === "ecommerce" && !canOpenEcommerce
     ? "products"
     : visibleMarketSections.find(section => section.value === activeSection)?.value;
   const selectedSection = selectedMarketSection ?? sections.find(section => section.value === activeSection && section.value !== "market")?.value ?? "overview";
@@ -196,14 +200,14 @@ const BusinessDetail: FC = () => {
   const saleSection: SaleSection | null = selectedSection === "pos" || selectedSection === "sales" ? selectedSection : null;
 
   useEffect(() => {
-    if (activeSection !== "ecommerce" || canManageEcommerce || !isSessionActive ||
+    if (activeSection !== "ecommerce" || canOpenEcommerce || !isSessionActive ||
         !authorizationLoaded || !routeBusinessId || business?.id !== routeBusinessId || isFetching || isError) return;
     setSectionParams((params) => {
       const next = new URLSearchParams(params);
       next.set("section", "products");
       return next;
     }, { replace: true });
-  }, [activeSection, canManageEcommerce, isSessionActive, authorizationLoaded, business?.id, routeBusinessId, isFetching, isError, setSectionParams]);
+  }, [activeSection, canOpenEcommerce, isSessionActive, authorizationLoaded, business?.id, routeBusinessId, isFetching, isError, setSectionParams]);
 
   const selectSection = (value: unknown) => {
     const target = value === "market" ? selectedMarketSection ?? "products" : value;
@@ -538,6 +542,7 @@ const BusinessDetail: FC = () => {
                 key={`${ecommerceScope.businessId}:${ecommerceScope.actorId}:${ecommerceScope.sessionVersion}`}
                 {...ecommerceScope}
                 businessName={business.name}
+                ownerControls={ecommerceOwnerControls}
               />
             </Box>
           )}

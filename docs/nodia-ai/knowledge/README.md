@@ -16,9 +16,11 @@ El [producto candidato Nodia Ecommerce](nodia-ecommerce/README.md) reúne
 tiendas, catálogo público, compra y expansión según el
 [Plan118](../../mvp/118-nodia-ecommerce-research-plan.md) y la
 [especificación de implementación](../../features/nodia-ecommerce/implementation/README.md).
-EC-F0-08 y EC-F0-09 incorporan en el candidato local la pestaña privada,
-el borrador y las categorías por negocio. Su integración conversacional
-está sin registrar.
+EC-F0-08 y EC-F0-09 incorporan la pestaña privada, el borrador y las
+categorías por negocio. EC-F1-02 verifica ajustes, dominio y permisos
+por tienda en el candidato local. La integración conversacional sigue
+sin registrar.
+[Operación por tienda](nodia-ecommerce/features/multi-store-operations.md).
 La [revisión del 2026-12-07](../../features/nodia-ecommerce/implementation/market-f0.md)
 sitúa el borrador interno de secciones y la gestión de categorías en
 Negocios → Market → Ecommerce. El catálogo comercial y la asignación

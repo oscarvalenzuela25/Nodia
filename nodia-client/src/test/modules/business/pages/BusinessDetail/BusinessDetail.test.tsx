@@ -6,6 +6,7 @@ import { Link, MemoryRouter, Route, Routes } from "react-router";
 import type { ReactElement } from "react";
 import BusinessDetail from "../../../../../modules/business/pages/BusinessDetail/BusinessDetail";
 import * as businessServices from "../../../../../modules/business/infrastructure/services";
+import { readStoreDetail } from "../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/adminServices";
 import { getEcommerceDraft, getEcommerceStore } from "../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/services";
 import type { BusinessEntity } from "../../../../../modules/business/infrastructure/types";
 import useAuthStore from "../../../../../store/authStore";
@@ -66,6 +67,9 @@ vi.mock(import("../../../../../modules/business/pages/BusinessDetail/components/
   getEcommerceStore: vi.fn(),
   getEcommerceDraft: vi.fn(),
 }));
+
+vi.mock(import("../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/adminServices"),
+  async importOriginal => ({ ...(await importOriginal()), readStoreDetail: vi.fn() }));
 
 const mockBusiness: BusinessEntity = {
   id: "biz-123",
@@ -140,6 +144,7 @@ describe("BusinessDetail Page", () => {
     vi.mocked(businessServices.getBusinessById).mockResolvedValue(mockBusiness);
     vi.mocked(getEcommerceStore).mockReset().mockResolvedValue({ store: null });
     vi.mocked(getEcommerceDraft).mockReset().mockResolvedValue({ draft: null });
+    vi.mocked(readStoreDetail).mockReset();
     vi.mocked(businessServices.getProducts).mockResolvedValue({
       data: [],
       meta: { total_items: 0, page: 1, limit: 10, total_pages: 1 },
@@ -333,14 +338,37 @@ describe("BusinessDetail Page", () => {
     expect(screen.getByText("Jefe de Compras")).toBeInTheDocument();
   });
 
-  it("blocks an Ecommerce deep link for a collaborator and keeps Product navigation", async () => {
+  it("lets Server reject an Ecommerce deep link from an ungranted collaborator", async () => {
     vi.mocked(businessServices.getBusinessById).mockResolvedValue({ ...mockBusiness, owner_id: "99", user_role: "collaborator" });
+    vi.mocked(getEcommerceStore).mockRejectedValue(Object.assign(new Error("scope"), {
+      isAxiosError: true, response: { status: 404 },
+    }));
     useGeneralSettingsStore.getState().setContext({ roles: [], modules: [], actions: [] });
     renderWithClient(<BusinessDetail />, "/business/biz-123?section=ecommerce");
 
-    expect(await screen.findByRole("button", { name: /Administrar productos/i })).toBeVisible();
-    expect(screen.queryByRole("tab", { name: "Ecommerce" })).not.toBeInTheDocument();
-    expect(getEcommerceStore).not.toHaveBeenCalled();
+    expect(await screen.findByText(i18n.t("business:ecommerce.access_denied"))).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Ecommerce" })).toHaveAttribute("aria-selected", "true");
+    expect(getEcommerceDraft).not.toHaveBeenCalled();
+    expect(readStoreDetail).not.toHaveBeenCalled();
+  });
+
+  it("opens read-only settings for a granted collaborator without loading the private draft", async () => {
+    vi.mocked(businessServices.getBusinessById).mockResolvedValue({ ...mockBusiness, owner_id: "99", user_role: "collaborator" });
+    vi.mocked(getEcommerceStore).mockResolvedValue({
+      store: { id: "fixture-store", businessId: mockBusiness.id, displayName: "Tienda de prueba" },
+    });
+    vi.mocked(readStoreDetail).mockResolvedValue({
+      id: "fixture-store", businessId: mockBusiness.id, displayName: "Tienda de prueba",
+      state: "draft", version: "1", defaultLocale: "es-CL", baseCurrency: "CLP", timeZone: "America/Santiago",
+      templateKey: "standard", templateVersion: 1, capabilities: ["store:read"], hasPublication: false, canonicalHostname: null,
+    });
+    renderWithClient(<BusinessDetail />, "/business/biz-123?section=ecommerce");
+
+    expect(await screen.findByText("es-CL")).toBeVisible();
+    expect(screen.getByRole("tab", { name: "Configuración" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: "Dominios" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Editar configuración" })).not.toBeInTheDocument();
+    expect(getEcommerceDraft).not.toHaveBeenCalled();
   });
 
   it("loads the canonical business for super_admin and removes the panel when that role is revoked", async () => {

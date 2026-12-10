@@ -6,9 +6,11 @@ import type {
 import type {
   EcommerceDraftDto, ReadEcommerceDraftDto, SaveEcommerceDraftDto, SaveEcommerceDraftResponseDto,
 } from '../dto/ecommerce-content.dto.js';
+import { writeEcommerceAudit } from '../ecommerce-audit.js';
 import { EcommerceAuthority, type EcommerceTransaction } from '../ecommerce-authority.service.js';
 import { runEcommerceCommand } from '../ecommerce-command.js';
 import { ecommerceError } from '../ecommerce-errors.js';
+import { hasEcommerceStoreAdministration } from '../ecommerce-store-grants.js';
 import {
   assertEcommerceStoreConfigured, assertEcommerceVersion, requireEcommerceStore,
 } from '../ecommerce-store-scope.js';
@@ -81,6 +83,12 @@ export class EcommerceStoreDraftUseCase {
           sections: ecommerceTemplate.createDraft(),
           updated_by: actorId,
         });
+        if (await hasEcommerceStoreAdministration(manager)) {
+          await writeEcommerceAudit(manager, {
+            businessId, storeId: store.id, actorId, action: 'create_store',
+            resourceType: 'store', resourceId: store.id, version: '1', changes: { state: 'draft' },
+          });
+        }
         const draft = projectDraft(await loadDraft(scope, store.id));
         return {
           storeId: store.id,

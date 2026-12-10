@@ -8,7 +8,7 @@ import type {
 } from "../types";
 
 const storesPath = "/ecommerce/stores";
-const storePath = (scope: StoreScope) => storesPath + "/" + scope.storeId;
+export const storePath = (scope: StoreScope) => storesPath + "/" + scope.storeId;
 const categoryPath = (scope: StoreScope, id?: string) => storePath(scope) + "/categories" + (id ? "/" + id : "");
 const storeResponse = z.object({ store: storeSummary.nullable() });
 const draftResponse = z.object({ draft: draft.nullable() });
@@ -35,14 +35,14 @@ function assertBusiness(scope: EcommerceScope, resource: { businessId: string })
   }
 }
 
-function assertStore(scope: StoreScope, resource: { businessId: string; storeId: string }) {
+export function assertStore(scope: StoreScope, resource: { businessId: string; storeId: string }) {
   assertBusiness(scope, resource);
   if (scope.storeId !== resource.storeId) {
     throw new Error("Ecommerce response does not match the requested store");
   }
 }
 
-function assertReceipt(requestKey: string, response: { requestKey: string }) {
+export function assertReceipt(requestKey: string, response: { requestKey: string }) {
   if (requestKey !== response.requestKey) {
     throw new Error("Ecommerce receipt does not match the command");
   }

@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-02, 2026-12-10.** Market administra ajustes,
+dominios y permisos por tienda. Server comprueba TXT y HTTPS, mantiene
+un único dominio principal y registra cambios con revisión, recibo y
+auditoría. Los dos comercios sintéticos comparten el build de vitrina.
+EC-F1-03 continúa con fichas web, SKUs, variantes y precio.
+[QA y evidencia](../evidence/ecommerce-f1-02-store-domains-20261210.md).
+
 **Nodia Ecommerce — EC-F1-01, 2026-12-10.** Almacén Naranjo y Casa Bruma
 usan el mismo build con su dominio, tema y contenido publicado. Se
 comprobó HTML inicial y aislamiento del borrador de Market usando
