@@ -364,12 +364,13 @@ class SdkChatExchangeTests(unittest.TestCase):
 
     def test_chat_prompt_extends_the_pinned_teacher_limit_only_for_sdk_chat(self):
         prompt = "Á" * (MAX_PROMPT_BYTES // 2)
-        guard = self._guard(lambda _: None, None, prompt=prompt)
+        offline_session = object()
+        guard = self._guard(lambda _: None, offline_session, prompt=prompt)
         self.assertEqual(guard.command.prompt, prompt)
         with self.assertRaises(ValidationError):
             TeacherSDKHostRequest.model_validate(guard.command.model_dump())
         with self.assertRaises(ValidationError):
-            self._guard(lambda _: None, None, prompt=prompt + "X")
+            self._guard(lambda _: None, offline_session, prompt=prompt + "X")
 
     def test_provider_status_distinguishes_spent_exchange_from_local_denial(self):
         class QuotaResponse(_FakeResponse):
