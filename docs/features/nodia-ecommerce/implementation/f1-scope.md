@@ -126,6 +126,16 @@ de edición, fallo y retiro. [Recorrido editorial paso a paso](market-editorial-
 | Dominio de la tienda inicial | Reutilizar un dominio existente que controle el comercio piloto. | Usar dos hosts de ensayo para desarrollar los casos A/B. Verificar control DNS/TLS del dominio elegido antes de publicar, dentro del presupuesto actual. |
 | Navegación del catálogo | Categorías planas de F0 como agrupaciones públicas. Colecciones manuales en una ampliación posterior. | F1.1 proyecta categorías y su pertenencia. Las colecciones se retoman en el [primer corte de F2](parity-expansion.md#primer-corte-de-f2). |
 
+### Primera prueba pública en Pages
+
+El 2026-12-10 el usuario eligió Pages para el primer dominio de prueba.
+El proyecto independiente sirve una captura sintética de Almacén Naranjo
+con `noindex`. Se verificaron DNS, TLS, canónicos, sitemap, recursos
+versionados y revalidación de archivos. La tienda comercial elegirá
+su dominio y origen conectado al preparar la adopción.
+[Dominio de prueba](https://nodia-ecommerce-pilot.pages.dev) ·
+[Evidencia](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+
 ### Datos para completar el ejemplo del piloto
 
 - Identificar el comercio, el dominio que ya controla y quién puede

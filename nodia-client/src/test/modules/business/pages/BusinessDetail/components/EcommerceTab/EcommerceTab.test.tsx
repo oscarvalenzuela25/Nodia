@@ -81,3 +81,34 @@ it("opens the overview first, persists subviews in the URL and preserves a brand
   }));
   expect(await screen.findByText(/Revisión 2 · Guardado/)).toBeVisible();
 });
+
+it.each([true, false])("opens catalog imports only for a delegated writer (%s)", async canWrite => {
+  // Resolve the real chunk before timing the authorization and activation interactions.
+  if (canWrite) await import("../../../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/CatalogTransferView");
+  const user = userEvent.setup();
+  useAuthStore.getState().login({ token: "synthetic-token", expiresAt: Date.now() + 60_000, user: { id: actorId, name: "QA" } });
+  const scope = { businessId, actorId, sessionVersion: useAuthStore.getState().sessionVersion };
+  const read = vi.spyOn(mainInstance, "get").mockImplementation(async url => {
+    if (url.endsWith("/stores") || url.endsWith(storeId)) return { data: { store: {
+      ...store, capabilities: ["store:read", canWrite ? "catalog:write" : "catalog:publish"],
+    } } };
+    if (url.endsWith("/imports")) return { data: { items: [] } };
+    throw new Error("Unexpected Ecommerce read");
+  });
+  const router = createMemoryRouter([{
+    path: "/business/:id", element: <EcommerceTab {...scope} businessName={store.displayName} ownerControls={false} />,
+  }], { initialEntries: [`/business/${businessId}?section=ecommerce${canWrite ? "" : "&ecommerceView=transfers"}`] });
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  await screen.findByRole("tab", { name: "Publicaciones" });
+  expect(read).not.toHaveBeenCalledWith(expect.stringContaining("/imports"), expect.anything());
+
+  if (canWrite) {
+    await user.click(screen.getByRole("tab", { name: "Transferencia de catálogo" }));
+    expect(await screen.findByText("Esta tienda aún no tiene importaciones de catálogo.")).toBeVisible();
+    expect(read).toHaveBeenCalledWith(expect.stringContaining("/stores/" + storeId + "/imports"),
+      expect.objectContaining({ params: { businessId } }));
+  } else {
+    expect(screen.queryByRole("tab", { name: "Transferencia de catálogo" })).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Configuración" })).toHaveAttribute("aria-selected", "true");
+  }
+});

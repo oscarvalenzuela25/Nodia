@@ -6,6 +6,7 @@ export const StorePanel = styled(Paper)(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(2),
   minWidth: 0,
+  gridTemplateColumns: "minmax(0, 1fr)",
   padding: theme.spacing(2),
   [theme.breakpoints.up("sm")]: { padding: theme.spacing(3) },
 }));
@@ -21,6 +22,7 @@ export const FieldGrid = styled("div")(({ theme }) => ({
 export const SectionPanel = styled(Paper)(({ theme }) => ({
   display: "grid",
   minWidth: 0,
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(2),
   padding: theme.spacing(2),
   overflowWrap: "anywhere",

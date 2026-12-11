@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 17,
+  "revision": 18,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-07 guarda, previsualiza, publica y restaura contenido por tienda. EC-F1-08 aplica la publicación a la navegación, el catálogo y el HTML inicial."
+    "notes": "EC-F1-06 revisa y transfiere fichas por CSV. EC-F1-07 y EC-F1-08 publican contenido y navegación por dominio. Pages sirve el piloto estático sintético."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -88,6 +88,10 @@
     {
       "path": "docs/features/nodia-ecommerce/implementation/shared-runtime.md",
       "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/catalog-transfer/catalog-transfer.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
@@ -99,9 +103,11 @@
       "docs/evidence/ecommerce-f1-03-catalog-drafts-20261210.md",
       "docs/evidence/ecommerce-f1-04-editorial-publication-20261210.md",
       "docs/evidence/ecommerce-f1-05-public-catalog-cache-20261210.md",
-      "docs/evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md"
+      "docs/evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md",
+      "docs/evidence/ecommerce-f1-06-catalog-transfer-20261210.md",
+      "docs/evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md"
     ],
-    "notes": "Vista previa, versiones, revalidación del origen, navegación, precios y SEO comprobados con dos tiendas sintéticas y PostgreSQL 16."
+    "notes": "Transferencia A/B con PostgreSQL 16, recuperación por recibo, precios del SKU y pruebas de DNS, TLS y caché en Pages."
   },
   "approval": null
 }
@@ -184,6 +190,17 @@ La cotización comprueba los precios y existencias vigentes en Server.
 [Alcance F0](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §3](../../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata).
 
+EC-F1-06 revisa un CSV de Nodia o Shopify para vincular fichas
+a SKUs del negocio. La confirmación aplica grupos elegidos en
+borrador. El mismo formato Nodia exporta opciones, identidad y
+referencias de medios.
+[QA EC-F1-06](../../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
+
+El primer hostname de prueba sirve una captura sintética de Naranjo
+en Pages con `noindex`. El origen conectado y el dominio definitivo
+corresponden a la adopción comercial.
+[DNS, TLS y CDN de prueba](../../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+
 ## Solicitudes en lenguaje natural
 
 | Solicitud ilustrativa | Intención | Datos faltantes o ambigüedad | Aclaración esperada |
@@ -201,7 +218,7 @@ La cotización comprueba los precios y existencias vigentes en Server.
 | Enlazar SKU y guardar ficha | Escritura de borrador en Publicaciones | Sin registrar | EC-F1-03 guarda la revisión privada y su recibo. La autoridad vigente exige pertenencia, módulo y `catalog:write`. |
 | Preparar galería y publicar o retirar | Escritura editorial nativa | Sin registrar | EC-F1-04 distingue `catalog:write` de `catalog:publish`. Confirmar genera recibo, nueva revisión y evento. |
 | Publicar o restaurar el contenido de la tienda | Escritura nativa en Ecommerce → Contenido | Sin registrar | Requiere dueño o `super_admin` y revisiones vigentes. Registra un recibo y revalida las páginas de la tienda. |
-| Importar productos y vincular fichas | Alta comercial en Productos y vínculo editorial en Ecommerce | Sin registrar | PENDIENTE de entradas y recibos por alcance. [Contrato candidato](../../../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial). |
+| Importar productos, vincular y exportar fichas | Alta comercial en Productos y Transferencia de catálogo en Ecommerce | Sin registrar | Revisión por grupo. El actor con `catalog:write` confirma los vínculos y recupera sus recibos. Export editorial por tienda. [Contrato](../../../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial). |
 
 ## Datos mínimos y resolución de dudas
 
@@ -227,8 +244,9 @@ autorizado. La caché y el paginado requieren verificación por tienda.
 
 La vista previa debe mostrar la revisión, tienda, medios y elegibilidad. La
 confirmación de publicar o retirar produce una revisión rastreable e
-invalidación de lectura pública. La carga masiva requiere vista previa y
-recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN.
+invalidación de lectura pública. La transferencia por archivo exige vista previa y conserva los recibos
+por intención. La convergencia del CDN con el origen conectado se
+verifica al adoptar el dominio comercial.
 
 El dueño usa la revisión guardada para previsualizar secciones e
 imágenes y revisar una muestra del catálogo vigente. La confirmación
@@ -243,6 +261,7 @@ La publicación de cada ficha usa su propio recibo.
 - [x] Comprobada la base de Inicio, Productos y Nosotros por host y revisión con un build.
 - [x] Comprobados el catálogo por SKU, la búsqueda y el retiro desde la tienda en el laboratorio.
 - [x] Comprobadas la publicación de contenido, la restauración y la identidad de dos tiendas.
+- [x] Comprobada la transferencia por archivo con selección e identidad por tienda.
 - [ ] Verificados autoridad, vigencia de precio y coexistencia con POS/OCR.
 - [ ] Resuelta integración conversacional y evidencia por alcance si se solicita.
 
@@ -266,3 +285,4 @@ La publicación de cada ficha usa su propio recibo.
 | 15 | Galería privada, revisión editorial y retiro en EC-F1-04. | Contexto candidato | Búsqueda, API pública y caché en EC-F1-05. |
 | 16 | Catálogo público, búsqueda por host y revalidación de documentos en EC-F1-05. | Contexto candidato | Calificar dominio comercial, caché externa y tráfico del piloto. |
 | 17 | Contenido por revisión en Market y vitrina A/B en EC-F1-07 y EC-F1-08. | Contexto candidato | Calificar el dominio comercial y el entorno de entrega del piloto. |
+| 18 | Transferencia por CSV en EC-F1-06 y dominio de prueba de Pages. | Contexto candidato | Conectar el origen para la publicación comercial. |

@@ -61,7 +61,10 @@ async function bootstrap() {
   app.enableCors({
     origin: authConfig.origins,
     credentials: true,
-    exposedHeaders: ['Retry-After', 'Retry-After-burst', 'Content-Disposition', 'X-Content-SHA256'],
+    exposedHeaders: [
+      'Retry-After', 'Retry-After-burst', 'Content-Disposition', 'X-Content-SHA256',
+      'X-Nodia-Next-Listing', 'X-Nodia-Catalog-Format', 'X-Nodia-Catalog-Exported-At',
+    ],
   });
 
   // Enable global validation pipe

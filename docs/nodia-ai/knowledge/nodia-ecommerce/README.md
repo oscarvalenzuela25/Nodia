@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 12,
+  "revision": 13,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-07 y EC-F1-08 verifican contenido versionado, vista previa, publicación y vitrina con un build para dos tiendas."
+    "notes": "EC-F1-06 incorpora transferencia de catálogo por CSV con revisión y recibos. EC-F1-07 y EC-F1-08 verifican publicación de contenido y vitrina en dos tiendas."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -68,6 +68,10 @@
     {
       "path": "docs/features/nodia-ecommerce/implementation/shared-runtime.md",
       "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/catalog-transfer/catalog-transfer.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
@@ -80,9 +84,11 @@
       "docs/evidence/ecommerce-f1-03-catalog-drafts-20261210.md",
       "docs/evidence/ecommerce-f1-04-editorial-publication-20261210.md",
       "docs/evidence/ecommerce-f1-05-public-catalog-cache-20261210.md",
-      "docs/evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md"
+      "docs/evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md",
+      "docs/evidence/ecommerce-f1-06-catalog-transfer-20261210.md",
+      "docs/evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md"
     ],
-    "notes": "QA con dos comercios en Market y vitrina. Publicación, restauración, aislamiento por dominio y revalidación de contenido comprobados en laboratorio."
+    "notes": "Transferencia, publicación e aislamiento A/B comprobados. La primera prueba pública en Pages usa una captura sintética."
   },
   "approval": null
 }
@@ -138,12 +144,18 @@ presentar la marca y las páginas habilitadas por dominio.
 [Política común de módulos](../../../mvp/89-module-access-and-user-data-scope.md) ·
 [ADR-128 propuesto](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
 
+EC-F1-06 ofrece transferencia de fichas por archivo en Ecommerce.
+La planilla de Shopify conduce a Productos para crear los SKUs
+faltantes. Ecommerce prepara y aplica el vínculo editorial con
+autoridad de `catalog:write` y registra sus recibos.
+[Transferencia](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
+
 ## Índice de funcionalidades
 
 | Función | Ficha | Implementación | Integración NodiaAI | Destino operativo |
 | --- | --- | --- | --- | --- |
 | Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Alta, borrador, dominios y permisos en el candidato local. | Sin registrar | Negocios → Market → Ecommerce |
-| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Vitrina A/B con identidad publicada, categorías, galería, búsqueda y fichas. Vista previa e historial en Market. | Sin registrar | Tienda pública y administración en Market |
+| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Vitrina A/B, vista previa, historial y transferencia por CSV en Market. | Sin registrar | Tienda pública y administración en Market |
 | Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | Tienda pública y operación en Market |
 | Madurez, mercados e integraciones | [Evolución funcional](features/growth-and-extensibility.md) | Planificada | Sin registrar | PENDIENTE por función |
 
@@ -167,7 +179,10 @@ responsiva con el mismo build.
 [Evidencia editorial y de vitrina](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md) ·
 [Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
-PENDIENTE de confirmar primer comercio, dominio y carril comercial y fiscal.
+El dominio de prueba en Pages sirve la captura sintética de Naranjo.
+La adopción comercial requiere elegir comercio, dominio conectado
+al origen y carril fiscal.
+[Evidencia Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Las operaciones propuestas corresponden a los flujos nativos del producto. El
 registro documental valida estos borradores y la publicación exige aprobación
 y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledge-publication-contract.md).
@@ -186,3 +201,4 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | 10 | Medios, revisiones editoriales y retiro verificados en laboratorio. | [QA EC-F1-04](../../../evidence/ecommerce-f1-04-editorial-publication-20261210.md) | Contexto candidato. |
 | 11 | Catálogo público, búsqueda e invalidación con dos dominios del laboratorio. | [QA EC-F1-05](../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md) | Contexto candidato. |
 | 12 | Contenido editorial en Market, restauración y vitrina con dos marcas. | [QA EC-F1-07/08](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md) | Contexto candidato. |
+| 13 | Transferencia por archivo y primera entrega estática por Pages. | [QA EC-F1-06](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) | Contexto candidato. |
