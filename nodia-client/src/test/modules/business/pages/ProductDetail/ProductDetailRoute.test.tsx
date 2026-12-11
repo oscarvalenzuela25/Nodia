@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -32,7 +32,7 @@ describe("ProductDetailRoute", () => {
     const router = renderRoute(load);
     const retry = await screen.findByRole("button", { name: "Reintentar" });
     expect(screen.getByRole("alert")).toHaveTextContent("No se pudo abrir la ficha del producto.");
-    expect(retry).toHaveFocus();
+    await waitFor(() => expect(retry).toHaveFocus());
 
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("heading", { name: "Ficha cargada" })).toBeVisible();
