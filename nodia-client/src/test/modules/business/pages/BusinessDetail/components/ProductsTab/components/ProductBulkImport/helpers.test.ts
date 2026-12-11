@@ -20,6 +20,14 @@ describe('Product CSV catalog contract', () => {
     if (valid) expect(productImportPayload(row, 'business')).toMatchObject({ code });
     else expect(() => productImportPayload(row, 'business')).toThrow();
   });
+  it('reverses the guarded spreadsheet escape only on marked catalog transfers', () => {
+    const header = 'code,name,cost_price,cost_price_tax,sale_price';
+    const guarded = parseCSV(`${header},cell_encoding\n'=CAFE,Roast,0,0,0,apostrophe-v1\n''BOTE,Bottle,0,0,0,apostrophe-v1\n'AB,Manual,0,0,0,apostrophe-v1`);
+    expect(guarded.map(row => productImportPayload(row, 'business').code)).toEqual(['=CAFE', "'BOTE", "'AB"]);
+    const legacy = parseCSV(`${header}\n'=CAFE,Roast,0,0,0\n''BOTE,Bottle,0,0,0`);
+    expect(legacy.map(row => productImportPayload(row, 'business').code)).toEqual(["'=CAFE", "''BOTE"]);
+  });
+
   it('ignores legacy availability and stock while preserving omitted fields on updates', () => {
     const header = 'id,code,name,cost_price,cost_price_tax,sale_price,stock,has_stock';
     const [existing] = parseCSV(`${header}\n12,SUP,Existing,10,12,15,1000,true`);

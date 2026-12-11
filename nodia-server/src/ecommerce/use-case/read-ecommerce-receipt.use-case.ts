@@ -19,6 +19,8 @@ export const ecommerceStoreReceiptOperations = [
   'revoke_domain',
   'renew_domain_challenge',
   'create_listing',
+  'prepare_catalog_import',
+  'confirm_catalog_import',
   'update_listing',
   'reserve_listing_media',
   'save_listing_media',
@@ -65,7 +67,8 @@ export class ReadEcommerceReceiptUseCase {
       return this.authority.readContent(actor, businessId, storeId, scope => read(scope, scope.store.id));
     }
     if (operation === 'create_listing' || operation === 'update_listing' || operation === 'archive_listing' ||
-        operation === 'reserve_listing_media' || operation === 'save_listing_media') {
+        operation === 'reserve_listing_media' || operation === 'save_listing_media' ||
+        operation === 'prepare_catalog_import' || operation === 'confirm_catalog_import') {
       return this.authority.readStore(actor, businessId, storeId, 'catalog:write', scope => read(scope, scope.store.id));
     }
     if (operation === 'update_store') {

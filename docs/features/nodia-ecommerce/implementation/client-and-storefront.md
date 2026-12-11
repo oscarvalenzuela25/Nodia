@@ -159,7 +159,9 @@ publicado y un dominio canónico activo. Las fichas y sus SKUs mantienen
 su recorrido en Market.
 [Contrato](shared-runtime.md) · [Evidencia A/B](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 
-El alta comercial y el vínculo masivo de fichas quedan en EC-F1-06.
+EC-F1-06 incorpora alta por archivo en Productos y vínculo editorial
+en Ecommerce → Transferencia de catálogo.
+[Contrato de transferencia](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial).
 La disponibilidad reservable corresponde a EC-F1-09.
 
 **Entrada.** EC-F0-09 y contratos administrativos F1-02 a F1-06 por vista.
@@ -229,8 +231,10 @@ una salida legible ante archivos ausentes. Se conserva el HTML inicial
 con canonical, sitemap y directivas de indexación por ruta.
 [QA A/B](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 
-La calificación de un dominio comercial, del CDN y del tráfico piloto
-continúa en los ensayos de release.
+El dominio de prueba de Pages verificó DNS, TLS, entrega estática y
+caché del navegador con Almacén Naranjo. El dominio comercial y el
+origen conectado se califican en la adopción.
+[Evidencia de Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 
 **Entrada.** Configuración, catálogo, categorías, medios y revisiones
 devueltos por F1-05. Modo de render calificado en F0-03.

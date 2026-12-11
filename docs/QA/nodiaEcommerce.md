@@ -112,3 +112,22 @@ Confirmar el build, el entorno y la revisión antes de cada recorrido.
 [Market](../features/nodia-ecommerce/implementation/client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) ·
 [Vitrina](../features/nodia-ecommerce/implementation/client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento) ·
 [Evidencia](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+
+## Transferencia de catálogo · EC-F1-06
+
+Crear Almacén Naranjo y Casa Bruma en una base descartable con la
+migración `1794360000000`. En navegador usar una sesión sintética
+`super_admin`. Ejecutar los casos de revocación con la integración HTTP.
+Conservar el archivo original y la clave de cada intención.
+
+| Caso | Pasos | Resultado esperado |
+| --- | --- | --- |
+| ECO-28 · Alta comercial | Abrir un CSV Shopify con un SKU faltante. Revisar el error por fila y descargar la planilla a Productos. Completar datos comerciales y confirmar en su importador. Repetir el ensayo de Ecommerce. | Productos genera el SKU propio del negocio. La revisión nueva lo propone para vínculo. Saldo y precio del SKU se rigen por Productos. |
+| ECO-29 · Ensayo y selección | Abrir un archivo mixto de simples, variantes e imágenes. Revisar un grupo inválido y dos válidos y confirmar sólo uno. | La vista previa preserva ambos catálogos. La selección crea fichas en borrador por grupo y el resto puede confirmarse en otro bloque. |
+| ECO-30 · Recuperación y autoridad | Repetir el mismo archivo con la misma clave. Cambiar bytes o selección bajo una clave previa. Revocar la sesión antes de aplicar. | La misma intención recupera el identificador. Los parámetros distintos devuelven conflicto. El worker bloquea el avance y una sesión autorizada puede confirmar los grupos pendientes. |
+| ECO-31 · SKU y transacción | Probar SKU ausente, ajeno y ambiguo. Cambiar el producto después del ensayo y provocar un fallo dentro de una aplicación. | El ensayo identifica cada impedimento. El grupo que falla queda en conflicto y conserva la ficha y sus vínculos anteriores. |
+| ECO-32 · Exportación y reimportación | Exportar Nodia con variantes, datos ausentes y texto con prefijo de fórmula. Reimportar aportando el mapa de SKUs del segundo negocio y repetir el vínculo. | CSV por ámbito y revisión, texto literal, campos ausentes y opciones preservadas. La repetición conserva identidades y los precios se leen de Productos. |
+| ECO-33 · Dominio de prueba | Consultar DNS, HTTPS, canónico, robots y sitemap de Pages. Repetir el GET del asset versionado con su `ETag` y navegar con un viewport de 390 px. | La captura sintética conserva `noindex`, rutas y assets. TLS es válido y quedan documentadas las señales de red y caché observadas. |
+
+[Transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
+[Dominio de prueba](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).

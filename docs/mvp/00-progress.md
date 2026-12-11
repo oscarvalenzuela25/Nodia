@@ -1,17 +1,25 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-06 y Pages, 2026-12-10.** Market prepara
+transferencias de catálogo desde CSV de Nodia o Shopify, confirma por
+grupo y exporta fichas. El dominio de prueba de Pages sirve Almacén
+Naranjo con HTTPS, `noindex` y recursos versionados. La captura del
+piloto usa datos sintéticos.
+[Transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
+[DNS, TLS y CDN](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+
 **Nodia Ecommerce — EC-F1-07 y EC-F1-08, 2026-12-10.** Market
 guarda, previsualiza, publica y restaura versiones de la apariencia y
 secciones. Inicio exige publicación y dominio canónico antes de activar.
 Un build sirve ambas marcas con navegación, fichas, SEO y revalidación
-por tienda. EC-F1-06 queda pendiente para el alta repetible por archivos.
+por tienda.
 [QA y evidencia](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 
 **Nodia Ecommerce — EC-F1-05, 2026-12-10.** La vitrina sirve
 catálogo, categorías, búsqueda y variantes en ambos dominios.
 Server proyecta publicaciones vigentes y registra cambios públicos.
 El origen invalida las rutas afectadas y comprueba dominio y revisión
-antes de servir HTML preparado. EC-F1-06 continúa con el alta repetible.
+antes de servir HTML preparado.
 [QA y evidencia](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
 
 **Nodia Ecommerce — EC-F1-04, 2026-12-10.** Market prepara la

@@ -61,6 +61,12 @@ import { StorefrontController } from './storefront/storefront.controller.js';
 import { StorefrontRepository } from './storefront/storefront.repository.js';
 import { ReadStorefrontBootstrapUseCase } from './use-case/read-storefront-bootstrap.use-case.js';
 import { ReadStorefrontCatalog } from './use-case/read-storefront-catalog.use-case.js';
+import { CatalogExportUseCase } from './catalog-transfer/catalog-export.use-case.js';
+import { CatalogImportListings } from './catalog-transfer/catalog-import-listings.js';
+import { CatalogImportRepository } from './catalog-transfer/catalog-import.repository.js';
+import { CatalogImportUseCase } from './catalog-transfer/catalog-import.use-case.js';
+import { CatalogImportWorker } from './catalog-transfer/catalog-import.worker.js';
+import { CatalogTransferController } from './catalog-transfer/catalog-transfer.controller.js';
 import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-case.js';
 
 @Module({
@@ -94,6 +100,7 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
   ],
   controllers: [
     EcommerceController,
+    CatalogTransferController,
     EcommerceStorefrontContentController,
     EcommerceReceiptController,
     EcommerceListingsController,
@@ -108,6 +115,11 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
   ],
   providers: [
     EcommerceAuthority,
+    CatalogImportRepository,
+    CatalogImportListings,
+    CatalogImportUseCase,
+    CatalogImportWorker,
+    CatalogExportUseCase,
     EcommerceListingRepository,
     EcommerceListingsUseCase,
     EcommerceService,

@@ -366,6 +366,44 @@ validación de compra y precio de F1.2.
 
 ## EC-F1-06 · Alta repetible e importación/exportación inicial
 
+**Candidato del 2026-12-10.** Market → Ecommerce → Transferencia de
+catálogo acepta CSV de Nodia y exportes actuales o anteriores de Shopify.
+El ensayo guarda sus revisiones y resultados por grupo. La confirmación
+autoriza hasta 250 grupos, registra un recibo y el worker aplica cada grupo
+en su propia transacción. Antes de escribir vuelve a verificar autoridad,
+versión de ficha y versión e identidad del SKU. Un cambio concurrente
+queda como conflicto en el informe. La misma intención recupera su recibo
+y un nuevo ensayo del mismo origen conserva los vínculos existentes.
+El recorrido usa el PostgreSQL y el almacenamiento privado actuales.
+[Evidencia de EC-F1-06](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
+
+El archivo de origen vence en 48 horas. El transporte admite hasta dos
+cargas concurrentes por proceso, con 10 MiB por archivo. El lector
+consume los bytes privados de forma incremental y conserva el SHA-256.
+Los informes y vínculos quedan en PostgreSQL. El export editorial conserva
+identidad, opciones, versión y referencias de medios. Cada archivo incluye
+hasta 100 fichas completas, limitado también por filas y bytes. El cursor
+de salida permite continuar desde la última ficha. Cada descarga usa su
+propia lectura coherente.
+
+El adaptador Shopify entrega una planilla para los SKUs faltantes en
+Market → Productos. Los campos que requieren criterio comercial quedan
+vacíos. La planilla sugiere importes cuando el archivo identifica CLP
+como moneda de origen y los valores encajan exactamente en la unidad y
+múltiplo que usa Productos. La confirmación de
+Productos conserva su validación comercial y el SKU asignado. Seleccionar
+un saldo inicial y descargar medios de otro origen se resuelven en sus
+flujos de stock y galería.
+
+| Diferencias del API implementado | Contrato |
+| --- | --- |
+| `GET /imports` | Recupera hasta 20 ensayos recientes de la tienda. |
+| `GET /imports/:importId/products-csv` | Planilla privada de Shopify para códigos todavía faltantes. |
+| `GET /catalog-exports` | Acepta `afterListingId` y devuelve `X-Nodia-Next-Listing` cuando hay otra página. |
+| Revisión por grupos | Muestra las filas de origen, el título, las combinaciones de opciones y los SKUs propuestos. |
+| Confirmación y recuperación | `valid` y `selected` son elegibles al retomar un trabajo bloqueado. Una confirmación nueva reemplaza la selección pendiente. Los recibos se consultan con `prepare_catalog_import` y `confirm_catalog_import`. |
+| Carga interrumpida | El recibo identifica la reserva. Reenviar el mismo archivo con la misma clave permite completar un PUT no observado. El worker comprueba el objeto antes de preparar el ensayo. |
+
 **Cobertura** CAT-04 y OPS-02. **Depende de** EC-F1-02 a 04 para la tienda y la preparación editorial, y de EC-F1-09 para un saldo de apertura al corte con stock compartido. **Entrega** de alta comercial por Market → Productos y, dentro de Ecommerce, vínculo editorial a SKUs que ya existen en el negocio. El ensayo puede adelantarse sin aplicar stock.
 
 ### Datos y contrato

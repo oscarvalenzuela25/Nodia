@@ -25,7 +25,7 @@ export function useEcommerceWrite<Result>(scope: EcommerceScope, successMessage:
     mutationFn: async ({ command, requestKey, recover }: Attempt<Result>) => {
       if (!mounted.current) throw new CanceledError("Ecommerce editor closed");
       assertEcommerceSession(scope);
-      if (recover) {
+      if (recover && !command.recoverByReplay) {
         const stored = await readEcommerceReceipt(scope, command, requestKey);
         if (stored !== null) return stored;
         if (!mounted.current) throw new CanceledError("Ecommerce editor closed");

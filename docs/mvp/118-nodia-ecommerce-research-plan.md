@@ -18,8 +18,11 @@ Market. EC-F1-04 incorpora medios, revisiones y publicación editorial.
 EC-F1-05 verifica catálogo, búsqueda e invalidación de origen.
 EC-F1-07 implementa la administración editorial de contenido en Market.
 EC-F1-08 entrega la vitrina responsiva con la misma build para las dos
-marcas. EC-F1-06 queda pendiente para el alta repetible y la
-importación/exportación inicial.
+marcas. EC-F1-06 incorpora alta repetible, revisión de importación y
+exportación por archivo. El dominio de prueba de Pages verifica la
+entrega estática de la vitrina de Almacén Naranjo.
+[Transferencia de catálogo](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
+[Prueba en Pages](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 [Evidencia de administración editorial y vitrina](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 [Evidencia pública A/B](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
 [Evidencia editorial](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
@@ -333,13 +336,19 @@ autorización aisladas para roles específicos.
     [Evidencia de laboratorio](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
   - [x] **EC-F1-05.** Proyectar catálogo público y consumir eventos de invalidación.
     [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché).
-  - [ ] **EC-F1-06.** Alta repetible, importación y exportación inicial.
-    [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial).
+  - [x] **EC-F1-06.** Alta repetible, importación y exportación inicial.
+    [Evidencia de transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
   - [x] **EC-F1-07.** Guardar, previsualizar, publicar y restaurar contenido
     en Market. Activación por revisión y dominio autorizados.
   - [x] **EC-F1-08.** Vitrina responsiva A/B con navegación, identidad,
     contenido publicado y SEO verificados en laboratorio.
     [Evidencia EC-F1-07/08](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+  - [x] **Dominio de prueba F1.1.** Publicar una vitrina sintética en
+    Pages y verificar DNS, TLS y entrega de sus recursos.
+    [Evidencia del piloto](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+  - [ ] **Adopción F1.1.** Definir comercio y calificar dominio comercial,
+    origen conectado, publicación y retiro con caché por revisión.
+    [EC-F1-21](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
   Revisar Marca y Presentación, la secuencia editorial y las reglas
   de filtros con un surtido del comercio piloto. Verificar sus casos

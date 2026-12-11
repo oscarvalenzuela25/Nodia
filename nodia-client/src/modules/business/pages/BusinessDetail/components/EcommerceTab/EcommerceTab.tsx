@@ -64,11 +64,15 @@ function StoreWorkspace({ scope, store, busy, ownerControls }: {
   const [params, setParams] = useSearchParams();
   const selection = params.get("ecommerceView");
   const requested = storeViews.find(view => view === selection);
-  const detail = useStoreDetail(scope, !ownerControls || !requested || requested === "overview" || requested === "content");
+  const detail = useStoreDetail(scope, !ownerControls || !requested || requested === "overview"
+    || requested === "content" || requested === "transfers");
   const authorityDenied = isEcommerceAccessError(detail.error);
   const authorizedDetail = authorityDenied ? undefined : detail.data;
-  const canReadCatalog = authorizedDetail?.capabilities.some(capability => capability === "catalog:write" || capability === "catalog:publish");
-  const views: readonly StoreView[] = ownerControls ? storeViews : canReadCatalog ? ["settings", "publications"] : ["settings"];
+  const canWriteCatalog = authorizedDetail?.capabilities.includes("catalog:write");
+  const canReadCatalog = canWriteCatalog || authorizedDetail?.capabilities.includes("catalog:publish");
+  const storeViewsForOwner = canWriteCatalog || !authorizedDetail ? storeViews : storeViews.filter(view => view !== "transfers");
+  const views: readonly StoreView[] = ownerControls ? storeViewsForOwner : canWriteCatalog
+    ? ["settings", "publications", "transfers"] : canReadCatalog ? ["settings", "publications"] : ["settings"];
   const view = requested && views.includes(requested) ? requested : ownerControls ? "overview" : "settings";
   const setView = (next: StoreView) => {
     setParams(previous => {
@@ -124,7 +128,8 @@ function StoreWorkspace({ scope, store, busy, ownerControls }: {
           </>}
           {view === panel && panel === "categories" && <CategoriesView scope={scope} />}
           {view === panel && panel !== "overview" && panel !== "content" && panel !== "categories" &&
-            <StoreAdministrationEntry view={panel} scope={scope} busy={busy} />}
+            <StoreAdministrationEntry view={panel} scope={scope}
+              busy={busy || (panel === "transfers" && (!canWriteCatalog || detail.isFetching))} />}
         </div>
       ))}
     </>

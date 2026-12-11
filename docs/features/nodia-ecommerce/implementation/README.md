@@ -49,7 +49,11 @@ valida identidad, navegación por categorías, búsqueda y fichas con
 ambos comercios y un build.
 [Evidencia de los dos tickets](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 [EC-F1-06](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial)
-queda pendiente con el alta repetible y la importación/exportación inicial.
+completa la transferencia por CSV, revisión por grupo, aplicación
+selectiva y export entre tiendas.
+[Resultados de transferencia](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
+El dominio de prueba de Pages sirve la captura sintética de Naranjo.
+[Resultados de DNS, TLS y CDN](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Los ensayos de reserva, cobro y operación siguen el
 [orden comercial confirmado](f1-scope.md#secuencia-confirmada).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
