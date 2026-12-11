@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { appearance } from "./contentSchemas";
 
 export const maxFaqItems = 50;
 export const maxCategorySearch = 120;
@@ -30,6 +31,8 @@ export const draftSections = z.strictObject({
     })).max(maxFaqItems, message("faq_limit")),
   }),
 });
+
+export const draftForm = draftSections.extend({ appearance });
 
 const knownLocale = (value: string) => {
   try {
@@ -77,6 +80,7 @@ export const draft = z.object({
   templateKey: z.literal("standard"),
   templateVersion: z.literal(1),
   sections: draftSections,
+  appearance: appearance.optional(),
   updatedAt: z.iso.datetime({ offset: true }),
 });
 

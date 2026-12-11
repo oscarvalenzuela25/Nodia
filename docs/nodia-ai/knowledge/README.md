@@ -21,6 +21,8 @@ categorías por negocio. EC-F1-02 verifica ajustes, dominio y permisos.
 EC-F1-03 incorpora fichas privadas ligadas a SKUs de Productos.
 EC-F1-04 guarda medios, revisiones y publicación editorial.
 EC-F1-05 comprueba catálogo público, búsqueda e invalidación en origen.
+EC-F1-07 y EC-F1-08 verifican contenido versionado en Market, vista previa,
+publicación y vitrina con dos marcas.
 La integración conversacional sigue sin registrar.
 [Operación por tienda](nodia-ecommerce/features/multi-store-operations.md) ·
 [Catálogo y publicación](nodia-ecommerce/features/storefront-and-publication.md).

@@ -2,6 +2,7 @@ import { HttpException, Injectable } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import { DataSource, type EntityManager } from 'typeorm';
 import { envs } from '../../config/envs.config.js';
+import { storefrontCompositionVersion } from '../dto/storefront-bootstrap.dto.js';
 import { ecommerceError } from '../ecommerce-errors.js';
 import {
   catalogPageSize, catalogRevision, catalogSlug, decodeCatalogCursor, encodeCatalogCursor,
@@ -67,7 +68,7 @@ export class ReadStorefrontCatalog {
     private readonly catalog: StorefrontCatalogRepository,
   ) {}
 
-  listings(rawHost: unknown, filters: unknown) {
+  listings(rawHost: unknown, filters: unknown, composition?: unknown) {
     const query = readCatalogQuery(filters);
     return this.consistentRead(rawHost, async (manager, scope) => {
       const secret = envs.NODIA_STOREFRONT_INTERNAL_TOKEN;
@@ -84,8 +85,9 @@ export class ReadStorefrontCatalog {
       const rows = await this.catalog.list(manager, scope, query, categoryId, after);
       const hasNext = rows.length > limit;
       const slice = rows.slice(0, limit);
-      const items = slice.map(({ id, slug, title, summary, cover, price }) => ({
+      const items = slice.map(({ id, slug, title, summary, cover, price, hasPriceRange }) => ({
         id, slug, title, summary, cover, priceFrom: money(price),
+        ...(composition === String(storefrontCompositionVersion) && { hasPriceRange }),
       }));
       const { catalogRevision } = scope;
       if ('page' in query) {

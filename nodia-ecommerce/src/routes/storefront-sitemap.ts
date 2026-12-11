@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { loadStorefront } from "../storefront/bootstrap.server";
 import { privateCacheHeaders, readCatalogUrls, storefrontProblem, storefrontRedirect } from "../storefront/catalog.server";
-import { storefrontPaths } from "../storefront/pages";
+import { storefrontPaths, visibleStorefrontPages } from "../storefront/pages";
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const storefront = await loadStorefront(request);
@@ -9,9 +9,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
   if (storefront.status !== 200) throw storefrontProblem(storefront.status);
   const { host, content } = storefront.snapshot;
   const { items } = await readCatalogUrls(request);
-  const fixed = [storefrontPaths.home, storefrontPaths.products];
+  const fixed = visibleStorefrontPages(content).map(page => storefrontPaths[page]);
   const paths = new Map<string, string | undefined>(fixed.map(path => [path, undefined]));
-  if (content.about) paths.set(storefrontPaths.about, undefined);
   for (const item of items) paths.set(item.path, item.lastModified);
   if (paths.size > 50000) throw storefrontProblem(503);
 

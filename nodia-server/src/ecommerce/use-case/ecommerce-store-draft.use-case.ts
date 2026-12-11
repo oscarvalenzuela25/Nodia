@@ -4,10 +4,13 @@ import type {
   CreateEcommerceStoreDto, CreateEcommerceStoreResponseDto,
 } from '../dto/ecommerce-create-store.dto.js';
 import type {
-  EcommerceDraftDto, ReadEcommerceDraftDto, SaveEcommerceDraftDto, SaveEcommerceDraftResponseDto,
+  ReadEcommerceDraftDto, SaveEcommerceDraftDto, SaveEcommerceDraftResponseDto,
 } from '../dto/ecommerce-content.dto.js';
+import { readEcommerceBrandImages, unavailableBrandImage } from '../content/ecommerce-brand-images.repository.js';
+import { brandImageFields, brandImageIssue, normalizeStorefrontAppearance } from '../content/ecommerce-store-composition.js';
+import { loadEcommerceDraft, projectEcommerceDraft } from '../content/ecommerce-store-content.repository.js';
 import { writeEcommerceAudit } from '../ecommerce-audit.js';
-import { EcommerceAuthority, type EcommerceTransaction } from '../ecommerce-authority.service.js';
+import { EcommerceAuthority } from '../ecommerce-authority.service.js';
 import { runEcommerceCommand } from '../ecommerce-command.js';
 import { ecommerceError } from '../ecommerce-errors.js';
 import { hasEcommerceStoreAdministration } from '../ecommerce-store-grants.js';
@@ -18,31 +21,6 @@ import {
   ecommerceTemplate, normalizeDraftSections, normalizeEcommerceStoreInput,
 } from '../ecommerce-template.js';
 import { EcommerceStoreContent } from '../entities/ecommerce-store-content.entity.js';
-
-function projectDraft(draft: EcommerceStoreContent): EcommerceDraftDto {
-  if (draft.template_key !== ecommerceTemplate.key ||
-      draft.template_version !== ecommerceTemplate.version) {
-    throw ecommerceError(409, 'UNSUPPORTED_TEMPLATE', 'unsupported_template');
-  }
-  return {
-    businessId: draft.business_id,
-    storeId: draft.store_id,
-    version: draft.version,
-    templateKey: draft.template_key,
-    templateVersion: draft.template_version,
-    sections: draft.sections,
-    updatedAt: draft.updated_at.toISOString(),
-  };
-}
-
-async function loadDraft({ manager, businessId }: EcommerceTransaction, storeId: string) {
-  const draft = await manager.getRepository(EcommerceStoreContent).findOneBy({
-    business_id: businessId,
-    store_id: storeId,
-  });
-  if (!draft) throw ecommerceError(409, 'DRAFT_NOT_AVAILABLE', 'draft_not_available');
-  return draft;
-}
 
 @Injectable()
 export class EcommerceStoreDraftUseCase {
@@ -89,7 +67,7 @@ export class EcommerceStoreDraftUseCase {
             resourceType: 'store', resourceId: store.id, version: '1', changes: { state: 'draft' },
           });
         }
-        const draft = projectDraft(await loadDraft(scope, store.id));
+        const draft = projectEcommerceDraft(await loadEcommerceDraft(scope, store.id));
         return {
           storeId: store.id,
           result: { requestKey, store: { ...store, businessId, state: 'draft' as const, version: '1' as const }, draft },
@@ -101,7 +79,7 @@ export class EcommerceStoreDraftUseCase {
   read(actor: ActorReference, businessId: string, storeId: string): Promise<ReadEcommerceDraftDto> {
     return this.authority.read(actor, businessId, async scope => {
       const store = await requireEcommerceStore(scope, storeId);
-      return { draft: store.default_locale === null ? null : projectDraft(await loadDraft(scope, store.id)) };
+      return { draft: store.default_locale === null ? null : projectEcommerceDraft(await loadEcommerceDraft(scope, store.id)) };
     });
   }
 
@@ -112,26 +90,46 @@ export class EcommerceStoreDraftUseCase {
     dto: SaveEcommerceDraftDto,
   ): Promise<SaveEcommerceDraftResponseDto> {
     const sections = normalizeDraftSections(dto.sections);
+    const appearance = dto.appearance && normalizeStorefrontAppearance(dto.appearance);
     const expectedVersion = dto.expectedVersion;
     return this.authority.write(actor, dto.businessId, async scope => {
       const store = await requireEcommerceStore(scope, storeId);
       assertEcommerceStoreConfigured(store);
       return runEcommerceCommand(scope, {
-        storeId: store.id, operation: 'save_draft', requestKey, command: { expectedVersion, sections },
+        storeId: store.id, operation: 'save_draft', requestKey,
+        command: { expectedVersion, sections, ...(appearance && { appearance }) },
       }, async () => {
-        const current = projectDraft(await loadDraft(scope, store.id));
+        const current = projectEcommerceDraft(await loadEcommerceDraft(scope, store.id));
         assertEcommerceVersion(current.version, expectedVersion);
+        if (store.state === 'retired') throw ecommerceError(409, 'STORE_RETIRED', 'store_retired');
+        if (appearance) {
+          const ids = brandImageFields.flatMap(field => {
+            const id = appearance[field];
+            return id !== null && id !== current.appearance?.[field] ? [id] : [];
+          });
+          if (ids.length) {
+            const available = new Set((await readEcommerceBrandImages(scope, store, { ids, limit: ids.length })).map(image => image.id));
+            const invalid = brandImageFields.filter(field => {
+              const id = appearance[field];
+              return id !== null && id !== current.appearance?.[field] && !available.has(id);
+            });
+            if (invalid.length) {
+              throw unavailableBrandImage(Object.fromEntries(invalid.map(field => [`appearance.${field}`, brandImageIssue])));
+            }
+          }
+        }
+        const currentAppearance = appearance ?? current.appearance;
         const updated = await scope.manager.getRepository(EcommerceStoreContent).update(
           { business_id: scope.businessId, store_id: store.id, version: expectedVersion },
           {
-            sections,
+            sections: { ...sections, ...(currentAppearance && { appearance: currentAppearance }) },
             version: () => 'version + 1',
             updated_at: () => 'clock_timestamp()',
             updated_by: scope.actorId,
           },
         );
         if (updated.affected !== 1) throw ecommerceError(409, 'VERSION_CONFLICT', 'version_conflict');
-        const draft = projectDraft(await loadDraft(scope, store.id));
+        const draft = projectEcommerceDraft(await loadEcommerceDraft(scope, store.id));
         return { storeId: store.id, result: { requestKey, draft } };
       });
     });

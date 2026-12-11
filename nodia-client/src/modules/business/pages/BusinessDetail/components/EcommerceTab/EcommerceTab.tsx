@@ -2,11 +2,13 @@ import { Alert, Button, LinearProgress, Stack, Typography } from "@mui/material"
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearchParams } from "react-router";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { CategoriesView } from "./CategoriesView";
 import { ConfigureStoreDialog } from "./ConfigureStoreDialog";
 import { DraftEditor } from "./DraftEditor";
 import { StoreAdministrationEntry } from "./StoreAdministrationEntry";
+import { StoreOverview } from "./StoreOverview";
 import { StoreLoading } from "./StoreReadFeedback";
 import { StoreViews } from "./StoreViews";
 import { createStoreCommand, isEcommerceAccessError } from "./infrastructure/services";
@@ -59,20 +61,37 @@ function StoreWorkspace({ scope, store, busy, ownerControls }: {
 }) {
   const { t } = useTranslation("business");
   const id = useId();
-  const [selection, setView] = useState<StoreView>("content");
-  const delegatedStore = useStoreDetail(scope, !ownerControls);
-  const canReadCatalog = !isEcommerceAccessError(delegatedStore.error)
-    && delegatedStore.data?.capabilities.some(capability => capability === "catalog:write" || capability === "catalog:publish");
+  const [params, setParams] = useSearchParams();
+  const selection = params.get("ecommerceView");
+  const requested = storeViews.find(view => view === selection);
+  const detail = useStoreDetail(scope, !ownerControls || !requested || requested === "overview" || requested === "content");
+  const authorityDenied = isEcommerceAccessError(detail.error);
+  const authorizedDetail = authorityDenied ? undefined : detail.data;
+  const canReadCatalog = authorizedDetail?.capabilities.some(capability => capability === "catalog:write" || capability === "catalog:publish");
   const views: readonly StoreView[] = ownerControls ? storeViews : canReadCatalog ? ["settings", "publications"] : ["settings"];
-  const view = views.includes(selection) ? selection : "settings";
+  const view = requested && views.includes(requested) ? requested : ownerControls ? "overview" : "settings";
+  const setView = (next: StoreView) => {
+    setParams(previous => {
+      const search = new URLSearchParams(previous);
+      search.set("section", "ecommerce");
+      search.set("ecommerceView", next);
+      return search;
+    }, { preventScrollReset: true });
+  };
   const content = useEcommerceDraft(scope, ownerControls && view === "content");
   const draft = content.data?.draft;
 
-  if (ownerControls && isEcommerceAccessError(content.error)) {
-    return <Alert severity="error">{t("business:ecommerce.access_denied")}</Alert>;
+  if (authorityDenied || (ownerControls && isEcommerceAccessError(content.error))) {
+    return <Alert severity="error" action={
+      <Button color="inherit" size="small" disabled={detail.isFetching || content.isFetching}
+        onClick={() => { void (authorityDenied ? detail.refetch() : content.refetch()); }}>
+        {t("business:ecommerce.read_store")}
+      </Button>
+    }>{t("business:ecommerce.access_denied")}</Alert>;
   }
-  if (ownerControls && draft === null) {
-    return <StoreSetup scope={scope} name={store.displayName} busy={busy || content.isFetching} reload={content.refetch} />;
+  if (ownerControls && (draft === null || authorizedDetail?.defaultLocale === null)) {
+    return <StoreSetup scope={scope} name={store.displayName} busy={busy || content.isFetching || detail.isFetching}
+      reload={async () => { await Promise.all([content.refetch(), detail.refetch()]); }} />;
   }
 
   return (
@@ -81,11 +100,21 @@ function StoreWorkspace({ scope, store, busy, ownerControls }: {
       {views.map(panel => (
         <div key={panel} role="tabpanel" id={id + "-" + panel + "-panel"} aria-labelledby={id + "-" + panel}
           hidden={view !== panel}>
+          {view === panel && panel === "overview" && <>
+            <QueryErrorAlert isError={detail.isError} isFetching={busy || detail.isFetching} onRetry={detail.refetch} />
+            {detail.isLoading && <StoreLoading />}
+            {authorizedDetail && <StoreOverview scope={scope} store={authorizedDetail} busy={busy || detail.isFetching}
+              onSelect={next => {
+                setView(next);
+                requestAnimationFrame(() => document.getElementById(id + "-" + next)?.focus());
+              }} />}
+          </>}
           {panel === "content" && <>
             <QueryErrorAlert isError={content.isError} isFetching={busy || content.isFetching} onRetry={content.refetch} />
             {content.isLoading && <StoreLoading />}
             {draft && (
-              <DraftEditor scope={scope} draft={draft} refreshing={busy || content.isFetching}
+              <DraftEditor scope={scope} draft={draft} store={authorizedDetail} visible={view === panel}
+                refreshing={busy || content.isFetching || detail.isFetching}
                 showContent={() => setView("content")}
                 readCurrent={async () => {
                   const result = await content.refetch();
@@ -94,7 +123,7 @@ function StoreWorkspace({ scope, store, busy, ownerControls }: {
             )}
           </>}
           {view === panel && panel === "categories" && <CategoriesView scope={scope} />}
-          {view === panel && panel !== "content" && panel !== "categories" &&
+          {view === panel && panel !== "overview" && panel !== "content" && panel !== "categories" &&
             <StoreAdministrationEntry view={panel} scope={scope} busy={busy} />}
         </div>
       ))}
@@ -114,6 +143,7 @@ function StoreSetup({ scope, name, busy, reload }: {
     client.setQueryData<{ draft: EcommerceDraft | null }>(key, previous =>
       previous?.draft && BigInt(previous.draft.version) > BigInt(draft.version) ? previous : { draft });
     client.setQueryData(ecommerceKeys.store(scope), { store });
+    void client.invalidateQueries({ queryKey: ecommerceKeys.detail(target), exact: true });
     void client.invalidateQueries({ queryKey: key, exact: true, refetchType: "none" });
     void client.invalidateQueries({ queryKey: ecommerceKeys.store(scope), exact: true, refetchType: "none" });
     setOpen(false);

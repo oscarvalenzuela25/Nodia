@@ -179,6 +179,28 @@ test("withdrawal or host revocation wins over prepared documents and lost connec
   assert.equal(lab.rendered.length, beforeRevoke);
 });
 
+test("refreshes home category links and published navigation only in the affected store", async (t) => {
+  const lab = await fixture(t);
+  const cache = lab.create();
+  const about = "/paginas/nosotros";
+  for (const target of [home, about, shared, sitemap]) {
+    await load(cache, naranjo, target);
+    await load(cache, bruma, target);
+  }
+
+  lab.commit(naranjo, "catalog.category_changed", { slug: "abarrotes" });
+  assert.equal((await load(cache, naranjo, home)).headers.get("x-nodia-document-cache"), "miss");
+  assert.equal((await load(cache, naranjo, shared)).headers.get("x-nodia-document-cache"), "hit");
+  assert.equal((await load(cache, bruma, home)).headers.get("x-nodia-document-cache"), "hit");
+
+  lab.scopes.set(naranjo, { ...lab.scopes.get(naranjo), contentRevision: "5" });
+  lab.commit(naranjo, "catalog.storefront_changed");
+  for (const target of [home, about, shared, sitemap]) {
+    assert.equal((await load(cache, naranjo, target)).headers.get("x-nodia-document-cache"), "miss");
+    assert.equal((await load(cache, bruma, target)).headers.get("x-nodia-document-cache"), "hit");
+  }
+});
+
 test("rechecks a restored disk manifest after reading its bytes before serving", async (t) => {
   let revokeAfterObservation = false;
   const lab = await fixture(t, { afterRead: ({ host, since }) => {

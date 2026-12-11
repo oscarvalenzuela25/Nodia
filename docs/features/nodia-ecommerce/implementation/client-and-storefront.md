@@ -146,6 +146,22 @@ Server comprueba la frontera HTTP con PostgreSQL descartable.
 
 ## EC-F1-07 — Administración de tienda y catálogo
 
+**Corte del 2026-12-10.** Market abre Inicio con estado editorial, dominio
+canónico y requisitos de activación. Contenido ofrece un enlace directo
+con `ecommerceView=content` y conserva los cambios locales al pasar entre
+vistas de la tienda. El dueño y `super_admin` guardan colores, logo,
+imagen de portada y secciones. El selector reutiliza imágenes listas
+de galerías publicadas en la misma tienda. La vista previa privada
+abre la revisión guardada con secciones y hasta seis fichas efectivas.
+Publicar confirma la versión y guarda un recibo. Restaurar usa el
+historial y crea una revisión nueva. Activar requiere contenido
+publicado y un dominio canónico activo. Las fichas y sus SKUs mantienen
+su recorrido en Market.
+[Contrato](shared-runtime.md) · [Evidencia A/B](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+
+El alta comercial y el vínculo masivo de fichas quedan en EC-F1-06.
+La disponibilidad reservable corresponde a EC-F1-09.
+
 **Entrada.** EC-F0-09 y contratos administrativos F1-02 a F1-06 por vista.
 Extender la configuración ya disponible desde el negocio. Habilitar
 controles con la autoridad efectiva de Server.
@@ -163,7 +179,8 @@ controles con la autoridad efectiva de Server.
    | Vista de Market | Datos y acciones |
    | --- | --- |
    | Ecommerce / Inicio | Negocio, tienda autorizada, estado, host canónico y avance del alta. Crear borrador elegible y consultar recibo. |
-   | Ecommerce / Ajustes | Identidad visual, texto, idioma, moneda y zona horaria de la vitrina. Editar por revisión y publicar la vista pública. Los ajustes de compra, retiro y entrega llegan con el modelo final de F1.2/F1.3. |
+   | Ecommerce / Contenido | Identidad visual y secciones. Guardar por revisión, previsualizar, publicar y restaurar. |
+   | Ecommerce / Configuración | Identificación, idioma, moneda y zona horaria. Los ajustes de compra, retiro y entrega llegan con el modelo final de F1.2/F1.3. |
    | Ecommerce / Dominios | Host, prueba DNS, estado TLS, alias, canónico y retiro. Copiar el valor de verificación y observar el resultado. Informar alcance antes de confirmar dominio activo. |
    | Ecommerce / Publicaciones | Listado de fichas de tienda, búsqueda por título y SKU, filtros y acciones de publicación autorizadas. Vincular SKUs existentes de Productos y exportar la configuración. |
    | Ecommerce / Ficha pública | Título, slug, texto, opciones, SKU vinculado, medios y estado editorial. Guardar revisión y vista previa de la tienda. Publicar y retirar mediante acciones con recibo. |
@@ -198,6 +215,22 @@ inicial, refetch, estado vacío, autoridad revocada, error de importación,
 conflicto de edición, foco y recorrido responsive en ambos idiomas de UI.
 
 ## EC-F1-08 — Tienda pública y descubrimiento
+
+**Corte del 2026-12-10.** Un build sirve Inicio, Catálogo, Categorías,
+Búsqueda y Ficha de producto en los dos dominios sintéticos. Inicio usa
+la apariencia publicada, categorías navegables y una portada opcional.
+Nosotros, Contacto y Preguntas frecuentes responden sólo cuando forman
+parte de la publicación. Los cambios de contenido revalidan sólo la
+tienda afectada. Los cambios de definición de categoría revalidan también
+Inicio. La ficha conserva precio, selección y canonical por producto.
+Volver al catálogo recupera la URL, el desplazamiento y el foco de origen.
+Las imágenes usan dimensiones del derivado, prioridad en la portada y
+una salida legible ante archivos ausentes. Se conserva el HTML inicial
+con canonical, sitemap y directivas de indexación por ruta.
+[QA A/B](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+
+La calificación de un dominio comercial, del CDN y del tráfico piloto
+continúa en los ensayos de release.
 
 **Entrada.** Configuración, catálogo, categorías, medios y revisiones
 devueltos por F1-05. Modo de render calificado en F0-03.

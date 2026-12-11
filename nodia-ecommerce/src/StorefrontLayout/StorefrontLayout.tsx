@@ -2,10 +2,10 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { isRouteErrorResponse, useLocation } from "react-router";
 import { storefrontPaths, storefrontSearchPath } from "../storefront/pages";
-import type { StorefrontPageKey, StorefrontView } from "../storefront/pages";
-import { Brand, Header, Nav, NavLink, PageBody, Shell, SkipLink, StatusActions } from "./styles";
-
-const pages: StorefrontPageKey[] = ["home", "products", "about"];
+import type { StorefrontView } from "../storefront/pages";
+import {
+  Brand, BrandLogo, Footer, FooterBrand, Header, Nav, NavLink, PageBody, SearchJump, Shell, SkipLink, StatusActions,
+} from "./styles";
 
 interface StorefrontLayoutProps {
   storefront?: StorefrontView;
@@ -14,7 +14,6 @@ interface StorefrontLayoutProps {
 
 export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps) {
   const { t } = useTranslation("ecommerce");
-  const visiblePages = storefront?.showAbout ? pages : pages.slice(0, 2);
 
   return (
     <>
@@ -22,9 +21,12 @@ export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps
       {storefront && (
         <Header>
           <Shell>
-            <Brand href={storefrontPaths.home}>{storefront.displayName}</Brand>
+            <Brand href={storefrontPaths.home}>
+              <BrandLogo image={storefront.theme.logo} priority="visible" decorative fallback={null} />
+              <span>{storefront.displayName}</span>
+            </Brand>
             <Nav aria-label={t("navigation")}>
-              {visiblePages.map((page) => (
+              {storefront.pages.map((page) => (
                 <NavLink
                   key={page}
                   href={storefrontPaths[page]}
@@ -33,9 +35,9 @@ export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps
                   {t("pages." + page)}
                 </NavLink>
               ))}
-              <NavLink href={storefrontSearchPath} aria-current={storefront.page === "search" ? "page" : undefined}>
+              <SearchJump href={storefrontSearchPath} aria-current={storefront.page === "search" ? "page" : undefined}>
                 {t("pages.search")}
-              </NavLink>
+              </SearchJump>
             </Nav>
           </Shell>
         </Header>
@@ -43,6 +45,18 @@ export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps
       <PageBody id="contenido" tabIndex={-1} data-storefront-revision={storefront?.revision}>
         {children}
       </PageBody>
+      {storefront && (
+        <Footer>
+          <Shell>
+            <FooterBrand href={storefrontPaths.home}>{storefront.displayName}</FooterBrand>
+            <Nav aria-label={t("footerNavigation")}>
+              {storefront.pages.map(page => (
+                <NavLink key={page} href={storefrontPaths[page]}>{t("pages." + page)}</NavLink>
+              ))}
+            </Nav>
+          </Shell>
+        </Footer>
+      )}
     </>
   );
 }
@@ -53,6 +67,7 @@ export function StorefrontStatus({ error }: { error: unknown }) {
   const status = isRouteErrorResponse(error) ? error.status : 500;
   const issue = status === 404 ? "notFound" : status === 400 ? "invalidRoute" : "unavailable";
   const heading = t(issue);
+  const retryPath = pathname.startsWith("/") && !pathname.startsWith("//") ? pathname + search : storefrontPaths.home;
 
   return (
     <section>
@@ -61,12 +76,10 @@ export function StorefrontStatus({ error }: { error: unknown }) {
       <h1>{heading}</h1>
       <p>{t(issue + "Description")}</p>
       <StatusActions>
-        {status === 400 ? (
+        {status === 400 || status === 404 ? (
           <NavLink href={storefrontPaths.products}>{t("viewProducts")}</NavLink>
-        ) : status === 404 ? (
-          <NavLink href={storefrontPaths.home}>{t("goHome")}</NavLink>
         ) : (
-          <NavLink href={pathname + search}>{t("retry")}</NavLink>
+          <NavLink href={retryPath}>{t("retry")}</NavLink>
         )}
       </StatusActions>
     </section>

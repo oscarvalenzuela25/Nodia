@@ -11,12 +11,13 @@ import { StoreReadFeedback } from "./StoreReadFeedback";
 import { CardActions, SectionPanel } from "./styles";
 
 export function ListingPublicationPanel({
-  scope, publication, writable, archiveWritable, disabled, unsavedMedia, onPreview, onChanged,
+  scope, publication, writable, archiveWritable, publicUrl, disabled, unsavedMedia, onPreview, onChanged,
 }: {
   scope: ListingScope;
   publication: ListingPublication;
   writable: boolean;
   archiveWritable: boolean;
+  publicUrl?: string;
   disabled: boolean;
   unsavedMedia: boolean;
   onPreview: () => void;
@@ -30,6 +31,9 @@ export function ListingPublicationPanel({
   const result = status.data ?? request;
   const preparing = result?.status === "preparing";
   const current = publication.current;
+  const publicListingUrl = publicUrl && current && publication.hasCanonicalDomain
+    && (publication.storeState === "active" || publication.storeState === "paused")
+    ? publicUrl + "productos/" + encodeURIComponent(current.slug) : undefined;
   const archived = publication.issues.includes("LISTING_ARCHIVED");
   const canArchive = archiveWritable && !current && !archived;
   const publicationAction = confirm?.action === "archive" ? undefined : confirm?.action;
@@ -96,6 +100,10 @@ export function ListingPublicationPanel({
           <StoreReadFeedback error={status.error} loading={status.isLoading} fetching={status.isFetching} retry={status.refetch} />
         )}
         <CardActions>
+          {publicListingUrl && <Button component="a" href={publicListingUrl} variant="outlined"
+            target="_blank" rel="noopener noreferrer" disabled={disabled}>
+            {t("business:ecommerce.open_public_listing")}
+          </Button>}
           <Button variant="outlined" disabled={disabled} onClick={onPreview}>
             {t("business:ecommerce.editorial_preview")}
           </Button>

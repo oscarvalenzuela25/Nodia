@@ -69,7 +69,13 @@ export function normalizeEcommerceStoreSettings(settings: EcommerceStoreSettings
   return { displayName, defaultLocale: locale, timeZone: zone, templateKey };
 }
 
-export function requireEcommerceStorePublicSettings(store: EcommerceStore): void {
+export function requireEcommerceStorePublicSettings(store: EcommerceStore): asserts store is EcommerceStore & {
+  default_locale: string;
+  base_currency: string;
+  time_zone: string;
+  template_key: typeof templateKey;
+  template_version: typeof templateVersion;
+} {
   const { default_locale: locale, base_currency: currency, time_zone: timeZone } = store;
   if (!locale || !normalizeLocale(locale) || !currency || !currencies.has(currency)
       || !timeZone || !normalizeTimeZone(timeZone)) {
@@ -80,12 +86,16 @@ export function requireEcommerceStorePublicSettings(store: EcommerceStore): void
   }
 }
 
+export function isEcommerceContactPhone(phone: string): boolean {
+  return phone === '' || (/^\+?[0-9 ()-]+$/.test(phone) && /^[0-9]{5,15}$/.test(phone.replace(/\D/g, '')));
+}
+
 export function normalizeDraftSections(sections: EcommerceSectionsDto): EcommerceSectionsDto {
   const email = sections.contact.email.trim();
   const phone = sections.contact.phone.trim();
   const fields: Record<string, string> = {};
   if (email && !isEmail(email)) fields['sections.contact.email'] = 'business:ecommerce.invalid_email';
-  if (phone && (!/^\+?[0-9 ()-]+$/.test(phone) || !/^[0-9]{5,15}$/.test(phone.replace(/\D/g, '')))) {
+  if (!isEcommerceContactPhone(phone)) {
     fields['sections.contact.phone'] = 'business:ecommerce.invalid_phone';
   }
   const seen = new Set<string>();

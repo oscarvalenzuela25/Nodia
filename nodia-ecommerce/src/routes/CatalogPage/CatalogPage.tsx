@@ -1,15 +1,17 @@
 import Button from "@mui/material/Button";
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { useOutletContext } from "react-router";
+import { StorefrontMetadata } from "../../storefront/StorefrontMetadata";
 import { formatCatalogMoney } from "../../storefront/catalog-display";
+import { listingAnchor, rememberCatalogListing, restoreCatalogListing } from "../../storefront/catalog-return";
 import {
   catalogPath, productPath, searchPath, storefrontPaths, storefrontSearchPath,
 } from "../../storefront/pages";
 import type { StorefrontView } from "../../storefront/pages";
 import {
-  CatalogDescription, CatalogHeading, CatalogLink, CatalogLinks, CatalogSection, ListingCopy, ListingCover,
-  ListingGrid, ListingLink, SearchActions, SearchForm,
+  CatalogDescription, CatalogHeading, CatalogLink, CatalogLinks, CatalogSection, CategoryLink, EmptyState, ListingCopy,
+  ListingCover, ListingGrid, ListingLink, ListingPrice, SearchActions, SearchForm, SortControl,
 } from "./styles";
 
 type CatalogView = Extract<StorefrontView, { page: "products" | "category" | "search" }>;
@@ -30,18 +32,48 @@ export default function CatalogPage() {
   const activeCategory = filters?.category ?? category?.slug;
   const invalid = search?.problem === "invalid";
   const nextCursor = search?.results?.nextCursor;
+  const { storeId } = view;
+
+  useEffect(() => {
+    let frame = 0;
+    const scheduleRestore = (backForward: boolean) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => restoreCatalogListing(storeId, backForward));
+    };
+    const [visit] = performance.getEntriesByType("navigation");
+    scheduleRestore(Boolean(visit && "type" in visit && visit.type === "back_forward"));
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) scheduleRestore(true);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pageshow", onPageShow);
+      cancelAnimationFrame(frame);
+    };
+  }, [storeId]);
 
   return (
     <CatalogSection>
-      <title>{(category?.seo.title || title) + " | " + view.displayName}</title>
-      <link rel="canonical" href={"https://" + view.host + canonicalPath} />
-      {description && <meta name="description" content={description} />}
-      {noindex && <meta name="robots" content="noindex" />}
+      <StorefrontMetadata
+        host={view.host}
+        path={canonicalPath}
+        title={(category?.seo.title || title) + " | " + view.displayName}
+        description={description}
+        noindex={Boolean(noindex)}
+      />
       <div>
         {category && <CatalogLink href={storefrontPaths.products}>{t("viewProducts")}</CatalogLink>}
         <CatalogHeading>{title}</CatalogHeading>
         {catalog?.section.text && <CatalogDescription>{catalog.section.text}</CatalogDescription>}
       </div>
+      {catalog?.categories.length ? (
+        <CatalogLinks aria-label={t("catalog.categories")}>
+          <CategoryLink href={storefrontPaths.products} aria-current="page">{t("catalog.allProducts")}</CategoryLink>
+          {catalog.categories.map(item => (
+            <CategoryLink key={item.id} href={catalogPath(1, item.slug)}>{item.title}</CategoryLink>
+          ))}
+        </CatalogLinks>
+      ) : null}
       <SearchForm action={storefrontSearchPath} method="get" role="search">
         <label htmlFor={inputId}>{activeCategory ? t("catalog.searchCategory") : t("catalog.searchLabel")}</label>
         <SearchActions>
@@ -56,9 +88,18 @@ export default function CatalogPage() {
             aria-describedby={invalid ? inputId + "-error" : undefined}
           />
           {activeCategory && <input type="hidden" name="category" value={activeCategory} />}
-          {filters?.sort && <input type="hidden" name="sort" value={filters.sort} />}
           <Button variant="contained" type="submit" disableElevation>{t("pages.search")}</Button>
         </SearchActions>
+        {filters && (filters.query || filters.category) && (
+          <SortControl>
+            <span>{t("catalog.sortLabel")}</span>
+            <select name="sort" defaultValue={filters.sort === "relevance" ? "" : filters.sort ?? ""}>
+              <option value="">{t(filters.query ? "catalog.sortRelevance" : "catalog.sortTitle")}</option>
+              {filters.query && <option value="title">{t("catalog.sortTitle")}</option>}
+              <option value="newest">{t("catalog.sortNewest")}</option>
+            </select>
+          </SortControl>
+        )}
         {invalid && <p id={inputId + "-error"} role="alert">{t("catalog.invalidSearch")}</p>}
         {search?.problem === "expired" && filters && (
           <div role="alert">
@@ -70,31 +111,30 @@ export default function CatalogPage() {
           <CatalogLink href={searchPath({ query: filters?.query ?? "" })}>{t("catalog.searchAll")}</CatalogLink>
         )}
       </SearchForm>
-      {catalog?.categories.some(item => item.hasListings) && (
-        <CatalogLinks aria-label={t("catalog.categories")}>
-          {catalog.categories.filter(item => item.hasListings).map(item => (
-            <CatalogLink key={item.id} href={catalogPath(1, item.slug)}>{item.title}</CatalogLink>
-          ))}
-        </CatalogLinks>
+      {items?.length === 0 && (
+        <EmptyState>
+          <p>{t(search ? "catalog.noMatches" : "emptyProducts")}</p>
+          {(search || category) && <CatalogLink href={storefrontPaths.products}>{t("viewProducts")}</CatalogLink>}
+        </EmptyState>
       )}
-      {items?.length === 0 && <p>{t(search ? "catalog.noMatches" : "emptyProducts")}</p>}
       {items && items.length > 0 && (
         <ListingGrid>
-          {items.map((item, position) => (
-            <li key={item.id}>
-              <ListingLink href={productPath(item.slug)}>
-                {item.cover && (
-                  <ListingCover src={item.cover.path} alt={item.cover.altText} width={item.cover.width}
-                    height={item.cover.height} loading={position === 0 ? "eager" : "lazy"} decoding="async" />
-                )}
-                <ListingCopy>
-                  <h2>{item.title}</h2>
-                  {item.summary && <p>{item.summary}</p>}
-                  {item.priceFrom && <p>{t("catalog.priceFrom", { price: formatCatalogMoney(item.priceFrom, view.locale) })}</p>}
-                </ListingCopy>
-              </ListingLink>
-            </li>
-          ))}
+          {items.map((item, position) => {
+            const price = item.priceFrom ? formatCatalogMoney(item.priceFrom, view.locale) : null;
+            return (
+              <li key={item.id}>
+                <ListingLink href={productPath(item.slug)} id={listingAnchor(item.id)}
+                  onClick={event => rememberCatalogListing(event, storeId, { listingId: item.id, slug: item.slug })}>
+                  <ListingCover image={item.cover} priority={position === 0 ? "lcp" : "deferred"} />
+                  <ListingCopy>
+                    <h2>{item.title}</h2>
+                    {item.summary && <p>{item.summary}</p>}
+                    {price && <ListingPrice>{item.hasPriceRange === false ? price : t("catalog.priceFrom", { price })}</ListingPrice>}
+                  </ListingCopy>
+                </ListingLink>
+              </li>
+            );
+          })}
         </ListingGrid>
       )}
       {catalog && (catalog.catalog.page > 1 || catalog.catalog.hasNext) && (

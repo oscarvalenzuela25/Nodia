@@ -125,6 +125,29 @@ it("rejects a catalog document assembled from two different public revisions", a
   expect(calls.some(call => call.path.endsWith("/listings?page=2"))).toBe(true);
 });
 
+it("includes the published categories on Home and gates optional sections per host", async () => {
+  const category = {
+    id: "4113f479-9e18-4c98-972e-ccb3c8717013",
+    slug: "despensa",
+    title: "Despensa",
+    description: null,
+    seo: { title: null, description: null },
+    hasListings: false,
+  };
+  reply = () => ({ value: { items: [category], catalogRevision: "7" } });
+  expect(await open(naranjo, "/")).toMatchObject({ page: "home", categories: [category] });
+  expect(calls[0]?.path).toBe("/api/v1/ecommerce/storefront/categories");
+  expect(calls[0]?.headers["x-nodia-storefront-composition"]).toBe("2");
+
+  const contact = { title: "Contacto", text: "", email: "tienda@example.test", phone: "", address: "", hours: "" };
+  const faq = { title: "Preguntas frecuentes", items: [{ question: "¿Cuál es el horario?", answer: "Desde las 10 h." }] };
+  const withPages = { ...naranjo, content: { ...naranjo.content, contact, faq } };
+  expect(await open(withPages, "/paginas/contacto")).toMatchObject({ page: "contact", section: contact });
+  expect(await open(withPages, "/paginas/preguntas-frecuentes")).toMatchObject({ page: "faq", section: faq });
+  await expect(open(bruma, "/paginas/contacto")).rejects.toMatchObject({ status: 404 });
+  await expect(open(bruma, "/paginas/preguntas-frecuentes")).rejects.toMatchObject({ status: 404 });
+});
+
 it("keeps search input after a catalog change and avoids fetching on blank or invalid input", async () => {
   expect(await open(naranjo, "/buscar")).toMatchObject({ filters: { query: "" } });
   expect(await open(naranjo, "/buscar?q=x")).toMatchObject({ problem: "invalid", filters: { query: "x" } });

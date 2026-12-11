@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { QueryFailedError } from 'typeorm';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
 import type {
   EcommerceStaffParamsDto, ListEcommerceStoreStaffDto, ListEcommerceStoreStaffResponseDto,
@@ -25,6 +26,14 @@ function requireDatabaseId(value: string, field: 'cursor' | 'userId'): string {
     throw ecommerceError(400, 'INVALID_INPUT', 'invalid_input', { [field]: 'business:ecommerce.invalid_input' });
   }
   return value;
+}
+
+function mapStoreTransitionError(error: unknown): never {
+  if (error instanceof QueryFailedError && error.driverError.code === '23514' &&
+      error.driverError.constraint === 'ck_ecommerce_active_store_publication') {
+    throw ecommerceError(409, 'CONTENT_PUBLICATION_REQUIRED', 'content_publication_required');
+  }
+  throw error;
 }
 
 @Injectable()
@@ -121,7 +130,7 @@ export class EcommerceStoreAdminUseCase {
           },
         };
       });
-    });
+    }).catch(mapStoreTransitionError);
   }
 
   listStaff(

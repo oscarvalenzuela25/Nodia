@@ -59,7 +59,7 @@ const publicationRevision = z.object({
   id: z.uuid(),
   listingVersion: positiveId,
   revision: positiveId,
-  slug: z.string().min(1).max(96),
+  slug: z.string().max(96).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   createdAt: instant,
 });
 

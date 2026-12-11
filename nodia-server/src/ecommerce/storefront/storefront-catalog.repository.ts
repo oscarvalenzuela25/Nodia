@@ -56,6 +56,7 @@ interface CatalogListingRow {
   publishedAt: string;
   rank: number;
   price: string | null;
+  hasPriceRange: boolean;
   cover: PublicCatalogImage | null;
 }
 
@@ -85,13 +86,20 @@ interface CatalogVariantRow {
   availability: 'in_stock' | 'out_of_stock' | 'unavailable' | 'unknown';
 }
 
-function keys(scope: CatalogScope): [string, string] {
+function keys(scope: Pick<CatalogScope, 'businessId' | 'storeId'>): [string, string] {
   return [scope.businessId, scope.storeId];
 }
 
 @Injectable()
 export class StorefrontCatalogRepository {
-  list(manager: EntityManager, scope: CatalogScope, query: CatalogQuery, categoryId: string | null, after?: CatalogPosition) {
+  list(
+    manager: EntityManager,
+    scope: Pick<CatalogScope, 'businessId' | 'storeId' | 'currency'>,
+    query: CatalogQuery,
+    categoryId: string | null,
+    after?: CatalogPosition,
+    includeCover = true,
+  ) {
     const mode = 'page' in query ? { sort: 'title' as const, q: null, limit: catalogPageSize, page: query.page } :
       { sort: query.sort, q: query.q ?? null, limit: query.limit, page: 1 };
     const [rank, title, publishedAt, id] = after ?? [null, null, null, null];
@@ -117,19 +125,20 @@ export class StorefrontCatalogRepository {
       )
       SELECT candidate.listing_id AS id, candidate.slug, candidate.title, publication.snapshot->>'summary' AS summary,
         candidate.title_sort AS "titleSort", to_char(candidate.published_at AT TIME ZONE 'UTC',${utcTimestamp}) AS "publishedAt",
-        candidate.rank, price.amount AS price, row_to_json(cover) AS cover
+        candidate.rank, price.amount AS price, price.varies AS "hasPriceRange",
+        ${includeCover ? 'row_to_json(cover)' : 'NULL'} AS cover
       FROM selected candidate
       ${listingPublication}
       CROSS JOIN LATERAL (
-        SELECT min(${eligiblePrice})::text AS amount
+        SELECT min(${eligiblePrice})::text AS amount, coalesce(min(${eligiblePrice})<>max(${eligiblePrice}), false) AS varies
         FROM ecommerce_public_variants variant ${variantSku}
         WHERE ${listingVariants} AND ${visibleSku}
       ) price
-      LEFT JOIN LATERAL (
+      ${includeCover ? `LEFT JOIN LATERAL (
         SELECT ${imageFields} ${imageSource}
         WHERE ${approvedImage}
         ORDER BY link.position LIMIT 1
-      ) cover ON true
+      ) cover ON true` : ''}
       ORDER BY ${ordered[mode.sort]}
     `, [...keys(scope), categoryId, mode.q, id, title, publishedAt, rank, mode.limit + 1,
       ((BigInt(mode.page) - 1n) * BigInt(catalogPageSize)).toString(), scope.currency === 'CLP']);

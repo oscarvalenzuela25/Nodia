@@ -93,3 +93,22 @@ del fixture para preparar categorías, SKU, fichas y publicaciones.
 
 [Contrato EC-F1-05](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) ·
 [Evidencia](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+
+## Administración editorial y vitrina · EC-F1-07 y EC-F1-08
+
+Preparar dos negocios sintéticos y dominios de laboratorio con la
+migración `1794350000000`. Usar una cuenta sintética `super_admin`
+en Market y abrir las vitrinas por su dominio en contexto de comprador.
+Confirmar el build, el entorno y la revisión antes de cada recorrido.
+
+| Caso | Pasos | Resultado esperado |
+| --- | --- | --- |
+| ECO-23 · Entrada y alta | Abrir Market y después Ecommerce. Abrir el enlace directo de Contenido. Configurar un negocio sin contenido publicado e intentar activar. | Ninguna consulta editorial antes de activar la pestaña. Inicio muestra el estado y el requisito de publicación. El enlace abre la vista correcta del negocio. |
+| ECO-24 · Borrador y vista previa | Guardar apariencia y secciones. Abrir la vista previa en escritorio y ancho móvil. Intentar leer un medio de otro negocio o una revisión anterior. | La vista previa usa la revisión guardada y la autoridad vigente. Muestra secciones, marca y catálogo efectivo. El borrador queda fuera del host público hasta confirmarlo. |
+| ECO-25 · Publicación y recuperación | Publicar contenido, perder el recibo y repetir la misma intención. Recuperar una revisión anterior y aplicar un cambio mientras otro editor usa su revisión guardada. | Una publicación por intención, historial conservado y conflicto recuperable. La restauración crea una revisión nueva. |
+| ECO-26 · Identidad y navegación | Abrir Naranjo y Bruma. Recorrer Inicio, categoría, búsqueda y ficha con teclado y en distintos tamaños. Volver a la tarjeta de origen y comprobar imagen ausente o fallida. | Cada dominio muestra su marca y secciones. Conserva página, filtro y foco al volver. Una imagen fallida mantiene legibles el título, precio y navegación. |
+| ECO-27 · Publicación caliente y SEO | Calentar Inicio, sitemap y sección opcional. Apagar y publicar la sección. Renombrar una categoría. Inspeccionar HTML y cabeceras con JavaScript deshabilitado. | El retiro cambia navegación, ruta y sitemap. Inicio recupera el cambio de categoría. Bruma conserva sus documentos. Las rutas mantienen canónicos, estados y metadatos correctos. |
+
+[Market](../features/nodia-ecommerce/implementation/client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) ·
+[Vitrina](../features/nodia-ecommerce/implementation/client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento) ·
+[Evidencia](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).

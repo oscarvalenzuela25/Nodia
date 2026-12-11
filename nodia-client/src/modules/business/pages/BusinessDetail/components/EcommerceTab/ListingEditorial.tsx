@@ -28,6 +28,7 @@ type EditorialProps = {
   busy: boolean;
   mediaWritable: boolean;
   publishWritable: boolean;
+  publicUrl?: string;
   onClose: () => void;
 };
 
@@ -75,7 +76,7 @@ export function ListingEditorialEntry(props: EditorialProps) {
 type TabKey = "media" | "publication";
 
 function ListingEditorialWorkspace({
-  scope, listing, media, publication, mediaWritable, publishWritable, busy, feedback, refetch, onClose,
+  scope, listing, media, publication, mediaWritable, publishWritable, publicUrl, busy, feedback, refetch, onClose,
 }: EditorialProps & {
   listing: ListingDetail;
   media: ListingMedia;
@@ -167,6 +168,7 @@ function ListingEditorialWorkspace({
         <div hidden={tab !== "publication"} role="tabpanel" id={tabsId + "-publication-panel"}
           aria-labelledby={tabsId + "-publication"}>
           <ListingPublicationPanel scope={scope} publication={publication} writable={publishWritable} archiveWritable={editable}
+            publicUrl={publicUrl}
             disabled={busy || blocking || tab !== "publication"} unsavedMedia={dirty || write.uncertain} onPreview={() => setPreview(true)}
             onChanged={() => {
               void client.invalidateQueries({ queryKey: ecommerceKeys.listings(scope) });

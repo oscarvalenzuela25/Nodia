@@ -60,4 +60,40 @@ describe('published storefront projection', () => {
   ])('rejects an invalid projection %j', (changes) => {
     expect(parseStorefrontPublication({ ...publication, ...changes })).toBeNull();
   });
+
+  it('offers the reviewed composition to the matching renderer and the original shape to older builds', () => {
+    const logo = {
+      path: '/media/5520f68a-7b72-4864-99c4-df00cbe1f911/' + 'a'.repeat(64),
+      altText: 'Panadería',
+      width: 600,
+      height: 400,
+    };
+    const versioned = {
+      ...publication,
+      compositionVersion: 2,
+      theme: { ...publication.theme, logo: { ...logo, privatePath: 'private' } },
+      content: {
+        ...publication.content,
+        contact: { title: 'Contacto', text: '', phone: '+56 12345', email: '', address: '', hours: '' },
+        faq: { title: 'Preguntas', items: [{ id: 'privado', question: '¿Dónde?', answer: 'En tu barrio.' }] },
+      },
+    };
+    const projected = parseStorefrontPublication(versioned);
+    expect(projected?.theme.logo).toEqual(logo);
+    expect(projected?.content.contact?.phone).toBe('+56 12345');
+    expect(projected?.content.faq?.items).toEqual([{ question: '¿Dónde?', answer: 'En tu barrio.' }]);
+    expect(projected?.content.home.hero).toBeNull();
+    expect(parseStorefrontPublication(versioned, false)).toEqual(publication);
+  });
+
+  it('rejects image paths and contact data outside the new published shape', () => {
+    expect(parseStorefrontPublication({
+      ...publication, compositionVersion: 2,
+      theme: { ...publication.theme, logo: { path: '//cdn.example/logo.jpg', altText: 'Logo', width: 900, height: 400 } },
+    })).toBeNull();
+    expect(parseStorefrontPublication({
+      ...publication, compositionVersion: 2,
+      content: { ...publication.content, contact: { title: 'Contacto', text: '', phone: 'Abierto', email: '', address: '', hours: '' } },
+    })).toBeNull();
+  });
 });

@@ -40,9 +40,16 @@ guarda fichas y variantes privadas ligadas a SKUs de Market.
 incorpora galería privada, publicación por revisión y retiro de medios.
 [EC-F1-05](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché)
 sirve catálogo, búsqueda y fichas públicas y consume eventos de
-invalidación en la caché local. Retomar en
+invalidación en la caché local.
+[EC-F1-07](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo)
+completa el flujo de borrador, vista previa, publicación y restauración de
+contenido en Market.
+[EC-F1-08](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento)
+valida identidad, navegación por categorías, búsqueda y fichas con
+ambos comercios y un build.
+[Evidencia de los dos tickets](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 [EC-F1-06](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial)
-para el alta repetible y la importación inicial.
+queda pendiente con el alta repetible y la importación/exportación inicial.
 Los ensayos de reserva, cobro y operación siguen el
 [orden comercial confirmado](f1-scope.md#secuencia-confirmada).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)

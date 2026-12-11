@@ -6,6 +6,7 @@ import type { Response } from 'express';
 import { Public } from '../../auth/auth.guard.js';
 import { ReadStorefrontCatalog } from '../use-case/read-storefront-catalog.use-case.js';
 import { STOREFRONT_HOST_HEADER, STOREFRONT_KEY_HEADER, StorefrontAccessGuard } from './storefront-access.guard.js';
+import { STOREFRONT_COMPOSITION_HEADER } from './storefront-projection.js';
 
 function redirectStatus<T extends object>(response: Response, result: T): T {
   if ('canonicalHost' in result || 'redirectSlug' in result) response.status(308);
@@ -32,10 +33,11 @@ export class StorefrontCatalogController {
   @ApiQuery({ name: 'cursor', required: false, type: String })
   async listings(
     @Headers(STOREFRONT_HOST_HEADER) host: unknown,
+    @Headers(STOREFRONT_COMPOSITION_HEADER) composition: unknown,
     @Query() query: unknown,
     @Res({ passthrough: true }) response: Response,
   ) {
-    return redirectStatus(response, await this.catalog.listings(host, query));
+    return redirectStatus(response, await this.catalog.listings(host, query, composition));
   }
 
   @Get('listings/:slug')
