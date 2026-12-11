@@ -55,8 +55,9 @@ selectiva y export entre tiendas.
 El dominio estable de Pages sirve la captura sintética de Naranjo.
 EC-F1-19 incorpora el carril de CI y el QA integrado de F1.1.
 EC-F1-20 publicó y verificó el preview con el artefacto exacto de CI.
-La automatización requiere su credencial dedicada y la integración del
-workflow en `development`. El catálogo real se adopta en EC-F1-21.
+El entorno de preview tiene la credencial dedicada de Pages. La primera
+entrega automática se verifica al integrar en `development`. El catálogo
+real se adopta en EC-F1-21.
 [Recibo de preview](../../../evidence/ecommerce-f1-20-pages-preview-20261211.md).
 [QA integrado](../../../evidence/ecommerce-f1-19-integrated-f11-20261210.md) ·
 [Resultados de DNS, TLS y CDN](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).

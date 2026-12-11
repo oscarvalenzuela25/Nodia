@@ -63,11 +63,16 @@ adicional en el VPS. Se retiraron la base efímera y la sesión de Edge.
 ## Automatización y siguiente corte
 
 Se creó `ecommerce-pages-preview` en GitHub con política exclusiva para
-`development` y variable `CLOUDFLARE_ACCOUNT_ID`. La automatización de
-Actions necesita el secreto dedicado `CLOUDFLARE_API_TOKEN` y la
-integración del workflow en `development`. La prueba real usó el mismo
-cargador de la rama con el artefacto exacto, desde la sesión autorizada
-local. El entorno `production` se mantuvo aislado.
+`development` y variable `CLOUDFLARE_ACCOUNT_ID`. El primer preview usó
+el mismo cargador de la rama con el artefacto exacto, desde la sesión
+autorizada local.
+
+El 2026-12-11 se creó `nodia-ecommerce-pages-preview-github` con sólo
+`Pages Write` en la cuenta del proyecto. GitHub confirmó
+`CLOUDFLARE_API_TOKEN` en `ecommerce-pages-preview`. El entorno
+`production` conserva su política de `master`. La primera prueba
+automática usa el CI del merge a `development` y conserva su recibo
+como artefacto del workflow.
 
 El preview de F1.1 ofrece navegación estática por documentos. Búsqueda,
 variantes por query y paginación corresponden a la entrega con origen.
