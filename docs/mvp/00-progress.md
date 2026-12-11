@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-20, 2026-12-11.** El artefacto exacto de CI
+pasó el preview de Pages con Almacén Naranjo. Se comprobaron la
+regeneración selectiva, el retiro en laboratorio y el vínculo Pages
+administrado. El dominio estable conserva su despliegue de prueba.
+Queda el token exclusivo y la integración del CD de preview en
+`development`. El catálogo real corresponde a EC-F1-21.
+[Recibo de preview](../evidence/ecommerce-f1-20-pages-preview-20261211.md).
+
 **Nodia Ecommerce — EC-F1-19, 2026-12-10.** CI reutiliza la vitrina
 compilada para las integraciones de publicación y caché con Server.
 El QA de F1.1 recorre Market y dos dominios en el laboratorio. El

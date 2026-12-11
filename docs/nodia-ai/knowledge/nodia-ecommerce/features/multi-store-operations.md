@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-02 comprueba ajustes, dominio, estado y permisos por tienda en Market. La gestión comercial sigue por etapas."
+    "notes": "EC-F1-02 comprueba ajustes, dominio, estado y permisos por tienda en Market. EC-F1-20 prepara el dominio de Pages mediante un comando de operador verificado en laboratorio."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -51,12 +51,13 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-10",
+    "checked_on": "2026-12-11",
     "evidence_paths": [
       "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
       "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
       "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
-      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md"
+      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md",
+      "docs/evidence/ecommerce-f1-20-pages-preview-20261211.md"
     ],
     "notes": "Doble comercio en PostgreSQL aislado, verificación DNS y TLS del dominio y permisos por colaboración activa."
   },
@@ -90,6 +91,13 @@ identidad y se administra en el flujo editorial.
 [Evidencia A/B](../../../../evidence/ecommerce-f1-02-store-domains-20261210.md) ·
 [F0 de Market](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).
+
+EC-F1-20 prepara el subdominio de Pages existente con un comando de
+operador que acredita el proyecto y el hostname, exige una sesión
+vigente de `super_admin` y registra el vínculo por negocio y tienda.
+El preview con datos sintéticos se verificó en Pages. La asociación
+del catálogo real se conserva en el plan de EC-F1-21.
+[Recibo de preview](../../../../evidence/ecommerce-f1-20-pages-preview-20261211.md).
 
 ## Solicitudes en lenguaje natural
 

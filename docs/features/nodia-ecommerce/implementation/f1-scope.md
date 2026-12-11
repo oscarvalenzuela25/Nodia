@@ -142,6 +142,7 @@ asociar el proyecto a la tienda en Nodia Server y demostrar que las
 publicaciones de Market llegan al dominio.
 [Vitrina actual](https://nodia-ecommerce-pilot.pages.dev) ·
 [Evidencia](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md) ·
+[Preview de CI](../../../evidence/ecommerce-f1-20-pages-preview-20261211.md) ·
 [Pasos pendientes](verification-and-rollout.md#cierre-de-f11-en-pages).
 
 ### Datos para completar el ejemplo del piloto
