@@ -131,3 +131,34 @@ Conservar el archivo original y la clave de cada intención.
 
 [Transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
 [Dominio de prueba](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+
+## Repetir el cierre integrado · EC-F1-19
+
+La CI del candidato de F1.1 prepara Server y la vitrina con la versión
+de Node fijada en el [workflow](../../.github/workflows/ci.yml).
+La integración usa PostgreSQL descartable y el handler compilado
+de la vitrina. Para repetirla fuera de CI, construir los dos paquetes
+y ejecutar los casos de Server desde `nodia-server`.
+
+- **Tienda, autoridad y esquema.** `business-ecommerce-store.integration.mjs`,
+  `business-ecommerce-draft.integration.mjs`,
+  `business-ecommerce-domains.integration.mjs`,
+  `business-ecommerce-store-admin.integration.mjs` y
+  `business-ecommerce-storefront.integration.mjs`.
+- **Catálogo y transferencia.** `business-ecommerce-public-catalog.integration.mjs`
+  y `business-ecommerce-catalog-transfer.integration.mjs`.
+- **Publicación entre aplicaciones.** `business-ecommerce-content-and-storefront.integration.mjs`
+  y `business-ecommerce-storefront-cache.integration.mjs`.
+  Ambos consumen el mismo build de vitrina y Server.
+
+Para el recorrido en navegador, preparar Almacén Naranjo y Casa Bruma
+con SKUs distintos. Usar una sesión `super_admin` para Market y otra
+sesión de navegador como visitante. Confirmar que Market mantiene el
+borrador privado hasta publicar. Leer los dos dominios con la caché
+caliente, publicar un cambio y comprobar su revisión desde la vitrina.
+Volver desde una ficha al catálogo y revisar las rutas, el canon y
+el sitemap por tienda. Retirar la publicación y comprobar su salida
+de la vitrina. Cerrar la sesión y retirar los recursos del laboratorio.
+
+[Resultados de la ronda EC-F1-19](../evidence/ecommerce-f1-19-integrated-f11-20261210.md) ·
+[Verificación y release](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-19--integración-y-qa-por-alcance).

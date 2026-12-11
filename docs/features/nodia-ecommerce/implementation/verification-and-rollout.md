@@ -127,6 +127,12 @@ qué caso usa producto legado y cuáles usan portadas/galerías históricas.
 piloto requiere resolver fallos que impidan los recorridos de su alcance y
 documentar las capacidades pendientes de la cuenta real.
 
+La aplicación de EC-F1-19 para F1.1 ejecuta las pruebas de catálogo,
+transferencia, publicación e invalidación con Server compilado y el
+build de vitrina de la misma ejecución de CI. El flujo de Market y
+los dos dominios se contrastan en el laboratorio de navegador.
+[Resultados y alcance de la ronda](../../../evidence/ecommerce-f1-19-integrated-f11-20261210.md).
+
 ## EC-F1-20 — Paquete, staging y migración
 
 **Entrada.** Artefactos F1 reproducibles, casos F1-19 del candidato y

@@ -96,6 +96,26 @@ test('storefront code and lockfile select Ecommerce and storefront prose selects
   assert.equal(classifyChanges({ repo: f.repo, base: head, head: f.commit() }).docs_only, true);
 });
 
+test('Ecommerce backend contracts select storefront integration without selecting it for unrelated Server changes', () => {
+  for (const name of [
+    'nodia-server/src/ecommerce/storefront/storefront-projection.ts',
+    'nodia-server/src/migrations/1794360000000-CreateEcommerceCatalogTransfers.ts',
+    'nodia-server/src/product/product-catalog.ts',
+    'nodia-server/src/product-image/product-image-content.ts',
+    'nodia-server/src/business-access/business-access.ts',
+    'nodia-server/src/common/storage/storage.service.ts',
+    'nodia-server/src/authorization/http-module-policy.ts',
+    'nodia-server/test/business-ecommerce-storefront-cache.integration.mjs',
+    'nodia-server/test/fixtures/business-cash-http.fixture.mjs',
+  ]) {
+    const result = classifyPaths([{ status: 'M', paths: [name] }]);
+    assert.deepEqual(checks.filter(check => result[check]), ['server', 'ecommerce', 'contracts'], name);
+    assert.deepEqual(result.reasons.ecommerce, ['ecommerce_backend_contract'], name);
+  }
+  const unrelated = classifyPaths([{ status: 'M', paths: ['nodia-server/src/user/user.service.ts'] }]);
+  assert.deepEqual(checks.filter(check => unrelated[check]), ['server', 'contracts']);
+});
+
 test('requirements and text fixtures inside components activate their owning checks', t => {
   for (const [name, expected] of [
     ['nodia-gemini-microservice/requirements.txt', ['python', 'server', 'contracts']],

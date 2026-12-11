@@ -350,9 +350,9 @@ autorización aisladas para roles específicos.
   - [x] **Dominio de prueba F1.1.** Publicar una vitrina sintética en
     Pages y verificar DNS, TLS y entrega de sus recursos.
     [Evidencia del piloto](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
-  - [ ] **EC-F1-19.** Integrar el candidato, las pruebas de F1.1 en CI y
-    el QA integrado antes de promover el release.
-    [Integración](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-19--integración-y-qa-por-alcance).
+  - [x] **EC-F1-19.** Candidato F1.1 con pruebas integradas en CI y QA
+    desde Market y ambos dominios de laboratorio.
+    [Evidencia](../evidence/ecommerce-f1-19-integrated-f11-20261210.md).
   - [ ] **EC-F1-20.** Vincular el hostname de Pages, empaquetar el
     artefacto y ensayar publicación automática por revisión.
     [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).

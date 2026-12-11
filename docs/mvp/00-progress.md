@@ -1,11 +1,17 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-19, 2026-12-10.** CI reutiliza la vitrina
+compilada para las integraciones de publicación y caché con Server.
+El QA de F1.1 recorre Market y dos dominios en el laboratorio. El
+siguiente corte prepara la publicación conectada en Pages.
+[QA integrado](../evidence/ecommerce-f1-19-integrated-f11-20261210.md) ·
+[EC-F1-20](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+
 **Nodia Ecommerce — EC-F1-06 y Pages, 2026-12-10.** Market prepara
 transferencias de catálogo desde CSV de Nodia o Shopify, confirma por
 grupo y exporta fichas. El dominio estable de Pages sirve una
 captura sintética de Almacén Naranjo con HTTPS, `noindex` y recursos
-versionados. El candidato sigue por EC-F1-19 antes de conectar la
-publicación desde Market.
+versionados.
 [Cierre en Pages](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
 [Transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
 [DNS, TLS y CDN](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).

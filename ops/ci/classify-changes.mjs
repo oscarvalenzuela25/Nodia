@@ -31,6 +31,22 @@ export const nativeContractInputs = Object.freeze([
   'nodia-server/src/common/ai/codex/codex-process-ownership.ts',
 ]);
 const nativeContracts = new Set(nativeContractInputs);
+const ecommerceBackendRoots = [
+  'nodia-server/src/ecommerce/',
+  'nodia-server/src/product/',
+  'nodia-server/src/product-image/',
+  'nodia-server/src/business-access/',
+  'nodia-server/src/common/storage/',
+  'nodia-server/test/business-ecommerce-',
+  'nodia-server/test/fixtures/business-ecommerce-',
+];
+const ecommerceBackendInputs = new Set([
+  'nodia-server/src/authorization/authority-transaction.ts',
+  'nodia-server/src/authorization/http-module-policy.ts',
+  'nodia-server/src/authorization/use-case/check-module-access.use-case.ts',
+  'nodia-server/test/fixtures/business-cash-http.fixture.mjs',
+]);
+const ecommerceMigration = /^nodia-server\/src\/migrations\/\d+-[^/]*Ecommerce[^/]*\.ts$/;
 const roots = ['docs/', 'nodia-client/', 'nodia-server/', 'nodia-ecommerce/', 'nodia-gemini-microservice/'];
 const ensure = (condition, code) => { if (!condition) throw new Error(code); };
 const decode = bytes => {
@@ -202,7 +218,12 @@ export function classifyPaths(changes, dependencyMaps = []) {
     }
     if (name.startsWith('nodia-client/')) { select(['client'], 'client_source'); continue; }
     if (name.startsWith('nodia-ecommerce/')) { select(['ecommerce'], 'ecommerce_source'); continue; }
-    if (name.startsWith('nodia-server/')) { select(['server', 'contracts'], 'server_source'); continue; }
+    if (name.startsWith('nodia-server/')) {
+      select(['server', 'contracts'], 'server_source');
+      if (ecommerceBackendInputs.has(name) || ecommerceMigration.test(name) ||
+          ecommerceBackendRoots.some(root => name.startsWith(root))) select(['ecommerce'], 'ecommerce_backend_contract');
+      continue;
+    }
     if (name.startsWith('nodia-gemini-microservice/')) {
       select(['python', 'server', 'contracts'], 'python_source');
       if (/\/(?:native_[^/]*|teacher_sdk_host|teacher_sdk_protocol)\.py$/.test(name)) select(['native'], 'native_protocol_consumer');

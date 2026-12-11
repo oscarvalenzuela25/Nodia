@@ -52,9 +52,10 @@ ambos comercios y un build.
 completa la transferencia por CSV, revisión por grupo, aplicación
 selectiva y export entre tiendas.
 [Resultados de transferencia](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
-El dominio estable de Pages ya sirve la captura sintética de Naranjo.
-Retomar en [EC-F1-19](verification-and-rollout.md#ec-f1-19--integración-y-qa-por-alcance) para integrar el
-candidato y cerrar la [publicación de F1.1](verification-and-rollout.md#cierre-de-f11-en-pages).
+El dominio estable de Pages sirve la captura sintética de Naranjo.
+EC-F1-19 incorpora el carril de CI y el QA integrado de F1.1.
+Retomar la publicación conectada en [EC-F1-20](verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+[QA integrado](../../../evidence/ecommerce-f1-19-integrated-f11-20261210.md) ·
 [Resultados de DNS, TLS y CDN](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Los ensayos de reserva, cobro y operación siguen el
 [orden comercial confirmado](f1-scope.md#secuencia-confirmada).
