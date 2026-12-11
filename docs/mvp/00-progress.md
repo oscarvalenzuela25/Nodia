@@ -2,9 +2,11 @@
 
 **Nodia Ecommerce — EC-F1-06 y Pages, 2026-12-10.** Market prepara
 transferencias de catálogo desde CSV de Nodia o Shopify, confirma por
-grupo y exporta fichas. El dominio de prueba de Pages sirve Almacén
-Naranjo con HTTPS, `noindex` y recursos versionados. La captura del
-piloto usa datos sintéticos.
+grupo y exporta fichas. El dominio estable de Pages sirve una
+captura sintética de Almacén Naranjo con HTTPS, `noindex` y recursos
+versionados. El candidato sigue por EC-F1-19 antes de conectar la
+publicación desde Market.
+[Cierre en Pages](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
 [Transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
 [DNS, TLS y CDN](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 

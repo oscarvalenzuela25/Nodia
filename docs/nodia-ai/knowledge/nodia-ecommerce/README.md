@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 13,
+  "revision": 14,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-06 incorpora transferencia de catálogo por CSV con revisión y recibos. EC-F1-07 y EC-F1-08 verifican publicación de contenido y vitrina en dos tiendas."
+    "notes": "EC-F1-06 incorpora transferencia por CSV. EC-F1-07 y EC-F1-08 verifican contenido editorial y vitrina. El usuario confirmó Pages como dirección estable."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -72,6 +72,10 @@
     {
       "path": "nodia-server/src/ecommerce/catalog-transfer/catalog-transfer.controller.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/verification-and-rollout.md",
+      "kind": "specification"
     }
   ],
   "verification": {
@@ -179,9 +183,10 @@ responsiva con el mismo build.
 [Evidencia editorial y de vitrina](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md) ·
 [Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
-El dominio de prueba en Pages sirve la captura sintética de Naranjo.
-La adopción comercial requiere elegir comercio, dominio conectado
-al origen y carril fiscal.
+El usuario confirmó `nodia-ecommerce-pilot.pages.dev` como dirección
+estable. Hoy sirve la captura sintética de Naranjo. El siguiente corte
+integra el candidato y conecta el origen de Market al mismo hostname.
+[Decisión y pendientes](../../../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages) ·
 [Evidencia Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Las operaciones propuestas corresponden a los flujos nativos del producto. El
 registro documental valida estos borradores y la publicación exige aprobación
@@ -202,3 +207,4 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | 11 | Catálogo público, búsqueda e invalidación con dos dominios del laboratorio. | [QA EC-F1-05](../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md) | Contexto candidato. |
 | 12 | Contenido editorial en Market, restauración y vitrina con dos marcas. | [QA EC-F1-07/08](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md) | Contexto candidato. |
 | 13 | Transferencia por archivo y primera entrega estática por Pages. | [QA EC-F1-06](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) | Contexto candidato. |
+| 14 | Dirección estable de Pages y publicación pendiente de conexión. | [Cierre F1.1](../../../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages) | Contexto candidato. |
