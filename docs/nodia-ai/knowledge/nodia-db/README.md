@@ -1,0 +1,81 @@
+---
+{
+  "schema_version": 1,
+  "document_id": "nodia-db",
+  "product_id": "nodia-db",
+  "kind": "product",
+  "revision": 1,
+  "document_status": "draft",
+  "implementation": {
+    "status": "planned",
+    "notes": "Editor ER autónomo del monorepo. Alcance y paridad por confirmar según DB-00."
+  },
+  "integration_status": "unregistered",
+  "maintainer": "Proyecto Nodia",
+  "sources": [
+    {
+      "path": "docs/mvp/120-nodia-db-migration-plan.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md",
+      "kind": "specification"
+    }
+  ],
+  "verification": {
+    "checked_on": null,
+    "evidence_paths": [],
+    "notes": "Plan inicial. El inventario estático y el build legado se registran en Plan 120. La nueva aplicación y la entrega quedan pendientes."
+  },
+  "approval": null
+}
+---
+
+# Nodia DB — contexto de producto para NodiaAI
+
+## Propósito y alcance
+
+Nodia DB permite diseñar diagramas entidad-relación y producir formatos
+portables de esquema y documentación. La aplicación propuesta se abre
+en db.nodia-tools.cv. El legado usa almacenamiento del navegador o una
+carpeta local. El comportamiento, motores y estados pendientes se
+detallan en [Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
+
+## Conceptos y relaciones
+
+| Concepto | Significado para el usuario |
+| --- | --- |
+| Diagrama | Documento editable con tablas, campos, relaciones y otros elementos del editor. |
+| Motor | Dialecto que determina los tipos y formatos SQL disponibles en ese documento. |
+| Mis diagramas | Lista de documentos de IndexedDB y de una carpeta seleccionada, con acceso y escritura según permiso del navegador. |
+| Respaldo | Copia portable que puede incluir metadatos y plantillas de usuario. Una exportación SQL describe el esquema. |
+| Timeline | Historial de comandos en la sesión activa de edición. |
+
+## Módulos y autoridad
+
+El uso local se realiza en el navegador y depende de su origen y del
+permiso de carpeta. No hay un módulo de Server que otorgue acceso a
+los documentos locales ni una herramienta NodiaAI para ellos. Las
+dependencias opcionales del legado siguen pendientes de comprobación.
+
+## Índice de funcionalidades
+
+| Función | Ficha | Implementación | Integración NodiaAI | Módulos de destino |
+| --- | --- | --- | --- | --- |
+| Editar y trasladar diagramas, importar y exportar | [Editor y portabilidad](features/browser-editor.md) | Planificada | Sin registrar | Ninguno para el editor autónomo |
+
+## Interpretación de solicitudes y restricciones
+
+Ante una solicitud sobre un archivo local, distinguir el documento en
+el navegador, el JSON en disco y la exportación que la persona puede
+tener. La recuperación entre orígenes requiere un respaldo y los
+permisos aplicables. El análisis de un adjunto en otra aplicación no
+concede acceso directo a Mis diagramas. El DDL se modela y exporta
+como texto. Remitir a la ficha para la revisión de los efectos de
+importar o reemplazar.
+
+## Evolución y trazabilidad
+
+| Revisión | Cambio | Fuente | Impacto |
+| --- | --- | --- | --- |
+| 1 | Plan de migración y alcance candidato | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md) | Documentación inicial sin registro de operaciones |
