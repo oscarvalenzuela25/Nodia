@@ -19,7 +19,7 @@ encaje con Pages, Truobox y Nginx, las cuotas de Cloudflare y la prueba
 local de Next.js estático y con ISR.
 El [discovery de F1](f1-scope.md) registra el catálogo como primera
 salida pública, los productos simples y variantes, las categorías
-de F0 y el dominio existente del comercio piloto. El
+de F0 y el dominio inicial en Pages. El
 [boceto de la vitrina](storefront-design.md) compara la misma plantilla
 en Casa Bruma y Almacén Naranjo. El [discovery de F2](f2-catalog-discovery.md)
 especifica el corte candidato de colecciones, atributos y filtros.
@@ -52,7 +52,9 @@ ambos comercios y un build.
 completa la transferencia por CSV, revisión por grupo, aplicación
 selectiva y export entre tiendas.
 [Resultados de transferencia](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
-El dominio de prueba de Pages sirve la captura sintética de Naranjo.
+El dominio estable de Pages ya sirve la captura sintética de Naranjo.
+Retomar en [EC-F1-19](verification-and-rollout.md#ec-f1-19--integración-y-qa-por-alcance) para integrar el
+candidato y cerrar la [publicación de F1.1](verification-and-rollout.md#cierre-de-f11-en-pages).
 [Resultados de DNS, TLS y CDN](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Los ensayos de reserva, cobro y operación siguen el
 [orden comercial confirmado](f1-scope.md#secuencia-confirmada).
@@ -123,7 +125,7 @@ cambios en curso.
 | EC-F1-22 | Soporte, observabilidad, salida y restauración por comercio | F1-16 a F1-20 para ensayos, F1-21 para operación real | [Verificación y release](verification-and-rollout.md#ec-f1-22--operar-y-recuperar-por-tienda) |
 | EC-F2, EC-F3 y EC-E | Catálogo, madurez local, mercados y ecosistema | F1.1 para catálogo y navegación. Contratos de compra y operación según ticket | [Expansión y paridad](parity-expansion.md) |
 
-F1.1 entrega F1-01 a F1-08 y publica en un dominio existente del comercio.
+F1.1 entrega F1-01 a F1-08 y publica en el [dominio estable de Pages](f1-scope.md#dominio-estable-en-pages).
 Usa disponibilidad informativa cuando hay fuente con vigencia comprobada.
 El primer corte de F2 completa la vitrina sobre F1.1.
 Después se define el modelo de checkout, pagos y despacho. En ese

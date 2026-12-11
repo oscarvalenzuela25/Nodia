@@ -4,6 +4,43 @@
 [QA por producto](../../../QA/README.md) ·
 [Proceso CI/CD vigente](../../../mvp/99-production-deployment-and-cicd-plan.md).
 
+## Cierre de F1.1 en Pages
+
+El usuario confirmó `nodia-ecommerce-pilot.pages.dev` como dirección
+estable. El proyecto `nodia-ecommerce-pilot` ya entrega el HTML y los
+recursos de una captura sintética. El dominio propio es una opción
+posterior. [Decisión vigente](f1-scope.md#dominio-estable-en-pages) ·
+[Evidencia de Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+
+1. **EC-F1-19.** Integrar el candidato de Server, Client y vitrina en
+   `development`. Extender la CI que ya construye la vitrina con las
+   integraciones de catálogo, publicación, invalidación y transferencia
+   de F1.1. Repetir los flujos desde Market y el catálogo público con
+   dos negocios sobre el candidato integrado. Registrar el commit y
+   los resultados antes de promoverlo.
+2. **EC-F1-20.** Preparar la asociación de ese hostname de Pages con
+   la tienda autorizada en Server. El flujo actual de dominio propio
+   exige un TXT. El alta administrada debe acreditar el control sobre
+   el proyecto y la asociación exacta entre hostname, tienda y negocio.
+   Probar un host ajeno y verificar que sus solicitudes quedan fuera
+   del ámbito. Mantener la autenticación de la administración y las
+   credenciales de publicación en el lado servidor.
+3. **EC-F1-20.** Empaquetar la vitrina en CI y usar Direct Upload al
+   mismo proyecto de Pages. Conectar los eventos de publicación y
+   retiro con la regeneración selectiva de rutas y la promoción de la
+   revisión. Ensayar una vista previa antes de activar el despliegue
+   estable. Medir el trabajo de regenerar y publicar dentro del
+   presupuesto actual. Mantener la entrega estática del catálogo.
+   Si falla la promoción, conservar el recibo y mostrar la revisión
+   que todavía sirve Pages frente a la pendiente de entrega.
+   [Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/).
+4. **EC-F1-21.** Configurar el negocio que operará en Market. Probar
+   la publicación, el cambio de precio, el retiro, la restauración y
+   la vuelta a la última publicación recuperable desde la misma URL.
+   Verificar búsqueda, variantes, medios, sitemap y caché después de
+   los cambios. Habilitar indexación al publicar un catálogo autorizado
+   con los metadatos comprobados. Mantener `acceptsNewOrders=false`.
+
 ## EC-F1-19 — Integración y QA por alcance
 
 Incorporar primero los [casos de carga y ámbito de F0 en Market](market-f0.md#aceptación-a-incorporar-en-qa).
@@ -154,8 +191,8 @@ configuración, storefront y Server/worker compatible.
 ## EC-F1-21 — Habilitar las tiendas del piloto
 
 **Entrada.** F1-19 y F1-20 por alcance. Para F1.1, usar el perfil
-editorial de F0-06 y el dominio existente del comercio. Para la
-activación comercial F1.3, usar el perfil operativo, cuenta y
+editorial de F0-06 y el [dominio de Pages confirmado](f1-scope.md#dominio-estable-en-pages).
+Para la activación comercial F1.3, usar el perfil operativo, cuenta y
 credenciales calificadas. Autorizar el efecto correspondiente
 antes de activar una cuenta, DNS externo o cobro.
 
@@ -173,9 +210,11 @@ la activación comercial de F1.3 en su propio recibo.
    Verificar redirects de migración previstos. La conciliación de
    stock y la responsabilidad por pedidos previos se verifican al
    preparar la activación comercial.
-3. Completar DNS/TLS y publicación del dominio acordado. Verificar HTTPS,
-   alias, sitemap, rutas de tienda, media y caché. Acreditar apertura del
-   entorno real y conservar una referencia del último build compatible.
+3. Activar la publicación conectada en el dominio confirmado de Pages.
+   Verificar HTTPS, sitemap, rutas de tienda, medios y caché. Si se
+   incorpora un dominio propio más adelante, verificar su DNS, TLS y
+   alias. Acreditar apertura de la tienda en el hostname confirmado y
+   conservar una referencia del último build compatible.
    Validar que una falla de alta de B no cambia el contenido de A.
    Con acceso autorizado de la tienda, verificar dominio en Search
    Console, enviar sitemap y registrar inspección de URLs representativas.

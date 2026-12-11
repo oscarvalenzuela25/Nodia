@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 18,
+  "revision": 19,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-06 revisa y transfiere fichas por CSV. EC-F1-07 y EC-F1-08 publican contenido y navegación por dominio. Pages sirve el piloto estático sintético."
+    "notes": "EC-F1-06 a EC-F1-08 cubren transferencia, publicación editorial y vitrina. Pages es la dirección estable confirmada para la tienda. La publicación conectada sigue pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -92,6 +92,10 @@
     {
       "path": "nodia-server/src/ecommerce/catalog-transfer/catalog-transfer.controller.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/verification-and-rollout.md",
+      "kind": "specification"
     }
   ],
   "verification": {
@@ -169,8 +173,8 @@ de origen al volver de una ficha.
 [QA EC-F1-07/08](../../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 
 F1.1 contempla catálogo público con productos simples y variantes
-básicas ligadas a SKUs, categorías de F0 y un dominio existente del
-comercio. La publicación habilita su presencia en el sitemap del
+básicas ligadas a SKUs, categorías de F0 y el dominio estable de
+Pages. La publicación habilita su presencia en el sitemap del
 dominio. HTML, precio y datos estructurados proceden de la proyección
 de la tienda. La visibilidad de la ficha y la habilitación de compra
 son estados distintos. Las colecciones manuales quedan en una ampliación.
@@ -196,9 +200,11 @@ borrador. El mismo formato Nodia exporta opciones, identidad y
 referencias de medios.
 [QA EC-F1-06](../../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
 
-El primer hostname de prueba sirve una captura sintética de Naranjo
-en Pages con `noindex`. El origen conectado y el dominio definitivo
-corresponden a la adopción comercial.
+El dominio estable `nodia-ecommerce-pilot.pages.dev` sirve una captura
+sintética de Naranjo con `noindex`. La adopción conecta a Market y a
+Nodia Server con ese hostname. Agregar un dominio propio es una
+decisión posterior.
+[Decisión y pendientes](../../../../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages) ·
 [DNS, TLS y CDN de prueba](../../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 
 ## Solicitudes en lenguaje natural
@@ -246,7 +252,7 @@ La vista previa debe mostrar la revisión, tienda, medios y elegibilidad. La
 confirmación de publicar o retirar produce una revisión rastreable e
 invalidación de lectura pública. La transferencia por archivo exige vista previa y conserva los recibos
 por intención. La convergencia del CDN con el origen conectado se
-verifica al adoptar el dominio comercial.
+verifica al activar la publicación conectada en Pages.
 
 El dueño usa la revisión guardada para previsualizar secciones e
 imágenes y revisar una muestra del catálogo vigente. La confirmación
@@ -286,3 +292,4 @@ La publicación de cada ficha usa su propio recibo.
 | 16 | Catálogo público, búsqueda por host y revalidación de documentos en EC-F1-05. | Contexto candidato | Calificar dominio comercial, caché externa y tráfico del piloto. |
 | 17 | Contenido por revisión en Market y vitrina A/B en EC-F1-07 y EC-F1-08. | Contexto candidato | Calificar el dominio comercial y el entorno de entrega del piloto. |
 | 18 | Transferencia por CSV en EC-F1-06 y dominio de prueba de Pages. | Contexto candidato | Conectar el origen para la publicación comercial. |
+| 19 | Dirección estable de Pages confirmada. | Contexto candidato | Cerrar la publicación conectada por revisión. |
