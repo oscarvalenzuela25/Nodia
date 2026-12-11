@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
 import { writeEcommerceAudit, writeEcommerceRoutingEvent } from '../ecommerce-audit.js';
 import { EcommerceAuthority, type EcommerceTransaction } from '../ecommerce-authority.service.js';
-import { runEcommerceCommand } from '../ecommerce-command.js';
+import { ecommerceRequestKey, runEcommerceCommand } from '../ecommerce-command.js';
 import { ecommerceError } from '../ecommerce-errors.js';
 import {
   assertEcommerceStoreConfigured, assertEcommerceVersion, requireEcommerceStore,
@@ -18,6 +19,16 @@ import type {
   CreateEcommerceDomainDto, EcommerceDomainDto, ListEcommerceDomainsDto,
   MutateEcommerceDomainDto, MutateEcommerceDomainResponseDto, RevokeEcommerceDomainDto,
 } from './ecommerce-domain.dto.js';
+
+import {
+  managedPagesPilot, verifyManagedPagesProject, type ManagedPagesCredentials,
+} from './ecommerce-managed-pages-proof.js';
+
+interface ManagedDomainCommand {
+  businessId: string;
+  storeId: string;
+  requestKey: string;
+}
 
 type DomainAction =
   | { action: 'verify' | 'canonical' | 'renew'; dto: MutateEcommerceDomainDto }
@@ -128,6 +139,14 @@ function assertMutableStore(store: EcommerceStore) {
   if (store.state === 'retired') throw ecommerceError(409, 'STORE_RETIRED', 'store_retired');
 }
 
+function mapDomainConflict(error: unknown): never {
+  if (error && typeof error === 'object' && 'code' in error && error.code === '23505' &&
+      'constraint' in error && error.constraint === 'uq_ecommerce_store_domains_hostname') {
+    throw ecommerceError(409, 'DOMAIN_IN_USE', 'domain_in_use', { hostname: 'business:ecommerce.domain_in_use' });
+  }
+  throw error;
+}
+
 function assertCanVerify(domain: EcommerceStoreDomain) {
   if (domain.state === 'active' || domain.state === 'revoked') {
     throw ecommerceError(409, 'DOMAIN_NOT_VERIFIABLE', 'domain_not_verifiable');
@@ -155,6 +174,9 @@ export class EcommerceDomainsService {
   ): Promise<MutateEcommerceDomainResponseDto> {
     const hostname = normalizeDomainHostname(dto.hostname);
     if (!hostname) throw ecommerceError(400, 'INVALID_DOMAIN', 'invalid_domain', { hostname: 'business:ecommerce.invalid_domain' });
+    if (hostname === managedPagesPilot.hostname) {
+      throw ecommerceError(409, 'DOMAIN_NOT_VERIFIABLE', 'domain_not_verifiable');
+    }
     try {
       return await this.authority.write(actor, dto.businessId, async scope => {
         const store = await requireEcommerceStore(scope, storeId);
@@ -171,11 +193,54 @@ export class EcommerceDomainsService {
         });
       });
     } catch (error) {
-      if (error && typeof error === 'object' && 'code' in error && error.code === '23505'
-        && 'constraint' in error && error.constraint === 'uq_ecommerce_store_domains_hostname') {
-        throw ecommerceError(409, 'DOMAIN_IN_USE', 'domain_in_use', { hostname: 'business:ecommerce.domain_in_use' });
-      }
-      throw error;
+      return mapDomainConflict(error);
+    }
+  }
+
+  async bindManagedPagesDomain(
+    actor: ActorReference, command: ManagedDomainCommand, credentials: ManagedPagesCredentials,
+  ): Promise<MutateEcommerceDomainResponseDto> {
+    if (!isUUID(command.businessId) || !isUUID(command.storeId)) {
+      throw ecommerceError(400, 'INVALID_INPUT', 'invalid_input');
+    }
+    const businessId = command.businessId.toLowerCase();
+    const storeId = command.storeId.toLowerCase();
+    const requestKey = ecommerceRequestKey(command.requestKey);
+    const { hostname, name } = managedPagesPilot;
+    // Observe provider ownership before taking any transaction locks.
+    const projectId = await verifyManagedPagesProject(credentials);
+    try {
+      return await this.authority.writeOperator(actor, businessId, async scope => {
+        const store = await requireEcommerceStore(scope, storeId, true);
+        return runEcommerceCommand(scope, {
+          storeId, operation: 'bind_managed_pages_domain', requestKey, command: { hostname, projectId },
+        }, async () => {
+          assertMutableStore(store);
+          assertEcommerceStoreConfigured(store);
+          const domains = scope.manager.getRepository(EcommerceStoreDomain);
+          const hasCanonical = await domains.existsBy({
+            business_id: businessId, store_id: storeId, is_canonical: true,
+          });
+          const id = randomUUID();
+          await domains.insert({
+            id, business_id: businessId, store_id: storeId, hostname,
+            state: 'active', is_canonical: !hasCanonical,
+            verification_method: 'cloudflare_pages', verified_at: () => 'clock_timestamp()',
+            tls_checked_at: () => 'clock_timestamp()',
+          });
+          const domain = await requireDomain(scope, storeId, id);
+          await auditDomain(scope, 'bind_managed_pages_domain', domain, {
+            verificationMethod: 'cloudflare_pages', projectId, projectName: name,
+            state: domain.state, isCanonical: domain.is_canonical,
+          });
+          await writeEcommerceRoutingEvent(scope.manager, {
+            businessId, storeId, reason: 'domain_activated', hosts: [hostname],
+          });
+          return { storeId, result: { requestKey, domain: projectDomain(domain) } };
+        });
+      });
+    } catch (error) {
+      return mapDomainConflict(error);
     }
   }
 

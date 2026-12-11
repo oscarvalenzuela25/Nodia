@@ -43,6 +43,13 @@ export class EcommerceAuthority {
     return this.run(actor, businessId, true, false, work);
   }
 
+  writeOperator<T>(actor: ActorReference, businessId: string, work: EcommerceWork<T>): Promise<T> {
+    return this.run(actor, businessId, true, false, async (scope, _isManager, isSuperAdmin) => {
+      if (!isSuperAdmin) throw ecommerceError(403, 'MANAGED_PAGES_OPERATOR_REQUIRED', 'managed_pages_operator_required');
+      return work(scope);
+    });
+  }
+
   readStore<T>(
     actor: ActorReference,
     businessId: string,
@@ -127,7 +134,7 @@ export class EcommerceAuthority {
     businessId: string,
     write: boolean,
     allowCollaborator: boolean,
-    work: (scope: EcommerceTransaction, isManager: boolean) => Promise<T>,
+    work: (scope: EcommerceTransaction, isManager: boolean, isSuperAdmin: boolean) => Promise<T>,
   ): Promise<T> {
     try {
       return await this.source.transaction(write ? 'READ COMMITTED' : 'REPEATABLE READ', async manager => {
@@ -145,7 +152,7 @@ export class EcommerceAuthority {
           [businessId, scope.userId, scope.isSuperAdmin, allowCollaborator],
         );
         if (!business) throw new NotFoundException('business:resource_not_found');
-        return work({ manager, businessId: business.id, actorId: scope.userId }, business.isManager);
+        return work({ manager, businessId: business.id, actorId: scope.userId }, business.isManager, scope.isSuperAdmin);
       });
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error &&

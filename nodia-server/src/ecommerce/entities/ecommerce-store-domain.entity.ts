@@ -46,7 +46,7 @@ export class EcommerceStoreDomain {
   version: string;
 
   @Column('varchar', { length: 20, nullable: true })
-  verification_method: 'dns_txt' | null;
+  verification_method: 'dns_txt' | 'cloudflare_pages' | null;
 
   @Column('uuid', { nullable: true })
   challenge_id: string | null;
