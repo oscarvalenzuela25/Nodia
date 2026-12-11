@@ -252,8 +252,12 @@ jobs:
 
   server:
     name: Server and worker - build, contracts and tests
-    needs: [changes, production-baselines]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.production-baselines.result == 'success' || needs.production-baselines.result == 'skipped') && (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true') }}
+    needs: [changes, production-baselines, ecommerce]
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' &&
+          (needs.production-baselines.result == 'success' || needs.production-baselines.result == 'skipped') &&
+          (needs.ecommerce.result == 'success' || (needs.ecommerce.result == 'skipped' && needs.changes.outputs.ecommerce == 'false')) &&
+          (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true') }}
     permissions:
       contents: read
       actions: read
@@ -270,7 +274,9 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: nodia-server/package-lock.json
+          cache-dependency-path: |
+            nodia-server/package-lock.json
+            nodia-ecommerce/package-lock.json
       - name: Capture committed source identity before installation and build
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: node ../ops/ci/artifact-release.mjs capture --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-server-artifact" --component server
@@ -305,6 +311,26 @@ jobs:
           node test/business-ecommerce-storefront.integration.mjs
           node test/business-ecommerce-store-admin.integration.mjs
           node test/business-ecommerce-domains.integration.mjs
+      - name: Verify public catalog and CSV transfer on disposable PostgreSQL
+        if: needs.changes.outputs.ecommerce == 'true'
+        env:
+          DOTENV_CONFIG_PATH: /dev/null
+        run: |
+          node test/business-ecommerce-public-catalog.integration.mjs
+          node test/business-ecommerce-catalog-transfer.integration.mjs
+      - name: Download the storefront build from this CI run
+        if: needs.changes.outputs.ecommerce == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ecommerce-ci-${{ github.sha }}-${{ github.run_id }}
+          path: nodia-ecommerce/build
+      - name: Install locked storefront runtime dependencies
+        if: needs.changes.outputs.ecommerce == 'true'
+        working-directory: nodia-ecommerce
+        run: npm ci --omit=dev --no-audit --no-fund
+      - name: Verify publishing and cache with compiled Server and storefront
+        if: needs.changes.outputs.ecommerce == 'true'
+        run: bash ../ops/ci/run-ecommerce-storefront-checks.sh
       - name: Verify NodiaAI Market Lists and Business Cash authority on disposable PostgreSQL
         env:
           DOTENV_CONFIG_PATH: /dev/null
@@ -374,7 +400,9 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
-          cache-dependency-path: nodia-ecommerce/package-lock.json
+          cache-dependency-path: |
+            nodia-ecommerce/package-lock.json
+            nodia-server/package-lock.json
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Typecheck the generated route types and app
@@ -387,6 +415,33 @@ jobs:
         run: npm run build
       - name: Verify HTML from the compiled storefront
         run: npm run test:build
+      # The name stays stable within this run so a Server-only retry can use the same build.
+      - name: Share the storefront build for integration checks
+        if: needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f3646cd9 # v7.0.2
+        with:
+          name: ecommerce-ci-${{ github.sha }}-${{ github.run_id }}
+          path: nodia-ecommerce/build/
+          include-hidden-files: true
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+      - name: Install locked backend dependencies for storefront-only changes
+        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false'
+        working-directory: nodia-server
+        run: npm ci --include=optional --no-audit --no-fund
+      - name: Compile the backend used by the storefront fixtures
+        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false'
+        working-directory: nodia-server
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+        run: |
+          npm run context:prepare
+          npm run build
+      - name: Verify publishing and cache with compiled Server and storefront
+        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false'
+        working-directory: nodia-server
+        run: bash ../ops/ci/run-ecommerce-storefront-checks.sh
 
   python:
     name: Python adapter - isolated unit tests
