@@ -331,6 +331,12 @@ jobs:
       - name: Verify publishing and cache with compiled Server and storefront
         if: needs.changes.outputs.ecommerce == 'true'
         run: bash ../ops/ci/run-ecommerce-storefront-checks.sh
+      - name: Package Ecommerce Pages preview
+        if: >-
+          needs.changes.outputs.ecommerce == 'true' &&
+          (github.event_name == 'workflow_dispatch' ||
+           (github.event_name == 'push' && github.ref == 'refs/heads/development'))
+        uses: ./.github/actions/package-ecommerce-preview
       - name: Verify NodiaAI Market Lists and Business Cash authority on disposable PostgreSQL
         env:
           DOTENV_CONFIG_PATH: /dev/null
@@ -442,6 +448,12 @@ jobs:
         if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false'
         working-directory: nodia-server
         run: bash ../ops/ci/run-ecommerce-storefront-checks.sh
+      - name: Package Ecommerce Pages preview
+        if: >-
+          needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false' &&
+          (github.event_name == 'workflow_dispatch' ||
+           (github.event_name == 'push' && github.ref == 'refs/heads/development'))
+        uses: ./.github/actions/package-ecommerce-preview
 
   python:
     name: Python adapter - isolated unit tests

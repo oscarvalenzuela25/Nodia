@@ -45,6 +45,46 @@ check estable **CI**, en vez de dejarlo esperando por un workflow omitido.
 Una ejecución CI antigua de la misma PR/ref puede cancelarse al sustituirse;
 esta política no autoriza cancelar una futura migración o entrega productiva.
 
+## Preview de Nodia Ecommerce en Cloudflare Pages
+
+[CI](../../.github/workflows/ci.yml) prepara el catálogo sintético con
+PostgreSQL descartable a partir de Server y la vitrina ya compilados.
+Publica un artefacto exclusivo de preview, con manifiesto de rutas y
+bytes, SHA-256 del build, commit y número de intento. El paquete contiene
+sólo archivos estáticos, incluye el marcador público `ecommerce-build.json`
+y queda excluido del CD de Client y del delivery de producción.
+
+El [CD de preview](../../.github/workflows/ecommerce-pages-preview.yml)
+se dispara al terminar con éxito el CI de un push a `development`.
+También se puede ejecutar manualmente sobre `development` con el ID de
+run e intento exactos. Verifica que el SHA siga vigente y que GitHub
+entregue el artefacto exacto del run con su digest. El job de publicación
+usa el environment `ecommerce-pages-preview` restringido a `development`.
+Configurar allí la variable `CLOUDFLARE_ACCOUNT_ID` y un secreto
+`CLOUDFLARE_API_TOKEN` independiente con permiso Account / Cloudflare
+Pages / Edit en la cuenta del piloto. Las credenciales se usan sólo en
+Direct Upload, sin incluirlas en el build ni en el artefacto.
+[Configuración oficial de Direct Upload](https://developers.cloudflare.com/pages/how-to/use-direct-upload-with-continuous-integration/).
+
+El destino fijo es el proyecto existente `nodia-ecommerce-pilot`, rama
+`ec-f1-20-preview`. El proceso comprueba que `piloto` sea producción y
+conserva un recibo con las observaciones de producción antes y después.
+Valida el despliegue inmutable de preview por HTTPS, `noindex`, bytes
+del paquete y estado 404. Para operar antes de integrar el workflow, se
+puede descargar el artefacto verificado de CI y usar la misma herramienta
+con acceso local autorizado al proyecto.
+
+```sh
+npm ci --prefix ops/ci/ecommerce-pages-tools --ignore-scripts --no-audit --no-fund
+node ops/ci/ecommerce-pages-preview.mjs <artefacto> <sha> <run> <intento> <recibo.json>
+```
+
+Conservar el recibo ante un resultado incierto. La herramienta observa
+los despliegues existentes y compara el marcador exacto antes de una
+escritura. Si un envío anterior puede haberse aplicado, reconcilia con
+el mismo recibo sin volver a enviar. El catálogo real se habilita en
+[EC-F1-21](../../docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto).
+
 ## Cómo decide qué comprobar
 
 El detector calcula el cambio y sus dependencias. Sus salidas son booleanos
