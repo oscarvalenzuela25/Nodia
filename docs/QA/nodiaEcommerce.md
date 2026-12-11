@@ -178,3 +178,40 @@ proyecto `nodia-ecommerce-pilot`.
 
 [Resultados del preview](../evidence/ecommerce-f1-20-pages-preview-20261211.md) ·
 [Release y operación](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+
+## Preactivación del catálogo · EC-F1-21
+
+Usar los builds del `development` integrado, PostgreSQL descartable,
+Almacén Naranjo y Casa Bruma. Entrar a Market con una sola sesión
+`super_admin` y abrir las vitrinas en contexto de visitante. Mantener
+`acceptsNewOrders=false` en cada comprobación.
+
+| Caso | Pasos | Verificación |
+| --- | --- | --- |
+| ECO-38 · Publicar ficha | Abrir el borrador en Market → Ecommerce. Comprobar la URL antes de publicar. Publicar y leer ficha, listado, imagen y sitemap. | El borrador devuelve `404`. La revisión publicada entra al catálogo de la tienda y su medio responde en el host correcto. |
+| ECO-39 · Cambiar precio | Calentar ambas vitrinas y editar el precio del SKU de Naranjo desde Market → Productos. Guardar y volver a consultar ficha y catálogo público. | La revisión publicada muestra el precio nuevo. Casa Bruma conserva su precio y su ficha. |
+| ECO-40 · Retirar ficha | Con la caché caliente, retirar la publicación desde Market → Ecommerce. Consultar la URL de la ficha y el derivado anterior. Volver a Productos. | La ficha y su medio devuelven `404`, el sitemap excluye la ruta y el SKU sigue en Market. La otra tienda conserva su publicación. |
+
+Registrar las revisiones de origen y de los paquetes estáticos por
+separado. Una prueba local de exportación comprueba qué documentos se
+regeneran, se reutilizan o salen de la siguiente revisión. Antes de
+activar un catálogo autorizado, repetir el retiro en el mecanismo
+que entregará el dominio estable y verificar las rutas de revisión
+anterior alcanzables. Conservar el recibo del host estable.
+
+[Resultados ECO-38 a ECO-40](../evidence/ecommerce-f1-21-market-preactivation-20261211.md).
+
+Para la ronda conectada, repetir ECO-38, ECO-39 y ECO-40 en cada tienda
+mientras el conector observa las revisiones del Server de prueba.
+Verificar la nueva revisión en el alias y en la URL inmutable antes de
+seguir con la acción siguiente. Conservar las URLs de ficha, imagen y
+sitemap y las referencias a sus despliegues. Después del retiro comprobar
+su ausencia en la revisión vigente y en los despliegues anteriores de
+esa tienda. En el alias y hash vigentes de Pages, solicitar las URL
+originales sin parámetros ni cabeceras especiales. Comprobar `302`
+a un destino del mismo host y `404` al seguirlo. Confirmar `404`
+directo en los hashes previos. A cada paso, comparar la revisión y el
+catálogo de la otra tienda y acreditar `acceptsNewOrders=false`.
+El dominio estable se verifica por ID de despliegue y hash de Inicio.
+[Operación del conector](../../ops/ci/README.md#revisiones-de-market-en-preview) ·
+[Resultados en Pages](../evidence/ecommerce-f1-21-market-pages-preview-20261211.md).

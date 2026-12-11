@@ -357,12 +357,15 @@ autorización aisladas para roles específicos.
     sintético por revisión y verificar el artefacto de CI en el
     proyecto Pages. Ensayar el vínculo administrado en PostgreSQL.
     [Recibo de preview](../evidence/ecommerce-f1-20-pages-preview-20261211.md).
-  - [ ] **EC-F1-20 · CD automático de preview.** La credencial
-    dedicada está configurada. Verificar la entrega del artefacto de
-    `development` en Pages y el recibo del dominio estable.
+  - [x] **EC-F1-20 · CD automático de preview.** La credencial
+    dedicada entregó el artefacto de `development` en Pages. El dominio
+    estable conservó su despliegue. [CD verificado](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48716737227).
     [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
   - [ ] **EC-F1-21.** Publicar el catálogo autorizado en el dominio de
     Pages y comprobar publicación, cambio y retiro con caché caliente.
+    Publicación, precio y retiro pasaron desde Market hasta dos
+    previews separados, con compras deshabilitadas y revisión de
+    las URL retiradas. [Evidencia en Pages](../evidence/ecommerce-f1-21-market-pages-preview-20261211.md) ·
     [Cierre F1.1](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
   Revisar Marca y Presentación, la secuencia editorial y las reglas
