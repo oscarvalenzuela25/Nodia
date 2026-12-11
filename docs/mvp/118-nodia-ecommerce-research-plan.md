@@ -353,8 +353,13 @@ autorización aisladas para roles específicos.
   - [x] **EC-F1-19.** Candidato F1.1 con pruebas integradas en CI y QA
     desde Market y ambos dominios de laboratorio.
     [Evidencia](../evidence/ecommerce-f1-19-integrated-f11-20261210.md).
-  - [ ] **EC-F1-20.** Vincular el hostname de Pages, empaquetar el
-    artefacto y ensayar publicación automática por revisión.
+  - [x] **EC-F1-20 · artefacto y preview.** Exportar el catálogo
+    sintético por revisión y verificar el artefacto de CI en el
+    proyecto Pages. Ensayar el vínculo administrado en PostgreSQL.
+    [Recibo de preview](../evidence/ecommerce-f1-20-pages-preview-20261211.md).
+  - [ ] **EC-F1-20 · CD automático de preview.** La credencial
+    dedicada está configurada. Verificar la entrega del artefacto de
+    `development` en Pages y el recibo del dominio estable.
     [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
   - [ ] **EC-F1-21.** Publicar el catálogo autorizado en el dominio de
     Pages y comprobar publicación, cambio y retiro con caché caliente.

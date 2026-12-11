@@ -7,8 +7,11 @@ process.env.DOTENV_CONFIG_PATH = process.platform === 'win32' ? 'NUL' : '/dev/nu
 process.env.NODE_ENV = 'test';
 process.env.RATE_LIMIT_STORAGE = 'memory';
 process.env.NODIA_STOREFRONT_DOMAIN_CHALLENGE_KEY = randomBytes(32).toString('hex');
+const rendererKey = randomBytes(32).toString('hex');
+process.env.NODIA_STOREFRONT_INTERNAL_TOKEN = rendererKey;
 
 const { EcommerceModule } = await import('../dist/ecommerce/ecommerce.module.js');
+const { EcommerceDomainsService } = await import('../dist/ecommerce/domains/ecommerce-domains.service.js');
 const { EcommerceDomainVerifier } = await import('../dist/ecommerce/domains/ecommerce-domain-verifier.service.js');
 const { domainChallengeDigest } = await import('../dist/ecommerce/domains/ecommerce-domain-challenge.js');
 const { CreateEcommerceStores1794260000000 } = await import('../dist/migrations/1794260000000-CreateEcommerceStores.js');
@@ -20,6 +23,9 @@ const { AddEcommerceStoreAdministration1794300000000 } =
   await import('../dist/migrations/1794300000000-AddEcommerceStoreAdministration.js');
 const { AddEcommerceDomainVerification1794310000000 } =
   await import('../dist/migrations/1794310000000-AddEcommerceDomainVerification.js');
+const { AllowManagedEcommercePagesDomains1794370000000 } =
+  await import('../dist/migrations/1794370000000-AllowManagedEcommercePagesDomains.js');
+const { businessAccessTestSession } = await import('./fixtures/business-access.fixture.mjs');
 const { withBusinessHttpLab } = await import('./fixtures/business-cash-http.fixture.mjs');
 
 const naranjo = { id: randomUUID(), name: 'Almacén Naranjo', actor: '1' };
@@ -60,11 +66,13 @@ await withBusinessHttpLab({
     CreateEcommerceStorefrontBootstrap1794290000000,
     AddEcommerceStoreAdministration1794300000000,
     AddEcommerceDomainVerification1794310000000,
+    AllowManagedEcommercePagesDomains1794370000000,
   ],
 }, async ({ source, startHttp }) => {
   // This is the same scoped identity constraint installed by the Business baseline.
   await source.query('CREATE UNIQUE INDEX IF NOT EXISTS uq_business_collaborator_user ON business_collaborators (business_id, user_id)');
-  assert.equal((await source.runMigrations()).length, 5);
+  assert.equal((await source.runMigrations()).length, 6);
+  await source.undoLastMigration();
   await source.undoLastMigration();
   const [legacyStore] = await source.query(
     'INSERT INTO ecommerce_stores (business_id, display_name) VALUES ($1, $2) RETURNING id', [bruma.id, bruma.name],
@@ -73,7 +81,7 @@ await withBusinessHttpLab({
     "INSERT INTO ecommerce_store_domains (business_id, store_id, hostname, state) VALUES ($1, $2, 'legacy-bruma.ecommerce.test', 'active') RETURNING id",
     [bruma.id, legacyStore.id],
   );
-  assert.equal((await source.runMigrations()).length, 1);
+  assert.equal((await source.runMigrations()).length, 2);
   assert.deepEqual(await source.query(
     'SELECT id, state, version, verified_at FROM ecommerce_store_domains WHERE id = $1', [legacyDomain.id],
   ), [{ id: legacyDomain.id, state: 'active', version: '1', verified_at: null }]);
@@ -96,7 +104,11 @@ await withBusinessHttpLab({
     },
     checkTls: async hostname => tls.get(hostname) ?? null,
   };
-  const send = await startHttp({ overrides: [[EcommerceDomainVerifier, verifier]] });
+  let domains;
+  const send = await startHttp({
+    overrides: [[EcommerceDomainVerifier, verifier]],
+    configureApp: app => { domains = app.get(EcommerceDomainsService); },
+  });
   const setup = async shop => expectResponse(await send('POST', '/ecommerce/stores', shop.actor, {
     businessId: shop.id, displayName: shop.name, defaultLocale: 'es-CL', baseCurrency: 'CLP',
     timeZone: 'America/Santiago', templateKey: 'standard',
@@ -264,10 +276,100 @@ await withBusinessHttpLab({
     );
     assert.ok(audit.length > 0 && audit.every(event => event.actor_id === null));
     assert.equal(JSON.stringify(audit).includes(initial.challenge.value), false);
+    await source.undoLastMigration();
     await assert.rejects(source.undoLastMigration(), /ecommerce:domain_verification_rollback_would_lose_data/);
+    assert.equal((await source.runMigrations()).length, 1);
+
+    const pilotHost = 'nodia-ecommerce-pilot.pages.dev';
+    const credentials = { accountId: 'a'.repeat(32), apiToken: 'test-only/pages-token', projectId: randomUUID() };
+    const managed = { businessId: naranjo.id, storeId: storeA.id, requestKey: randomUUID() };
+    const operator = { userId: '3', sessionId: businessAccessTestSession('3') };
+    const assertBindError = (action, code) => assert.rejects(action, error => error.getResponse().code === code);
+    const realFetch = globalThis.fetch;
+    let projectHost = 'foreign.pages.dev';
+    let pilotHealthy = false;
+    globalThis.fetch = async (url, options) => {
+      if (url === 'https://api.cloudflare.com/client/v4/accounts/' + credentials.accountId + '/pages/projects/nodia-ecommerce-pilot') {
+        assert.equal(new Headers(options.headers).get('authorization'), 'Bearer ' + credentials.apiToken);
+        assert.equal(options.redirect, 'error');
+        return Response.json({ success: true, errors: [], result: {
+          id: credentials.projectId, name: 'nodia-ecommerce-pilot', subdomain: projectHost,
+          production_branch: 'piloto', source: null,
+        } });
+      }
+      if (url === 'https://' + pilotHost + '/') {
+        assert.equal(options.method, 'HEAD');
+        assert.equal(new Headers(options.headers).has('authorization'), false);
+        return new Response(null, { status: pilotHealthy ? 200 : 503 });
+      }
+      return realFetch(url, options);
+    };
+    try {
+      expectResponse(await register(bruma, storeB, pilotHost), 409, 'DOMAIN_NOT_VERIFIABLE');
+      await assertBindError(
+        domains.bindManagedPagesDomain(operator, managed, credentials), 'MANAGED_PAGES_PROJECT_MISMATCH',
+      );
+      projectHost = pilotHost;
+      await assertBindError(
+        domains.bindManagedPagesDomain(operator, managed, credentials), 'MANAGED_PAGES_HTTPS_UNAVAILABLE',
+      );
+      pilotHealthy = true;
+      await assertBindError(domains.bindManagedPagesDomain(
+        { userId: '1', sessionId: businessAccessTestSession('1') }, managed, credentials,
+      ), 'MANAGED_PAGES_OPERATOR_REQUIRED');
+      await assert.rejects(domains.bindManagedPagesDomain(
+        operator, { ...managed, storeId: storeB.id }, credentials,
+      ), { status: 404 });
+      assert.equal((await list(naranjo, storeA)).some(item => item.hostname === pilotHost), false);
+
+      const bound = await domains.bindManagedPagesDomain(operator, managed, credentials);
+      assert.deepEqual(await domains.bindManagedPagesDomain(operator, managed, credentials), bound);
+      assert.equal(bound.domain.state, 'active');
+      assert.equal(bound.domain.isCanonical, true);
+      assert.equal(bound.domain.challenge, null);
+      assert.ok(bound.domain.verifiedAt && bound.domain.tlsCheckedAt);
+      await assertBindError(domains.bindManagedPagesDomain(operator, {
+        ...managed, businessId: bruma.id, storeId: storeB.id, requestKey: randomUUID(),
+      }, credentials), 'DOMAIN_IN_USE');
+      assert.equal(expectResponse(await send(
+        'GET', '/ecommerce/stores/' + storeA.id + '?businessId=' + naranjo.id, naranjo.actor,
+      ), 200).store.state, 'paused');
+
+      await source.query(
+        'INSERT INTO ecommerce_storefront_publications (business_id,store_id,revision,projection) VALUES ($1,$2,1,$3)',
+        [naranjo.id, storeA.id, {
+          displayName: naranjo.name, locale: 'es-CL', currency: 'CLP', timeZone: 'America/Santiago',
+          templateKey: 'standard', templateVersion: 1, theme: { background: '#fffdfa', accent: '#995312' },
+          content: {
+            home: { title: naranjo.name, text: 'Bienvenidos.' }, products: { title: 'Productos', text: '' }, about: null,
+          },
+        }],
+      );
+      const bootstrap = host => send('GET', '/ecommerce/storefront/bootstrap', null, undefined, {
+        'X-Nodia-Storefront-Key': rendererKey, 'X-Nodia-Storefront-Host': host,
+      });
+      const storefront = expectResponse(await bootstrap(pilotHost), 200);
+      assert.equal(storefront.host, pilotHost);
+      assert.equal(storefront.storeId, storeA.id);
+      assert.equal(storefront.acceptsNewOrders, false);
+      expectResponse(await bootstrap('foreign.pages.dev'), 404, 'STORE_NOT_FOUND');
+      const [{ actor_id: actorId, changes: proof }] = await source.query(
+        "SELECT actor_id, changes FROM ecommerce_store_audit WHERE action='bind_managed_pages_domain' AND resource_id=$1",
+        [bound.domain.id],
+      );
+      assert.equal(actorId, operator.userId);
+      assert.equal(proof.projectId, credentials.projectId);
+      assert.equal(proof.verificationMethod, 'cloudflare_pages');
+      assert.equal(JSON.stringify(proof).includes(credentials.apiToken), false);
+      expectResponse(await command(naranjo, storeA, bound.domain, 'revoke', { reason: 'Managed test complete' }), 200);
+      expectResponse(await bootstrap(pilotHost), 404, 'STORE_NOT_FOUND');
+      await assert.rejects(source.undoLastMigration(), /ecommerce:managed_pages_rollback_would_lose_proof/);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
   } finally {
     release();
   }
 });
 
-console.log('PASS domains HTTP authorization, DNS/TLS state decisions, lease, canonical, audit and revocation');
+console.log('PASS domains HTTP authorization, DNS/TLS decisions, managed Pages binding, lease, canonical, audit and revocation');

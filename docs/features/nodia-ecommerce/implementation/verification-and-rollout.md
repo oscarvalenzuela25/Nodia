@@ -194,6 +194,43 @@ esquema, recursos y versiones. El mismo proceso puede dar de alta dos
 tiendas sin rebuild de aplicación. La reversión se califica por
 configuración, storefront y Server/worker compatible.
 
+### Preparación de F1.1 en Pages
+
+El artefacto de preview se genera con Naranjo y Bruma en el laboratorio
+y contiene únicamente las rutas de la tienda autorizada. El exportador
+lee el sitemap y la revisión mediante el contrato privado de Server.
+Los eventos de productos, precio, publicación y retiro reutilizan las
+rutas de la revisión anterior que conservan contenido. Antes de cerrar el
+paquete, el exportador vuelve a consultar host, tienda y revisión.
+El recibo de entrega se registra después de verificar las URLs en Pages.
+[Operación del preview](../../../../ops/ci/README.md#preview-de-nodia-ecommerce-en-cloudflare-pages) ·
+[Recibo del despliegue](../../../evidence/ecommerce-f1-20-pages-preview-20261211.md).
+
+La captura estática de preview cubre Inicio, Productos, categorías,
+fichas y secciones con enlaces a documentos. Búsqueda, variantes por
+query y paginación requieren el origen y quedan fuera de esta captura.
+El paso al catálogo real debe calificar esas rutas y la retirada
+efectiva también en despliegues históricos. Los previews se alimentan
+sólo con datos sintéticos.
+
+El operador puede preparar el vínculo Pages tras aplicar
+`1794370000000`, con un token de Pages de lectura, una sesión vigente
+de `super_admin` en `NODIA_ECOMMERCE_ADMIN_ACCESS_TOKEN` y la
+configuración explícita de autenticación y PostgreSQL del release.
+
+```sh
+node dist/ecommerce/domains/bind-ecommerce-pages-domain.cli.js \
+  --business-id <uuid> --store-id <uuid> --project-id <project-id> \
+  --request-key <uuid-v4> --apply
+```
+
+`CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` se suministran sólo
+al comando. El proveedor debe confirmar proyecto, hostname, rama
+`piloto` y HTTPS. La transacción acredita el ámbito negocio y tienda,
+conserva el dominio canónico existente y registra el recibo y la
+auditoría. La vinculación real y el alta pública corresponden a EC-F1-21.
+[Consulta de proyecto Pages](https://developers.cloudflare.com/api/pages/methods/get/).
+
 ## EC-F1-21 — Habilitar las tiendas del piloto
 
 **Entrada.** F1-19 y F1-20 por alcance. Para F1.1, usar el perfil
