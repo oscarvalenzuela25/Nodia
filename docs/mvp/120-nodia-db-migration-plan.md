@@ -310,7 +310,7 @@ mientras haya un release anterior elegible; si una versión de IndexedDB
 impide volver al build previo, conservar el schema durante la ventana o
 entregar y ensayar una restauración explícita antes de promover.
 
-## 5. Apariencia, idioma y diseño con Google
+## 5. Apariencia, idioma y Modern Web Guidance
 
 - Extraer del código real `src/providers/MUIProvider.tsx`, `src/theme/`,
   `src/themes/`, `src/store/configStore.tsx` y
@@ -334,37 +334,48 @@ entregar y ensayar una restauración explícita antes de promover.
   Verificar portales MUI/Emotion con **dir** correcto y coordenadas
   estables en el lienzo. Alternar las tres preferencias con el
   inspector o DBML abiertos conserva selección, texto, foco y undo.
-- Abrir las [skills de Client](../../nodia-client/AGENTS.md#skills-locales-y-prioridad-sobre-superpowers)
-  antes de implementar. Usar **frontend-quality**, **create-component**,
-  **frontend-design**, **composition-patterns**, **responsive-design**,
-  **accessibility**, **modern-web-guidance**, y las de tipos, Vitest,
-  Vite y rendimiento React según alcance. Para Google, seguir la
-  revisión de [Modern Web Guidance](../../nodia-client/skills/modern-web-guidance/SKILL.md)
-  registrada en [skills-lock](../../nodia-client/skills/skills-lock.json)
-  (GoogleChrome/modern-web-guidance, `64a6d708f5a43f2cd3fde5d4d7db3905ba1bdf65`).
-  Leer las guías locales **size-aware-styling**, **dialog**, **menu**,
-  **dark-mode**, **drag**, **motion**, **identify-inp-causes** y
-  **defer-rendering-heavy-content** por sus usos concretos. Registrar
-  por pantalla qué patrón se aplicó y qué fallback se probó.
-- En DB-01 usar [Stitch de Google Labs](https://blog.google/innovation-and-ai/models-and-research/google-labs/stitch-ai-ui-design/)
-  con los prompts de [DESIGN §8 y §9](../../nodia-client/DESIGN.md).
-  Pedir mockups de un **estudio de diagramación** con datos sintéticos
-  en 1440 y 390 px, ambos modos: inicio con alta/importar, editor activo
-  con biblioteca e inspector, DBML/diagnósticos, crear/elegir destino,
-  reautorizar carpeta, importar con previsualización y error de
-  guardado. Guardar el prompt, revisión y enlaces en el ticket. Guardar capturas fuera de Git según
-  la [política de evidencia](../evidence/README.md). Trasladar el criterio
-  visual a componentes MUI y tokens reales en la implementación.
-- En escritorio, lienzo dominante con navegador de entidades y
-  biblioteca colapsables, inspector contextual y toolbar con acciones
-  frecuentes. En móvil, canvas de altura disponible con zoom accesible
-  y paneles a demanda; una superficie modal a la vez. Evitar scroll
-  horizontal global, acciones sólo en hover y overlays que ocultan
-  foco o el teclado. Comprobar objetivos táctiles de 44 px. Mantener indicadores que el usuario puede
-  interpretar (guardado, estado del archivo, problemas) y evitar copy
-  decorativo. Iconos con etiqueta, contraste WCAG 2.2 AA y zoom al
-  200 %. Proporcionar botones para mover, reordenar y enlazar sin
-  arrastre, accesibles con puntero simple y teclado. [WCAG 2.2, arrastre](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html).
+- Leer [DESIGN.md](../../nodia-client/DESIGN.md) y las
+  [skills de Client](../../nodia-client/AGENTS.md#skills-locales-y-prioridad-sobre-superpowers)
+  antes de diseñar la interfaz. Aplicar la
+  [matriz de Modern Web Guidance](../../nodia-client/AGENTS.md#modern-web-guidance)
+  de Client. Empezar por las guías locales de la
+  [skill](../../nodia-client/skills/modern-web-guidance/SKILL.md)
+  (GoogleChrome/modern-web-guidance,
+  `64a6d708f5a43f2cd3fde5d4d7db3905ba1bdf65`). Para un patrón que
+  no cubre la matriz, buscar una guía por comportamiento. Si hace falta
+  el CLI, usar la versión publicada que corresponde a la revisión fijada
+  en [skills-lock](../../nodia-client/skills/skills-lock.json). Adaptar las
+  decisiones a MUI, Emotion y el tema. Aplicar `create-component`,
+  `frontend-quality`, `frontend-design`, `composition-patterns`,
+  `responsive-design` y `accessibility` según el cambio. Consultar las
+  guías de tipos, Vitest, Vite y rendimiento React según alcance.
+  Registrar la guía, la decisión y la prueba por interacción.
+
+### Diseño del espacio de trabajo
+
+En escritorio, dar prioridad al lienzo e incluir biblioteca de diagramas,
+navegador de entidades plegable e inspector contextual. En móvil,
+mantener el lienzo con zoom accesible y abrir biblioteca e inspector en
+paneles a demanda. Mostrar una superficie modal por vez y comprobar que
+el teclado virtual deja visible el control enfocado. Evitar scroll
+horizontal global y acciones que dependan de hover. Mantener los
+objetivos táctiles de 44 px, nombres accesibles, foco visible,
+contraste WCAG 2.2 AA y uso al 200 % de zoom. Mostrar estado de
+guardado, permiso del archivo y diagnósticos con texto breve.
+
+Revisar con datos sintéticos a 1440 y 390 px en claro y oscuro. Incluir
+inicio con alta/importación, modelo activo, DBML y diagnósticos, elección
+de destino, reautorización de carpeta, importación con vista previa y
+error de guardado. La propuesta visual puede expresarse con el mismo
+shell MUI del editor. Conservar decisiones y enlaces en el ticket. Guardar capturas fuera de Git según la [política de evidencia](../evidence/README.md).
+
+| Interacción | Regla de diseño y comprobación | Guía local |
+| --- | --- | --- |
+| Inspector y biblioteca | Componer cada panel para el ancho disponible, con disposición apilada usable como base. Usar consultas de contenedor cuando aporten valor. Estrechar el inspector en escritorio y comprobar foco, acciones, scroll local y selección. | [Estilos por ancho del contenedor](../../nodia-client/skills/modern-web-guidance/guides/css/size-aware-styling.md) |
+| Confirmación de borrado y reemplazo | Mantener un diálogo MUI con nombre accesible y foco inicial en la acción segura. Probar tabulación, Escape y retorno al disparador. Si falla una operación, conservar texto, valores y contexto de reintento. | [Diálogos](../../nodia-client/skills/modern-web-guidance/guides/ui-components/dialog.md) |
+| Tema e inicio | Declarar los dos esquemas en HTML y aplicar `color-scheme` en la raíz según el modo efectivo de Nodia. Verificar controles nativos, scrollbars y recarga en frío de ambos modos sin reiniciar el editor. | [Tema oscuro](../../nodia-client/skills/modern-web-guidance/guides/visual-design/dark-mode.md) |
+| Mover entidades, enlazar y reordenar campos | Dar un asa identificable y limitar a ella el bloqueo de gestos nativos. Limpiar estado del arrastre al perder captura o cancelar. Exponer las mismas operaciones con teclado y botones de clic/toque. Comprobar que seleccionar texto y tocar controles dentro de los nodos conserva su comportamiento. | [Arrastre](../../nodia-client/skills/modern-web-guidance/guides/ui-behaviors/drag.md) · [WCAG 2.2, arrastre](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) |
+| Respuesta del editor | Medir apertura del inspector y acciones del lienzo. Separar espera de entrada, procesamiento y presentación para decidir dónde optimizar. Si se difiere el render de listados fuera de pantalla, reservar su tamaño y verificar alcance secuencial por teclado. Mantener reintento local para chunks. | [Diagnóstico de INP](../../nodia-client/skills/modern-web-guidance/guides/performance/identify-inp-causes.md) · [Renderizado diferido](../../nodia-client/skills/modern-web-guidance/guides/performance/defer-rendering-heavy-content.md) |
 
 ## 6. CI/CD a Cloudflare
 
@@ -510,11 +521,12 @@ contrato de retención. [Eventos de Actions](https://docs.github.com/en/actions/
   Extraer e integrar el paquete de preferencias y ejecutar ambas
   instalaciones y builds limpios. Conservar controles y catálogos
   en la entrada de Client. Registrar una sola copia de React por app.
-- [ ] Aplicar §5 para producir mockups, jerarquía, estados y layout
-  móvil. Implementar tokens del canvas, tres selectores y locale RTL
-  de control. Agregar catálogo de idiomas histórico según licencia
-  y normalización. Preparar portales, errores de preferencia y
-  reintento de cargas diferidas.
+- [ ] Diseñar el espacio de trabajo según §5. Vincular cada decisión
+  de interfaz con la guía local de Modern Web Guidance que la orienta
+  y con su prueba. Implementar los tokens del lienzo, los tres
+  selectores y un idioma RTL de control. Agregar el catálogo histórico
+  según licencia y normalización. Preparar portales, recuperación ante
+  fallos de preferencias y reintento de cargas diferidas.
 - **Salida:** SPA con deep links, cambios de tema/idioma persistentes,
   estados del shell y regresiones de Client. Cierra QA-PREF y base de
   QA-ROUTE antes de integrar almacenamiento.
