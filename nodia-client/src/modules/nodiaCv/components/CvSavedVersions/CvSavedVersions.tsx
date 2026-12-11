@@ -16,9 +16,9 @@ import QueryErrorAlert from "../../../../components/QueryErrorAlert";
 import useAuthStore from "../../../../store/authStore";
 import { useCvHttpNotice } from "../../infrastructure/generations";
 import { cvPdfErrorMessage, isCvVersionNameConflict, notifyCvPdfError } from "../../infrastructure/pdfFeedback";
-import { cvVersionsPageSize, deleteCvVersion, listCvVersions, readCvVersion, renameCvVersion, type CvVersionSummary } from "../../infrastructure/pdfVersions";
+import { cvVersionLanguages, cvVersionsPageSize, deleteCvVersion, listCvVersions, readCvVersion, renameCvVersion, type CvVersionLanguage, type CvVersionSummary } from "../../infrastructure/pdfVersions";
 import { profileAccessDenied, useProfileScope } from "../../infrastructure/profiles";
-import { cvHttpStatus, type CvGenerationView } from "../../infrastructure/useCvGenerationWorkflow";
+import { cvHttpStatus } from "../../infrastructure/useCvGenerationWorkflow";
 import { cvPrimaryHover } from "../CvGeneration/styles";
 import CvVersionNameDialog from "../CvVersionNameDialog";
 import CvSavedVersionDetail from "./CvSavedVersionDetail";
@@ -27,9 +27,13 @@ import { cvVersionLabel } from "./versionPresentation";
 
 const touch = { minWidth: 44, minHeight: 44 };
 const wrap = { overflowWrap: "anywhere" };
-type Props = { onDenial: () => void; onGoToGeneration: () => void; onEditCopy: (copy: CvGenerationView) => void };
+type Props = {
+  onDenial: () => void;
+  onGoToGeneration: () => void;
+  onEdit: (version: CvVersionSummary, language: CvVersionLanguage) => void;
+};
 
-export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy }: Props) {
+export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit }: Props) {
   const { t, i18n } = useTranslation("nodiaCv");
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down("sm"));
@@ -158,6 +162,9 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
 
   const renameConflict = isCvVersionNameConflict(renameError);
   const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium" });
+  const list = new Intl.ListFormat(i18n.resolvedLanguage);
+  const languageLabel = (version: CvVersionSummary) =>
+    list.format(cvVersionLanguages(version).map(language => t(`document_language.${language}`)));
   const rows = data?.items ?? [];
   if (denied) return null;
   return (
@@ -188,7 +195,7 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
                   { key: "profile", label: t("fields.profile_name"), value: version.profile_name, fullWidth: true },
                   ...(version.vacancy_company ? [{ key: "company", label: t("fields.company"), value: version.vacancy_company, fullWidth: true }] : []),
                   { key: "template", label: t("pdf_template"), value: t(`pdf_templates.${version.template}`) },
-                  { key: "language", label: t("generation_language"), value: t(`document_language.${version.language}`) },
+                  { key: "language", label: t("generation_language"), value: languageLabel(version) },
                   { key: "created", label: t("version_created"), value: date.format(new Date(version.created_at)), fullWidth: true },
                 ]}
                 primaryAction={{ key: "open", label: t("version_open"), icon: <VisibilityOutlined />, onClick: () => setOpened(version) }}
@@ -216,7 +223,7 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
                   <TableCell sx={wrap}>{version.profile_name}</TableCell>
                   <TableCell sx={wrap}>
                     <Typography variant="body2">{t(`pdf_templates.${version.template}`)}</Typography>
-                    <Typography variant="caption" color="text.secondary">{t(`document_language.${version.language}`)}</Typography>
+                    <Typography variant="caption" color="text.secondary">{languageLabel(version)}</Typography>
                   </TableCell>
                   <TableCell>{date.format(new Date(version.created_at))}</TableCell>
                   <TableCell align="right">
@@ -255,7 +262,7 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEditCopy
         </Stack>
       )}
       {opened && <CvSavedVersionDetail key={opened.id} target={opened} onClose={() => setOpened(null)}
-        onMissing={onDetailMissing} onDelete={() => requestRemoval(opened)} onDenial={onDenial} onEditCopy={onEditCopy} />}
+        onMissing={onDetailMissing} onDelete={() => requestRemoval(opened)} onDenial={onDenial} onEdit={onEdit} />}
       {renaming && (
         <CvVersionNameDialog mode="rename" initialName={cvVersionLabel(renaming, t)} busy={renameBusy}
           fieldError={renameConflict ? t("version_name_conflict") : null}

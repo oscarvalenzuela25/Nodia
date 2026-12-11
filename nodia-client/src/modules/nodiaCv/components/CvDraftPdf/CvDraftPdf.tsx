@@ -30,6 +30,8 @@ type Props = {
   revision: number;
   language: CvPdfArtifact["language"];
   nameTitle: string;
+  alternate?: { generationId: string; revision: number; language: CvPdfArtifact["language"] };
+  waitingForLanguage?: boolean;
   initialTemplate?: CvPdfTemplate;
   active: boolean;
   disabled: boolean;
@@ -42,7 +44,7 @@ type Props = {
 };
 
 export default function CvDraftPdf({
-  ref, generationId, revision, language, nameTitle, initialTemplate = cvDefaultPdfTemplate, active, disabled,
+  ref, generationId, revision, language, nameTitle, alternate, waitingForLanguage, initialTemplate = cvDefaultPdfTemplate, active, disabled,
   onDenial, onRefresh, onOpenVersions, onSaved, onSavingChange, onTemplateChange,
 }: Props) {
   const { t } = useTranslation("nodiaCv");
@@ -178,7 +180,7 @@ export default function CvDraftPdf({
   const requestName = async (prepared = result): Promise<boolean | null> => {
     if (savedNumber !== undefined) return true;
     const exact = prepared?.artifact;
-    if (!active || disabled || !currentView() || !exact || prepared.bytes?.sha256 !== exact.sha256 ||
+    if (!active || disabled || waitingForLanguage || !currentView() || !exact || prepared.bytes?.sha256 !== exact.sha256 ||
       !matchesCurrentDraft(exact) || stale || flight.current || saveLock.current || resolveName.current) return false;
     setSaveError(null);
     return new Promise(resolve => {
@@ -189,17 +191,31 @@ export default function CvDraftPdf({
 
   const save = async (prepared: ArtifactState, name: string): Promise<void> => {
     const exact = prepared.artifact;
-    if (!active || disabled || !currentView() || prepared.bytes?.sha256 !== exact.sha256 ||
+    if (!active || disabled || waitingForLanguage || !currentView() || prepared.bytes?.sha256 !== exact.sha256 ||
       !matchesCurrentDraft(exact) || stale || saveLock.current) return;
-    const identity = JSON.stringify([exact.id, name]);
+    const identity = JSON.stringify([exact.id, alternate?.generationId, alternate?.revision, name]);
     const key = saveKeys.current.get(identity) ?? crypto.randomUUID();
     saveKeys.current.set(identity, key);
     saveLock.current = true;
     onSavingChange?.(true);
     setSaving(true);
     setSaveError(null);
+    let sent = false;
     try {
-      const version = await saveCvVersion(exact, key, { version: scope[2] }, name);
+      const context = { version: scope[2] };
+      let companion: CvPdfArtifact | undefined;
+      if (alternate) {
+        companion = await prepareCvPdf(alternate.generationId, {
+          revision: alternate.revision, language: alternate.language, template,
+        }, context);
+        await fetchCvDraftPdf(companion, context);
+        if (!currentView()) return;
+      }
+      const primary = companion?.language === "es" ? companion : exact;
+      const secondary = primary === exact ? companion : exact;
+      sent = true;
+      const version = secondary ? await saveCvVersion(primary, key, context, name, secondary)
+        : await saveCvVersion(primary, key, context, name);
       if (!sameActor()) return;
       void cache.invalidateQueries({ queryKey: [...scope, "versions"] });
       sileo.success({ title: t("version_saved", { number: version.version_number }) });
@@ -213,7 +229,7 @@ export default function CvDraftPdf({
       if (sameActor()) {
         if (mounted.current) {
           if (profileAccessDenied(error) || cvHttpStatus(error) === 410 || cvHttpStatus(error) === 404) setResult(null);
-          setAmbiguousName(profileWriteMayHaveCommitted(error) ? name : undefined);
+          setAmbiguousName(sent && profileWriteMayHaveCommitted(error) ? name : undefined);
           setSaveError(error);
         }
         notifyCvPdfError(error, onDenial);
@@ -228,7 +244,7 @@ export default function CvDraftPdf({
   };
 
   const saveForExit = async () => {
-    if (!active || disabled || !currentView() || stale || flight.current || saveLock.current) return false;
+    if (!active || disabled || waitingForLanguage || !currentView() || stale || flight.current || saveLock.current) return false;
     if (savedNumber !== undefined) return true;
     const prepared = result?.bytes && matchesCurrentDraft(result.artifact) ? result : await prepare();
     return prepared ? requestName(prepared) : false;
@@ -276,14 +292,14 @@ export default function CvDraftPdf({
         </Stack>
       ) : (
         <Button variant="contained" startIcon={<SaveOutlined />} loading={saving}
-          disabled={!result?.bytes || disabled || stale || preparing} onClick={() => void requestName()}
+          disabled={!result?.bytes || disabled || waitingForLanguage || stale || preparing} onClick={() => void requestName()}
           sx={[{ ...action, alignSelf: { sm: "flex-start" } }, cvPrimaryHover]}>
           {t("version_save")}
         </Button>
       )}
       {nameTarget && (
         <CvVersionNameDialog mode="save" busy={saving} preparing={nextNumber.isFetching}
-          submitDisabled={disabled || stale || namePendingArtifactUnavailable}
+          submitDisabled={disabled || waitingForLanguage || stale || namePendingArtifactUnavailable}
           initialName={ambiguousName ?? (nextNumber.data === undefined ? undefined : cvVersionDefaultName(nextNumber.data, nameTitle, t))}
           error={saveError && !isCvVersionNameConflict(saveError) ? cvPdfErrorMessage(saveError) :
             namePendingArtifactUnavailable ? t("pdf_stale") :

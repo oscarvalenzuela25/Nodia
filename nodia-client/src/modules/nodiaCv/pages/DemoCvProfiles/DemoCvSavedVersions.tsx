@@ -1,8 +1,11 @@
 import { useCallback, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Box, Button, LinearProgress, Pagination, Paper, Stack, Typography } from "@mui/material";
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import SyncOutlined from "@mui/icons-material/SyncOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
@@ -11,15 +14,18 @@ import BaseModal from "../../../../components/BaseModal";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
 import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../../demo/demoQuerySync";
-import { withVisitorAccess } from "../../../../demo/demoStorage";
 import CvSavedTemplatePreview from "../../components/CvSavedVersions/CvSavedTemplatePreview";
+import CvVersionLanguageSelect from "../../components/CvSavedVersions/CvVersionLanguageSelect";
 import CvVersionRenameButton from "../../components/CvSavedVersions/CvVersionRenameButton";
 import { cvVersionLabel } from "../../components/CvSavedVersions/versionPresentation";
 import CvVersionNameDialog from "../../components/CvVersionNameDialog";
 import { DemoCvPdfError } from "../../infrastructure/demoCvPdfDocument";
-import { DemoCvVersionError, deleteDemoCvVersion, listDemoCvVersions, readDemoCvVersion, renameDemoCvVersion,
-  type DemoCvVersion, type DemoCvVersionSummary } from "../../infrastructure/demoCvVersions";
-import { cvVersionsPageSize, type CvPdfTemplate } from "../../infrastructure/pdfVersions";
+import {
+  DemoCvVersionError, deleteDemoCvVersion, duplicateDemoCvVersion, listDemoCvVersions,
+  readDemoCvPreview, readDemoCvVersion, renameDemoCvVersion, syncDemoCvVersion,
+  type DemoCvVersion, type DemoCvVersionSummary,
+} from "../../infrastructure/demoCvVersions";
+import { cvVersionLanguages, cvVersionsPageSize, type CvVersionLanguage } from "../../infrastructure/pdfVersions";
 import { ProfileNotice, profileAction } from "./styles";
 import useDemoCvLifetime from "./useDemoCvLifetime";
 
@@ -32,19 +38,22 @@ function errorKey(error: unknown) {
   return demoStorageErrorKey(error);
 }
 
-async function loadDemoVersionPreview(version: DemoCvVersion, template: CvPdfTemplate, signal: AbortSignal) {
-  return withVisitorAccess(signal, async scope => {
-    if (version.template === template) return { description: version, bytes: version.bytes };
-    const { generateDemoCvPdf } = await import("../../infrastructure/demoCvPdf");
-    return generateDemoCvPdf(version.profile, { template, language: version.language, signal: scope });
-  });
-}
+type ContentAction =
+  | { kind: "duplicate"; requestKey: string }
+  | { kind: "sync" };
 
-export default function DemoCvSavedVersions({ onGoToGeneration }: { onGoToGeneration: () => void }) {
+type Props = {
+  onGoToGeneration: () => void;
+  onEdit: (id: string, language: CvVersionLanguage) => void;
+};
+
+export default function DemoCvSavedVersions({ onGoToGeneration, onEdit }: Props) {
   const { t, i18n } = useTranslation("nodiaCv");
   const client = useQueryClient();
   const [page, setPage] = useState(1);
   const [opened, setOpened] = useState<DemoCvVersionSummary>();
+  const [languageChoice, setLanguageChoice] = useState<CvVersionLanguage>();
+  const [contentAction, setContentAction] = useState<ContentAction>();
   const [removing, setRemoving] = useState<DemoCvVersionSummary>();
   const [renaming, setRenaming] = useState<DemoCvVersionSummary>();
   const [renameBusy, setRenameBusy] = useState(false);
@@ -52,6 +61,7 @@ export default function DemoCvSavedVersions({ onGoToGeneration }: { onGoToGenera
   const lifetime = useDemoCvLifetime();
   const deleteLock = useRef(false);
   const renameLock = useRef(false);
+  const contentLock = useRef(false);
   const section = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const versions = useQuery({
@@ -73,16 +83,31 @@ export default function DemoCvSavedVersions({ onGoToGeneration }: { onGoToGenera
     retry: false,
     mutationFn: ({ id, signal }: { id: string; signal: AbortSignal }) => deleteDemoCvVersion(id, signal),
   });
+  const content = useMutation({
+    gcTime: 0,
+    networkMode: "always",
+    retry: false,
+    mutationFn: ({ action, version, signal }: { action: ContentAction; version: DemoCvVersion; signal: AbortSignal }) =>
+      action.kind === "duplicate" ? duplicateDemoCvVersion(version.id, action.requestKey, signal) : syncDemoCvVersion(version, signal),
+  });
   const pages = Math.max(1, Math.ceil((versions.data?.length ?? 0) / cvVersionsPageSize));
   const currentPage = Math.min(pages, page);
   const first = (currentPage - 1) * cvVersionsPageSize;
   const rows = versions.data?.slice(first, first + cvVersionsPageSize) ?? [];
-  const busy = versions.isFetching || remove.isPending || renameBusy;
+  const busy = versions.isFetching || remove.isPending || renameBusy || content.isPending;
   const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium" });
   const listError = versions.isError && errorKey(versions.error);
   const detailError = detail.isError && errorKey(detail.error);
   const deleteError = remove.isError && errorKey(remove.error);
   const saved = detail.data;
+  const openedVersion = saved ?? opened;
+  const languages = openedVersion ? cvVersionLanguages(openedVersion) : [];
+  const language = languageChoice && languages.includes(languageChoice) ? languageChoice : openedVersion?.language;
+  const detailBusy = detail.isFetching || content.isPending;
+  const contentError = content.isError && errorKey(content.error);
+  const syncTime = saved?.synced_at
+    ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" }).format(new Date(saved.synced_at))
+    : null;
   const renameErrorKey = renameError ? errorKey(renameError) : undefined;
   const renameConflict = renameErrorKey === "nodiaCv:version_name_conflict";
   const reportPreviewError = useCallback((error: unknown) => {
@@ -146,11 +171,38 @@ export default function DemoCvSavedVersions({ onGoToGeneration }: { onGoToGenera
     }
   }
 
+  function askContentAction(kind: ContentAction["kind"]) {
+    content.reset();
+    setContentAction(kind === "duplicate" ? { kind, requestKey: crypto.randomUUID() } : { kind });
+  }
+
+  async function confirmContentAction() {
+    const signal = lifetime.current?.signal;
+    if (!active || !saved || !contentAction || !signal || signal.aborted || contentLock.current || !canUseDemoData()) return;
+    contentLock.current = true;
+    try {
+      await content.mutateAsync({ action: contentAction, version: saved, signal });
+      await notifyDemoChange(client);
+      if (!signal.aborted && canUseDemoData()) {
+        setContentAction(undefined);
+        sileo.success({ title: t(`version_actions.${contentAction.kind}_done`) });
+      }
+    } catch (error) {
+      if (!signal.aborted && canUseDemoData()) {
+        reportPreviewError(error);
+        if (error instanceof DemoCvVersionError && error.key === "nodiaCv:stale_version") void detail.refetch();
+      }
+    } finally {
+      contentLock.current = false;
+    }
+  }
+
   function describeVersion(version: DemoCvVersionSummary) {
+    const versionLanguages = cvVersionLanguages(version).map(candidate => t(`document_language.${candidate}`));
     return t("version_detail_subtitle", {
       profile: version.profile_name,
       template: t(`pdf_templates.${version.template}`),
-      language: t(version.language === "es" ? "generation_spanish" : "generation_english"),
+      language: new Intl.ListFormat(i18n.resolvedLanguage).format(versionLanguages),
     });
   }
 
@@ -182,7 +234,11 @@ export default function DemoCvSavedVersions({ onGoToGeneration }: { onGoToGenera
                   leadingAction={<CvVersionRenameButton label={label} disabled={busy} onClick={() => requestRename(version)} />}
                   status={<Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{describeVersion(version)}</Typography>}
                   fields={[{ key: "created", label: t("version_created"), value: date.format(new Date(version.created_at)) }]}
-                  primaryAction={{ key: "open", label: t("version_open"), icon: <VisibilityOutlined />, onClick: () => setOpened(version) }}
+                  primaryAction={{ key: "open", label: t("version_open"), icon: <VisibilityOutlined />, onClick: () => {
+                    setLanguageChoice(undefined);
+                    setContentAction(undefined);
+                    setOpened(version);
+                  } }}
                   actions={[{ key: "delete", label: t("version_delete"), icon: <DeleteOutlined />, color: "error", onClick: () => {
                     remove.reset();
                     setRemoving(version);
@@ -194,18 +250,53 @@ export default function DemoCvSavedVersions({ onGoToGeneration }: { onGoToGenera
             onChange={(_event, value) => setPage(value)} />}
         </Stack>
       )}
-      {opened && active && (
-        <BaseModal open size="lg" title={cvVersionLabel(saved ?? opened, t)} onClose={() => setOpened(undefined)}
-          subtitle={t("version_preview_context", { profile: opened.profile_name, language: t(`document_language.${opened.language}`) })}>
+      {openedVersion && active && language && (
+        <BaseModal open size="lg" title={cvVersionLabel(openedVersion, t)}
+          onClose={() => { if (!contentLock.current) setOpened(undefined); }}
+          showCloseButton={!content.isPending} disableEscapeKeyDown={content.isPending}
+          subtitle={t("version_preview_context", { profile: openedVersion.profile_name, language: t(`document_language.${language}`) })}
+          actions={<Stack direction={{ xs: "column", sm: "row" }} sx={{ width: "100%", gap: 1, flexWrap: "wrap" }}>
+            <Button variant="contained" startIcon={<EditOutlined />} sx={profileAction}
+              disabled={detailBusy || !saved || Boolean(detailError)} onClick={() => onEdit(openedVersion.id, language)}>
+              {t("version_actions.edit")}
+            </Button>
+            <Button variant="outlined" startIcon={<ContentCopyOutlined />} sx={profileAction}
+              disabled={detailBusy || !saved || Boolean(detailError)} onClick={() => askContentAction("duplicate")}>
+              {t("version_actions.duplicate")}
+            </Button>
+            <Button variant="outlined" color="inherit" sx={profileAction}
+              disabled={content.isPending} onClick={() => setOpened(undefined)}>{t("core:close")}</Button>
+          </Stack>}>
           {detail.isLoading && <Skeleton loading name="demo-cv-version"><Paper variant="outlined" sx={{ height: 148 }} /></Skeleton>}
-          {detailError && <Alert severity="error" action={<Button variant="outlined" color="inherit" disabled={detail.isFetching}
+          {detailError && <Alert severity="error" action={<Button variant="outlined" color="inherit" disabled={detailBusy}
             onClick={() => { void detail.refetch(); }}>{t("core:retry")}</Button>}>{t(detailError)}</Alert>}
-          {saved && !detailError && <CvSavedTemplatePreview key={saved.id} local originalTemplate={saved.template}
-            versionNumber={saved.version_number} queryKey={[...versionsKey, "preview", saved.id, saved.sha256]}
-            load={(template, signal) => loadDemoVersionPreview(saved, template, signal)}
-            describeError={error => t(errorKey(error) ?? "core:server_error_toast")} onError={reportPreviewError}
-            disabled={detail.isFetching} />}
+          {saved && !detailError && (
+            <Stack spacing={2} sx={{ minWidth: 0 }}>
+              <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" } }}>
+                <Button variant="outlined" startIcon={<SyncOutlined />} sx={profileAction}
+                  disabled={detailBusy} onClick={() => askContentAction("sync")}>{t("version_actions.sync")}</Button>
+                <Typography variant="body2" color="text.secondary">
+                  {syncTime ? t("version_actions.synced_at", { date: syncTime }) : t("version_actions.never_synced")}
+                </Typography>
+              </Stack>
+              <CvVersionLanguageSelect languages={languages} value={language} disabled={detailBusy} onChange={setLanguageChoice} />
+              <CvSavedTemplatePreview key={saved.id} local originalTemplate={saved.template} versionNumber={saved.version_number}
+                queryKey={[...versionsKey, "preview", saved.id, saved.content_revision, language, saved.sha256, saved.alternate_sha256]}
+                load={(template, signal) => readDemoCvPreview(saved, language, template, signal)}
+                describeError={error => t(errorKey(error) ?? "core:server_error_toast")} onError={reportPreviewError}
+                disabled={detailBusy} />
+            </Stack>
+          )}
         </BaseModal>
+      )}
+      {contentAction && active && (
+        <ConfirmDialog open autoFocusCancel title={t(`version_actions.${contentAction.kind}`)}
+          message={t(`version_actions.${contentAction.kind}_confirm`)}
+          confirmText={t(`version_actions.${contentAction.kind}`)}
+          onClose={() => { if (!contentLock.current) setContentAction(undefined); }}
+          onConfirm={confirmContentAction} isLoading={content.isPending}>
+          {contentError && <Alert severity="error" sx={{ mt: 1.5 }}>{t(contentError)}</Alert>}
+        </ConfirmDialog>
       )}
       {renaming && (
         <CvVersionNameDialog mode="rename" initialName={cvVersionLabel(renaming, t)} busy={renameBusy}

@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV — candidato local del 2026-12-10.** Perfiles y CV
+bilingües, edición en el mismo CV, duplicado, sincronización desde
+el perfil y publicación por enlace. El navegador de GPT comprobó
+la cara pública, la URL estable y las variantes en escritorio y móvil.
+La IA se verificó en el laboratorio con un proveedor controlado.
+[Plan113 §33](113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10) ·
+[Registro](../evidence/nodia-cv-multilingual-local-20261210.md).
+
 **Nodia Ecommerce — EC-F1-02, 2026-12-10.** Market administra ajustes,
 dominios y permisos por tienda. Server comprueba TXT y HTTPS, mantiene
 un único dominio principal y registra cambios con revisión, recibo y

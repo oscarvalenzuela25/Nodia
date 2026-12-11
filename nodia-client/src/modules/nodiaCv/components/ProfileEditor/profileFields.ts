@@ -1,7 +1,7 @@
 import type { FieldArray, FieldArrayPath } from "react-hook-form";
-import type { ProfileForm } from "../../infrastructure/profileSchema";
+import type { ProfileLocaleForm } from "../../infrastructure/profileSchema";
 
-export type ProfileCollection = FieldArrayPath<ProfileForm>;
+export type ProfileCollection = FieldArrayPath<ProfileLocaleForm>;
 type FieldKind = "text" | "area" | "lines" | "month" | "year" | "email" | "tel" | "url" | "status" | "checkbox";
 export type ProfileField = { name: string; kind?: FieldKind; required?: boolean };
 
@@ -16,8 +16,8 @@ export const contactFields: ProfileField[] = [
   { name: "linkedin_url", kind: "url" }, { name: "github_url", kind: "url" }, { name: "portfolio_url", kind: "url" },
 ];
 
-function collection<Name extends ProfileCollection>(name: Name, initial: FieldArray<ProfileForm, Name>,
-  fields: (Omit<ProfileField, "name"> & { name: keyof FieldArray<ProfileForm, Name> & string })[]) {
+function collection<Name extends ProfileCollection>(name: Name, initial: FieldArray<ProfileLocaleForm, Name>,
+  fields: (Omit<ProfileField, "name"> & { name: keyof FieldArray<ProfileLocaleForm, Name> & string })[]) {
   return { name, initial, fields };
 }
 

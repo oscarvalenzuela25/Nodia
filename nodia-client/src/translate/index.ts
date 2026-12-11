@@ -21,6 +21,7 @@ import nodiaAiEs from "./es/nodiaAi.json";
 import nodiaAiErrorsEs from "./es/nodia_ai.json";
 import teacherEs from "./es/teacher.json";
 import nodiaCvEs from "./es/nodiaCv.json";
+import publicCvEs from "./es/publicCv.json";
 import teacherStudyCalendarImportEs from "./es/teacher_study_calendar_import.json";
 import newsEs from "./es/news.json";
 import notificationsEs from "./es/notifications.json";
@@ -45,6 +46,7 @@ import nodiaAiEn from "./en/nodiaAi.json";
 import nodiaAiErrorsEn from "./en/nodia_ai.json";
 import teacherEn from "./en/teacher.json";
 import nodiaCvEn from "./en/nodiaCv.json";
+import publicCvEn from "./en/publicCv.json";
 import teacherStudyCalendarImportEn from "./en/teacher_study_calendar_import.json";
 import newsEn from "./en/news.json";
 import notificationsEn from "./en/notifications.json";
@@ -103,6 +105,7 @@ const resources = {
     nodia_ai: nodiaAiErrorsEs,
     teacher: teacherEs,
     nodiaCv: nodiaCvEs,
+    publicCv: publicCvEs,
     teacher_study_calendar_import: teacherStudyCalendarImportEs,
     news: newsEs,
     notifications: notificationsEs,
@@ -127,6 +130,7 @@ const resources = {
     nodia_ai: nodiaAiErrorsEn,
     teacher: teacherEn,
     nodiaCv: nodiaCvEn,
+    publicCv: publicCvEn,
     teacher_study_calendar_import: teacherStudyCalendarImportEn,
     news: newsEn,
     notifications: notificationsEn,
@@ -160,6 +164,7 @@ i18n
       "nodia_ai",
       "teacher",
       "nodiaCv",
+      "publicCv",
       "teacher_study_calendar_import",
       "news",
       "notifications",

@@ -254,13 +254,15 @@ function comparable(value: string) {
 
 export async function generateDemoCvPdf(
   profile: ProfileRecord,
-  { language, template, signal }: { language: CvPdfLanguage; template: CvPdfTemplate; signal?: AbortSignal },
+  { language, template, signal, document: edited }: {
+    language: CvPdfLanguage; template: CvPdfTemplate; signal?: AbortSignal; document?: CvPdfDocument;
+  },
 ): Promise<{ description: CvPdfDescription; bytes: CvVerifiedBytes }> {
   signal?.throwIfAborted();
   if (!cvPdfTemplateSchema.safeParse(template).success || (language !== "es" && language !== "en")) {
     throw new DemoCvPdfError("pdf_render_failed");
   }
-  const document = composeDemoCvPdf(profile, language, template);
+  const document = edited ?? composeDemoCvPdf(profile, language, template);
   const buffer = await renderPdf(document, templates[template], signal);
   const read = await readPdf(buffer, signal);
   signal?.throwIfAborted();

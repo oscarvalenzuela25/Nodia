@@ -19,9 +19,9 @@ import type {
   NodiaCvProfileListQueryDto,
   UpdateNodiaCvProfileDto,
 } from '../dto/nodia-cv-profile.dto.js';
-import type { NodiaCvProfileEntity } from '../entities/nodia-cv-profile.entity.js';
 import {
   NodiaCvProfilesService,
+  profileDetail,
   profileSummary,
 } from '../nodia-cv-profiles.service.js';
 import { nodiaCvProfileError } from '../policies/nodia-cv-profile-errors.js';
@@ -30,14 +30,7 @@ import {
   readNodiaCvProfile,
   withNodiaCvEntryIds,
 } from '../policies/nodia-cv-profile.js';
-import {
-  NODIA_CV_ROUTE,
-  type NodiaCvProfileDetail,
-} from '../types/nodia-cv-profile.types.js';
-
-function profileDetail(row: NodiaCvProfileEntity): NodiaCvProfileDetail {
-  return { ...profileSummary(row), ...row.data };
-}
+import { NODIA_CV_ROUTE } from '../types/nodia-cv-profile.types.js';
 
 @Injectable()
 export class NodiaCvProfilesUseCase {
@@ -122,7 +115,10 @@ export class NodiaCvProfilesUseCase {
     const { profile } = readNodiaCvProfile(input.profile);
     return this.scope(actor, async (manager, { actorId }) => {
       const row = await this.lockRevision(manager, actorId, id, input.revision);
-      const data = withNodiaCvEntryIds(profile.data, row.data);
+      const legacyUpdate = input.profile.content_language === undefined && input.profile.translations === undefined;
+      const contentLanguage = legacyUpdate ? row.data.content_language : profile.data.content_language;
+      const data = withNodiaCvEntryIds({ ...profile.data, content_language: contentLanguage }, row.data);
+      if (legacyUpdate && row.data.translations) data.translations = row.data.translations;
       return profileDetail(
         await this.profiles.replace(manager, row, { ...profile, data }),
       );
