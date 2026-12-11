@@ -300,7 +300,7 @@ El recorrido de publicación, precio y retiro pasó en el laboratorio
 desde Market. Las compras permanecieron deshabilitadas en las dos tiendas.
 [Resultado de preactivación](../../../evidence/ecommerce-f1-21-market-preactivation-20261211.md).
 
-El release productivo comprobado de Client y Server es `a9dc7c5cf`.
+El release productivo comprobado en la preactivación era `a9dc7c5cf`.
 Client coincide con su despliegue registrado y el API productivo
 devuelve `404` para el bootstrap de Ecommerce. El candidato de
 `development` es `6fc55a99`. Su CD entrega datos sintéticos en preview.
@@ -380,6 +380,14 @@ verificar la Function en un preview de Cloudflare y recibir la
 confirmación del negocio y los SKUs.
 [Preparación comprobada](../../../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md) ·
 [Comando de corte](../../../../ops/ci/README.md#corte-estable-del-catálogo-de-ecommerce).
+
+Client y Server quedaron desplegados y comprobados en
+`78694c91`. El bootstrap está registrado en el Server productivo.
+Para habilitar su entrega pública, sigue pendiente el origen
+HTTPS de la Function y su credencial del renderer. El dominio
+estable conserva el despliegue `e158ff6d`.
+[CD productivo](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48729664998) ·
+[Recibo y comprobaciones públicas](../../../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md#release-productivo-verificado).
 
 ## EC-F1-22 — Operar y recuperar por tienda
 

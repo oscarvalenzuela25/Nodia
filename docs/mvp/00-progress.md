@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — release de EC-F1-21, 2026-12-11.** Client,
+Server y su esquema llegaron a producción con el release
+`78694c91`. El flujo estable de Pages prepara y verifica el
+paquete privado de la revisión autorizada. La captura sintética
+sigue activa. Faltan el negocio y los SKUs confirmados, un
+hostname HTTPS del API y los bindings del renderer para
+calificar el corte de Pages. [Release y preparación](../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md).
+
 **Nodia Ecommerce — EC-F1-21, 2026-12-11.** El conector entregó
 en Pages la publicación, el cambio de precio y el retiro de Naranjo y
 Bruma desde Market. Las URL retiradas respondieron `302` hacia un

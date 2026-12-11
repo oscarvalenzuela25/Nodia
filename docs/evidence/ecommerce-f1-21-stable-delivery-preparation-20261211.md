@@ -17,6 +17,36 @@ comprobando la recuperación en la misma URL. Pasaron los dos casos
 focalizados con Node 24.22.2. [Primera ronda de CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48723527608) ·
 [CI del ajuste](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48725687362).
 
+El PR pasó CI en `adcca0253`. La promoción a `master` creó
+`78694c9189bbbc55bf9869fb401714e51561ef48`. El CI de ese commit
+seleccionó los artefactos para la entrega productiva.
+[CI de master](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48727526306).
+
+## Release productivo verificado
+
+A las 03:43, hora de Santiago, CI de `master` y el CD
+`48729664998` completaron con éxito para `78694c91`. CI descargó
+el paquete Server desplegado de referencia y pasó el ensayo de
+migraciones con los dos releases. El recibo de CD confirmó Server
+y Client con estado `complete` para el mismo SHA. Client verificó
+13 activos de PWA y el despliegue
+`26405d28-a9e6-4c5a-ab60-c854c022497a`. [CD productivo](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48729664998) ·
+[Recibo de entrega](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48729664998/artifacts/16493588297).
+
+La inspección del VPS confirmó que `/opt/nodia/current` apunta a
+`backend-78694c9189bb-e4f0e3bb5a51`, con API y worker activos.
+El GET público de la API respondió `200`. El preflight CORS de
+`auth/refresh` respondió `204` para el origen de Client.
+`auth/me` y los datos administrativos de Ecommerce devolvieron
+`401` sin sesión. El bootstrap de la vitrina ya está registrado
+y devolvió `503` sin la configuración del renderer. Client
+coincidió con el SHA del release y con los bytes de Inicio de su
+despliegue inmutable. [Client](https://nodia-1ge.pages.dev/).
+
+La verificación posterior al CD confirmó la misma captura sintética
+de Ecommerce por ID y SHA-256 de Inicio. `/carrito` y `/checkout`
+devolvieron `404`. [Pages de Ecommerce](https://nodia-ecommerce-pilot.pages.dev/).
+
 ## Paquete estable preparado en entorno aislado
 
 El comando comprueba el negocio, la tienda y el conjunto exacto
@@ -29,6 +59,14 @@ del POST y concilia incertidumbre por marcador, SHA e ID canónico.
 Todos los ensayos de escritura del proveedor usaron respuestas
 simuladas. [Operación del corte](../../ops/ci/README.md#corte-estable-del-catálogo-de-ecommerce).
 
+El comando `prepare` se ejecutó de principio a fin con un Server
+sintético en loopback y consultas de sólo lectura sobre el proyecto
+estable. Compiló el checkout `c2c0a5c6a`, cotejó el SKU de ensayo
+y produjo 31 archivos sellados. Identificó ocho rutas de la captura
+anterior que el paquete de ensayo retiraría. El recibo quedó en
+`prepared` con compras deshabilitadas. SHA-256 del árbol
+`6229190705afee25665e0151c0759d85f8fa43d8460773e332c89a9835cc1e34`.
+
 El Worker compilado ocupa alrededor de 958 kB. Workerd local
 verificó búsqueda, paginación, variante, `HEAD`, hash con
 `noindex`, retirada con query, rechazo de checkout y fallo
@@ -36,8 +74,8 @@ cerrado si cambia la revisión. Los documentos base se sirven
 desde Pages. Se usa el Server existente para los datos de las
 consultas. Las compras permanecen en `false` antes y después de
 exportar y consultar la revisión. Pasaron las 19 pruebas
-compiladas de la vitrina y las diez comprobaciones del paquete
-en Workerd.
+compiladas de la vitrina, diez comprobaciones del paquete en
+Workerd y 236 pruebas de `ops/ci`, con doce omitidas por la suite.
 
 El ensayo de CPU preliminar de un prototipo equivalente observó
 medias de 1,95 a 2,19 ms por GET de ruta dinámica en lotes locales
