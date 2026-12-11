@@ -24,6 +24,7 @@ EC-F0-08 y EC-F0-09 incorporan la pestaña privada, el borrador y las
 categorías por negocio. EC-F1-02 verifica ajustes, dominio y permisos.
 EC-F1-03 incorpora fichas privadas ligadas a SKUs de Productos.
 EC-F1-04 guarda medios, revisiones y publicación editorial.
+EC-F1-05 comprueba catálogo público, búsqueda e invalidación en origen.
 La integración conversacional sigue sin registrar.
 [Operación por tienda](nodia-ecommerce/features/multi-store-operations.md) ·
 [Catálogo y publicación](nodia-ecommerce/features/storefront-and-publication.md).

@@ -38,8 +38,11 @@ dominio y permisos verificados en laboratorio.
 guarda fichas y variantes privadas ligadas a SKUs de Market.
 [EC-F1-04](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial)
 incorpora galería privada, publicación por revisión y retiro de medios.
-Retomar en [EC-F1-05](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché)
-para proyectar el catálogo público y consumir los eventos.
+[EC-F1-05](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché)
+sirve catálogo, búsqueda y fichas públicas y consume eventos de
+invalidación en la caché local. Retomar en
+[EC-F1-06](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial)
+para el alta repetible y la importación inicial.
 Los ensayos de reserva, cobro y operación siguen el
 [orden comercial confirmado](f1-scope.md#secuencia-confirmada).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)

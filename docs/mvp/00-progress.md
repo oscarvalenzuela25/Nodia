@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-05, 2026-12-10.** La vitrina sirve
+catálogo, categorías, búsqueda y variantes en ambos dominios.
+Server proyecta publicaciones vigentes y registra cambios públicos.
+El origen invalida las rutas afectadas y comprueba dominio y revisión
+antes de servir HTML preparado. EC-F1-06 continúa con el alta repetible.
+[QA y evidencia](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+
 **Nodia Ecommerce — EC-F1-04, 2026-12-10.** Market prepara la
 galería, mantiene una revisión editorial y confirma publicación
 o retiro. Server congela la revisión y persiste recibo y evento.

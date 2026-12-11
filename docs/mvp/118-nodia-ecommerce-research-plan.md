@@ -15,7 +15,9 @@ EC-F1-01 verificó el build de vitrina con dos comercios y Server aislado.
 EC-F1-02 comprobó configuración, permisos, TXT, HTTPS y dominio principal.
 EC-F1-03 verifica el catálogo privado con fichas, SKUs y variantes de
 Market. EC-F1-04 incorpora medios, revisiones y publicación editorial.
-Continuar en EC-F1-05 con la proyección y búsqueda del catálogo público.
+EC-F1-05 verifica catálogo, búsqueda e invalidación de origen.
+Continuar en EC-F1-06 con el alta repetible e importación inicial.
+[Evidencia pública A/B](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
 [Evidencia editorial](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
 [Evidencia del catálogo](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
 [Cierre de F0](../features/nodia-ecommerce/implementation/f0-handoff.md) ·
@@ -325,7 +327,7 @@ autorización aisladas para roles específicos.
     [Evidencia de laboratorio](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
   - [x] **EC-F1-04.** Preparar medios, revisiones y publicación editorial.
     [Evidencia de laboratorio](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
-  - [ ] **EC-F1-05.** Proyectar catálogo público y consumir eventos de invalidación.
+  - [x] **EC-F1-05.** Proyectar catálogo público y consumir eventos de invalidación.
     [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
   Revisar Marca y Presentación, la secuencia editorial y las reglas
