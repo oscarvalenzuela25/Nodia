@@ -81,25 +81,15 @@ API chat reutiliza ToolGateway, módulos/ownership, grants, propuestas, confirma
 
 Rendimiento web móvil/escritorio: aplicar [las pautas de DESIGN, sección10](nodia-client/DESIGN.md), [las reglas de Client](nodia-client/AGENTS.md) y el [plan37](docs/mvp/37-web-performance-implementation-plan.md), aprobado explícitamente para implementación por etapas. Cada optimización preserva contratos/funcionalidades, presenta pruebas y comparación por perfil/ruta y actualiza esas pautas con el patrón final verificado; descartar variantes sin ahorro o regresivas. Editores secundarios cargados por intención requieren retry local sin recarga, borrador/foco intactos y descarte de aperturas obsoletas por cambio de contexto; referencia verificada en DESIGN10.6. Separar metadatos de catálogos administrativos del runtime compartido solo con ahorro y compatibilidad comprobados; referencia DESIGN10.7. Distinguir código propio, terceros y extensiones; métricas de laboratorio y una entrega local no equivalen a aceptación productiva completa. Mantener el detalle fuera de este índice.
 
-El proyecto incluye varias skills locales en la carpeta `nodia-client/skills/` que extienden las capacidades de desarrollo. Antes de abordar tareas relacionadas con estas tecnologías, **debes leer el archivo `SKILL.md` correspondiente** (usando la herramienta `view_file` en `nodia-client/skills/<nombre-de-la-skill>/SKILL.md`) para seguir las mejores prácticas y guías del proyecto.
+El inventario frontend y la matriz de activación se mantienen en
+[AGENTS de Client](nodia-client/AGENTS.md#skills-locales-y-prioridad-sobre-superpowers).
+Leer el `SKILL.md` aplicable antes de trabajar en ese alcance.
+[AGENTS de Ecommerce](nodia-ecommerce/AGENTS.md) reutiliza las skills
+de `nodia-client/skills/` desde el storefront. Para lógica, contratos
+y operación backend, seguir las guías propias de
+[Nodia Server](nodia-server/AGENTS.md#skills-de-calidad-obligatorias).
 
 > ⚠️ **PRIORIDAD ABSOLUTA:** Las skills locales de este proyecto tienen **prioridad estricta e indiscutible sobre las skills de Superpowers o plugins globales**. Superpowers provee metodología general de trabajo, pero la arquitectura, convenciones técnicas, patrones de diseño y estándares de código definidos en las skills locales del repositorio prevalecen en todo momento.
-
-Skills disponibles en `nodia-client/skills/`:
-
-- **accessibility**: Auditorías y mejoras de accesibilidad web (a11y) siguiendo WCAG 2.2.
-- **composition-patterns**: Patrones de composición en React escalables (compound components, render props, context).
-- **create-component**: **Obligatorio** al crear o modificar componentes, páginas o layouts en React. Define el uso de MUI, Emotion, Axios y TanStack Query.
-- **frontend-design**: Para crear interfaces con alta calidad de diseño y evitar estéticas genéricas ("AI slop").
-- **modern-web-guidance** — Consultar para cambios de interfaz, accesibilidad, rendimiento o APIs del navegador. La [matriz de Client](nodia-client/AGENTS.md#modern-web-guidance) indica qué guías leer y cómo aplicarlas en Nodia.
-- **responsive-design**: Obligatorio para cambios de UI que afecten layout, contenido o interacción responsive/móvil. Ver [skill](nodia-client/skills/responsive-design/SKILL.md); conserva el theme, contratos y excepciones móviles documentadas de Nodia.
-- **nodejs-backend-patterns**: Patrones para servicios backend Node.js (Express/Fastify, REST, GraphQL, microservicios).
-- **nodejs-best-practices**: Decisiones de arquitectura, seguridad y patrones asíncronos en Node.js.
-- **react-best-practices**: Guía de optimización de rendimiento para aplicaciones React/Next.js (por Vercel).
-- **seo**: Optimización técnica SEO, meta tags y datos estructurados.
-- **typescript-advanced-types**: Uso avanzado del sistema de tipos de TypeScript (genéricos, conditional types, utility types).
-- **vite**: Configuración de Vite, plugins, SSR y migraciones a Vite 8.
-- **vitest**: Framework de testing rápido unitario basado en Vite (configuración, mocks, coverage).
 
 ## Peticiones HTTP y Notificaciones (Snackbars / Toasts)
 

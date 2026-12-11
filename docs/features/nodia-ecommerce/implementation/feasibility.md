@@ -14,8 +14,9 @@ califica el acceso público por host.
 
 La vitrina toma los ensayos EC-F0-01, EC-F0-02 y EC-F0-03,
 la gestión de EC-F0-08 y EC-F0-09, y el perfil editorial de EC-F0-06.
-EC-F0-07 conserva la evidencia de cierre de ese alcance. El catálogo
-F1.1 y el primer corte de catálogo y navegación de F2 consumen esa base.
+El [cierre técnico EC-F0-07](f0-handoff.md) conserva la evidencia de ese
+alcance. El catálogo F1.1 y el primer corte de catálogo y navegación de F2
+consumen esa base.
 
 Después de validar la vitrina, retomar el bloque de compra. EC-F0-04
 califica reserva y concurrencia de stock con POS/OCR, EC-F0-05
@@ -60,6 +61,12 @@ Un fallo de herramienta o dependencia queda asociado al ensayo que afecta.
 [Harness de ventas](../../../../nodia-server/test/business-sales.integration.mjs) ·
 [Laboratorio Nodia](../../../mvp/vps-local-vm-lab.md).
 
+**Base verificada el 2026-12-08.** El commit `7d3be2501` arrancó
+Server y worker en Docker Desktop con PostgreSQL 16 y Redis 7
+dedicados. El recibo conserva las 100 migraciones aplicadas, las
+regresiones existentes, la reproducción y la limpieza del ensayo.
+[Evidencia EC-F0-01](../../../evidence/ecommerce-f0-01-baseline-20261208.md).
+
 ## EC-F0-02 — Probar ámbito y dominio
 
 **Entrada.** F0-01 y el ámbito candidato del ADR-128. Trabajar con dos
@@ -101,6 +108,15 @@ de caché por separado. Elegir si una segunda barrera RLS aporta aislamiento
 verificable para todas las conexiones, workers y migraciones.
 [Datos de Negocios](../../../architecture/decisions/ADR-081-module-access-and-business-data-scope.md) ·
 [Rutas estables](../../../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
+
+**Ensayo verificado el 2026-12-08.** El mismo slug y SKU resolvieron
+Almacén Naranjo y Casa Bruma según el host, incluidos caché caliente,
+cambio de canonical, retiro y reenlace. La API real de Negocios y el
+esquema candidato verificaron el ámbito de datos, la revocación y el
+acceso a pedidos. El recibo registra los límites de la prueba de RLS
+y la regla de dueño o `super_admin` que deberá probar el módulo de
+Ecommerce al implementarse.
+[Evidencia de EC-F0-02](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
 
 ## EC-F0-03 — Comparar render y caché
 
@@ -166,6 +182,15 @@ muestras de ámbito y SEO por dominio. [Framework Mode](https://reactrouter.com/
 [Prerender con React Router](https://reactrouter.com/how-to/pre-rendering) ·
 [Caché HTTP RFC 9111](https://datatracker.ietf.org/doc/html/rfc9111) ·
 [SEO de tiendas](https://developers.google.com/search/docs/specialty/ecommerce/designing-a-url-structure-for-ecommerce-sites).
+
+**Ensayo verificado el 2026-12-08.** Una misma build de React Router
+entregó el mismo HTML indexable en los dos modos. Con caché fría,
+prerender sirvió archivos sin render ni consultas de catálogo por
+lectura. Es el carril de Inicio, Catálogo, categorías y fichas de F1.1.
+Usar Nginx en el VPS actual con el generador acotado y cachear primero
+los assets versionados en Cloudflare. La adopción por comercio
+comprueba los límites de regeneración y la vigencia del HTML externo.
+[Resultados de SEO, carga y publicación](../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
 
 ## EC-F0-04 — Probar inventario con POS y OCR
 
@@ -305,7 +330,16 @@ para ensayar la integración.
 Identificar supuestos pendientes y tickets que pueden avanzar con datos
 sintéticos. [Pagos, logística, tributación y migración](../integrations-and-chile.md).
 
+**Perfil editorial preparado.** Almacén Naranjo y Casa Bruma disponen
+de [datos sintéticos para F1.1](storefront-pilot-profile.md). La confirmación
+del comercio, dominio y fuentes reales precede su alta pública.
+
 ## EC-F0-07 — Cerrar decisiones por carril
+
+**Cierre de administración y vitrina, 2026-12-10.** El
+[traspaso a F1.1](f0-handoff.md) registra las decisiones, recibos,
+comprobaciones y límites. Los demás criterios se aplican al carril
+comercial en la secuencia acordada.
 
 1. Reunir la evidencia de F0-02 a F0-06 por tema. Registrar interpretación,
    resultado, alternativa descartada por una observación y costo de

@@ -1,5 +1,95 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-20, 2026-12-11.** El artefacto exacto de CI
+pasó el preview de Pages con Almacén Naranjo. Se comprobaron la
+regeneración selectiva, el retiro en laboratorio y el vínculo Pages
+administrado. El dominio estable conserva su despliegue de prueba.
+El token dedicado de Pages está configurado. El primer CD automático
+se verifica tras integrar el workflow en `development`. El catálogo
+real corresponde a EC-F1-21.
+[Recibo de preview](../evidence/ecommerce-f1-20-pages-preview-20261211.md).
+
+**Nodia Ecommerce — EC-F1-19, 2026-12-10.** CI reutiliza la vitrina
+compilada para las integraciones de publicación y caché con Server.
+El QA de F1.1 recorre Market y dos dominios en el laboratorio. El
+siguiente corte prepara la publicación conectada en Pages.
+[QA integrado](../evidence/ecommerce-f1-19-integrated-f11-20261210.md) ·
+[EC-F1-20](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+
+**Nodia Ecommerce — EC-F1-06 y Pages, 2026-12-10.** Market prepara
+transferencias de catálogo desde CSV de Nodia o Shopify, confirma por
+grupo y exporta fichas. El dominio estable de Pages sirve una
+captura sintética de Almacén Naranjo con HTTPS, `noindex` y recursos
+versionados.
+[Cierre en Pages](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
+[Transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
+[DNS, TLS y CDN](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+
+**Nodia Ecommerce — EC-F1-07 y EC-F1-08, 2026-12-10.** Market
+guarda, previsualiza, publica y restaura versiones de la apariencia y
+secciones. Inicio exige publicación y dominio canónico antes de activar.
+Un build sirve ambas marcas con navegación, fichas, SEO y revalidación
+por tienda.
+[QA y evidencia](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+
+**Nodia Ecommerce — EC-F1-05, 2026-12-10.** La vitrina sirve
+catálogo, categorías, búsqueda y variantes en ambos dominios.
+Server proyecta publicaciones vigentes y registra cambios públicos.
+El origen invalida las rutas afectadas y comprueba dominio y revisión
+antes de servir HTML preparado.
+[QA y evidencia](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+
+**Nodia Ecommerce — EC-F1-04, 2026-12-10.** Market prepara la
+galería, mantiene una revisión editorial y confirma publicación
+o retiro. Server congela la revisión y persiste recibo y evento.
+La ruta de medios comprueba el puntero vigente y el host antes
+de servir bytes. EC-F1-05 continúa con catálogo público e
+invalidación.
+[QA y evidencia](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
+
+**Nodia Ecommerce — EC-F1-03, 2026-12-10.** Market guarda fichas web
+privadas y variantes ligadas al SKU del negocio. Server comprueba
+revisión, ámbito, combinación y recibo. Precio y oferta provienen
+de Productos. El corte conserva la revisión pública de las dos
+tiendas. EC-F1-04 continúa con medios, revisiones y publicación.
+[QA y evidencia](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+
+**Nodia Ecommerce — EC-F1-02, 2026-12-10.** Market administra ajustes,
+dominios y permisos por tienda. Server comprueba TXT y HTTPS, mantiene
+un único dominio principal y registra cambios con revisión, recibo y
+auditoría. Los dos comercios sintéticos comparten el build de vitrina.
+EC-F1-03 continúa con fichas web, SKUs, variantes y precio.
+[QA y evidencia](../evidence/ecommerce-f1-02-store-domains-20261210.md).
+
+**Nodia Ecommerce — EC-F1-01, 2026-12-10.** Almacén Naranjo y Casa Bruma
+usan el mismo build con su dominio, tema y contenido publicado. Se
+comprobó HTML inicial y aislamiento del borrador de Market usando
+Server compilado y PostgreSQL descartable. EC-F1-02 continúa con
+tienda, dominio y autoridad.
+[QA y evidencia](../evidence/ecommerce-f1-01-two-stores-20261210.md).
+
+**Nodia Ecommerce — EC-F0-07, 2026-12-10.** Cerrada la verificación
+técnica de administración y preparación de vitrina. Se conservaron
+los contratos de ámbito, el render de archivos y el QA de Market.
+Las integraciones HTTP de EC-F0-08 y EC-F0-09 pasaron de nuevo en
+PostgreSQL aislado. Dos perfiles sintéticos habilitan EC-F1-01.
+[Cierre y traspaso](../features/nodia-ecommerce/implementation/f0-handoff.md).
+
+**Nodia Ecommerce — EC-F0-09, 2026-12-10.** Market configura la
+tienda y guarda el borrador versionado. Categorías administra el
+catálogo plano. La ficha de Productos abre el selector bajo demanda
+y guarda sus vínculos con revisión propia. PostgreSQL y Edge
+comprobaron dos negocios, conflictos, recibos y conservación de los
+datos de producto.
+[QA y evidencia](../evidence/ecommerce-f0-09-market-draft-20261210.md).
+
+**Nodia Ecommerce — EC-F0-08, 2026-12-10.** El candidato local abre
+Ecommerce en Market con sesión de dueño o `super_admin` y consulta una
+tienda por negocio. Edge verificó cero descargas y GET de Ecommerce
+antes de elegir la pestaña, reintentos locales y cambio de ámbito.
+PostgreSQL verificó el aislamiento y la migración aditiva.
+[QA y evidencia](../evidence/ecommerce-f0-08-market-activation-20261210.md).
+
 **Nodia CV — nombre y plantillas de versiones, 2026-12-09.** El
 candidato abre un modal al guardar, comprueba nombres repetidos y
 permite renombrar desde la biblioteca. La vista previa cambia la

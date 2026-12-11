@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 3,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "El alta, aislamiento, dominio y operación independiente por comercio se encuentran en diseño."
+    "status": "partial",
+    "notes": "EC-F1-02 comprueba ajustes, dominio, estado y permisos por tienda en Market. EC-F1-20 prepara el dominio de Pages mediante un comando de operador verificado en laboratorio."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -32,12 +32,34 @@
     {
       "path": "docs/features/nodia-ecommerce/integrations-and-chile.md",
       "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce.controller.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/use-case/ecommerce-store-draft.use-case.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/storefront/storefront.controller.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce-store-admin.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Especificación candidata de Market del 2026-12-07. Comprobación funcional pendiente."
+    "checked_on": "2026-12-11",
+    "evidence_paths": [
+      "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
+      "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
+      "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
+      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md",
+      "docs/evidence/ecommerce-f1-20-pages-preview-20261211.md"
+    ],
+    "notes": "Doble comercio en PostgreSQL aislado, verificación DNS y TLS del dominio y permisos por colaboración activa."
   },
   "approval": null
 }
@@ -53,13 +75,29 @@ El contrato técnico propone publicación del contenido, control separado de nue
 La propuesta permite habilitar una tienda para un negocio con configuración
 propia y verificar el proceso con dos comercios. El dominio es un alias
 verificado de una tienda. Su ID conserva identidad aunque se cambie el dominio.
-El operador abre Negocios → Market → Ecommerce en el negocio autorizado.
-En F0, el dueño o `super_admin` abre el panel para guardar el borrador
-interno y gestionar categorías planas. La plantilla mantiene Inicio y
-Productos y permite activar Nosotros, Contacto y Preguntas frecuentes
-por tienda.
+En el candidato local, el dueño o `super_admin` abre
+Negocios → Market → Ecommerce en el negocio autorizado. La lectura
+muestra el nombre registrado o el aviso de tienda sin configurar.
+EC-F0-09 permite configurar y guardar el borrador interno y las
+categorías planas. La plantilla mantiene Inicio y Productos y permite
+activar Nosotros, Contacto y Preguntas frecuentes por tienda. Apagar
+una sección conserva su contenido para otro guardado.
+EC-F1-02 agrega Configuración, Dominios y Permisos en Market.
+El dueño o `super_admin` registra el host, consulta el TXT, verifica
+DNS y TLS y elige el principal. Puede activar, pausar, reanudar o
+retirar la tienda. Puede conceder lectura o edición de ajustes a un
+colaborador activo del negocio. La revisión publicada conserva su
+identidad y se administra en el flujo editorial.
+[Evidencia A/B](../../../../evidence/ecommerce-f1-02-store-domains-20261210.md) ·
 [F0 de Market](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).
+
+EC-F1-20 prepara el subdominio de Pages existente con un comando de
+operador que acredita el proyecto y el hostname, exige una sesión
+vigente de `super_admin` y registra el vínculo por negocio y tienda.
+El preview con datos sintéticos se verificó en Pages. La asociación
+del catálogo real se conserva en el plan de EC-F1-21.
+[Recibo de preview](../../../../evidence/ecommerce-f1-20-pages-preview-20261211.md).
 
 ## Solicitudes en lenguaje natural
 
@@ -73,10 +111,10 @@ por tienda.
 
 | Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
 | --- | --- | --- | --- |
-| Consultar configuración | Lectura de estado por tienda | Sin registrar | PENDIENTE de DTO. Mostrar status de dominio y etiquetas de conexiones. |
-| Guardar secciones y gestionar categorías | Configuración administrativa interna | Sin registrar | F0 prevé guardar contenido y switches del borrador y crear, editar o archivar categorías planas. Las secciones opcionales empiezan desactivadas. |
-| Preparar tienda y dominio | Operación administrativa con efecto externo eventual | Sin registrar | PENDIENTE de caso de uso. Confirmar ajustes y acreditar control. |
-| Pausar o exportar | Estado comercial o artefacto privado | Sin registrar | PENDIENTE de contrato. Resolver alcance y conservación de efectos pendientes. |
+| Consultar tienda | Lectura privada por negocio | Sin registrar | EC-F0-08 implementa `GET /api/v1/ecommerce/stores?businessId=…`. Devuelve `store: null` o `id`, `businessId` y `displayName`. Dominio y conexiones corresponden a fases posteriores. |
+| Guardar secciones y gestionar categorías | Configuración administrativa interna | Sin registrar | EC-F0-09 guarda el borrador con revisión y permite crear, editar, archivar y reactivar categorías planas. Las secciones opcionales empiezan desactivadas. Los recibos recuperan intentos del mismo actor con autoridad vigente. |
+| Preparar tienda y dominio | Operación administrativa | Sin registrar | EC-F1-02 guarda ajustes, registra TXT, comprueba el ingreso HTTPS y permite cambiar principal o revocar. Operación configura el ingreso del comercio. |
+| Activar, pausar o retirar | Cambio de estado de la tienda | Sin registrar | EC-F1-02 registra revisión, recibo y auditoría. Pausar conserva la navegación y retirar revoca los dominios. |
 
 ## Datos mínimos y resolución de dudas
 
@@ -108,8 +146,10 @@ PENDIENTE de precondiciones y recibos en Server.
 
 ## Integración y evidencia
 
-- [ ] Contrastados actores, DNS/TLS, exportaciones y operación del mismo artefacto para dos negocios.
-- [ ] Comprobados revocación, rechazo de cruce de ámbitos y recuperación tras fallo.
+- [x] Verificadas la lectura, autoridad y separación de dos negocios en [EC-F0-08](../../../../evidence/ecommerce-f0-08-market-activation-20261210.md).
+- [x] Operación del mismo artefacto para dos negocios en laboratorio.
+- [ ] Contrastados DNS/TLS del comercio y exportaciones.
+- [x] Comprobados revocación, rechazo de cruce de ámbitos y recuperación por recibo en laboratorio.
 - [ ] Resuelta integración conversacional y publicación si se solicita.
 
 ## Evolución y compatibilidad
@@ -119,3 +159,7 @@ PENDIENTE de precondiciones y recibos en Server.
 | 1 | Alta y retirada candidatas en [Plan118](../../../../mvp/118-nodia-ecommerce-research-plan.md). | Contexto documental | F0 y contrato de administración. |
 | 2 | Alta, trabajos y retención detallados. | Contexto candidato | Validar permisos, dominios y recuperación desde F0. |
 | 3 | Borrador de secciones fijas y categorías en Market para dueño o `super_admin`. | Contexto candidato | Comprobar el panel y el borrador en F0. |
+| 4 | Pestaña y lectura autenticada comprobadas en el candidato local. | Contexto candidato | Alta y borrador en EC-F0-09. |
+| 5 | Alta y borrador versionados, categorías y recibos locales. | Contexto candidato | Publicación de vitrina en F1. |
+| 6 | Lectura de vitrina por dominio canónico y revisión en EC-F1-01. | Contexto candidato | Administración de dominio en EC-F1-02. |
+| 7 | Gestión de tienda, pruebas TXT/HTTPS y permisos vigentes de colaboradores. | Contexto candidato | Alta del dominio comercial y adopción del piloto. |

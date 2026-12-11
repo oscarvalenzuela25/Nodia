@@ -68,6 +68,21 @@ const personalNewsErrors = new Set([
   'news:provider_unavailable',
 ]);
 
+const ecommerceFallbackErrors: Readonly<Record<number, readonly [string, string]>> = {
+  400: ['INVALID_INPUT', 'business:ecommerce.invalid_input'],
+  401: ['SESSION_EXPIRED', 'auth:session_expired'],
+  403: ['MODULE_ACCESS_REQUIRED', 'core:module_access_required'],
+  404: ['RESOURCE_NOT_FOUND', 'business:resource_not_found'],
+  409: ['CONFLICT', 'business:ecommerce.conflict'],
+  413: ['INPUT_TOO_LARGE', 'business:ecommerce.input_too_large'],
+  415: ['INVALID_INPUT', 'business:ecommerce.invalid_input'],
+  429: ['RATE_LIMIT_EXCEEDED', 'core:rate_limit_exceeded'],
+  503: ['TEMPORARILY_UNAVAILABLE', 'business:ecommerce.busy'],
+};
+
+const ecommerceMessage = /^(?:business:ecommerce\.[a-z][a-z0-9_]{0,63}|business:resource_not_found|auth:(?:session_expired|unauthorized)|core:module_access_required)$/;
+const ecommerceField = /^[a-z][a-zA-Z0-9]*(?:\.(?:[a-z][a-zA-Z0-9]*|\d{1,2})){0,5}$/;
+
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   private readonly logger = new Logger(AllExceptionsFilter.name);
@@ -76,6 +91,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
+    if (request.path === '/api/v1/ecommerce' || request.path.startsWith('/api/v1/ecommerce/')) {
+      this.ecommerceError(exception, response);
+      return;
+    }
     if (/^\/api\/v1\/nodia-cv(?:\/|$)/iu.test(request.path)) {
       this.nodiaCvError(exception, response);
       return;
@@ -194,6 +213,45 @@ export class AllExceptionsFilter implements ExceptionFilter {
         ? { upstreamRequestId: (exceptionResponse as Record<string, unknown>).upstreamRequestId,
           ...(exception.upstreamErrorCode ? { upstreamErrorCode: exception.upstreamErrorCode } : {}) }
         : {}),
+    });
+  }
+
+  private ecommerceError(exception: unknown, response: Response): void {
+    const http = exception instanceof HttpException ? exception : null;
+    const detail = http?.getResponse();
+    const record = detail && typeof detail === 'object' ? detail as Record<string, unknown> : null;
+    const raw = exception && typeof exception === 'object' ? exception as Record<string, unknown> : null;
+    const rawStatus = raw?.status ?? raw?.statusCode;
+    const status = http?.getStatus() ?? (
+      raw?.type === 'entity.verify.failed' ? 400
+        : rawStatus === 400 || rawStatus === 413 || rawStatus === 415 ? rawStatus : 500
+    );
+    const [fallbackCode, fallbackMessage] = ecommerceFallbackErrors[status] ??
+      ['REQUEST_FAILED', 'core:server_error_toast'];
+    const errorCode = record?.code ?? record?.error;
+    const code = typeof errorCode === 'string' && /^[A-Z][A-Z0-9_]{0,63}$/.test(errorCode)
+      ? errorCode : fallbackCode;
+    const candidate = typeof detail === 'string' ? detail : record?.message;
+    const message = typeof candidate === 'string' && ecommerceMessage.test(candidate)
+      ? candidate : fallbackMessage;
+    const fields = record?.fields && typeof record.fields === 'object' && !Array.isArray(record.fields)
+      ? Object.fromEntries(Object.entries(record.fields).filter(([field, value]) =>
+        ecommerceField.test(field) && typeof value === 'string' && ecommerceMessage.test(value),
+      ).slice(0, 50))
+      : undefined;
+    const correlationId = randomUUID();
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('X-Request-Id', correlationId);
+    if (status >= 500) {
+      this.logger.warn({ event: 'ecommerce_http_error', status, code, correlationId });
+    }
+    response.status(status).json({
+      statusCode: status,
+      code,
+      error: code,
+      message,
+      ...(fields && Object.keys(fields).length > 0 ? { fields } : {}),
+      correlationId,
     });
   }
 

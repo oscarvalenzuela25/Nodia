@@ -1,0 +1,9 @@
+{
+  "name": "nodia-ecommerce-pages-preview-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Locked Cloudflare Pages Direct Upload CLI for Ecommerce preview delivery.",
+  "dependencies": {
+    "wrangler": "4.170.0"
+  }
+}

@@ -160,6 +160,13 @@ export class StorageService implements OnModuleDestroy {
 
   /** Private bounded download. Never puts a signed bearer URL in a chat or redirect. */
   async downloadFile(key: string, maxBytes: number, signal: AbortSignal): Promise<Buffer> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of this.streamFile(key, maxBytes, signal)) chunks.push(chunk);
+    return Buffer.concat(chunks);
+  }
+
+  /** Private streaming download with a ceiling on declared and observed bytes. */
+  async *streamFile(key: string, maxBytes: number, signal: AbortSignal): AsyncGenerator<Buffer> {
     signal.throwIfAborted();
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
       throw new BadRequestException('Storage download limit is invalid');
@@ -180,17 +187,15 @@ export class StorageService implements OnModuleDestroy {
         throw new BadRequestException('File exceeds download byte limit');
       if (!(Symbol.asyncIterator in body))
         throw new InternalServerErrorException('Storage streaming is not supported.');
-      const chunks: Buffer[] = [];
       let bytes = 0;
       for await (const chunk of body) {
         signal.throwIfAborted();
         const data = Buffer.from(chunk);
         bytes += data.byteLength;
         if (bytes > maxBytes) throw new BadRequestException('File exceeds download byte limit');
-        chunks.push(data);
+        yield data;
       }
       signal.throwIfAborted();
-      return Buffer.concat(chunks, bytes);
     } finally {
       signal.removeEventListener('abort', destroy);
       destroy();

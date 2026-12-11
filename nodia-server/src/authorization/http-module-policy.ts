@@ -21,6 +21,60 @@ const productDetailOperations = new Set([
   'PUT :productId/detail/image-uploads/:id/content',
 ]);
 
+const ecommerceOperations = new Set([
+  'GET stores',
+  'POST stores',
+  'GET stores/creation-receipts/:requestKey',
+  'GET stores/:storeId/receipts/:requestKey',
+  'GET stores/:storeId',
+  'PATCH stores/:storeId',
+  'POST stores/:storeId/transitions',
+  'GET stores/:storeId/staff',
+  'PUT stores/:storeId/staff/:userId',
+  'GET stores/:storeId/domains',
+  'POST stores/:storeId/domains',
+  'POST stores/:storeId/domains/:domainId/verify',
+  'POST stores/:storeId/domains/:domainId/canonical',
+  'POST stores/:storeId/domains/:domainId/revoke',
+  'POST stores/:storeId/domains/:domainId/renew',
+  'GET stores/:storeId/content',
+  'PUT stores/:storeId/content/draft',
+  'GET stores/:storeId/content/preview',
+  'GET stores/:storeId/content/publications',
+  'POST stores/:storeId/content/publications',
+  'GET stores/:storeId/content/brand-images',
+  'GET stores/:storeId/content/brand-images/:imageId',
+  'GET stores/:storeId/categories',
+  'POST stores/:storeId/categories',
+  'GET stores/:storeId/categories/:categoryId',
+  'PATCH stores/:storeId/categories/:categoryId',
+  'PATCH stores/:storeId/categories/:categoryId/status',
+  'GET stores/:storeId/sku-candidates',
+  'GET stores/:storeId/imports',
+  'POST stores/:storeId/imports',
+  'GET stores/:storeId/imports/:importId',
+  'GET stores/:storeId/imports/:importId/groups',
+  'POST stores/:storeId/imports/:importId/confirm',
+  'GET stores/:storeId/imports/:importId/products-csv',
+  'GET stores/:storeId/catalog-exports',
+  'GET stores/:storeId/listings',
+  'POST stores/:storeId/listings',
+  'GET stores/:storeId/listings/:listingId',
+  'PUT stores/:storeId/listings/:listingId',
+  'GET stores/:storeId/listings/:listingId/media',
+  'PUT stores/:storeId/listings/:listingId/media',
+  'GET stores/:storeId/listings/:listingId/product-images',
+  'POST stores/:storeId/listings/:listingId/media-uploads',
+  'PUT stores/:storeId/listings/:listingId/media-uploads/:uploadId/content',
+  'GET stores/:storeId/listings/:listingId/media-uploads/:uploadId',
+  'GET stores/:storeId/listings/:listingId/media-uploads/:uploadId/preview',
+  'GET stores/:storeId/listings/:listingId/publications',
+  'POST stores/:storeId/listings/:listingId/publications',
+  'POST stores/:storeId/listings/:listingId/archive',
+  'GET stores/:storeId/listings/:listingId/publications/:publicationRequestId',
+]);
+const ecommerceAssignmentPath = 'ecommerce/businesses/:businessId/products/:productId/category-assignment';
+
 const personalNewsOperations = new Set([
   'GET connections',
   'GET articles',
@@ -173,6 +227,18 @@ function policyForPath(
   }
   if (path === 'businesses/:businessId/cash-mutation-requests') {
     return method === 'GET' && handlerPaths.length === 1 && normalize(handlerPaths[0]) === ':key'
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === 'ecommerce') {
+    return handlerPaths.length === 1 &&
+      ecommerceOperations.has(`${method} ${normalize(handlerPaths[0])}`)
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === ecommerceAssignmentPath) {
+    return handlerPaths.length === 1 && normalize(handlerPaths[0]) === '' &&
+      (method === 'GET' || method === 'PUT')
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
   }

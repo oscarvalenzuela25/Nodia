@@ -1,6 +1,6 @@
 # ADR-128 — Ámbito de tienda e inventario para Nodia Ecommerce
 
-> Estado propuesto. La viabilidad se prueba en F0.
+> Estado propuesto. Administración y preparación de vitrina calificadas en EC-F0-07.
 > Fecha 2026-12-04.
 > Alcance administrativo y recomendación de render actualizados el 2026-12-07.
 
@@ -54,11 +54,17 @@ determinan si el inventario compartido es viable desde el piloto.
   resuelven el ámbito por un intento y conexión persistidos, con verificación
   propia del proveedor y del medio. Una señal del browser sólo inicia
   observación o el paso server-to-server que documenta el PSP.
-- Probar entrega del catálogo desde CDN con HTML generado por
-  cambios efectivos, usando una build de React Router 8 en Node.
-  Resolver host activo y publicación vigente antes de servir HTML,
-  canonical, datos estructurados o sitemap. EC-F0-03 compara con
-  SSR y caché HTTP y mide reducción de carga, convergencia y retiro.
+- Verificar propiedad mediante TXT por ámbito y comprobar TLS en un
+  ingreso fijo del operador. Un trabajo persistido registra cada observación.
+  El alias activo resuelve su principal en Server y la vitrina emite
+  la redirección de documento. El cliente HTTP interno recibe ese
+  destino como dato con caché privada.
+  [Contrato EC-F1-02](../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#corte-de-vitrina).
+- Generar HTML por cambios efectivos con una build de React Router 8
+  en Node y servirlo desde el origen estático. Resolver host activo
+  y publicación vigente antes de servir HTML, canonical, datos
+  estructurados o sitemap. Habilitar la caché de HTML en el CDN
+  después de medir convergencia y retiro en los dominios piloto.
   [Render y SEO por dominio](../../features/nodia-ecommerce/implementation/storefront-seo.md).
 - Hacer explícito el ámbito en todas las consultas y escrituras. Usar FKs
   compuestas donde sirvan para impedir asociaciones cruzadas y constraints
@@ -121,6 +127,60 @@ reanudación y apagado en F0, con presupuestos y trazabilidad. La caché de
 storefront usa host y revisión sólo para respuestas públicas. Carrito, pedido,
 datos personales y retorno del PSP usan respuestas privadas y sin caché
 compartida. La pausa de compras mantiene recepción y conciliación terminal.
+
+## Resultado de EC-F0-02 — 2026-12-08
+
+- El candidato enlazó dos tiendas a negocios distintos y resolvió el
+  mismo slug y SKU por host y revisión. Las FKs compuestas rechazaron
+  vínculos cruzados. El origen privado aceptó el ámbito informado por
+  el proxy autenticado. La revalidación antes de servir caché bloqueó
+  el host retirado y el pendiente incluso con objetos ya calentados.
+  Mantener esas garantías al comparar los dos modos de render en
+  EC-F0-03.
+- La autoridad vigente de Negocios separó módulo, membresía y datos
+  ajenos. Productos permitió al colaborador activo editar un alias de
+  un SKU propio. Para EC-F0-08 y EC-F0-09 se conserva el guard
+  `/business` y una comprobación específica de negocio, tienda y
+  dueño o `super_admin`.
+- Las consultas por `business_id` y `store_id` y las FKs compuestas
+  quedan como base del candidato. RLS funcionó con un lector acotado
+  en la misma conexión y se comprobó el reinicio de su contexto al
+  volver al pool. Evaluar su adopción cuando las identidades del
+  runtime, los workers, las escrituras y las migraciones puedan pasar
+  la prueba completa.
+
+[Recibo de EC-F0-02](../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md).
+
+## Resultado de EC-F0-03 — 2026-12-08
+
+El carril de F1.1 prepara los documentos con una build de React Router,
+promueve las rutas cambiadas por tienda y sirve el resultado desde
+Nginx en el VPS actual. El HTML inicial igualó al del SSR con caché.
+Con caché fría, el origen de archivos evitó renderizar y leer la
+proyección por solicitud. Calificar la caché externa de Cloudflare
+para HTML antes de habilitarla y usar inicialmente el CDN para los
+assets versionados.
+
+El manifiesto activo controla la revisión, el estado y los medios por
+host. Activar sólo lotes completos. Si el trabajo falla, conservar el
+manifiesto elegible anterior. El retiro bloquea la entrega aunque
+existan archivos de la revisión previa. Un rollback respeta las
+retiradas y la elegibilidad vigente. F1 implementa estas garantías
+con el evento durable y los controles del despliegue.
+[Recibo de EC-F0-03](../../evidence/ecommerce-f0-03-render-and-vps-20261208.md).
+
+## Resultado de EC-F0-07 — 2026-12-10
+
+El candidato local y sus pruebas cubren el guard `/business`, el ámbito
+de tienda, el borrador y la revisión independiente de las asignaciones.
+El [cierre técnico](../../features/nodia-ecommerce/implementation/f0-handoff.md)
+fija los contratos y límites para iniciar F1.1 con dos tiendas de prueba.
+La aplicación integrada debe verificar publicación y retiro bajo la
+caché externa durante la adopción.
+
+Las reservas de inventario, el retorno de pago y la operación del
+comercio conservan su calificación por carril después de validar la
+vitrina. EC-F1-09 requiere la evidencia de EC-F0-04.
 
 ## Consecuencias
 

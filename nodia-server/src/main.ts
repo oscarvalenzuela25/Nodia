@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser';
 import { teacherBodyParser } from './teacher/teacher-body-parser.js';
 import { NODIA_CV_HTTP_PATH, nodiaCvBodyParser } from './nodia-cv/nodia-cv-body-parser.js';
+import { ECOMMERCE_DRAFT_HTTP_PATH, ECOMMERCE_LISTINGS_HTTP_PATH, ecommerceDraftBodyParser } from './ecommerce/ecommerce-body-parser.js';
 import { createNodiaAiConversationBodyParser } from './nodia-ai-conversation/nodia-ai-conversation-body-parser.js';
 import { NODIA_AI_RUNTIME_POLICY, type NodiaAiRuntimePolicy } from './nodia-ai-runtime/config/runtime-policy.js';
 import { providerImportBodyParser } from './provider/provider-import-body-parser.js';
@@ -51,6 +52,7 @@ async function bootstrap() {
   app.use('/api/v1/rental', rentalBodyParser);
   app.use('/api/v1/teacher', teacherBodyParser);
   app.use(NODIA_CV_HTTP_PATH, nodiaCvBodyParser);
+  app.use([ECOMMERCE_DRAFT_HTTP_PATH, ECOMMERCE_LISTINGS_HTTP_PATH], ecommerceDraftBodyParser);
   app.use(['/api/v1/providers/import', '/api/v1/provider/import'], providerImportBodyParser);
   app.use('/api/v1/nodia-ai', createNodiaAiConversationBodyParser(app.get<NodiaAiRuntimePolicy>(NODIA_AI_RUNTIME_POLICY).admission.http_json_bytes));
 
@@ -59,7 +61,10 @@ async function bootstrap() {
   app.enableCors({
     origin: authConfig.origins,
     credentials: true,
-    exposedHeaders: ['Retry-After', 'Retry-After-burst', 'Content-Disposition', 'X-Content-SHA256'],
+    exposedHeaders: [
+      'Retry-After', 'Retry-After-burst', 'Content-Disposition', 'X-Content-SHA256',
+      'X-Nodia-Next-Listing', 'X-Nodia-Catalog-Format', 'X-Nodia-Catalog-Exported-At',
+    ],
   });
 
   // Enable global validation pipe

@@ -9,14 +9,9 @@ metadata:
 
 # Vite
 
-> Based on Vite 8 beta (Rolldown-powered). Vite 8 uses Rolldown bundler and Oxc transformer.
+Usar la versión del manifiesto y del lockfile del paquete. En [Nodia Client](../../package.json) la base es Vite 8 con TypeScript y ESM. Conservar los plugins, alias, targets y comandos de su [configuración](../../vite.config.ts). Revisar la guía de migración sólo cuando se cambie de versión.
 
-Vite is a next-generation frontend build tool with fast dev server (native ESM + HMR) and optimized production builds.
-
-## Preferences
-
-- Use TypeScript: prefer `vite.config.ts`
-- Always use ESM, avoid CommonJS
+Las variables con prefijo `VITE_` pueden quedar en el cliente. Mantener la configuración y las credenciales del render en el entorno de servidor cuando sólo ese entorno las consume. [Variables y modos en Vite](https://vite.dev/guide/env-and-mode.html).
 
 ## Core
 
@@ -26,47 +21,15 @@ Vite is a next-generation frontend build tool with fast dev server (native ESM +
 | Features | `import.meta.glob`, asset queries (`?raw`, `?url`), `import.meta.env`, HMR API | [core-features](references/core-features.md) |
 | Plugin API | Vite-specific hooks, virtual modules, plugin ordering | [core-plugin-api](references/core-plugin-api.md) |
 
-## Build & SSR
+## Build, prerender y SSR
 
-| Topic | Description | Reference |
-|-------|-------------|-----------|
-| Build & SSR | Library mode, SSR middleware mode, `ssrLoadModule`, JavaScript API | [build-and-ssr](references/build-and-ssr.md) |
+- Client genera una SPA. La configuración existente integra Vite y Vitest y conserva alias y transformaciones entre desarrollo, build y pruebas.
+- Para el candidato React Router Framework Mode, usar la configuración, loaders y entrypoints de Router. La prueba de Ecommerce compara prerender por publicación y SSR con caché sobre la misma build. Usar el build y manifiesto verificados, resolver host y revisión antes de servir y comprobar HTML, datos de navegación e hidratación con el mismo ámbito. [Contrato de render](../../../docs/features/nodia-ecommerce/implementation/storefront-seo.md) · [Prerender de React Router](https://reactrouter.com/how-to/pre-rendering).
+- Consultar [Build y SSR de bajo nivel](references/build-and-ssr.md) para integración del runtime, salidas multipágina o uso de la API JavaScript de Vite. [SSR en Vite](https://vite.dev/guide/ssr).
 
-## Advanced
+## Referencias según el cambio
 
-| Topic | Description | Reference |
-|-------|-------------|-----------|
-| Environment API | Vite 6+ multi-environment support, custom runtimes | [environment-api](references/environment-api.md) |
-| Rolldown Migration | Vite 8 changes: Rolldown bundler, Oxc transformer, config migration | [rolldown-migration](references/rolldown-migration.md) |
-
-## Quick Reference
-
-### CLI Commands
-
-```bash
-vite              # Start dev server
-vite build        # Production build
-vite preview      # Preview production build
-vite build --ssr  # SSR build
-```
-
-### Common Config
-
-```ts
-import { defineConfig } from 'vite'
-
-export default defineConfig({
-  plugins: [],
-  resolve: { alias: { '@': '/src' } },
-  server: { port: 3000, proxy: { '/api': 'http://localhost:8080' } },
-  build: { target: 'esnext', outDir: 'dist' },
-})
-```
-
-### Official Plugins
-
-- `@vitejs/plugin-vue` - Vue 3 SFC support
-- `@vitejs/plugin-vue-jsx` - Vue 3 JSX
-- `@vitejs/plugin-react` - React with Oxc/Babel
-- `@vitejs/plugin-react-swc` - React with SWC
-- `@vitejs/plugin-legacy` - Legacy browser support
+| Tema | Referencia |
+| --- | --- |
+| Plugins compartidos por navegador y servidor | [Environment API](references/environment-api.md) |
+| Migración a Rolldown y Oxc | [Migración de Vite 8](references/rolldown-migration.md) · [Documentación de migración](https://vite.dev/guide/migration) |

@@ -2,6 +2,7 @@ import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
 import { Alert, Box, Button, IconButton, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Typography } from "@mui/material";
 import ArrowBackOutlined from "@mui/icons-material/ArrowBackOutlined";
 import CalculateOutlined from "@mui/icons-material/CalculateOutlined";
+import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import MoreHorizOutlined from "@mui/icons-material/MoreHorizOutlined";
@@ -19,6 +20,7 @@ import { useUpdateProduct } from "../../infrastructure/useServices";
 import PriceRuleEditor from "../BusinessDetail/components/ProductsTab/components/PriceRuleEditor";
 import ProductHistoryDrawer from "../BusinessDetail/components/ProductsTab/components/ProductHistoryDrawer";
 import InvoicePriceDivision from "../BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/InvoicePriceDivision";
+import CategoryAssignmentEntry from "./CategoryAssignmentEntry";
 import { ProductDetailPanels } from "./ProductDetailPanels";
 import { ProductDetailEditor } from "./ProductDetailEditor";
 import { ProductDetailRecovery } from "./ProductDetailRecovery";
@@ -28,7 +30,7 @@ import { productDetailTarget, type ProductDetailData } from "./infrastructure/se
 import { type ProductDetailScope, useProductDetail } from "./infrastructure/useServices";
 import { DetailLayout, Header, HeaderActions, SummaryGrid } from "./styles";
 
-type Action = "history" | "division" | "priceRule" | "activity" | "cover";
+type Action = "history" | "division" | "priceRule" | "activity" | "cover" | "categories";
 type Overlay = { action: Action; snapshot: ProductDetailData };
 
 function ProductDetailWorkspace({ data, scope, busy, onReload }: {
@@ -139,6 +141,10 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
         <ListItemIcon><PriceChangeOutlined fontSize="small" /></ListItemIcon>
         <ListItemText>{t("product:detail.price_rule")}</ListItemText>
       </MenuItem>
+      <MenuItem onClick={() => selectAction("categories")} disabled={isBusy}>
+        <ListItemIcon><CategoryOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("product:category_assignment.action")}</ListItemText>
+      </MenuItem>
       <MenuItem onClick={() => selectAction("activity")} disabled={isBusy}>
         <ListItemIcon><PublishedWithChangesOutlined fontSize="small" /></ListItemIcon>
         <ListItemText>{t(product.is_active ? "business:action_deactivate" : "business:action_activate")}</ListItemText>
@@ -172,6 +178,7 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
         }
       }}
     />}
+    {overlay?.action === "categories" && <CategoryAssignmentEntry scope={scope} onClose={closeAction} />}
     {overlay?.action === "cover" && <ProductGalleryDialog
       image={selected} name={selectedIndex === 0 ? t("product:detail.cover_alt", { name: product.name })
         : t("product:detail.image_alt", { name: product.name, number: selectedIndex + 1 })} busy={isBusy}

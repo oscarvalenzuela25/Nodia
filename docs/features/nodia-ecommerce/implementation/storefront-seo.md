@@ -1,18 +1,20 @@
 # Render y SEO técnico de la tienda pública
 
-> Recomendación del 2026-12-07. EC-F0-03 calificará el render y la
-> infraestructura con dos tiendas. La revisión registra contratos candidatos.
+> EC-F0-03 verificó los dos modos de render en laboratorio el 2026-12-08.
+> La salida de F1.1 usa el carril de HTML preparado desde Nginx.
+> La adopción y la vigencia del HTML en Cloudflare se comprueban en F1.
 
 [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) ·
 [Viabilidad de CDN y Next.js](deployment-feasibility.md) ·
-[Experimento EC-F0-03](feasibility.md#ec-f0-03--comparar-render-y-caché) ·
+[Resultados de EC-F0-03](../../../evidence/ecommerce-f0-03-render-and-vps-20261208.md) ·
 [Entrega EC-F1-08](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento).
 
 ## Stack recomendado
 
 Crear `nodia-ecommerce` con **React, TypeScript, Vite y React Router en
 Framework Mode**. Generar en Node el HTML del catálogo **al publicar o
-cambiar sus datos públicos** y servirlo desde CDN. Una misma build genera
+cambiar sus datos públicos**. Servirlo desde Nginx en el VPS actual y
+cachear primero los assets versionados en Cloudflare. Una misma build genera
 Inicio, categorías, fichas y demás páginas indexables para cada dominio
 verificado. El navegador y Google reciben contenido, enlaces, canonical
 y metadatos en el HTML inicial. React hidrata las interacciones.
@@ -22,17 +24,25 @@ y metadatos en el HTML inicial. React hidrata las interacciones.
 | Capa | Decisión candidata y criterio de integración |
 | --- | --- |
 | Versiones | El lockfile de Client en `c37f96e5a` fija React/React DOM 19.2.8, React Router 8.3.0, TypeScript 6.0.3, Vite 8.2.1 y MUI 9.3.1. Usar Node 24 con la versión fijada por CI para la build de referencia. Fijar la misma versión de `react-router` y sus paquetes de Framework Mode. Registrar las versiones y el build que se ejecutaron. [Lockfile de Client](../../../../nodia-client/package-lock.json) · [CI](../../../../.github/workflows/ci.yml) · [Manifiesto del plugin 8.3.0](https://registry.npmjs.org/@react-router%2fdev/8.3.0). |
-| Render | Usar `@react-router/dev` para compilar y `@react-router/node` con `createRequestListener` en el origen privado de render. El worker de publicación usa esa build para renderizar las rutas afectadas con la proyección de la revisión objetivo. Validar el adaptador, el contexto por solicitud y el arranque en F0. [Adaptador Node 8.3.0](https://raw.githubusercontent.com/remix-run/react-router/react-router%408.3.0/packages/react-router-node/server.ts) · [Despliegue de React Router](https://reactrouter.com/start/framework/deploying). |
+| Render | Compilar con `@react-router/dev` y reutilizar el `createRequestHandler` de la build para renderizar las rutas afectadas en el worker. El ensayo ejecutó el handler con una `Request` y contexto de tienda por render. El adaptador HTTP de un origen SSR se verifica al abrir ese carril. [Despliegue de React Router](https://reactrouter.com/start/framework/deploying). |
 | UI | Reutilizar MUI/Emotion, tokens y componentes compatibles con SSR. Crear caché de Emotion por solicitud e incluir el CSS inicial. Resolver locale, tema y datos iniciales con el mismo valor al hidratar. Usar los datos del loader para el primer render y TanStack Query para actualizaciones e interacciones que lo requieran. Medir duplicados de red y errores de hidratación. [SSR de Material UI](https://mui.com/material-ui/guides/server-rendering/). |
-| Datos y entrega | `nodia-server` conserva NestJS, PostgreSQL, publicación, stock y pedidos. El CDN entrega documentos y recursos públicos de la revisión habilitada por dominio. El backend atiende cambios de catálogo, consultas puntuales y acciones comerciales. [Frontera de tienda](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md). |
+| Datos y entrega | `nodia-server` conserva NestJS, PostgreSQL, publicación, stock y pedidos. Nginx entrega los documentos de la revisión habilitada por dominio. Cloudflare puede cachear el HTML después de medir elegibilidad, vigencia y retiro con los dominios piloto. El backend atiende cambios de catálogo, consultas puntuales y acciones comerciales. [Frontera de tienda](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md). |
 
 React Router genera su prerender durante la compilación y en 8.3.0
 nombra sus archivos por `pathname`. La **regeneración selectiva**
 de Nodia reutiliza el runtime compilado y guarda por host y parámetros
-efectivos, incluidos `?page=2` y las variantes. EC-F0-03 la compara
-con SSR y caché HTTP usando el mismo conjunto de datos A/B.
+efectivos, incluidos `?page=2` y las variantes. El ensayo verificó
+navegación por documentos entre las páginas preparadas de la misma
+build. Si se habilitan loaders en la navegación del cliente, sus
+archivos de datos pasan por la misma promoción e invalidación.
 [Prerender de React Router](https://reactrouter.com/how-to/pre-rendering) ·
 [Salida de archivos en 8.3.0](https://github.com/remix-run/react-router/blob/react-router%408.3.0/packages/react-router-dev/vite/plugin.ts#L3549-L3595).
+
+EC-F1-01 fijó React Router 8.5.4 y Vite 8.4.2 para la vitrina base.
+El mismo handler compilado consultó Server por los dos hosts y generó
+cinco documentos. Nginx los sirvió durante una pausa de Server. La
+regeneración por eventos y la promoción por revisión pertenecen a F1.
+[Build y resultados A/B](../../../evidence/ecommerce-f1-01-two-stores-20261210.md).
 
 ## Entrega estática y regeneración selectiva
 
@@ -66,8 +76,9 @@ con SSR y caché HTTP usando el mismo conjunto de datos A/B.
    vigente sobre cualquier trabajo atrasado.
 4. El proxy o CDN comprueba el dominio activo y la entrada vigente
    con el estado publicado para la ruta antes de servir archivos.
-   El objetivo es atender documentos públicos cacheados sin
-   render en Node ni consultas a `nodia-server` por visita.
+   El carril inicial conserva ese control en el origen estático y
+   contempla cero renders en Node ni consultas de catálogo por visita
+   a un documento preparado.
    Calificar reglas y purga del CDN Free. Para una vigencia que
    requiera comprobar el manifiesto en cada visita, servir esa
    representación desde el origen estático controlado.
@@ -101,6 +112,45 @@ vigencia que pase EC-F0-03. En rutas con datos demasiado volátiles,
 conservar la ficha descriptiva y consultar la oferta por API. Incluir
 `Offer` y el feed sólo cuando se pueda sostener su coherencia con la
 página comprable. [Datos de ofertas en Google](https://developers.google.com/search/docs/appearance/structured-data/merchant-listing).
+
+### Operación de la caché de origen en F1-05
+
+En el laboratorio, aplicar `1794340000000` en Server y construir la
+vitrina con `npm run build`. Configurar el origen privado y su
+credencial del renderer según `nodia-ecommerce/.env.example`.
+Al definir `NODIA_STOREFRONT_CACHE_DIR`, `npm start` usa un directorio
+privado por proceso. Los manifiestos distinguen build, host, tienda,
+idioma, moneda y revisiones. El directorio deja los documentos fuera
+de la raíz de archivos estáticos.
+
+Una primera visita prepara la ruta con el handler compilado. Una
+visita posterior puede entregar su archivo preparado después de
+validar el host y la revisión. El panel de red del laboratorio
+muestra `X-Nodia-Document-Cache` con `miss` o `hit`. La búsqueda,
+los documentos con sesión, los medios y las combinaciones no
+canónicas pasan por el handler correspondiente con
+`private, no-store`. La cola de prerender ejecuta un render a la vez
+y admite hasta ocho trabajos pendientes. El consumidor visita una
+tienda observada por ciclo de cinco segundos. Cada host admite hasta
+512 rutas o 16 MiB de documentos y el proceso mantiene hasta 32
+hosts residentes en memoria.
+
+Tras un cambio, el consumidor aplica los eventos desde la última
+revisión preparada. Guarda el manifiesto revisado antes de confirmar
+la invalidación en Server. Las rutas descartadas se regeneran en la
+siguiente visita o en el ciclo de preparación. El acuse indica qué
+revisión invalidó el origen. La disponibilidad pública de un documento
+sigue dependiendo de la revisión consultada y del dominio activo.
+
+La reconstrucción operativa llama a
+`ecommerce_rebuild_public_catalog(business_id, store_id, request_key)`
+en PostgreSQL. Usa los UUID de la tienda del incidente y una clave
+UUID para ese intento. La función vuelve a proyectar publicaciones
+vigentes, guarda una revisión y emite su evento en la misma
+transacción. Repetir la clave recupera la revisión anterior de ese
+trabajo. Verificar la nueva revisión con la lectura de caché, comprobar
+la ficha y el sitemap en el dominio correcto y observar el acuse.
+[Repetición en laboratorio](../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
 
 ## Rutas y reglas de indexación
 

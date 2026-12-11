@@ -8,18 +8,16 @@
 
 ## Punto de partida desde F0
 
-El primer corte administrativo de F0 está especificado para comenzar
-desde EC-F0-01 cuando se abra el desarrollo. Están definidas la pestaña
-bajo demanda de Market, la plantilla de Inicio y Productos con tres
-secciones opcionales, las categorías planas asignadas desde la ficha
-del producto y el borrador interno para el dueño o `super_admin`.
-Los tickets EC-F0-08 y EC-F0-09 delimitan su entrega y aceptación.
+La administración de EC-F0-08 y EC-F0-09 está implementada y
+verificada en el candidato local. Market carga la pestaña por intención.
+El dueño o `super_admin` configura la tienda, guarda el borrador y
+administra categorías. La ficha de Producto guarda sus asignaciones.
 
-El carril de vitrina de F0 requiere ensayos de ámbito A/B y dominio,
-render y retirada de contenido. Hay evidencia parcial de compatibilidad
-y RAM de la regeneración. EC-F0-07 registrará los resultados por alcance.
-Los ensayos de reserva de inventario con POS/OCR, pago y entrega se
-retoman al preparar el bloque comercial.
+El [cierre técnico EC-F0-07](f0-handoff.md) reúne las pruebas de
+ámbito y render, los límites del entorno y las entradas de F1.1.
+Los [perfiles sintéticos](storefront-pilot-profile.md) permiten arrancar
+con Almacén Naranjo y Casa Bruma. Los ensayos de reserva, pago y entrega
+se retoman tras validar la vitrina.
 [Ensayos y dependencias de F0](feasibility.md) ·
 [Evidencia de despliegue](deployment-feasibility.md).
 
@@ -68,12 +66,12 @@ La salida de vitrina de cada tienda mantiene `acceptsNewOrders=false`.
 | **F1.3 · Operación y piloto** | El comercio prepara y entrega pedidos, gestiona cancelaciones y devoluciones, concilia, exporta y puede pausar o recuperar la operación. | Compra verificada y operación habilitada por tienda. Reembolso, entrega, emisión cuando aplique, recuperación y activación de cobros según el comercio autorizado. |
 
 F1.1 será la primera salida pública, con `acceptsNewOrders=false`
-y un dominio existente del comercio piloto. Primero se valida el
-catálogo en dos dominios sintéticos y luego se acredita el dominio
-del comercio. El alojamiento parte del VPS y las cuotas existentes,
-con el presupuesto actual como criterio de adopción. La primera
-venta real se califica en EC-F1-21. Los hallazgos de IVA, entrega y
-devolución del comercio entran al preparar su operación de compra.
+y el dominio de Pages confirmado para la tienda. El aislamiento ya
+se verificó con dos negocios sintéticos. Resta validar la publicación
+conectada en ese dominio dentro del presupuesto de despliegue actual.
+La primera venta real se califica en EC-F1-21. Los hallazgos de IVA,
+entrega y devolución del comercio entran al preparar su operación de
+compra. [Cierre de F1.1 en Pages](verification-and-rollout.md#cierre-de-f11-en-pages).
 
 ## Primer recorrido de F1.1
 
@@ -125,14 +123,33 @@ de edición, fallo y retiro. [Recorrido editorial paso a paso](market-editorial-
 | --- | --- | --- |
 | Primera salida pública | Catálogo público primero y checkout en una entrega posterior. | F1.1 prueba publicación y navegación. F1.2 valida la compra en sandbox. La primera venta real se habilita por comercio cuando cumple los requisitos del piloto. |
 | Productos de la primera entrega | Productos simples y variantes básicas ligadas a SKUs de Market. | La ficha simple enlaza un SKU. La multivariante elige un SKU por combinación válida. Altas, edición comercial y asignación de categorías siguen en Productos. |
-| Dominio de la tienda inicial | Reutilizar un dominio existente que controle el comercio piloto. | Usar dos hosts de ensayo para desarrollar los casos A/B. Verificar control DNS/TLS del dominio elegido antes de publicar, dentro del presupuesto actual. |
+| Dominio de la tienda inicial | Inicialmente se planteó reutilizar un dominio del comercio. El 2026-12-10 el usuario fijó el dominio de Pages de la sección siguiente. | Los dominios de ensayo A/B conservan su alcance. |
 | Navegación del catálogo | Categorías planas de F0 como agrupaciones públicas. Colecciones manuales en una ampliación posterior. | F1.1 proyecta categorías y su pertenencia. Las colecciones se retoman en el [primer corte de F2](parity-expansion.md#primer-corte-de-f2). |
+
+### Dominio estable en Pages
+
+El 2026-12-10 el usuario confirmó que `nodia-ecommerce-pilot.pages.dev`
+será la dirección estable de la tienda. El piloto y la primera
+publicación usan el proyecto existente `nodia-ecommerce-pilot`.
+La incorporación de un dominio propio queda para una decisión
+posterior. Mientras tanto, las URLs públicas y canónicas se
+mantienen en el mismo hostname.
+
+Hoy ese dominio sirve una captura sintética de Almacén Naranjo con
+`noindex`. Se verificaron DNS, TLS, canónicos, sitemap, recursos
+versionados y revalidación de archivos. El cierre de F1.1 requiere
+asociar el proyecto a la tienda en Nodia Server y demostrar que las
+publicaciones de Market llegan al dominio.
+[Vitrina actual](https://nodia-ecommerce-pilot.pages.dev) ·
+[Evidencia](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md) ·
+[Preview de CI](../../../evidence/ecommerce-f1-20-pages-preview-20261211.md) ·
+[Pasos pendientes](verification-and-rollout.md#cierre-de-f11-en-pages).
 
 ### Datos para completar el ejemplo del piloto
 
-- Identificar el comercio, el dominio que ya controla y quién puede
-  verificar DNS. Registrar moneda, idioma, zona horaria, marca y textos
-  de las secciones que el comercio activará.
+- Identificar el negocio de Market que se vinculará al proyecto de
+  Pages. Registrar moneda, idioma, zona horaria, marca y textos de
+  las secciones que el comercio activará.
 - Reunir un producto simple y otro con tallas o colores ya cargados
   en Market, sus SKUs, categorías, fotos y precios. Confirmar volumen
   de catálogo y si el alta requiere importar archivos o basta con
@@ -173,8 +190,8 @@ activar el checkout público. [Especificación de compra](purchase-payments-fulf
   seguimiento que lo usan. Las vistas de preparación, devolución y
   conciliación completan la operación en F1.3.
 - EC-F1-19 y EC-F1-20 identifican el alcance de cada candidato. EC-F1-21
-  registra el catálogo público de F1.1 en el dominio del comercio, y
-  la habilitación comercial cuando la tienda cumple el piloto F1.3.
+  registra el catálogo público de F1.1 en el dominio confirmado de
+  Pages y la habilitación comercial cuando la tienda cumple F1.3.
 
 Antes de considerar lista una entrega para su desarrollo, registrar
 las decisiones que cambian su alcance, el recorrido de ejemplo del

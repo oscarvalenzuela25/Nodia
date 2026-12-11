@@ -10,7 +10,7 @@ Permitir completar la misma tarea en una pantalla pequeña con contenido legible
 ## Encajar con el proyecto
 
 - Leer las instrucciones aplicables, el theme, el layout padre y los componentes próximos. Conservar tokens, tipografía, librerías, navegación y contratos; no instalar un framework para resolver responsive.
-- En Nodia, leer primero [el perfil local](references/nodia-profile.md) y sus documentos dependientes. Sus reglas prevalecen sobre recomendaciones genéricas de esta skill. Aplicar también `frontend-quality` y `create-component` al editar código, conforme al AGENTS local.
+- En Nodia Client, incluido Market → Ecommerce, leer el [perfil responsive de Client](references/nodia-profile.md) y sus documentos dependientes. En la vitrina pública, usar su tema, navegación y layout. Aplicar `frontend-quality` y `create-component` conforme a las instrucciones del destino.
 - En otros proyectos, usar sus breakpoints y políticas. Las cifras de ejemplos son puntos de partida, no un nuevo sistema de diseño.
 - Trabajar sobre las vistas solicitadas. Esta skill no autoriza transformar todos los listados, modificar backend, desplegar ni aprobar documentos de producto.
 

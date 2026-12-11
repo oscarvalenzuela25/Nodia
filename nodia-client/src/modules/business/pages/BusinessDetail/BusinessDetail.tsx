@@ -2,7 +2,7 @@ import { useMediaQuery, useTheme } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import type { FC, SyntheticEvent } from "react";
 import { BUSINESS_ROUTE } from "../../constants/routes";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -26,6 +26,7 @@ import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import PointOfSaleOutlinedIcon from "@mui/icons-material/PointOfSaleOutlined";
 import ShoppingBagOutlinedIcon from "@mui/icons-material/ShoppingBagOutlined";
+import ShoppingCartOutlinedIcon from "@mui/icons-material/ShoppingCartOutlined";
 import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
@@ -37,6 +38,7 @@ import { useIsMutating, useQuery } from "@tanstack/react-query";
 
 import useAuth from "../../../../hooks/useAuth";
 import useAuthStore from "../../../../store/authStore";
+import useGeneralSettingsStore from "../../../../store/generalSettings/generalSettingsStore";
 import { HeaderCardSkeleton } from "../../../../components/skeletons";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
 import BusinessModal from "../Business/components/BusinessModal";
@@ -57,6 +59,7 @@ import InvoicesTab from "./components/InvoicesTab";
 import CollaboratorsTab from "./components/CollaboratorsTab";
 import SalesWorkspace from "./components/SalesWorkspace";
 import type { CashScope } from "../../infrastructure/cashTypes";
+import type { EcommerceScope } from "./components/EcommerceTab/types";
 import type { SaleSection } from "../../infrastructure/salesTypes";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 
@@ -91,6 +94,7 @@ const marketSections = [
   { value: "products", label: "business:tab_products", icon: Inventory2OutlinedIcon },
   { value: "invoices", label: "business:tab_invoices", icon: ReceiptLongOutlinedIcon },
   { value: "lists", label: "business:market_lists.title", icon: FormatListBulletedOutlinedIcon },
+  { value: "ecommerce", label: "business:ecommerce.tab", icon: ShoppingCartOutlinedIcon },
 ] as const;
 
 type BusinessTab = (typeof sections | typeof marketSections)[number];
@@ -137,23 +141,77 @@ function ListsSectionEntry(scope: CashScope) {
   return <ListsTab {...scope} />;
 }
 
+function EcommerceSectionEntry({ businessName, ownerControls, ...scope }: EcommerceScope & {
+  businessName: string;
+  ownerControls: boolean;
+}) {
+  const { t } = useTranslation("business");
+  const section = useQuery({
+    queryKey: ["business-ecommerce-section-code"],
+    queryFn: async ({ signal }) => {
+      const module = await import("./components/EcommerceTab");
+      signal.throwIfAborted();
+      return module;
+    },
+    staleTime: Infinity,
+    gcTime: Infinity,
+    networkMode: "always",
+    retry: false,
+  });
+
+  if (!section.data) {
+    return section.errorUpdatedAt > 0 ? (
+      <QueryErrorAlert isError isFetching={section.isFetching} onRetry={section.refetch} />
+    ) : (
+      <LinearProgress aria-label={t("business:ecommerce.tab")} />
+    );
+  }
+  const EcommerceTab = section.data.default;
+  return <EcommerceTab {...scope} businessName={businessName} ownerControls={ownerControls} />;
+}
+
 const BusinessDetail: FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isSessionActive, isSessionValid } = useAuth();
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const authorizationLoaded = useGeneralSettingsStore((state) => state.isLoaded);
+  const isSuperAdmin = useGeneralSettingsStore((state) => state.roles.includes("super_admin"));
   const { t } = useTranslation(["business", "core"]);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
 
   const [sectionParams, setSectionParams] = useSearchParams();
   const activeSection = sectionParams.get("section") ?? "overview";
-  const selectedMarketSection = marketSections.find(section => section.value === activeSection)?.value;
+  const { data: business, isLoading, isFetching, isError, refetch } = useBusiness(id);
+  const routeBusinessId = id?.toLowerCase();
+  const ecommerceOwnerControls = Boolean(user?.id && (business?.owner_id === user.id || isSuperAdmin));
+  const ecommerceScope: EcommerceScope | undefined =
+    isSessionValid && user?.id && business && business.id === routeBusinessId && !isError &&
+    (ecommerceOwnerControls || business.user_role === "collaborator")
+      ? { businessId: business.id, actorId: user.id, sessionVersion }
+      : undefined;
+  const canOpenEcommerce = Boolean(ecommerceScope);
+  const visibleMarketSections = canOpenEcommerce ? marketSections : marketSections.filter(({ value }) => value !== "ecommerce");
+  const selectedMarketSection = activeSection === "ecommerce" && !canOpenEcommerce
+    ? "products"
+    : visibleMarketSections.find(section => section.value === activeSection)?.value;
   const selectedSection = selectedMarketSection ?? sections.find(section => section.value === activeSection && section.value !== "market")?.value ?? "overview";
   const selectedTab = selectedMarketSection ? "market" : selectedSection;
   const saleSection: SaleSection | null = selectedSection === "pos" || selectedSection === "sales" ? selectedSection : null;
+
+  useEffect(() => {
+    if (activeSection !== "ecommerce" || canOpenEcommerce || !isSessionActive ||
+        !authorizationLoaded || !routeBusinessId || business?.id !== routeBusinessId || isFetching || isError) return;
+    setSectionParams((params) => {
+      const next = new URLSearchParams(params);
+      next.set("section", "products");
+      return next;
+    }, { replace: true });
+  }, [activeSection, canOpenEcommerce, isSessionActive, authorizationLoaded, business?.id, routeBusinessId, isFetching, isError, setSectionParams]);
+
   const selectSection = (value: unknown) => {
     const target = value === "market" ? selectedMarketSection ?? "products" : value;
-    const section = [...sections, ...marketSections].find(candidate => candidate.value === target);
+    const section = [...sections, ...visibleMarketSections].find(candidate => candidate.value === target);
     if (!section) return;
     setSectionParams((params) => {
       params.set("section", section.value);
@@ -164,6 +222,8 @@ const BusinessDetail: FC = () => {
   const [isCollaboratorModalOpen, setIsCollaboratorModalOpen] = useState(false);
   const [collapsedHeaders, setCollapsedHeaders] = useState<Record<string, boolean>>({});
   const headerId = useId();
+  const ecommerceTabId = `${headerId}-ecommerce-tab`;
+  const ecommercePanelId = `${headerId}-ecommerce-panel`;
   const headerExpanded = collapsedHeaders[id ?? ""] === false;
   const headerToggleLabel = t(headerExpanded ? "business:detail_header_collapse" : "business:detail_header_expand");
 
@@ -172,7 +232,6 @@ const BusinessDetail: FC = () => {
   const [directNewProviderOpen, setDirectNewProviderOpen] = useState(false);
   const [directNewInvoiceOpen, setDirectNewInvoiceOpen] = useState(false);
 
-  const { data: business, isLoading, isFetching, isError, refetch } = useBusiness(id);
   const updateMutation = useUpdateBusiness();
   const canManageBusiness = business?.user_role === "owner" || (!!user && business?.owner_id === user.id);
   const productNavigation = useProductCatalogueNavigation(id, !isError && business?.user_role === "owner", isFetching);
@@ -199,6 +258,8 @@ const BusinessDetail: FC = () => {
     return <StyledTab
       key={value}
       value={value}
+      id={value === "ecommerce" ? ecommerceTabId : undefined}
+      aria-controls={value === "ecommerce" && selectedSection === value ? ecommercePanelId : undefined}
       icon={<Icon sx={{ fontSize: 18 }} />}
       iconPosition="start"
       disabled={isBusy}
@@ -399,7 +460,7 @@ const BusinessDetail: FC = () => {
                   value={selectedMarketSection}
                   onChange={selectSection}
                   disabled={isBusy}
-                  options={marketSections.map(({ value, label }) => {
+                  options={visibleMarketSections.map(({ value, label }) => {
                     const count = sectionCounts[value];
                     const title = t(label);
                     return { value, label: count === undefined ? title : `${title} (${count})` };
@@ -415,7 +476,7 @@ const BusinessDetail: FC = () => {
             variant="scrollable"
             scrollButtons="auto"
           >
-            {renderSectionTabs(marketSections)}
+            {renderSectionTabs(visibleMarketSections)}
           </MarketTabs>}
         </HeaderCard>
       </Skeleton>
@@ -467,6 +528,23 @@ const BusinessDetail: FC = () => {
               actorId={user.id}
               sessionVersion={sessionVersion}
             />
+          )}
+
+          {selectedSection === "ecommerce" && ecommerceScope && (
+            <Box
+              role={mobile ? "region" : "tabpanel"}
+              id={ecommercePanelId}
+              aria-label={mobile ? t("business:ecommerce.tab") : undefined}
+              aria-labelledby={mobile ? undefined : ecommerceTabId}
+              tabIndex={mobile ? undefined : 0}
+            >
+              <EcommerceSectionEntry
+                key={`${ecommerceScope.businessId}:${ecommerceScope.actorId}:${ecommerceScope.sessionVersion}`}
+                {...ecommerceScope}
+                businessName={business.name}
+                ownerControls={ecommerceOwnerControls}
+              />
+            </Box>
           )}
 
           {selectedSection === "invoices" && (
