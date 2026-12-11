@@ -25,7 +25,8 @@ export default async function handleRequest(
 
   headers.set("Content-Type", "text/html; charset=utf-8");
   headers.set("Cache-Control", "private, no-store");
-  if (status >= 400 || new URL(request.url).hostname.replace(/\.$/, "").endsWith(".test")) {
+  const url = new URL(request.url);
+  if (status >= 400 || url.pathname.replace(/\/$/, "") === "/buscar" || url.hostname.replace(/\.$/, "").endsWith(".test")) {
     headers.set("X-Robots-Tag", "noindex");
   }
   if (status === 503) headers.set("Retry-After", "30");

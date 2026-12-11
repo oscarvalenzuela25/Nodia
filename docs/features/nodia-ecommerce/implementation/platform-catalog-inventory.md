@@ -313,6 +313,57 @@ Base pública `GET /api/v1/ecommerce/storefront`. Resolver host validado en cada
 
 **Pruebas y terminado.** Hosts A/B con slugs idénticos, página de búsqueda con empate, cursor vencido, catálogo sin productos, oferta nula, consulta excesiva, cambio de moneda/idioma, purga caída, publicación visible y retirada simultánea, host revocado en caché caliente, actualización desde OCR y consulta de stock. Registrar consultas por página y comparar HTML, sitemap y datos estructurados del render elegido con el fixture F0. [Plan118 y render público](../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata), [vista de producto privada](../../../../nodia-server/src/product/use-case/get-product-detail.use-case.ts) y [cabeceras de Client](../../../../nodia-client/public/_headers).
 
+### Corte implementado en Server y vitrina
+
+La migración `1794340000000` reconstruye la proyección desde las
+publicaciones vigentes de F1-04. Guarda fichas indexadas, variantes
+ligadas al SKU de Negocios y URLs históricas por tienda. Conserva los
+recibos de publicación. El puntero y la proyección cambian en la misma
+transacción. La revisión de catálogo se bloquea en una fila separada
+de la tienda para conservar el orden de locks de Productos y
+publicación. El trigger de SKU observa el estado al confirmar la
+transacción, incluidos los escritores de OCR que persisten en Productos.
+
+Las lecturas del renderer resuelven host, tienda y publicación de
+contenido en Server. `/listings?page=N` devuelve 24 fichas por página
+en orden estable. La búsqueda pondera título, resumen y metadatos
+editoriales con el índice de PostgreSQL y pliega acentos. El cursor
+firmado vincula filtros, posición, tienda y revisión. Un cambio en el
+catálogo pide reiniciar la búsqueda con `409 CATALOG_CHANGED`. Una
+ficha pertenece a una categoría cuando al menos un SKU visible está
+asignado a ella. El efecto de un precio seleccionado nulo se limita al
+SKU correspondiente. Stock positivo, incluido el fraccionario, permite
+informar existencia si el negocio la controla. La vitrina sigue en
+F1.1 con la compra desactivada.
+
+Publicación, retiro, categorías, vínculos, cambios de precio o
+visibilidad, cambios de clase de stock y cambios generales de la
+tienda dejan eventos en el outbox. El consumidor marca las rutas
+afectadas y conserva las fichas intactas. La lectura de control
+`GET /catalog/cache?since=N` devuelve la revisión actual y un delta
+acotado. Una historia incompleta requiere revalidar toda la tienda.
+`POST /catalog/cache` confirma la invalidación de origen hasta la
+revisión aplicada y admite repetir el acuse. El historial sigue
+disponible para otros procesos.
+
+El candidato local permite activar documentos en disco con
+`NODIA_STOREFRONT_CACHE_DIR`. Cada hit caliente comprueba el dominio
+y la revisión con una lectura de metadatos. El origen sirve el HTML
+preparado sin ejecutar el render ni consultar el catálogo de la
+página. Una revisión descartada o un host revocado deja de autorizar
+la entrega aunque se demore el acuse. Las respuestas usan
+`private, no-store`. El uso de un CDN para HTML y la adopción del
+origen con Nginx se califican con el dominio comercial.
+[Operación](storefront-seo.md#operación-de-la-caché-de-origen-en-f1-05).
+
+La vitrina sirve catálogo, categorías, ficha y variante por URL.
+Los slugs anteriores redirigen a su destino vigente. Búsqueda tiene
+`noindex`. El sitemap excluye fichas retiradas y categorías sin fichas
+visibles. El HTML inicial incluye links canónicos, precio informativo
+vigente y marcado de producto. El marcado de ofertas espera la
+validación de compra y precio de F1.2.
+[QA A/B](../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+
 ## EC-F1-06 · Alta repetible e importación/exportación inicial
 
 **Cobertura** CAT-04 y OPS-02. **Depende de** EC-F1-02 a 04 para la tienda y la preparación editorial, y de EC-F1-09 para un saldo de apertura al corte con stock compartido. **Entrega** de alta comercial por Market → Productos y, dentro de Ecommerce, vínculo editorial a SKUs que ya existen en el negocio. El ensayo puede adelantarse sin aplicar stock.

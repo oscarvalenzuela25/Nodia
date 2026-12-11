@@ -1,9 +1,10 @@
 import { Check, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique, type Relation } from 'typeorm';
-import { EcommerceStore } from './ecommerce-store.entity.js';
+import { EcommerceStoreCatalogState } from './ecommerce-store-catalog-state.entity.js';
 
 @Entity('ecommerce_outbox')
 @Unique('uq_ecommerce_outbox_effect', ['store_id', 'event_type', 'effect_key'])
 @Index('idx_ecommerce_outbox_revision', ['store_id', 'revision', 'id'])
+@Index('idx_ecommerce_outbox_pending', ['store_id', 'revision', 'id'], { where: 'processed_at IS NULL' })
 @Check('ck_ecommerce_outbox_revision', 'revision > 0')
 @Check('ck_ecommerce_outbox_payload', "jsonb_typeof(payload) = 'object'")
 export class EcommerceOutbox {
@@ -34,10 +35,13 @@ export class EcommerceOutbox {
   @Column('timestamptz', { default: () => 'clock_timestamp()' })
   created_at: Date;
 
-  @ManyToOne(() => EcommerceStore, { nullable: false, onDelete: 'RESTRICT' })
+  @Column('timestamptz', { nullable: true })
+  processed_at: Date | null;
+
+  @ManyToOne(() => EcommerceStoreCatalogState, { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn([
-    { name: 'business_id', referencedColumnName: 'business_id', foreignKeyConstraintName: 'fk_ecommerce_outbox_store' },
-    { name: 'store_id', referencedColumnName: 'id' },
+    { name: 'business_id', referencedColumnName: 'business_id', foreignKeyConstraintName: 'fk_ecommerce_outbox_catalog_state' },
+    { name: 'store_id', referencedColumnName: 'store_id' },
   ])
-  store: Relation<EcommerceStore>;
+  catalogState: Relation<EcommerceStoreCatalogState>;
 }

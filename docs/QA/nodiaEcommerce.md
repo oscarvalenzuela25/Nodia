@@ -74,5 +74,22 @@ integración HTTP para probar delegación y concurrencia.
 [Evidencia](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
 
 El flujo privado conserva los [casos de Market](Negocios.md#ecommerce-en-market).
-Catálogo público, caché externa, dominio comercial y compra
-continúan en sus propios tickets.
+
+## Catálogo público, búsqueda e invalidación · EC-F1-05
+
+Usar un build de la vitrina con los dos dominios de prueba, Server
+compilado, PostgreSQL 16 descartable y caché privada de origen.
+Abrir la vitrina como visitante. Usar los comandos privados
+del fixture para preparar categorías, SKU, fichas y publicaciones.
+
+| Caso | Pasos | Resultado esperado |
+| --- | --- | --- |
+| ECO-17 · Catálogo y variantes | Abrir Inicio, Productos, una categoría y una ficha en ambas tiendas. Abrir el mismo slug en los dos dominios. Seleccionar una variante y probar una de la otra tienda. | Fichas y medios del host correcto, misma build, precio de la variante y 404 para la variante ajena. Una ficha aparece una sola vez por categoría. |
+| ECO-18 · Búsqueda y paginado | Buscar con y sin acento, abrir página 2 directamente, buscar con resultados empatados y usar el cursor después de un cambio editorial. Repetir con el cursor en el otro host. | Páginas estables, búsqueda sin mezclar tiendas, página fuera de rango 404, cursor de otro host 400 y revisión obsoleta 409 recuperable. |
+| ECO-19 · Cambios públicos | Guardar el borrador de un nuevo slug y publicar. Cambiar el slug de la categoría. Confirmar precio, oferta nula, stock fraccionario y ocultación del último SKU visible. | El borrador preserva la URL publicada. Los slugs anteriores redirigen a su destino vigente. Tras el retiro dejan de resolver. El precio cero se conserva y los datos se toman del SKU elegible. |
+| ECO-20 · Caché caliente | Abrir ambas vitrinas dos veces. Cambiar el precio de una ficha de Naranjo, comprobar Bruma y una ficha intacta de Naranjo. Suspender el acuse y retirar la ficha. Reanudar el acuse y revocar el host de Naranjo. | Una lectura de revisión autoriza el hit. Sólo se regeneran rutas afectadas. La ficha, los medios y el host retirado dejan de estar disponibles. El evento vuelve a confirmarse y Bruma conserva sus documentos. |
+| ECO-21 · Descubrimiento | Leer HTML y sitemap en ambos hosts. Abrir búsqueda, categoría sin fichas y variante. Comprobar estado después del retiro. | Canonical por host y ruta, ficha única para variantes, búsqueda con noindex, sitemap limitado a URLs vigentes y datos de producto sin ofertas de compra. |
+| ECO-22 · Recuperación | Reconstruir la proyección dos veces con la misma clave y repetir el acuse. Probar actualización de Producto mientras otra transacción espera el SKU para publicar. | Una revisión por reconstrucción, historial de outbox recuperable y escrituras concurrentes sin bloqueo circular. |
+
+[Contrato EC-F1-05](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) ·
+[Evidencia](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).

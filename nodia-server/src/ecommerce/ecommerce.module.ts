@@ -10,6 +10,7 @@ import { EcommerceCatalogPublication } from './entities/ecommerce-catalog-public
 import { EcommercePublicationMedia } from './entities/ecommerce-publication-media.entity.js';
 import { EcommercePublicationRequest } from './entities/ecommerce-publication-request.entity.js';
 import { EcommerceOutbox } from './entities/ecommerce-outbox.entity.js';
+import { EcommerceStoreCatalogState } from './entities/ecommerce-store-catalog-state.entity.js';
 import { EcommerceMediaController } from './media/ecommerce-media.controller.js';
 import { EcommerceMediaRepository } from './media/ecommerce-media.repository.js';
 import { EcommerceMediaService } from './media/ecommerce-media.service.js';
@@ -51,9 +52,13 @@ import { EcommerceStore } from './entities/ecommerce-store.entity.js';
 import { EcommerceStoreDomain } from './entities/ecommerce-store-domain.entity.js';
 import { EcommerceStorefrontPublication } from './entities/ecommerce-storefront-publication.entity.js';
 import { StorefrontAccessGuard } from './storefront/storefront-access.guard.js';
+import { CatalogScopeRepository } from './storefront/catalog-scope.repository.js';
+import { StorefrontCatalogController } from './storefront/storefront-catalog.controller.js';
+import { StorefrontCatalogRepository } from './storefront/storefront-catalog.repository.js';
 import { StorefrontController } from './storefront/storefront.controller.js';
 import { StorefrontRepository } from './storefront/storefront.repository.js';
 import { ReadStorefrontBootstrapUseCase } from './use-case/read-storefront-bootstrap.use-case.js';
+import { ReadStorefrontCatalog } from './use-case/read-storefront-catalog.use-case.js';
 import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-case.js';
 
 @Module({
@@ -81,6 +86,7 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
       EcommercePublicationMedia,
       EcommercePublicationRequest,
       EcommerceOutbox,
+      EcommerceStoreCatalogState,
       ProductImage,
     ]),
   ],
@@ -92,6 +98,7 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
     EcommerceDomainController,
     CategoryAssignmentController,
     StorefrontController,
+    StorefrontCatalogController,
     EcommerceMediaController,
     EcommercePublicationsController,
     EcommerceStorefrontMediaController,
@@ -113,6 +120,9 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
     StorefrontAccessGuard,
     StorefrontRepository,
     ReadStorefrontBootstrapUseCase,
+    CatalogScopeRepository,
+    StorefrontCatalogRepository,
+    ReadStorefrontCatalog,
     EcommerceMediaRepository,
     EcommerceMediaService,
     EcommerceMediaWorker,

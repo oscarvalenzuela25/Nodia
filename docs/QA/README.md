@@ -11,7 +11,7 @@ esperado.
 | Nodia Teacher | [Estudios, práctica y tarjetas](nodiaTeacher.md) |
 | Nodia CV | [Perfil, borradores, revisiones y PDF](nodiaCV.md) |
 | Negocios | [Catálogo, POS, caja, proveedores, facturas y reportes](Negocios.md) |
-| Nodia Ecommerce | [Dominios, vitrina y catálogo privado](nodiaEcommerce.md) |
+| Nodia Ecommerce | [Dominios, publicación, catálogo público y caché](nodiaEcommerce.md) |
 | Arriendos | [Propiedades, reservas y reportes](Arriendos.md) |
 | Finanzas | [Finanzas personales y reportes](Finanzas.md) |
 | Proveedores de IA | [Configuración, modelos y estado](ProveedoresIA.md) |

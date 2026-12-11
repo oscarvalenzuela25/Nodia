@@ -11,6 +11,13 @@ export function normalizeStorefrontHost(hostname: string): string | null {
 
 const title = z.string().max(120).refine((value) => value.trim().length > 0);
 const color = z.string().regex(/^#[0-9a-f]{6}$/i);
+const locale = z.string().min(2).max(16).regex(/^[a-z0-9-]+$/i).refine(value => {
+  try {
+    return Intl.NumberFormat.supportedLocalesOf(value).length === 1;
+  } catch {
+    return false;
+  }
+});
 const section = z.strictObject({
   title,
   text: z.string().max(4000),
@@ -21,7 +28,7 @@ export const storefrontSchema = z.strictObject({
   storeId: z.uuid(),
   revision: z.string().regex(/^[1-9][0-9]{0,18}$/),
   displayName: title,
-  locale: z.string().min(2).max(16).regex(/^[a-z0-9-]+$/i),
+  locale,
   currency: z.string().regex(/^[A-Z]{3}$/),
   timeZone: z.string().max(64).regex(/^[a-z][a-z0-9_+/-]*$/i),
   templateKey: z.literal("standard"),

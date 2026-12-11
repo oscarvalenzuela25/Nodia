@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 10,
+  "revision": 11,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-04 incorpora galería, revisiones editoriales y entrega controlada de medios de la publicación vigente."
+    "notes": "EC-F1-05 incorpora catálogo público, búsqueda, categorías e invalidación de origen, verificados con dos tiendas de laboratorio."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -70,9 +70,10 @@
       "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
       "docs/evidence/ecommerce-f1-02-store-domains-20261210.md",
       "docs/evidence/ecommerce-f1-03-catalog-drafts-20261210.md",
-      "docs/evidence/ecommerce-f1-04-editorial-publication-20261210.md"
+      "docs/evidence/ecommerce-f1-04-editorial-publication-20261210.md",
+      "docs/evidence/ecommerce-f1-05-public-catalog-cache-20261210.md"
     ],
-    "notes": "QA con dos tiendas en catálogo, galería, revisiones, permisos y entrega de medios."
+    "notes": "QA con dos tiendas en catálogo público, búsqueda, medios, revisiones e invalidación de origen."
   },
   "approval": null
 }
@@ -129,7 +130,7 @@ medio tiene en cuenta la revisión vigente y el dominio.
 | Función | Ficha | Implementación | Integración NodiaAI | Destino operativo |
 | --- | --- | --- | --- | --- |
 | Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Alta, borrador, dominios y permisos en el candidato local. | Sin registrar | Negocios → Market → Ecommerce |
-| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Vitrina base A/B, fichas, galería y publicación editorial. | Sin registrar | Tienda pública y administración en Market |
+| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Vitrina A/B con fichas, categorías, galería, publicación, búsqueda e invalidación. | Sin registrar | Tienda pública y administración en Market |
 | Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | Tienda pública y operación en Market |
 | Madurez, mercados e integraciones | [Evolución funcional](features/growth-and-extensibility.md) | Planificada | Sin registrar | PENDIENTE por función |
 
@@ -146,8 +147,8 @@ solicitud de Ecommerce y remitir a la ficha de la función que corresponda.
 La vitrina base se comprobó con Almacén Naranjo y Casa Bruma.
 EC-F1-02 verifica ajustes, dominio y permisos. EC-F1-03 verifica el
 borrador de catálogo. EC-F1-04 verifica la galería, publicación
-y retiro. La proyección y búsqueda del catálogo público continúan en
-EC-F1-05.
+y retiro. EC-F1-05 verifica el catálogo público, la búsqueda y la
+invalidación del origen por host y revisión.
 [Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
 PENDIENTE de confirmar primer comercio, dominio y carril comercial y fiscal.
@@ -167,3 +168,4 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | 8 | Configuración, dominios y permisos por tienda. | [QA EC-F1-02](../../../evidence/ecommerce-f1-02-store-domains-20261210.md) | Contexto candidato. |
 | 9 | Fichas privadas ligadas a SKU y sus variantes. | [QA EC-F1-03](../../../evidence/ecommerce-f1-03-catalog-drafts-20261210.md) | Contexto candidato. |
 | 10 | Medios, revisiones editoriales y retiro verificados en laboratorio. | [QA EC-F1-04](../../../evidence/ecommerce-f1-04-editorial-publication-20261210.md) | Contexto candidato. |
+| 11 | Catálogo público, búsqueda e invalidación con dos dominios del laboratorio. | [QA EC-F1-05](../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md) | Contexto candidato. |

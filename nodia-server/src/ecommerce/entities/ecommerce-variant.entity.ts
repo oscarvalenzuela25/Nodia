@@ -6,6 +6,7 @@ import { EcommerceListing } from './ecommerce-listing.entity.js';
 
 @Entity('ecommerce_variants')
 @Unique('uq_ecommerce_variants_scope', ['business_id', 'store_id', 'listing_id', 'id'])
+@Unique('uq_ecommerce_variants_public_source', ['business_id', 'store_id', 'listing_id', 'id', 'product_id'])
 @Index('uq_ecommerce_variants_combination', ['listing_id', 'combination_key'], { unique: true, where: 'is_active' })
 @Index('uq_ecommerce_variants_product', ['store_id', 'product_id'], { unique: true, where: 'is_active' })
 @Index('idx_ecommerce_variants_product', ['business_id', 'product_id'])

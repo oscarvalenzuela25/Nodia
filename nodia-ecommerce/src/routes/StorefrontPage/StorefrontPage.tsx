@@ -5,7 +5,7 @@ import type { StorefrontView } from "../../storefront/pages";
 import { Content, Copy, Heading, ProductLink } from "./styles";
 
 export default function StorefrontPage() {
-  const storefront = useOutletContext<StorefrontView>();
+  const storefront = useOutletContext<Extract<StorefrontView, { page: "home" | "about" }>>();
   const { t } = useTranslation("ecommerce");
   const { displayName, host, page, section } = storefront;
   const title = section.title + " | " + displayName;
@@ -20,7 +20,6 @@ export default function StorefrontPage() {
       <Heading>{section.title}</Heading>
       {section.text && <Copy>{section.text}</Copy>}
       {page === "home" && <ProductLink href={storefrontPaths.products}>{t("viewProducts")}</ProductLink>}
-      {page === "products" && <p>{t("emptyProducts")}</p>}
     </Content>
   );
 }

@@ -4,14 +4,39 @@
   "pages": {
     "home": "Home",
     "products": "Products",
-    "about": "About us"
+    "about": "About us",
+    "search": "Search"
   },
   "viewProducts": "Browse products",
   "emptyProducts": "There are no published products yet.",
   "notFound": "Page unavailable",
   "notFoundDescription": "You can return to the storefront home page.",
+  "invalidRoute": "Invalid catalog link",
+  "invalidRouteDescription": "Return to the catalog to open an available page.",
   "unavailable": "Store temporarily unavailable",
   "unavailableDescription": "Try loading this page again in a moment.",
   "goHome": "Back to home",
-  "retry": "Try again"
+  "retry": "Try again",
+  "catalog": {
+    "searchLabel": "Search products",
+    "searchCategory": "Search this category",
+    "searchAll": "Search the entire store",
+    "categories": "Categories",
+    "priceFrom": "From {{price}}",
+    "pagination": "Catalog pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}}",
+    "noMatches": "No products match this search.",
+    "moreResults": "See more results",
+    "invalidSearch": "Try searching again. The search text must be between 2 and 120 characters.",
+    "searchChanged": "The catalog changed since your last search.",
+    "restartSearch": "Search again",
+    "variants": "Variants",
+    "availability": {
+      "in_stock": "In stock",
+      "out_of_stock": "Out of stock",
+      "unavailable": "Unavailable"
+    }
+  }
 }

@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 15,
+  "revision": 16,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-04 congela revisiones y medios al publicar. El catálogo público por ficha continúa en EC-F1-05."
+    "notes": "EC-F1-05 sirve fichas y variantes vigentes por host, búsqueda y categorías. La revalidación del origen aplica el retiro antes de entregar una página preparada."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -72,6 +72,10 @@
     {
       "path": "nodia-server/src/ecommerce/storefront/storefront.controller.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/storefront/storefront-catalog.controller.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
@@ -81,9 +85,10 @@
       "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
       "docs/evidence/ecommerce-f1-02-store-domains-20261210.md",
       "docs/evidence/ecommerce-f1-03-catalog-drafts-20261210.md",
-      "docs/evidence/ecommerce-f1-04-editorial-publication-20261210.md"
+      "docs/evidence/ecommerce-f1-04-editorial-publication-20261210.md",
+      "docs/evidence/ecommerce-f1-05-public-catalog-cache-20261210.md"
     ],
-    "notes": "Galería privada, revisión vigente, retiro y permisos verificados con dos tiendas y S3 HTTP de laboratorio."
+    "notes": "Catálogo, medios, búsqueda, precios vigentes y retiro en caché comprobados con dos tiendas sintéticas y PostgreSQL 16."
   },
   "approval": null
 }
@@ -91,7 +96,8 @@
 
 # Catálogo público y publicación — contexto funcional para NodiaAI
 
-El contrato técnico propone una proyección por revisión y tienda, incluida la relación ficha, variante y SKU y su invalidación pública.
+El catálogo público usa una proyección por revisión y tienda.
+La publicación liga ficha, variante y SKU y emite su invalidación.
 [Especificación técnica](../../../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md).
 
 ## Qué resuelve y qué significa
@@ -127,6 +133,14 @@ quedan congelados en la publicación. El medio se entrega sólo
 desde el dominio de la publicación vigente.
 [QA EC-F1-04](../../../../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
 
+EC-F1-05 sirve catálogo, categorías y fichas por dominio. La búsqueda
+usa título y contenido editorial publicados. La disponibilidad
+informativa, el precio vigente y la visibilidad de cada variante
+provienen del SKU de Productos. Al retirar una ficha sale del
+catálogo, el detalle, el sitemap y el acceso a sus medios. Los
+documentos preparados se entregan tras comprobar host y revisión.
+[QA EC-F1-05](../../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+
 F1.1 contempla catálogo público con productos simples y variantes
 básicas ligadas a SKUs, categorías de F0 y un dominio existente del
 comercio. La publicación habilita su presencia en el sitemap del
@@ -161,7 +175,7 @@ La cotización comprueba los precios y existencias vigentes en Server.
 
 | Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
 | --- | --- | --- | --- |
-| Listar o consultar oferta web | Lectura de proyección de tienda | Sin registrar | PENDIENTE de DTO público. Devuelve la oferta visible en el host correcto. |
+| Listar, buscar o consultar ficha web | Lectura de proyección de tienda | Sin registrar | EC-F1-05 devuelve fichas y variantes visibles del host, con precio efectivo y disponibilidad informativa. |
 | Asignar categorías a un producto | Escritura nativa desde la ficha privada de Productos | Sin registrar | F0 prevé un conjunto versionado de categorías de la tienda. El selector consulta el conjunto al abrirse. |
 | Enlazar SKU y guardar ficha | Escritura de borrador en Publicaciones | Sin registrar | EC-F1-03 guarda la revisión privada y su recibo. La autoridad vigente exige pertenencia, módulo y `catalog:write`. |
 | Preparar galería y publicar o retirar | Escritura editorial nativa | Sin registrar | EC-F1-04 distingue `catalog:write` de `catalog:publish`. Confirmar genera recibo, nueva revisión y evento. |
@@ -204,7 +218,7 @@ entrega de la revisión esperada.
 ## Integración y evidencia
 
 - [x] Comprobada la base de Inicio, Productos y Nosotros por host y revisión con un build.
-- [ ] Comprobados el catálogo por SKU, el flujo editorial de publicación y el retiro desde la tienda.
+- [x] Comprobados el catálogo por SKU, la búsqueda y el retiro desde la tienda en el laboratorio.
 - [ ] Verificados autoridad, vigencia de precio y coexistencia con POS/OCR.
 - [ ] Resuelta integración conversacional y evidencia por alcance si se solicita.
 
@@ -226,3 +240,4 @@ entrega de la revisión esperada.
 | 13 | Dominio principal, aliases y retiro comprobados con Server en EC-F1-02. | Contexto candidato | Catálogo por SKU y publicación editorial. |
 | 14 | Ficha privada, variantes y precio vinculados a Productos en EC-F1-03. | Contexto candidato | Medios y publicación en EC-F1-04. |
 | 15 | Galería privada, revisión editorial y retiro en EC-F1-04. | Contexto candidato | Búsqueda, API pública y caché en EC-F1-05. |
+| 16 | Catálogo público, búsqueda por host y revalidación de documentos en EC-F1-05. | Contexto candidato | Calificar dominio comercial, caché externa y tráfico del piloto. |
