@@ -2,6 +2,11 @@ import { keyframes } from "@emotion/react";
 import { styled } from "@mui/material/styles";
 
 const serif = 'Georgia, "Times New Roman", serif';
+const classicSerif = '"Times New Roman", Times, serif';
+const compactSans = '"Arial Narrow", "Liberation Sans", Arial, sans-serif';
+const contemporarySans = '"Inter", system-ui, sans-serif';
+
+const scaled = (size: string) => `calc(${size} * var(--cv-text-scale, 1))`;
 
 export const CvFrame = styled("div")(({ theme }) => ({
   "--cv-bg": "#ecf0eb",
@@ -10,10 +15,12 @@ export const CvFrame = styled("div")(({ theme }) => ({
   "--cv-muted": "#4c6156",
   "--cv-line": "#d6dfd5",
   "--cv-accent": "#275b48",
+  "--cv-sheet-accent": "#744e39",
   "--cv-button": "#214d3d",
   "--cv-on-button": "#fffefa",
   "--cv-toolbar": "#fafcf8",
   "--cv-shadow": "0 24px 76px #253b2c12",
+  "--cv-ui-font": theme.typography.fontFamily,
   colorScheme: "light",
   minHeight: "100dvh",
   display: "flow-root",
@@ -30,11 +37,60 @@ export const CvFrame = styled("div")(({ theme }) => ({
     "--cv-muted": "#b5c3b8",
     "--cv-line": "#39483d",
     "--cv-accent": "#a4d6bb",
+    "--cv-sheet-accent": "#e0c3aa",
     "--cv-button": "#c0e5cf",
     "--cv-on-button": "#16382c",
     "--cv-toolbar": "#191e1b",
     "--cv-shadow": "0 22px 75px #0004",
     colorScheme: "dark",
+  },
+  "&[data-background=sand][data-mode=light]": {
+    "--cv-bg": "#f2ebe1",
+    "--cv-paper": "#fffcf6",
+    "--cv-toolbar": "#fdf9f1",
+    "--cv-ink": "#342820",
+    "--cv-muted": "#655349",
+    "--cv-line": "#e5d8c6",
+    "--cv-accent": "#785031",
+    "--cv-sheet-accent": "#785031",
+    "--cv-button": "#67472d",
+    "--cv-shadow": "0 24px 76px #58402b17",
+  },
+  "&[data-background=sand][data-mode=dark]": {
+    "--cv-bg": "#211b17",
+    "--cv-paper": "#292119",
+    "--cv-toolbar": "#251e18",
+    "--cv-ink": "#f7efe7",
+    "--cv-muted": "#d4c1af",
+    "--cv-line": "#584b3f",
+    "--cv-accent": "#e5c39f",
+    "--cv-sheet-accent": "#e5c39f",
+    "--cv-button": "#edd1ab",
+    "--cv-on-button": "#38271a",
+  },
+  "&[data-background=mist][data-mode=light]": {
+    "--cv-bg": "#e8eef3",
+    "--cv-paper": "#fcfdff",
+    "--cv-toolbar": "#f3f7fb",
+    "--cv-ink": "#172a3a",
+    "--cv-muted": "#475e73",
+    "--cv-line": "#d3dfea",
+    "--cv-accent": "#315c7b",
+    "--cv-sheet-accent": "#315c7b",
+    "--cv-button": "#294f6a",
+    "--cv-shadow": "0 24px 76px #233f561a",
+  },
+  "&[data-background=mist][data-mode=dark]": {
+    "--cv-bg": "#10151c",
+    "--cv-paper": "#182632",
+    "--cv-toolbar": "#16222e",
+    "--cv-ink": "#e9f1f7",
+    "--cv-muted": "#b7cad9",
+    "--cv-line": "#3d5264",
+    "--cv-accent": "#b5d6f0",
+    "--cv-sheet-accent": "#b5d6f0",
+    "--cv-button": "#bdddf5",
+    "--cv-on-button": "#152e42",
   },
   "& a": { color: "var(--cv-accent)", textUnderlineOffset: "0.19em" },
   "& :focus-visible": { outline: "2px solid var(--cv-accent)", outlineOffset: 3 },
@@ -97,7 +153,7 @@ export const CvBarInner = styled("div")(({ theme }) => ({
     backgroundColor: "var(--cv-paper)",
     "& svg": { fontSize: 17 },
   },
-  "& .CvPublic-action, & .CvPublic-template": {
+  "& .CvPublic-action, & .CvPublic-select": {
     minHeight: 44,
     border: "1px solid var(--cv-line)",
     backgroundColor: "var(--cv-toolbar)",
@@ -107,7 +163,7 @@ export const CvBarInner = styled("div")(({ theme }) => ({
     fontSize: "0.875rem",
     cursor: "pointer",
   },
-  "& :is(.CvPublic-action, .CvPublic-template):disabled": {
+  "& :is(.CvPublic-action, .CvPublic-select):disabled": {
     cursor: "default",
     opacity: 0.58,
   },
@@ -122,13 +178,42 @@ export const CvBarInner = styled("div")(({ theme }) => ({
     "& span": { minWidth: 35, borderRadius: theme.spacing(0.625), lineHeight: "34px", fontWeight: 700 },
     "& span[data-active]": { backgroundColor: "var(--cv-button)", color: "var(--cv-on-button)" },
   },
+  "& .CvPublic-switches": { display: "flex", gap: theme.spacing(1), flexShrink: 0 },
   "& .CvPublic-theme": {
     display: "grid",
     minWidth: 44,
     placeItems: "center",
     "& svg": { fontSize: 17 },
   },
-  "& .CvPublic-template": { padding: "0 0.625rem", minWidth: 145, fontWeight: 650 },
+  "& .CvPublic-preset": {
+    display: "grid",
+    position: "relative",
+    minWidth: 0,
+    "& > span": {
+      position: "absolute",
+      insetInlineStart: theme.spacing(1.25),
+      top: 5,
+      fontSize: "0.68rem",
+      fontWeight: 650,
+      lineHeight: 1.15,
+      color: "var(--cv-muted)",
+      pointerEvents: "none",
+    },
+  },
+  "& .CvPublic-select": { padding: "0.9375rem 0.5rem 0 0.5625rem", minWidth: 104, width: "100%", fontWeight: 700 },
+  "& .CvPublic-template .CvPublic-select": { minWidth: 140 },
+  "& .CvPublic-textSize": {
+    display: "grid",
+    gridTemplateColumns: "44px minmax(2.45rem, 1fr) 44px",
+    alignItems: "center",
+    flexShrink: 0,
+    minWidth: 0,
+    border: "1px solid var(--cv-line)",
+    borderRadius: theme.shape.borderRadius,
+    "& .CvPublic-action": { border: 0, minWidth: 44, padding: 0, fontWeight: 750 },
+    "& .CvPublic-action:hover:not(:disabled)": { color: "var(--cv-accent)", backgroundColor: "var(--cv-paper)" },
+    "& output": { textAlign: "center", fontSize: "0.76rem", fontWeight: 650, fontVariantNumeric: "tabular-nums" },
+  },
   "& .CvPublic-download": {
     display: "flex",
     gap: 7,
@@ -140,17 +225,25 @@ export const CvBarInner = styled("div")(({ theme }) => ({
     fontWeight: 725,
     "& svg": { fontSize: 17 },
   },
+  [theme.breakpoints.down("md")]: {
+    "&[data-controls]": {
+      display: "grid",
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      gridTemplateAreas: '"brand switches" "background template" "textSize download"',
+      minHeight: 0,
+      gap: "0.375rem 0.5rem",
+      padding: theme.spacing(1, 2, 1.375),
+    },
+    "& .CvPublic-brand": { gridArea: "brand" },
+    "& .CvPublic-switches": { gridArea: "switches", justifySelf: "end" },
+    "& .CvPublic-background": { gridArea: "background" },
+    "& .CvPublic-template": { gridArea: "template" },
+    "& .CvPublic-preset .CvPublic-select": { minWidth: 0 },
+    "& .CvPublic-textSize": { gridArea: "textSize" },
+    "& .CvPublic-download": { gridArea: "download", width: "100%" },
+  },
   [theme.breakpoints.down("sm")]: {
-    display: "grid",
-    gridTemplateColumns: "minmax(0, 1fr) auto 44px",
-    minHeight: 0,
-    gap: "0.375rem 0.5rem",
-    padding: theme.spacing(1, 2, 1.375),
-    "& .CvPublic-brand": { gridColumn: 1, gridRow: 1 },
-    "& .CvPublic-language": { gridColumn: 2, gridRow: 1 },
-    "& .CvPublic-theme": { gridColumn: 3, gridRow: 1 },
-    "& .CvPublic-template": { gridColumn: 1, gridRow: 2, minWidth: 0, width: "100%" },
-    "& .CvPublic-download": { gridColumn: "2 / 4", gridRow: 2, width: "100%" },
+    "&:not([data-controls])": { paddingInline: theme.spacing(2) },
   },
 }));
 
@@ -165,6 +258,8 @@ export const CvMain = styled("main")(({ theme }) => ({
 }));
 
 export const CvSheet = styled("article")(({ theme }) => ({
+  "--cv-body-font": "var(--cv-ui-font)",
+  "--cv-heading-font": serif,
   backgroundColor: "var(--cv-paper)",
   border: "1px solid var(--cv-line)",
   borderTop: "4px solid var(--cv-sheet-accent, var(--cv-accent))",
@@ -172,6 +267,7 @@ export const CvSheet = styled("article")(({ theme }) => ({
   borderRadius: 3,
   padding: "3.3125rem 4.125rem 4.0625rem",
   overflowWrap: "anywhere",
+  "&[data-template]": { fontFamily: "var(--cv-body-font)", fontSize: scaled("1rem") },
   "& h1, & h2, & h3, & p, & ul": { margin: 0 },
   "& .CvPublic-masthead": {
     display: "grid",
@@ -182,13 +278,16 @@ export const CvSheet = styled("article")(({ theme }) => ({
     borderBottom: "1px solid var(--cv-line)",
   },
   "& h1": {
-    font: `400 clamp(2.25rem, 5.1vw, 4.5rem)/1.02 ${serif}`,
+    fontFamily: "var(--cv-heading-font)",
+    fontSize: scaled("clamp(2.25rem, 5.1vw, 4.5rem)"),
+    fontWeight: 400,
+    lineHeight: 1.02,
     letterSpacing: "-0.055em",
   },
   "& .CvPublic-subtitle": {
     marginTop: theme.spacing(1),
     color: "var(--cv-sheet-accent, var(--cv-accent))",
-    fontSize: "clamp(0.96rem, 1.7vw, 1.22rem)",
+    fontSize: scaled("clamp(0.96rem, 1.7vw, 1.22rem)"),
     fontWeight: 700,
   },
   "& address": {
@@ -198,7 +297,7 @@ export const CvSheet = styled("article")(({ theme }) => ({
     maxWidth: "17rem",
     fontStyle: "normal",
     color: "var(--cv-muted)",
-    fontSize: "0.84rem",
+    fontSize: scaled("0.84rem"),
     textAlign: "right",
   },
   "& .CvPublic-section": {
@@ -213,15 +312,15 @@ export const CvSheet = styled("article")(({ theme }) => ({
   },
   "& h2": {
     color: "var(--cv-sheet-accent, var(--cv-accent))",
-    fontSize: "0.74rem",
-    fontWeight: 800,
-    lineHeight: 1.5,
-    textTransform: "uppercase",
-    letterSpacing: "0.13em",
+    fontFamily: "var(--cv-heading-font)",
+    fontSize: scaled("1.26rem"),
+    fontWeight: 400,
+    lineHeight: 1.15,
+    letterSpacing: "-0.02em",
     marginTop: 3,
   },
   "& .CvPublic-section h3": {
-    fontSize: "1.06rem",
+    fontSize: scaled("1.06rem"),
     fontWeight: 700,
     lineHeight: 1.4,
     letterSpacing: "-0.02em",
@@ -236,7 +335,7 @@ export const CvSheet = styled("article")(({ theme }) => ({
       padding: "0.1875rem 0.5rem",
       border: "1px solid var(--cv-line)",
       borderRadius: 5,
-      fontSize: "0.83rem",
+      fontSize: scaled("0.83rem"),
     },
   },
   "& .CvPublic-entry": {
@@ -251,37 +350,26 @@ export const CvSheet = styled("article")(({ theme }) => ({
     marginBottom: theme.spacing(0.5),
   },
   "& .CvPublic-date": {
-    flex: "0 0 auto",
+    flex: "0 1 auto",
+    maxWidth: "45%",
     color: "var(--cv-muted)",
-    fontSize: "0.84rem",
+    fontSize: scaled("0.84rem"),
     fontVariantNumeric: "tabular-nums",
   },
   "& .CvPublic-bullets": { paddingInlineStart: "1.14rem", "& li + li": { marginTop: 5 } },
-  '&[data-template="classic"]': {
-    "--cv-sheet-accent": "#24556b",
-    "& .CvPublic-masthead": { gridTemplateColumns: "minmax(0,1fr)", textAlign: "center", gap: 10 },
-    "& address": { maxWidth: "none", textAlign: "center", justifySelf: "center" },
-    "& h2": { letterSpacing: "0.045em" },
+  "&[data-template=professional]": { "--cv-body-font": contemporarySans },
+  "&[data-template=classic]": {
+    "--cv-body-font": classicSerif,
+    "--cv-heading-font": classicSerif,
   },
-  '&[data-template="compact"]': {
-    "--cv-sheet-accent": "#3c526c",
-    paddingBlock: theme.spacing(4, 5),
-    "& h1": { fontFamily: "inherit", fontWeight: 700, fontSize: "clamp(2.1rem, 4.6vw, 3.65rem)" },
-    "& .CvPublic-section": { paddingBlock: theme.spacing(1.5) },
+  "&[data-template=compact]": {
+    "--cv-body-font": compactSans,
+    "--cv-heading-font": compactSans,
   },
-  '&[data-template="editorial"]': {
-    "--cv-sheet-accent": "#744e39",
-    "& h2": { font: `400 1.26rem/1.15 ${serif}`, textTransform: "none", letterSpacing: "-0.02em" },
+  "&[data-template=contemporary]": {
+    "--cv-body-font": contemporarySans,
+    "--cv-heading-font": contemporarySans,
   },
-  '&[data-template="contemporary"]': {
-    "--cv-sheet-accent": "#264a7b",
-    "& .CvPublic-masthead": { borderInlineStart: "4px solid var(--cv-sheet-accent)", paddingInlineStart: theme.spacing(2) },
-    "& h1": { fontFamily: "inherit", fontWeight: 725 },
-  },
-  '[data-mode="dark"] &[data-template="classic"]': { "--cv-sheet-accent": "#a9cbd8" },
-  '[data-mode="dark"] &[data-template="compact"]': { "--cv-sheet-accent": "#c3cfdf" },
-  '[data-mode="dark"] &[data-template="editorial"]': { "--cv-sheet-accent": "#e0c3aa" },
-  '[data-mode="dark"] &[data-template="contemporary"]': { "--cv-sheet-accent": "#b6c9f2" },
   [theme.breakpoints.down("md")]: {
     padding: "2.125rem 2.125rem 2.625rem",
     "& .CvPublic-section": { gridTemplateColumns: "minmax(0, 8.75rem) minmax(0, 1fr)", gap: theme.spacing(2) },
@@ -289,13 +377,13 @@ export const CvSheet = styled("article")(({ theme }) => ({
   [theme.breakpoints.down("sm")]: {
     padding: "1.5625rem 1.25rem 1.9375rem",
     "& .CvPublic-masthead": { display: "block", paddingBottom: "1.125rem" },
-    "& h1": { fontSize: "clamp(2.15rem, 9.5vw, 3rem)" },
+    "& h1": { fontSize: scaled("clamp(2.15rem, 9.5vw, 3rem)") },
     "& address": { maxWidth: "100%", paddingTop: "0.8125rem", textAlign: "start" },
     "& .CvPublic-section": { display: "block", paddingBlock: "1.0625rem" },
-    "& h2": { margin: "0 0 0.5rem", fontSize: "0.7rem" },
+    "& h2": { margin: "0 0 0.5rem" },
     "& .CvPublic-entryHead": { display: "block" },
-    "& .CvPublic-date": { marginTop: 3 },
-    "& .CvPublic-bullets": { fontSize: "0.92rem" },
+    "& .CvPublic-date": { marginTop: 3, maxWidth: "none" },
+    "& .CvPublic-bullets": { fontSize: "0.92em" },
   },
 }));
 

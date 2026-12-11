@@ -1381,9 +1381,13 @@ CV general de demo. El candidato parte de `origin/development` en
   publicar o despublicar un CV general o de oferta. El UUID de
   `/cv/:token` es estable al actualizar y republicar. Sin publicación,
   la respuesta pública indica que el CV está retirado. El visor aislado
-  expone el documento semántico, cinco plantillas, tema claro u oscuro,
-  PDF, Markdown y texto. `default-language=es|en` abre el idioma
-  solicitado cuando existe. El conmutador se muestra con dos variantes.
+  expone el documento semántico y descargas PDF, Markdown y texto.
+  El visitante elige el fondo, el modo claro u oscuro, una de cinco
+  plantillas tipográficas y el tamaño de lectura de 90 % a 150 %.
+  La plantilla cambia las fuentes en la web. El PDF usa el formato
+  verificado asociado a la plantilla elegida. `default-language=es|en`
+  abre el idioma solicitado cuando existe. El conmutador se muestra
+  con dos variantes.
 
 **Referencia Codex.** La persona aplica la selección explícita antes de
 iniciar y cada ejecución conserva el modelo y esfuerzo de su solicitud.

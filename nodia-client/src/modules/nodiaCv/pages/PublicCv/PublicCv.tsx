@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { useMutation } from "@tanstack/react-query";
 import { Skeleton } from "boneyard-js/react";
@@ -11,18 +11,29 @@ import {
   defaultPublicCvLanguage, downloadPublicCv, isPublicCvUnavailable, savePublicCvFile,
   usePublicCv, type PublicCvFormat, type PublicCvLanguage,
 } from "../../infrastructure/publicCv";
+import { readPublicCvBackground, readPublicCvTextSize, type PublicCvBackground } from "./appearance";
 import PublicCvDocument from "./PublicCvDocument";
 import PublicCvTopbar from "./PublicCvTopbar";
 import { CvFrame, CvMain, CvSheet, CvSkip, CvStatus } from "./styles";
 
 const themeKey = "nodia.publicCv.colorMode";
+const backgroundKey = "nodia.publicCv.background";
+const textSizeKey = "nodia.publicCv.textSize";
 const languageParam = "default-language";
 
-function preferDark() {
+function readPreference(key: string) {
   try {
-    return localStorage.getItem(themeKey) !== "light";
+    return localStorage.getItem(key);
   } catch {
-    return true;
+    return null;
+  }
+}
+
+function savePreference(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Browsers may block persistence. The current view retains its preference.
   }
 }
 
@@ -49,7 +60,9 @@ function PublicCvView({ token }: { token: string }) {
   const [params, setParams] = useSearchParams();
   const preferred = defaultPublicCvLanguage(params.get(languageParam));
   const [selectedTemplate, setTemplate] = useState<CvPdfTemplate>();
-  const [dark, setDark] = useState(preferDark);
+  const [dark, setDark] = useState(() => readPreference(themeKey) !== "light");
+  const [background, setBackground] = useState(() => readPublicCvBackground(readPreference(backgroundKey)));
+  const [textSize, setTextSize] = useState(() => readPublicCvTextSize(readPreference(textSizeKey)));
   const downloadLock = useRef(false);
   const query = usePublicCv(token, preferred);
   const cv = query.data;
@@ -79,11 +92,17 @@ function PublicCvView({ token }: { token: string }) {
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    try {
-      localStorage.setItem(themeKey, next ? "dark" : "light");
-    } catch {
-      // Browsers may block persistence. The current view retains its preference.
-    }
+    savePreference(themeKey, next ? "dark" : "light");
+  };
+
+  const changeBackground = (next: PublicCvBackground) => {
+    setBackground(next);
+    savePreference(backgroundKey, next);
+  };
+
+  const changeTextSize = (next: number) => {
+    setTextSize(next);
+    savePreference(textSizeKey, String(next));
   };
 
   const changeLanguage = () => {
@@ -102,8 +121,8 @@ function PublicCvView({ token }: { token: string }) {
       sileo.success({ title: t("downloaded") });
     },
     onError: (error) => {
-        sileo.error({ title: t("download_error"), description: isPublicCvUnavailable(error)
-          ? t("unavailable_description") : cvPdfErrorMessage(error) });
+      sileo.error({ title: t("download_error"), description: isPublicCvUnavailable(error)
+        ? t("unavailable_description") : cvPdfErrorMessage(error) });
       if (isPublicCvUnavailable(error)) void query.refetch();
     },
     onSettled: () => { downloadLock.current = false; },
@@ -116,7 +135,8 @@ function PublicCvView({ token }: { token: string }) {
   };
 
   return (
-    <CvFrame data-public-cv lang={language} data-mode={dark ? "dark" : "light"}>
+    <CvFrame data-public-cv lang={language} data-mode={dark ? "dark" : "light"} data-background={background}
+      style={{ "--cv-text-scale": textSize / 100 } as CSSProperties}>
       <title>{documentTitle ? `${documentTitle} · ${t("name")}` : t("name")}</title>
       <meta name="robots" content="noindex" />
       <meta name="referrer" content="no-referrer" />
@@ -124,6 +144,8 @@ function PublicCvView({ token }: { token: string }) {
       <PublicCvTopbar language={language} dark={dark} toggleTheme={toggleTheme}
         languageSwitch={cv && !unavailable && cv.available_languages.length === 2 ? changeLanguage : undefined}
         template={unavailable ? undefined : template} changeTemplate={setTemplate}
+        background={background} changeBackground={changeBackground}
+        textSize={textSize} changeTextSize={changeTextSize}
         busy={query.isFetching || transfer.isPending} download={download} />
       <CvMain id="public-cv-content" tabIndex={-1}>
         {query.isPending && <Loading language={language} />}

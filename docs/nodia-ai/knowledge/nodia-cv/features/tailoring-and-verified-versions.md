@@ -140,8 +140,11 @@ se edita y sincroniza en IndexedDB.
 
 Un usuario registrado puede publicar o despublicar el CV general o de
 oferta después de confirmar. Con el enlace activo, cualquier visitante
-puede ver el documento en los idiomas y plantillas disponibles, o
-descargar PDF, Markdown y texto. Actualizar el CV conserva esa dirección.
+puede ver el documento en los idiomas disponibles, cambiar el fondo,
+la tipografía y el tamaño de lectura, o descargar PDF, Markdown y texto.
+Estos controles de presentación conservan las reglas de publicación
+y el formato de PDF asociado a cada plantilla. Actualizar el CV
+conserva esa dirección.
 Las operaciones quedan en la interfaz de Nodia CV y carecen de
 herramientas de chat registradas. [Plan113 §33](../../../../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
 

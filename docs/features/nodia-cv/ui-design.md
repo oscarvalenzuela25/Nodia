@@ -465,11 +465,16 @@ se presenta inhabilitada y se ocultan las acciones de publicación.
 
 **CV público.** Se compararon Editorial, Dossier técnico y Perfil moderno
 con un perfil sintético. Se aplica el diseño Editorial al marco aislado.
-La plantilla elegida modifica la presentación del documento. En escritorio,
+La plantilla tipográfica elegida cambia las fuentes, manteniendo la
+composición del documento. En escritorio,
 la hoja tiene márgenes amplios y encabezados con una columna de contenido
 legible. En móvil se apila y la barra mantiene controles operables. La barra
-incluye idioma condicional, tema, select de plantilla y descargas PDF,
-Markdown y texto. El estado de carga conserva el espacio del documento y
+incluye idioma condicional, selector de fondo (Salvia, Arena y Bruma),
+modo claro u oscuro, selector de tipografía, ajuste de texto y descargas
+PDF, Markdown y texto. El ajuste va de 90 % a 150 % en pasos de diez
+puntos. Fondo, modo y tamaño se recuerdan en ese navegador. La
+descarga de PDF conserva el formato verificado de su plantilla.
+El estado de carga conserva el espacio del documento y
 la ruta retirada muestra un mensaje propio. El documento delimita el
 idioma y expone encabezados, secciones, listas y enlaces mediante HTML.
 

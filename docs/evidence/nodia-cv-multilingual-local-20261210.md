@@ -57,3 +57,20 @@ para un entorno con dichos transportes configurados.
 
 [Plan113 §33](../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10) ·
 [Suite de QA](../QA/nodiaCV.md).
+
+## Ajuste de lectura del CV público
+
+CV-19.1 se ejecutó como visitante en el navegador de GPT con una
+respuesta controlada del endpoint público. Cambiar el fondo conservó
+fuentes y escala. Las cinco variantes tipográficas cambiaron la familia
+del encabezado o del cuerpo y conservaron el fondo y el orden del CV.
+El cuerpo pasó de 16 px a 24 px al aumentar a 150 % y bajó a 14,4 px al
+reducir a 90 %. El control correspondiente se deshabilitó en cada límite.
+
+A 320, 390, 600, 899, 900 y 1440 px, el ancho del contenido coincidió
+con el ancho visible disponible al 150 %. El contraste del texto
+principal sobre la hoja estuvo entre 13,50:1 y 14,81:1 en los seis
+pares de fondo y modo. Al recargar se conservaron Bruma, modo
+oscuro y tamaño al 120 %. Se descargó un PDF de prueba con su cabecera
+válida. Las capturas `qa-gpt-apariencia-*.jpg` y los mockups
+`controles-*.png` están en el directorio de artefactos del worktree.
