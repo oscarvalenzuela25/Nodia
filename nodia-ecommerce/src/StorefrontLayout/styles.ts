@@ -1,11 +1,13 @@
 import { alpha, styled } from "@mui/material/styles";
+import { StorefrontImage } from "../StorefrontImage";
 
 export const Header = styled("header")(({ theme }) => ({
-  borderBlockEnd: "1px solid " + alpha(theme.palette.text.primary, 0.22),
+  borderBlockEnd: "1px solid " + alpha(theme.palette.text.primary, 0.16),
 }));
 
 export const Shell = styled("div")(({ theme }) => ({
-  maxWidth: "72rem",
+  boxSizing: "border-box",
+  maxWidth: "78rem",
   marginInline: "auto",
   padding: theme.spacing(1.5, 2),
   display: "flex",
@@ -21,7 +23,10 @@ export const Brand = styled("a")(({ theme }) => ({
   color: theme.palette.text.primary,
   display: "inline-flex",
   alignItems: "center",
+  gap: theme.spacing(1.25),
   minHeight: 44,
+  minWidth: 0,
+  maxWidth: "100%",
   fontFamily: 'Georgia, "Times New Roman", serif',
   fontSize: "1.625rem",
   fontWeight: 700,
@@ -31,10 +36,29 @@ export const Brand = styled("a")(({ theme }) => ({
   "&:hover": { textDecoration: "underline" },
 }));
 
+export const BrandLogo = styled(StorefrontImage)({
+  flex: "0 0 auto",
+  width: "2.625rem",
+  height: "2.625rem",
+  borderRadius: "0.4rem",
+  backgroundColor: "transparent",
+});
+
+export const FooterBrand = styled(Brand)({
+  fontSize: "1.375rem",
+});
+
+export const Footer = styled("footer")(({ theme }) => ({
+  borderBlockStart: "1px solid " + alpha(theme.palette.text.primary, 0.16),
+  backgroundColor: alpha(theme.palette.text.primary, 0.035),
+  paddingBlock: theme.spacing(2),
+}));
+
 export const Nav = styled("nav")(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
-  gap: theme.spacing(0, 2.5),
+  alignItems: "center",
+  gap: theme.spacing(0, 2),
 }));
 
 export const NavLink = styled("a")(({ theme }) => ({
@@ -49,11 +73,20 @@ export const NavLink = styled("a")(({ theme }) => ({
   "&:hover, &[aria-current=page]": { textDecoration: "underline" },
 }));
 
+export const SearchJump = styled(NavLink)(({ theme }) => ({
+  border: "1px solid " + alpha(theme.palette.text.primary, 0.3),
+  borderRadius: "999px",
+  minHeight: 44,
+  paddingInline: theme.spacing(1.5),
+}));
+
 export const PageBody = styled("main")(({ theme }) => ({
-  maxWidth: "72rem",
+  boxSizing: "border-box",
+  maxWidth: "78rem",
   marginInline: "auto",
-  padding: "clamp(2rem, 8vw, 6rem) " + theme.spacing(2),
+  padding: "clamp(1.75rem, 5vw, 4rem) " + theme.spacing(2),
   minWidth: 0,
+  minHeight: "55vh",
   [theme.breakpoints.up("sm")]: { paddingInline: theme.spacing(4) },
 }));
 

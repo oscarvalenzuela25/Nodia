@@ -113,6 +113,45 @@ conservar la ficha descriptiva y consultar la oferta por API. Incluir
 `Offer` y el feed sólo cuando se pueda sostener su coherencia con la
 página comprable. [Datos de ofertas en Google](https://developers.google.com/search/docs/appearance/structured-data/merchant-listing).
 
+### Operación de la caché de origen en F1-05
+
+En el laboratorio, aplicar `1794340000000` en Server y construir la
+vitrina con `npm run build`. Configurar el origen privado y su
+credencial del renderer según `nodia-ecommerce/.env.example`.
+Al definir `NODIA_STOREFRONT_CACHE_DIR`, `npm start` usa un directorio
+privado por proceso. Los manifiestos distinguen build, host, tienda,
+idioma, moneda y revisiones. El directorio deja los documentos fuera
+de la raíz de archivos estáticos.
+
+Una primera visita prepara la ruta con el handler compilado. Una
+visita posterior puede entregar su archivo preparado después de
+validar el host y la revisión. El panel de red del laboratorio
+muestra `X-Nodia-Document-Cache` con `miss` o `hit`. La búsqueda,
+los documentos con sesión, los medios y las combinaciones no
+canónicas pasan por el handler correspondiente con
+`private, no-store`. La cola de prerender ejecuta un render a la vez
+y admite hasta ocho trabajos pendientes. El consumidor visita una
+tienda observada por ciclo de cinco segundos. Cada host admite hasta
+512 rutas o 16 MiB de documentos y el proceso mantiene hasta 32
+hosts residentes en memoria.
+
+Tras un cambio, el consumidor aplica los eventos desde la última
+revisión preparada. Guarda el manifiesto revisado antes de confirmar
+la invalidación en Server. Las rutas descartadas se regeneran en la
+siguiente visita o en el ciclo de preparación. El acuse indica qué
+revisión invalidó el origen. La disponibilidad pública de un documento
+sigue dependiendo de la revisión consultada y del dominio activo.
+
+La reconstrucción operativa llama a
+`ecommerce_rebuild_public_catalog(business_id, store_id, request_key)`
+en PostgreSQL. Usa los UUID de la tienda del incidente y una clave
+UUID para ese intento. La función vuelve a proyectar publicaciones
+vigentes, guarda una revisión y emite su evento en la misma
+transacción. Repetir la clave recupera la revisión anterior de ese
+trabajo. Verificar la nueva revisión con la lectura de caché, comprobar
+la ficha y el sitemap en el dominio correcto y observar el acuse.
+[Repetición en laboratorio](../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+
 ## Rutas y reglas de indexación
 
 | Ruta o estado | Respuesta y descubrimiento |

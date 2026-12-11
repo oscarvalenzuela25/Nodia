@@ -2,7 +2,7 @@ import {
   Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, Unique,
   type Relation,
 } from 'typeorm';
-import type { EcommerceSectionsDto } from '../dto/ecommerce-content.dto.js';
+import type { EcommerceAppearanceDto, EcommerceSectionsDto } from '../dto/ecommerce-content.dto.js';
 import { EcommerceStore } from './ecommerce-store.entity.js';
 
 @Entity('ecommerce_store_content_revisions')
@@ -27,7 +27,7 @@ export class EcommerceStoreContent {
   template_version: number;
 
   @Column('jsonb')
-  sections: EcommerceSectionsDto;
+  sections: EcommerceSectionsDto & { appearance?: EcommerceAppearanceDto };
 
   @Column('timestamptz', { default: () => 'clock_timestamp()' })
   created_at: Date;

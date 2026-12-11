@@ -21,10 +21,16 @@ tiendas, catálogo público, compra y expansión según el
 [Plan118](../../mvp/118-nodia-ecommerce-research-plan.md) y la
 [especificación de implementación](../../features/nodia-ecommerce/implementation/README.md).
 EC-F0-08 y EC-F0-09 incorporan la pestaña privada, el borrador y las
-categorías por negocio. EC-F1-02 verifica ajustes, dominio y permisos
-por tienda en el candidato local. La integración conversacional sigue
-sin registrar.
-[Operación por tienda](nodia-ecommerce/features/multi-store-operations.md).
+categorías por negocio. EC-F1-02 verifica ajustes, dominio y permisos.
+EC-F1-03 incorpora fichas privadas ligadas a SKUs de Productos.
+EC-F1-04 guarda medios, revisiones y publicación editorial.
+EC-F1-05 comprueba catálogo público, búsqueda e invalidación en origen.
+EC-F1-06 incorpora transferencia por CSV, revisión y vínculo por grupo.
+EC-F1-07 y EC-F1-08 verifican contenido versionado en Market, vista previa,
+publicación y vitrina con dos marcas.
+La integración conversacional sigue sin registrar.
+[Operación por tienda](nodia-ecommerce/features/multi-store-operations.md) ·
+[Catálogo y publicación](nodia-ecommerce/features/storefront-and-publication.md).
 La [revisión del 2026-12-07](../../features/nodia-ecommerce/implementation/market-f0.md)
 sitúa el borrador interno de secciones y la gestión de categorías en
 Negocios → Market → Ecommerce. El catálogo comercial y la asignación

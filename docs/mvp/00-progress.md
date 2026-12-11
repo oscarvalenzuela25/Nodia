@@ -1,5 +1,50 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-19, 2026-12-10.** CI reutiliza la vitrina
+compilada para las integraciones de publicación y caché con Server.
+El QA de F1.1 recorre Market y dos dominios en el laboratorio. El
+siguiente corte prepara la publicación conectada en Pages.
+[QA integrado](../evidence/ecommerce-f1-19-integrated-f11-20261210.md) ·
+[EC-F1-20](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+
+**Nodia Ecommerce — EC-F1-06 y Pages, 2026-12-10.** Market prepara
+transferencias de catálogo desde CSV de Nodia o Shopify, confirma por
+grupo y exporta fichas. El dominio estable de Pages sirve una
+captura sintética de Almacén Naranjo con HTTPS, `noindex` y recursos
+versionados.
+[Cierre en Pages](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
+[Transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
+[DNS, TLS y CDN](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+
+**Nodia Ecommerce — EC-F1-07 y EC-F1-08, 2026-12-10.** Market
+guarda, previsualiza, publica y restaura versiones de la apariencia y
+secciones. Inicio exige publicación y dominio canónico antes de activar.
+Un build sirve ambas marcas con navegación, fichas, SEO y revalidación
+por tienda.
+[QA y evidencia](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+
+**Nodia Ecommerce — EC-F1-05, 2026-12-10.** La vitrina sirve
+catálogo, categorías, búsqueda y variantes en ambos dominios.
+Server proyecta publicaciones vigentes y registra cambios públicos.
+El origen invalida las rutas afectadas y comprueba dominio y revisión
+antes de servir HTML preparado.
+[QA y evidencia](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+
+**Nodia Ecommerce — EC-F1-04, 2026-12-10.** Market prepara la
+galería, mantiene una revisión editorial y confirma publicación
+o retiro. Server congela la revisión y persiste recibo y evento.
+La ruta de medios comprueba el puntero vigente y el host antes
+de servir bytes. EC-F1-05 continúa con catálogo público e
+invalidación.
+[QA y evidencia](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
+
+**Nodia Ecommerce — EC-F1-03, 2026-12-10.** Market guarda fichas web
+privadas y variantes ligadas al SKU del negocio. Server comprueba
+revisión, ámbito, combinación y recibo. Precio y oferta provienen
+de Productos. El corte conserva la revisión pública de las dos
+tiendas. EC-F1-04 continúa con medios, revisiones y publicación.
+[QA y evidencia](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+
 **Nodia Ecommerce — EC-F1-02, 2026-12-10.** Market administra ajustes,
 dominios y permisos por tienda. Server comprueba TXT y HTTPS, mantiene
 un único dominio principal y registra cambios con revisión, recibo y

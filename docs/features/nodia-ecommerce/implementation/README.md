@@ -19,7 +19,7 @@ encaje con Pages, Truobox y Nginx, las cuotas de Cloudflare y la prueba
 local de Next.js estático y con ISR.
 El [discovery de F1](f1-scope.md) registra el catálogo como primera
 salida pública, los productos simples y variantes, las categorías
-de F0 y el dominio existente del comercio piloto. El
+de F0 y el dominio inicial en Pages. El
 [boceto de la vitrina](storefront-design.md) compara la misma plantilla
 en Casa Bruma y Almacén Naranjo. El [discovery de F2](f2-catalog-discovery.md)
 especifica el corte candidato de colecciones, atributos y filtros.
@@ -33,9 +33,30 @@ condiciones de adopción. [EC-F1-01](client-and-storefront.md#base-implementada)
 comprobó la base de Server y vitrina con los
 [dos perfiles sintéticos](storefront-pilot-profile.md).
 [EC-F1-02](platform-catalog-inventory.md#corte-de-vitrina) amplía la administración de tienda,
-dominio y permisos verificados en laboratorio. Retomar en
+dominio y permisos verificados en laboratorio.
 [EC-F1-03](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio)
-para ligar las fichas web a los SKUs de Market.
+guarda fichas y variantes privadas ligadas a SKUs de Market.
+[EC-F1-04](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial)
+incorpora galería privada, publicación por revisión y retiro de medios.
+[EC-F1-05](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché)
+sirve catálogo, búsqueda y fichas públicas y consume eventos de
+invalidación en la caché local.
+[EC-F1-07](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo)
+completa el flujo de borrador, vista previa, publicación y restauración de
+contenido en Market.
+[EC-F1-08](client-and-storefront.md#ec-f1-08--tienda-pública-y-descubrimiento)
+valida identidad, navegación por categorías, búsqueda y fichas con
+ambos comercios y un build.
+[Evidencia de los dos tickets](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+[EC-F1-06](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial)
+completa la transferencia por CSV, revisión por grupo, aplicación
+selectiva y export entre tiendas.
+[Resultados de transferencia](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
+El dominio estable de Pages sirve la captura sintética de Naranjo.
+EC-F1-19 incorpora el carril de CI y el QA integrado de F1.1.
+Retomar la publicación conectada en [EC-F1-20](verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+[QA integrado](../../../evidence/ecommerce-f1-19-integrated-f11-20261210.md) ·
+[Resultados de DNS, TLS y CDN](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Los ensayos de reserva, cobro y operación siguen el
 [orden comercial confirmado](f1-scope.md#secuencia-confirmada).
 El [Plan118 §7](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso)
@@ -83,8 +104,8 @@ cambios en curso.
 | EC-F0-07 | Cierre técnico de administración y vitrina verificado. Cierre comercial por carril. | F0-01 a F0-03, perfil editorial F0-06 y F0-08 a F0-09. Para compra, F0-04 a F0-06 comercial. | [Cierre técnico](f0-handoff.md) |
 | EC-F1-01 | Base de vitrina, contrato de Server y CI inicial. Dos perfiles comprobados con un build en laboratorio. | Cierre técnico F0-07 y dos perfiles sintéticos | [Aplicaciones](client-and-storefront.md#ec-f1-01--crear-la-base-de-las-aplicaciones) |
 | EC-F1-02 | Configuración, permisos y dominios con TXT/HTTPS verificados en laboratorio | F1-01, F0-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-02--tienda-dominio-autoridad-y-configuración) |
-| EC-F1-03 | Ficha web, variantes básicas, SKU y precio | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
-| EC-F1-04 | Publicación, revisiones y medios | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |
+| EC-F1-03 | Borrador de ficha web, variantes básicas, SKU y precio verificados en laboratorio | F1-02 | [Plataforma](platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio) |
+| EC-F1-04 | Publicación, medios derivados y retiro verificados en laboratorio | F1-03, decisiones F0-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-04--medios-y-publicación-editorial) |
 | EC-F1-05 | API pública, búsqueda, categorías y caché | F0-09, F1-02 a F1-04. F1-09 para disponibilidad reservable | [Plataforma](platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché) |
 | EC-F1-06 | Importación comercial desde Productos y vínculos editoriales/export de tienda | F1-02, F1-03 | [Plataforma](platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial) |
 | EC-F1-07 | Ampliar la administración en Market → Ecommerce | F0-09 y F1-02 a F1-06 por vista | [Aplicaciones](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo) |
@@ -105,7 +126,7 @@ cambios en curso.
 | EC-F1-22 | Soporte, observabilidad, salida y restauración por comercio | F1-16 a F1-20 para ensayos, F1-21 para operación real | [Verificación y release](verification-and-rollout.md#ec-f1-22--operar-y-recuperar-por-tienda) |
 | EC-F2, EC-F3 y EC-E | Catálogo, madurez local, mercados y ecosistema | F1.1 para catálogo y navegación. Contratos de compra y operación según ticket | [Expansión y paridad](parity-expansion.md) |
 
-F1.1 entrega F1-01 a F1-08 y publica en un dominio existente del comercio.
+F1.1 entrega F1-01 a F1-08 y publica en el [dominio estable de Pages](f1-scope.md#dominio-estable-en-pages).
 Usa disponibilidad informativa cuando hay fuente con vigencia comprobada.
 El primer corte de F2 completa la vitrina sobre F1.1.
 Después se define el modelo de checkout, pagos y despacho. En ese

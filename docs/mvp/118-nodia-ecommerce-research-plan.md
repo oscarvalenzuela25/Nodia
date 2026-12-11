@@ -13,7 +13,22 @@ EC-F0-09 verifica el alta, el borrador y las categorías.
 EC-F0-07 cierra la administración y la preparación técnica de la vitrina.
 EC-F1-01 verificó el build de vitrina con dos comercios y Server aislado.
 EC-F1-02 comprobó configuración, permisos, TXT, HTTPS y dominio principal.
-Continuar con fichas, SKUs y variantes en EC-F1-03.
+EC-F1-03 verifica el catálogo privado con fichas, SKUs y variantes de
+Market. EC-F1-04 incorpora medios, revisiones y publicación editorial.
+EC-F1-05 verifica catálogo, búsqueda e invalidación de origen.
+EC-F1-07 implementa la administración editorial de contenido en Market.
+EC-F1-08 entrega la vitrina responsiva con la misma build para las dos
+marcas. EC-F1-06 incorpora alta repetible, revisión de importación y
+exportación por archivo. El dominio estable de Pages verifica la
+entrega estática de la vitrina sintética de Almacén Naranjo. Resta
+conectar la publicación desde Market al mismo proyecto.
+[Pasos de cierre F1.1](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
+[Transferencia de catálogo](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
+[Prueba en Pages](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+[Evidencia de administración editorial y vitrina](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+[Evidencia pública A/B](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+[Evidencia editorial](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
+[Evidencia del catálogo](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
 [Cierre de F0](../features/nodia-ecommerce/implementation/f0-handoff.md) ·
 [Evidencia de la vitrina base](../evidence/ecommerce-f1-01-two-stores-20261210.md).
 
@@ -217,7 +232,7 @@ pruebas de pago](../features/nodia-ecommerce/integrations-and-chile.md).
 | Entrega | Contenido | Resultado para cerrar el alcance |
 | --- | --- | --- |
 | F0 · Market y viabilidad de la vitrina | Preparar pestaña bajo demanda, borrador de secciones fijas y categorías planas asignadas desde la ficha del producto. Calificar ámbito tienda/negocio, dominio y render. | Borrador recuperable por negocio, cero solicitudes del panel antes de abrirlo, evidencia de aislamiento A/B y comparación de SEO y caché. [F0 de Market](../features/nodia-ecommerce/implementation/market-f0.md). |
-| F1.1 · Tienda y catálogo | Publicar la plantilla y catálogo en un dominio existente del comercio. Incorporar categorías de F0, productos simples y variantes por SKU, búsqueda, precios, disponibilidad informativa acreditada, medios, alta desde Productos y SEO. | La misma versión crea A/B con aislamiento comprobado. La primera tienda pública presenta su revisión vigente, con checkout deshabilitado. Comprobar publicación, retirada e invalidación. [Alcance F1](../features/nodia-ecommerce/implementation/f1-scope.md). |
+| F1.1 · Tienda y catálogo | Publicar la plantilla y catálogo en el dominio estable de Pages. Incorporar categorías de F0, productos simples y variantes por SKU, búsqueda, precios, disponibilidad informativa acreditada, medios, alta desde Productos y SEO. | La misma versión crea A/B con aislamiento comprobado. La primera tienda pública presenta su revisión vigente, con checkout deshabilitado. Comprobar publicación, retirada e invalidación. [Alcance F1](../features/nodia-ecommerce/implementation/f1-scope.md). |
 | F2 · Primer corte de catálogo y navegación | Ampliar la vitrina con colecciones manuales, atributos públicos y filtros. | Dos catálogos aislados con navegación y fichas consistentes en móvil y escritorio. Publicar y retirar cambios de contenido con caché caliente. [Primer corte F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2). |
 | F1.2 · Compra completa | Carrito, invitado, cálculo, reserva, un PSP alojado y seguimiento básico. Validar despacho por zona, retiro, impuestos y fiscalización según el comercio piloto. | Compra, rechazo, expiración, duplicado, retiro, seguimiento, recuperación sin retorno y pago tardío comprobados. |
 | F1.3 · Operación y piloto | Gestión de pedidos, preparación, avisos, devolución y reembolso básico, conciliación, informes y export iniciales, soporte, backup/restauración y plan de corte. | Dos recorridos aislados con catálogo e identidad diferentes. Piloto cobrable condicionado a validación del comercio, cobro y devolución reales autorizados, conciliación y emisión fiscal si aplica. |
@@ -269,7 +284,7 @@ autorización aisladas para roles específicos.
   [EC-F0-08 y EC-F0-09](../features/nodia-ecommerce/implementation/market-f0.md).
 - [x] **EC-00.0d** Registrar las decisiones del primer catálogo público de
   F1.1. Productos simples y variantes por SKU, navegación por categorías
-  de F0 y dominio existente del comercio. Las colecciones se incorporan en
+  de F0. El 2026-12-10 se confirmó el dominio estable de Pages. Las colecciones se incorporan en
   una ampliación. [Decisiones de F1.1](../features/nodia-ecommerce/implementation/f1-scope.md#decisiones-confirmadas-el-2026-12-07).
 - [x] **EC-00.0e** Confirmar la vitrina completa antes de diseñar
   checkout, cobro y despacho. [Orden de producto](../features/nodia-ecommerce/implementation/f1-scope.md#secuencia-confirmada).
@@ -300,9 +315,11 @@ autorización aisladas para roles específicos.
 - [x] **EC-00.1a** Consolidar la evidencia administrativa y de vitrina
   de F0 y dejar entradas verificables para F1.1.
   [EC-F0-07](../features/nodia-ecommerce/implementation/f0-handoff.md).
-- [ ] **EC-00.2** Confirmar el comercio real, marca, contenidos, dominio
-  y surtido para el alta pública. El desarrollo comienza con los
-  [perfiles editoriales sintéticos de EC-F0-06](../features/nodia-ecommerce/implementation/storefront-pilot-profile.md).
+- [ ] **EC-00.2** Confirmar el comercio real, marca, contenidos y surtido
+  para el alta pública. La dirección estable se confirmó en
+  [Pages](../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages).
+  El desarrollo usa los perfiles editoriales sintéticos de
+  [EC-F0-06](../features/nodia-ecommerce/implementation/storefront-pilot-profile.md).
 - [ ] **EC-00.3** Después de validar la vitrina, cerrar el modelo de
   checkout y calificar inventario compartido, despacho, PSP y operación
   del comercio. Confirmar
@@ -317,8 +334,31 @@ autorización aisladas para roles específicos.
     [Evidencia de laboratorio](../evidence/ecommerce-f1-01-two-stores-20261210.md).
   - [x] **EC-F1-02.** Completar tienda, dominio, configuración y autoridad.
     [Evidencia de laboratorio](../evidence/ecommerce-f1-02-store-domains-20261210.md).
-  - [ ] **EC-F1-03.** Ligar fichas web y variantes a SKUs de Market.
-    [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-03--ficha-sku-variante-colección-y-precio).
+  - [x] **EC-F1-03.** Ligar fichas web y variantes a SKUs de Market.
+    [Evidencia de laboratorio](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+  - [x] **EC-F1-04.** Preparar medios, revisiones y publicación editorial.
+    [Evidencia de laboratorio](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
+  - [x] **EC-F1-05.** Proyectar catálogo público y consumir eventos de invalidación.
+    [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché).
+  - [x] **EC-F1-06.** Alta repetible, importación y exportación inicial.
+    [Evidencia de transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
+  - [x] **EC-F1-07.** Guardar, previsualizar, publicar y restaurar contenido
+    en Market. Activación por revisión y dominio autorizados.
+  - [x] **EC-F1-08.** Vitrina responsiva A/B con navegación, identidad,
+    contenido publicado y SEO verificados en laboratorio.
+    [Evidencia EC-F1-07/08](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+  - [x] **Dominio de prueba F1.1.** Publicar una vitrina sintética en
+    Pages y verificar DNS, TLS y entrega de sus recursos.
+    [Evidencia del piloto](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
+  - [x] **EC-F1-19.** Candidato F1.1 con pruebas integradas en CI y QA
+    desde Market y ambos dominios de laboratorio.
+    [Evidencia](../evidence/ecommerce-f1-19-integrated-f11-20261210.md).
+  - [ ] **EC-F1-20.** Vincular el hostname de Pages, empaquetar el
+    artefacto y ensayar publicación automática por revisión.
+    [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+  - [ ] **EC-F1-21.** Publicar el catálogo autorizado en el dominio de
+    Pages y comprobar publicación, cambio y retiro con caché caliente.
+    [Cierre F1.1](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
   Revisar Marca y Presentación, la secuencia editorial y las reglas
   de filtros con un surtido del comercio piloto. Verificar sus casos

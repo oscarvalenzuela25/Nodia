@@ -97,7 +97,7 @@ la capacidad efectiva de cada acción de contenido, dominio o catálogo.
 
 ## 3. Preparar la vitrina de F1.1
 
-1. Retomar la tienda guardada. En **Ajustes → Contenido**, completar
+1. Retomar la tienda guardada. En **Ecommerce → Contenido**, completar
    la marca con el logo, los colores de la plantilla y el medio
    editorial de Inicio si el comercio lo aporta. Revisar los destinos
    que mostrará la cabecera y guardar esa revisión de contenido.
@@ -124,7 +124,7 @@ la capacidad efectiva de cada acción de contenido, dominio o catálogo.
 
 ## 4. Revisar la vista previa privada
 
-1. Desde **Ajustes → Contenido**, pulsar **Vista previa** sobre una
+1. Desde **Ecommerce → Contenido**, pulsar **Vista previa y publicación** sobre una
    revisión guardada. La cabecera indica **Vista previa privada**,
    nombre de tienda y revisión de contenido. Si hay cambios locales,
    indicar qué revisión se está mostrando y ofrecer guardar para
@@ -150,14 +150,14 @@ la capacidad efectiva de cada acción de contenido, dominio o catálogo.
 Cada vista previa exige sesión y autoridad vigente sobre negocio,
 tienda y recurso. Sirve `private, no-store` y `noindex`. La
 composición propuesta se resuelve desde el editor correspondiente.
-El contrato de ruta y DTO de preview queda por fijar en EC-F1-07/08.
+El contrato implementado fija las revisiones de borrador y configuración en la solicitud de vista previa.
 [Reglas de indexación y preview](storefront-seo.md#rutas-y-reglas-de-indexación).
 
 ## 5. Publicar y abrir la primera tienda de F1.1
 
 | Acción del dueño | Confirmación y resultado esperado |
 | --- | --- |
-| **Publicar contenido** en Ajustes → Contenido | Confirmar negocio, tienda, revisión guardada, secciones y cambios de navegación. Server valida versión, pautas editoriales, enlaces, medios y capacidad sobre contenido. Registra la revisión pública de contenido e identifica la versión pendiente de activación en la vitrina cuando corresponda. |
+| **Publicar contenido** en Ecommerce → Contenido | Confirmar negocio, tienda, revisión guardada, secciones y cambios de navegación. Server valida versión, pautas editoriales, enlaces, medios y capacidad sobre contenido. Registra la revisión pública de contenido e identifica la versión pendiente de activación en la vitrina cuando corresponda. |
 | **Activar tienda** en Ecommerce → Inicio | Con el dominio canónico activo y la configuración pública válida, confirmar el host y la apertura de la navegación. Recuperar el recibo de la transición. Durante la primera apertura puede verse el estado de catálogo vacío hasta que se sirvan las fichas. |
 | **Publicar ficha** desde Publicaciones | Confirmar la revisión de Leche entera y, en su propio comando, la de Pan de molde. Cada ficha requiere al menos una variante elegible con producto activo, `is_publish` y precio válido. Mostrar cuáles variantes se proyectarán y por qué se excluye alguna seleccionada. Recuperar el recibo del comando de esa ficha. |
 | **Ver en tienda** desde el recurso publicado | Ofrecer el enlace público del dominio canónico cuando se observe la revisión esperada servida. Revisar las fichas y el listado como visitante antes de compartir la tienda. |
@@ -232,13 +232,21 @@ operaciones recuperables mantienen su clave de intención.
 | Abrir Ecommerce y configurar una tienda | `GET /stores?businessId=…` y `POST /stores`. |
 | Leer contenido y guardar borrador | `GET /stores/:storeId/content` y `PUT /stores/:storeId/content/draft`. |
 | Preparar y editar una ficha web | `POST /stores/:storeId/listings` y `PUT /stores/:storeId/listings/:listingId`. |
-| Publicar contenido | `POST /stores/:storeId/content/publications`. Queda por fijar el nombre de la capacidad explícita de contenido. |
+| Revisar la composición guardada | `GET /stores/:storeId/content/preview`. Identifica la revisión del borrador y de ajustes. |
+| Publicar o recuperar contenido | `POST /stores/:storeId/content/publications`. Requiere `content:publish` y genera el recibo `publish_store_content`. |
 | Activar la tienda | `POST /stores/:storeId/transitions` con acción `activate`. |
 | Publicar una ficha o consultar su intento | `POST /stores/:storeId/listings/:listingId/publications` y lectura del `publicationRequestId` en el mismo recurso. |
 | Recuperar el resultado de un comando de tienda | `GET /stores/:storeId/receipts/:requestKey?operation=…`. El alta usa el recibo de creación por negocio. |
 
 [Tienda, fichas y recibos](platform-catalog-inventory.md) ·
 [Revisiones de contenido](shared-runtime.md#marca-navegación-páginas-y-políticas-de-f1-02-a-f1-08).
+
+El candidato F1-07 permite guardar fondo y acento y elegir logo o
+portada de Inicio entre los medios publicados disponibles. Se puede
+publicar la composición tipográfica al preparar el primer contenido
+y añadir imágenes cuando haya fichas publicadas. El historial del
+editor presenta la versión publicada y permite regresar a una
+anterior con un nuevo recibo.
 
 ## Revisión al cierre de F0
 

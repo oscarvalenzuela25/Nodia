@@ -3,6 +3,7 @@ import { z } from "zod";
 import { mainInstance } from "../../../../../../../config/api";
 import { apiPath } from "../../../../../../../config/apiPath";
 import { category, draft, storeSummary } from "../schemas";
+import type { StoreAppearance } from "../contentSchemas";
 import type {
   CategoryFields, CategoryFilter, DraftSections, EcommerceCommand, EcommerceScope, StoreConfiguration, StoreScope,
 } from "../types";
@@ -100,10 +101,12 @@ export function createStoreCommand(scope: EcommerceScope, values: StoreConfigura
   };
 }
 
-export function saveDraftCommand(scope: StoreScope, version: string, sections: DraftSections): EcommerceCommand<EcommerceDraft> {
+export function saveDraftCommand(
+  scope: StoreScope, version: string, sections: DraftSections, appearance?: StoreAppearance,
+): EcommerceCommand<EcommerceDraft> {
   return {
     method: "PUT", path: storePath(scope) + "/content/draft", storeId: scope.storeId, operation: "save_draft",
-    body: { businessId: scope.businessId, expectedVersion: version, sections },
+    body: { businessId: scope.businessId, expectedVersion: version, sections, ...(appearance && { appearance }) },
     parse: (data, key) => {
       const result = savedDraftResponse.parse(data);
       assertReceipt(key, result);

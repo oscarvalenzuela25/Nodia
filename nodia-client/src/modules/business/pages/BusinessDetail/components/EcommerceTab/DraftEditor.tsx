@@ -6,33 +6,43 @@ import AddOutlinedIcon from "@mui/icons-material/AddOutlined";
 import ArrowDownwardOutlinedIcon from "@mui/icons-material/ArrowDownwardOutlined";
 import ArrowUpwardOutlinedIcon from "@mui/icons-material/ArrowUpwardOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlined";
-import { useEffect, useId, useState } from "react";
-import { Controller, useFieldArray, useForm } from "react-hook-form";
+import { useEffect, useId, useRef, useState } from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import type { Control } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { useBlocker } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { z } from "zod";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
-import { changedDraftFields, rebaseSections, sectionOrder } from "./draftChanges";
+import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
+import { changedDraftFields, rebaseSection, rebaseSections, sectionOrder } from "./draftChanges";
+import type { StoreDetail } from "./adminSchemas";
+import { defaultAppearance } from "./contentSchemas";
 import { EcommerceField } from "./EcommerceField";
 import { applyEcommerceErrors, focusEcommerceError } from "./formErrors";
 import { useEcommerceWrite } from "./hooks/useEcommerceWrite";
 import { saveDraftCommand } from "./infrastructure/services";
 import type { EcommerceDraft } from "./infrastructure/services";
 import { ecommerceKeys, useActiveEcommerce } from "./infrastructure/useServices";
-import { draftSections, maxFaqItems } from "./schemas";
-import { ActivityControl, FieldGrid, SectionPanel } from "./styles";
-import type { DraftSections, StoreScope } from "./types";
+import { draftForm, maxFaqItems } from "./schemas";
+import { ActivityControl, CardActions, FieldGrid, SectionPanel } from "./styles";
+import type { StoreScope } from "./types";
+
+type DraftValues = z.infer<typeof draftForm>;
+type BrandSlot = "logoId" | "heroId";
+type ContentDialog = { kind: "review"; draftVersion: string } | { kind: "image"; slot: BrandSlot };
 
 type DraftProps = {
   scope: StoreScope;
   draft: EcommerceDraft;
+  store?: StoreDetail;
+  visible: boolean;
   refreshing: boolean;
   readCurrent: () => Promise<EcommerceDraft | null>;
   showContent: () => void;
 };
 
-export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent }: DraftProps) {
+export function DraftEditor({ scope, draft, store, visible, refreshing, readCurrent, showContent }: DraftProps) {
   const { t, i18n } = useTranslation(["business", "core"]);
   const formId = useId();
   const client = useQueryClient();
@@ -41,10 +51,28 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
   const [comparison, setComparison] = useState<EcommerceDraft>();
   const [reading, setReading] = useState(false);
   const [compareError, setCompareError] = useState(false);
-  const form = useForm<DraftSections>({
-    resolver: zodResolver(draftSections),
-    defaultValues: draft.sections,
+  const [dialog, setDialog] = useState<ContentDialog>();
+  const [wasVisible, setWasVisible] = useState(visible);
+  const opener = useRef<HTMLButtonElement>(null);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (!visible) setDialog(undefined);
+  }
+  const form = useForm<DraftValues>({
+    resolver: zodResolver(draftForm),
+    defaultValues: { ...draft.sections, appearance: draft.appearance ?? defaultAppearance },
     mode: "onTouched",
+  });
+  const appearance = useWatch({ control: form.control, name: "appearance" });
+  const dialogs = useQuery({
+    queryKey: ["business-ecommerce-content-dialogs-code"],
+    enabled: active && visible && Boolean(dialog),
+    queryFn: async ({ signal }) => {
+      const module = await import("./ContentEditorDialogs");
+      signal.throwIfAborted();
+      return module;
+    },
+    retry: false, networkMode: "always", staleTime: Infinity, gcTime: Infinity,
   });
   const { isDirty } = form.formState;
   const write = useEcommerceWrite<EcommerceDraft>(scope, "business:ecommerce.draft_saved");
@@ -72,12 +100,18 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
   const fields = write.error.fields;
   useEffect(() => {
     applyEcommerceErrors(form, fields, formId, "sections.");
+    applyEcommerceErrors(form, fields, formId);
   }, [fields, form, formId]);
 
   const adopt = (current: EcommerceDraft, keepChanges: boolean) => {
-    const local = keepChanges ? rebaseSections(baseline.sections, form.getValues(), current.sections) : current.sections;
+    const latest = { ...current.sections, appearance: current.appearance ?? defaultAppearance };
+    const values = form.getValues();
+    const local = keepChanges ? {
+      ...rebaseSections(baseline.sections, values, current.sections),
+      appearance: rebaseSection(baseline.appearance ?? defaultAppearance, values.appearance, latest.appearance),
+    } : latest;
     setBaseline(current);
-    form.reset(current.sections);
+    form.reset(latest);
     if (keepChanges) form.reset(local, { keepDefaultValues: true });
     write.clearError();
     setComparison(undefined);
@@ -98,10 +132,13 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
     }
   };
 
-  const commit = async (values?: DraftSections) => {
+  const commit = async (values?: DraftValues) => {
+    const { appearance: brand, ...sections } = values ?? form.getValues();
+    const changedAppearance = Object.entries(defaultAppearance).some(([key, value]) => brand[key as keyof typeof brand] !== value);
     const saved = write.uncertain
       ? await write.retry()
-      : values && !conflict ? await write.save(saveDraftCommand(scope, baseline.version, values)) : undefined;
+      : values && !conflict ? await write.save(saveDraftCommand(scope, baseline.version, sections,
+        baseline.appearance || changedAppearance ? brand : undefined)) : undefined;
     if (!saved) return false;
 
     const key = ecommerceKeys.draft(scope);
@@ -116,7 +153,7 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
   };
 
   const saveAndLeave = () => {
-    const leave = async (values?: DraftSections) => {
+    const leave = async (values?: DraftValues) => {
       if (await commit(values) && blocker.state === "blocked") blocker.proceed();
       else if (blocker.state === "blocked") {
         blocker.reset();
@@ -138,6 +175,29 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
     dateStyle: "medium", timeStyle: "short",
   }).format(new Date(baseline.updatedAt));
 
+  const requestDialog = (button: HTMLButtonElement, intent: ContentDialog) => {
+    opener.current = button;
+    setDialog(intent);
+    if (dialogs.isError) void dialogs.refetch();
+  };
+  const closeDialog = () => {
+    setDialog(undefined);
+    requestAnimationFrame(() => opener.current?.focus());
+  };
+  const reloadReview = async () => {
+    closeDialog();
+    setCompareError(false);
+    const [, latest] = await Promise.all([
+      client.invalidateQueries({ queryKey: ecommerceKeys.detail(scope), exact: true }),
+      readCurrent().catch(() => null),
+    ]);
+    if (!latest) setCompareError(true);
+    else if (latest.version !== baseline.version) setComparison(latest);
+  };
+  const Picker = dialogs.data?.BrandImagePicker;
+  const Reviewer = dialogs.data?.ContentReviewDialog;
+  const contentAllowed = store?.state !== "retired" && store?.capabilities.includes("content:publish");
+  const opening = Boolean(dialog && !dialogs.data && dialogs.isFetching);
   if (write.disabled && active) return <Alert severity="error">{t("business:ecommerce.access_denied")}</Alert>;
 
   return (
@@ -161,12 +221,20 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
               {t("business:ecommerce.draft_revision", { version: baseline.version, date: displayDate })}
             </Typography>
           </Box>
-          <Button
-            type="submit" variant="contained" loading={write.pending}
-            disabled={!active || (!isDirty && !write.uncertain) || refreshing || reading || Boolean(comparison) || (conflict && !write.uncertain)}
-          >
-            {t(write.uncertain ? "business:ecommerce.recover_save" : "business:ecommerce.save_draft")}
-          </Button>
+          <CardActions>
+            {contentAllowed && <Button type="button" variant="outlined"
+              loading={opening && dialog?.kind === "review"}
+              disabled={disabled || opening || Boolean(comparison) || conflict}
+              onClick={event => requestDialog(event.currentTarget, { kind: "review", draftVersion: baseline.version })}>
+              {t("business:ecommerce.content_review_title")}
+            </Button>}
+            <Button
+              type="submit" variant="contained" loading={write.pending}
+              disabled={!active || (!isDirty && !write.uncertain) || refreshing || reading || Boolean(comparison) || (conflict && !write.uncertain)}
+            >
+              {t(write.uncertain ? "business:ecommerce.recover_save" : "business:ecommerce.save_draft")}
+            </Button>
+          </CardActions>
         </Stack>
         {write.message && !conflict && <Alert severity={write.uncertain ? "warning" : "error"}>
           {write.uncertain ? t("business:ecommerce.uncertain_write") : write.message}
@@ -186,6 +254,47 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
           onKeep={() => adopt(comparison, true)}
           onUseLatest={() => adopt(comparison, false)}
         />}
+        {dialog && <QueryErrorAlert isError={dialogs.isError} isFetching={opening} onRetry={dialogs.refetch} />}
+        {contentAllowed && (
+          <SectionPanel variant="outlined">
+            <Typography component="h4" variant="subtitle1" sx={{ fontWeight: 600 }}>{t("business:ecommerce.appearance")}</Typography>
+            <FieldGrid>
+              {(["background", "accent"] as const).map(field => (
+                <EcommerceField key={field} control={form.control} name={`appearance.${field}`}
+                  label={t(`business:ecommerce.appearance_fields.${field}`)}
+                  helperText={t("business:ecommerce.appearance_color_hint")}
+                  disabled={disabled || Boolean(comparison)} />
+              ))}
+            </FieldGrid>
+            <FieldGrid>
+              {(["logoId", "heroId"] as const).map(slot => (
+                <Stack key={slot} spacing={1} sx={{ minWidth: 0 }}>
+                  <Typography component="h5" variant="body2" sx={{ fontWeight: 600 }}>
+                    {t(`business:ecommerce.appearance_fields.${slot}`)}
+                  </Typography>
+                  <Typography color="text.secondary" variant="body2">
+                    {t(appearance[slot] ? "business:ecommerce.brand_image_selected" : "business:ecommerce.brand_image_unset")}
+                  </Typography>
+                  {form.formState.errors.appearance?.[slot]?.message && (
+                    <Alert severity="error">{t(form.formState.errors.appearance[slot].message)}</Alert>
+                  )}
+                  <CardActions>
+                    <Button type="button" variant="outlined"
+                      loading={opening && dialog?.kind === "image" && dialog.slot === slot}
+                      disabled={disabled || opening || Boolean(comparison)}
+                      onClick={event => requestDialog(event.currentTarget, { kind: "image", slot })}>
+                      {t(`business:ecommerce.select_brand_image_${slot}`)}
+                    </Button>
+                    {appearance[slot] && <Button type="button" variant="outlined" disabled={disabled || opening || Boolean(comparison)}
+                      onClick={() => form.setValue(`appearance.${slot}`, null, { shouldDirty: true, shouldValidate: true })}>
+                      {t(`business:ecommerce.remove_brand_image_${slot}`)}
+                    </Button>}
+                  </CardActions>
+                </Stack>
+              ))}
+            </FieldGrid>
+          </SectionPanel>
+        )}
         <Stack spacing={2}>
           {sectionOrder.map(section => (
             <SectionPanel key={section} variant="outlined">
@@ -221,6 +330,16 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
           ))}
         </Stack>
       </Stack>
+      {visible && active && contentAllowed && Picker && dialog?.kind === "image" && (
+        <Picker scope={scope} currentId={appearance[dialog.slot]} onClose={closeDialog} onChoose={id => {
+          form.setValue(`appearance.${dialog.slot}`, id, { shouldDirty: true, shouldValidate: true });
+          closeDialog();
+        }} />
+      )}
+      {visible && active && contentAllowed && store && Reviewer && dialog?.kind === "review" && (
+        <Reviewer scope={scope} store={store} draftVersion={dialog.draftVersion} hasLocalChanges={isDirty}
+          onClose={closeDialog} onReviewCurrent={() => { void reloadReview(); }} />
+      )}
       <ConfirmDialog
         open={blocker.state === "blocked"}
         onClose={() => { if (blocker.state === "blocked") blocker.reset(); }}
@@ -242,7 +361,7 @@ export function DraftEditor({ scope, draft, refreshing, readCurrent, showContent
 }
 
 function DraftVisibility({ control, section, disabled }: {
-  control: Control<DraftSections>; section: "about" | "contact" | "faq"; disabled: boolean;
+  control: Control<DraftValues>; section: "about" | "contact" | "faq"; disabled: boolean;
 }) {
   const { t } = useTranslation("business");
   return <Controller control={control} name={`${section}.enabled`} render={({ field }) => (
@@ -257,7 +376,7 @@ function DraftVisibility({ control, section, disabled }: {
   )} />;
 }
 
-function FaqFields({ control, disabled }: { control: Control<DraftSections>; disabled: boolean }) {
+function FaqFields({ control, disabled }: { control: Control<DraftValues>; disabled: boolean }) {
   const { t } = useTranslation("business");
   const { fields, append, remove, move } = useFieldArray({ control, name: "faq.items", keyName: "formKey" });
   return (
@@ -299,11 +418,15 @@ function FaqFields({ control, disabled }: { control: Control<DraftSections>; dis
 }
 
 function DraftComparison({ baseline, local, latest, onKeep, onUseLatest }: {
-  baseline: EcommerceDraft; local: DraftSections; latest: EcommerceDraft;
+  baseline: EcommerceDraft; local: DraftValues; latest: EcommerceDraft;
   onKeep: () => void; onUseLatest: () => void;
 }) {
   const { t } = useTranslation("business");
   const differences = changedDraftFields(baseline.sections, local, latest.sections);
+  const beforeBrand = baseline.appearance ?? defaultAppearance;
+  const nextBrand = latest.appearance ?? defaultAppearance;
+  const changedBrand = (Object.keys(beforeBrand) as (keyof typeof beforeBrand)[])
+    .filter(key => beforeBrand[key] !== nextBrand[key] && local.appearance[key] !== nextBrand[key]);
   const valueText = (value: (typeof differences)[number]["local"]) => {
     if (Array.isArray(value)) return value.map(item => item.question + "\n" + item.answer).join("\n\n");
     if (typeof value === "boolean") return t(value ? "business:ecommerce.visible" : "business:ecommerce.hidden");
@@ -325,6 +448,17 @@ function DraftComparison({ baseline, local, latest, onKeep, onUseLatest }: {
             <FieldGrid>
               <ComparisonValue label={t("business:ecommerce.your_draft")} value={valueText(mine)} />
               <ComparisonValue label={t("business:ecommerce.current_draft")} value={valueText(current)} />
+            </FieldGrid>
+          </Box>
+        ))}
+        {changedBrand.map(key => (
+          <Box key={key}>
+            <Typography variant="subtitle2">
+              {t(`business:ecommerce.appearance_fields.${key}`)}
+            </Typography>
+            <FieldGrid>
+              <ComparisonValue label={t("business:ecommerce.your_draft")} value={local.appearance[key] ?? ""} />
+              <ComparisonValue label={t("business:ecommerce.current_draft")} value={nextBrand[key] ?? ""} />
             </FieldGrid>
           </Box>
         ))}

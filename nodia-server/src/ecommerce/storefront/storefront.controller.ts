@@ -4,11 +4,14 @@ import {
   ApiOperation, ApiServiceUnavailableResponse, ApiTags, getSchemaPath,
 } from '@nestjs/swagger';
 import { Public } from '../../auth/auth.guard.js';
-import { StorefrontAliasDto, StorefrontBootstrapDto, StorefrontErrorDto } from '../dto/storefront-bootstrap.dto.js';
+import {
+  storefrontCompositionVersion, StorefrontAliasDto, StorefrontBootstrapDto, StorefrontErrorDto,
+} from '../dto/storefront-bootstrap.dto.js';
 import { ReadStorefrontBootstrapUseCase } from '../use-case/read-storefront-bootstrap.use-case.js';
 import {
   STOREFRONT_HOST_HEADER, STOREFRONT_KEY_HEADER, StorefrontAccessGuard, storefrontKeyPattern,
 } from './storefront-access.guard.js';
+import { STOREFRONT_COMPOSITION_HEADER } from './storefront-projection.js';
 
 @ApiTags('Ecommerce')
 @ApiExtraModels(StorefrontBootstrapDto, StorefrontAliasDto)
@@ -33,6 +36,7 @@ export class StorefrontController {
     description: 'Private renderer credential',
     schema: { type: 'string', pattern: storefrontKeyPattern.source },
   })
+  @ApiHeader({ name: STOREFRONT_COMPOSITION_HEADER, required: false, schema: { enum: [String(storefrontCompositionVersion)] } })
   @ApiOkResponse({
     description: 'Published snapshot or canonical destination for an active alias',
     schema: {
@@ -45,7 +49,10 @@ export class StorefrontController {
   @ApiForbiddenResponse({ type: StorefrontErrorDto })
   @ApiNotFoundResponse({ type: StorefrontErrorDto })
   @ApiServiceUnavailableResponse({ type: StorefrontErrorDto })
-  read(@Headers(STOREFRONT_HOST_HEADER) host: string | string[] | undefined): Promise<StorefrontBootstrapDto | StorefrontAliasDto> {
-    return this.bootstrap.execute(host);
+  read(
+    @Headers(STOREFRONT_HOST_HEADER) host: unknown,
+    @Headers(STOREFRONT_COMPOSITION_HEADER) composition: unknown,
+  ): Promise<StorefrontBootstrapDto | StorefrontAliasDto> {
+    return this.bootstrap.execute(host, composition);
   }
 }

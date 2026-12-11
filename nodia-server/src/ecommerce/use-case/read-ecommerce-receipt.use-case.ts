@@ -5,6 +5,7 @@ import { ecommerceRequestKey } from '../ecommerce-command.js';
 
 export const ecommerceStoreReceiptOperations = [
   'save_draft',
+  'publish_store_content',
   'create_category',
   'update_category',
   'change_category_status',
@@ -17,6 +18,15 @@ export const ecommerceStoreReceiptOperations = [
   'set_canonical_domain',
   'revoke_domain',
   'renew_domain_challenge',
+  'create_listing',
+  'prepare_catalog_import',
+  'confirm_catalog_import',
+  'update_listing',
+  'reserve_listing_media',
+  'save_listing_media',
+  'publish_listing',
+  'withdraw_listing',
+  'archive_listing',
 ] as const;
 
 type StoreOperation = (typeof ecommerceStoreReceiptOperations)[number];
@@ -50,6 +60,17 @@ export class ReadEcommerceReceiptUseCase {
       };
     };
 
+    if (operation === 'publish_listing' || operation === 'withdraw_listing') {
+      return this.authority.readStore(actor, businessId, storeId, 'catalog:publish', scope => read(scope, scope.store.id));
+    }
+    if (operation === 'publish_store_content') {
+      return this.authority.readContent(actor, businessId, storeId, scope => read(scope, scope.store.id));
+    }
+    if (operation === 'create_listing' || operation === 'update_listing' || operation === 'archive_listing' ||
+        operation === 'reserve_listing_media' || operation === 'save_listing_media' ||
+        operation === 'prepare_catalog_import' || operation === 'confirm_catalog_import') {
+      return this.authority.readStore(actor, businessId, storeId, 'catalog:write', scope => read(scope, scope.store.id));
+    }
     if (operation === 'update_store') {
       return this.authority.readStore(actor, businessId, storeId, 'store:manage', async scope => {
         const { receipt } = await read(scope, scope.store.id);

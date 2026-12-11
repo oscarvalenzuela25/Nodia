@@ -1,0 +1,1 @@
+export { StorefrontImage } from "./StorefrontImage";

@@ -3,8 +3,10 @@ import { TextDecoder } from 'node:util';
 
 export const ECOMMERCE_DRAFT_HTTP_PATH = '/api/v1/ecommerce/stores/:storeId/content/draft';
 
+export const ECOMMERCE_LISTINGS_HTTP_PATH = '/api/v1/ecommerce/stores/:storeId/listings';
+
 const parseDraftJson = json({
-  // The 50 FAQ entries and all other permitted text fit even in UTF-8.
+  // Both drafts and the bounded option and variant arrays fit in UTF-8.
   limit: 600 * 1024,
   strict: true,
   verify: (_request, _response, bytes) => {

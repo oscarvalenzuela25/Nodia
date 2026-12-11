@@ -62,21 +62,60 @@ export class EcommerceAuthority {
     return this.runStore(actor, businessId, storeId, 'store:manage', true, work);
   }
 
+  writeCatalog<T>(
+    actor: ActorReference,
+    businessId: string,
+    storeId: string,
+    work: EcommerceStoreWork<T>,
+  ): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'catalog:write', true, work);
+  }
+
+  readCatalog<T>(
+    actor: ActorReference,
+    businessId: string,
+    storeId: string,
+    work: EcommerceStoreWork<T>,
+  ): Promise<T> {
+    return this.runStore(actor, businessId, storeId, ['catalog:write', 'catalog:publish'], false, work);
+  }
+
+  writePublication<T>(
+    actor: ActorReference,
+    businessId: string,
+    storeId: string,
+    work: EcommerceStoreWork<T>,
+  ): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'catalog:publish', true, work);
+  }
+
+  readContent<T>(actor: ActorReference, businessId: string, storeId: string, work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'content:publish', false, work, false);
+  }
+
+  writeContent<T>(actor: ActorReference, businessId: string, storeId: string, work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'content:publish', true, work, false);
+  }
+
   private runStore<T>(
     actor: ActorReference,
     businessId: string,
     storeId: string,
-    capability: EcommerceStaffCapability,
+    capability: EcommerceStoreCapability | readonly EcommerceStaffCapability[],
     write: boolean,
     work: EcommerceStoreWork<T>,
+    allowCollaborator = true,
   ): Promise<T> {
-    return this.run(actor, businessId, write, true, async (scope, isManager) => {
-      const store = await requireEcommerceStore(scope, storeId);
+    return this.run(actor, businessId, write, allowCollaborator, async (scope, isManager) => {
+      const store = await requireEcommerceStore(scope, storeId, write);
       const capabilities: EcommerceStoreCapability[] = isManager
         ? [...ecommerceOwnerCapabilities]
         : await readEcommerceStoreGrants(scope.manager, scope.businessId, store.id, scope.actorId);
       if (!capabilities.includes('store:read')) throw new NotFoundException('business:resource_not_found');
-      if (!capabilities.includes(capability)) {
+      const allowed = typeof capability === 'string'
+        ? capabilities.includes(capability)
+        : capability.some(option => capabilities.includes(option));
+      if (!allowed) {
         throw ecommerceError(403, 'STORE_CAPABILITY_REQUIRED', 'store_capability_required');
       }
       return work({ ...scope, store, capabilities });

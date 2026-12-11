@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { isRouteErrorResponse, useLocation } from "react-router";
-import { storefrontPaths } from "../storefront/pages";
-import type { StorefrontPageKey, StorefrontView } from "../storefront/pages";
-import { Brand, Header, Nav, NavLink, PageBody, Shell, SkipLink, StatusActions } from "./styles";
-
-const pages: StorefrontPageKey[] = ["home", "products", "about"];
+import { storefrontPaths, storefrontSearchPath } from "../storefront/pages";
+import type { StorefrontView } from "../storefront/pages";
+import {
+  Brand, BrandLogo, Footer, FooterBrand, Header, Nav, NavLink, PageBody, SearchJump, Shell, SkipLink, StatusActions,
+} from "./styles";
 
 interface StorefrontLayoutProps {
   storefront?: StorefrontView;
@@ -14,7 +14,6 @@ interface StorefrontLayoutProps {
 
 export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps) {
   const { t } = useTranslation("ecommerce");
-  const visiblePages = storefront?.showAbout ? pages : pages.slice(0, 2);
 
   return (
     <>
@@ -22,9 +21,12 @@ export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps
       {storefront && (
         <Header>
           <Shell>
-            <Brand href={storefrontPaths.home}>{storefront.displayName}</Brand>
+            <Brand href={storefrontPaths.home}>
+              <BrandLogo image={storefront.theme.logo} priority="visible" decorative fallback={null} />
+              <span>{storefront.displayName}</span>
+            </Brand>
             <Nav aria-label={t("navigation")}>
-              {visiblePages.map((page) => (
+              {storefront.pages.map((page) => (
                 <NavLink
                   key={page}
                   href={storefrontPaths[page]}
@@ -33,6 +35,9 @@ export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps
                   {t("pages." + page)}
                 </NavLink>
               ))}
+              <SearchJump href={storefrontSearchPath} aria-current={storefront.page === "search" ? "page" : undefined}>
+                {t("pages.search")}
+              </SearchJump>
             </Nav>
           </Shell>
         </Header>
@@ -40,6 +45,18 @@ export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps
       <PageBody id="contenido" tabIndex={-1} data-storefront-revision={storefront?.revision}>
         {children}
       </PageBody>
+      {storefront && (
+        <Footer>
+          <Shell>
+            <FooterBrand href={storefrontPaths.home}>{storefront.displayName}</FooterBrand>
+            <Nav aria-label={t("footerNavigation")}>
+              {storefront.pages.map(page => (
+                <NavLink key={page} href={storefrontPaths[page]}>{t("pages." + page)}</NavLink>
+              ))}
+            </Nav>
+          </Shell>
+        </Footer>
+      )}
     </>
   );
 }
@@ -47,20 +64,22 @@ export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps
 export function StorefrontStatus({ error }: { error: unknown }) {
   const { t } = useTranslation("ecommerce");
   const { pathname, search } = useLocation();
-  const notFound = isRouteErrorResponse(error) && error.status === 404;
-  const heading = t(notFound ? "notFound" : "unavailable");
+  const status = isRouteErrorResponse(error) ? error.status : 500;
+  const issue = status === 404 ? "notFound" : status === 400 ? "invalidRoute" : "unavailable";
+  const heading = t(issue);
+  const retryPath = pathname.startsWith("/") && !pathname.startsWith("//") ? pathname + search : storefrontPaths.home;
 
   return (
     <section>
       <title>{heading}</title>
       <meta name="robots" content="noindex" />
       <h1>{heading}</h1>
-      <p>{t(notFound ? "notFoundDescription" : "unavailableDescription")}</p>
+      <p>{t(issue + "Description")}</p>
       <StatusActions>
-        {notFound ? (
-          <NavLink href={storefrontPaths.home}>{t("goHome")}</NavLink>
+        {status === 400 || status === 404 ? (
+          <NavLink href={storefrontPaths.products}>{t("viewProducts")}</NavLink>
         ) : (
-          <NavLink href={pathname + search}>{t("retry")}</NavLink>
+          <NavLink href={retryPath}>{t("retry")}</NavLink>
         )}
       </StatusActions>
     </section>

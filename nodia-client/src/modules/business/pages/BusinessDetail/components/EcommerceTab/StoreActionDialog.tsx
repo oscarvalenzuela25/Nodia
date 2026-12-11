@@ -13,7 +13,7 @@ import type { EcommerceCommand, StoreScope } from "./types";
 
 export function StoreActionDialog<Result>({
   scope, title, message, confirmText, successMessage, requireReason = false, disabled,
-  command, onSaved, onClose,
+  command, onSaved, onClose, onReviewCurrent,
 }: {
   scope: StoreScope;
   title: string;
@@ -25,6 +25,7 @@ export function StoreActionDialog<Result>({
   command: (reason: string) => EcommerceCommand<Result>;
   onSaved: (result: Result) => void;
   onClose: () => void;
+  onReviewCurrent?: () => void;
 }) {
   const { t } = useTranslation("business");
   const formId = useId();
@@ -48,6 +49,13 @@ export function StoreActionDialog<Result>({
   };
 
   const submit = () => {
+    if (conflict && !write.uncertain && onReviewCurrent) {
+      if (!blocked) {
+        onClose();
+        onReviewCurrent();
+      }
+      return;
+    }
     if (write.uncertain) {
       void commit();
       return;
@@ -57,8 +65,9 @@ export function StoreActionDialog<Result>({
 
   return (
     <ConfirmDialog open title={title} message={message} onClose={onClose} onConfirm={submit}
-      confirmText={write.uncertain ? t("business:ecommerce.recover_save") : confirmText}
-      isLoading={write.pending} confirmDisabled={blocked || conflict} autoFocusCancel closeOnEscape>
+      confirmText={write.uncertain ? t("business:ecommerce.recover_save")
+        : conflict && onReviewCurrent ? t("business:ecommerce.review_current") : confirmText}
+      isLoading={write.pending} confirmDisabled={blocked || (conflict && !onReviewCurrent)} autoFocusCancel closeOnEscape>
       <Stack spacing={2}>
         <StoreWriteFeedback message={write.message} uncertain={write.uncertain} />
         {requireReason && (

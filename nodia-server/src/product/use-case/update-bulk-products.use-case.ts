@@ -2,6 +2,7 @@ import type { ActorReference } from '../../authorization/authority-transaction.j
 import type { EntityManager } from 'typeorm';
 import { Injectable } from '@nestjs/common';
 import { BulkUpdateProductDto } from '../dto/bulk-update-product.dto.js';
+import { rethrowProductUpdateError } from '../product-persistence-error.js';
 import { ProductService } from '../product.service.js';
 
 @Injectable()
@@ -14,12 +15,16 @@ export class UpdateBulkProductsUseCase {
     actor?: ActorReference,
     reviewedNativeTarget = false,
   ) {
-    if (actor && reviewedNativeTarget)
-      return this.productService.updateBulkProducts(bulkDto, manager, actor, true);
-    if (actor)
-      return this.productService.updateBulkProducts(bulkDto, manager, actor);
-    return manager
-      ? this.productService.updateBulkProducts(bulkDto, manager)
-      : this.productService.updateBulkProducts(bulkDto);
+    try {
+      if (actor && reviewedNativeTarget)
+        return await this.productService.updateBulkProducts(bulkDto, manager, actor, true);
+      if (actor)
+        return await this.productService.updateBulkProducts(bulkDto, manager, actor);
+      return await (manager
+        ? this.productService.updateBulkProducts(bulkDto, manager)
+        : this.productService.updateBulkProducts(bulkDto));
+    } catch (error) {
+      rethrowProductUpdateError(error);
+    }
   }
 }

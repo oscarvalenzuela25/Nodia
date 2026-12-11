@@ -11,11 +11,11 @@ const adminQuery = {
   refetchOnWindowFocus: true,
 } as const;
 
-export function useStoreDetail(scope: StoreScope) {
+export function useStoreDetail(scope: StoreScope, visible = true) {
   const active = useActiveEcommerce(scope);
   return useQuery({
     ...adminQuery,
-    enabled: active,
+    enabled: active && visible,
     queryKey: ecommerceKeys.detail(scope),
     queryFn: ({ signal }) => {
       assertEcommerceSession(scope);

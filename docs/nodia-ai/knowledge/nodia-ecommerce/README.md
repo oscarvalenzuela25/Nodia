@@ -4,15 +4,23 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 8,
+  "revision": 14,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-02 amplía la administración de F0. Configuración, dominios y permisos por tienda verificados en laboratorio con un build de vitrina."
+    "notes": "EC-F1-06 incorpora transferencia por CSV. EC-F1-07 y EC-F1-08 verifican contenido editorial y vitrina. El usuario confirmó Pages como dirección estable."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "nodia-server/src/ecommerce/publications/ecommerce-publications.controller.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce-listings.controller.ts",
+      "kind": "implementation"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/market-f0.md",
       "kind": "specification"
@@ -52,6 +60,22 @@
     {
       "path": "docs/features/nodia-ecommerce/implementation/platform-catalog-inventory.md",
       "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/content/ecommerce-storefront-content.controller.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/shared-runtime.md",
+      "kind": "specification"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/catalog-transfer/catalog-transfer.controller.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/verification-and-rollout.md",
+      "kind": "specification"
     }
   ],
   "verification": {
@@ -60,9 +84,15 @@
       "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
       "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
       "docs/evidence/ecommerce-f1-01-two-stores-20261210.md",
-      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md"
+      "docs/evidence/ecommerce-f1-02-store-domains-20261210.md",
+      "docs/evidence/ecommerce-f1-03-catalog-drafts-20261210.md",
+      "docs/evidence/ecommerce-f1-04-editorial-publication-20261210.md",
+      "docs/evidence/ecommerce-f1-05-public-catalog-cache-20261210.md",
+      "docs/evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md",
+      "docs/evidence/ecommerce-f1-06-catalog-transfer-20261210.md",
+      "docs/evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md"
     ],
-    "notes": "QA de configuración y permisos de Market, resolución por dominio y revisión pública con dos tiendas."
+    "notes": "Transferencia, publicación e aislamiento A/B comprobados. La primera prueba pública en Pages usa una captura sintética."
   },
   "approval": null
 }
@@ -102,18 +132,34 @@ EC-F0-09 agrega la configuración y el guardado del borrador con Inicio y
 Productos fijos, switches opcionales y categorías planas. La ficha de
 Productos conserva sus propios datos al asignar categorías. EC-F1-01 abre
 Inicio, Productos y Nosotros cuando la revisión lo permite. Server entrega
-contenido publicado por host. Catálogo por SKU y operación comercial
-avanzan en sus propios tickets.
+contenido publicado por host. EC-F1-03 permite crear o editar
+fichas privadas con título, slug, opciones, variantes y campos SEO
+en Publicaciones. El precio se consulta desde el SKU de Productos.
+El módulo `/business` y las capacidades de tienda delimitan la
+administración de catálogo. EC-F1-04 guarda la galería privada y
+mantiene revisiones publicadas o retiradas. El actor con
+`catalog:publish` confirma el cambio de puntero; la entrega del
+medio tiene en cuenta la revisión vigente y el dominio.
+EC-F1-07 permite al dueño y `super_admin` guardar apariencia y
+secciones, revisar la versión guardada, confirmar su publicación y
+restaurar desde el historial. EC-F1-08 usa esa publicación para
+presentar la marca y las páginas habilitadas por dominio.
 [F0 de Market](../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Política común de módulos](../../../mvp/89-module-access-and-user-data-scope.md) ·
 [ADR-128 propuesto](../../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md).
+
+EC-F1-06 ofrece transferencia de fichas por archivo en Ecommerce.
+La planilla de Shopify conduce a Productos para crear los SKUs
+faltantes. Ecommerce prepara y aplica el vínculo editorial con
+autoridad de `catalog:write` y registra sus recibos.
+[Transferencia](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
 
 ## Índice de funcionalidades
 
 | Función | Ficha | Implementación | Integración NodiaAI | Destino operativo |
 | --- | --- | --- | --- | --- |
 | Alta, dominios y operación por comercio | [Tiendas y operación](features/multi-store-operations.md) | Alta, borrador, dominios y permisos en el candidato local. | Sin registrar | Negocios → Market → Ecommerce |
-| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Asignación privada en F0. Vitrina base A/B en EC-F1-01. | Sin registrar | Tienda pública y administración en Market |
+| Tienda pública, catálogo y publicación | [Catálogo público](features/storefront-and-publication.md) | Vitrina A/B, vista previa, historial y transferencia por CSV en Market. | Sin registrar | Tienda pública y administración en Market |
 | Compra, pedido y cumplimiento | [Compra y pedidos](features/checkout-orders-and-fulfillment.md) | Planificada | Sin registrar | Tienda pública y operación en Market |
 | Madurez, mercados e integraciones | [Evolución funcional](features/growth-and-extensibility.md) | Planificada | Sin registrar | PENDIENTE por función |
 
@@ -128,10 +174,20 @@ solicitud de Ecommerce y remitir a la ficha de la función que corresponda.
 ## Restricciones y pendientes
 
 La vitrina base se comprobó con Almacén Naranjo y Casa Bruma.
-EC-F1-02 verifica ajustes, dominio y permisos. Fichas y variantes continúan en EC-F1-03.
+EC-F1-02 verifica ajustes, dominio y permisos. EC-F1-03 verifica el
+borrador de catálogo. EC-F1-04 verifica la galería, publicación
+y retiro. EC-F1-05 verifica el catálogo público, la búsqueda y la
+invalidación del origen por host y revisión. EC-F1-07 y EC-F1-08
+verifican la administración editorial de la tienda y una vitrina
+responsiva con el mismo build.
+[Evidencia editorial y de vitrina](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md) ·
 [Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
-PENDIENTE de confirmar primer comercio, dominio y carril comercial y fiscal.
+El usuario confirmó `nodia-ecommerce-pilot.pages.dev` como dirección
+estable. Hoy sirve la captura sintética de Naranjo. El siguiente corte
+integra el candidato y conecta el origen de Market al mismo hostname.
+[Decisión y pendientes](../../../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages) ·
+[Evidencia Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Las operaciones propuestas corresponden a los flujos nativos del producto. El
 registro documental valida estos borradores y la publicación exige aprobación
 y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledge-publication-contract.md).
@@ -146,3 +202,9 @@ y contratos ejecutados conforme a [AI-06](../../../mvp/52-nodia-ai-ai06-knowledg
 | 4 | Entrada y consulta privada en el candidato local. | [QA EC-F0-08](../../../evidence/ecommerce-f0-08-market-activation-20261210.md) | Integración conversacional sin registrar. |
 | 7 | Vitrina base, ámbito por host y revisiones A/B. | [QA EC-F1-01](../../../evidence/ecommerce-f1-01-two-stores-20261210.md) | Contexto candidato. |
 | 8 | Configuración, dominios y permisos por tienda. | [QA EC-F1-02](../../../evidence/ecommerce-f1-02-store-domains-20261210.md) | Contexto candidato. |
+| 9 | Fichas privadas ligadas a SKU y sus variantes. | [QA EC-F1-03](../../../evidence/ecommerce-f1-03-catalog-drafts-20261210.md) | Contexto candidato. |
+| 10 | Medios, revisiones editoriales y retiro verificados en laboratorio. | [QA EC-F1-04](../../../evidence/ecommerce-f1-04-editorial-publication-20261210.md) | Contexto candidato. |
+| 11 | Catálogo público, búsqueda e invalidación con dos dominios del laboratorio. | [QA EC-F1-05](../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md) | Contexto candidato. |
+| 12 | Contenido editorial en Market, restauración y vitrina con dos marcas. | [QA EC-F1-07/08](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md) | Contexto candidato. |
+| 13 | Transferencia por archivo y primera entrega estática por Pages. | [QA EC-F1-06](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) | Contexto candidato. |
+| 14 | Dirección estable de Pages y publicación pendiente de conexión. | [Cierre F1.1](../../../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages) | Contexto candidato. |

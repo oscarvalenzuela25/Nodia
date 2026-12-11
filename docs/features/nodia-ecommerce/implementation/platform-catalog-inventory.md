@@ -145,6 +145,45 @@ La combinación es el conjunto ordenado de pares de IDs de opción y valor. La c
 
 **Pruebas y terminado.** Ficha simple, 3 opciones, combinación omitida/duplicada, importación de SKU previamente histórico, reorden de opciones sin pérdida de UUID, SKU ajeno, alias repetido en distinta tienda, conflicto de escrituras y oferta con o sin importe. Verificar que catálogo edita y exporta los mismos SKUs operativos y que la lectura de un pedido conserva el snapshot al alterar el precio. Referencias [Product](../../../../nodia-server/src/product/entities/product.entity.ts), [API de Productos](../../../../nodia-server/src/product/product.controller.ts), [cálculo POS](../../../../nodia-server/src/sale/policies/sale-policy.ts) y [contrato editorial PD-02](../../businesses/06-product-detail-publishing-plan.md).
 
+### Corte implementado en Market
+
+**Negocios → Market → Ecommerce → Publicaciones** lista fichas
+privadas por título, slug, SKU y estado. La ficha consulta su detalle
+al abrirla. El selector consulta los SKUs del negocio por nombre,
+código o barcode al abrirse. La lista y el selector paginan por cursor,
+con límite de 50 por consulta. Los campos de texto y SEO son del
+borrador editorial; el precio y la unidad se leen de Productos.
+La proyección de precio de este corte está calificada en CLP. Un
+precio cero válido se conserva. Una oferta habilitada sin importe
+válido devuelve precio desconocido con un motivo para el operador.
+
+Las lecturas privadas y los comandos requieren `store:read` y
+`catalog:write` sobre la tienda, además del módulo `/business` y
+la pertenencia vigente al negocio. El dueño y `super_admin` tienen
+ambas capacidades. El dueño y `super_admin` pueden delegar el
+catálogo a un colaborador activo. El cuerpo de alta o edición
+incluye `businessId`; la edición reemplaza el borrador con
+`expectedVersion`. El recibo privado recupera la misma ficha y
+revisión para el mismo actor y comando.
+
+La posición se deriva del orden de los arrays. El borrador admite
+hasta tres opciones, 100 valores por opción y de una a 100 variantes.
+Cada variante activa informa un valor por opción. Los IDs de opción
+y valor se conservan al renombrar o reordenar. El cambio de SKU o de
+combinación retira la variante anterior y crea otro UUID. El borrador
+preserva las asociaciones retiradas para que puedan referenciarse en
+revisiones posteriores. La marca `is_publish` y la actividad del
+SKU señalan elegibilidad editorial; la disponibilidad de compra
+pertenece al inventario unificado.
+
+La migración `1794320000000` añade el catálogo privado, el grant y
+el tipo de auditoría. El corte siguiente prepara medios, revisiones
+y publicación expresa. La exportación de vínculos y la cotización
+se verifican en EC-F1-06 y EC-F1-10, respectivamente.
+
+[Casos de QA](../../../QA/nodiaEcommerce.md#catálogo-privado--ec-f1-03) ·
+[Evidencia de laboratorio](../../../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+
 ## EC-F1-04 · Medios y publicación editorial
 
 **Cobertura** WEB-01, CAT-01 y CAT-03. **Depende de** EC-F1-02 y EC-F1-03, almacenamiento probado y contrato de eventos de EC-F1-05. **Entrega** publicación expresa, reproducible y retirable con sus medios aprobados. Negocios aporta fuentes privadas y la marca `is_publish`.
@@ -168,6 +207,7 @@ La combinación es el conjunto ordenado de pares de IDs de opción y valor. La c
 | `PUT /media` | `{expectedVersion,items:[{mediaId,position,altText}]}`. Sustituye pertenencia/orden del borrador validando unicidad y medios propios listos. Devuelve versión y orden. |
 | `POST /publications` | `{expectedVersion,action,reason?}` con clave y acción `publish` o `withdraw`. Publish devuelve `202 {publicationRequestId,status:"preparing"}` si aún espera derivados o `201` cuando activa en la petición. Withdraw limpia referencia pública en SQL y devuelve versión, dejando efectos de purga observables. |
 | `GET /publications/:publicationRequestId` | `{id,status,listingVersion,publicationId?,catalogRevision?,errorCode?}`. Mismo actor con permiso vigente recupera previa respuesta o estado pendiente. La escritura inicial enlaza el recibo común al intento. |
+| `POST /archive` | `{businessId,expectedVersion}` con clave de intención y `catalog:write`. Archiva la ficha sin publicación vigente. Devuelve su detalle versionado y conserva el historial. |
 
 ### Implementación ordenada
 
@@ -181,6 +221,57 @@ La combinación es el conjunto ordenado de pares de IDs de opción y valor. La c
 **Errores y recuperación.** `409 VERSION_CONFLICT`, `PUBLICATION_INELIGIBLE`, `MEDIA_NOT_READY` y `MEDIA_INTENT_CONFLICT`. `400` por mime, partes u orden inválidos, `413` por límite, `503` por almacenamiento temporalmente no observable. Una caída entre copia de derivado y commit deja el intento reparable y el medio fuera de la proyección pública. La limpieza actúa sobre el ámbito del intento. Revocar permisos durante preparación impide publicar el intento antiguo.
 
 **Pruebas y terminado.** Publicar/retirar con dos tiendas, intento de asociar medio de tercero, portada/carga privada heredada, media 404 antes de publicar y tras retirar conforme a la barrera F0. Verificar timeout de PUT, repetición, permiso revocado, versión obsoleta, una variante despublicada con otra visible, todas agotadas, rollback de SQL con R2 listo, purga retrasada y limpieza bajo referencias concurrentes. Comprobar PD-06 y compatibilidad de portada legado. Vínculos [ficha, OCR y galería](../../businesses/06-product-detail-publishing-plan.md) y [evidencia previa](../../../evidence/product-detail-pd06-20261202.md).
+
+### Corte implementado en Market y el origen de medios
+
+En **Market → Ecommerce → Publicaciones → Medios y publicación**
+se guardan hasta diez imágenes, con orden, portada y texto
+alternativo. Se pueden cargar JPEG, PNG y WebP de hasta 8 MiB o
+elegir imágenes listas de SKUs ligados a la ficha. Server usa la
+normalización de Productos y prepara una rendición JPEG web de
+hasta 1024 px y 2 MiB. El ingreso admite dos cargas concurrentes
+antes del parser multipart y responde con un error recuperable
+si el cupo está ocupado. Cada tienda puede mantener hasta 30
+intentos vigentes sin asociar a una galería.
+
+La carga reserva una intención antes de escribir al almacenamiento
+privado. Si se pierde la respuesta, el worker comprueba el mismo
+objeto y su digest. La galería sólo vincula medios listos y
+guarda la revisión de la ficha. La vista previa se entrega como
+bytes autenticados, separados del origen público. La importación
+prepara una copia del derivado en el ámbito de la ficha.
+El piloto usa el almacenamiento privado existente, con prefijos
+distintos para fuente y derivado. El renderer tiene su propia
+credencial de acceso al origen HTTP.
+
+`catalog:write` permite editar borradores y medios.
+`catalog:publish` permite leer el borrador, comprobar la galería
+y confirmar publicación o retiro. Ambas capacidades requieren
+`store:read`, módulo y pertenencia efectiva. Publicar exige el
+dominio principal activo, una tienda activa o pausada y al menos
+un SKU de la ficha elegible. Guardar media, publicar y retirar
+avanzan la versión de la ficha. Publicar congela el contenido,
+los precios observados, las variantes y la galería, y cambia
+el puntero vigente en la misma transacción que su recibo y evento.
+Las ediciones posteriores pertenecen a una revisión de borrador.
+En este corte el worker prepara los medios antes de agregarlos a
+la galería. La confirmación con medios listos activa la revisión
+en la misma petición y su recibo permite recuperarla.
+El historial muestra las últimas 20 publicaciones. Archivar una
+ficha tras retirar libera el vínculo activo de los SKUs y conserva
+sus referencias históricas y el slug de la ficha.
+
+La ruta de vitrina `/media/:derivativeId/:digest` consulta el origen
+con la credencial de renderer. Server comprueba dominio, tienda,
+puntero publicado y un SKU vigente antes y después de leer el
+objeto. Retirar la ficha revoca la entrega aunque continúen
+almacenados sus derivados históricos. El origen entrega los medios
+con `private, no-store`. La regeneración de páginas y la calificación
+de CDN consumirán los eventos durables de publicación y retiro en
+EC-F1-05.
+
+[Casos de QA](../../../QA/nodiaEcommerce.md#medios-revisiones-y-publicación--ec-f1-04) ·
+[Evidencia de laboratorio](../../../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
 
 ## EC-F1-05 · API pública, búsqueda y caché
 
@@ -222,7 +313,96 @@ Base pública `GET /api/v1/ecommerce/storefront`. Resolver host validado en cada
 
 **Pruebas y terminado.** Hosts A/B con slugs idénticos, página de búsqueda con empate, cursor vencido, catálogo sin productos, oferta nula, consulta excesiva, cambio de moneda/idioma, purga caída, publicación visible y retirada simultánea, host revocado en caché caliente, actualización desde OCR y consulta de stock. Registrar consultas por página y comparar HTML, sitemap y datos estructurados del render elegido con el fixture F0. [Plan118 y render público](../../../mvp/118-nodia-ecommerce-research-plan.md#3-arquitectura-candidata), [vista de producto privada](../../../../nodia-server/src/product/use-case/get-product-detail.use-case.ts) y [cabeceras de Client](../../../../nodia-client/public/_headers).
 
+### Corte implementado en Server y vitrina
+
+La migración `1794340000000` reconstruye la proyección desde las
+publicaciones vigentes de F1-04. Guarda fichas indexadas, variantes
+ligadas al SKU de Negocios y URLs históricas por tienda. Conserva los
+recibos de publicación. El puntero y la proyección cambian en la misma
+transacción. La revisión de catálogo se bloquea en una fila separada
+de la tienda para conservar el orden de locks de Productos y
+publicación. El trigger de SKU observa el estado al confirmar la
+transacción, incluidos los escritores de OCR que persisten en Productos.
+
+Las lecturas del renderer resuelven host, tienda y publicación de
+contenido en Server. `/listings?page=N` devuelve 24 fichas por página
+en orden estable. La búsqueda pondera título, resumen y metadatos
+editoriales con el índice de PostgreSQL y pliega acentos. El cursor
+firmado vincula filtros, posición, tienda y revisión. Un cambio en el
+catálogo pide reiniciar la búsqueda con `409 CATALOG_CHANGED`. Una
+ficha pertenece a una categoría cuando al menos un SKU visible está
+asignado a ella. El efecto de un precio seleccionado nulo se limita al
+SKU correspondiente. Stock positivo, incluido el fraccionario, permite
+informar existencia si el negocio la controla. La vitrina sigue en
+F1.1 con la compra desactivada.
+
+Publicación, retiro, categorías, vínculos, cambios de precio o
+visibilidad, cambios de clase de stock y cambios generales de la
+tienda dejan eventos en el outbox. El consumidor marca las rutas
+afectadas y conserva las fichas intactas. La lectura de control
+`GET /catalog/cache?since=N` devuelve la revisión actual y un delta
+acotado. Una historia incompleta requiere revalidar toda la tienda.
+`POST /catalog/cache` confirma la invalidación de origen hasta la
+revisión aplicada y admite repetir el acuse. El historial sigue
+disponible para otros procesos.
+
+El candidato local permite activar documentos en disco con
+`NODIA_STOREFRONT_CACHE_DIR`. Cada hit caliente comprueba el dominio
+y la revisión con una lectura de metadatos. El origen sirve el HTML
+preparado sin ejecutar el render ni consultar el catálogo de la
+página. Una revisión descartada o un host revocado deja de autorizar
+la entrega aunque se demore el acuse. Las respuestas usan
+`private, no-store`. El uso de un CDN para HTML y la adopción del
+origen con Nginx se califican con el dominio comercial.
+[Operación](storefront-seo.md#operación-de-la-caché-de-origen-en-f1-05).
+
+La vitrina sirve catálogo, categorías, ficha y variante por URL.
+Los slugs anteriores redirigen a su destino vigente. Búsqueda tiene
+`noindex`. El sitemap excluye fichas retiradas y categorías sin fichas
+visibles. El HTML inicial incluye links canónicos, precio informativo
+vigente y marcado de producto. El marcado de ofertas espera la
+validación de compra y precio de F1.2.
+[QA A/B](../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
+
 ## EC-F1-06 · Alta repetible e importación/exportación inicial
+
+**Candidato del 2026-12-10.** Market → Ecommerce → Transferencia de
+catálogo acepta CSV de Nodia y exportes actuales o anteriores de Shopify.
+El ensayo guarda sus revisiones y resultados por grupo. La confirmación
+autoriza hasta 250 grupos, registra un recibo y el worker aplica cada grupo
+en su propia transacción. Antes de escribir vuelve a verificar autoridad,
+versión de ficha y versión e identidad del SKU. Un cambio concurrente
+queda como conflicto en el informe. La misma intención recupera su recibo
+y un nuevo ensayo del mismo origen conserva los vínculos existentes.
+El recorrido usa el PostgreSQL y el almacenamiento privado actuales.
+[Evidencia de EC-F1-06](../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
+
+El archivo de origen vence en 48 horas. El transporte admite hasta dos
+cargas concurrentes por proceso, con 10 MiB por archivo. El lector
+consume los bytes privados de forma incremental y conserva el SHA-256.
+Los informes y vínculos quedan en PostgreSQL. El export editorial conserva
+identidad, opciones, versión y referencias de medios. Cada archivo incluye
+hasta 100 fichas completas, limitado también por filas y bytes. El cursor
+de salida permite continuar desde la última ficha. Cada descarga usa su
+propia lectura coherente.
+
+El adaptador Shopify entrega una planilla para los SKUs faltantes en
+Market → Productos. Los campos que requieren criterio comercial quedan
+vacíos. La planilla sugiere importes cuando el archivo identifica CLP
+como moneda de origen y los valores encajan exactamente en la unidad y
+múltiplo que usa Productos. La confirmación de
+Productos conserva su validación comercial y el SKU asignado. Seleccionar
+un saldo inicial y descargar medios de otro origen se resuelven en sus
+flujos de stock y galería.
+
+| Diferencias del API implementado | Contrato |
+| --- | --- |
+| `GET /imports` | Recupera hasta 20 ensayos recientes de la tienda. |
+| `GET /imports/:importId/products-csv` | Planilla privada de Shopify para códigos todavía faltantes. |
+| `GET /catalog-exports` | Acepta `afterListingId` y devuelve `X-Nodia-Next-Listing` cuando hay otra página. |
+| Revisión por grupos | Muestra las filas de origen, el título, las combinaciones de opciones y los SKUs propuestos. |
+| Confirmación y recuperación | `valid` y `selected` son elegibles al retomar un trabajo bloqueado. Una confirmación nueva reemplaza la selección pendiente. Los recibos se consultan con `prepare_catalog_import` y `confirm_catalog_import`. |
+| Carga interrumpida | El recibo identifica la reserva. Reenviar el mismo archivo con la misma clave permite completar un PUT no observado. El worker comprueba el objeto antes de preparar el ensayo. |
 
 **Cobertura** CAT-04 y OPS-02. **Depende de** EC-F1-02 a 04 para la tienda y la preparación editorial, y de EC-F1-09 para un saldo de apertura al corte con stock compartido. **Entrega** de alta comercial por Market → Productos y, dentro de Ecommerce, vínculo editorial a SKUs que ya existen en el negocio. El ensayo puede adelantarse sin aplicar stock.
 

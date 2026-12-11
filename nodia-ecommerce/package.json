@@ -10,7 +10,7 @@
     "test": "vitest run",
     "build": "react-router build",
     "start": "node --env-file-if-exists=.env runtime/start.mjs",
-    "test:build": "node --test runtime/render.test.mjs"
+    "test:build": "node --test runtime/render.test.mjs runtime/catalog-cache.test.mjs"
   },
   "engines": {
     "node": ">=24.22.2 <25"

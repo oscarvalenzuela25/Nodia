@@ -4,11 +4,13 @@ import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { StoreLoading } from "./StoreReadFeedback";
 import type { StoreScope, StoreView } from "./types";
 
-type AdminView = Exclude<StoreView, "content" | "categories">;
+type AdminView = Exclude<StoreView, "overview" | "content" | "categories">;
 const viewLoaders = {
   settings: () => import("./StoreSettingsView").then(module => module.StoreSettingsView),
   domains: () => import("./StoreDomainsView").then(module => module.StoreDomainsView),
   permissions: () => import("./StorePermissionsView").then(module => module.StorePermissionsView),
+  publications: () => import("./PublicationsView").then(module => module.PublicationsView),
+  transfers: () => import("./CatalogTransferView").then(module => module.CatalogTransferView),
 } satisfies Record<AdminView, () => Promise<(props: { scope: StoreScope; busy: boolean }) => ReactNode>>;
 
 export function StoreAdministrationEntry({ view, scope, busy }: { view: AdminView; scope: StoreScope; busy: boolean }) {

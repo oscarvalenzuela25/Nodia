@@ -150,6 +150,12 @@ export function parseCsvRecords(text: string, separator: string): string[][] {
   return records;
 }
 
+function decodeImportCell(value: string) {
+  if (!value.startsWith("'")) return value;
+  const literal = value.slice(1);
+  return /^[=+\-@\t\r\n']/.test(literal) || /^\s+[=+\-@]/.test(literal) ? literal : value;
+}
+
 const strictBoolean = (value: string | undefined): boolean | undefined => value === "true" ? true : value === "false" ? false : undefined;
 export const parseCSV = (csvText: string): ProvisionalRow[] => {
   const separator = csvText.split(/\r?\n/)[0]?.includes(";") ? ";" : ",";
@@ -157,8 +163,13 @@ export const parseCSV = (csvText: string): ProvisionalRow[] => {
   if (records.length < 2) return [];
   const recognized = records[0].some(header => Object.hasOwn(FIELD_ALIASES, normalizeHeader(header)));
   const headers = records[0].map((header, index) => normalizeHeader(header, recognized ? undefined : index));
+  const encodingColumn = headers.indexOf("cell_encoding");
   return records.slice(1).map(values => {
-    const raw = Object.fromEntries(headers.map((header,index) => [header,values[index] ?? ""]));
+    const decode = values[encodingColumn] === "apostrophe-v1";
+    const raw = Object.fromEntries(headers.map((header, index) => {
+      const value = values[index] ?? "";
+      return [header, decode && index !== encodingColumn ? decodeImportCell(value) : value];
+    }));
     const has = (key: string) => Object.hasOwn(raw,key) && raw[key] !== "";
     const trackStock = strictBoolean(raw.track_stock?.trim());
     const row: ProvisionalRow = {

@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
-import { Links, Outlet, redirectDocument, Scripts, useRouteLoaderData } from "react-router";
+import { data, Links, Outlet, Scripts, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/root";
 import { StorefrontLayout, StorefrontStatus } from "./StorefrontLayout";
 import { StorefrontProviders } from "./providers/StorefrontProviders";
 import { loadStorefront } from "./storefront/bootstrap.server";
-import { storefrontPage, storefrontPaths } from "./storefront/pages";
-import type { StorefrontView } from "./storefront/pages";
+import { loadStorefrontView, privateCacheHeaders, storefrontProblem, storefrontRedirect } from "./storefront/catalog.server";
+import { storefrontPath, storefrontRoute } from "./storefront/pages";
 import stylesheet from "./global.css?url";
 
 export function links() {
@@ -15,22 +15,27 @@ export function links() {
   ];
 }
 
-export async function loader({ request }: Route.LoaderArgs): Promise<StorefrontView> {
-  const page = storefrontPage(new URL(request.url).pathname);
-  if (!page) throw new Response(null, { status: 404 });
+export async function loader({ request }: Route.LoaderArgs) {
+  const route = storefrontRoute(new URL(request.url));
+  if (!route) throw storefrontProblem(404);
   const result = await loadStorefront(request);
   if (result.status === 308) {
-    throw redirectDocument("https://" + result.canonicalHost + storefrontPaths[page], {
-      status: 308,
-      headers: { "Cache-Control": "private, no-store" },
-    });
+    if (route.page === "product" && route.variant === null) throw storefrontProblem(404);
+    if ((route.page === "products" || route.page === "category") && route.number === null) throw storefrontProblem(400);
+    if (route.page === "search" && route.invalid) throw storefrontProblem(400);
+    throw storefrontRedirect(result.canonicalHost, storefrontPath(route));
   }
-  if (result.status !== 200) throw new Response(null, { status: result.status });
+  if (result.status !== 200) throw storefrontProblem(result.status);
 
-  const { content, host, revision, displayName, locale, theme } = result.snapshot;
-  const section = content[page];
-  if (!section) throw new Response(null, { status: 404 });
-  return { host, revision, displayName, locale, theme, page, section, showAbout: content.about !== null };
+  const view = await loadStorefrontView(request, result.snapshot, route);
+  if (view.page === "search" && view.problem) {
+    return data(view, { status: view.problem === "expired" ? 409 : 400, headers: privateCacheHeaders });
+  }
+  return data(view, { headers: privateCacheHeaders });
+}
+
+export function headers() {
+  return privateCacheHeaders;
 }
 
 export function Layout({ children }: { children: ReactNode }) {

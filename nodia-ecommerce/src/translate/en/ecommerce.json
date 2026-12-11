@@ -1,17 +1,60 @@
 {
   "skip": "Skip to content",
   "navigation": "Main navigation",
+  "footerNavigation": "Store links",
   "pages": {
     "home": "Home",
     "products": "Products",
-    "about": "About us"
+    "about": "About us",
+    "contact": "Contact",
+    "faq": "Frequently asked questions",
+    "search": "Search"
+  },
+  "contact": {
+    "email": "Email",
+    "phone": "Phone",
+    "address": "Address",
+    "hours": "Hours"
   },
   "viewProducts": "Browse products",
+  "imageUnavailable": "Image unavailable",
   "emptyProducts": "There are no published products yet.",
   "notFound": "Page unavailable",
-  "notFoundDescription": "You can return to the storefront home page.",
+  "notFoundDescription": "You can return to the storefront catalog.",
+  "invalidRoute": "Invalid catalog link",
+  "invalidRouteDescription": "Return to the catalog to open an available page.",
   "unavailable": "Store temporarily unavailable",
   "unavailableDescription": "Try loading this page again in a moment.",
   "goHome": "Back to home",
-  "retry": "Try again"
+  "retry": "Try again",
+  "catalog": {
+    "back": "Back to products",
+    "searchLabel": "Search products",
+    "searchCategory": "Search this category",
+    "searchAll": "Search the entire store",
+    "categories": "Categories",
+    "allProducts": "All products",
+    "sortLabel": "Sort",
+    "sortRelevance": "Relevance",
+    "sortTitle": "Name",
+    "sortNewest": "Newest",
+    "priceFrom": "From {{price}}",
+    "pagination": "Catalog pages",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {{page}}",
+    "noMatches": "No products match this search.",
+    "moreResults": "See more results",
+    "invalidSearch": "Try searching again. The search text must be between 2 and 120 characters.",
+    "searchChanged": "The catalog changed since your last search.",
+    "restartSearch": "Search again",
+    "variants": "Variants",
+    "gallery": "Product images",
+    "viewImage": "Image {{position}} · {{description}}",
+    "availability": {
+      "in_stock": "In stock",
+      "out_of_stock": "Out of stock",
+      "unavailable": "Unavailable"
+    }
+  }
 }
