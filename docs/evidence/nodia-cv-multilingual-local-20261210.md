@@ -74,3 +74,20 @@ pares de fondo y modo. Al recargar se conservaron Bruma, modo
 oscuro y tamaño al 120 %. Se descargó un PDF de prueba con su cabecera
 válida. Las capturas `qa-gpt-apariencia-*.jpg` y los mockups
 `controles-*.png` están en el directorio de artefactos del worktree.
+
+En la revisión de la barra del CV público, se comprobó en el navegador
+de GPT que las flechas de Fondo, Tipografía y Descargar quedan a 11 px
+del borde derecho en escritorio. A 320 px se leyó Contemporánea en
+español y modo claro, y Contemporary en inglés y modo oscuro. Los
+selectores respondieron al teclado. La barra refluyó a 899 y 900 px,
+y Escape cerró el menú de descargas. La prueba usó un CV ficticio
+bilingüe y el visor quedó abierto en español.
+
+Pasaron 127 pruebas de Nodia CV, lint, compilación y la validación de
+conocimiento. La primera corrida completa de Client tuvo 3931 pruebas
+aprobadas y 12 fallos de rutas en NodiaAI, Finanzas personales y Arriendos.
+El candidato inicial registraba la ruta pública antes de la entrada raíz
+que consultan esas pruebas. La entrada raíz vuelve a ocupar la primera
+posición y el CV público se registra como otra ruta independiente.
+Pasaron las 142 pruebas de Nodia CV y las tres suites de rutas afectadas
+tras el ajuste. El navegador de GPT abrió el CV público como visitante.

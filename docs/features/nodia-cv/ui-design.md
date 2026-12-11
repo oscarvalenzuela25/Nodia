@@ -474,6 +474,10 @@ modo claro u oscuro, selector de tipografía, ajuste de texto y descargas
 PDF, Markdown y texto. El ajuste va de 90 % a 150 % en pasos de diez
 puntos. Fondo, modo y tamaño se recuerdan en ese navegador. La
 descarga de PDF conserva el formato verificado de su plantilla.
+El rótulo Currículum usa una serif sencilla. Fondo y Tipografía usan
+selectores nativos con la misma flecha y el mismo margen interior que
+Descargar en escritorio. A 320 px, la columna de Tipografía da espacio
+para leer el nombre completo de la plantilla.
 El estado de carga conserva el espacio del documento y
 la ruta retirada muestra un mensaje propio. El documento delimita el
 idioma y expone encabezados, secciones, listas y enlaces mediante HTML.

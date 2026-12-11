@@ -124,6 +124,8 @@ export const CvBar = styled("header")({
 });
 
 export const CvBarInner = styled("div")(({ theme }) => ({
+  "--cv-control-inset": theme.spacing(1.25),
+  "--cv-control-icon-size": "1.0625rem",
   width: "min(100%, 72rem)",
   minHeight: 68,
   display: "flex",
@@ -133,25 +135,11 @@ export const CvBarInner = styled("div")(({ theme }) => ({
   padding: theme.spacing(1, 3),
   "& .CvPublic-brand": {
     flex: 1,
-    display: "flex",
     minWidth: 0,
-    alignItems: "center",
-    gap: theme.spacing(1.125),
-    fontWeight: 750,
+    fontFamily: serif,
+    fontSize: "1.25rem",
     letterSpacing: "-0.025em",
     lineHeight: 1.2,
-  },
-  "& .CvPublic-mark": {
-    flexShrink: 0,
-    display: "grid",
-    placeItems: "center",
-    color: "var(--cv-accent)",
-    width: 33,
-    height: 33,
-    border: "1px solid var(--cv-line)",
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: "var(--cv-paper)",
-    "& svg": { fontSize: 17 },
   },
   "& .CvPublic-action, & .CvPublic-select": {
     minHeight: 44,
@@ -199,8 +187,24 @@ export const CvBarInner = styled("div")(({ theme }) => ({
       color: "var(--cv-muted)",
       pointerEvents: "none",
     },
+    "& > .CvPublic-chevron": {
+      position: "absolute",
+      insetInlineEnd: "calc(var(--cv-control-inset) + 1px)",
+      top: "50%",
+      transform: "translateY(-50%)",
+      fontSize: "var(--cv-control-icon-size)",
+      pointerEvents: "none",
+    },
+    "& > .CvPublic-select:disabled + .CvPublic-chevron": { opacity: 0.58 },
   },
-  "& .CvPublic-select": { padding: "0.9375rem 0.5rem 0 0.5625rem", minWidth: 104, width: "100%", fontWeight: 700 },
+  "& .CvPublic-select": {
+    appearance: "none",
+    paddingBlock: "0.9375rem 0",
+    paddingInline: "0.5625rem calc(var(--cv-control-inset) + var(--cv-control-icon-size) + 0.3125rem)",
+    minWidth: 104,
+    width: "100%",
+    fontWeight: 700,
+  },
   "& .CvPublic-template .CvPublic-select": { minWidth: 140 },
   "& .CvPublic-textSize": {
     display: "grid",
@@ -219,11 +223,11 @@ export const CvBarInner = styled("div")(({ theme }) => ({
     gap: 7,
     alignItems: "center",
     justifyContent: "center",
-    padding: "0 0.625rem",
+    padding: "0 var(--cv-control-inset)",
     backgroundColor: "var(--cv-button)",
     color: "var(--cv-on-button)",
     fontWeight: 725,
-    "& svg": { fontSize: 17 },
+    "& svg": { fontSize: "var(--cv-control-icon-size)" },
   },
   [theme.breakpoints.down("md")]: {
     "&[data-controls]": {
@@ -244,6 +248,11 @@ export const CvBarInner = styled("div")(({ theme }) => ({
   },
   [theme.breakpoints.down("sm")]: {
     "&:not([data-controls])": { paddingInline: theme.spacing(2) },
+  },
+  [theme.breakpoints.down(360)]: {
+    "&[data-controls]": { gridTemplateColumns: "minmax(0, 1fr) minmax(9.375rem, 1fr)" },
+    "& .CvPublic-select": { fontSize: "0.8125rem" },
+    "& .CvPublic-textSize": { gridTemplateColumns: "44px minmax(0, 1fr) 44px" },
   },
 }));
 

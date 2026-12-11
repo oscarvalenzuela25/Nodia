@@ -145,6 +145,8 @@ la tipografía y el tamaño de lectura, o descargar PDF, Markdown y texto.
 Estos controles de presentación conservan las reglas de publicación
 y el formato de PDF asociado a cada plantilla. Actualizar el CV
 conserva esa dirección.
+El ajuste del rótulo y las flechas de la barra es visual. El contenido del
+CV y las operaciones descritas en esta ficha determinan el contexto para NodiaAI.
 Las operaciones quedan en la interfaz de Nodia CV y carecen de
 herramientas de chat registradas. [Plan113 §33](../../../../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
 

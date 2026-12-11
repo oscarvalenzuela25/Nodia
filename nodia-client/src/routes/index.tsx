@@ -92,11 +92,6 @@ const renderSessionPage = (path: string, children: ReactNode) => (
 
 const router = createBrowserRouter([
   {
-    path: PUBLIC_CV_ROUTE,
-    element: renderLazyPublic(<PublicCv />),
-    errorElement: <PublicLayout standalone><RouteError /></PublicLayout>,
-  },
-  {
     path: "/",
     element: <SessionRouteLayout />,
     errorElement: <PublicLayout standalone><RouteError /></PublicLayout>,
@@ -204,6 +199,11 @@ const router = createBrowserRouter([
         element: <Navigate to="/404" replace />,
       },
     ],
+  },
+  {
+    path: PUBLIC_CV_ROUTE,
+    element: renderLazyPublic(<PublicCv />),
+    errorElement: <PublicLayout standalone><RouteError /></PublicLayout>,
   },
 ]);
 

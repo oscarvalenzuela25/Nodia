@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 import DarkModeOutlined from "@mui/icons-material/DarkModeOutlined";
-import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import FileDownloadOutlined from "@mui/icons-material/FileDownloadOutlined";
 import KeyboardArrowDownOutlined from "@mui/icons-material/KeyboardArrowDownOutlined";
 import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
@@ -46,10 +45,7 @@ export default function PublicCvTopbar({
   return (
     <CvBar>
       <CvBarInner data-controls={template ? "" : undefined}>
-        <div className="CvPublic-brand">
-          <span className="CvPublic-mark"><DescriptionOutlined aria-hidden="true" /></span>
-          <span>{t("name")}</span>
-        </div>
+        <span className="CvPublic-brand">{t("name")}</span>
         <div className="CvPublic-switches">
           {languageSwitch && (
             <button type="button" className="CvPublic-action CvPublic-language" role="switch"
@@ -73,6 +69,7 @@ export default function PublicCvTopbar({
                   <option key={option} value={option}>{t(`backgrounds.${option}`)}</option>
                 ))}
               </select>
+              <KeyboardArrowDownOutlined className="CvPublic-chevron" aria-hidden="true" />
             </label>
             <label className="CvPublic-preset CvPublic-template">
               <span>{t("template")}</span>
@@ -82,6 +79,7 @@ export default function PublicCvTopbar({
                   <option key={option} value={option}>{t(`nodiaCv:pdf_templates.${option}`)}</option>
                 ))}
               </select>
+              <KeyboardArrowDownOutlined className="CvPublic-chevron" aria-hidden="true" />
             </label>
             <div className="CvPublic-textSize" role="group" aria-label={t("text_size")}>
               <button type="button" className="CvPublic-action" aria-label={t("decrease_text_size")}
