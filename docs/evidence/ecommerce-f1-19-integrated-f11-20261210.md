@@ -26,6 +26,11 @@ quedó omitida en Windows.
 [Workflow CI](../../.github/workflows/ci.yml) ·
 [Suite cruzada](../../ops/ci/run-ecommerce-storefront-checks.sh).
 
+La primera ejecución del PR se detuvo al resolver la referencia
+de `upload-artifact`. Se corrigió el SHA para usar el commit
+oficial de v7.0.2.
+[Primer intento de CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48702201916/job/149704636563).
+
 ## Pruebas locales
 
 Builds y verificaciones con Node.js 24.22.2. Los hashes identifican
