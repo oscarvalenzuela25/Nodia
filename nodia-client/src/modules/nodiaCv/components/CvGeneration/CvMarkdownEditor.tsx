@@ -1,0 +1,129 @@
+import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
+import ArrowBackOutlined from "@mui/icons-material/ArrowBackOutlined";
+import SaveOutlined from "@mui/icons-material/SaveOutlined";
+import { useTranslation } from "react-i18next";
+import ReactMarkdown from "react-markdown";
+import BaseModal from "../../../../components/BaseModal";
+import TextInput from "../../../../components/inputs/TextInput";
+import type { CvVersionLanguage } from "../../infrastructure/pdfVersions";
+import { useCvDraftExit } from "../../infrastructure/useCvDraftExit";
+import CvVersionLanguageSelect from "../CvSavedVersions/CvVersionLanguageSelect";
+import type { CvGenerationHandle } from "./CvGeneration";
+
+const action = { minHeight: 44, width: { xs: "100%", sm: "auto" } };
+
+type Props = {
+  ref?: Ref<CvGenerationHandle>;
+  title: string;
+  language: CvVersionLanguage;
+  languages: CvVersionLanguage[];
+  markdown: string;
+  revision: number;
+  busy?: boolean;
+  onSave: (markdown: string, revision: number) => Promise<boolean>;
+  onLanguage: (language: CvVersionLanguage) => void;
+  onBack: () => void;
+  aiAction?: (disabled: boolean) => ReactNode;
+};
+
+export default function CvMarkdownEditor({ ref, title, language, languages, markdown, revision, busy, onSave, onLanguage, onBack, aiAction }: Props) {
+  const { t } = useTranslation("nodiaCv");
+  const [draft, setDraft] = useState<{ text: string; revision: number } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const lock = useRef(false);
+  const value = draft?.text ?? markdown;
+  const dirty = value !== markdown;
+  const outdated = dirty && draft?.revision !== revision;
+  const invalid = !value.trim() || value.length > 36_000 || new TextEncoder().encode(value).length > 96_000;
+
+  function leave(action: () => void) {
+    if (!busy && !lock.current) exit.request(action);
+  }
+
+  async function save() {
+    if (busy || lock.current || invalid || outdated) return false;
+    if (!dirty) return true;
+    lock.current = true;
+    setSaving(true);
+    setFailed(false);
+    try {
+      const saved = await onSave(value, draft?.revision ?? revision);
+      if (saved) setDraft(null);
+      else setFailed(true);
+      return saved;
+    } finally {
+      lock.current = false;
+      setSaving(false);
+    }
+  }
+
+  const exit = useCvDraftExit({ unsaved: dirty, save, retire: () => { setDraft(null); setFailed(false); } });
+  useImperativeHandle(ref, () => ({ leave }));
+  const disabled = Boolean(busy || saving || exit.saving);
+
+  return (
+    <Stack spacing={3} sx={{ minWidth: 0 }}>
+      <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, justifyContent: "space-between", alignItems: { sm: "center" } }}>
+        <Box>
+          <Typography component="h2" variant="h5">{t("version_actions.edit")}</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{title}</Typography>
+        </Box>
+        <Button variant="outlined" startIcon={<ArrowBackOutlined />} sx={action}
+          disabled={disabled} onClick={() => leave(onBack)}>{t("versions_open_history")}</Button>
+      </Stack>
+      <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" } }}>
+        <CvVersionLanguageSelect languages={languages} value={language} disabled={disabled}
+          onChange={next => { if (next !== language) leave(() => onLanguage(next)); }} />
+        {aiAction?.(disabled || dirty)}
+      </Stack>
+      <Box sx={{
+        display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" },
+        columnGap: 2, rowGap: 3, alignItems: "start",
+      }}>
+        <Stack component={Paper} variant="outlined" spacing={2}
+          sx={{ p: { xs: 2, sm: 2.5 }, minWidth: 0 }}>
+          <TextInput label={t("version_actions.markdown")} multiline minRows={12}
+            value={value} onChange={event => {
+              const text = event.target.value;
+              setDraft(previous => ({ text, revision: previous?.revision ?? revision }));
+            }} disabled={disabled}
+            error={dirty && invalid} helperText={dirty && invalid ? t("version_actions.markdown_invalid") : undefined} />
+          {failed && <Alert severity="error">{t("draft_exit_save_error")}</Alert>}
+          {outdated && <Alert severity="warning" action={
+            <Button disabled={disabled} color="inherit" onClick={() => { setDraft(null); setFailed(false); }}>
+              {t("version_actions.load_current")}
+            </Button>
+          }>{t("stale_version")}</Alert>}
+          <Button variant="contained" startIcon={<SaveOutlined />} sx={{ ...action, alignSelf: { sm: "flex-start" } }}
+            disabled={disabled || !dirty || invalid || outdated} loading={saving} onClick={() => void save()}>
+            {t("version_actions.save")}
+          </Button>
+        </Stack>
+        <Stack component={Paper} variant="outlined" spacing={1.5}
+          sx={{ p: { xs: 2, sm: 2.5 }, minWidth: 0, overflowWrap: "anywhere" }}>
+          <Typography variant="h6" component="h3">{t("generation_preview")}</Typography>
+          <Box component="article" lang={language} sx={{ "& :first-of-type": { mt: 0 }, "& > h1": { typography: "h5" } }}>
+            <ReactMarkdown skipHtml disallowedElements={["img"]}>{value}</ReactMarkdown>
+          </Box>
+        </Stack>
+      </Box>
+      {exit.open && (
+        <BaseModal open size="sm" title={t("draft_exit_title")} onClose={exit.keepEditing}
+          showCloseButton={false} disableEscapeKeyDown={exit.saving}
+          actions={
+            <Stack direction={{ xs: "column", sm: "row" }} sx={{ width: "100%", gap: 1, flexWrap: "wrap" }}>
+              <Button autoFocus disabled={exit.saving} sx={action} onClick={exit.keepEditing}>{t("draft_exit_keep")}</Button>
+              <Button variant="outlined" color="error" disabled={exit.saving} sx={action} onClick={exit.discard}>{t("draft_exit_discard")}</Button>
+              <Button variant="contained" loading={exit.saving} disabled={invalid || outdated || saving} sx={action}
+                onClick={() => void exit.saveAndLeave()}>{t("draft_exit_save")}</Button>
+            </Stack>
+          }>
+          <Typography>{t("draft_exit_description")}</Typography>
+          {exit.saveFailed && <Alert severity="error">{t("draft_exit_save_error")}</Alert>}
+        </BaseModal>
+      )}
+    </Stack>
+  );
+}

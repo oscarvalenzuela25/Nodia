@@ -82,6 +82,12 @@ const nodiaCvOperations = new Set([
   'DELETE versions/:id',
   'GET versions/:id/pdf',
   'GET versions/:id/preview',
+  'GET versions/:id/content',
+  'PATCH versions/:id/content',
+  'POST versions/:id/replace',
+  'POST versions/:id/duplicate',
+  'POST versions/:id/sync',
+  'PATCH versions/:id/publication',
 ]);
 
 const ownWebPushOperations = new Set([

@@ -6,7 +6,6 @@ import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mainInstance } from "../../../../../config/api";
 import CvSavedVersionDetail from "../../../../../modules/nodiaCv/components/CvSavedVersions/CvSavedVersionDetail";
-import { emptyProfile } from "../../../../../modules/nodiaCv/infrastructure/profileSchema";
 import useAuthStore from "../../../../../store/authStore";
 import i18n from "../../../../../translate";
 
@@ -60,7 +59,7 @@ afterEach(() => {
   useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
 });
 
-function openVersion(data: unknown, onEditCopy = vi.fn(), post?: AxiosAdapter) {
+function openVersion(data: unknown, onEdit = vi.fn(), post?: AxiosAdapter) {
   const adapter = vi.fn<AxiosAdapter>(async config => {
     if (config.method === "post" && post) return post(config);
     if (config.url?.endsWith("/pdf")) {
@@ -85,7 +84,7 @@ function openVersion(data: unknown, onEditCopy = vi.fn(), post?: AxiosAdapter) {
   render(
     <QueryClientProvider client={client}>
       <CvSavedVersionDetail target={version} onClose={vi.fn()} onMissing={vi.fn()} onDelete={vi.fn()} onDenial={vi.fn()}
-        onEditCopy={onEditCopy} />
+        onEdit={onEdit} />
     </QueryClientProvider>,
   );
   return adapter;
@@ -142,7 +141,7 @@ describe("saved CV analysis and preview", () => {
     expect(dialog.queryByText(version.extracted_text)).not.toBeInTheDocument();
     expect(adapter).toHaveBeenLastCalledWith(expect.objectContaining({
       url: expect.stringMatching(new RegExp(`/versions/${version.id}/preview$`)),
-      params: { template: "editorial" }, method: "get",
+      params: { template: "editorial", language: "en" }, method: "get",
     }));
 
     await user.click(dialog.getByRole("button", { name: t("pdf_templates.classic") }));
@@ -153,28 +152,8 @@ describe("saved CV analysis and preview", () => {
     }));
   });
 
-  it("keeps the original open on a copy error and retries the same copy before transferring it", async () => {
-    const profile = {
-      ...emptyProfile,
-      id: "f75d80ab-1a1f-4f97-a3c2-2af81e8979c3",
-      profile_name: version.profile_name,
-      full_name: "Synthetic candidate",
-      revision: 3,
-      schema_version: 1,
-      created_at: version.created_at,
-      updated_at: version.created_at,
-    };
-    const receipt = {
-      id: "d2582d92-fe71-4449-bb5a-2a70966adbe7", state: "ready",
-      profile_id: profile.id, profile_revision: profile.revision,
-      selection: null, source_version: { id: version.id, template: version.template },
-      language: version.language, vacancy_title: version.vacancy_title, vacancy_company: null,
-      created_at: version.created_at, expires_at: new Date(Date.now() + 60_000).toISOString(), error_code: null,
-      draft: { schemaVersion: 1, locale: version.language, requirements: [], selectedFacts: [], remainingFacts: [] },
-      review: { revision: 1, included_fact_ids: [], evidence: analysis.evidence },
-      recovery: { offer_text: "", profile },
-    };
-    const onEditCopy = vi.fn();
+  it("confirms duplicate, retries with the same key and opens edit for the original", async () => {
+    const onEdit = vi.fn();
     const post = vi.fn<AxiosAdapter>()
       .mockImplementationOnce(async (config) => {
         throw new AxiosError("Temporary server error", undefined, config, undefined, {
@@ -182,29 +161,26 @@ describe("saved CV analysis and preview", () => {
         });
       })
       .mockImplementationOnce(async (config) => ({
-        config, data: receipt, status: 200, statusText: "OK", headers: {},
+        config, data: { ...version, id: crypto.randomUUID(), version_number: 5 }, status: 201, statusText: "Created", headers: {},
       }));
-    const adapter = openVersion(version, onEditCopy, post);
+    openVersion(version, onEdit, post);
     const user = userEvent.setup();
     const dialog = within(await screen.findByRole("dialog"));
     await showExtractedText(dialog);
     expect(dialog.getByText(version.extracted_text)).toBeVisible();
-    const editCopy = dialog.getByRole("button", { name: t("version_edit_copy") });
-    await user.click(editCopy);
-    expect(await dialog.findByText(t("request_failed"))).toBeVisible();
-    expect(dialog.getByText(version.extracted_text)).toBeVisible();
-    expect(onEditCopy).not.toHaveBeenCalled();
-
-    await user.click(editCopy);
-    await waitFor(() => expect(onEditCopy).toHaveBeenCalledExactlyOnceWith({
-      intent: expect.objectContaining({ offer_text: "", selection: null, source_version: receipt.source_version }),
-      profile: expect.objectContaining({ id: profile.id, revision: profile.revision }),
-      receipt: expect.objectContaining({ id: receipt.id, selection: null, review: receipt.review }),
-    }));
+    const duplicate = t("version_actions.duplicate");
+    await user.click(dialog.getByRole("button", { name: duplicate }));
+    const confirmation = within(await screen.findByRole("dialog", { name: duplicate }));
+    expect(post).not.toHaveBeenCalled();
+    await user.click(confirmation.getByRole("button", { name: duplicate }));
+    expect(await confirmation.findByText(t("request_failed"))).toBeVisible();
+    await user.click(confirmation.getByRole("button", { name: duplicate }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: duplicate })).toBeNull());
+    await user.click(dialog.getByRole("button", { name: t("version_actions.edit") }));
+    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: version.id }), "en");
     const [first, retry] = post.mock.calls.map(([config]) => config);
-    expect(first.url).toMatch(new RegExp(`/versions/${version.id}/draft-copy$`));
+    expect(first.url).toMatch(new RegExp(`/versions/${version.id}/duplicate$`));
     expect(JSON.parse(first.data)).toEqual({ request_key: expect.any(String) });
     expect(retry.data).toBe(first.data);
-    expect(adapter.mock.calls.map(([config]) => config.method)).toEqual(["get", "get", "post", "post"]);
   });
 });

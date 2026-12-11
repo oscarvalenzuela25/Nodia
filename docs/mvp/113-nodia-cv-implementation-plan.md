@@ -1,5 +1,10 @@
 # Plan 113 — Nodia CV
 
+La [sección 33](#33-idiomas-edición-y-enlace-público--2026-12-10) recoge
+la decisión vigente sobre idiomas, edición de CV guardados,
+sincronización y lectura anónima. Los recorridos de «Editar una copia»
+describen el flujo histórico.
+
 > Estado: en revisión. Alcance recogido de la conversación y del prototipo interactivo.
 > Fecha: 2026-11-24, America/Santiago. Rama: codex/nodia-cv, creada desde origin/development en 50bb9ec4.
 > La implementación, el QA por selección y la adopción en producción se registran al final del plan. El prototipo usa datos ficticios.
@@ -1337,3 +1342,56 @@ artefacto. Se inspeccionaron las diez páginas A4 rasterizadas.
 - El laboratorio registró cero despachos de IA. Las capturas y los
   PDF de revisión quedan en `output/` local, fuera de Git. Queda por
   verificar la importación de este formato en un ATS externo.
+
+## 33. Idiomas, edición y enlace público — 2026-12-10
+
+La ampliación confirmada por el usuario aplica al flujo registrado y al
+CV general de demo. El candidato parte de `origin/development` en
+`93ae44da8`. [ADR-131](../architecture/decisions/ADR-131-localized-and-public-nodia-cv.md).
+
+- **Perfil profesional.** Español e inglés cuentan con pestañas
+  independientes. Agregar otra variante copia literalmente el contenido
+  editable de la actual. Se puede eliminar cualquiera y queda al menos
+  un idioma. El perfil comparte nombre y titular. El contenido anterior
+  sin etiqueta de idioma se conserva como español.
+- **CV general.** Usa los idiomas del perfil y abre español cuando está
+  disponible. La vista previa permite recorrer las variantes y el
+  guardado crea un solo CV con todos los idiomas del perfil.
+- **CV para oferta.** Si el perfil tiene dos idiomas se elige Español,
+  Inglés o Ambos idiomas. Si tiene uno, se usa ese idioma. Al elegir
+  ambos, cada idioma usa la variante exacta del perfil y su propio
+  trabajo, presupuesto y recibo con la selección de IA aplicada. Las
+  admisiones se comprueban en secuencia. El guardado bilingüe verifica
+  las dos revisiones y huellas de PDF en una sola operación.
+- **Biblioteca.** La vista y la descarga permiten elegir el idioma
+  disponible. **Duplicar CV** confirma la acción y crea otro CV privado
+  con todos sus idiomas y PDF. **Editar CV** abre el generador en modo
+  edición del mismo registro. Se puede editar el Markdown de cada
+  idioma. Una oferta ofrece también edición con IA, que parte de la
+  evidencia archivada y reemplaza el idioma elegido tras confirmar su
+  propuesta. En demo sólo se guarda Markdown en IndexedDB.
+- **Sincronización.** En CV generales, **Sincronizar perfil** confirma
+  el reemplazo con el contenido y los idiomas vigentes. Retira idiomas
+  eliminados, incorpora los nuevos y regenera los PDF de ese CV. La
+  fecha del último éxito aparece en el visor. Se conservan el ID, la
+  plantilla y el enlace, cuando exista. La confirmación explica el
+  efecto sobre el Markdown editado. Demo usa el mismo criterio con su
+  perfil local.
+- **Publicación voluntaria.** Un usuario registrado confirma al
+  publicar o despublicar un CV general o de oferta. El UUID de
+  `/cv/:token` es estable al actualizar y republicar. Sin publicación,
+  la respuesta pública indica que el CV está retirado. El visor aislado
+  expone el documento semántico, cinco plantillas, tema claro u oscuro,
+  PDF, Markdown y texto. `default-language=es|en` abre el idioma
+  solicitado cuando existe. El conmutador se muestra con dos variantes.
+
+**Referencia Codex.** La persona aplica la selección explícita antes de
+iniciar y cada ejecución conserva el modelo y esfuerzo de su solicitud.
+En Nodia, ambos idiomas pertenecen al mismo CV, pero cada uno conserva
+su admisión y su recibo comprobables. CV general y sincronización usan
+el perfil guardado y no requieren un modelo. La matriz por entorno
+distingue ejecución controlada de una inferencia real.
+
+[Diseño del flujo](../features/nodia-cv/ui-design.md#8-idiomas-edición-y-cv-público) ·
+[QA](../QA/nodiaCV.md) ·
+[Contexto para NodiaAI](../nodia-ai/knowledge/nodia-cv/README.md).

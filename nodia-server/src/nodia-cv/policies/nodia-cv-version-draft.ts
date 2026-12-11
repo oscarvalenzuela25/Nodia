@@ -7,23 +7,41 @@ import {
   type CvTailoringDraft,
 } from '../engine/index.js';
 import type { CvPdfSourceSnapshot } from '../pdf/nodia-cv-pdf-source.js';
+import type { CvPdfLanguage } from '../pdf/nodia-cv-pdf-contract.js';
 import type {
   CvDraftOrigin,
   CvDraftReviewContent,
   CvSourceVersion,
 } from '../types/nodia-cv-generation.types.js';
 import type { NodiaCvGenerationProfileSnapshot } from '../types/nodia-cv-profile.types.js';
+import { cvGenerationError } from './nodia-cv-generation-errors.js';
 
 export const CV_VERSION_COPY_PURPOSE = 'cv_saved_version_copy';
 
-export type CvSavedDraftSource = NodiaCvVersionSummaryDto & {
-  snapshot: CvPdfSourceSnapshot & {
-    profile_id: string;
-    profile_revision: number;
-    review_revision: number;
-  } & CvDraftOrigin;
+export type CvVersionSnapshot = CvPdfSourceSnapshot & {
+  profile_id: string;
+  profile_revision: number;
+  review_revision: number;
+} & CvDraftOrigin;
+
+export type CvVersionLocale = {
+  snapshot: CvVersionSnapshot;
   analysis: NodiaCvVersionAnalysisDto | null;
+  markdown: string | null;
 };
+
+export type CvSavedDraftSource = NodiaCvVersionSummaryDto & CvVersionLocale & {
+  alternate: CvVersionLocale | null;
+};
+
+export function cvSavedLocale(
+  source: CvSavedDraftSource,
+  language?: CvPdfLanguage,
+): CvVersionLocale {
+  if (language === undefined || language === source.language) return source;
+  if (source.alternate?.snapshot.language === language) return source.alternate;
+  cvGenerationError('version_language_not_found', 404);
+}
 
 export function prepareCvVersionDraft(version: CvSavedDraftSource) {
   const { snapshot, analysis } = version;

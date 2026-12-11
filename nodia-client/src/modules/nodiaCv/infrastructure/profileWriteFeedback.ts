@@ -28,7 +28,7 @@ export function describeHttpProfileFailure(error: unknown): ProfileWriteFailure 
     const code = getServerErrorCode(error) ?? result?.message;
     const field = result?.field;
     if (code === "nodiaCv:invalid_profile_dates" && typeof field === "string"
-      && /^(?:(?:experiences|projects)\.(?:[0-9]|1[0-9]|2[0-4])\.end_month|education\.(?:[0-9]|1[0-9]|2[0-4])\.end_year)$/.test(field)) {
+      && /^(?:translations\.(?:es|en)\.)?(?:(?:experiences|projects)\.(?:[0-9]|1[0-9]|2[0-4])\.end_month|education\.(?:[0-9]|1[0-9]|2[0-4])\.end_year)$/.test(field)) {
       failure.invalidDateField = field as FieldPath<ProfileForm>;
     }
   }

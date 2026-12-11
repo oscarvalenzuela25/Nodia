@@ -4,11 +4,11 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 20,
+  "revision": 21,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El CV general se prepara desde una revisión guardada del perfil. Generación API key para oferta, revisión, PDF e historial comprobados en VM. El piloto verificó Agentic con GPT-6.2 Sol y Gemini 4 Hydrogen en Alto. Producción calificó GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto y comprobó sus PDF desde la interfaz."
+    "notes": "El candidato local habilita guardar ambos idiomas en un CV, editar la versión vigente, sincronizar desde el perfil, duplicar y publicar por enlace. Las verificaciones previas de generación real se conservan por selección y entorno."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -31,9 +31,9 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-02",
-    "evidence_paths": ["docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/evidence/nodia-cv-agentic-baseline-vm-20261125.md", "docs/evidence/nodia-cv-agentic-delivery-20261125.md", "docs/evidence/nodia-cv-first-use-production-20261126.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
-    "notes": "CV general se comprobó desde el navegador y en integración HTTP con PostgreSQL aislado, con PDF idéntico al reabrir y cero despachos. La VM verificó dos plantillas mediante OneATS público en CV para oferta. Plan113 §20 registra cuatro modelos en producción, junto con apertura, descarga y requisitos de versiones."
+    "checked_on": "2026-12-10",
+    "evidence_paths": ["docs/evidence/nodia-cv-multilingual-local-20261210.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/evidence/nodia-cv-agentic-baseline-vm-20261125.md", "docs/evidence/nodia-cv-agentic-delivery-20261125.md", "docs/evidence/nodia-cv-first-use-production-20261126.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
+    "notes": "La integración local probó PDF por idioma, edición, copia, sincronización, URL pública estable y baja. Dos modelos sintéticos con esfuerzo Medio verificaron la admisión bilingüe y la edición de oferta."
   },
   "approval": null
 }
@@ -44,10 +44,10 @@
 ## Qué resuelve y qué significa
 
 **Generar CV** ofrece **CV general** y **CV para oferta**. CV general
-prepara el borrador con los datos de la revisión de un [perfil guardado](profiles.md),
-sin inferencia. El idioma elegido localiza encabezados y fechas. Los textos
-del perfil se conservan y las secciones vacías se omiten. CV para oferta
-usa el perfil, el texto de la vacante y una selección de IA. Muestra qué
+prepara las variantes de idioma de un [perfil guardado](profiles.md)
+sin inferencia. El texto, los encabezados y las fechas corresponden al
+idioma del perfil. CV para oferta puede usar Español, Inglés o Ambos
+idiomas con el texto de la vacante y una selección de IA. Muestra qué
 requisitos encuentran respaldo y cuáles requieren revisión. En ambos
 modos, **Guardar versión** fija el documento y el PDF revisados.
 
@@ -74,9 +74,9 @@ del **Resumen profesional**. Una edición con orden explícito conserva
 ese orden al aplicarse.
 
 **Profesional** es la plantilla inicial para un CV nuevo. También se
-puede elegir Clásica, Compacta, Editorial y Contemporánea. Editar una
-copia conserva la plantilla de la versión de origen como selección
-inicial. La extracción interna y la importación ATS externa tienen
+puede elegir Clásica, Compacta, Editorial y Contemporánea. Duplicar
+conserva la plantilla y el contenido de todos los idiomas guardados.
+La extracción interna y la importación ATS externa tienen
 comprobaciones distintas.
 [Plan113 §27](../../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28).
 
@@ -124,6 +124,26 @@ del contenido de la versión y mantienen su idioma. El recorrido
 corresponde a la interfaz nativa con sesión y al CV general en demo.
 [Plan113 §32](../../../../mvp/113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) ·
 [QA](../../../../evidence/nodia-cv-saved-versions-20261209.md).
+
+## Idiomas, edición y publicación de un CV
+
+El candidato local guarda las variantes en un CV con una identidad común.
+En el visor se elige el idioma para leer o descargar la variante.
+**Duplicar CV** crea otro registro privado. **Editar CV** abre el mismo
+registro para editar Markdown. En ofertas también admite una propuesta
+de IA sobre la evidencia archivada, con confirmación para aplicarla.
+
+**Sincronizar perfil** incorpora los idiomas actuales y el contenido del
+perfil en un CV general. Confirma el reemplazo del contenido editado
+y muestra la fecha de la última sincronización. En demo, el CV general
+se edita y sincroniza en IndexedDB.
+
+Un usuario registrado puede publicar o despublicar el CV general o de
+oferta después de confirmar. Con el enlace activo, cualquier visitante
+puede ver el documento en los idiomas y plantillas disponibles, o
+descargar PDF, Markdown y texto. Actualizar el CV conserva esa dirección.
+Las operaciones quedan en la interfaz de Nodia CV y carecen de
+herramientas de chat registradas. [Plan113 §33](../../../../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
 
 ## Agentic en el piloto de la VM
 
@@ -175,7 +195,9 @@ registradas para leer la oferta o actuar sobre un borrador o versión.
 | Preparar PDF y observar sus comprobaciones | Artefacto privado y lectura verificable | Sin herramienta registrada | POST /drafts/:id/pdf y GET /drafts/:id/pdf/:artifactId | Archivo y texto extraído ligados a revisión, plantilla y huella |
 | Guardar versión | Escritura explícita de una copia revisada | Sin herramienta registrada | POST /versions con clave, generación, revisión, artefacto y hash | Identidad propia de la versión guardada |
 | Listar, abrir y descargar versiones | Lectura de metadatos y artefactos privados | Sin herramienta registrada | GET /versions, GET /versions/:id y GET /versions/:id/pdf | Lista del ámbito y versión exacta en su lectura o descarga |
-| Editar una copia de una versión guardada | Preparación temporal privada | Sin herramienta registrada | POST /versions/:id/draft-copy | Copia del contenido archivado con su tipo. El CV para oferta puede recuperar su análisis y usar IA para pedir cambios |
+| Duplicar o editar un CV guardado | Escritura privada confirmada | Sin herramienta registrada | POST /versions/:id/duplicate, GET y PATCH /versions/:id/content, POST /versions/:id/draft-copy y POST /versions/:id/replace para la edición de oferta | Copia de todas las variantes o revisión actualizada del idioma seleccionado |
+| Sincronizar el CV general | Escritura privada confirmada | Sin herramienta registrada | POST /versions/:id/sync | Contenido e idiomas del perfil actual bajo la misma identidad |
+| Publicar o despublicar y consultar CV | Escritura privada confirmada y lectura por enlace activo | Sin herramienta registrada | PATCH /versions/:id/publication y GET /public/:slug | Vista pública del documento, con PDF, Markdown y texto |
 | Eliminar CV guardado | Baja de la versión elegida tras confirmación | Sin herramienta registrada | DELETE /versions/:id | Baja de la versión y del acceso a sus bytes |
 
 El contrato de la UI autentica y autoriza cada operación. Guardar o borrar
@@ -261,12 +283,10 @@ reordenar datos del perfil. La persona compara el resultado, aplica la
 propuesta o conserva el original. Guardar archiva la revisión elegida.
 [Plan113 §22](../../../../mvp/113-nodia-cv-implementation-plan.md#22-edición-del-borrador-con-ia--2026-11-26).
 
-Desde **CV guardados**, **Editar una copia** abre una copia temporal en
-**Generar CV**. Se conserva la versión de origen y se elige una
-selección compatible para pedir cambios. Para empezar otro borrador,
-**Limpiar campos** restablece el formulario y pide una decisión si la
-revisión actual sigue sin guardar.
-[Plan113 §23](../../../../mvp/113-nodia-cv-implementation-plan.md#23-editar-un-cv-guardado-y-limpiar-el-formulario--2026-11-26).
+Desde **CV guardados**, **Editar CV** abre la revisión de la variante
+elegida en **Generar CV**. Para empezar otro borrador, **Limpiar campos**
+restablece el formulario y pide una decisión si la revisión actual
+sigue sin guardar. [Plan113 §33](../../../../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
 
 **Guardar versión** confirma la versión concreta que la persona revisó.
 Al abrirla después se conserva su snapshot y el PDF exacto. La versión

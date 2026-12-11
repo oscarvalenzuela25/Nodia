@@ -9,6 +9,8 @@ const limitRows = "nodiaCv:validation.rows";
 const limitLines = "nodiaCv:validation.lines";
 export const profileRowLimit = 25;
 export const profilesPageSize = 10;
+const cvContentLanguageSchema = z.enum(["es", "en"]);
+export type CvContentLanguage = z.infer<typeof cvContentLanguageSchema>;
 
 const lengthLimited = (schema: z.ZodString, max: number) =>
   schema.refine(value => Array.from(value).length <= max, maxLength);
@@ -40,7 +42,7 @@ function datesInOrder(start: string | undefined, end: string | undefined) {
   return !start || !end || start <= end;
 }
 
-function profileSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<string | undefined>>(makeLines: (length: number) => Lines, id: Id) {
+function profileLocaleSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<string | undefined>>(makeLines: (length: number) => Lines, id: Id) {
   const lines = makeLines(500);
   const skills = makeLines(100);
   const entry = { id };
@@ -61,7 +63,7 @@ function profileSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<s
     ...entry, title: name(200), institution: name(200), start_year: year, end_year: year, details: text(4000),
   }).refine(value => datesInOrder(value.start_year, value.end_year), { path: ["end_year"], message: invalidDates });
   return z.object({
-    profile_name: name(120), full_name: name(), professional_title: text(), second_title: text(), summary: text(4000),
+    professional_title: text(), second_title: text(), summary: text(4000),
     main_stack: skills,
     contact: z.object({
       location: text(), email: optionalEmail, phone: text(60),
@@ -81,8 +83,33 @@ function profileSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<s
   });
 }
 
+function profileSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<string | undefined>>(
+  makeLines: (length: number) => Lines,
+  id: Id,
+) {
+  const locale = profileLocaleSchema(makeLines, id);
+  const strictLocale = locale.strict();
+  return z.object({
+    profile_name: name(120), full_name: name(),
+    ...locale.shape,
+    content_language: cvContentLanguageSchema.optional(),
+    translations: z.strictObject({
+      es: strictLocale.optional(),
+      en: strictLocale.optional(),
+    }).optional(),
+  }).refine(value => !value.translations?.[value.content_language ?? "es"], {
+    path: ["root"], message: "nodiaCv:profile_repeated_language",
+  });
+}
+
+const localeByteLimit = 96 * 1024;
+const fitsLocale = (value: object) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= localeByteLimit;
+
 export const profileEditorSchema = profileSchema(editLinesSchema, z.uuidv4().optional()).refine(
-  value => new TextEncoder().encode(JSON.stringify(value)).byteLength <= 96 * 1024,
+  ({ translations, ...primary }) => fitsLocale(primary)
+    && Object.values(translations ?? {}).every(locale => !locale || fitsLocale({
+      profile_name: primary.profile_name, full_name: primary.full_name, ...locale,
+    })),
   { path: ["root"], message: "nodiaCv:profile_too_large" },
 );
 
@@ -106,6 +133,11 @@ export type ProfileInput = z.output<typeof profileEditorSchema>;
 export type ProfileRecord = z.output<typeof profileRecordSchema>;
 export type ProfileSummary = z.output<typeof profileSummarySchema>;
 
+type LocaleOf<Profile extends { translations?: { es?: unknown } }> = NonNullable<NonNullable<Profile["translations"]>["es"]>;
+export type ProfileLocaleForm = LocaleOf<ProfileForm>;
+export type ProfileLocaleInput = LocaleOf<ProfileInput>;
+export type ProfileLocaleRecord = LocaleOf<ProfileRecord>;
+
 export const emptyProfile: ProfileForm = {
   profile_name: "", full_name: "", main_stack: [], contact: {},
   experiences: [], projects: [], skill_areas: [], education: [], certifications: [], languages: [], additional_sections: [], work_references: [],
@@ -117,15 +149,26 @@ const withoutIds = <T extends { id?: string }>(rows: T[]) => rows.map(row => {
   return copy;
 });
 
+export function withoutProfileLocaleIds(locale: ProfileLocaleForm): ProfileLocaleForm {
+  return {
+    ...locale,
+    experiences: withoutIds(locale.experiences), projects: withoutIds(locale.projects),
+    skill_areas: withoutIds(locale.skill_areas), education: withoutIds(locale.education),
+    certifications: withoutIds(locale.certifications), languages: withoutIds(locale.languages),
+    additional_sections: withoutIds(locale.additional_sections),
+    work_references: locale.work_references && withoutIds(locale.work_references),
+  };
+}
+
 export function profileEditorValues(record: ProfileRecord, copyName?: string): ProfileForm {
   const profile = profileRecordData.parse(record);
   if (copyName === undefined) return profile;
+  const { translations, ...primary } = profile;
   return {
-    ...profile, profile_name: copyName,
-    experiences: withoutIds(profile.experiences), projects: withoutIds(profile.projects),
-    skill_areas: withoutIds(profile.skill_areas), education: withoutIds(profile.education),
-    certifications: withoutIds(profile.certifications), languages: withoutIds(profile.languages),
-    additional_sections: withoutIds(profile.additional_sections),
-    work_references: profile.work_references && withoutIds(profile.work_references),
+    ...primary, ...withoutProfileLocaleIds(primary), profile_name: copyName,
+    ...(translations ? { translations: {
+      ...(translations.es ? { es: withoutProfileLocaleIds(translations.es) } : {}),
+      ...(translations.en ? { en: withoutProfileLocaleIds(translations.en) } : {}),
+    } } : {}),
   };
 }

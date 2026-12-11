@@ -119,3 +119,9 @@ de Noticias siguen en revisión.
 La confirmación humana2026-11-16 cierra THEME-001/PWA-001/TUX-001/NAIUX-001
 por sus alcances entregados; no procede de automatización ni amplía pruebas por
 dispositivo. Nuevas evidencias actualizan primero sus documentos enlazados.
+
+**Nodia CV, idiomas y publicación.** El candidato local de
+[Plan113 §33](113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10)
+incluye la biblioteca bilingüe y el visor público. Para promoverlo,
+calificar el flujo bilingüe y la edición por modelo, modo y esfuerzo en
+un entorno con conexiones reales configuradas.

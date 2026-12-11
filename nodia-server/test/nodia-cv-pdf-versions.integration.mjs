@@ -26,6 +26,7 @@ import { AddNodiaCvProfessionalTemplate1794150000000 } from '../dist/migrations/
 import { AllowNodiaCvProfileDrafts1794190000000 } from '../dist/migrations/1794190000000-AllowNodiaCvProfileDrafts.js';
 import { ExpandNodiaCvPdfPageCapacity1794200000000 } from '../dist/migrations/1794200000000-ExpandNodiaCvPdfPageCapacity.js';
 import { NameNodiaCvVersions1794250000000 } from '../dist/migrations/1794250000000-NameNodiaCvVersions.js';
+import { LocalizeAndPublishNodiaCvVersions1794350000000 } from '../dist/migrations/1794350000000-LocalizeAndPublishNodiaCvVersions.js';
 import {
   buildCvDraft,
   prepareCvTailoring,
@@ -388,8 +389,8 @@ const bodyFor = (artifact, requestKey = randomUUID()) => ({
 const versionPath = (version) => '/versions/' + version.id;
 const save = (body) => json(request('POST', '/versions', owner, body), 201);
 
-async function readPdf(path, expectedSha) {
-  const response = await request('GET', path);
+async function readPdf(path, expectedSha, actor = owner) {
+  const response = await request('GET', path, actor);
   assert.equal(response.status, 200, 'PDF download failed at ' + path);
   assert.equal(response.headers.get('cache-control'), 'private, no-store');
   assert.match(
@@ -923,11 +924,16 @@ try {
   );
   for (const item of published)
     assert.deepEqual(Object.keys(item).sort(), [
+      'available_languages',
+      'content_revision',
       'created_at',
       'id',
       'language',
       'name',
       'profile_name',
+      'public_slug',
+      'published_at',
+      'synced_at',
       'template',
       'vacancy_company',
       'vacancy_title',
@@ -1483,6 +1489,192 @@ try {
   await assert.rejects(
     db.transaction(({ queryRunner }) => profileDraftMigration.down(queryRunner)),
     /Preserve Nodia CV profile drafts and versions before reverting/,
+  );
+
+  const syntheticEs = {
+    profile_name: 'CV de idiomas QA',
+    full_name: 'Nicolás Prado',
+    professional_title: 'Ingeniero de software',
+    summary: 'Diseño sistemas web verificables.',
+    contact: { email: 'nico@example.invalid' },
+  };
+  const syntheticEn = {
+    professional_title: 'Software engineer',
+    summary: 'I design verifiable web systems.',
+    contact: { email: 'nico@example.invalid' },
+  };
+  const localizedProfile = await json(request('POST', '/profiles', owner, {
+    request_key: randomUUID(),
+    profile: {
+      ...syntheticEs,
+      content_language: 'es',
+      translations: { en: syntheticEn },
+    },
+  }), 201);
+  const versionArtifacts = [];
+  for (const language of ['es', 'en']) {
+    const draft = await json(request('POST', fromProfile, owner, {
+      request_key: randomUUID(),
+      profile_id: localizedProfile.id,
+      profile_revision: localizedProfile.revision,
+      language,
+    }), 200);
+    versionArtifacts.push(await prepare(draft.id, 'classic', draft.review.revision));
+  }
+  const [pdfEs, pdfEn] = versionArtifacts;
+  const { request_key: _, ...alternate } = bodyFor(pdfEn);
+  const dualSave = { ...bodyFor(pdfEs), name: 'Versión de idiomas QA', alternate };
+  await json(request('POST', '/versions', owner, {
+    ...dualSave,
+    alternate: { ...alternate, sha256: '0'.repeat(64) },
+  }), 409, 'pdf_stale');
+  const bilingual = await save(dualSave);
+  const bilingualPath = versionPath(bilingual);
+  assert.deepEqual(await save(dualSave), bilingual);
+  assert.deepEqual(bilingual.available_languages, ['es', 'en']);
+  assert.equal(bilingual.public_slug, null);
+  const editEnglishPath = bilingualPath + '/content';
+  const english = await json(request('GET', editEnglishPath + '?language=en'), 200);
+  assert.match(english.markdown, /I design verifiable web systems/);
+  const spanish = await json(request('GET', bilingualPath + '?language=es'), 200);
+  assert.equal(spanish.sha256, pdfEs.sha256);
+  assert.equal((await json(request('GET', bilingualPath + '?language=en'), 200)).sha256, pdfEn.sha256);
+
+  const publicationPath = bilingualPath + '/publication';
+  const turnOn = { published: true, content_revision: bilingual.content_revision };
+  await json(request('PATCH', publicationPath, null, turnOn), 401);
+  await json(request('PATCH', publicationPath, other, turnOn), 404, 'version_not_found');
+  await json(request('GET', '/public/' + bilingual.id, null), 404, 'version_not_found');
+  const localizedPublication = await json(request('PATCH', publicationPath, owner, turnOn), 200);
+  assert.notEqual(localizedPublication.public_slug, bilingual.id);
+  assert.ok(localizedPublication.published_at);
+  const publicPath = '/public/' + localizedPublication.public_slug;
+  const publicEn = await json(request('GET', publicPath + '?language=en', null), 200);
+  assert.deepEqual(Object.keys(publicEn).sort(), ['available_languages', 'document', 'language', 'markdown', 'template']);
+  assert.equal(publicEn.language, 'en');
+  assert.deepEqual(publicEn.available_languages, ['es', 'en']);
+  assert.match(publicEn.markdown, /I design verifiable web systems/);
+  assert.doesNotMatch(JSON.stringify(publicEn), /Diseño sistemas|profile_id|snapshot|owner_user_id/);
+  await readPdf(publicPath + '/pdf?language=en&template=classic', pdfEn.sha256, null);
+
+  const changedText = 'I improve public and private platform reliability.';
+  const updateEnglish = { content_revision: bilingual.content_revision, language: 'en',
+    markdown: '# Nicolás Prado\n\n**Software engineer**\n\nnico@example.invalid\n\n## Summary\n\n'
+      + changedText + '\n\n[Portfolio](https://example.invalid/cv)',
+  };
+  await json(request('PATCH', editEnglishPath, other, updateEnglish), 404, 'version_not_found');
+  const changed = await json(request('PATCH', editEnglishPath, owner, updateEnglish), 200);
+  assert.equal(changed.public_slug, localizedPublication.public_slug);
+  assert.equal(changed.content_revision, bilingual.content_revision + 1);
+  assert.equal(changed.language, 'en');
+  assert.notEqual(changed.sha256, pdfEn.sha256);
+  assert.match(changed.extracted_text, /I improve public and private platform reliability/);
+  await json(request('PATCH', editEnglishPath, owner, updateEnglish), 409, 'stale_version');
+  assert.equal((await json(request('GET', editEnglishPath + '?language=en'), 200)).markdown, updateEnglish.markdown);
+  const editedPublic = await json(request('GET', publicPath + '?language=en', null), 200);
+  assert.ok(editedPublic.document.blocks.some(({ text }) => text === changedText));
+  assert.ok(editedPublic.document.blocks.some(({ url }) => url === 'https://example.invalid/cv'));
+  assert.match((await json(request('GET', publicPath, null), 200)).markdown, /Diseño sistemas/);
+  await readPdf(publicPath + '/pdf?language=en', changed.sha256, null);
+  const alternatePublic = await request('GET', publicPath + '/pdf?language=en&template=editorial', null);
+  assert.equal(alternatePublic.status, 200);
+  const alternatePublicBytes = Buffer.from(await alternatePublic.arrayBuffer());
+  assert.equal(digest(alternatePublicBytes), alternatePublic.headers.get('x-content-sha256'));
+  assert.notEqual(digest(alternatePublicBytes), changed.sha256);
+  const alternatePublicDocument = await readPdfWithPdfJs(alternatePublicBytes);
+  assert.ok(alternatePublicDocument.text.includes(changedText));
+  assert.ok(alternatePublicDocument.links.includes('https://example.invalid/cv'));
+
+  const duplicateKey = { request_key: randomUUID() };
+  const duplicated = await json(request('POST', bilingualPath + '/duplicate', owner, duplicateKey), 201);
+  assert.deepEqual(await json(request('POST', bilingualPath + '/duplicate', owner, duplicateKey), 201), duplicated);
+  assert.notEqual(duplicated.id, bilingual.id);
+  assert.deepEqual(duplicated.available_languages, bilingual.available_languages);
+  assert.equal(duplicated.public_slug, null);
+  assert.equal(duplicated.published_at, null);
+  const duplicatedEn = await json(request('GET', versionPath(duplicated) + '?language=en'), 200);
+  assert.equal(duplicatedEn.sha256, changed.sha256);
+
+  const profileUpdatePath = '/profiles/' + localizedProfile.id;
+  const monolingual = await json(request('PUT', profileUpdatePath, owner, {
+    revision: localizedProfile.revision,
+    profile: {
+      ...syntheticEn,
+      profile_name: syntheticEs.profile_name,
+      full_name: syntheticEs.full_name,
+      content_language: 'en',
+      summary: 'The source profile now has only English.',
+    },
+  }), 200);
+  const syncPath = bilingualPath + '/sync';
+  const synced = await json(request('POST', syncPath, owner, { content_revision: changed.content_revision }), 200);
+  assert.equal(synced.id, bilingual.id);
+  assert.equal(synced.name, bilingual.name);
+  assert.equal(synced.template, bilingual.template);
+  assert.equal(synced.public_slug, localizedPublication.public_slug);
+  assert.deepEqual(synced.available_languages, ['en']);
+  assert.ok(new Date(synced.synced_at) >= new Date(bilingual.synced_at));
+  const syncedPublic = await json(request('GET', publicPath, null), 200);
+  assert.deepEqual(syncedPublic.available_languages, ['en']);
+  assert.match(syncedPublic.markdown, /source profile now has only English/);
+  await json(request('GET', publicPath + '?language=es', null), 404, 'version_language_not_found');
+
+  await json(request('PUT', profileUpdatePath, owner, {
+    revision: monolingual.revision,
+    profile: {
+      ...syntheticEn,
+      profile_name: syntheticEs.profile_name,
+      full_name: syntheticEs.full_name,
+      content_language: 'en',
+      translations: {
+        es: { summary: 'La versión en español vuelve al mismo enlace.' },
+      },
+    },
+  }), 200);
+  const syncedAgain = await json(request('POST', syncPath, owner, { content_revision: synced.content_revision }), 200);
+  assert.deepEqual(syncedAgain.available_languages, ['en', 'es']);
+  const restoredEs = await json(request('GET', publicPath + '?language=es', null), 200);
+  assert.match(restoredEs.markdown, /vuelve al mismo enlace/);
+  const off = await json(request('PATCH', publicationPath, owner, {
+    published: false, content_revision: syncedAgain.content_revision,
+  }), 200);
+  assert.equal(off.published_at, null);
+  assert.equal(off.public_slug, localizedPublication.public_slug);
+  await json(request('GET', publicPath, null), 404, 'version_not_found');
+  await json(request('GET', publicPath + '/pdf', null), 404, 'version_not_found');
+  const republished = await json(request('PATCH', publicationPath, owner, {
+    published: true, content_revision: syncedAgain.content_revision,
+  }), 200);
+  assert.equal(republished.public_slug, localizedPublication.public_slug);
+
+  const offerVersion = await json(request('GET', versionPath(professionalVersion)), 200);
+  const offerPath = versionPath(offerVersion);
+  await json(request('POST', offerPath + '/sync', owner, {
+    content_revision: offerVersion.content_revision,
+  }), 409, 'version_not_general');
+  const offerPublished = await json(request('PATCH', offerPath + '/publication', owner, {
+    published: true, content_revision: offerVersion.content_revision,
+  }), 200);
+  const offerPublicPath = '/public/' + offerPublished.public_slug;
+  const publicOffer = await json(request('GET', offerPublicPath, null), 200);
+  assert.equal(publicOffer.language, offerVersion.language);
+  assert.doesNotMatch(JSON.stringify(publicOffer), /offer_sha256|requirements|technology_options/);
+  const offerCopy = await json(request('POST', offerPath + '/draft-copy', owner, {
+    request_key: randomUUID(), language: offerVersion.language,
+  }), 200);
+  const offerPdf = await prepare(offerCopy.id, offerVersion.template, offerCopy.review.revision);
+  const replaceInput = { ...bodyFor(offerPdf), content_revision: offerVersion.content_revision };
+  const replaced = await json(request('POST', offerPath + '/replace', owner, replaceInput), 200);
+  assert.equal(replaced.id, offerVersion.id);
+  assert.equal(replaced.public_slug, offerPublished.public_slug);
+  assert.equal(replaced.content_revision, offerVersion.content_revision + 1);
+  assert.equal(replaced.sha256, offerPdf.sha256);
+  assert.deepEqual(await json(request('POST', offerPath + '/replace', owner, replaceInput), 200), replaced);
+  await readPdf(offerPublicPath + '/pdf', offerPdf.sha256, null);
+  const localizationMigration = new LocalizeAndPublishNodiaCvVersions1794350000000();
+  await assert.rejects(
+    db.transaction(({ queryRunner }) => localizationMigration.down(queryRunner)),
+    /Preserve localized Nodia CV content and publication addresses before reverting/,
   );
 
   await db.query(

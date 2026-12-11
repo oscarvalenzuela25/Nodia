@@ -1,0 +1,59 @@
+# Nodia CV ES/EN y publicación — QA local del 2026-12-10
+
+Rama `codex/nodia-cv-multilingual`, base `93ae44da8` de
+`origin/development`. Candidato local con Nest, su worker, PostgreSQL 16,
+Redis y Vite. Las pruebas de interfaz usaron el navegador integrado de
+GPT a 1270 px y 390 px, una cuenta sintética `super_admin` y el
+perfil ficticio full stack Elena Rojas. La lectura por enlace se
+comprobó en el origen de visitante, separado de la sesión registrada.
+
+## Resultados por caso
+
+| Caso | Resultado en laboratorio |
+| --- | --- |
+| CV-17 · Perfiles | Navegador de GPT comprobó la copia inicial, edición inglesa independiente y guardado registrado. Retiró Inglés en el perfil registrado y Español en demo. La integración de perfiles verificó revisiones y las identidades de filas al promover el idioma restante. |
+| CV-12 · CV general | Se guardó un CV con las variantes ES y EN verificadas en un solo registro. Demo preparó ambos PDF y, al quedar sólo inglés, lo usó sin selector de idioma ni despacho IA. |
+| CV-18 · Oferta | El primer intento bilingüe encontró una consulta de recuperación mientras se admitía la otra variante. Se ordenaron las admisiones y se repitió la matriz. Cada modelo controlado guardó una oferta bilingüe y otra monolingüe. |
+| CV-19 · Publicación | Confirmación de publicación para CV general y oferta. El visitante leyó el CV general por enlace, alternó idioma y tema, eligió Editorial y obtuvo PDF, Markdown y texto. El archivo PDF tenía cabecera válida. Markdown y texto contenían el cargo en inglés. A 390 px el ancho del documento coincidió con el ancho de la ventana. Retirar y republicar conservó la ruta. La integración HTTP comprobó la lectura pública de la oferta, la huella PDF y la baja anónima. |
+| CV-20 · Duplicado, edición y sincronización | El duplicado produjo otro CV con los dos idiomas. Editar Markdown inglés actualizó el CV general público en la misma ruta. Al retirar Inglés, la sincronización mostró el contenido español y ocultó el conmutador. Volver a añadirlo restauró esa variante. Demo guardó Markdown y sincronizó en IndexedDB, con IA inhabilitada y publicación ausente. |
+| CV-21 · Editar oferta guardada | Se aplicó una propuesta a Español y se mantuvo el enlace y la variante inglesa. Con la segunda selección se generó una propuesta en Inglés y se confirmó **Conservar original**. |
+
+## Matriz de IA controlada
+
+Ambas selecciones usaron el proveedor sintético del laboratorio, modo
+`api_key` y esfuerzo aplicado `medium`. La única salida al proveedor
+se sustituyó por una respuesta determinista. Server ejecutó admisión,
+worker, validación, ledger y cierre.
+
+| Modelo descubierto | Oferta bilingüe | Oferta monolingüe | Edición de oferta guardada |
+| --- | --- | --- | --- |
+| `cv-qa-fixture-first` | ES y EN en un CV | EN | ES, aplicada |
+| `cv-qa-fixture-second` | ES y EN en un CV | ES | EN, original conservado |
+
+El ledger registró nueve intercambios controlados con estado terminal
+`completed`, cierre local y acuse. El contador incluye el primer
+borrador español de la reproducción inicial. Al cierre el slot estaba
+libre. La calificación con conexiones reales y Agentic queda pendiente
+para un entorno con dichos transportes configurados.
+
+## Verificaciones y capturas
+
+- Client y Server compilaron. Pasaron 126 pruebas focalizadas de Client,
+  245 de Server, ESLint de los archivos modificados y la validación del
+  paquete de conocimiento. La integración HTTP aplicó 108 migraciones
+  en PostgreSQL aislado y comprobó guardado bilingüe, PDF verificado,
+  concurrencia por revisión, duplicado idempotente, reemplazo de oferta,
+  descarga anónima y rollback protegido.
+- Las tres propuestas y los flujos privados están en los prototipos
+  `propuestas.html` y `flujos-privados.html`, bajo
+  `output/nodia-cv-multilingual/` del worktree. Los archivos
+  `qa-gpt-publico-{desktop,movil}-{es,en}.jpg` muestran el candidato
+  con datos del laboratorio. Se guardaron además el tema oscuro,
+  la confirmación de publicación, el perfil, la propuesta con IA y la
+  sincronización en demo.
+- Se cerró la sesión y se comprobó que **Restablecer demo** retiró
+  los perfiles de prueba y ambos CV locales. Las bases y procesos
+  aislados del laboratorio se retiraron después del registro.
+
+[Plan113 §33](../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10) ·
+[Suite de QA](../QA/nodiaCV.md).

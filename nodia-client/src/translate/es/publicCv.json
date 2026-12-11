@@ -1,0 +1,20 @@
+{
+  "name": "Currículum",
+  "language": "Idioma inglés",
+  "theme": "Modo oscuro",
+  "template": "Plantilla",
+  "download": "Descargar",
+  "formats": "Formatos de descarga",
+  "pdf": "PDF (.pdf)",
+  "md": "Markdown (.md)",
+  "txt": "Texto (.txt)",
+  "downloaded": "Descarga iniciada",
+  "download_error": "No se pudo descargar el currículum",
+  "loading": "Cargando currículum",
+  "unavailable": "Currículum no disponible",
+  "unavailable_description": "Este enlace ya no muestra un currículum público.",
+  "load_error": "No se pudo abrir el currículum",
+  "load_error_description": "Comprueba tu conexión y vuelve a intentarlo.",
+  "retry": "Reintentar",
+  "skip": "Ir al currículum"
+}

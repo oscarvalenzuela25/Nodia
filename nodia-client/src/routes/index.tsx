@@ -14,7 +14,7 @@ import { RENTAL_RESERVATIONS_ROUTE } from "../modules/rentals/constants/routes";
 import { BUSINESS_ROUTE, PRODUCT_DETAIL_ROUTE } from "../modules/business/constants/routes";
 import ProductDetailRoute from "../modules/business/pages/ProductDetail/ProductDetailRoute";
 import { NODIA_AI_ROUTE } from "../modules/nodiaAi/constants/routes";
-import { NODIA_CV_ROUTE } from "../modules/nodiaCv/constants/routes";
+import { NODIA_CV_ROUTE, PUBLIC_CV_ROUTE } from "../modules/nodiaCv/constants/routes";
 import { NODIA_TEACHER_ROUTE, TEACHER_NEW_ROUTE, TEACHER_SESSION_ROUTE } from "../modules/teacher/constants/routes";
 import { ADMIN_ROUTES, LEGACY_MODULE_DESTINATIONS } from "./moduleDestinations";
 import LegacyModuleRedirect from "./LegacyModuleRedirect";
@@ -30,6 +30,7 @@ const NotificationSettings = lazyWithRetry(
 );
 const NodiaAI = lazyWithRetry(() => import("../modules/nodiaAi/pages/NodiaAI"));
 const NodiaCv = lazyWithRetry(() => import("../modules/nodiaCv/pages/NodiaCv"));
+const PublicCv = lazyWithRetry(() => import("../modules/nodiaCv/pages/PublicCv/PublicCv"));
 const Teacher = lazyWithRetry(() => import("../modules/teacher/pages/Teacher"));
 const TeacherNew = lazyWithRetry(() => import("../modules/teacher/pages/TeacherNew"));
 const RentalReservations = lazyWithRetry(
@@ -90,6 +91,11 @@ const renderSessionPage = (path: string, children: ReactNode) => (
 );
 
 const router = createBrowserRouter([
+  {
+    path: PUBLIC_CV_ROUTE,
+    element: renderLazyPublic(<PublicCv />),
+    errorElement: <PublicLayout standalone><RouteError /></PublicLayout>,
+  },
   {
     path: "/",
     element: <SessionRouteLayout />,

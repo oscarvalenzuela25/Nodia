@@ -16,7 +16,11 @@ export class LoggingInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
     const ctx = context.switchToHttp();
     const request = ctx.getRequest<Request>();
-    const { method, path } = request;
+    const { method } = request;
+    const path = request.path.replace(
+      /^\/api\/v1\/nodia-cv\/public\/[^/]+/u,
+      '/api/v1/nodia-cv/public/:slug',
+    );
     const now = Date.now();
 
     return next.handle().pipe(

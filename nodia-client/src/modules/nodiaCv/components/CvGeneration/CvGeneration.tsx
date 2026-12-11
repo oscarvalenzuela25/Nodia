@@ -30,7 +30,8 @@ import {
   useCvProfilesForGeneration,
 } from "../../infrastructure/generations";
 import { useProfileDetail } from "../../infrastructure/profiles";
-import type { CvPdfTemplate } from "../../infrastructure/pdfVersions";
+import { cvProfileForLanguage, cvProfileLanguages } from "../../infrastructure/profileLocales";
+import type { CvPdfTemplate, CvVersionLanguage } from "../../infrastructure/pdfVersions";
 import { useCvDraftExit } from "../../infrastructure/useCvDraftExit";
 import { useCvProfileDraft } from "../../infrastructure/useCvProfileDraft";
 import {
@@ -57,26 +58,27 @@ const wrap = { overflowWrap: "anywhere" } as const;
 export type CvGenerationHandle = { leave: (action: () => void) => void };
 type Props = {
   active: boolean;
-  initialCopy: CvGenerationView | null;
   onCreateProfile: () => void;
   onDenial: () => void;
-  onClearCopy: () => void;
   onOpenVersions: () => void;
   ref?: Ref<CvGenerationHandle>;
 };
 type ReviewTarget = { view: CvGenerationView; requirement: CvRequirement };
 type EditTarget = { view: CvGenerationView; selection: NodiaAiSelection };
 type DraftMode = "profile" | "offer";
+type OfferLanguageChoice = CvVersionLanguage | "both";
 type TemplateChoice = { draftId: string; template: CvPdfTemplate };
 
-export default function CvGeneration({ active, initialCopy, onCreateProfile, onDenial, onClearCopy, onOpenVersions, ref }: Props) {
+export default function CvGeneration({ active, onCreateProfile, onDenial, onOpenVersions, ref }: Props) {
   const { t, i18n } = useTranslation("nodiaCv");
   const id = useId();
   const [mode, setMode] = useState<DraftMode>("profile");
-  const currentMode = initialCopy ? (initialCopy.receipt.kind ?? "offer") : mode;
+  const currentMode = mode;
   const general = currentMode === "profile";
   const offerActive = active && !general;
   const [profileId, setProfileId] = useState<string | null>(null);
+  const [offerLanguage, setOfferLanguage] = useState<OfferLanguageChoice>("es");
+  const [previewLanguage, setPreviewLanguage] = useState<CvVersionLanguage | null>(null);
   const [selection, setSelection] = useState<NodiaAiSelection | null>(null);
   const [workingSelection, setWorkingSelection] = useState<NodiaAiSelection | null>(null);
   const [selectionDirty, setSelectionDirty] = useState(false);
@@ -94,21 +96,23 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
   if (!active && reviewTarget) setReviewTarget(null);
   if (!active && editTarget) setEditTarget(null);
 
-  const profiles = useCvProfilesForGeneration(active && !initialCopy);
-  const profileDetail = useProfileDetail(active && !initialCopy ? profileId : null);
+  const profiles = useCvProfilesForGeneration(active);
+  const profileDetail = useProfileDetail(active ? profileId : null);
   const catalog = useCvCatalog(offerActive);
   const candidateSelection = selectionDirty ? workingSelection : selection;
   const eligibility = useCvEligibility(candidateSelection, offerActive);
-  const workflow = useCvGenerationWorkflow(active, onDenial, initialCopy, offerActive);
+  const firstWorkflow = useCvGenerationWorkflow(active, onDenial, null, offerActive);
+  const secondWorkflow = useCvGenerationWorkflow(offerActive, onDenial);
 
-  useCvHttpNotice(initialCopy ? null : profiles.error, onDenial);
+  useCvHttpNotice(profiles.error, onDenial);
   useCvHttpNotice(profileDetail.error, onDenial);
   useCvHttpNotice(offerActive ? catalog.error : null, onDenial);
   useCvHttpNotice(offerActive ? eligibility.error : null, onDenial);
-  useCvHttpNotice(active && (!general || initialCopy) ? workflow.status.error : null, onDenial);
+  useCvHttpNotice(offerActive ? firstWorkflow.status.error : null, onDenial);
+  useCvHttpNotice(offerActive ? secondWorkflow.status.error : null, onDenial);
 
   const emptyOffer: CvOffer = {
-    language: i18n.resolvedLanguage?.startsWith("en") ? "en" : "es",
+    language: "es",
     vacancy_title: "",
     vacancy_company: "",
     offer_text: "",
@@ -122,14 +126,29 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
   const validated = general ? null : cvOfferSchema.safeParse(watched);
   const profile =
     profileDetail.data?.id === profileId && !profileDetail.isError ? profileDetail.data : undefined;
+  const profileLanguages = profile ? cvProfileLanguages(profile) : [];
+  const primaryProfileLanguage = profileLanguages.includes("es") ? "es" : (profileLanguages[0] ?? "es");
+  const bothForOffer = offerLanguage === "both" && profileLanguages.length === 2;
+  const primaryOfferLanguage = offerLanguage !== "both" && profileLanguages.includes(offerLanguage)
+    ? offerLanguage : primaryProfileLanguage;
+  const documentLanguage = general || bothForOffer
+    ? (previewLanguage && profileLanguages.includes(previewLanguage) ? previewLanguage : primaryProfileLanguage)
+    : primaryOfferLanguage;
+  const alternateWorkflowVisible = bothForOffer && documentLanguage === "en";
+  const workflow = alternateWorkflowVisible ? secondWorkflow : firstWorkflow;
   const listedProfiles = profiles.data?.pages.flatMap((page) => page.items) ?? [];
   const noProfiles = profiles.isSuccess && profiles.data.pages[0].total === 0;
   const listedProfile = listedProfiles.find((item) => item.id === profileId);
   const profileOption = listedProfile ?? profile;
   const profileOptions = profile && !listedProfile ? [profile, ...listedProfiles] : listedProfiles;
   const profileRevisionCurrent = Boolean(profile && profileOption?.revision === profile.revision);
-  const fromProfile = useCvProfileDraft(active && general && !initialCopy,
-    profileRevisionCurrent && !profiles.isError ? profile : undefined, watched.language ?? emptyOffer.language, onDenial);
+  const generalActive = active && general && profileRevisionCurrent && !profiles.isError;
+  const spanishProfile = profile && cvProfileForLanguage(profile, "es");
+  const englishProfile = profile && cvProfileForLanguage(profile, "en");
+  const spanishDraft = useCvProfileDraft(generalActive, spanishProfile, "es", onDenial);
+  const englishDraft = useCvProfileDraft(generalActive, englishProfile, "en", onDenial);
+  const fromProfile = documentLanguage === "en" ? englishDraft : spanishDraft;
+  const otherProfileDraft = documentLanguage === "en" ? spanishDraft : englishDraft;
   const connections = catalog.data?.pages.flatMap((page) => page.items) ?? [];
   const selectedMode = connections
     .find((connection) => connection.connection_id === selection?.connection_id && connection.is_active)
@@ -141,17 +160,24 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
       listedModel.efforts.some((effort) => effort.effort_id === selection?.effort_id)),
   );
   const draftInput =
-    !initialCopy && profile && profileRevisionCurrent && selection && validated?.success
-      ? { ...validated.data, profile_id: profile.id, profile_revision: profile.revision, selection }
+    profile && profileRevisionCurrent && selection && validated?.success
+      ? { ...validated.data, language: documentLanguage, profile_id: profile.id, profile_revision: profile.revision, selection }
       : null;
   const identity = draftInput ? cvInputIdentity(draftInput) : null;
-  const visible = general && !initialCopy ? fromProfile.view : workflow.visible;
+  const otherWorkflow = alternateWorkflowVisible ? firstWorkflow : secondWorkflow;
+  const otherIdentity = draftInput && bothForOffer
+    ? cvInputIdentity({ ...draftInput, language: documentLanguage === "es" ? "en" : "es" }) : null;
+  const visible = general ? fromProfile.view : workflow.visible;
+  const expectAlternate = general ? profileLanguages.length === 2 : bothForOffer;
+  const otherVisible = general ? otherProfileDraft.view : otherWorkflow.visible;
+  const companion = expectAlternate && otherVisible && (general || cvInputIdentity(otherVisible.intent) === otherIdentity)
+    ? otherVisible : null;
   const template = templateChoice &&
-    [visible?.receipt.id, visible?.receipt.edit?.base_generation_id].includes(templateChoice.draftId)
+    [visible?.receipt.id, visible?.receipt.edit?.base_generation_id, companion?.receipt.id, companion?.receipt.edit?.base_generation_id].includes(templateChoice.draftId)
     ? templateChoice.template
     : visible?.receipt.source_version?.template ?? cvDefaultPdfTemplate;
   const draftView = visible && (general || (!workflow.busy && !workflow.uncertain &&
-    (initialCopy || (!selectionDirty && identity === cvInputIdentity(visible.intent))))) ? visible : null;
+    !selectionDirty && identity === cvInputIdentity(visible.intent))) ? visible : null;
   const draft = draftView?.receipt.draft;
   const review = draftView?.receipt.review;
   const draftId = draftView?.receipt.id ?? null;
@@ -163,23 +189,35 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
     { quote: requirement.quote },
   );
   const visibleReview = visible?.receipt.review;
-  const revisionKey = visible && visibleReview ? visible.receipt.id + ":" + visibleReview.revision : null;
+  const companionReview = companion?.receipt.review;
+  const alternate = companion && companionReview
+    ? { generationId: companion.receipt.id, revision: companionReview.revision, language: companion.receipt.language }
+    : undefined;
+  const waitingForLanguage = expectAlternate && (!alternate || (general ? otherProfileDraft.busy
+    : otherWorkflow.status.isFetching || otherWorkflow.status.isError));
+  const currentRevisionKey = visible && visibleReview ? visible.receipt.id + ":" + visibleReview.revision : null;
+  const revisionKey = currentRevisionKey ? [currentRevisionKey, ...(alternate
+    ? [alternate.generationId + ":" + alternate.revision] : [])].sort().join(",") : null;
   const unsaved = Boolean(revisionKey && revisionKey !== savedRevisions[currentMode] &&
-    (!general || initialCopy || templateChoice?.draftId === draftId));
+    (!general || templateChoice?.draftId === draftId));
   const exit = useCvDraftExit({
     unsaved,
     save: () => pdfRef.current?.saveForExit() ?? Promise.resolve(false),
     retire: (saved) => {
-      if (general && !initialCopy) fromProfile.clear();
-      else workflow.discardDraft();
+      if (general) { spanishDraft.clear(); englishDraft.clear(); }
+      else { firstWorkflow.discardDraft(); secondWorkflow.discardDraft(); }
       if (!saved) sileo.success({ title: t("draft_exit_discarded") });
     },
   });
   const clearFields = () => {
-    workflow.clearPresentation();
-    fromProfile.clear();
+    firstWorkflow.clearPresentation();
+    secondWorkflow.clearPresentation();
+    spanishDraft.clear();
+    englishDraft.clear();
     reset(emptyOffer);
     setProfileId(null);
+    setOfferLanguage("es");
+    setPreviewLanguage(null);
     setSelection(null);
     setWorkingSelection(null);
     setSelectionDirty(false);
@@ -194,31 +232,38 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
       action();
     }),
   }));
-  const hasFields = Boolean(initialCopy || profileId || watched.language !== emptyOffer.language || (!general && (
+  const hasFields = Boolean(profileId || (!general && (
     selection || selectionDirty || workflow.receipt || workflow.uncertain || workflow.priorRequest || workflow.admissionError ||
     watched.offer_text || watched.vacancy_title || watched.vacancy_company
   )));
-  const inputsBusy = general ? fromProfile.busy || profileDetail.isFetching : workflow.busy;
-  const modeLocked = fromProfile.busy || workflow.busy || writingVersion || Boolean(editTarget || reviewTarget);
+  const offerBusy = firstWorkflow.busy || (bothForOffer && secondWorkflow.busy);
+  const offerWorking = firstWorkflow.working || (bothForOffer && secondWorkflow.working);
+  const inputsBusy = general ? spanishDraft.busy || englishDraft.busy || profileDetail.isFetching : offerBusy || offerWorking;
+  const modeLocked = inputsBusy || writingVersion || Boolean(editTarget || reviewTarget);
   const selectMode = (next: DraftMode | null) => {
     if (next && !modeLocked) exit.request(() => setMode(next));
   };
   const selectProfile = (next: string | null) => {
-    if (general && next !== profileId) exit.request(() => setProfileId(next));
-    else setProfileId(next);
+    if (next === profileId) return;
+    exit.request(() => {
+      setProfileId(next);
+      setPreviewLanguage(null);
+      setOfferLanguage("es");
+    });
   };
   const reloadProfile = () => { void Promise.all([profileDetail.refetch(), profiles.refetch()]); };
   const clearForm = () => exit.request(() => {
-    if (general && !initialCopy) {
-      fromProfile.clear();
+    if (general) {
+      spanishDraft.clear();
+      englishDraft.clear();
       setProfileId(null);
+      setPreviewLanguage(null);
       reset({ ...emptyOffer, offer_text: watched.offer_text ?? "",
         vacancy_title: watched.vacancy_title ?? "", vacancy_company: watched.vacancy_company ?? "" });
       setTemplateChoices(previous => ({ ...previous, profile: undefined }));
       setSavedRevisions(previous => ({ ...previous, profile: undefined }));
     } else clearFields();
-    if (initialCopy) onClearCopy();
-    else requestAnimationFrame(() => prepareTitle.current?.focus());
+    requestAnimationFrame(() => prepareTitle.current?.focus());
     if (!unsaved) sileo.success({ title: t("generation_fields_cleared") });
   });
   const chooseAnotherModel = () => {
@@ -243,8 +288,8 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
     selectionDirty ||
     catalog.isError ||
     catalog.isFetching ||
-    workflow.busy ||
-    workflow.working ||
+    offerBusy ||
+    offerWorking ||
     writingVersion ||
     Boolean(workflow.uncertain) ||
     Boolean(unknownSame);
@@ -258,10 +303,32 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
   const submitDraft = (resumeMissing = false) => handleSubmit(
     (values) => {
       if (blocked || !profile || !selection) return;
-      const input = { ...values, profile_id: profile.id, profile_revision: profile.revision, selection };
+      const firstLanguage = bothForOffer ? "es" : primaryOfferLanguage;
+      const input = { ...values, language: firstLanguage, profile_id: profile.id, profile_revision: profile.revision, selection } as const;
+      const secondaryInput = { ...input, language: "en" } as const;
+      const needsFirst = !bothForOffer || !firstWorkflow.visible ||
+        cvInputIdentity(firstWorkflow.visible.intent) !== cvInputIdentity(input);
+      const needsSecond = bothForOffer && (!secondWorkflow.visible ||
+        cvInputIdentity(secondWorkflow.visible.intent) !== cvInputIdentity(secondaryInput));
+      const begin = async () => {
+        const selectedInput = alternateWorkflowVisible ? secondaryInput : input;
+        const selectedProfile = cvProfileForLanguage(profile, selectedInput.language);
+        if (resumeMissing && selectedProfile) {
+          await workflow.resumeMissing(selectedInput, selectedProfile);
+          return;
+        }
+        const primary = cvProfileForLanguage(profile, firstLanguage);
+        const secondary = bothForOffer ? cvProfileForLanguage(profile, "en") : undefined;
+        // Observe the first admission before the next locale checks pending request keys.
+        if ((needsFirst || !needsSecond) && primary) await firstWorkflow.generate(input, primary);
+        if ((needsSecond || !needsFirst) && secondary) await secondWorkflow.generate(secondaryInput, secondary);
+      };
+      if (bothForOffer && needsFirst !== needsSecond) {
+        void begin();
+        return;
+      }
       exit.request(() => {
-        if (resumeMissing) void workflow.resumeMissing(input, profile);
-        else workflow.generate(input, profile);
+        void begin();
       });
     },
     (errors) => {
@@ -274,11 +341,10 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
   );
   const submit = submitDraft();
   const forPreviewAvailable = Boolean(preview);
-  const pdfReady = general ? !fromProfile.busy && (!initialCopy || (!workflow.status.isFetching && !workflow.status.isError)) :
+  const pdfReady = general ? !fromProfile.busy :
     !workflow.status.isFetching && !workflow.status.isError && !workflow.busy;
   const reviewReady = Boolean(draftView && review && pdfReady && !writingVersion);
-  const copyModelReady = eligible && selectionListed && !selectionDirty && !catalog.isError && !catalog.isFetching;
-  const editSelection = initialCopy ? (copyModelReady ? selection : null) : draftView?.receipt.selection;
+  const editSelection = draftView?.receipt.selection;
   const openReview = (requirement: CvRequirement) => {
     if (reviewReady && draftView) setReviewTarget({ view: draftView, requirement });
   };
@@ -326,8 +392,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                 {t("generation_clear_fields")}
               </Button>
             </Stack>
-            {!initialCopy && (
-              <ToggleButtonGroup exclusive value={mode} disabled={modeLocked}
+            <ToggleButtonGroup exclusive value={mode} disabled={modeLocked}
                 aria-label={t("generation_mode_label")} onChange={(_event, next: DraftMode | null) => selectMode(next)}
                 color="primary" sx={{ width: { xs: "100%", sm: "fit-content" } }}>
                 <ToggleButton value="profile" sx={modeButton}>
@@ -336,12 +401,9 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                 <ToggleButton value="offer" sx={modeButton}>
                   {t("generation_mode_offer")}
                 </ToggleButton>
-              </ToggleButtonGroup>
-            )}
-            {!initialCopy && (
-              <QueryErrorAlert isError={profiles.isError} isFetching={profiles.isFetching}
-                onRetry={profiles.refetch} retryVariant="outlined" />
-            )}
+            </ToggleButtonGroup>
+            <QueryErrorAlert isError={profiles.isError} isFetching={profiles.isFetching}
+              onRetry={profiles.refetch} retryVariant="outlined" />
             {profileId && (
               <QueryErrorAlert
                 isError={profileDetail.isError}
@@ -350,7 +412,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                 retryVariant="outlined"
               />
             )}
-            {!initialCopy && noProfiles && (
+            {noProfiles && (
               <Alert severity="info">
                 <Stack spacing={1} sx={{ alignItems: { xs: "stretch", sm: "flex-start" } }}>
                   <Typography variant="body2">{t("generate_needs_profile")}</Typography>
@@ -365,24 +427,10 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
               spacing={2}
               noValidate
               onSubmit={(event) => {
-                if (initialCopy || general) event.preventDefault();
+                if (general) event.preventDefault();
                 else void submit(event);
               }}
             >
-              {initialCopy ? (
-                <Alert severity="info">
-                  <Typography variant="body2" sx={wrap}>
-                    {t(general ? "version_copy_general_profile" : "version_copy_profile", {
-                      profile: initialCopy.profile.profile_name,
-                      language: t(`document_language.${initialCopy.receipt.language}`),
-                    })}
-                  </Typography>
-                  {!general && <>
-                    <Typography variant="body2">{t("version_copy_offer_unavailable")}</Typography>
-                    <Typography variant="body2">{t("version_copy_choose_model")}</Typography>
-                  </>}
-                </Alert>
-              ) : <>
               <SelectSingleInput
                 id={id + "-profile"}
                 label={t("generation_profile")}
@@ -401,28 +449,28 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                   if (!profiles.isFetching) void profiles.fetchNextPage();
                 }}
               />
-              <Controller
-                control={control}
-                name="language"
-                render={({ field }) => (
-                  <SelectSingleInput
-                    id={id + "-language"}
-                    label={t("generation_language")}
-                    value={field.value}
-                    options={[
-                      { label: t("generation_spanish"), value: "es" },
-                      { label: t("generation_english"), value: "en" },
-                    ]}
-                    clearable={false}
-                    disabled={inputsBusy || writingVersion}
-                    onChange={(value) => {
-                      if (value !== "es" && value !== "en") return;
-                      if (general && value !== field.value) exit.request(() => field.onChange(value));
-                      else field.onChange(value);
-                    }}
-                  />
-                )}
-              />
+              {!general && profileLanguages.length === 2 && (
+                <SelectSingleInput
+                  id={id + "-language"}
+                  label={t("generation_language")}
+                  value={offerLanguage}
+                  options={[
+                    { label: t("generation_spanish"), value: "es" },
+                    { label: t("generation_english"), value: "en" },
+                    { label: t("generation_both_languages"), value: "both" },
+                  ]}
+                  clearable={false}
+                  disabled={inputsBusy || writingVersion}
+                  onChange={(value) => {
+                    if (value !== "es" && value !== "en" && value !== "both") return;
+                    if (value === offerLanguage) return;
+                    exit.request(() => {
+                      setOfferLanguage(value);
+                      setPreviewLanguage(null);
+                    });
+                  }}
+                />
+              )}
               {general && !profileId && !profiles.isFetching && !noProfiles && !profiles.isError && (
                 <Typography variant="body2" color="text.secondary">{t("generation_profile_hint")}</Typography>
               )}
@@ -447,7 +495,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                         value={field.value}
                         onChange={field.onChange}
                         onBlur={field.onBlur}
-                        disabled={workflow.busy}
+                        disabled={inputsBusy || writingVersion}
                         error={Boolean(fieldState.error)}
                         helperText={fieldState.error?.message ? t(fieldState.error.message) : undefined}
                       />
@@ -466,7 +514,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                     value={field.value}
                     onChange={field.onChange}
                     onBlur={field.onBlur}
-                    disabled={workflow.busy}
+                    disabled={inputsBusy || writingVersion}
                     required
                     error={Boolean(fieldState.error)}
                     helperText={fieldState.error?.message ? t(fieldState.error.message) : undefined}
@@ -476,7 +524,6 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                   />
                 )}
               />
-              </>}
               </>}
               {!general && <>
               <Divider />
@@ -504,7 +551,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                   isLoading={catalog.isLoading}
                   isFetching={catalog.isFetching}
                   isSaving={false}
-                  readOnly={workflow.busy}
+                  readOnly={inputsBusy || writingVersion}
                   error={catalog.error ? getHttpErrorMessage(catalog.error) : null}
                   onRetry={() => {
                     void catalog.refetch();
@@ -514,16 +561,16 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                     if (!catalog.isFetching) void catalog.fetchNextPage();
                   }}
                 />
-                {!initialCopy && <Button
+                <Button
                   type="submit"
                   variant="contained"
                   startIcon={<AutoAwesomeOutlined />}
                   sx={[primaryAction, cvPrimaryHover]}
-                  loading={workflow.busy && !workflow.uncertain}
+                  loading={offerBusy && !workflow.uncertain}
                   disabled={blocked}
                 >
                   {t("generation_start")}
-                </Button>}
+                </Button>
               </Stack>
               </>}
             </Stack>
@@ -537,7 +584,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                   <Typography variant="body2">
                     {eligibility.isError
                       ? (candidateError ?? t("core:server_error_alert"))
-                      : t(initialCopy && eligible ? "version_copy_model_ready" : cvEligibilityReasonKey(appliedEligibility?.reason_code ?? null))}
+                      : t(cvEligibilityReasonKey(appliedEligibility?.reason_code ?? null))}
                   </Typography>
                   {!eligible && (
                     <Button
@@ -553,7 +600,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                 </Stack>
               </Alert>
             )}
-            {workflow.working && <LinearProgress aria-label={t("generation_working")} />}
+            {offerWorking && <LinearProgress aria-label={t("generation_working")} />}
             {displayedState && (
               <Typography role="status" variant="body2" color="text.secondary">
                 {t(displayedState)}
@@ -661,9 +708,6 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                 {getHttpErrorMessage(fromProfile.error)}
               </Alert>
             )}
-            {general && initialCopy && <QueryErrorAlert isError={workflow.status.isError}
-              isFetching={workflow.status.isFetching} onRetry={workflow.status.refetch} retryVariant="outlined" />}
-            {general && initialCopy && workflow.expired && <Alert severity="info">{t("generation_expired")}</Alert>}
           </Stack>
         </Stack>
         {!general && draftView && draft && preview && (
@@ -695,6 +739,21 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
             <Typography id={id + "-preview"} component="h2" variant="h6" sx={{ fontWeight: 750 }}>
               {t("generation_preview")}
             </Typography>
+            {expectAlternate && (
+              <ToggleButtonGroup exclusive value={documentLanguage} aria-label={t("generation_preview_language")}
+                onChange={(_event, next: CvVersionLanguage | null) => { if (next) setPreviewLanguage(next); }}
+                disabled={writingVersion || Boolean(reviewTarget) || Boolean(editTarget)}
+                sx={{ width: { xs: "100%", sm: "fit-content" } }}>
+                {(["es", "en"] as const).map(language => (
+                  <ToggleButton key={language} value={language} sx={modeButton}>{t(`document_language.${language}`)}</ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            )}
+            {expectAlternate && waitingForLanguage && (
+              <Typography variant="body2" color="text.secondary" role="status">
+                {t("generation_waiting_for_languages")}
+              </Typography>
+            )}
             {activeRequirement && (
               <Typography variant="body2" color="text.secondary" sx={wrap}>{describeEvidence(activeRequirement)}</Typography>
             )}
@@ -715,10 +774,15 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
               {t("ai_edit.open")}
             </Button>
           )}
-          {visible && visibleReview && (
+          {revisionKey && revisionKey === savedRevisions[currentMode] && (
+            <Button variant="outlined" sx={{ ...primaryAction, alignSelf: { sm: "flex-start" } }}
+              onClick={onOpenVersions}>{t("versions_open_history")}</Button>
+          )}
+          {visible && visibleReview && revisionKey !== savedRevisions[currentMode] && (
             <Box hidden={!forPreviewAvailable}>
-              <CvDraftPdf key={revisionKey} ref={pdfRef} generationId={visible.receipt.id}
+              <CvDraftPdf key={currentRevisionKey} ref={pdfRef} generationId={visible.receipt.id}
                 revision={visibleReview.revision} language={visible.receipt.language} active={active}
+                alternate={alternate} waitingForLanguage={waitingForLanguage}
                 nameTitle={general ? t("generation_mode_general") : visible.receipt.vacancy_title || visible.profile.profile_name}
                 initialTemplate={template}
                 onTemplateChange={(next) => setTemplateChoice({ draftId: visible.receipt.id, template: next })}
@@ -726,7 +790,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                 onSaved={() => {
                   if (revisionKey) setSavedRevisions(previous => ({ ...previous, [currentMode]: revisionKey }));
                 }} onSavingChange={setWritingVersion}
-                onRefresh={general && !initialCopy ? fromProfile.refresh : () => { void workflow.status.refetch(); }}
+                onRefresh={general ? fromProfile.refresh : () => { void workflow.status.refetch(); }}
                 onOpenVersions={onOpenVersions} />
             </Box>
           )}
@@ -779,7 +843,7 @@ export default function CvGeneration({ active, initialCopy, onCreateProfile, onD
                 sx={{ ...primaryAction, mr: { sm: "auto" } }} onClick={exit.keepEditing}>{t("draft_exit_keep")}</Button>
               <Button variant="outlined" color="error" disabled={exit.saving || writingVersion}
                 sx={primaryAction} onClick={exit.discard}>{t("draft_exit_discard")}</Button>
-              <Button variant="contained" loading={exit.saving} disabled={!pdfReady || writingVersion || Boolean(reviewTarget)}
+              <Button variant="contained" loading={exit.saving} disabled={!pdfReady || waitingForLanguage || writingVersion || Boolean(reviewTarget)}
                 sx={primaryAction} onClick={() => void exit.saveAndLeave()}>{t("draft_exit_save")}</Button>
             </Stack>
           }>

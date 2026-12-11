@@ -44,6 +44,7 @@ import {
   requireCvEditBase,
 } from '../policies/nodia-cv-draft-review.js';
 import { cvGenerationError } from '../policies/nodia-cv-generation-errors.js';
+import { cvProfileForLanguage } from '../policies/nodia-cv-profile-locales.js';
 import {
   recoverableGeneration,
   visibleGeneration,
@@ -191,7 +192,9 @@ export class NodiaCvGenerationsUseCase {
       if (!profile) cvGenerationError('profile_not_found', 404);
       if (profile.revision !== revision) cvGenerationError('stale_profile');
 
-      const snapshot = { ...profileSummary(profile), ...profile.data };
+      const source = { ...profileSummary(profile), ...profile.data };
+      const snapshot = cvProfileForLanguage(source, language) ??
+        (source.content_language === undefined ? source : cvGenerationError('profile_language_unavailable'));
       const row = await this.store.createProfileDraft(manager, {
         ...prepareCvProfileDraft(snapshot, language),
         id: randomUUID(),
@@ -299,15 +302,15 @@ export class NodiaCvGenerationsUseCase {
         profile.data.main_stack.join(',') !== 'TypeScript')
     )
       cvGenerationError('generation_probe_invalid', 400);
+    const source = { ...profileSummary(profile), ...profile.data };
+    const snapshot = base?.profile_snapshot ?? cvProfileForLanguage(source, input.language) ??
+      (source.content_language === undefined || qualification ? source : cvGenerationError('profile_language_unavailable'));
     return {
       state: 'new',
       current,
       input,
       base,
-      snapshot: base?.profile_snapshot ?? {
-        ...profileSummary(profile),
-        ...profile.data,
-      },
+      snapshot,
     } as const;
   }
 

@@ -1,5 +1,11 @@
 # Especificación del MVP — Nodia
 
+**Nodia CV — idiomas, edición y enlace público, 2026-12-10.**
+Perfiles y CV generales usan las variantes ES/EN guardadas. Las ofertas
+permiten elegir un idioma o ambos. La biblioteca duplica, edita y
+sincroniza por identidad de CV. La publicación registrada expone una
+vista por enlace. [Plan113 §33](113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
+
 Consultar las [suites de QA por producto](../QA/README.md) para ejecutar y
 documentar las verificaciones funcionales de este MVP.
 
