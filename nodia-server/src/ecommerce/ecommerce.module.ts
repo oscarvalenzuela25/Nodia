@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthorizationModule } from '../authorization/authorization.module.js';
 import { StorageModule } from '../common/storage/storage.module.js';
 import { ProductImage } from '../product-image/entities/product-image.entity.js';
+import { EcommerceStorefrontContentController } from './content/ecommerce-storefront-content.controller.js';
 import { EcommerceListingMedia } from './entities/ecommerce-listing-media.entity.js';
 import { EcommerceListingMediaPosition } from './entities/ecommerce-listing-media-position.entity.js';
 import { EcommerceMediaDerivative } from './entities/ecommerce-media-derivative.entity.js';
@@ -40,6 +41,7 @@ import { EcommerceStoreAdminUseCase } from './use-case/ecommerce-store-admin.use
 import { CategoryAssignmentUseCase } from './use-case/category-assignment.use-case.js';
 import { EcommerceCategoriesUseCase } from './use-case/ecommerce-categories.use-case.js';
 import { EcommerceStoreDraftUseCase } from './use-case/ecommerce-store-draft.use-case.js';
+import { EcommerceStorefrontContentUseCase } from './use-case/ecommerce-storefront-content.use-case.js';
 import { ReadEcommerceReceiptUseCase } from './use-case/read-ecommerce-receipt.use-case.js';
 import { EcommerceController } from './ecommerce.controller.js';
 import { EcommerceService } from './ecommerce.service.js';
@@ -92,6 +94,7 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
   ],
   controllers: [
     EcommerceController,
+    EcommerceStorefrontContentController,
     EcommerceReceiptController,
     EcommerceListingsController,
     EcommerceStoreAdminController,
@@ -115,6 +118,7 @@ import { ReadEcommerceStoreUseCase } from './use-case/read-ecommerce-store.use-c
     ReadEcommerceStoreUseCase,
     ReadEcommerceReceiptUseCase,
     EcommerceStoreDraftUseCase,
+    EcommerceStorefrontContentUseCase,
     EcommerceCategoriesUseCase,
     CategoryAssignmentUseCase,
     StorefrontAccessGuard,

@@ -64,6 +64,9 @@ export function StoreSettingsView({ scope, busy }: { scope: StoreScope; busy: bo
           {canTransition && (store.state === "draft" || store.state === "paused") && !store.canonicalHostname && (
             <Alert severity="info">{t("business:ecommerce.canonical_domain_required")}</Alert>
           )}
+          {canTransition && store.state === "draft" && !store.hasPublication && (
+            <Alert severity="info">{t("business:ecommerce.content_publication_required")}</Alert>
+          )}
           {(canEdit || canTransition) && (
             <CardActions>
               {canEdit && (
@@ -73,7 +76,8 @@ export function StoreSettingsView({ scope, busy }: { scope: StoreScope; busy: bo
               )}
               {canTransition && actionsByState[store.state].map(action => (
                 <Button key={action} variant="outlined" color={action === "retire" ? "error" : "primary"}
-                  disabled={disabled || ((action === "activate" || action === "resume") && !store.canonicalHostname)}
+                  disabled={disabled || ((action === "activate" || action === "resume") && !store.canonicalHostname)
+                    || (action === "activate" && !store.hasPublication)}
                   onClick={() => setEdit({ kind: "transition", store, action })}>
                   {t(`business:ecommerce.store_actions.${action}`)}
                 </Button>

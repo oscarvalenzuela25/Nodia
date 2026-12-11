@@ -8,10 +8,18 @@ export const storefrontPaths = {
   home: "/",
   products: "/productos",
   about: "/paginas/nosotros",
+  contact: "/paginas/contacto",
+  faq: "/paginas/preguntas-frecuentes",
 } as const;
 
 export type StorefrontPageKey = keyof typeof storefrontPaths;
+type OptionalPage = "about" | "contact" | "faq";
+const optionalPages: OptionalPage[] = ["about", "contact", "faq"];
 export const storefrontSearchPath = "/buscar";
+
+export function visibleStorefrontPages(content: StorefrontSnapshot["content"]): StorefrontPageKey[] {
+  return ["home", "products", ...optionalPages.filter(page => content[page] != null)];
+}
 
 export function storefrontPage(pathname: string): StorefrontPageKey | undefined {
   const path = pathname.replace(/\/$/, "") || "/";
@@ -28,7 +36,7 @@ export interface SearchFilters {
 }
 
 export type StorefrontRoute =
-  | { page: "home" | "about" }
+  | { page: "home" | OptionalPage }
   | { page: "products"; number: number | null }
   | { page: "category"; slug: string; number: number | null }
   | { page: "product"; slug: string; variant: string | null | undefined }
@@ -46,11 +54,12 @@ function searchRoute(params: URLSearchParams): Extract<StorefrontRoute, { page: 
   const query = (params.get("q") ?? "").trim().replace(/\s+/g, " ");
   const characters = [...query];
   const category = categorySlug.safeParse(params.get("category"));
-  const sort = searchSort.safeParse(params.get("sort"));
+  const rawSort = params.get("sort");
+  const sort = searchSort.safeParse(rawSort);
   const cursor = searchCursor.safeParse(params.get("cursor"));
   const invalid = (characters.length > 0 && characters.length < 2) || characters.length > 120
     || (params.has("category") && !category.success)
-    || (params.has("sort") && !sort.success)
+    || (Boolean(rawSort) && !sort.success)
     || (params.has("cursor") && !cursor.success)
     || (sort.data === "relevance" && !query)
     || (params.has("cursor") && !query && !category.data)
@@ -120,17 +129,21 @@ export function storefrontPath(route: StorefrontRoute) {
 
 export interface StorefrontFrame {
   host: string;
+  storeId: string;
   revision: string;
   displayName: string;
   locale: string;
   theme: StorefrontSnapshot["theme"];
-  showAbout: boolean;
+  pages: StorefrontPageKey[];
 }
 
 type Section = StorefrontSnapshot["content"]["home"];
 
 export type StorefrontView = StorefrontFrame & (
-  | { page: "home" | "about"; section: Section }
+  | { page: "home"; section: Section; categories: CatalogCategory[] }
+  | { page: "about"; section: NonNullable<StorefrontSnapshot["content"]["about"]> }
+  | { page: "contact"; section: NonNullable<StorefrontSnapshot["content"]["contact"]> }
+  | { page: "faq"; section: NonNullable<StorefrontSnapshot["content"]["faq"]> }
   | { page: "products" | "category"; section: Section; category?: CatalogCategory; categories: CatalogCategory[]; catalog: CatalogPageData }
   | { page: "product"; product: CatalogProduct; selectedVariant: string }
   | { page: "search"; filters: SearchFilters; results?: CatalogSearchData; problem?: "invalid" | "expired" }

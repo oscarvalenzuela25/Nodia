@@ -6,7 +6,7 @@ import {
   productSchema, searchResultsSchema,
 } from "./catalog-contract";
 import type { StorefrontSnapshot } from "./contract";
-import { catalogPath, productPath, searchParams } from "./pages";
+import { catalogPath, productPath, searchParams, visibleStorefrontPages } from "./pages";
 import type { StorefrontRoute, StorefrontView } from "./pages";
 
 export const privateCacheHeaders = { "Cache-Control": "private, no-store" };
@@ -73,26 +73,39 @@ async function readListings(request: Request, page: number, category?: string) {
   return catalog;
 }
 
+async function readCategories(request: Request) {
+  return required(await readCatalog(request, "/categories", categoriesSchema, undefined, undefined, 512 * 1024));
+}
+
 export async function loadStorefrontView(
   request: Request,
   snapshot: StorefrontSnapshot,
   route: StorefrontRoute,
 ): Promise<StorefrontView> {
-  const { content, host, revision, displayName, locale, theme } = snapshot;
-  const frame = { host, revision, displayName, locale, theme, showAbout: content.about !== null };
+  const { content, host, storeId, revision, displayName, locale, theme } = snapshot;
+  const frame = { host, storeId, revision, displayName, locale, theme, pages: visibleStorefrontPages(content) };
   switch (route.page) {
-    case "home":
+    case "home": {
+      const { items: categories } = await readCategories(request);
+      return { ...frame, page: route.page, section: content.home, categories };
+    }
     case "about": {
-      const section = content[route.page];
-      if (!section) throw storefrontProblem(404);
-      return { ...frame, page: route.page, section };
+      if (!content.about) throw storefrontProblem(404);
+      return { ...frame, page: route.page, section: content.about };
+    }
+    case "contact": {
+      if (!content.contact) throw storefrontProblem(404);
+      return { ...frame, page: route.page, section: content.contact };
+    }
+    case "faq": {
+      if (!content.faq) throw storefrontProblem(404);
+      return { ...frame, page: route.page, section: content.faq };
     }
     case "products": {
       if (route.number === null) throw storefrontProblem(400);
-      const [catalog, categories] = await Promise.all([
-        readListings(request, route.number), readCatalog(request, "/categories", categoriesSchema, undefined, undefined, 512 * 1024),
+      const [catalog, navigation] = await Promise.all([
+        readListings(request, route.number), readCategories(request),
       ]);
-      const navigation = required(categories);
       assertSameRevision(catalog.catalogRevision, navigation.catalogRevision);
       return { ...frame, page: route.page, section: content.products, catalog, categories: navigation.items };
     }

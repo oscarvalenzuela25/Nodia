@@ -16,7 +16,11 @@ EC-F1-02 comprobó configuración, permisos, TXT, HTTPS y dominio principal.
 EC-F1-03 verifica el catálogo privado con fichas, SKUs y variantes de
 Market. EC-F1-04 incorpora medios, revisiones y publicación editorial.
 EC-F1-05 verifica catálogo, búsqueda e invalidación de origen.
-Continuar en EC-F1-06 con el alta repetible e importación inicial.
+EC-F1-07 implementa la administración editorial de contenido en Market.
+EC-F1-08 entrega la vitrina responsiva con la misma build para las dos
+marcas. EC-F1-06 queda pendiente para el alta repetible y la
+importación/exportación inicial.
+[Evidencia de administración editorial y vitrina](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 [Evidencia pública A/B](../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
 [Evidencia editorial](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
 [Evidencia del catálogo](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
@@ -329,6 +333,13 @@ autorización aisladas para roles específicos.
     [Evidencia de laboratorio](../evidence/ecommerce-f1-04-editorial-publication-20261210.md).
   - [x] **EC-F1-05.** Proyectar catálogo público y consumir eventos de invalidación.
     [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-05--api-pública-búsqueda-y-caché).
+  - [ ] **EC-F1-06.** Alta repetible, importación y exportación inicial.
+    [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial).
+  - [x] **EC-F1-07.** Guardar, previsualizar, publicar y restaurar contenido
+    en Market. Activación por revisión y dominio autorizados.
+  - [x] **EC-F1-08.** Vitrina responsiva A/B con navegación, identidad,
+    contenido publicado y SEO verificados en laboratorio.
+    [Evidencia EC-F1-07/08](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
   Revisar Marca y Presentación, la secuencia editorial y las reglas
   de filtros con un surtido del comercio piloto. Verificar sus casos

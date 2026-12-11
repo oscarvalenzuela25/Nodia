@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { categoryFields, configurationFields, draftSections } from "./schemas";
 
-export const storeViews = ["content", "categories", "settings", "domains", "permissions", "publications"] as const;
+export const storeViews = ["overview", "content", "categories", "settings", "domains", "permissions", "publications"] as const;
 export type StoreView = (typeof storeViews)[number];
 
 export type EcommerceScope = {
@@ -26,6 +26,7 @@ export type CategoryFilter = {
 export type EcommerceOperation =
   | "create_store"
   | "save_draft"
+  | "publish_store_content"
   | "create_category"
   | "update_category"
   | "change_category_status"

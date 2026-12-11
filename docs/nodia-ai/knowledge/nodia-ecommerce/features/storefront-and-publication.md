@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce.storefront-and-publication",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 16,
+  "revision": 17,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-05 sirve fichas y variantes vigentes por host, búsqueda y categorías. La revalidación del origen aplica el retiro antes de entregar una página preparada."
+    "notes": "EC-F1-07 guarda, previsualiza, publica y restaura contenido por tienda. EC-F1-08 aplica la publicación a la navegación, el catálogo y el HTML inicial."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -76,6 +76,18 @@
     {
       "path": "nodia-server/src/ecommerce/storefront/storefront-catalog.controller.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/content/ecommerce-storefront-content.controller.ts",
+      "kind": "implementation"
+    },
+    {
+      "path": "nodia-client/src/modules/business/pages/BusinessDetail/components/EcommerceTab/DraftEditor.tsx",
+      "kind": "implementation"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/shared-runtime.md",
+      "kind": "specification"
     }
   ],
   "verification": {
@@ -86,9 +98,10 @@
       "docs/evidence/ecommerce-f1-02-store-domains-20261210.md",
       "docs/evidence/ecommerce-f1-03-catalog-drafts-20261210.md",
       "docs/evidence/ecommerce-f1-04-editorial-publication-20261210.md",
-      "docs/evidence/ecommerce-f1-05-public-catalog-cache-20261210.md"
+      "docs/evidence/ecommerce-f1-05-public-catalog-cache-20261210.md",
+      "docs/evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md"
     ],
-    "notes": "Catálogo, medios, búsqueda, precios vigentes y retiro en caché comprobados con dos tiendas sintéticas y PostgreSQL 16."
+    "notes": "Vista previa, versiones, revalidación del origen, navegación, precios y SEO comprobados con dos tiendas sintéticas y PostgreSQL 16."
   },
   "approval": null
 }
@@ -141,6 +154,14 @@ catálogo, el detalle, el sitemap y el acceso a sus medios. Los
 documentos preparados se entregan tras comprobar host y revisión.
 [QA EC-F1-05](../../../../evidence/ecommerce-f1-05-public-catalog-cache-20261210.md).
 
+En EC-F1-07, el dueño o `super_admin` guarda apariencia y secciones,
+consulta una vista previa privada y confirma publicar el contenido.
+La tienda puede activarse después de publicar con dominio canónico activo.
+Restaurar desde el historial crea otra revisión pública. EC-F1-08 aplica
+la apariencia, muestra las páginas habilitadas y recupera la navegación
+de origen al volver de una ficha.
+[QA EC-F1-07/08](../../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+
 F1.1 contempla catálogo público con productos simples y variantes
 básicas ligadas a SKUs, categorías de F0 y un dominio existente del
 comercio. La publicación habilita su presencia en el sitemap del
@@ -179,6 +200,7 @@ La cotización comprueba los precios y existencias vigentes en Server.
 | Asignar categorías a un producto | Escritura nativa desde la ficha privada de Productos | Sin registrar | F0 prevé un conjunto versionado de categorías de la tienda. El selector consulta el conjunto al abrirse. |
 | Enlazar SKU y guardar ficha | Escritura de borrador en Publicaciones | Sin registrar | EC-F1-03 guarda la revisión privada y su recibo. La autoridad vigente exige pertenencia, módulo y `catalog:write`. |
 | Preparar galería y publicar o retirar | Escritura editorial nativa | Sin registrar | EC-F1-04 distingue `catalog:write` de `catalog:publish`. Confirmar genera recibo, nueva revisión y evento. |
+| Publicar o restaurar el contenido de la tienda | Escritura nativa en Ecommerce → Contenido | Sin registrar | Requiere dueño o `super_admin` y revisiones vigentes. Registra un recibo y revalida las páginas de la tienda. |
 | Importar productos y vincular fichas | Alta comercial en Productos y vínculo editorial en Ecommerce | Sin registrar | PENDIENTE de entradas y recibos por alcance. [Contrato candidato](../../../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-06--alta-repetible-e-importaciónexportación-inicial). |
 
 ## Datos mínimos y resolución de dudas
@@ -208,17 +230,19 @@ confirmación de publicar o retirar produce una revisión rastreable e
 invalidación de lectura pública. La carga masiva requiere vista previa y
 recibos por intención. PENDIENTE de implementar y medir la convergencia del CDN.
 
-El recorrido candidato del dueño guarda el contenido en F0. En F1.1
-previsualiza por recurso, publica contenido, activa la navegación con
-dominio canónico activo y publica cada ficha. El recibo informa el
-resultado del comando. El enlace público se ofrece al observar la
-entrega de la revisión esperada.
+El dueño usa la revisión guardada para previsualizar secciones e
+imágenes y revisar una muestra del catálogo vigente. La confirmación
+de contenido fija sus secciones y apariencia. El resultado indica
+qué revisión se registró. La activación de tienda exige un dominio
+canónico activo. La entrega visible se verifica al abrir ese dominio.
+La publicación de cada ficha usa su propio recibo.
 [Recorrido en Market](../../../../features/nodia-ecommerce/implementation/market-editorial-flow.md).
 
 ## Integración y evidencia
 
 - [x] Comprobada la base de Inicio, Productos y Nosotros por host y revisión con un build.
 - [x] Comprobados el catálogo por SKU, la búsqueda y el retiro desde la tienda en el laboratorio.
+- [x] Comprobadas la publicación de contenido, la restauración y la identidad de dos tiendas.
 - [ ] Verificados autoridad, vigencia de precio y coexistencia con POS/OCR.
 - [ ] Resuelta integración conversacional y evidencia por alcance si se solicita.
 
@@ -241,3 +265,4 @@ entrega de la revisión esperada.
 | 14 | Ficha privada, variantes y precio vinculados a Productos en EC-F1-03. | Contexto candidato | Medios y publicación en EC-F1-04. |
 | 15 | Galería privada, revisión editorial y retiro en EC-F1-04. | Contexto candidato | Búsqueda, API pública y caché en EC-F1-05. |
 | 16 | Catálogo público, búsqueda por host y revalidación de documentos en EC-F1-05. | Contexto candidato | Calificar dominio comercial, caché externa y tráfico del piloto. |
+| 17 | Contenido por revisión en Market y vitrina A/B en EC-F1-07 y EC-F1-08. | Contexto candidato | Calificar el dominio comercial y el entorno de entrega del piloto. |

@@ -12,7 +12,9 @@ export const storeDetail = storeSummary.extend({
   timeZone: z.string().max(64).nullable(),
   templateKey: z.literal("standard").nullable(),
   templateVersion: z.literal(1).nullable(),
-  capabilities: z.array(z.enum(["store:read", "store:manage", "domain:manage", "staff:manage", "catalog:write", "catalog:publish"])).max(6),
+  capabilities: z.array(z.enum([
+    "store:read", "store:manage", "domain:manage", "staff:manage", "catalog:write", "catalog:publish", "content:publish",
+  ])).max(7),
   hasPublication: z.boolean(),
   canonicalHostname: z.string().min(1).max(253).nullable(),
 });

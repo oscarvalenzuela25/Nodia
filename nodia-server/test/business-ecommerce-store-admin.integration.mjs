@@ -36,7 +36,7 @@ const { seedCatalogProducts, verifyEcommerceCatalog } = await import('./fixtures
 const businessId = randomUUID();
 const otherBusiness = randomUUID();
 const storeEndpoint = '/ecommerce/stores';
-const ownerCapabilities = ['store:read', 'store:manage', 'catalog:write', 'catalog:publish', 'domain:manage', 'staff:manage'];
+const ownerCapabilities = ['store:read', 'store:manage', 'catalog:write', 'catalog:publish', 'domain:manage', 'staff:manage', 'content:publish'];
 
 function expectResponse(response, status, code) {
   assert.equal(response.status, status, JSON.stringify(response.body));
@@ -104,6 +104,7 @@ async function verifyStaff(source, send, path, given, otherStore) {
   expectResponse(await send('GET', staff + query + '&cursor=9223372036854775808'), 400, 'INVALID_INPUT');
   expectResponse(await grant(given.version, ['store:manage']), 400, 'INVALID_INPUT');
   expectResponse(await grant(given.version, ['domain:manage']), 400, 'INVALID_INPUT');
+  expectResponse(await grant(given.version, ['store:read', 'content:publish']), 400, 'INVALID_INPUT');
   expectResponse(await grant(given.version, ['store:read'], '2'), 404);
   await assert.rejects(
     source.query(

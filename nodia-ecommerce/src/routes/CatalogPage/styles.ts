@@ -1,13 +1,11 @@
 import { alpha, styled } from "@mui/material/styles";
+import { StorefrontImage } from "../../StorefrontImage";
 
 export const CatalogSection = styled("section")(({ theme }) => ({
-  borderBlockStart: "5px solid " + theme.palette.primary.main,
   display: "grid",
-  gap: theme.spacing(3.5),
+  gap: theme.spacing(3),
   minWidth: 0,
   overflowWrap: "anywhere",
-  paddingBlockStart: theme.spacing(4),
-  [theme.breakpoints.up("sm")]: { paddingBlockStart: theme.spacing(5) },
 }));
 
 export const CatalogHeading = styled("h1")({
@@ -31,6 +29,24 @@ export const SearchForm = styled("form")(({ theme }) => ({
   gap: theme.spacing(1),
   maxWidth: "40rem",
   "& label": { fontWeight: 600 },
+}));
+
+export const SortControl = styled("label")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  columnGap: theme.spacing(1.25),
+  rowGap: theme.spacing(0.5),
+  "& select": {
+    minHeight: 44,
+    maxWidth: "100%",
+    paddingInline: theme.spacing(1.25),
+    border: "1px solid " + alpha(theme.palette.text.primary, 0.52),
+    borderRadius: theme.shape.borderRadius,
+    backgroundColor: theme.palette.background.paper,
+    color: theme.palette.text.primary,
+    font: "inherit",
+  },
 }));
 
 export const SearchActions = styled("div")(({ theme }) => ({
@@ -73,13 +89,36 @@ export const CatalogLink = styled("a")(({ theme }) => ({
   fontWeight: 600,
 }));
 
+export const CategoryLink = styled(CatalogLink)(({ theme }) => ({
+  paddingInline: theme.spacing(1.75),
+  border: "1px solid " + alpha(theme.palette.text.primary, 0.22),
+  borderRadius: "999px",
+  textDecoration: "none",
+  "&:hover": { textDecoration: "underline" },
+  '&[aria-current="page"]': {
+    color: theme.palette.primary.contrastText,
+    backgroundColor: theme.palette.primary.main,
+  },
+}));
+
+export const EmptyState = styled("div")(({ theme }) => ({
+  padding: theme.spacing(2.25),
+  borderBlockStart: "1px solid " + alpha(theme.palette.text.primary, 0.24),
+  "& p": { margin: 0 },
+}));
+
 export const ListingGrid = styled("ul")(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 16rem), 1fr))",
-  gap: theme.spacing(2.5),
+  gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 10rem), 1fr))",
+  gap: theme.spacing(1.5),
   listStyle: "none",
   margin: 0,
   padding: 0,
+  minWidth: 0,
+  [theme.breakpoints.up("sm")]: {
+    gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 13rem), 1fr))",
+    gap: theme.spacing(2.25),
+  },
 }));
 
 export const ListingLink = styled("a")(({ theme }) => ({
@@ -87,27 +126,27 @@ export const ListingLink = styled("a")(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   color: theme.palette.text.primary,
-  border: "1px solid " + alpha(theme.palette.text.primary, 0.22),
-  borderRadius: theme.shape.borderRadius,
+  minWidth: 0,
   overflow: "hidden",
   textDecoration: "none",
   "&:hover h2": { textDecoration: "underline", textUnderlineOffset: "0.2em" },
 }));
 
-export const ListingCover = styled("img")(({ theme }) => ({
-  background: alpha(theme.palette.primary.main, 0.06),
-  width: "100%",
-  height: "auto",
-  aspectRatio: "4 / 3",
-  objectFit: "contain",
-  display: "block",
+export const ListingCover = styled(StorefrontImage)(({ theme }) => ({
+  aspectRatio: "1",
+  borderRadius: theme.spacing(1.25),
+  border: "1px solid " + alpha(theme.palette.text.primary, 0.14),
 }));
 
 export const ListingCopy = styled("div")(({ theme }) => ({
   display: "grid",
   alignContent: "start",
   gap: theme.spacing(0.75),
-  padding: theme.spacing(2),
-  "& h2": { margin: 0, fontSize: "1.1875rem", lineHeight: 1.3 },
+  padding: theme.spacing(1.25, 0.25, 1.5),
+  "& h2": { margin: 0, fontSize: "clamp(1rem, 2.1vw, 1.1875rem)", lineHeight: 1.3 },
   "& p": { margin: 0 },
 }));
+
+export const ListingPrice = styled("p")({
+  fontWeight: 600,
+});

@@ -1,16 +1,26 @@
 {
   "skip": "Ir al contenido",
   "navigation": "Navegación principal",
+  "footerNavigation": "Enlaces de la tienda",
   "pages": {
     "home": "Inicio",
     "products": "Productos",
     "about": "Nosotros",
+    "contact": "Contacto",
+    "faq": "Preguntas frecuentes",
     "search": "Buscar"
   },
+  "contact": {
+    "email": "Correo electrónico",
+    "phone": "Teléfono",
+    "address": "Dirección",
+    "hours": "Horario"
+  },
   "viewProducts": "Ver productos",
+  "imageUnavailable": "Imagen no disponible",
   "emptyProducts": "Todavía no hay productos publicados.",
   "notFound": "Página no disponible",
-  "notFoundDescription": "Puedes volver al inicio de la tienda.",
+  "notFoundDescription": "Puedes volver al catálogo de la tienda.",
   "invalidRoute": "Enlace de catálogo inválido",
   "invalidRouteDescription": "Vuelve al catálogo para abrir una página disponible.",
   "unavailable": "Tienda temporalmente no disponible",
@@ -18,10 +28,16 @@
   "goHome": "Volver al inicio",
   "retry": "Reintentar",
   "catalog": {
+    "back": "Volver a productos",
     "searchLabel": "Buscar productos",
     "searchCategory": "Buscar en esta categoría",
     "searchAll": "Buscar en toda la tienda",
     "categories": "Categorías",
+    "allProducts": "Todos los productos",
+    "sortLabel": "Orden",
+    "sortRelevance": "Relevancia",
+    "sortTitle": "Nombre",
+    "sortNewest": "Más recientes",
     "priceFrom": "Desde {{price}}",
     "pagination": "Páginas del catálogo",
     "previous": "Anterior",
@@ -33,6 +49,8 @@
     "searchChanged": "El catálogo cambió desde la última búsqueda.",
     "restartSearch": "Buscar de nuevo",
     "variants": "Variantes",
+    "gallery": "Imágenes del producto",
+    "viewImage": "Imagen {{position}} · {{description}}",
     "availability": {
       "in_stock": "En stock",
       "out_of_stock": "Agotado",

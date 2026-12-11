@@ -20,7 +20,7 @@ const money = z.strictObject({
   currency: z.literal("CLP"),
 });
 
-const image = z.strictObject({
+export const storefrontImage = z.strictObject({
   path: z.string().regex(mediaPath),
   altText: text(180),
   width: z.int().positive().max(1024),
@@ -32,8 +32,9 @@ const item = z.strictObject({
   slug: listingSlug,
   title: text(160),
   summary: text(360).nullable(),
-  cover: image.nullable(),
+  cover: storefrontImage.nullable(),
   priceFrom: money.nullable(),
+  hasPriceRange: z.boolean().optional(),
 });
 
 const seo = z.strictObject({
@@ -90,7 +91,7 @@ export const productSchema = z.strictObject({
   summary: text(360).nullable(),
   description: text(12000).nullable(),
   seo,
-  images: z.array(image).max(10),
+  images: z.array(storefrontImage).max(10),
   options: z.array(option).max(3),
   variants: z.array(variant).min(1).max(100),
   catalogRevision: revision,
@@ -104,7 +105,7 @@ export const catalogUrlsSchema = z.strictObject({
   catalogRevision: revision,
 });
 
-export type CatalogImage = z.infer<typeof image>;
+export type CatalogImage = z.infer<typeof storefrontImage>;
 export type CatalogItem = z.infer<typeof item>;
 export type CatalogCategory = z.infer<typeof category>;
 export type CatalogPageData = z.infer<typeof catalogPageSchema>;

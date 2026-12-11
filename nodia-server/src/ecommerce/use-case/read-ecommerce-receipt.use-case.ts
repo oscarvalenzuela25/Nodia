@@ -5,6 +5,7 @@ import { ecommerceRequestKey } from '../ecommerce-command.js';
 
 export const ecommerceStoreReceiptOperations = [
   'save_draft',
+  'publish_store_content',
   'create_category',
   'update_category',
   'change_category_status',
@@ -59,6 +60,9 @@ export class ReadEcommerceReceiptUseCase {
 
     if (operation === 'publish_listing' || operation === 'withdraw_listing') {
       return this.authority.readStore(actor, businessId, storeId, 'catalog:publish', scope => read(scope, scope.store.id));
+    }
+    if (operation === 'publish_store_content') {
+      return this.authority.readContent(actor, businessId, storeId, scope => read(scope, scope.store.id));
     }
     if (operation === 'create_listing' || operation === 'update_listing' || operation === 'archive_listing' ||
         operation === 'reserve_listing_media' || operation === 'save_listing_media') {

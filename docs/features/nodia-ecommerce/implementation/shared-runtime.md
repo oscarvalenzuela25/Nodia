@@ -107,6 +107,36 @@ páginas se sirven desde la revisión correcta por tienda. En compra,
 el pedido conserva las condiciones aceptadas. La activación comercial
 se acredita en [F1-21](verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto).
 
+### Contrato de contenido de EC-F1-07 y EC-F1-08
+
+El borrador conserva la revisión de secciones de F0 y admite
+`appearance` con fondo, acento, logo y portada de Inicio. Logo y
+portada seleccionan derivados listos de la propia galería publicada.
+La marca tipográfica y el Inicio de texto siguen disponibles hasta
+que el comercio escoja un medio. Los valores del formulario se
+guardan con la misma revisión que las secciones.
+
+| Operación bajo `/ecommerce/stores/:storeId/content` | Contrato |
+| --- | --- |
+| `GET /preview` | Vista privada de versiones exactas de contenido y ajustes. La respuesta contiene proyección, errores de publicación y una muestra acotada del catálogo efectivo. |
+| `GET /brand-images` | Selector paginado de derivados disponibles en la tienda. Su lectura individual usa bytes autenticados y `private, no-store`. |
+| `GET /publications` | Estado actual e historial reciente. Identifica borrador, ajustes y revisión de contenido publicada. |
+| `POST /publications` | Publica o recupera una revisión con las versiones esperadas y una clave de intención. Recuperar crea una revisión nueva. La operación idempotente se consulta con `publish_store_content` en los recibos de tienda. |
+
+`content:publish` corresponde al dueño y `super_admin` en este
+corte. La migración `1794350000000` lleva los manifiestos anteriores
+al historial y exige contenido registrado al activar la tienda.
+El puntero, la revisión, el recibo y el evento de invalidación se
+confirman en una transacción. Una incompatibilidad de contenido,
+versión o medio mantiene vigente el manifiesto anterior.
+
+La vitrina pide composición 2 con
+`X-Nodia-Storefront-Composition`. El manifiesto incorpora los medios
+de marca y las secciones habilitadas de Nosotros, Contacto y
+Preguntas frecuentes. Las páginas nativas consumen esa proyección
+en la misma carga de bootstrap. El contrato anterior conserva su
+forma para el despliegue compatible de ambos builds.
+
 ## Configurar entrega, fiscalización y conectores para F1-10 a F1-17
 
 1. Bajo `/api/v1/ecommerce/stores/:storeId` implementar lecturas y

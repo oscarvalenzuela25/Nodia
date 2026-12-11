@@ -28,6 +28,7 @@ export interface PublicCatalogListing {
   summary: string | null;
   cover: PublicCatalogImage | null;
   priceFrom: PublicCatalogMoney | null;
+  hasPriceRange?: boolean;
 }
 
 export interface PublicCatalogCategory {

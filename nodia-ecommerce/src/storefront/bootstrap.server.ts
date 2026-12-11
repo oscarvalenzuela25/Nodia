@@ -51,6 +51,7 @@ export async function readStorefrontJson(
       headers: {
         "X-Nodia-Storefront-Host": host,
         "X-Nodia-Storefront-Key": token,
+        "X-Nodia-Storefront-Composition": "2",
       },
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
     });

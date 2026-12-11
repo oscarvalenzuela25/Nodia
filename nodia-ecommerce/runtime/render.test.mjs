@@ -53,7 +53,10 @@ test("the same compiled handler renders each home with its own HTML, theme and c
       response.writeHead(503).end();
       return;
     }
-    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(snapshot));
+    const payload = request.url.endsWith("/categories")
+      ? { items: [], catalogRevision: snapshot.revision }
+      : snapshot;
+    response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(payload));
   });
   await new Promise((resolve) => origin.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => origin.close(resolve)));
@@ -160,6 +163,8 @@ test("the compiled origin checks revision on prepared documents without renderin
         host, storeId, locale, currency, contentRevision,
         catalogRevision: "1", storeVersion: "1", changes: null,
       }));
+    } else if (request.url.endsWith("/categories")) {
+      response.end(JSON.stringify({ items: [], catalogRevision: "1" }));
     } else {
       bootstrapReads.push(host);
       response.end(JSON.stringify(profile));

@@ -6,7 +6,7 @@ type Value = string | boolean | DraftSections["faq"]["items"];
 
 const same = (a: unknown, b: unknown) => Object.is(a, b) || (Array.isArray(a) && Array.isArray(b) && JSON.stringify(a) === JSON.stringify(b));
 
-function rebaseSection<T extends object>(baseline: T, local: T, latest: T): T {
+export function rebaseSection<T extends object>(baseline: T, local: T, latest: T): T {
   const merged = { ...latest };
   for (const field of Object.keys(baseline) as (keyof T)[]) {
     if (!same(baseline[field], local[field])) merged[field] = local[field];

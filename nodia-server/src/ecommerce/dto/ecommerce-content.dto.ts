@@ -1,15 +1,17 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize, IsArray, IsBoolean, IsObject, IsString,
-  IsUUID, Matches, MaxLength, ValidateNested,
+  IsUUID, Matches, MaxLength, ValidateIf, ValidateNested,
 } from 'class-validator';
 import { ReadEcommerceStoreQueryDto } from './ecommerce-store.dto.js';
 
 export const templateKey = 'standard';
 export const templateVersion = 1;
 export const positiveVersionPattern = /^[1-9][0-9]{0,18}$/;
+export const ecommerceAppearanceColorPattern = /^#[a-fA-F0-9]{6}$/;
+export const maxEcommerceFaqItems = 50;
 
 function DraftText(maxLength: number) {
   return applyDecorators(
@@ -68,9 +70,9 @@ class FaqSectionDto {
   @DraftText(120)
   title: string;
 
-  @ApiProperty({ type: [FaqItemDto], maxItems: 50 })
+  @ApiProperty({ type: [FaqItemDto], maxItems: maxEcommerceFaqItems })
   @IsArray()
-  @ArrayMaxSize(50)
+  @ArrayMaxSize(maxEcommerceFaqItems)
   @ValidateNested({ each: true })
   @Type(() => FaqItemDto)
   items: FaqItemDto[];
@@ -108,6 +110,26 @@ export class EcommerceSectionsDto {
   faq: FaqSectionDto;
 }
 
+export class EcommerceAppearanceDto {
+  @ApiProperty({ pattern: ecommerceAppearanceColorPattern.source })
+  @Matches(ecommerceAppearanceColorPattern)
+  background: string;
+
+  @ApiProperty({ pattern: ecommerceAppearanceColorPattern.source })
+  @Matches(ecommerceAppearanceColorPattern)
+  accent: string;
+
+  @ApiProperty({ format: 'uuid', type: String, nullable: true })
+  @ValidateIf((_input, value: unknown) => value !== null)
+  @IsUUID('4')
+  logoId: string | null;
+
+  @ApiProperty({ format: 'uuid', type: String, nullable: true })
+  @ValidateIf((_input, value: unknown) => value !== null)
+  @IsUUID('4')
+  heroId: string | null;
+}
+
 export class SaveEcommerceDraftDto extends ReadEcommerceStoreQueryDto {
   @ApiProperty({ type: String, pattern: positiveVersionPattern.source })
   @IsString()
@@ -119,6 +141,13 @@ export class SaveEcommerceDraftDto extends ReadEcommerceStoreQueryDto {
   @ValidateNested()
   @Type(() => EcommerceSectionsDto)
   sections: EcommerceSectionsDto;
+
+  @ApiPropertyOptional({ type: EcommerceAppearanceDto })
+  @ValidateIf((_input, value: unknown) => value !== undefined)
+  @IsObject()
+  @ValidateNested()
+  @Type(() => EcommerceAppearanceDto)
+  appearance?: EcommerceAppearanceDto;
 }
 
 export class EcommerceDraftDto {
@@ -139,6 +168,9 @@ export class EcommerceDraftDto {
 
   @ApiProperty({ type: EcommerceSectionsDto })
   sections: EcommerceSectionsDto;
+
+  @ApiPropertyOptional({ type: EcommerceAppearanceDto })
+  appearance?: EcommerceAppearanceDto;
 
   @ApiProperty({ format: 'date-time', type: String })
   updatedAt: string;

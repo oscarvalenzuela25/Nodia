@@ -87,6 +87,7 @@ function invalidates(route, change) {
       return !change.listingSlugs?.length || catalogSurface
         || (route.kind === "listing" && change.listingSlugs.includes(route.slug));
     case "catalog.category_changed":
+      return route.kind === "home" || catalogSurface;
     case "catalog.category_members_changed":
       return catalogSurface;
     default:

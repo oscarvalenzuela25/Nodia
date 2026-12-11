@@ -28,10 +28,21 @@ export function expectResponse(response, status, code) {
 
 function admin(send, scope) {
   const path = '/ecommerce/stores/' + scope.storeId;
-  const read = suffix => send('GET', path + suffix + '?businessId=' + scope.businessId, scope.actor);
-  const write = (method, suffix, data) =>
-    send(method, path + suffix, scope.actor, { businessId: scope.businessId, ...data }, requestKey());
+  const read = (suffix, params) => send('GET',
+    path + suffix + '?' + new URLSearchParams({ businessId: scope.businessId, ...params }), scope.actor);
+  const write = (method, suffix, data, key = requestKey()) =>
+    send(method, path + suffix, scope.actor, { businessId: scope.businessId, ...data }, key);
   return {
+    activate: expectedVersion => write('POST', '/transitions', { expectedVersion, action: 'activate' }),
+    readDraft: () => read('/content'),
+    saveDraft: input => write('PUT', '/content/draft', input),
+    previewContent: params => read('/content/preview', params),
+    contentPublications: () => read('/content/publications'),
+    changeContentPublication: (input, key) => write('POST', '/content/publications', input,
+      key ? { 'Idempotency-Key': key } : undefined),
+    contentReceipt: key => read('/receipts/' + key, { operation: 'publish_store_content' }),
+    brandImages: params => read('/content/brand-images', params),
+    brandImage: id => read('/content/brand-images/' + id),
     readListing: id => read('/listings/' + id),
     createListing: input => write('POST', '/listings', input),
     editListing: (id, input) => write('PUT', '/listings/' + id, input),
@@ -52,7 +63,7 @@ function admin(send, scope) {
   };
 }
 
-async function createStore(source, send, scope) {
+async function createStore(source, send, scope, editorial) {
   const settings = {
     businessId: scope.businessId, displayName: scope.displayName, defaultLocale: 'es-CL',
     baseCurrency: 'CLP', timeZone: 'America/Santiago', templateKey: 'standard',
@@ -62,6 +73,8 @@ async function createStore(source, send, scope) {
     INSERT INTO ecommerce_store_domains(business_id,store_id,hostname,state,is_canonical)
     VALUES($1,$2,$3,'active',true)
   `, [scope.businessId, store.id, scope.host]);
+  const result = { ...scope, storeId: store.id, initialStoreVersion: store.version };
+  if (editorial) return { ...result, admin: admin(send, result) };
   expectResponse(await send('POST', '/ecommerce/stores/' + store.id + '/transitions', scope.actor, {
     businessId: scope.businessId, expectedVersion: store.version, action: 'activate',
   }, requestKey()), 200);
@@ -79,7 +92,6 @@ async function createStore(source, send, scope) {
     INSERT INTO ecommerce_storefront_publications(business_id,store_id,revision,projection)
     VALUES($1,$2,1,$3::jsonb)
   `, [scope.businessId, store.id, JSON.stringify(projection)]);
-  const result = { ...scope, storeId: store.id };
   return { ...result, admin: admin(send, result) };
 }
 
@@ -128,7 +140,7 @@ export async function seedPublicCatalog({ naranjo, bruma, worker, legacyImages }
   return { milk, cushion, bebidas, textiles };
 }
 
-export async function withPublicCatalogLab(run) {
+export async function withPublicCatalogLab(run, { editorial = false } = {}) {
   process.env.DOTENV_CONFIG_PATH = process.platform === 'win32' ? 'NUL' : '/dev/null';
   process.env.NODE_ENV = 'test';
   process.env.RATE_LIMIT_STORAGE = 'memory';
@@ -137,7 +149,8 @@ export async function withPublicCatalogLab(run) {
   const storage = await startEditorialStorageFixture();
   Object.assign(process.env, storage.env);
   try {
-    const migrations = await Promise.all(migrationModules.map(async name => {
+    const names = editorial ? [...migrationModules, '1794350000000-CreateEcommerceStorefrontContent'] : migrationModules;
+    const migrations = await Promise.all(names.map(async name => {
       const parts = name.split('-');
       const module = await import('../../dist/migrations/' + name + '.js');
       return module[parts[1] + parts[0]];
@@ -186,15 +199,18 @@ export async function withPublicCatalogLab(run) {
         businessId: business, actor: '1', host: 'a.ecommerce.test', displayName: 'Almacén Naranjo',
         home: 'Tu almacén de todos los días', intro: 'Abarrotes, bebidas, limpieza y cuidado personal.',
         background: '#fffaf3', accent: '#933e27',
-      });
+      }, editorial);
       const bruma = await createStore(source, send, {
         businessId: otherBusiness, actor: '2', host: 'b.ecommerce.test', displayName: 'Casa Bruma',
         home: 'Objetos para tu casa', intro: 'Textiles y madera para el día a día.',
         about: 'Reunimos textiles y objetos de madera para acompañar lo cotidiano.',
         background: '#faf8f2', accent: '#404830',
-      });
-      const reader = (scope, suffix, key = rendererKey) =>
-        send('GET', prefix + suffix, null, undefined, { 'X-Nodia-Storefront-Host': scope.host, 'X-Nodia-Storefront-Key': key });
+      }, editorial);
+      const reader = (scope, suffix, key = rendererKey, composition = editorial ? '2' : undefined) =>
+        send('GET', prefix + suffix, null, undefined, {
+          'X-Nodia-Storefront-Host': scope.host, 'X-Nodia-Storefront-Key': key,
+          ...(composition && { 'X-Nodia-Storefront-Composition': composition }),
+        });
       const acknowledge = (scope, revision, key = rendererKey) =>
         fetch(origin + '/api/v1' + prefix + '/catalog/cache', {
           method: 'POST',
@@ -204,7 +220,7 @@ export async function withPublicCatalogLab(run) {
           body: JSON.stringify({ revision }),
           signal: AbortSignal.timeout(8000),
         });
-      await run({ source, worker, reader, naranjo, bruma, origin, rendererKey, legacyImages, calls, acknowledge,
+      await run({ source, worker, reader, send, naranjo, bruma, origin, rendererKey, legacyImages, calls, acknowledge,
         pauseAcknowledgements: value => { pauseAcknowledgements = value; } });
     });
   } finally {

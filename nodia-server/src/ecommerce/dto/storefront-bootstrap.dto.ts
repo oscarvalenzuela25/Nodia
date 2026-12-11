@@ -1,10 +1,28 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { storefrontHostnamePattern } from '../storefront/storefront-host.js';
-import { positiveVersionPattern, templateKey, templateVersion } from './ecommerce-content.dto.js';
+import {
+  ecommerceAppearanceColorPattern, maxEcommerceFaqItems, positiveVersionPattern, templateKey, templateVersion,
+} from './ecommerce-content.dto.js';
 
-export const storefrontColorPattern = /^#[a-fA-F0-9]{6}$/;
+export const storefrontColorPattern = ecommerceAppearanceColorPattern;
 export const storefrontTitleMaxLength = 120;
 export const storefrontTextMaxLength = 4000;
+export const storefrontImagePathPattern = /^\/media\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/[0-9a-f]{64}$/;
+export const storefrontCompositionVersion = 2;
+
+export class StorefrontImageDto {
+  @ApiProperty({ pattern: storefrontImagePathPattern.source })
+  path: string;
+
+  @ApiProperty({ maxLength: 180 })
+  altText: string;
+
+  @ApiProperty()
+  width: number;
+
+  @ApiProperty()
+  height: number;
+}
 
 class StorefrontThemeDto {
   @ApiProperty({ pattern: storefrontColorPattern.source })
@@ -12,6 +30,9 @@ class StorefrontThemeDto {
 
   @ApiProperty({ pattern: storefrontColorPattern.source })
   accent: string;
+
+  @ApiPropertyOptional({ type: StorefrontImageDto, nullable: true })
+  logo?: StorefrontImageDto | null;
 }
 
 export class StorefrontTextSectionDto {
@@ -22,15 +43,44 @@ export class StorefrontTextSectionDto {
   text: string;
 }
 
+class StorefrontHomeDto extends StorefrontTextSectionDto {
+  @ApiPropertyOptional({ type: StorefrontImageDto, nullable: true })
+  hero?: StorefrontImageDto | null;
+}
+
+class StorefrontContactDto extends StorefrontTextSectionDto {
+  @ApiProperty({ maxLength: 254 }) email: string;
+  @ApiProperty({ maxLength: 40 }) phone: string;
+  @ApiProperty({ maxLength: 250 }) address: string;
+  @ApiProperty({ maxLength: 250 }) hours: string;
+}
+
+class StorefrontFaqItemDto {
+  @ApiProperty({ maxLength: 200 }) question: string;
+  @ApiProperty({ maxLength: 2000 }) answer: string;
+}
+
+class StorefrontFaqDto {
+  @ApiProperty({ maxLength: storefrontTitleMaxLength }) title: string;
+  @ApiProperty({ type: [StorefrontFaqItemDto], maxItems: maxEcommerceFaqItems })
+  items: StorefrontFaqItemDto[];
+}
+
 class StorefrontContentDto {
-  @ApiProperty({ type: StorefrontTextSectionDto })
-  home: StorefrontTextSectionDto;
+  @ApiProperty({ type: StorefrontHomeDto })
+  home: StorefrontHomeDto;
 
   @ApiProperty({ type: StorefrontTextSectionDto })
   products: StorefrontTextSectionDto;
 
   @ApiProperty({ type: StorefrontTextSectionDto, nullable: true })
   about: StorefrontTextSectionDto | null;
+
+  @ApiPropertyOptional({ type: StorefrontContactDto, nullable: true })
+  contact?: StorefrontContactDto | null;
+
+  @ApiPropertyOptional({ type: StorefrontFaqDto, nullable: true })
+  faq?: StorefrontFaqDto | null;
 }
 
 export class StorefrontPublicationDto {

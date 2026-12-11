@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-07 y EC-F1-08, 2026-12-10.** Market
+guarda, previsualiza, publica y restaura versiones de la apariencia y
+secciones. Inicio exige publicación y dominio canónico antes de activar.
+Un build sirve ambas marcas con navegación, fichas, SEO y revalidación
+por tienda. EC-F1-06 queda pendiente para el alta repetible por archivos.
+[QA y evidencia](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+
 **Nodia Ecommerce — EC-F1-05, 2026-12-10.** La vitrina sirve
 catálogo, categorías, búsqueda y variantes en ambos dominios.
 Server proyecta publicaciones vigentes y registra cambios públicos.

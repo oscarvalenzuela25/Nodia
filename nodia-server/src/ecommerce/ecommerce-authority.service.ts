@@ -89,15 +89,24 @@ export class EcommerceAuthority {
     return this.runStore(actor, businessId, storeId, 'catalog:publish', true, work);
   }
 
+  readContent<T>(actor: ActorReference, businessId: string, storeId: string, work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'content:publish', false, work, false);
+  }
+
+  writeContent<T>(actor: ActorReference, businessId: string, storeId: string, work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'content:publish', true, work, false);
+  }
+
   private runStore<T>(
     actor: ActorReference,
     businessId: string,
     storeId: string,
-    capability: EcommerceStaffCapability | readonly EcommerceStaffCapability[],
+    capability: EcommerceStoreCapability | readonly EcommerceStaffCapability[],
     write: boolean,
     work: EcommerceStoreWork<T>,
+    allowCollaborator = true,
   ): Promise<T> {
-    return this.run(actor, businessId, write, true, async (scope, isManager) => {
+    return this.run(actor, businessId, write, allowCollaborator, async (scope, isManager) => {
       const store = await requireEcommerceStore(scope, storeId, write);
       const capabilities: EcommerceStoreCapability[] = isManager
         ? [...ecommerceOwnerCapabilities]

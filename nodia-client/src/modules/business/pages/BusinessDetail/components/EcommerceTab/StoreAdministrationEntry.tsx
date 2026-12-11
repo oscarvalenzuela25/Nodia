@@ -4,7 +4,7 @@ import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { StoreLoading } from "./StoreReadFeedback";
 import type { StoreScope, StoreView } from "./types";
 
-type AdminView = Exclude<StoreView, "content" | "categories">;
+type AdminView = Exclude<StoreView, "overview" | "content" | "categories">;
 const viewLoaders = {
   settings: () => import("./StoreSettingsView").then(module => module.StoreSettingsView),
   domains: () => import("./StoreDomainsView").then(module => module.StoreDomainsView),
