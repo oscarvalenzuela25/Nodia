@@ -203,7 +203,8 @@ Los eventos de productos, precio, publicación y retiro reutilizan las
 rutas de la revisión anterior que conservan contenido. Antes de cerrar el
 paquete, el exportador vuelve a consultar host, tienda y revisión.
 El recibo de entrega se registra después de verificar las URLs en Pages.
-[Operación del preview](../../../../ops/ci/README.md#preview-de-nodia-ecommerce-en-cloudflare-pages).
+[Operación del preview](../../../../ops/ci/README.md#preview-de-nodia-ecommerce-en-cloudflare-pages) ·
+[Recibo del despliegue](../../../evidence/ecommerce-f1-20-pages-preview-20261211.md).
 
 La captura estática de preview cubre Inicio, Productos, categorías,
 fichas y secciones con enlaces a documentos. Búsqueda, variantes por

@@ -176,4 +176,5 @@ proyecto `nodia-ecommerce-pilot`.
 | ECO-36 · Entrega de preview | Usar CI verde y su artefacto exacto. Abrir el desplegado por HTTPS, Inicio, Productos, categoría y ficha. Revisar `noindex`, sitemap, recurso estático y URL inexistente. | Preview comprobado con bytes iguales a CI, 404 real y despliegue estable verificado antes y después. |
 | ECO-37 · Dominio administrado | Probar proyecto ajeno, fallo TLS, actor sin rol y tienda de otro negocio. Vincular con operador y repetir la intención. | Se conserva un vínculo y auditoría por ámbito. Rechazo de autoridad ajena con migración reversible mientras no haya vínculos. |
 
+[Resultados del preview](../evidence/ecommerce-f1-20-pages-preview-20261211.md) ·
 [Release y operación](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).

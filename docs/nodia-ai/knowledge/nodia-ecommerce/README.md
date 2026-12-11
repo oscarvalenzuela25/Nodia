@@ -4,11 +4,11 @@
   "document_id": "nodia-ecommerce",
   "product_id": "nodia-ecommerce",
   "kind": "product",
-  "revision": 14,
+  "revision": 15,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "EC-F1-06 incorpora transferencia por CSV. EC-F1-07 y EC-F1-08 verifican contenido editorial y vitrina. El usuario confirmó Pages como dirección estable."
+    "notes": "EC-F1-06 incorpora transferencia por CSV. EC-F1-07 y EC-F1-08 verifican contenido editorial y vitrina. EC-F1-20 verifica la entrega de un preview sintético en Pages."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
@@ -79,7 +79,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-10",
+    "checked_on": "2026-12-11",
     "evidence_paths": [
       "docs/evidence/ecommerce-f0-08-market-activation-20261210.md",
       "docs/evidence/ecommerce-f0-09-market-draft-20261210.md",
@@ -90,9 +90,10 @@
       "docs/evidence/ecommerce-f1-05-public-catalog-cache-20261210.md",
       "docs/evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md",
       "docs/evidence/ecommerce-f1-06-catalog-transfer-20261210.md",
-      "docs/evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md"
+      "docs/evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md",
+      "docs/evidence/ecommerce-f1-20-pages-preview-20261211.md"
     ],
-    "notes": "Transferencia, publicación e aislamiento A/B comprobados. La primera prueba pública en Pages usa una captura sintética."
+    "notes": "Transferencia, publicación e aislamiento A/B comprobados. La entrega de preview en Pages conserva la captura sintética del dominio estable."
   },
   "approval": null
 }
@@ -184,8 +185,9 @@ responsiva con el mismo build.
 [Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
 El usuario confirmó `nodia-ecommerce-pilot.pages.dev` como dirección
-estable. Hoy sirve la captura sintética de Naranjo. El siguiente corte
-integra el candidato y conecta el origen de Market al mismo hostname.
+estable. Sirve la captura sintética de Naranjo. EC-F1-20 verificó
+un preview separado con el artefacto exacto de CI. La conexión del
+catálogo real corresponde a EC-F1-21.
 [Decisión y pendientes](../../../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages) ·
 [Evidencia Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Las operaciones propuestas corresponden a los flujos nativos del producto. El
