@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 6,
+  "revision": 7,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-03 verifica la edición local del modelo y DBML. Los formatos adicionales y la publicación siguen planificados."
+    "notes": "DB-04 verifica la importación, exportación y generación de datos de prueba en el navegador. La compatibilidad externa y la publicación siguen planificadas."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -28,9 +28,10 @@
       "docs/evidence/nodia-db-legacy-baseline-20261212.md",
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
       "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
-      "docs/evidence/nodia-db-editor-dbml-20261212.md"
+      "docs/evidence/nodia-db-editor-dbml-20261212.md",
+      "docs/evidence/nodia-db-formats-20261212.md"
     ],
-    "notes": "DB-03 verificó el modelado, guardado y reapertura, resolución de conflicto y validación DBML en la interfaz local."
+    "notes": "DB-04 verificó anexar y reemplazar, descargas de P10 y datos de prueba desde la interfaz en el entorno local."
   },
   "approval": null
 }
@@ -46,7 +47,9 @@ carpeta autorizada como destino de guardado. La descarga JSON y el
 respaldo ZIP permiten trasladar documentos. El lienzo y el inspector
 permiten editar tablas, campos, relaciones y otras entidades. Un cambio
 DBML válido se aplica al modelo en un lote reversible. El borrador
-inválido conserva texto y diagnóstico para su corrección.
+inválido conserva texto y diagnóstico para su corrección. Archivo
+permite revisar antes de anexar o reemplazar. El editor prepara
+descargas de esquema, documentación, código, imagen y datos de prueba.
 [Inventario y alcance](../../../../mvp/120-nodia-db-migration-plan.md#2-inventario-de-paridad).
 
 ## Solicitudes en lenguaje natural
@@ -63,8 +66,8 @@ inválido conserva texto y diagnóstico para su corrección.
 | Operación | Efecto propuesto | Contrato |
 | --- | --- | --- |
 | Abrir, guardar y duplicar un diagrama | Lee o escribe en navegador o en carpeta. | [Persistencia y compatibilidad](../../../../mvp/120-nodia-db-migration-plan.md#4-migración-de-datos-y-reversión) |
-| Editar e importar | DB-02 restaura documentos completos con revisión. DB-03 edita entidades y sincroniza DBML con el documento activo. La importación de formatos adicionales sigue planificada. | [Editor y operaciones](../../../../mvp/120-nodia-db-migration-plan.md#32-estado-y-operaciones) |
-| Exportar documento y respaldo | Descarga formatos con distinta fidelidad. | [Formatos y traslado](../../../../mvp/120-nodia-db-migration-plan.md#41-qué-viaja-entre-orígenes) |
+| Editar e importar | Editar el documento local o aplicar a su esquema una importación JSON, DDB, DBML o SQL revisada. | [Editor y operaciones](../../../../mvp/120-nodia-db-migration-plan.md#32-estado-y-operaciones) |
+| Exportar documento y respaldo | Descarga formatos con distinta fidelidad. JSON intercambia el documento. DDL, DBML, código, documentación e imágenes proyectan partes del modelo. Los datos de prueba salen como SQL, JSON o CSV. | [Formatos y traslado](../../../../mvp/120-nodia-db-migration-plan.md#41-qué-viaja-entre-orígenes) |
 | Abrir enlace histórico con broker existente compatible | Lee un snapshot externo desde el navegador. | [Rutas y disponibilidad](../../../../mvp/120-nodia-db-migration-plan.md#33-rutas-enlaces-externos-y-disponibilidad) |
 
 Estos flujos se operan desde la aplicación. Las referencias de esta
@@ -82,7 +85,9 @@ diagramas busca por título, archivo o motor. La búsqueda del lienzo
 localiza tablas visibles, campos y otras entidades del documento.
 
 Importar sólo tras validar la entrada y seleccionar el efecto.
-Al colisionar un ID, mostrar el caso antes de guardar. Ante un error
+La restauración de biblioteca presenta colisiones antes de guardar.
+Anexar desde el editor reasigna IDs en colisión y conserva las referencias.
+Ante un error
 de parseo o permiso se conserva el borrador y se explica cómo
 reintentar. El respaldo se valida con la reapertura y el regreso
 al formato anterior en los casos de traslado.
@@ -94,7 +99,7 @@ al formato anterior en los casos de traslado.
 - [x] Verificar persistencia y traslado con dos orígenes de laboratorio.
 - [x] Reabrir el JSON exportado desde la entrada normal del editor legado.
 - [x] Verificar edición, historial y DBML desde la entrada normal.
-- [ ] Validar los formatos adicionales desde la entrada normal.
+- [x] Validar los formatos de DB-04 desde la entrada normal.
 - [ ] Documentar servicios externos según la línea base comprobada.
 
 | Revisión | Fuente | Integración |
@@ -105,3 +110,4 @@ al formato anterior en los casos de traslado.
 | 4 | [Recibo DB-01](../../../../evidence/nodia-db-frontend-shell-20261212.md) | Shell verificado en preview local, sin integración NodiaAI |
 | 5 | [Recibo DB-02](../../../../evidence/nodia-db-local-storage-transfer-20261212.md) | Persistencia local y traslado verificados, sin integración NodiaAI |
 | 6 | [Recibo DB-03](../../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición y DBML verificados, sin integración NodiaAI |
+| 7 | [Recibo DB-04](../../../../evidence/nodia-db-formats-20261212.md) | Importación, exportación y datos de prueba verificados, sin integración NodiaAI |

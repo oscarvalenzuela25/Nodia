@@ -18,7 +18,7 @@ const formSchema = z.object({
 export type LibraryFields = z.infer<typeof formSchema>;
 
 interface LibraryFormProps {
-  mode: "create" | "rename" | "duplicate" | "save_copy";
+  mode: "create" | "create_import" | "rename" | "duplicate" | "save_copy";
   initial: LibraryFields;
   folderAvailable: boolean;
   busy: boolean;
@@ -85,7 +85,7 @@ export default function LibraryForm({
       </DialogContent>
       <DialogActions sx={{ flexWrap: "wrap", gap: 1, p: 2, "& .MuiButton-root": { minHeight: 44, flex: { xs: "1 1 auto", sm: "0 0 auto" } } }}>
         <Button disabled={busy} onClick={onCancel}>{t("cancel")}</Button>
-        <Button type="submit" variant="contained" loading={busy}>{t(mode === "create" ? "create" : "save")}</Button>
+        <Button type="submit" variant="contained" loading={busy}>{t(mode === "create" || mode === "create_import" ? "create" : "save")}</Button>
       </DialogActions>
     </form>
   );

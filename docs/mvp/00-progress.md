@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB — DB-04, 2026-12-12.** El frontend valida y revisa JSON, DDB,
+DBML y SQL de seis motores antes de crear, anexar o reemplazar. Se
+verificaron exportaciones de esquema, documentación, código e imagen,
+y generación de datos de prueba. DB-05 continúa con el enlace histórico
+y la operación después de perder la red.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-04](../evidence/nodia-db-formats-20261212.md).
+
 **Nodia DB — DB-03, 2026-12-12.** El frontend estático ya edita esquemas
 en el lienzo, inspector y DBML. Se verificaron cambios de esquema,
 claves compuestas, historial, guardado con revisión y reapertura.

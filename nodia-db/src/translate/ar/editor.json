@@ -1,4 +1,11 @@
 {
+  "file_menu": "ملف",
+  "import_command": "استيراد المخطط",
+  "export_command": "تصدير المخطط",
+  "seed_command": "إنشاء بيانات تجريبية",
+  "schema_imported": "تم استيراد المخطط",
+  "formats_loading": "جارٍ فتح أدوات الملفات…",
+  "format_load_error": "تعذر فتح أدوات الملفات.",
   "clipboard_empty": "لا توجد عناصر مخطط في الحافظة.",
   "show_comments": "إظهار التعليقات",
   "show_data_types": "إظهار أنواع البيانات",
@@ -277,7 +284,8 @@
     "type": {
       "save": "حفظ نوع أو مجال",
       "remove": "حذف نوع أو مجال"
-    }
+    },
+    "import": "استيراد المخطط"
   },
   "tour_steps": {
     "1": {

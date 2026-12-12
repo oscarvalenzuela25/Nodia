@@ -5,13 +5,14 @@
 > publicar en Cloudflare con CI/CD en **https://db.nodia-tools.cv**.
 > Alcance del 2026-12-12: **sólo frontend**, con los flujos de edición,
 > archivos y almacenamiento local del editor actual.
-> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-03 verificó
-> la edición del esquema y DBML en el frontend estático. Sigue
-> [DB-04](#db-04--completar-importaciones-y-exportaciones).
+> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-04 verificó
+> importación, exportación y datos de prueba en el frontend estático.
+> Sigue [DB-05](#db-05--calificar-compatibilidad-del-legado).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
 > [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md) ·
-> [Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md).
+> [Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md) ·
+> [Recibo DB-04](../evidence/nodia-db-formats-20261212.md).
 > Decisión propuesta en [ADR-131](../architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md).
 > Contexto candidato en [NodiaAI](../nodia-ai/knowledge/nodia-db/README.md)
 > y [ficha del editor](../nodia-ai/knowledge/nodia-db/features/browser-editor.md).
@@ -574,7 +575,7 @@ QA-DBML y preferencias en el artefacto estático.
 
 ### DB-04 — Completar importaciones y exportaciones
 
-- [ ] Portar o reimplementar con fixtures JSON/.ddb, DBML y SQL de los
+- [x] Portar o reimplementar con fixtures JSON/.ddb, DBML y SQL de los
   seis motores, anexar/reemplazar, previews y los exportadores de P10.
   Mapear explícitamente las características de motor que se preservan.
   Medir carga diferida y controlar texto/archivos de entrada de forma
@@ -582,6 +583,13 @@ QA-DBML y preferencias en el artefacto estático.
 - **Salida:** QA-FMT completo, archivos generados legibles por sus
   consumidores, huellas de dominio equivalentes donde aplique y
   dependencias diferidas sin bloquear la edición.
+
+**Salida del 2026-12-12.** Importación revisable de JSON, DDB, DBML y
+DDL de seis motores. Anexar y reemplazar preservan la identidad del
+diagrama activo y se deshacen en un paso. Se verificaron las 17 salidas
+de P10 y los datos de prueba, con carga por intención y recuperación
+local. El recibo identifica los consumidores y límites por formato.
+[Recibo DB-04](../evidence/nodia-db-formats-20261212.md).
 
 ### DB-05 — Calificar compatibilidad del legado
 

@@ -1,4 +1,6 @@
 {
+  "create_import_title": "Crear diagrama con este esquema",
+  "imported": "Diagrama importado",
   "library_title": "Mis diagramas",
   "start_description": "Crea un diagrama o abre uno del navegador o de una carpeta local.",
   "actions": "Acciones",

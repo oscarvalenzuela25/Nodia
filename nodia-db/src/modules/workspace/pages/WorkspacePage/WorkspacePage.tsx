@@ -1,5 +1,6 @@
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
 import AddOutlined from "@mui/icons-material/AddOutlined";
+import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
@@ -19,6 +20,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { sileo } from "sileo";
 import EditorWorkbench from "../../../editor/components/EditorWorkbench";
+import DeferredFormatDialog from "../../../formats/components/DeferredFormatDialog";
 import { TourPanel } from "../../../editor/components/EditorWorkbench/WorkbenchPanels";
 import { pathForDocument, restoreFolderConnection, useFolder, type DocumentLocation } from "../../../library/application/documents";
 import { downloadDiagram } from "../../../library/application/download";
@@ -49,6 +51,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const storage = useWorkspaceDocument(kind, library?.kind === "save_copy");
   const [discard, setDiscard] = useState(false);
   const [tour, setTour] = useState(false);
+  const [importing, setImporting] = useState(false);
   const canvasTitleId = useId();
   const discardTitleId = useId();
 
@@ -164,7 +167,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
               </Stack>
             )}
           </Box>}
-          <EditorWorkbench key={active.session} document={active.diagram}
+          <EditorWorkbench key={active.session} document={active.diagram} exportName={active.name}
             draftKey={JSON.stringify([location.pathname, active.diagram.id, resource?.source === "folder" ? folder?.folderName : null])}
             showToolbar={showTools} showSidebar={showPanels} presenting={presenting} navigationModal={Boolean(library || discard)}
             initialTourStep={initialTourStep} presentation={<PresentationMenu canPresent />}
@@ -182,6 +185,9 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
                 {showTools && <Button variant="contained" startIcon={<AddOutlined aria-hidden />}
                   sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
                   onClick={() => openLibrary({ kind: "create" })}>{t("library:create_title")}</Button>}
+                {showTools && <Button variant="outlined" startIcon={<UploadFileOutlined aria-hidden />}
+                  sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                  onClick={() => setImporting(true)}>{t("import_start")}</Button>}
                 {showTools && <Button sx={{ minHeight: 44 }} onClick={() => setTour(true)}>{t("editor:tour")}</Button>}
               </>
             )}
@@ -203,6 +209,12 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
         </Canvas>
       )}
       {kind === "home" && tour && <TourPanel initialStep={initialTourStep ?? 1} close={() => setTour(false)} />}
+      {kind === "home" && importing && <DeferredFormatDialog kind="import" onClose={() => setImporting(false)}
+        onApply={(document) => {
+          setImporting(false);
+          setLibrary({ kind: "create_import", document });
+          return true;
+        }} />}
       {library && (
         <LibraryDialog intent={library} currentPath={location.pathname} onClose={closeLibrary}
           onChanged={onLibraryChanged} onOpen={openStored} />

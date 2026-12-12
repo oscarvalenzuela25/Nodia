@@ -1,4 +1,11 @@
 {
+  "file_menu": "File",
+  "import_command": "Import schema",
+  "export_command": "Export diagram",
+  "seed_command": "Generate sample data",
+  "schema_imported": "Schema imported",
+  "formats_loading": "Opening file tools…",
+  "format_load_error": "Unable to open file tools.",
   "clipboard_empty": "There are no diagram entities on the clipboard.",
   "show_comments": "Show comments",
   "show_data_types": "Show data types",
@@ -277,7 +284,8 @@
     "type": {
       "save": "Save type or domain",
       "remove": "Delete type or domain"
-    }
+    },
+    "import": "Import schema"
   },
   "tour_steps": {
     "1": {

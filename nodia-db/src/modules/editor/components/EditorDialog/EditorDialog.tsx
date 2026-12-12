@@ -10,13 +10,14 @@ interface EditorDialogProps {
   onSubmit?: FormEventHandler<HTMLFormElement>;
   children: ReactNode;
   submitLabel?: string;
+  submitDisabled?: boolean;
   error?: string;
   destructive?: boolean;
   wide?: boolean;
 }
 
 export default function EditorDialog({
-  title, onClose, onSubmit, children, submitLabel, error, destructive, wide,
+  title, onClose, onSubmit, children, submitLabel, submitDisabled, error, destructive, wide,
 }: EditorDialogProps) {
   const { t } = useTranslation("editor");
   const theme = useTheme();
@@ -37,7 +38,7 @@ export default function EditorDialog({
         </DialogContent>
         <DialogActions sx={{ flexWrap: "wrap", p: 2, gap: 1, "& .MuiButton-root": { minHeight: 44 } }}>
           <Button onClick={onClose} autoFocus={destructive}>{t(onSubmit ? "cancel" : "close")}</Button>
-          {onSubmit && <Button type="submit" variant="contained" color={destructive ? "error" : "primary"}>
+          {onSubmit && <Button type="submit" variant="contained" disabled={submitDisabled} color={destructive ? "error" : "primary"}>
             {submitLabel ?? t("apply")}
           </Button>}
         </DialogActions>

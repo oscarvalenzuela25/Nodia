@@ -57,7 +57,9 @@ function schemaProperties(old: LegacyJsonObject | undefined, key: string, next: 
   return next ? { [key]: next } : {};
 }
 
-function mergeField(field: DbmlField, base: DiagramField | undefined, inline: readonly string[] | undefined): DiagramField {
+function mergeField(
+  field: DbmlField, base: DiagramField | undefined, inline: readonly string[] | undefined, useImportedIds: boolean,
+): DiagramField {
   const { size, values, dbmlDefaultType, ...prior } = (base ?? {}) as Partial<DiagramField>;
   const originalDefault = base?.default;
   const renderedDefault = originalDefault === undefined ? "" : defaultForDbml(originalDefault, dbmlDefaultType);
@@ -73,7 +75,7 @@ function mergeField(field: DbmlField, base: DiagramField | undefined, inline: re
   const type = inline ? base?.type ?? "ENUM" : base?.type.toLowerCase() === field.type.toLowerCase() ? base.type : field.type.toUpperCase();
   return {
     ...prior,
-    id: base?.id ?? crypto.randomUUID(),
+    id: base?.id ?? (useImportedIds ? field.id : undefined) ?? crypto.randomUUID(),
     name: field.name,
     type,
     ...schemaProperties(base, "dbmlTypeSchema", field.typeSchema),
@@ -117,6 +119,7 @@ function mergeRelationship(
   item: DbmlRelationship,
   prior: DiagramRelationship | undefined,
   tables: Map<string, DiagramTable>,
+  useImportedIds: boolean,
 ): DiagramRelationship {
   const start = tables.get(qualifiedKey(item.start.name, item.start.schemaName));
   const end = tables.get(qualifiedKey(item.end.name, item.end.schemaName));
@@ -138,7 +141,7 @@ function mergeRelationship(
   const [first, ...rest] = item.start.fields.map(buildPair);
   return {
     ...prior,
-    id: prior?.id ?? crypto.randomUUID(),
+    id: prior?.id ?? (useImportedIds ? item.id : undefined) ?? crypto.randomUUID(),
     name: item.name || prior?.name || `fk_${start.name}_${item.start.fields[0]}`,
     startTableId: start.id,
     endTableId: end.id,
@@ -200,8 +203,22 @@ function mergeEnums(
   return { enums, removed: base.length - used.size };
 }
 
-export function reconcileDbml(previous: DiagramDocument, draft: DbmlProjection): Review {
+function requireDistinctMarkers(items: readonly MatchHint[]) {
+  const ids = new Set<DiagramEntityId>();
+  for (const item of items) {
+    if (item.id === undefined) continue;
+    if (ids.has(item.id)) invalid("identity", item.site);
+    ids.add(item.id);
+  }
+}
+
+export function reconcileDbml(previous: DiagramDocument, draft: DbmlProjection, { useImportedIds = false } = {}): Review {
   try {
+    if (useImportedIds) {
+      requireDistinctMarkers(draft.tables);
+      requireDistinctMarkers(draft.relationships);
+      for (const table of draft.tables) requireDistinctMarkers(table.fields);
+    }
     const old = previous.content;
     const matchTable = matcher(old.tables, draft.tables, (item) => qualifiedKey(item.name, schemaOf(item)),
       (item) => qualifiedKey(item.name, item.schemaName));
@@ -218,6 +235,7 @@ export function reconcileDbml(previous: DiagramDocument, draft: DbmlProjection):
 
     const tables = draft.tables.map((item, index): DiagramTable => {
       const base = matchTable(item);
+      const id = base?.id ?? (useImportedIds ? item.id : undefined) ?? crypto.randomUUID();
       const matchField = matcher(base?.fields ?? [], item.fields, (field) => field.name, (field) => field.name);
       let retainedFields = 0;
       const fields = item.fields.map((field) => {
@@ -225,10 +243,11 @@ export function reconcileDbml(previous: DiagramDocument, draft: DbmlProjection):
         if (prior) retainedFields += 1;
         const key = qualifiedKey(field.type, field.typeSchema ?? item.schemaName);
         const synthetic = markedInline.get(key);
-        const belongsToField = base && prior && synthetic?.inline?.tableId === base.id
-          && synthetic.inline.fieldId === prior.id && enumUses.get(key) === 1;
+        const fieldId = prior?.id ?? (useImportedIds ? field.id : undefined);
+        const belongsToField = fieldId !== undefined && synthetic?.inline?.tableId === id
+          && synthetic.inline.fieldId === fieldId && enumUses.get(key) === 1;
         if (belongsToField) usedInline.add(key);
-        return mergeField(field, prior, belongsToField ? synthetic.values : undefined);
+        return mergeField(field, prior, belongsToField ? synthetic.values : undefined, useImportedIds);
       });
       const byName = new Map(fields.map(({ id, name }) => [name, id]));
       const primaryOrder = item.primaryColumns.map((name) => byName.get(name) ?? invalid("reference", item.site));
@@ -238,7 +257,7 @@ export function reconcileDbml(previous: DiagramDocument, draft: DbmlProjection):
       removed += (base?.fields.length ?? 0) - retainedFields + droppedIndices;
       const next: DiagramTable & { dbmlPrimaryOrder?: DiagramEntityId[] } = {
         ...base,
-        id: base?.id ?? crypto.randomUUID(),
+        id,
         name: item.name,
         ...schemaProperties(base, "schemaName", item.schemaName),
         x: base?.x ?? 64 + (index % 4) * 260,
@@ -276,7 +295,7 @@ export function reconcileDbml(previous: DiagramDocument, draft: DbmlProjection):
     const relationships = draft.relationships.map((item) => {
       const base = matchRelationship(item);
       if (base) retainedRelations += 1;
-      return mergeRelationship(item, base, tableBindings);
+      return mergeRelationship(item, base, tableBindings, useImportedIds);
     });
     removed += old.relationships.length - retainedRelations;
     const enumReview = mergeEnums(draft, old.enums, usedInline);

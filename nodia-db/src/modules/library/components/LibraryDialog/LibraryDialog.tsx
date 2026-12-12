@@ -30,6 +30,7 @@ import { FileInput, LibraryTools, NoticePanel } from "./styles";
 export type LibraryIntent =
   | { kind: "list"; destination?: Destination }
   | { kind: "create" }
+  | { kind: "create_import"; document: DiagramDocument }
   | { kind: "save_copy"; document: DiagramDocument; destination: Destination };
 
 type Screen =
@@ -239,7 +240,10 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
       let document: DiagramDocument;
       const id = crypto.randomUUID();
       const lastModified = new Date().toISOString();
-      if (screen.kind === "duplicate" || screen.kind === "save_copy") {
+      if (screen.kind === "create_import") {
+        const original = duplicateDiagramDocument(screen.document, { id, name: fields.name, lastModified });
+        document = { ...original, kind: "diagram", metadata: { lastModified, extras: original.metadata.extras } };
+      } else if (screen.kind === "duplicate" || screen.kind === "save_copy") {
         const original = screen.kind === "duplicate" ? (await readRow(screen.row)).document : screen.document;
         document = duplicateDiagramDocument(original, { id, name: fields.name, lastModified });
       } else {
@@ -254,7 +258,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
         await browserRepository.save(document, null);
         location = { source: "browser", address: { id, kind: document.kind } };
       }
-      sileo.success(diagramNotice(t(screen.kind === "create" ? "created" : "copied")));
+      sileo.success(diagramNotice(t(screen.kind === "create_import" ? "imported" : screen.kind === "create" ? "created" : "copied")));
       onOpen(location, screen.kind === "save_copy");
     });
   }
@@ -332,8 +336,9 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
     : screen.kind === "list" ? t("library_title") : screen.kind === "remove_empty" ? t("remove_title") : t(`${screen.kind}_title`);
 
   const selected = screen.kind === "rename" || screen.kind === "duplicate" ? screen.row.summary
-    : screen.kind === "save_copy" ? screen.document : null;
-  const defaultName = screen.kind === "rename" ? selected?.name ?? ""
+    : screen.kind === "save_copy" || screen.kind === "create_import" ? screen.document : null;
+  const defaultName = screen.kind === "create_import" ? screen.document.name.trim().slice(0, 120)
+    : screen.kind === "rename" ? selected?.name ?? ""
     : selected ? t("copy_name", { name: selected.name }) : "";
 
   return (
@@ -424,7 +429,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
           </Stack>
         </DialogContent>
       )}
-      {(screen.kind === "create" || screen.kind === "rename" || screen.kind === "duplicate" || screen.kind === "save_copy") && (
+      {(screen.kind === "create" || screen.kind === "create_import" || screen.kind === "rename" || screen.kind === "duplicate" || screen.kind === "save_copy") && (
         <LibraryForm
           mode={screen.kind} initial={{ name: defaultName, database: selected?.database ?? "generic", destination, filename: "" }}
           folderAvailable={Boolean(folder)} busy={busy} error={error} warning={warning} onCancel={cancelForm} onSave={handleSubmit}

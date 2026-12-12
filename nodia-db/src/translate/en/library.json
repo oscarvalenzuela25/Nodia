@@ -1,4 +1,6 @@
 {
+  "create_import_title": "Create diagram from this schema",
+  "imported": "Diagram imported",
   "library_title": "My diagrams",
   "start_description": "Create a diagram or open one from your browser or a local folder.",
   "actions": "Actions",

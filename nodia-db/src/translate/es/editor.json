@@ -1,4 +1,11 @@
 {
+  "file_menu": "Archivo",
+  "import_command": "Importar esquema",
+  "export_command": "Exportar diagrama",
+  "seed_command": "Generar datos de prueba",
+  "schema_imported": "Esquema importado",
+  "formats_loading": "Abriendo herramientas de archivos…",
+  "format_load_error": "No se pudieron abrir las herramientas de archivos.",
   "clipboard_empty": "El portapapeles no contiene entidades de diagramas.",
   "show_comments": "Mostrar comentarios",
   "show_data_types": "Mostrar tipos de datos",
@@ -277,7 +284,8 @@
     "type": {
       "save": "Guardar tipo o dominio",
       "remove": "Eliminar tipo o dominio"
-    }
+    },
+    "import": "Importar esquema"
   },
   "tour_steps": {
     "1": {

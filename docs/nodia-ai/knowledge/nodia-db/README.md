@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 6,
+  "revision": 7,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-03 verifica la edición local del modelo y DBML. Los formatos adicionales y la publicación siguen planificados."
+    "notes": "DB-04 verifica la importación, exportación y generación de datos de prueba en el navegador. La compatibilidad externa y la publicación siguen planificadas."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -28,9 +28,10 @@
       "docs/evidence/nodia-db-legacy-baseline-20261212.md",
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
       "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
-      "docs/evidence/nodia-db-editor-dbml-20261212.md"
+      "docs/evidence/nodia-db-editor-dbml-20261212.md",
+      "docs/evidence/nodia-db-formats-20261212.md"
     ],
-    "notes": "DB-03 verificó el modelado, guardado y reapertura, resolución de conflicto y validación DBML en la interfaz local."
+    "notes": "DB-04 verificó anexar y reemplazar, descargas de P10 y datos de prueba desde la interfaz en el entorno local."
   },
   "approval": null
 }
@@ -44,8 +45,9 @@ Nodia DB ofrece un frontend estático con rutas y preferencias de tema,
 modo e idioma. Mis diagramas permite crear, abrir, buscar y guardar en
 IndexedDB o en carpeta desde el navegador. La revisión de respaldo
 permite trasladar documentos entre orígenes. El editor de esquemas ER
-dispone de lienzo, inspector y DBML con historial de sesión. La
-publicación en db.nodia-tools.cv sigue el
+dispone de lienzo, inspector y DBML con historial de sesión. El menú
+Archivo revisa y aplica importaciones y prepara exportaciones del
+documento activo. La publicación en db.nodia-tools.cv sigue el
 [Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
 
 ## Conceptos y relaciones
@@ -71,7 +73,7 @@ Las demás extensiones remotas quedan en el inventario del legado.
 
 | Función | Ficha | Implementación | Integración NodiaAI | Módulos de destino |
 | --- | --- | --- | --- | --- |
-| Editar y trasladar diagramas, importar y exportar | [Editor y portabilidad](features/browser-editor.md) | Edición, persistencia y traslado verificados en preview local. Formatos adicionales planificados. | Sin registrar | Ninguno para el editor autónomo |
+| Editar y trasladar diagramas, importar y exportar | [Editor y portabilidad](features/browser-editor.md) | Edición, persistencia, traslado y formatos verificados en preview local. | Sin registrar | Ninguno para el editor autónomo |
 
 ## Interpretación de solicitudes y restricciones
 
@@ -93,3 +95,4 @@ importar o reemplazar.
 | 4 | Shell estático, navegación y preferencias | [Recibo DB-01](../../../evidence/nodia-db-frontend-shell-20261212.md) | Implementación parcial en preview local |
 | 5 | Mis diagramas, persistencia y traslado local | [Recibo DB-02](../../../evidence/nodia-db-local-storage-transfer-20261212.md) | Operaciones verificadas desde la interfaz local |
 | 6 | Lienzo, inspector, historial y DBML | [Recibo DB-03](../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición verificada desde la interfaz local |
+| 7 | Importación, exportación y datos sintéticos | [Recibo DB-04](../../../evidence/nodia-db-formats-20261212.md) | Formatos verificados en el editor y consumidores de laboratorio |

@@ -1,4 +1,5 @@
 {
+  "import_start": "Importar esquema",
   "presentation_enter": "Modo presentación",
   "presentation_exit": "Salir de presentación",
   "app_name": "Nodia DB",

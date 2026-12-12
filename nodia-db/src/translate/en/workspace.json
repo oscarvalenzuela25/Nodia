@@ -1,4 +1,5 @@
 {
+  "import_start": "Import schema",
   "presentation_enter": "Presentation mode",
   "presentation_exit": "Exit presentation",
   "app_name": "Nodia DB",

@@ -2,6 +2,7 @@ import AddOutlined from "@mui/icons-material/AddOutlined";
 import CodeOutlined from "@mui/icons-material/CodeOutlined";
 import ControlCameraOutlined from "@mui/icons-material/ControlCameraOutlined";
 import LinkOutlined from "@mui/icons-material/LinkOutlined";
+import FolderOpenOutlined from "@mui/icons-material/FolderOpenOutlined";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import PanToolOutlined from "@mui/icons-material/PanToolOutlined";
 import RedoOutlined from "@mui/icons-material/RedoOutlined";
@@ -14,6 +15,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
+import DeferredFormatDialog from "../../../formats/components/DeferredFormatDialog";
 import { diagramNotice } from "../../../library/application/feedback";
 import type { DiagramDocument, DiagramViewport } from "../../../library/domain/document";
 import {
@@ -43,6 +45,7 @@ import { EnginePanel, IssuesPanel, OptionsPanel, SearchPanel, TimelinePanel, Tou
 interface EditorWorkbenchProps {
   document: DiagramDocument;
   draftKey: string;
+  exportName?: string;
   showToolbar: boolean;
   showSidebar: boolean;
   presenting: boolean;
@@ -54,7 +57,7 @@ interface EditorWorkbenchProps {
 }
 
 type Tool = "select" | "pan" | "link";
-type MenuKind = "add" | "other";
+type MenuKind = "add" | "file" | "other";
 
 function isTypingTarget(target: EventTarget | null) {
   return target instanceof HTMLElement &&
@@ -62,7 +65,7 @@ function isTypingTarget(target: EventTarget | null) {
 }
 
 export default function EditorWorkbench({
-  document, draftKey, showToolbar, showSidebar, presenting, presentation, navigationModal, initialTourStep, onChange, onSave,
+  document, draftKey, exportName, showToolbar, showSidebar, presenting, presentation, navigationModal, initialTourStep, onChange, onSave,
 }: EditorWorkbenchProps) {
   const { t } = useTranslation("editor");
   const theme = useTheme();
@@ -382,6 +385,17 @@ export default function EditorWorkbench({
       case "options": return <OptionsPanel value={options} onChange={changeOptions} close={close} />;
       case "issues": return <IssuesPanel issues={diagnostics} strictMode={options.strictMode} close={close} />;
       case "timeline": return <TimelinePanel history={history} close={close} />;
+      case "import": return <DeferredFormatDialog kind="import" document={document} onClose={close} onApply={(next) => {
+        if (!change(document, next, "import")) return false;
+        setSelected([]);
+        close();
+        requestAnimationFrame(() => canvas.current?.fit());
+        sileo.success(diagramNotice(t("schema_imported")));
+        return true;
+      }} />;
+      case "export":
+      case "seeds": return <DeferredFormatDialog kind={overlay.kind} onClose={close} view={options}
+        document={exportName?.trim() ? { ...document, name: exportName.trim() } : document} />;
       case "tour": return <TourPanel initialStep={initialTourStep ?? 1} close={close} />;
       case "catalog": return <CustomTypeDialog types={typesFor(catalog, document.database)} onClose={close} error={error}
         onSave={(entries) => {
@@ -424,6 +438,8 @@ export default function EditorWorkbench({
           <>
             <Button variant="contained" startIcon={<AddOutlined />} sx={{ width: { xs: "100%", sm: "auto" } }}
               onClick={() => open({ kind: "table" })}>{t("table_add")}</Button>
+            <Button startIcon={<FolderOpenOutlined aria-hidden />} aria-haspopup="menu" aria-expanded={menu?.kind === "file"}
+              onClick={(event) => setMenu({ kind: "file", anchor: event.currentTarget })}>{t("file_menu")}</Button>
             <Button aria-haspopup="menu" aria-expanded={menu?.kind === "add"} onClick={(event) => setMenu({ kind: "add", anchor: event.currentTarget })}>{t("add")}</Button>
             <ToggleButtonGroup size="small" exclusive value={tool} aria-label={t("canvas_tool")}
               onChange={(_, value: Tool | null) => { if (value) setTool(value); }}>
@@ -482,7 +498,8 @@ export default function EditorWorkbench({
         </Stack>
       </Drawer>}
       <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}
-        slotProps={{ list: { "aria-label": t(menu?.kind === "add" ? "add" : "more") } }}>
+        transitionDuration={reduceMotion ? 0 : undefined}
+        slotProps={{ list: { "aria-label": t(menu?.kind === "add" ? "add" : menu?.kind === "file" ? "file_menu" : "more") } }}>
         {menu?.kind === "add" ? [
           <MenuItem key="relationship" disabled={!content.tables.some(({ fields }) => fields.length > 0)} onClick={() => open({ kind: "relationship" })}>{t("relationship_add")}</MenuItem>,
           <MenuItem key="view" disabled={!content.tables.length} onClick={() => open({ kind: "view" })}>{t("view_add")}</MenuItem>,
@@ -490,6 +507,10 @@ export default function EditorWorkbench({
           <MenuItem key="area" onClick={() => open({ kind: "area" })}>{t("area_add")}</MenuItem>,
           ...(dialect.hasEnums ? [<MenuItem key="enum" onClick={() => open({ kind: "enum" })}>{t("enum_add")}</MenuItem>] : []),
           ...(dialect.hasTypes ? [<MenuItem key="type" onClick={() => open({ kind: "type" })}>{t("type_add")}</MenuItem>] : []),
+        ] : menu?.kind === "file" ? [
+          <MenuItem key="import" onClick={() => open({ kind: "import" })}>{t("import_command")}</MenuItem>,
+          <MenuItem key="export" onClick={() => open({ kind: "export" })}>{t("export_command")}</MenuItem>,
+          <MenuItem key="seeds" onClick={() => open({ kind: "seeds" })}>{t("seed_command")}</MenuItem>,
         ] : [
           <MenuItem key="engine" onClick={() => open({ kind: "engine" })}>{t("engine_change")}</MenuItem>,
           <MenuItem key="detect" onClick={() => { setMenu(null); discover(); }}>{t("detect")}</MenuItem>,
