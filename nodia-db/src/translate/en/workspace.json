@@ -1,4 +1,22 @@
 {
+  "offline": {
+    "preparing": "Preparing offline tools…",
+    "ready": "Ready to work offline in this tab",
+    "failed": "Some offline tools are missing.",
+    "unsupported": "Some tools require a connection in this browser."
+  },
+  "share": {
+    "error": "Could not open link",
+    "title": "Shared diagram",
+    "loading": "Reading the diagram…",
+    "disabled": "The legacy link service is unavailable here. Ask for a JSON or DDB file and import it to continue.",
+    "invalid": "We could not validate the link or diagram. Check the address or import a copy.",
+    "notFound": "Diagram not found. Check the link or import a copy.",
+    "timeout": "The service took too long. Try again or import a copy.",
+    "unavailable": "Could not reach the service. Try again or import a copy.",
+    "review": "Choose where to save a copy. Your edits will stay local.",
+    "copy": "Create local copy"
+  },
   "import_start": "Import schema",
   "presentation_enter": "Presentation mode",
   "presentation_exit": "Exit presentation",

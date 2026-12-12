@@ -30,7 +30,7 @@ import { FileInput, LibraryTools, NoticePanel } from "./styles";
 export type LibraryIntent =
   | { kind: "list"; destination?: Destination }
   | { kind: "create" }
-  | { kind: "create_import"; document: DiagramDocument }
+  | { kind: "create_import"; document: DiagramDocument; fromShare?: boolean }
   | { kind: "save_copy"; document: DiagramDocument; destination: Destination };
 
 type Screen =
@@ -242,7 +242,10 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
       const lastModified = new Date().toISOString();
       if (screen.kind === "create_import") {
         const original = duplicateDiagramDocument(screen.document, { id, name: fields.name, lastModified });
-        document = { ...original, kind: "diagram", metadata: { lastModified, extras: original.metadata.extras } };
+        document = { ...original, kind: "diagram", metadata: {
+          lastModified, extras: original.metadata.extras,
+          ...(screen.fromShare ? { loadedFromGistId: screen.document.metadata.loadedFromGistId } : {}),
+        } };
       } else if (screen.kind === "duplicate" || screen.kind === "save_copy") {
         const original = screen.kind === "duplicate" ? (await readRow(screen.row)).document : screen.document;
         document = duplicateDiagramDocument(original, { id, name: fields.name, lastModified });

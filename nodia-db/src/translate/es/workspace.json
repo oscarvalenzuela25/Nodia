@@ -1,4 +1,22 @@
 {
+  "offline": {
+    "preparing": "Preparando herramientas sin conexión…",
+    "ready": "Puedes trabajar sin conexión en esta pestaña",
+    "failed": "Faltan herramientas para trabajar sin conexión.",
+    "unsupported": "Algunas herramientas requieren conexión en este navegador."
+  },
+  "share": {
+    "error": "Error al abrir el enlace",
+    "title": "Diagrama compartido",
+    "loading": "Leyendo el diagrama…",
+    "disabled": "El servicio de enlaces antiguos no está disponible aquí. Pide una copia JSON o DDB e impórtala para continuar.",
+    "invalid": "No pudimos validar el enlace o el diagrama. Comprueba la dirección o importa una copia.",
+    "notFound": "No encontramos el diagrama. Comprueba el enlace o importa una copia.",
+    "timeout": "El servicio tardó demasiado. Reintenta o importa una copia.",
+    "unavailable": "No pudimos conectar con el servicio. Reintenta o importa una copia.",
+    "review": "Elige dónde guardar tu copia. Los cambios serán locales.",
+    "copy": "Crear copia local"
+  },
   "import_start": "Importar esquema",
   "presentation_enter": "Modo presentación",
   "presentation_exit": "Salir de presentación",

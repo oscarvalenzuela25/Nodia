@@ -28,6 +28,8 @@ import { diagramNotice } from "../../../library/application/feedback";
 import LibraryDialog, { type LibraryIntent } from "../../../library/components/LibraryDialog";
 import { getSurfaceVisibility, isPresenting } from "../../../../routes/workspacePresentation";
 import PresentationMenu from "./PresentationMenu";
+import SharedDiagram from "../../../legacyShare/SharedDiagram";
+import OfflineTools from "../../offline/OfflineTools";
 import { Canvas, CanvasActions, CanvasContent, CanvasSymbol, PanelActions, WorkspaceFrame } from "./styles";
 import { useWorkspaceDocument } from "./useWorkspaceDocument";
 
@@ -62,6 +64,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const presenting = isPresenting(search);
   const showPanels = getSurfaceVisibility(search, "sidebar") === "visible";
   const showTools = getSurfaceVisibility(search, "toolbar") === "visible";
+  const sharing = kind === "home" && search.has("shareId");
   const step = Number(search.get("tour_step"));
   const initialTourStep = Number.isInteger(step) && step >= 1 && step <= 3 ? step : undefined;
 
@@ -82,7 +85,9 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
       return;
     }
     if (fromCopy) storage.allowNextPath(pathname);
-    void navigate({ pathname, search: location.search });
+    const nextSearch = new URLSearchParams(search);
+    nextSearch.delete("shareId");
+    void navigate({ pathname, search: nextSearch.toString() });
   }
 
   function onLibraryChanged(target: DocumentLocation, removed: boolean) {
@@ -113,14 +118,16 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
 
   return (
     <WorkspaceFrame>
-      {showPanels && showTools && (
-        <PanelActions role="group" aria-label={t("workspace_panels")}>
+      <Stack direction="row" useFlexGap spacing={1.5} sx={{ display: showTools ? "flex" : "none",
+        flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+        {showPanels && showTools && <PanelActions role="group" aria-label={t("workspace_panels")}>
           <Button variant="outlined" startIcon={<FolderOutlined aria-hidden />} aria-haspopup="dialog"
             disabled={storage.busy} onClick={() => openLibrary({ kind: "list", destination: resource?.source })}>
             {t("library:library_title")}
           </Button>
-        </PanelActions>
-      )}
+        </PanelActions>}
+        {import.meta.env.PROD && <OfflineTools />}
+      </Stack>
       {active ? (
         <>
           {!presenting && <Box component="header" sx={{ minWidth: 0 }}>
@@ -178,8 +185,11 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
           <CanvasActions><PresentationMenu /></CanvasActions>
           <CanvasContent>
             <CanvasSymbol aria-hidden><AccountTreeOutlined fontSize="large" /></CanvasSymbol>
-            <Typography component="h1" variant="h4" id={canvasTitleId}>{t(titles[kind])}</Typography>
-            {kind === "home" && (
+            <Typography component="h1" variant="h4" id={canvasTitleId}>{t(sharing ? "share.title" : titles[kind])}</Typography>
+            {sharing ? (
+              <SharedDiagram key={location.search} search={location.search} onImport={() => setImporting(true)}
+                onCopy={(document) => setLibrary({ kind: "create_import", document, fromShare: true })} />
+            ) : kind === "home" && (
               <>
                 <Typography color="text.secondary">{t("library:start_description")}</Typography>
                 {showTools && <Button variant="contained" startIcon={<AddOutlined aria-hidden />}

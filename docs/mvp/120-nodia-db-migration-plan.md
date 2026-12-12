@@ -5,14 +5,16 @@
 > publicar en Cloudflare con CI/CD en **https://db.nodia-tools.cv**.
 > Alcance del 2026-12-12: **sólo frontend**, con los flujos de edición,
 > archivos y almacenamiento local del editor actual.
-> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-04 verificó
-> importación, exportación y datos de prueba en el frontend estático.
-> Sigue [DB-05](#db-05--calificar-compatibilidad-del-legado).
+> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-05 verificó
+> el trabajo local tras perder la red y el contrato de enlaces con
+> respuestas sintéticas. La lectura remota queda desactivada.
+> Sigue [DB-06](#db-06--encender-ci-y-ensayar-cloudflare).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
 > [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md) ·
 > [Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md) ·
-> [Recibo DB-04](../evidence/nodia-db-formats-20261212.md).
+> [Recibo DB-04](../evidence/nodia-db-formats-20261212.md) ·
+> [Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md).
 > Decisión propuesta en [ADR-131](../architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md).
 > Contexto candidato en [NodiaAI](../nodia-ai/knowledge/nodia-db/README.md)
 > y [ficha del editor](../nodia-ai/knowledge/nodia-db/features/browser-editor.md).
@@ -223,6 +225,10 @@ presentación carecen de autoridad de escritura.
   respuesta inválida. Cuando falte el servicio, la recuperación se hace
   por archivo portable. Las credenciales quedan fuera del frontend y
   esta entrega cubre sólo la lectura de enlaces históricos.
+  DB-05 encontró únicamente configuración opcional y un destino local.
+  El candidato ofrece importar un JSON o DDB. Activar el lector requiere
+  calificar explícitamente un origen fijo con HTTPS, CORS y una copia
+  sintética desde el dominio de destino. La URL nunca selecciona el servicio.
 - P13: documentar los hooks de IA, colaboración y guardado remoto como
   inventario del legado. El SQL se procesa mediante el parser local.
   Ante error, el editor conserva el borrador y muestra el diagnóstico.
@@ -593,14 +599,22 @@ local. El recibo identifica los consumidores y límites por formato.
 
 ### DB-05 — Calificar compatibilidad del legado
 
-- [ ] Comprobar la lectura histórica de P12 con respuestas sintéticas.
+- [x] Comprobar la lectura histórica de P12 con respuestas sintéticas.
   Calificar un broker real sólo si existe y admite el origen nuevo con
   su servicio actual. Registrar los límites de P13 en el inventario.
-- [ ] Verificar que edición, guardado, importación y exportación siguen
+- [x] Verificar que edición, guardado, importación y exportación siguen
   operativos después de cargar la página y perder la red. La referencia
   DB-00 guardó en IndexedDB sin red y falló al recargar desde Firefox.
 - **Salida:** evidencia de compatibilidad y funcionamiento local. La
   disponibilidad de un enlace histórico se informa por servicio.
+
+**Salida del 2026-12-12.** P12 verificado con respuestas interceptadas.
+Sin broker HTTPS acreditado, la recuperación disponible es por archivo.
+P13 conserva el diagnóstico SQL y el borrador. IA, colaboración y
+guardado remoto siguen como extensiones históricas sin proveedor en
+la distribución autónoma. La pestaña preparada funciona sin red en
+Chrome, Firefox y WebKit. El navegador sigue necesitando red para
+cargar la página. [Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md).
 
 ### DB-06 — Encender CI y ensayar Cloudflare
 
@@ -609,6 +623,9 @@ local. El recibo identifica los consumidores y límites por formato.
   sólo DB, docs, origen no confiable y candidato alterado. Aprovisionar
   Pages y ejecutar la primera preview con fixture sintético.
 - [ ] Calificar SSL, links directos, assets 404, caché y cabeceras.
+  Permitir el service worker local `/offline.js` y la lectura de módulos
+  del mismo origen. Verificar MIME, integridad de recursos sin reescritura,
+  actualización del worker y operación sin red desde la preview.
   Ensayar conciliación y rollback en un destino desechable apto para
   rollback de despliegues productivos de Pages, separado del canónico.
 - **Salida:** QA-CD y recibo de build/deploy, DNS/TLS listos para la

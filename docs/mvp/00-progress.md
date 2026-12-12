@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB — DB-05, 2026-12-12.** El editor permite importar, editar,
+guardar y exportar sin red después de preparar la pestaña. El contrato
+de enlaces se verificó con respuestas sintéticas. Sin un servicio HTTPS
+acreditado, la aplicación ofrece importar una copia portable. Sigue DB-06
+con CI y preview de Cloudflare.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md).
+
 **Nodia DB — DB-04, 2026-12-12.** El frontend valida y revisa JSON, DDB,
 DBML y SQL de seis motores antes de crear, anexar o reemplazar. Se
 verificaron exportaciones de esquema, documentación, código e imagen,

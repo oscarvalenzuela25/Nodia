@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-04 verifica la importación, exportación y generación de datos de prueba en el navegador. La compatibilidad externa y la publicación siguen planificadas."
+    "notes": "DB-05 verifica el trabajo sin red en la pestaña preparada y la recuperación de enlaces por archivo. Lectura remota desactivada y publicación pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -29,9 +29,10 @@
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
       "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
       "docs/evidence/nodia-db-editor-dbml-20261212.md",
-      "docs/evidence/nodia-db-formats-20261212.md"
+      "docs/evidence/nodia-db-formats-20261212.md",
+      "docs/evidence/nodia-db-compatibility-20261212.md"
     ],
-    "notes": "DB-04 verificó anexar y reemplazar, descargas de P10 y datos de prueba desde la interfaz en el entorno local."
+    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. Los resultados del lector se obtuvieron con respuestas sintéticas."
   },
   "approval": null
 }
@@ -68,15 +69,16 @@ descargas de esquema, documentación, código, imagen y datos de prueba.
 | Abrir, guardar y duplicar un diagrama | Lee o escribe en navegador o en carpeta. | [Persistencia y compatibilidad](../../../../mvp/120-nodia-db-migration-plan.md#4-migración-de-datos-y-reversión) |
 | Editar e importar | Editar el documento local o aplicar a su esquema una importación JSON, DDB, DBML o SQL revisada. | [Editor y operaciones](../../../../mvp/120-nodia-db-migration-plan.md#32-estado-y-operaciones) |
 | Exportar documento y respaldo | Descarga formatos con distinta fidelidad. JSON intercambia el documento. DDL, DBML, código, documentación e imágenes proyectan partes del modelo. Los datos de prueba salen como SQL, JSON o CSV. | [Formatos y traslado](../../../../mvp/120-nodia-db-migration-plan.md#41-qué-viaja-entre-orígenes) |
-| Abrir enlace histórico con broker existente compatible | Lee un snapshot externo desde el navegador. | [Rutas y disponibilidad](../../../../mvp/120-nodia-db-migration-plan.md#33-rutas-enlaces-externos-y-disponibilidad) |
+| Recuperar un enlace histórico | Importar una copia JSON o DDB. La lectura directa sólo se probó con respuestas simuladas y queda desactivada. | [Rutas y disponibilidad](../../../../mvp/120-nodia-db-migration-plan.md#33-rutas-enlaces-externos-y-disponibilidad) |
 
 Estos flujos se operan desde la aplicación. Las referencias de esta
 ficha no registran una herramienta, endpoint operativo o permiso de
 NodiaAI. Para la carpeta se requiere permiso explícito del navegador.
 DB-00 observó la lectura Gist con respuestas de laboratorio y la
-ausencia de acciones IA en el build autónomo. DB-05 comprueba sólo
-compatibilidad. La operación normal del producto es local en el
-navegador.
+ausencia de acciones IA en el build autónomo. Con el aviso de preparación
+completa, la pestaña abierta permite editar, guardar, importar y exportar
+sin red. Esperar a recuperar la conexión antes de recargar. Si la
+preparación falla, reintentar con red o continuar conectado.
 
 ## Datos mínimos, búsqueda y recuperación
 
@@ -100,7 +102,7 @@ al formato anterior en los casos de traslado.
 - [x] Reabrir el JSON exportado desde la entrada normal del editor legado.
 - [x] Verificar edición, historial y DBML desde la entrada normal.
 - [x] Validar los formatos de DB-04 desde la entrada normal.
-- [ ] Documentar servicios externos según la línea base comprobada.
+- [x] Documentar servicios externos según la línea base comprobada.
 
 | Revisión | Fuente | Integración |
 | --- | --- | --- |
@@ -111,3 +113,4 @@ al formato anterior en los casos de traslado.
 | 5 | [Recibo DB-02](../../../../evidence/nodia-db-local-storage-transfer-20261212.md) | Persistencia local y traslado verificados, sin integración NodiaAI |
 | 6 | [Recibo DB-03](../../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición y DBML verificados, sin integración NodiaAI |
 | 7 | [Recibo DB-04](../../../../evidence/nodia-db-formats-20261212.md) | Importación, exportación y datos de prueba verificados, sin integración NodiaAI |
+| 8 | [Recibo DB-05](../../../../evidence/nodia-db-compatibility-20261212.md) | Operación local tras perder la red y enlace histórico con recuperación por archivo |

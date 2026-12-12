@@ -40,6 +40,14 @@ DB-04 registra P09 y P10. La regresión de importación aborta la primera
 lectura del worker y reintenta con el mismo archivo. La ronda de
 exportación revisa la descarga desde Archivo y la validez en los
 consumidores de prueba. [Recibo DB-04](../evidence/nodia-db-formats-20261212.md).
+DB-05 cubre P12, P13 y la pérdida de red en la pestaña abierta.
+En un perfil nuevo, servir el build y esperar el mensaje de disponibilidad
+sin conexión. Cortar la red antes de abrir Archivo o DBML por primera vez.
+Importar, corregir SQL inválido, aplicar, deshacer, rehacer, guardar,
+volver al inicio, reabrir por historial y descargar formatos y respaldo.
+Repetir con un recurso alterado durante la preparación. Debe faltar el
+aviso de disponibilidad hasta reintentar con el recurso correcto.
+Comprobar que la caché contiene sólo módulos públicos con huella.
 
 | Caso | Recorrido por la interfaz | Resultado que debe comprobarse |
 | --- | --- | --- |
@@ -54,7 +62,7 @@ consumidores de prueba. [Recibo DB-04](../evidence/nodia-db-formats-20261212.md)
 | P09 · Importar | Importar JSON, .ddb, DBML y DDL por archivo/pegado según motor y menú. Probar anexar, reemplazar y archivo que falla validación. Para Oracle, abrir por formato histórico. | El efecto visible coincide con lo confirmado. El origen queda intacto ante error. Comparar referencias, tipos y restricciones después de cada conversión; registrar diferencias por dialecto. |
 | P10 · Exportar | En un esquema pequeño, exportar SQL, JSON, DBML, Mermaid, Markdown, PNG, JPEG, SVG, PDF y los generadores de ORM. Copiar PNG. Generar datos SQL/JSON/CSV para una selección de tablas. | El archivo se descarga y resulta usable en su lector. La vista, el tipo y la estructura corresponden al alcance del formato. Se conservan cantidades, escapes y límites de generación comprobados. |
 | P11 · Preferencias | Cambiar idioma, preset y modo con inspector o DBML abierto. Recargar. Probar ES/EN, RTL, claves históricas, overrides por URL y ventanas de 320 a 1440 px. | La preferencia válida persiste por origen. El canvas, borrador, selección y foco mantienen su estado. Verificar el contrato de tokens y navegadores del [Plan 120, §5](../mvp/120-nodia-db-migration-plan.md#5-apariencia-idioma-y-modern-web-guidance). |
-| P12 · Enlace histórico | Probar el origen, el formato y la validación con respuestas controladas 200, 404 y caída. Si hay un broker existente compatible con el nuevo dominio, probar su lectura desde el navegador. | Con el lector habilitado, el snapshot válido se abre de forma visible. Si falta servicio o falla la respuesta, queda disponible la importación de archivo. Registrar qué se comprobó. |
+| P12 · Enlace histórico | Abrir `/?shareId=…` sin servicio y con un ID repetido. En laboratorio interceptar 200, 404, identidad distinta, caída, reintento y timeout. Crear una copia, recargarla y descargar JSON. | El lector deshabilitado no hace solicitudes. La copia confirmada conserva `loadedFromGistId`, recibe ID local nuevo y mantiene el tema al salir del enlace. Los fallos permiten importar un archivo. Separar los resultados simulados de cualquier prueba de un servicio real. |
 | P13 · Extensiones del legado | Usar SQL con error del parser y comprobar que el alcance de la aplicación publicada coincide con el editor autónomo. | El editor manual muestra el diagnóstico y conserva el borrador. IA, colaboración y guardado remoto constan en el inventario histórico. |
 
 ## Rendimiento y evidencia
@@ -76,4 +84,5 @@ consumidores de prueba. [Recibo DB-04](../evidence/nodia-db-formats-20261212.md)
 [Recibo DB-01 del shell](../evidence/nodia-db-frontend-shell-20261212.md) ·
 [Recibo DB-02 de persistencia y traslado](../evidence/nodia-db-local-storage-transfer-20261212.md) ·
 [Recibo DB-03 del editor y DBML](../evidence/nodia-db-editor-dbml-20261212.md) ·
-[Recibo DB-04 de formatos](../evidence/nodia-db-formats-20261212.md).
+[Recibo DB-04 de formatos](../evidence/nodia-db-formats-20261212.md) ·
+[Recibo DB-05 de compatibilidad](../evidence/nodia-db-compatibility-20261212.md).

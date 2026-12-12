@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-04 verifica la importación, exportación y generación de datos de prueba en el navegador. La compatibilidad externa y la publicación siguen planificadas."
+    "notes": "DB-05 verifica el trabajo sin red en la pestaña preparada y la recuperación de enlaces por archivo. Lectura remota desactivada y publicación pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -29,9 +29,10 @@
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
       "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
       "docs/evidence/nodia-db-editor-dbml-20261212.md",
-      "docs/evidence/nodia-db-formats-20261212.md"
+      "docs/evidence/nodia-db-formats-20261212.md",
+      "docs/evidence/nodia-db-compatibility-20261212.md"
     ],
-    "notes": "DB-04 verificó anexar y reemplazar, descargas de P10 y datos de prueba desde la interfaz en el entorno local."
+    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. Los resultados del lector se obtuvieron con respuestas sintéticas."
   },
   "approval": null
 }
@@ -66,7 +67,10 @@ El uso local se realiza en el navegador y depende de su origen y del
 permiso de carpeta. No hay un módulo de Server que otorgue acceso a
 los documentos locales ni una herramienta NodiaAI para ellos. Las
 dependencias opcionales del legado tienen su alcance local registrado.
-La compatibilidad de enlaces históricos depende de un broker existente.
+Para recuperar un enlace antiguo, pedir una copia JSON o DDB e importarla.
+El lector remoto queda desactivado por falta de un servicio acreditado.
+Tras el aviso de disponibilidad se puede trabajar sin red en la pestaña
+abierta. La carga inicial y la recarga requieren conexión.
 Las demás extensiones remotas quedan en el inventario del legado.
 
 ## Índice de funcionalidades
@@ -96,3 +100,4 @@ importar o reemplazar.
 | 5 | Mis diagramas, persistencia y traslado local | [Recibo DB-02](../../../evidence/nodia-db-local-storage-transfer-20261212.md) | Operaciones verificadas desde la interfaz local |
 | 6 | Lienzo, inspector, historial y DBML | [Recibo DB-03](../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición verificada desde la interfaz local |
 | 7 | Importación, exportación y datos sintéticos | [Recibo DB-04](../../../evidence/nodia-db-formats-20261212.md) | Formatos verificados en el editor y consumidores de laboratorio |
+| 8 | Uso local sin red y enlaces históricos | [Recibo DB-05](../../../evidence/nodia-db-compatibility-20261212.md) | Copia portable disponible, lectura remota condicionada |
