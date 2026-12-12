@@ -67,8 +67,7 @@ editor anterior, el dominio público ni producción de Nodia.
 
 ## Comprobación de integración
 
-La evidencia de integración se obtiene de la ejecución de Nodia CI
-del SHA fusionado en development y del recibo del mismo artefacto en
-[Nodia DB Pages](https://github.com/oscarvalenzuela25/Nodia/actions/workflows/nodia-db-pages.yml).
-Registrar el run, intento, ZIP, digest y URL inmutable al terminar.
-Esta comprobación es independiente de los dos marcadores sintéticos.
+El [recibo de integración](nodia-db-preview-20261212.md) registra
+la configuración posterior de ambos secretos, el SHA fusionado,
+los intentos, el ZIP, el digest, la preview automática y la verificación
+del DNS privado. Se retiró el laboratorio desechable tras el rollback.

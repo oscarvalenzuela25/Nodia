@@ -8,8 +8,9 @@
 > La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-05 verificó
 > el trabajo local tras perder la red y el contrato de enlaces con
 > respuestas sintéticas. La lectura remota queda desactivada.
-> [DB-06](#db-06--encender-ci-y-ensayar-cloudflare) tiene la CI y el
-> ensayo de reversión. Falta confirmar la automatización desde Actions.
+> [DB-06](#db-06--encender-ci-y-ensayar-cloudflare) verificó la entrega
+> automática en Pages. [DB-07](#db-07--traslado-piloto-promoción-y-cierre)
+> cubre por ahora el [ensayo sintético en preview](../evidence/nodia-db-preview-20261212.md).
 > [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
@@ -624,9 +625,9 @@ cargar la página. [Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md
   digest y workflows según §6. Probar PR de código compartido,
   sólo DB, docs, origen no confiable y candidato alterado.
 - [x] Aprovisionar Pages y los dos ambientes GitHub restringidos por rama.
-- [ ] Configurar los secretos separados de Pages y verificar la primera
+- [x] Configurar los secretos separados de Pages y verificar la primera
   preview automática con el artefacto exacto de development.
-- [ ] Calificar SSL, links directos, assets 404, caché y cabeceras.
+- [x] Calificar SSL, links directos, assets 404, caché y cabeceras.
   Permitir el service worker local `/offline.js` y la lectura de módulos
   del mismo origen. Verificar MIME, integridad de recursos sin reescritura,
   actualización del worker y operación sin red desde la preview.
@@ -636,13 +637,23 @@ cargar la página. [Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md
   promoción y reversión practicada.
 
 [Operación y recuperación](../../ops/ci/nodia-db/README.md) ·
-[Evidencia DB-06](../evidence/nodia-db-pages-20261212.md). Antes del
-piloto, verificar los registros DNS con permisos de lectura de la zona.
+[Evidencia DB-06](../evidence/nodia-db-pages-20261212.md) ·
+[Entrega automática y DNS](../evidence/nodia-db-preview-20261212.md).
+La preview confirmó el worker activo y la consulta de actualización.
+El relevo efectivo entre versiones se probó en el laboratorio local.
 
 ### DB-07 — Traslado piloto, promoción y cierre
 
-- [ ] Ensayar §4.2 con datos sintéticos y luego ejecutar el piloto
-  autorizado. Validar el SHA exacto de master, desplegar, asociar
+Alcance solicitado el 2026-12-12 para esta entrega: automatización y
+ensayo en preview únicamente. Sin perfiles reales ni cambios en master,
+DNS o producción.
+
+- [x] Ensayar el traslado ZIP sintético entre orígenes de preview con
+  restauración repetida, reapertura y recuperación ante errores.
+  [Resultados por navegador](../evidence/nodia-db-preview-20261212.md).
+- [ ] Completar §4.2 con carpeta de prueba y Safari nativo antes de un
+  piloto autorizado. Verificar la protección de master y volver a
+  comprobar DNS al promover. Validar el SHA exacto de master, desplegar, asociar
   DNS y ejecutar humos desde **db.nodia-tools.cv**. Registrar
   resultados y mantener acceso al origen previo durante la convivencia.
 - [ ] Actualizar progreso, QA y notas de operación junto con las

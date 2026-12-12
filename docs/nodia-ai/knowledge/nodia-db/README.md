@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-05 verifica el trabajo sin red en la pestaña preparada y la recuperación de enlaces por archivo. Lectura remota desactivada y publicación pendiente."
+    "notes": "Preview automática verificada. DB-07 ensayó el traslado de archivos ZIP sintéticos. La lectura remota sigue desactivada y la publicación en el dominio propio queda pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -30,9 +30,10 @@
       "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
       "docs/evidence/nodia-db-editor-dbml-20261212.md",
       "docs/evidence/nodia-db-formats-20261212.md",
-      "docs/evidence/nodia-db-compatibility-20261212.md"
+      "docs/evidence/nodia-db-compatibility-20261212.md",
+      "docs/evidence/nodia-db-preview-20261212.md"
     ],
-    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. Los resultados del lector se obtuvieron con respuestas sintéticas."
+    "notes": "Chrome, Firefox y WebKit restauraron cuatro diagramas y una plantilla entre previews sin duplicados. El ensayo se limitó a datos sintéticos."
   },
   "approval": null
 }
@@ -101,3 +102,4 @@ importar o reemplazar.
 | 6 | Lienzo, inspector, historial y DBML | [Recibo DB-03](../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición verificada desde la interfaz local |
 | 7 | Importación, exportación y datos sintéticos | [Recibo DB-04](../../../evidence/nodia-db-formats-20261212.md) | Formatos verificados en el editor y consumidores de laboratorio |
 | 8 | Uso local sin red y enlaces históricos | [Recibo DB-05](../../../evidence/nodia-db-compatibility-20261212.md) | Copia portable disponible, lectura remota condicionada |
+| 9 | Portabilidad entre orígenes | [Ensayo en preview](../../../evidence/nodia-db-preview-20261212.md) | Traslado ZIP sintético verificado sin acceder a perfiles reales |

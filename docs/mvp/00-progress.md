@@ -1,10 +1,15 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB — DB-07, 2026-12-12.** Actions publicó y verificó una preview
+de development en Cloudflare. Chrome, Firefox y WebKit recuperaron
+cuatro diagramas y una plantilla de prueba en dos orígenes aislados.
+El piloto real, la protección de master y la promoción quedan pendientes.
+[Ensayo en preview](../evidence/nodia-db-preview-20261212.md).
+
 **Nodia DB — DB-06, 2026-12-12.** La CI prepara un candidato estático
 con manifiesto y digest. Cloudflare tiene un proyecto Direct Upload
 independiente del legado. Se ensayó el rollback de dos versiones en
-un destino aislado. Queda confirmar la automatización con los secretos
-de cada ambiente. El dominio canónico se reserva para DB-07.
+un destino aislado y se configuraron los dos secretos de ambiente.
 [Plan 120](120-nodia-db-migration-plan.md) · [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 
 **Nodia DB — DB-05, 2026-12-12.** El editor permite importar, editar,

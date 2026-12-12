@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-05 verifica el trabajo sin red en la pestaña preparada y la recuperación de enlaces por archivo. Lectura remota desactivada y publicación pendiente."
+    "notes": "Preview automática verificada. DB-07 ensayó el traslado de archivos ZIP sintéticos. La lectura remota sigue desactivada y la publicación en el dominio propio queda pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -30,9 +30,10 @@
       "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
       "docs/evidence/nodia-db-editor-dbml-20261212.md",
       "docs/evidence/nodia-db-formats-20261212.md",
-      "docs/evidence/nodia-db-compatibility-20261212.md"
+      "docs/evidence/nodia-db-compatibility-20261212.md",
+      "docs/evidence/nodia-db-preview-20261212.md"
     ],
-    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. Los resultados del lector se obtuvieron con respuestas sintéticas."
+    "notes": "Chrome, Firefox y WebKit restauraron cuatro diagramas y una plantilla entre previews sin duplicados. El ensayo se limitó a datos sintéticos."
   },
   "approval": null
 }
@@ -114,3 +115,4 @@ al formato anterior en los casos de traslado.
 | 6 | [Recibo DB-03](../../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición y DBML verificados, sin integración NodiaAI |
 | 7 | [Recibo DB-04](../../../../evidence/nodia-db-formats-20261212.md) | Importación, exportación y datos de prueba verificados, sin integración NodiaAI |
 | 8 | [Recibo DB-05](../../../../evidence/nodia-db-compatibility-20261212.md) | Operación local tras perder la red y enlace histórico con recuperación por archivo |
+| 9 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Traslado ZIP sintético verificado sin acceder a perfiles reales |

@@ -76,6 +76,22 @@ dos versiones productivas en un proyecto aislado, conciliar por marcador
 y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
 [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 
+## Traslado por ZIP en preview · DB-07
+
+1. Usar dos orígenes de preview independientes y un perfil vacío por
+   navegador. Cargar el ZIP sintético exportado desde el legado y el
+   [lote con plantilla](../../ops/lab/nodia-db/README.md). Repetir ambos
+   lotes. Abrir cada elemento desde Mis diagramas y recargar.
+2. Descargar el respaldo conjunto, restaurarlo dos veces en el segundo
+   origen y comprobar identidades, contenido y conteos. Comparar los
+   pares ordenados de campos de las FK y los metadatos del original.
+   Cambiar un nombre, guardar, recargar y verificar que el otro origen
+   conserva el nombre anterior.
+3. Abrir el mismo documento en dos pestañas, provocar una revisión
+   obsoleta y recuperar el borrador en una copia. Simular cuota agotada,
+   comprobar el borrador y reintentar tras retirar el fallo.
+   [Recibo y límites del ensayo](../evidence/nodia-db-preview-20261212.md).
+
 ## Rendimiento y evidencia
 
 - Usar `scale-100.json` y `scale-500.json`, tres pasadas
