@@ -76,6 +76,49 @@ escritura de IndexedDB del perfil de prueba. Se conservó el borrador y
 se recuperó tras reintentar y recargar. Se cerraron los navegadores.
 Los registros de prueba están fuera de Git en output/playwright/db07/.
 
+## DB-07 · Carpeta física en Chrome
+
+En Windows se usó Chrome for Testing Canary 161.0.8215.0 con un perfil
+aislado. Se copió el [JSON de laboratorio](../../ops/lab/nodia-db/folder/Levantamiento%20de%20campo.json)
+a una carpeta temporal con nombre de archivo `synthetic.json` e ID
+`native-folder-probe`. Se automatizó el selector de directorio con CDP.
+
+1. En `0bdc64a1` se conectó la carpeta desde Mis diagramas. Tras abrir
+   `/diagrams/file/synthetic.json` y recargar, el permiso de lectura era
+   `granted` y el de escritura `prompt`.
+2. Se concedió escritura en un selector independiente con gesto de usuario
+   y `mode: "readwrite"`. Queda sin acreditar el diálogo de concesión de
+   escritura desde el editor. Con autoguardado apagado se modificó el nombre
+   y se pulsó Guardar. Se comprobó el JSON en disco y tras recargar.
+   Se conservaron ID, tablas, ambos pares ordenados de la FK compuesta
+   y viewport (-120, 44) con zoom 0,85. Cambiaron nombre y fecha de edición.
+   Las listas ausentes de tipos y enumeraciones se normalizaron a listas vacías.
+3. Una edición externa del nombre provocó un conflicto al guardar.
+   Se conservaron el borrador y la edición en disco. Tras confirmar el
+   descarte y reabrir apareció el nombre externo.
+4. Tras reiniciar, ambos permisos volvieron a `prompt` y el editor ofreció
+   reautorizar. Se recuperó lectura con Cambiar carpeta. El segundo origen
+   `f989f8d0` en el mismo perfil carecía de conexión. Seleccionar allí la
+   carpeta permitió abrir el mismo archivo. Se retiró la copia temporal.
+
+## DB-07 · Safari nativo
+
+En [macOS 15](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49015906051)
+y [macOS 26](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49016049238)
+SafariDriver seleccionó el ZIP pero `file.arrayBuffer()` devolvió
+`NotReadableError` en un control independiente del importador. La
+selección manual desde disco queda pendiente.
+
+En macOS 26, Safari 27.2 abrió la preview `0bdc64a1` con biblioteca
+vacía y mostró el aviso de carpetas no disponibles. Se entregaron al
+control del editor los bytes del [ZIP sintético](../../ops/lab/nodia-db/generate-backup.py)
+como `File` en memoria. Se importaron dos diagramas y una plantilla.
+Al repetir se reconoció el recibo previo. Persistieron tres elementos
+únicos. Se comprobó el título y la ruta de cada uno tras recargar,
+incluido `legacy-diagram-number-42`. El [ensayo](../../ops/lab/nodia-db/safari-preview.py)
+usa una sesión desechable. La [suite](../QA/nodiaDB.md) separa la
+prueba de disco de la restauración en memoria.
+
 ## Operación y límites
 
 Se configuraron dos tokens de cuenta distintos con Pages Write, sin
@@ -88,12 +131,15 @@ probó con una publicación. El flujo productivo sigue siendo manual.
 El panel de la zona mostró cuatro registros, sin nombre db, comodín
 ni CAA. No se modificó DNS. Antes de producción se requiere volver
 a verificar la zona y resolver la ausencia de protección de master.
-Las ramas difieren en otros productos. Evaluar la promoción aislada.
+El [PR aislado 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
+parte de master `78694c918` e incorpora los aportes de DB de los PR 211
+y 213. La preview corresponde al SHA de development indicado arriba.
+El PR conserva el código fuente del editor y cambia la instalación de
+Client y DB a `npm ci --install-links`. Así se respeta el lockfile sin
+incluir archivos `.npmrc` prohibidos en el paquete de producción.
 
 Por alcance del usuario se excluyen perfiles reales, cambios de rama
-productiva y asociación del dominio. Pendientes de DB-07 quedan la
-carpeta con permisos reales de prueba, Safari nativo, el piloto autorizado,
-la publicación y la comprobación del dominio. El ensayo cubre ZIP.
+productiva y asociación del dominio. El PR queda en borrador.
 Las preferencias y los permisos de carpeta pertenecen a cada origen.
 Conservar el respaldo y el editor anterior. Recargar el legado tras
 guardar y antes de exportar, pues su exportador reutiliza el mismo

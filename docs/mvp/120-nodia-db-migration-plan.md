@@ -10,7 +10,8 @@
 > respuestas sintéticas. La lectura remota queda desactivada.
 > [DB-06](#db-06--encender-ci-y-ensayar-cloudflare) verificó la entrega
 > automática en Pages. [DB-07](#db-07--traslado-piloto-promoción-y-cierre)
-> cubre por ahora el [ensayo sintético en preview](../evidence/nodia-db-preview-20261212.md).
+> cubre el [ensayo sintético en preview](../evidence/nodia-db-preview-20261212.md)
+> y el [PR aislado a master](https://github.com/oscarvalenzuela25/Nodia/pull/214) en borrador.
 > [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
@@ -646,16 +647,26 @@ El relevo efectivo entre versiones se probó en el laboratorio local.
 
 ### DB-07 — Traslado piloto, promoción y cierre
 
-Alcance solicitado el 2026-12-12 para esta entrega: automatización y
-ensayo en preview únicamente. Sin perfiles reales ni cambios en master,
-DNS o producción.
+El 2026-12-12 el usuario autorizó pruebas sintéticas y un PR aislado
+a master para revisión. Quedan fuera la fusión, los cambios de protección,
+los perfiles reales, DNS y producción.
 
 - [x] Ensayar el traslado ZIP sintético entre orígenes de preview con
   restauración repetida, reapertura y recuperación ante errores.
   [Resultados por navegador](../evidence/nodia-db-preview-20261212.md).
-- [ ] Completar §4.2 con carpeta de prueba y Safari nativo antes de un
-  piloto autorizado. Verificar la protección de master y volver a
-  comprobar DNS al promover. Validar el SHA exacto de master, desplegar, asociar
+- [x] Probar carpeta física sintética en Chrome, escritura, cambio
+  externo, reconexión tras reiniciar y nueva selección en otro origen.
+- [x] Probar en Safari nativo el aviso de carpeta no disponible,
+  restauración sintética en memoria, repetición y reapertura tras recargar.
+- [x] Abrir el [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
+  desde master con los cambios de DB y sus dependencias.
+- [ ] Seleccionar manualmente el ZIP desde disco en Safari y completar
+  el caso P03 de la [suite](../QA/nodiaDB.md). SafariDriver devolvió
+  `NotReadableError` también en un control independiente.
+- [ ] Con autorización para datos reales, ejecutar §4.2 y registrar
+  comparación, recuperación y decisión del piloto antes de promover.
+- [ ] Verificar la protección de master y volver a comprobar DNS al
+  promover. Validar el SHA exacto de master, desplegar, asociar
   DNS y ejecutar humos desde **db.nodia-tools.cv**. Registrar
   resultados y mantener acceso al origen previo durante la convivencia.
 - [ ] Actualizar progreso, QA y notas de operación junto con las

@@ -76,7 +76,7 @@ dos versiones productivas en un proyecto aislado, conciliar por marcador
 y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
 [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 
-## Traslado por ZIP en preview · DB-07
+## Traslado por ZIP y carpeta en preview · DB-07
 
 1. Usar dos orígenes de preview independientes y un perfil vacío por
    navegador. Cargar el ZIP sintético exportado desde el legado y el
@@ -90,7 +90,22 @@ y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
 3. Abrir el mismo documento en dos pestañas, provocar una revisión
    obsoleta y recuperar el borrador en una copia. Simular cuota agotada,
    comprobar el borrador y reintentar tras retirar el fallo.
-   [Recibo y límites del ensayo](../evidence/nodia-db-preview-20261212.md).
+4. En Chromium conectar una carpeta temporal con una copia del JSON
+   de laboratorio. Registrar permisos antes y después de guardar desde
+   el editor. Contrastar ID, FK compuesta y viewport en disco. Cambiar
+   el nombre externamente antes de un segundo guardado y comprobar que
+   persisten el cambio externo y el borrador. Reiniciar y repetir la
+   conexión desde otro origen con el mismo perfil. Retirar la copia.
+5. En Safari nativo con perfil vacío abrir Mis diagramas y verificar
+   el aviso de carpeta no disponible. Seleccionar desde disco el ZIP de
+   [laboratorio](../../ops/lab/nodia-db/README.md) con el selector del
+   editor. Aplicar dos veces. Esperar tres importados, después el aviso
+   de operación ya aplicada. Reabrir ambos diagramas y la plantilla,
+   recargar y contrastar sus rutas y títulos. Registrar por separado
+   selección desde disco y restauración si el controlador solo permitió
+   un archivo en memoria. Cerrar y retirar el perfil de laboratorio.
+
+[Recibo y límites del ensayo](../evidence/nodia-db-preview-20261212.md).
 
 ## Rendimiento y evidencia
 

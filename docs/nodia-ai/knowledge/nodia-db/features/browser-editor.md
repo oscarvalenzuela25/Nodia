@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 9,
+  "revision": 10,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Preview automática verificada. DB-07 ensayó el traslado de archivos ZIP sintéticos. La lectura remota sigue desactivada y la publicación en el dominio propio queda pendiente."
+    "notes": "DB-07 verificó ZIP entre orígenes de preview y carpeta física en Chrome. Safari restauró un ZIP sintético en memoria. Queda pendiente su selección manual desde disco. La lectura remota sigue desactivada y la publicación en el dominio propio queda pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -116,3 +116,4 @@ al formato anterior en los casos de traslado.
 | 7 | [Recibo DB-04](../../../../evidence/nodia-db-formats-20261212.md) | Importación, exportación y datos de prueba verificados, sin integración NodiaAI |
 | 8 | [Recibo DB-05](../../../../evidence/nodia-db-compatibility-20261212.md) | Operación local tras perder la red y enlace histórico con recuperación por archivo |
 | 9 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Traslado ZIP sintético verificado sin acceder a perfiles reales |
+| 10 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Carpeta física en Chrome y ZIP en memoria en Safari. Selección manual en Safari pendiente |

@@ -1,8 +1,8 @@
 name: Nodia DB native Safari preview
 
 on:
-  push:
-    branches: [codex/nodia-db-release]
+  pull_request:
+    branches: [master, development]
     paths:
       - .github/workflows/nodia-db-safari.yml
       - ops/lab/nodia-db/safari-preview.py

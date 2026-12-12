@@ -2,6 +2,22 @@
 
 Estos datos sintéticos fijan contratos del editor en el [Plan 120](../../../docs/mvp/120-nodia-db-migration-plan.md#db-00--fijar-la-línea-base-y-los-requisitos-de-paridad). El contrato se contrastó con el árbol Nodia-DB `92882d5eadcc6a6ef2a950d56439fa8667de5a77` y sus dependencias bloqueadas. Los diagramas, textos, SQL y generadores se escribieron para este laboratorio. El [manifiesto](manifest.json) registra entradas, expectativas de referencia y hashes de salidas generadas.
 
+## Restauración en Safari · DB-07
+
+El [workflow de Safari](../../../.github/workflows/nodia-db-safari.yml)
+ejecuta el [ensayo](safari-preview.py) en macOS 26 al cambiar el flujo,
+el script o sus entradas en un PR a master o development. Por defecto
+comprueba la preview histórica de DB-07. Para otra preview usar el despacho
+manual cuando el flujo esté en la rama predeterminada. Indicar los ocho
+dígitos hexadecimales del despliegue de Pages, SHA completo, ID de CI
+e intento. Deben coincidir con `/nodia-db-build.json`. El flujo sólo
+lee la preview pública y utiliza el ZIP generado en el runner.
+
+Si SafariDriver devuelve `NotReadableError` en un selector independiente,
+el resumen registra la limitación y el script entrega al editor un
+`File` en memoria. Un fallo del importador detiene el ensayo. Para
+acreditar la selección manual seguir la [suite](../../../docs/QA/nodiaDB.md).
+
 ## Generación y comprobación
 
 Desde la raíz del worktree, con Node 24 y Python 3.
