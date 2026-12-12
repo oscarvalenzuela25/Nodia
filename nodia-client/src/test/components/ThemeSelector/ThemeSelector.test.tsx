@@ -22,7 +22,7 @@ describe("ThemeSelector", () => {
     });
 
     render(<ThemeSelector />);
-    const checkbox = screen.getByRole("checkbox", { hidden: true });
+    const checkbox = screen.getByRole("checkbox", { name: "Cambiar tema" });
     expect(checkbox).toBeInTheDocument();
     expect(checkbox).toBeChecked();
   });
@@ -35,11 +35,11 @@ describe("ThemeSelector", () => {
     });
 
     render(<ThemeSelector />);
-    const checkbox = screen.getByRole("checkbox", { hidden: true });
+    const checkbox = screen.getByRole("checkbox", { name: "Cambiar tema" });
     expect(checkbox).not.toBeChecked();
   });
 
-  it("should call handleToggleThemeType when clicked", async () => {
+  it("should call handleToggleThemeType with a pointer or keyboard", async () => {
     const handleToggleThemeType = vi.fn();
     vi.mocked(useThemeStore).mockReturnValue({
       themeType: "light",
@@ -50,9 +50,13 @@ describe("ThemeSelector", () => {
     const user = userEvent.setup();
     render(<ThemeSelector />);
     
-    const label = screen.getByLabelText("Cambiar tema");
-    await user.click(label);
+    const toggle = screen.getByRole("checkbox", { name: "Cambiar tema" });
+    await user.tab();
+    expect(toggle).toHaveFocus();
+    await user.keyboard(" ");
 
     expect(handleToggleThemeType).toHaveBeenCalledTimes(1);
+    await user.click(toggle);
+    expect(handleToggleThemeType).toHaveBeenCalledTimes(2);
   });
 });

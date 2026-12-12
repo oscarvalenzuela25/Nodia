@@ -3,7 +3,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { checks, classifyChanges, githubOutputs, parseNameStatus, summary } from './classify-changes.mjs';
-import { isSha, requireCd, safeFailure } from './cd-github.mjs';
+import { isSha, repository, requireCd, safeFailure } from './cd-github.mjs';
 import { isGeminiRuntimeProof } from './gemini-runtime-proof.mjs';
 
 export const unmanagedRuntimeError = 'unmanaged_runtime_change_requires_coordinated_rollout';
@@ -36,6 +36,19 @@ export function selectChecks({ repo = process.cwd(), base, head, clientBase, ser
   if (forceClient) { result.client = true; result.reasons.client = [...new Set([...result.reasons.client, 'production_public_config_changed'])].sort(); }
   result.docs_only = result.docs && checks.every(flag => flag === 'docs' || !result[flag]);
   return result;
+}
+
+// DB can be built explicitly for the current integration commit even after a docs-only push.
+// Pull requests exercise the same validation with no promotable artifact.
+export function withDbCandidate(selection, environment) {
+  const trustedRef = environment.GITHUB_REPOSITORY === repository &&
+    ['refs/heads/development', 'refs/heads/master'].includes(environment.GITHUB_REF);
+  const manual = trustedRef && environment.GITHUB_EVENT_NAME === 'workflow_dispatch';
+  if (manual) {
+    return { ...selection, nodia_db: true, docs_only: false, nodia_db_candidate: true,
+      reasons: { ...selection.reasons, nodia_db: [...selection.reasons.nodia_db, 'manual_db_build'] } };
+  }
+  return { ...selection, nodia_db_candidate: trustedRef && environment.GITHUB_EVENT_NAME === 'push' && selection.nodia_db };
 }
 export function unmanagedRuntimePaths({ repo = process.cwd(), base, head }) {
   ancestor(repo, base, head);
@@ -102,8 +115,9 @@ function argumentsFor(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { githubOutput, summaryFile, ...options } = argumentsFor(process.argv.slice(2));
-    const result = selectChecks({ ...options, productionPush: process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF === 'refs/heads/master' });
-    if (githubOutput) fs.appendFileSync(githubOutput, githubOutputs(result));
+    const result = withDbCandidate(selectChecks({ ...options,
+      productionPush: process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF === 'refs/heads/master' }), process.env);
+    if (githubOutput) fs.appendFileSync(githubOutput, githubOutputs(result) + `nodia_db_candidate=${result.nodia_db_candidate}\n`);
     if (summaryFile) fs.appendFileSync(summaryFile, summary(result) + (result.client_baseline ?
       `\nEffective production baselines: Client \`${result.client_baseline}\`; Server \`${result.server_baseline}\`.\n` : ''));
     console.log(JSON.stringify(result));

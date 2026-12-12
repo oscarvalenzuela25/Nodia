@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import test from 'node:test';
-import { selectChecks, unmanagedRuntimePaths, ancestor, deploymentPlan, serverContentEquivalenceAllowed } from './cd-selection.mjs';
+import { selectChecks, unmanagedRuntimePaths, ancestor, deploymentPlan, serverContentEquivalenceAllowed, withDbCandidate } from './cd-selection.mjs';
+import { checks } from './classify-changes.mjs';
 
 function fixture(t) {
   const repo = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'nodia-selection-'));
@@ -22,8 +23,34 @@ function fixture(t) {
     'docs/mvp/nodia-ai-v1-tool-catalog.extensions.json', 'docs/evidence/scripts/validate-nodia-ai-ai04.cjs']) write(name, '{}\n');
   return { repo, write, commit, git };
 }
-const result = selected => ({ ...Object.fromEntries(['client','server','contracts','native','python','docs','ci'].map(key => [key, selected.includes(key)])),
-  reasons: Object.fromEntries(['client','server','contracts','native','python','docs','ci'].map(key => [key, []])), docs_only: selected.join() === 'docs' });
+const result = selected => ({ ...Object.fromEntries(checks.map(key => [key, selected.includes(key)])),
+  reasons: Object.fromEntries(checks.map(key => [key, []])), docs_only: selected.join() === 'docs' });
+
+test('only DB pushes and manual builds on the official integration branches can publish a DB candidate', () => {
+  for (const branch of ['development', 'master']) {
+    const env = { GITHUB_REPOSITORY: 'oscarvalenzuela25/Nodia', GITHUB_REF: 'refs/heads/' + branch, GITHUB_EVENT_NAME: 'push' };
+    assert.equal(withDbCandidate(result(['client', 'nodia_db']), env).nodia_db_candidate, true);
+    assert.equal(withDbCandidate(result(['docs']), env).nodia_db_candidate, false);
+    const manual = withDbCandidate(result(['docs']), { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch' });
+    assert.equal(manual.nodia_db_candidate, true);
+    assert.equal(manual.nodia_db, true);
+    assert.equal(manual.docs_only, false);
+    assert.deepEqual(manual.reasons.nodia_db, ['manual_db_build']);
+    for (const overrides of [
+      { GITHUB_REPOSITORY: 'fork/Nodia' },
+      { GITHUB_REPOSITORY: 'fork/Nodia', GITHUB_EVENT_NAME: 'workflow_dispatch' },
+      { GITHUB_REF: 'refs/tags/' + branch },
+      { GITHUB_REF: 'refs/heads/feature', GITHUB_EVENT_NAME: 'workflow_dispatch' },
+      { GITHUB_EVENT_NAME: 'pull_request' },
+      { GITHUB_EVENT_NAME: 'pull_request_target' },
+    ]) {
+      const untrusted = withDbCandidate(result(['nodia_db']), { ...env, ...overrides });
+      assert.equal(untrusted.nodia_db_candidate, false);
+      assert.equal(untrusted.nodia_db, true);
+      assert.equal(withDbCandidate(result(['docs']), { ...env, ...overrides }).docs_only, true);
+    }
+  }
+});
 
 test('deployed backlog and config drift expand ordinary checks without reducing event selections', t => {
   const f = fixture(t), baseline = f.commit(); f.write('client'); const eventBase = f.commit(); f.write('docs-fixture'); const head = f.commit();

@@ -1,0 +1,16 @@
+{
+  "toggle_theme": "Toggle light and dark mode",
+  "theme_selector": "Application theme",
+  "theme_selector_label": "Choose theme: {{theme}}",
+  "theme_search": "Search themes",
+  "theme_search_placeholder": "Theme name…",
+  "theme_no_matches": "No themes match your search.",
+  "theme_changed": "Theme updated",
+  "theme_save_error": "Could not save the theme",
+  "theme_mode_changed": "Color mode updated",
+  "toggle_language": "Change language",
+  "toggle_language_label": "{{language}} · Change language",
+  "language_english_fallback": "{{language}} (English interface)",
+  "language_changed": "Language updated",
+  "language_save_error": "Could not change the language"
+}

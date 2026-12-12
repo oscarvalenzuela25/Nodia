@@ -1,0 +1,32 @@
+{
+  "title": "DBML",
+  "label": "Código DBML",
+  "close": "Cerrar DBML",
+  "apply": "Aplicar DBML",
+  "retry": "Reintentar validación",
+  "checking": "Validando DBML…",
+  "ready": "Borrador válido",
+  "clean": "DBML sincronizado",
+  "error": "Corrige los problemas antes de aplicar.",
+  "outdated": "El esquema o el motor cambió desde que escribiste este borrador. El texto se conserva.",
+  "reload": "Cargar DBML actual",
+  "keep": "Conservar borrador",
+  "reloadConfirm": "Cargar DBML actual reemplazará el texto de este borrador.",
+  "problemCount_one": "{{count}} problema",
+  "problemCount_other": "{{count}} problemas",
+  "position": "Línea {{line}}, columna {{column}}",
+  "confirmRemove_one": "La aplicación quitará {{count}} elemento del esquema.",
+  "confirmRemove_other": "La aplicación quitará {{count}} elementos del esquema.",
+  "confirmApply": "Confirmar cambios",
+  "cancel": "Cancelar",
+  "readOnly": "DBML de solo lectura",
+  "problem": {
+    "syntax": "Sintaxis DBML inválida",
+    "limit": "El código supera el límite de 2 MiB.",
+    "unsupported": "Esta construcción queda fuera de la edición DBML disponible.",
+    "identity": "Esta identidad ya está asociada a una declaración.",
+    "reference": "Los extremos de la relación deben existir y tener pares de campos distintos.",
+    "dependent": "Un elemento referenciado debe conservarse. Revisa la vista o tabla indicada.",
+    "worker": "El validador DBML no respondió. Puedes reintentar con el mismo borrador."
+  }
+}
