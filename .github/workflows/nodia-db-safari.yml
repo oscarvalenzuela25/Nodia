@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/nodia-db-safari.yml
       - ops/lab/nodia-db/safari-preview.py
+      - ops/lab/nodia-db/safari-picker.swift
       - ops/lab/nodia-db/generate-backup.py
       - ops/lab/nodia-db/drawdb-numeric.ddb
       - ops/lab/nodia-db/folder/Levantamiento de campo.json
@@ -43,11 +44,6 @@ jobs:
           sparse-checkout: ops/lab/nodia-db
       - name: Prepare synthetic legacy ZIP
         run: python3 -I ops/lab/nodia-db/generate-backup.py
-      - name: Check availability of native macOS and simulator UI testing
-        run: |
-          swift -e 'import ApplicationServices; print("Accessible GUI", AXIsProcessTrusted(), "Key input", CGPreflightPostEventAccess())'
-          xcrun simctl list devices available | head -30
-          ruby -rxcodeproj -e 'puts Xcodeproj::VERSION'
       - name: Enable Safari WebDriver on the ephemeral runner
         run: sudo /usr/bin/safaridriver --enable
       - name: Restore, repeat and reopen in isolated Safari
@@ -56,4 +52,8 @@ jobs:
           SOURCE_SHA: ${{ inputs.source_sha || '7362d328db0fe348ee0d7ce0aa1477044dfa1bae' }}
           CI_RUN_ID: ${{ inputs.ci_run_id || '49010666352' }}
           CI_RUN_ATTEMPT: ${{ inputs.ci_run_attempt || '2' }}
-        run: python3 -I ops/lab/nodia-db/safari-preview.py
+        run: |
+          cd ops/lab/nodia-db
+          origin=$(python3 -c 'from importlib import import_module; print(import_module("safari-preview").preview())' | tail -1)
+          open -a Safari "$origin/"
+          swift safari-picker.swift "$origin" "$(cd ../../../.tmp/nodia-db-fixtures && pwd)/legacy-backup.zip"
