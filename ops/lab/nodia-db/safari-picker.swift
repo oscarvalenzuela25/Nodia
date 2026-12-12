@@ -21,7 +21,7 @@ func attribute(_ item: AXUIElement, _ key: String) -> AnyObject? {
 func role(_ item: AXUIElement) -> String { attribute(item, "AXRole") as? String ?? "" }
 func text(_ item: AXUIElement) -> String {
     for key in ["AXTitle", "AXDescription", "AXValue"] {
-        if let value = attribute(item, key) as? String, !value.isEmpty { return value }
+        if let value = attribute(item, key) as? String, !value.isEmpty { return value.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{200B}"))) }
     }
     return ""
 }
@@ -42,7 +42,7 @@ func wait(_ label: String, _ check: (AXUIElement) -> Bool) -> AXUIElement {
         }
         Thread.sleep(forTimeInterval: 0.25)
     } while Date() < limit
-    for item in tree(app).prefix(160) {
+    for item in tree(app).prefix(200) {
         print("UI TEST", role(item), text(item).prefix(85))
     }
     fflush(stdout)
@@ -58,7 +58,7 @@ func page(_ path: String) {
 }
 
 func press(_ label: String) {
-    let node = wait(label) { role($0) == "AXButton" && text($0) == label }
+    let node = wait(label) { ["AXButton", "AXPopUpButton"].contains(role($0)) && text($0) == label && (attribute($0, "AXEnabled") as? Bool != false) }
     guard AXUIElementPerformAction(node, kAXPressAction as CFString) == .success else { fatalError(label) }
 }
 
@@ -69,7 +69,7 @@ func key(_ code: CGKeyCode, _ flags: CGEventFlags = []) {
         event.flags = flags
         event.post(tap: .cghidEventTap)
     }
-    Thread.sleep(forTimeInterval: 0.6)
+    Thread.sleep(forTimeInterval: 0.9)
 }
 
 page("/")
@@ -78,7 +78,7 @@ _ = labelled("This browser has no saved diagrams yet")
 _ = labelled("This browser cannot connect folders")
 for result in ["3 imported", "This import was already applied"] {
     press("Import file")
-    _ = wait("Open panel") { role($0) == "AXSheet" }
+    _ = wait("Open panel") { role($0) == "AXSheet" || (role($0) == "AXButton" && text($0) == "Open") }
     key(5, [.maskCommand, .maskShift]) // Go to Folder
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(archive, forType: .string)
