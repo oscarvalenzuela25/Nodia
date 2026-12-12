@@ -1,0 +1,54 @@
+name: Nodia DB native Safari preview
+
+on:
+  push:
+    branches: [codex/nodia-db-release]
+    paths:
+      - .github/workflows/nodia-db-safari.yml
+      - ops/lab/nodia-db/safari-preview.py
+      - ops/lab/nodia-db/generate-backup.py
+      - ops/lab/nodia-db/drawdb-numeric.ddb
+      - ops/lab/nodia-db/folder/Levantamiento de campo.json
+  workflow_dispatch:
+    inputs:
+      deployment:
+        description: Immutable Pages preview ID (first eight hexadecimal digits)
+        required: true
+        default: '0bdc64a1'
+      source_sha:
+        description: Development build commit
+        required: true
+        default: '7362d328db0fe348ee0d7ce0aa1477044dfa1bae'
+      ci_run_id:
+        description: Nodia CI run
+        required: true
+        default: '49010666352'
+      ci_run_attempt:
+        description: Nodia CI attempt
+        required: true
+        default: '2'
+
+permissions:
+  contents: read
+
+jobs:
+  safari:
+    if: github.repository == 'oscarvalenzuela25/Nodia'
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: ops/lab/nodia-db
+      - name: Prepare synthetic legacy ZIP
+        run: python3 -I ops/lab/nodia-db/generate-backup.py
+      - name: Enable Safari WebDriver on the ephemeral runner
+        run: sudo /usr/bin/safaridriver --enable
+      - name: Restore, repeat and reopen in isolated Safari
+        env:
+          DEPLOYMENT: ${{ inputs.deployment || '0bdc64a1' }}
+          SOURCE_SHA: ${{ inputs.source_sha || '7362d328db0fe348ee0d7ce0aa1477044dfa1bae' }}
+          CI_RUN_ID: ${{ inputs.ci_run_id || '49010666352' }}
+          CI_RUN_ATTEMPT: ${{ inputs.ci_run_attempt || '2' }}
+        run: python3 -I ops/lab/nodia-db/safari-preview.py
