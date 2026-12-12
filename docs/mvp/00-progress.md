@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB — DB-06, 2026-12-12.** La CI prepara un candidato estático
+con manifiesto y digest. Cloudflare tiene un proyecto Direct Upload
+independiente del legado. Se ensayó el rollback de dos versiones en
+un destino aislado. Queda confirmar la automatización con los secretos
+de cada ambiente. El dominio canónico se reserva para DB-07.
+[Plan 120](120-nodia-db-migration-plan.md) · [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
+
 **Nodia DB — DB-05, 2026-12-12.** El editor permite importar, editar,
 guardar y exportar sin red después de preparar la pestaña. El contrato
 de enlaces se verificó con respuestas sintéticas. Sin un servicio HTTPS

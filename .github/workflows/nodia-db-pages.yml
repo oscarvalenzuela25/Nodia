@@ -1,0 +1,150 @@
+name: Nodia DB Pages
+
+on:
+  workflow_run:
+    workflows: [Nodia CI]
+    types: [completed]
+    branches: [development]
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: Successful Nodia CI run on this branch
+        type: string
+        required: true
+      ci_run_attempt:
+        description: Exact CI attempt
+        type: string
+        required: true
+      operation:
+        description: Publish, verify without writing, or restore a retained production release
+        type: choice
+        options: [publish, reconcile, rollback]
+        required: true
+      target_id:
+        description: For rollback only, retained production deployment ID matching the CI artifact
+        type: string
+      current_id:
+        description: For rollback only, production deployment ID observed before approval
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: nodia-db-pages-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  CI_ID: ${{ inputs.ci_run_id || github.event.workflow_run.id }}
+  CI_ATTEMPT: ${{ inputs.ci_run_attempt || github.event.workflow_run.run_attempt }}
+  OPERATION: ${{ inputs.operation || 'publish' }}
+  TARGET_ID: ${{ inputs.target_id }}
+  CURRENT_ID: ${{ inputs.current_id }}
+
+jobs:
+  gate:
+    if: >-
+      ${{ github.repository == 'oscarvalenzuela25/Nodia' &&
+        ((github.event_name == 'workflow_dispatch' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/development')) ||
+        (github.event_name == 'workflow_run' && github.ref == 'refs/heads/development' &&
+          github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_branch == 'development' &&
+          github.event.workflow_run.head_repository.full_name == github.repository)) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    outputs:
+      status: ${{ steps.check.outputs.status }}
+      candidate: ${{ steps.check.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.2'
+      - name: Check source run, attempt, current ref and artifact identity
+        id: check
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node ops/ci/nodia-db/release.mjs gate
+
+  deliver:
+    needs: gate
+    if: needs.gate.outputs.status == 'verified'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ github.ref_name == 'master' && 'nodia-db-production' || 'nodia-db-preview' }}
+    env:
+      EXPECTED_CANDIDATE: ${{ needs.gate.outputs.candidate }}
+    outputs:
+      intent: ${{ steps.plan.outputs.intent }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.2'
+      - name: Download and inspect ZIP without Pages credentials
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node ops/ci/nodia-db/release.mjs inspect
+      - name: Install pinned Pages CLI from the trusted checkout
+        if: env.OPERATION == 'publish'
+        run: npm ci --prefix ops/ci/ecommerce-pages-tools --ignore-scripts --no-audit --no-fund
+      - name: Read project and prepare a single submission
+        id: plan
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NODIA_DB_PAGES_PROJECT: ${{ vars.NODIA_DB_PAGES_PROJECT }}
+        run: node ops/ci/nodia-db/release.mjs plan
+      - name: Record intent and previous deployment before submission
+        if: steps.plan.outputs.operation != 'observe'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.plan.outputs.key }}
+          path: ${{ runner.temp }}/db-intent.json
+          if-no-files-found: error
+          retention-days: 90
+      - name: Recheck head, baseline and package before one Pages write
+        if: steps.plan.outputs.operation != 'observe'
+        env:
+          PAGES_INTENT: ${{ steps.plan.outputs.intent }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NODIA_DB_PAGES_PROJECT: ${{ vars.NODIA_DB_PAGES_PROJECT }}
+        run: node ops/ci/nodia-db/release.mjs submit
+
+  verify:
+    needs: [gate, deliver]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ github.ref_name == 'master' && 'nodia-db-production' || 'nodia-db-preview' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.22.2'
+      - name: Reconcile marker, check deployment and verify HTTPS bytes
+        env:
+          EXPECTED_CANDIDATE: ${{ needs.gate.outputs.candidate }}
+          PAGES_INTENT: ${{ needs.deliver.outputs.intent }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          NODIA_DB_PAGES_PROJECT: ${{ vars.NODIA_DB_PAGES_PROJECT }}
+        run: node ops/ci/nodia-db/release.mjs verify
+      - name: Retain delivery evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nodia-db-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/db-receipt.json
+          if-no-files-found: warn
+          retention-days: 90

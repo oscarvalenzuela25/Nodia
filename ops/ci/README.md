@@ -220,12 +220,13 @@ mover el dominio estable.
 ## Cómo decide qué comprobar
 
 El detector calcula el cambio y sus dependencias. Sus salidas son booleanos
-explícitos: `client`, `server`, `python`, `native`, `contracts`, `docs`, `ci` y
+explícitos: `client`, `server`, `ecommerce`, `nodia_db`, `python`, `native`, `contracts`, `docs`, `ci` y
 `docs_only`. No basta con mirar si apareció una carpeta en el diff.
 
 | Cambio | Criterio de validación |
 | --- | --- |
 | Client | Lint, build con TypeScript y pruebas del frontend |
+| Nodia DB | Tipos, lint, pruebas, build y manifiesto offline. El paquete de preferencias activa también Client. [Entrega de Pages](nodia-db/README.md) |
 | Server/API/Worker | Lint, build completo, pruebas y contratos compilados pertinentes |
 | Python | Pruebas offline del microservicio y sus dependencias compartidas |
 | Host nativo | Checks de Rust cuando cambien sus fuentes o contratos |
@@ -244,8 +245,8 @@ en verde un error del detector ni una prueba omitida indebidamente.
 
 ## Qué instala y ejecuta el workflow
 
-Todos los jobs utilizan **Ubuntu 24.04 estándar hospedado por GitHub**. Hay ocho
-jobs: `production-baselines`, `changes`, `production-client-config`, `client`, `server`, `python`, `native` y `ci`. `contracts` es una
+Todos los jobs utilizan **Ubuntu 24.04 estándar hospedado por GitHub**. Hay diez
+jobs: `production-baselines`, `changes`, `production-client-config`, `client`, `server`, `ecommerce`, `nodia_db`, `python`, `native` y `ci`. `contracts` es una
 salida del detector que selecciona Server, no otro job. Tampoco hay un job `docs`:
 un cambio realmente docs-only pasa por los checks ligeros y el agregador final.
 Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks.

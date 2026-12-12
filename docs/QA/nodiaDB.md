@@ -65,6 +65,17 @@ Comprobar que la caché contiene sólo módulos públicos con huella.
 | P12 · Enlace histórico | Abrir `/?shareId=…` sin servicio y con un ID repetido. En laboratorio interceptar 200, 404, identidad distinta, caída, reintento y timeout. Crear una copia, recargarla y descargar JSON. | El lector deshabilitado no hace solicitudes. La copia confirmada conserva `loadedFromGistId`, recibe ID local nuevo y mantiene el tema al salir del enlace. Los fallos permiten importar un archivo. Separar los resultados simulados de cualquier prueba de un servicio real. |
 | P13 · Extensiones del legado | Usar SQL con error del parser y comprobar que el alcance de la aplicación publicada coincide con el editor autónomo. | El editor manual muestra el diagnóstico y conserva el borrador. IA, colaboración y guardado remoto constan en el inventario histórico. |
 
+## QA-CD de DB-06
+
+Validar en PR los cambios del editor, del paquete compartido y de
+documentación aislada. Comprobar que una rama ajena, un intento distinto
+o un ZIP alterado impiden el envío. En la URL inmutable de preview
+comprobar noindex, HTTPS, rutas profundas, MIME, cabeceras y 404 de
+assets. Repetir el caso de pérdida de red con datos sintéticos. Ensayar
+dos versiones productivas en un proyecto aislado, conciliar por marcador
+y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
+[Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
+
 ## Rendimiento y evidencia
 
 - Usar `scale-100.json` y `scale-500.json`, tres pasadas

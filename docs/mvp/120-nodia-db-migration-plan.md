@@ -8,7 +8,9 @@
 > La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-05 verificó
 > el trabajo local tras perder la red y el contrato de enlaces con
 > respuestas sintéticas. La lectura remota queda desactivada.
-> Sigue [DB-06](#db-06--encender-ci-y-ensayar-cloudflare).
+> [DB-06](#db-06--encender-ci-y-ensayar-cloudflare) tiene la CI y el
+> ensayo de reversión. Falta confirmar la automatización desde Actions.
+> [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
 > [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md) ·
@@ -386,8 +388,9 @@ shell MUI del editor. Conservar decisiones y enlaces en el ticket. Guardar captu
 
 ### 6.1. Contrato de CI y CD
 
-Usar **Cloudflare Pages Direct Upload**, proyecto propuesto `nodia-db`
-con rama de producción `master`. Reusar la disciplina de artefacto y
+Usar **Cloudflare Pages Direct Upload**, proyecto `nodia-db-editor`
+con rama de producción `master`. DB-06 comprobó que `nodia-db` ya
+pertenece al legado con Git. Reusar la disciplina de artefacto y
 comprobación previa de [Nodia CI](../../.github/workflows/ci.yml),
 [preview Ecommerce](../../.github/workflows/ecommerce-pages-preview.yml)
 y [ops/ci](../../ops/ci/README.md). La decisión y el contraste con
@@ -449,16 +452,15 @@ contrato de retención. [Eventos de Actions](https://docs.github.com/en/actions/
 
 1. El operador verifica titularidad de **nodia-tools.cv**, cuenta Pages,
    políticas y registros que ya ocupan **db.nodia-tools.cv** (incluidos
-   conflictos y CAA). Crea el proyecto Direct Upload con rama `master`.
-   Las siguientes invocaciones muestran el contrato del CLI fijado,
-   una creación por proyecto y una sola subida según el ambiente desde
+   conflictos y CAA). DB-06 creó el proyecto mediante la API de Pages
+   con rama `master`. Las siguientes invocaciones muestran el contrato
+   del CLI fijado, una sola subida según el ambiente desde
    el artefacto verificado. SOURCE_SHA y RELEASE_MARKER provienen del
    recibo de CI comprobado en CD.
 
    ~~~bash
-   wrangler pages project create nodia-db --production-branch master
-   wrangler pages deploy ./site --project-name nodia-db --branch development --commit-hash "$SOURCE_SHA" --commit-message "$RELEASE_MARKER" --commit-dirty=false
-   wrangler pages deploy ./site --project-name nodia-db --branch master --commit-hash "$SOURCE_SHA" --commit-message "$RELEASE_MARKER" --commit-dirty=false
+   wrangler pages deploy ./site --project-name nodia-db-editor --branch development --commit-hash "$SOURCE_SHA" --commit-message "$RELEASE_MARKER" --commit-dirty=false
+   wrangler pages deploy ./site --project-name nodia-db-editor --branch master --commit-hash "$SOURCE_SHA" --commit-message "$RELEASE_MARKER" --commit-dirty=false
    ~~~
 
 2. Ensayar preview con HTTPS, **noindex**, fixtures sin datos reales y
@@ -618,18 +620,24 @@ cargar la página. [Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md
 
 ### DB-06 — Encender CI y ensayar Cloudflare
 
-- [ ] Agregar clasificación, job, agregado, artefacto sellado con
+- [x] Agregar clasificación, job, agregado, artefacto sellado con
   digest y workflows según §6. Probar PR de código compartido,
-  sólo DB, docs, origen no confiable y candidato alterado. Aprovisionar
-  Pages y ejecutar la primera preview con fixture sintético.
+  sólo DB, docs, origen no confiable y candidato alterado.
+- [x] Aprovisionar Pages y los dos ambientes GitHub restringidos por rama.
+- [ ] Configurar los secretos separados de Pages y verificar la primera
+  preview automática con el artefacto exacto de development.
 - [ ] Calificar SSL, links directos, assets 404, caché y cabeceras.
   Permitir el service worker local `/offline.js` y la lectura de módulos
   del mismo origen. Verificar MIME, integridad de recursos sin reescritura,
   actualización del worker y operación sin red desde la preview.
-  Ensayar conciliación y rollback en un destino desechable apto para
+- [x] Ensayar conciliación y rollback en un destino desechable apto para
   rollback de despliegues productivos de Pages, separado del canónico.
 - **Salida:** QA-CD y recibo de build/deploy, DNS/TLS listos para la
   promoción y reversión practicada.
+
+[Operación y recuperación](../../ops/ci/nodia-db/README.md) ·
+[Evidencia DB-06](../evidence/nodia-db-pages-20261212.md). Antes del
+piloto, verificar los registros DNS con permisos de lectura de la zona.
 
 ### DB-07 — Traslado piloto, promoción y cierre
 
