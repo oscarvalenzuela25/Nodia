@@ -1,0 +1,4 @@
+Table field_sample {
+  id integer [pk]
+  amount decimal(8,2) [not a setting]
+}

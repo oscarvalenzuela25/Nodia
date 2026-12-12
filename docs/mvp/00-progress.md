@@ -1,5 +1,14 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB — DB-00, 2026-12-12.** Se fijó la línea base del legado
+`92882d5` con lint y build, casos de navegador, fixtures por dialecto y tres
+pasadas por volumen de 100/500 tablas. El recibo distingue defectos
+observados y validaciones condicionadas por carpeta o servicio remoto.
+La primera implementación corresponde a DB-01.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[QA](../QA/nodiaDB.md) ·
+[Recibo DB-00](../evidence/nodia-db-legacy-baseline-20261212.md).
+
 **Nodia Ecommerce — conexión y búsqueda de EC-F1-21, 2026-12-11.**
 Pages tiene configurado el origen HTTPS productivo
 `api.nodia-tools.cv` y su renderer. La búsqueda pasó en un preview

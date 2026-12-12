@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
-    "notes": "Editor ER autónomo del monorepo. Alcance y paridad por confirmar según DB-00."
+    "notes": "Editor ER autónomo del monorepo. DB-00 estableció la línea base local del legado y DB-01 prepara la aplicación."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -24,8 +24,10 @@
   ],
   "verification": {
     "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Plan inicial. El inventario estático y el build legado se registran en Plan 120. La nueva aplicación y la entrega quedan pendientes."
+    "evidence_paths": [
+      "docs/evidence/nodia-db-legacy-baseline-20261212.md"
+    ],
+    "notes": "DB-00 documentó el legado desde un build aislado. La verificación de la futura aplicación queda pendiente."
   },
   "approval": null
 }
@@ -56,7 +58,9 @@ detallan en [Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
 El uso local se realiza en el navegador y depende de su origen y del
 permiso de carpeta. No hay un módulo de Server que otorgue acceso a
 los documentos locales ni una herramienta NodiaAI para ellos. Las
-dependencias opcionales del legado siguen pendientes de comprobación.
+dependencias opcionales del legado tienen su alcance local registrado.
+La disponibilidad del broker y de extensiones externas se comprueba en
+una entrega posterior.
 
 ## Índice de funcionalidades
 
@@ -79,3 +83,4 @@ importar o reemplazar.
 | Revisión | Cambio | Fuente | Impacto |
 | --- | --- | --- | --- |
 | 1 | Plan de migración y alcance candidato | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md) | Documentación inicial sin registro de operaciones |
+| 2 | Inventario local y formatos de referencia de DB-00 | [Recibo](../../../evidence/nodia-db-legacy-baseline-20261212.md) | Contexto candidato de la aplicación en planificación |

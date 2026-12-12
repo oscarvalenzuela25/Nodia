@@ -3,7 +3,10 @@
 > Borrador del 2026-12-11. Solicitud del usuario: conservar las funciones del
 > editor actual, adoptar el stack y el sistema visual de Nodia Client, y
 > publicar en Cloudflare con CI/CD en **https://db.nodia-tools.cv**.
-> Primer paso de implementación pendiente: [DB-00](#db-00--fijar-la-línea-base-y-los-requisitos-de-paridad).
+> La migración consta de ocho etapas, `DB-00` a `DB-07`. El primer
+> paso de implementación pendiente es [DB-01](#db-01--crear-app-y-lenguaje-visual).
+> La [línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md)
+> registra el alcance verificado y sus límites.
 > Decisión propuesta en [ADR-131](../architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md).
 > Contexto candidato en [NodiaAI](../nodia-ai/knowledge/nodia-db/README.md)
 > y [ficha del editor](../nodia-ai/knowledge/nodia-db/features/browser-editor.md).
@@ -45,11 +48,12 @@
 
 ## 2. Inventario de paridad
 
-Confirmar la columna «Comportamiento» desde las entradas normales del
-legado en DB-00. Registrar por fila ruta, acción, entrada, resultado y
-dependencia. Si la ejecución difiere de la lectura, actualizar esta tabla
-con evidencia y reflejar el efecto en el diseño y en la suite. Las
-referencias de este inventario están fijadas al SHA de §1.
+El [recibo DB-00](../evidence/nodia-db-legacy-baseline-20261212.md)
+contrasta la columna «Comportamiento» desde las entradas normales del
+legado y documenta los flujos condicionados. Registrar en la
+[suite](../QA/nodiaDB.md) las futuras diferencias con ruta, acción,
+entrada, resultado y dependencia. Las referencias de este inventario
+están fijadas al SHA de §1.
 
 | ID | Comportamiento y alcance observable | Fuente en Nodia-DB |
 | --- | --- | --- |
@@ -490,29 +494,29 @@ contrato de retención. [Eventos de Actions](https://docs.github.com/en/actions/
 
 ### DB-00 — Fijar la línea base y los requisitos de paridad
 
-- [ ] Confirmar entradas, origen usado y versión real del legado.
-  Crear un perfil desechable y carpeta de fixtures. Repetir lint/build
-  del SHA y guardar recibo. Verificar el alcance de P01–P13 desde la
-  UI, separando ejecutado, visible, condicionado y bloqueado.
-  Para reproducir el laboratorio, extraer el SHA de §1 con `git archive`
-  en `.tmp/nodia-db-baseline/`. Instalar con el lockfile, compilar y
-  servir el build con `npm run preview -- --host localhost --port 5175`.
-  Usar un origen distinto para el build candidato, por ejemplo
-  `http://localhost:5176`, y ejercer el traslado de §4 sin usar perfiles
-  del usuario.
-- [ ] Crear fixtures sintéticos: esquema genérico, por cada dialecto,
-  DrawDB histórico con IDs y campos opcionales, carpeta JSON,
-  backup ZIP con plantilla personalizada, DBML inválido, diagramas
-  mediano/grande y caso RTL. Cada fixture tiene procedencia, contenido
-  mínimo y resultado esperado. Resolver procedencia de los assets
-  a portar. Identificar origen y contrato Gist/IA sólo si están activos.
-- [ ] Medir un build de referencia con aperturas, edición, pan, zoom
-  e import en frío. Definir dispositivos objetivo, condiciones de
-  caché/red, volumen y comparadores válidos. Registrar qué APIs son
-  opcionales por navegador y cómo recupera el usuario su contenido.
-- **Salida:** inventario confirmado, fixture manifest y criterios de
-  aceptación trazables. La implementación local puede avanzar con las
-  filas verificadas mientras se resuelve una integración remota.
+- [x] Fijar las entradas y el SHA del legado en laboratorio. Repetir
+  lint/build y registrar P01–P13 por alcance observado, condicionado o
+  pendiente con la [suite de producto](../QA/nodiaDB.md).
+- [x] Preparar [fixtures y manifiesto](../../ops/lab/nodia-db/README.md)
+  originales de todos los motores, DrawDB histórico, carpeta, ZIP con
+  plantilla, DBML inválido, RTL y 100/500 tablas. Registrar procedencia y
+  adoptar implementación propia para el material legado sin licencia
+  acreditada.
+- [x] Medir aperturas, edición, pan, zoom e importación en tres pasadas
+  por volumen. Registrar navegador, caché, diferencias de permisos
+  y compatibilidad en el [recibo](../evidence/nodia-db-legacy-baseline-20261212.md).
+
+Para reproducir, extraer el SHA de §1 con `git archive` en un directorio
+de laboratorio. Instalar con el lockfile y servir el build con
+`npm run preview -- --host localhost --port 5175`. Usar un origen distinto
+para el build candidato, por ejemplo `http://localhost:5176`. Los casos de
+traslado de §4 se ejecutan con perfiles desechables.
+
+**Salida del 2026-12-12.** Quedan fijados el inventario local, la suite,
+los fixtures y las medidas de referencia. La comprobación nativa de
+carpeta y las variantes de formato siguen en sus fases responsables.
+La disponibilidad de Gist y extensiones en otras distribuciones se
+califica en DB-05. DB-01 puede avanzar con la línea base local.
 
 ### DB-01 — Crear app y lenguaje visual
 
@@ -607,7 +611,7 @@ contrato de retención. [Eventos de Actions](https://docs.github.com/en/actions/
 
 ## 8. Matriz de aceptación para la implementación
 
-Crear la suite por producto en `docs/QA/` en DB-00 y registrar SHA
+Ejecutar la [suite de Nodia DB](../QA/nodiaDB.md) y registrar SHA
 legado y candidato, URL, perfil, navegador, datos de prueba, acción,
 esperado, observado y evidencia. Ejecutar por entradas normales. Si
 alguna integración depende del Server, usar el protocolo de la suite

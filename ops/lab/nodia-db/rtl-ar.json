@@ -1,0 +1,55 @@
+{
+  "title": "أجهزة القياس",
+  "database": "generic",
+  "tables": [
+    {
+      "id": "sensor",
+      "name": "جهاز_قياس",
+      "x": 40,
+      "y": 70,
+      "fields": [
+        {
+          "id": "sensor-id",
+          "name": "المعرف",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": ""
+        },
+        {
+          "id": "sensor-code",
+          "name": "CODE-7",
+          "type": "VARCHAR",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "موقع A-12",
+          "size": 24
+        }
+      ],
+      "comment": "",
+      "indices": [],
+      "color": "#276579"
+    }
+  ],
+  "relationships": [],
+  "notes": [
+    {
+      "id": 6,
+      "title": "ملاحظة",
+      "content": "راجع القيمة 123 في الحقل CODE-7.",
+      "x": 315,
+      "y": 95,
+      "height": 75,
+      "color": "#f6e496"
+    }
+  ],
+  "subjectAreas": []
+}

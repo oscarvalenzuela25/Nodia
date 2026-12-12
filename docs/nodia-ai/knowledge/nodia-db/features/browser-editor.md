@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 1,
+  "revision": 2,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
-    "notes": "Contratos de modelado, persistencia, importación y traslado pendientes de implementar en Nodia."
+    "notes": "El inventario, fixtures y mediciones de DB-00 describen el legado. La implementación en Nodia está planificada."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -24,8 +24,10 @@
   ],
   "verification": {
     "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Plan inicial. El inventario estático y el build legado se registran en Plan 120. La nueva aplicación y la entrega quedan pendientes."
+    "evidence_paths": [
+      "docs/evidence/nodia-db-legacy-baseline-20261212.md"
+    ],
+    "notes": "DB-00 documentó el legado desde un build aislado. La verificación de la futura aplicación queda pendiente."
   },
   "approval": null
 }
@@ -62,8 +64,9 @@ guardado. El diagrama no se publica al exportarlo localmente.
 Estos flujos se operan desde la aplicación. Las referencias de esta
 ficha no registran una herramienta, endpoint operativo o permiso de
 NodiaAI. Para la carpeta se requiere permiso explícito del navegador.
-La disponibilidad de Gist, IA y colaboración por extensiones depende
-de la distribución verificada en DB-00.
+DB-00 observó la lectura Gist con respuestas de laboratorio y la
+ausencia de acciones IA en el build autónomo. La disponibilidad remota
+se comprueba en DB-05.
 
 ## Datos mínimos, búsqueda y recuperación
 
@@ -80,6 +83,7 @@ al formato anterior en los casos de traslado.
 
 ## Integración y evidencia
 
+- [x] Registrar la línea base local del legado con fixtures y navegador.
 - [ ] Validar UI, persistencia y formatos desde la entrada normal.
 - [ ] Ensayar migración y rollback en perfiles desechables.
 - [ ] Documentar servicios externos según la línea base comprobada.
@@ -87,3 +91,4 @@ al formato anterior en los casos de traslado.
 | Revisión | Fuente | Integración |
 | --- | --- | --- |
 | 1 | [Plan 120](../../../../mvp/120-nodia-db-migration-plan.md) · [Producto](../README.md) | Candidata sin registrar |
+| 2 | [Recibo DB-00](../../../../evidence/nodia-db-legacy-baseline-20261212.md) | Línea base del legado, integración candidata |
