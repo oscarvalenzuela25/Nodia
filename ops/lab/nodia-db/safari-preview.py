@@ -122,15 +122,22 @@ def exercise(session, origin, archive):
         return sorted(actual) == sorted(DOCUMENTS)
 
     # Separate a driver that can only see file metadata from an application error.
+    post("/url", url=origin + "/")
+    if js("return location.origin") != origin:
+        raise RuntimeError("Unexpected redirect")
     control = js("""
         const input = document.createElement('input');
         input.type = 'file';
+        input.id = 'safari-file-preflight';
         document.body.appendChild(input);
         return input;
     """)
     post("/element/" + quote(control[ELEMENT], safe="") + "/value", text=str(archive))
+    wait_for("Safari file selection", lambda: js("""
+        return document.getElementById('safari-file-preflight')?.files.length === 1;
+    """))
     js("""
-        const file = document.querySelector("input").files[0];
+        const file = document.getElementById('safari-file-preflight').files[0];
         file.arrayBuffer().then(data => window.readResult = data.byteLength,
                                 error => window.readResult = error.name);
     """)
