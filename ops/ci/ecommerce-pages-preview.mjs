@@ -162,10 +162,10 @@ function matches(observation, file) {
   return observation.bytes === file.bytes && observation.sha256 === file.sha256;
 }
 
-async function stableSnapshot(provider, request) {
+async function stableSnapshot(provider, request, origin = stableOrigin) {
   const current = await provider.production();
   const [stable, canonical] = await Promise.all([
-    observe(stableOrigin, '/', request, 2 * 1024 * 1024),
+    observe(origin, '/', request, 2 * 1024 * 1024),
     observe(current.url, '/', request, 2 * 1024 * 1024),
   ]);
   requireCd(stable.status === 200 && canonical.status === 200 && stable.sha256 === canonical.sha256,

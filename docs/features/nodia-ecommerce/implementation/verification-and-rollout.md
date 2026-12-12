@@ -6,10 +6,10 @@
 
 ## Cierre de F1.1 en Pages
 
-El usuario confirmó `nodia-ecommerce-pilot.pages.dev` como dirección
-estable. El proyecto `nodia-ecommerce-pilot` ya entrega el HTML y los
-recursos de una captura sintética. El dominio propio es una opción
-posterior. [Decisión vigente](f1-scope.md#dominio-estable-en-pages) ·
+El usuario confirmó `ecommerce.nodia-tools.cv` como dirección
+pública del piloto. El proyecto `nodia-ecommerce-pilot` ya entrega
+la captura sintética por HTTPS en ese subdominio.
+[Decisión vigente](f1-scope.md#dominio-estable-en-pages) ·
 [Evidencia de Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 
 1. **EC-F1-19.** Integrar el candidato de Server, Client y vitrina en
@@ -221,15 +221,18 @@ configuración explícita de autenticación y PostgreSQL del release.
 ```sh
 node dist/ecommerce/domains/bind-ecommerce-pages-domain.cli.js \
   --business-id <uuid> --store-id <uuid> --project-id <project-id> \
-  --request-key <uuid-v4> --apply
+  --hostname ecommerce.nodia-tools.cv --request-key <uuid-v4> --apply
 ```
 
 `CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` se suministran sólo
-al comando. El proveedor debe confirmar proyecto, hostname, rama
-`piloto` y HTTPS. La transacción acredita el ámbito negocio y tienda,
-conserva el dominio canónico existente y registra el recibo y la
-auditoría. La vinculación real y el alta pública corresponden a EC-F1-21.
-[Consulta de proyecto Pages](https://developers.cloudflare.com/api/pages/methods/get/).
+al comando. El candidato verifica el proyecto Direct Upload y la
+rama `piloto`, y exige que el dominio solicitado esté activo en ese
+proyecto y responda por HTTPS. La transacción acredita el ámbito
+negocio y tienda, conserva el canónico existente y registra recibo
+y auditoría. El operador verifica el canónico antes de exportar.
+Aplicar el vínculo real después de la confirmación del negocio.
+[Consulta de proyecto Pages](https://developers.cloudflare.com/api/pages/methods/get/) ·
+[Consulta de dominio](https://developers.cloudflare.com/api/pages/domains/methods/get/).
 
 ## EC-F1-21 — Habilitar las tiendas del piloto
 
@@ -253,10 +256,9 @@ la activación comercial de F1.3 en su propio recibo.
    Verificar redirects de migración previstos. La conciliación de
    stock y la responsabilidad por pedidos previos se verifican al
    preparar la activación comercial.
-3. Activar la publicación conectada en el dominio confirmado de Pages.
-   Verificar HTTPS, sitemap, rutas de tienda, medios y caché. Si se
-   incorpora un dominio propio más adelante, verificar su DNS, TLS y
-   alias. Acreditar apertura de la tienda en el hostname confirmado y
+3. Activar la publicación conectada en `ecommerce.nodia-tools.cv`.
+   Verificar DNS, HTTPS, canónicos, sitemap, rutas de tienda, medios
+   y caché. Acreditar apertura de la tienda en ese hostname y
    conservar una referencia del último build compatible.
    Validar que una falla de alta de B no cambia el contenido de A.
    Con acceso autorizado de la tienda, verificar dominio en Search
@@ -336,9 +338,26 @@ preview. Inicio, Productos y sitemap conservan `noindex`.
 `/carrito` y `/checkout` devuelven `404`. El bootstrap del API
 productivo devolvió `404 Cannot GET`. El último CD de Client y Server
 cierra en `a9dc7c5cf`; el CD de Ecommerce de `6fc55a99` es preview.
-[Dominio estable](https://nodia-ecommerce-pilot.pages.dev/) ·
+[Host de Pages comprobado en el preflight](https://nodia-ecommerce-pilot.pages.dev/) ·
 [CD de Client y Server](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48230629247) ·
 [CD de preview](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48716737227).
+
+El release productivo posterior `78694c91` ya fue verificado en
+Client y Server. El subdominio público sirve la captura `e158ff6d`
+con el mismo SHA-256 de Inicio. El candidato de Server admite la
+asociación de `ecommerce.nodia-tools.cv`. La preparación ya usa ese
+host para los canónicos y el sitemap. El preview de Pages comprobó
+los documentos, las rutas retiradas y las compras deshabilitadas.
+La Function consultó Nodia Server durante la prueba aislada en
+Workerd. Pages ya tiene `api.nodia-tools.cv` como origen HTTPS
+productivo y el secreto del renderer. La comprobación autenticada
+devuelve `404` hasta que se asigne el dominio a una tienda.
+La búsqueda de preview pasó desde Cloudflare en un origen HTTPS
+separado con Nodia Server y base descartable. También se comprobó
+la búsqueda desde el navegador de GPT.
+[Verificación del preview del subdominio](../../../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md).
+[Recibo de release](../../../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md) ·
+[Subdominio verificado](f1-scope.md#dominio-estable-en-pages).
 
 1. Identificar el negocio y el conjunto inicial de SKUs autorizados.
    Preparar en Market el borrador editorial y comprobar fichas, precios,
@@ -375,17 +394,17 @@ comprueba que los SKUs públicos coincidan con la selección autorizada.
 Workerd local verificó búsqueda, variantes, paginación, retiros y
 compras deshabilitadas con la Function compilada. El preflight del
 proyecto confirmó que sigue en la captura sintética. Para ejecutar
-el corte falta calificar el origen HTTPS y los bindings del renderer,
-verificar la Function en un preview de Cloudflare y recibir la
-confirmación del negocio y los SKUs.
+el corte quedan medir CPU de la Function y recibir la confirmación
+del negocio y los SKUs para preparar y verificar la revisión real.
 [Preparación comprobada](../../../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md) ·
 [Comando de corte](../../../../ops/ci/README.md#corte-estable-del-catálogo-de-ecommerce).
 
 Client y Server quedaron desplegados y comprobados en
 `78694c91`. El bootstrap está registrado en el Server productivo.
-Para habilitar su entrega pública, sigue pendiente el origen
-HTTPS de la Function y su credencial del renderer. El dominio
-estable conserva el despliegue `e158ff6d`.
+El origen HTTPS de la Function y la credencial del renderer están
+configurados en producción. La tienda y la revisión autorizada
+siguen pendientes. El dominio estable conserva el despliegue
+`e158ff6d`.
 [CD productivo](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48729664998) ·
 [Recibo y comprobaciones públicas](../../../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md#release-productivo-verificado).
 

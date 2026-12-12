@@ -5,7 +5,6 @@ import { sameEpoch, scopeSchema } from "./catalog-cache-policy.mjs";
 import { createPagesCatalogObserver } from "./pages-catalog-authority.mjs";
 
 export const pagesRevisionFile = "ecommerce-market-revision.json";
-export const stablePagesHost = "nodia-ecommerce-pilot.pages.dev";
 export const maxPagesFiles = 20_000;
 
 const sourcePattern = /^[a-f0-9]{40}$/;

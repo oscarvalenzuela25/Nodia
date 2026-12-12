@@ -199,7 +199,16 @@ activar un catálogo autorizado, repetir el retiro en el mecanismo
 que entregará el dominio estable y verificar las rutas de revisión
 anterior alcanzables. Conservar el recibo del host estable.
 
-[Resultados ECO-38 a ECO-40](../evidence/ecommerce-f1-21-market-preactivation-20261211.md).
+Para el candidato del dominio propio, comparar el HTML servido por
+el hash de preview con el paquete. Comprobar canónicos y sitemap de
+`ecommerce.nodia-tools.cv`, `noindex`, carrito y checkout en `404` y
+aislamiento entre revisiones. Calificar búsqueda, paginación y variante
+con un origen autorizado. Registrar si las consultas de la Function
+se probaron en Workerd o desde Pages. El `503` con bindings ausentes
+acredita el cierre ante fallo del origen.
+
+[Resultados ECO-38 a ECO-40](../evidence/ecommerce-f1-21-market-preactivation-20261211.md) ·
+[Preview del subdominio](../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md).
 
 Para la ronda conectada, repetir ECO-38, ECO-39 y ECO-40 en cada tienda
 mientras el conector observa las revisiones del Server de prueba.

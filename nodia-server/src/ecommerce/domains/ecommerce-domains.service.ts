@@ -21,13 +21,14 @@ import type {
 } from './ecommerce-domain.dto.js';
 
 import {
-  managedPagesPilot, verifyManagedPagesProject, type ManagedPagesCredentials,
+  isManagedPagesHostname, managedPagesPilot, verifyManagedPagesProject, type ManagedPagesCredentials,
 } from './ecommerce-managed-pages-proof.js';
 
 interface ManagedDomainCommand {
   businessId: string;
   storeId: string;
   requestKey: string;
+  hostname?: string;
 }
 
 type DomainAction =
@@ -174,7 +175,7 @@ export class EcommerceDomainsService {
   ): Promise<MutateEcommerceDomainResponseDto> {
     const hostname = normalizeDomainHostname(dto.hostname);
     if (!hostname) throw ecommerceError(400, 'INVALID_DOMAIN', 'invalid_domain', { hostname: 'business:ecommerce.invalid_domain' });
-    if (hostname === managedPagesPilot.hostname) {
+    if (isManagedPagesHostname(hostname)) {
       throw ecommerceError(409, 'DOMAIN_NOT_VERIFIABLE', 'domain_not_verifiable');
     }
     try {
@@ -206,9 +207,9 @@ export class EcommerceDomainsService {
     const businessId = command.businessId.toLowerCase();
     const storeId = command.storeId.toLowerCase();
     const requestKey = ecommerceRequestKey(command.requestKey);
-    const { hostname, name } = managedPagesPilot;
+    const hostname = command.hostname ?? managedPagesPilot.hostname;
     // Observe provider ownership before taking any transaction locks.
-    const projectId = await verifyManagedPagesProject(credentials);
+    const projectId = await verifyManagedPagesProject(credentials, hostname);
     try {
       return await this.authority.writeOperator(actor, businessId, async scope => {
         const store = await requireEcommerceStore(scope, storeId, true);
@@ -230,7 +231,7 @@ export class EcommerceDomainsService {
           });
           const domain = await requireDomain(scope, storeId, id);
           await auditDomain(scope, 'bind_managed_pages_domain', domain, {
-            verificationMethod: 'cloudflare_pages', projectId, projectName: name,
+            verificationMethod: 'cloudflare_pages', projectId, projectName: managedPagesPilot.name,
             state: domain.state, isCanonical: domain.is_canonical,
           });
           await writeEcommerceRoutingEvent(scope.manager, {

@@ -1,4 +1,4 @@
-/* global NODIA_PAGES_SCOPE, NODIA_PAGES_ROUTES, NODIA_PAGES_WITHDRAWN */
+/* global NODIA_PAGES_SCOPE, NODIA_PAGES_ROUTES, NODIA_PAGES_WITHDRAWN, NODIA_PAGES_PREVIEW */
 import axios from "axios";
 import { createRequestHandler } from "react-router";
 import * as storefrontBuild from "../build/server/index.js";
@@ -10,6 +10,7 @@ axios.defaults.fetchOptions = { cache: "no-store", redirect: "manual" };
 
 export default createStablePagesWorker({
   scope: NODIA_PAGES_SCOPE,
+  preview: NODIA_PAGES_PREVIEW,
   routes: NODIA_PAGES_ROUTES,
   withdrawnRoutes: NODIA_PAGES_WITHDRAWN,
   render: createRequestHandler(storefrontBuild, "production"),

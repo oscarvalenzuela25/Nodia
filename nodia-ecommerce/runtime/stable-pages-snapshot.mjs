@@ -1,8 +1,10 @@
-import { createPagesSnapshot, stablePagesHost } from "./pages-snapshot.mjs";
+import { stablePagesHost } from "./pages-hosts.mjs";
+import { createPagesSnapshot } from "./pages-snapshot.mjs";
 
-export { pagesRevisionFile as stablePagesRevisionFile, stablePagesHost } from "./pages-snapshot.mjs";
+export { stablePagesHost };
+export { pagesRevisionFile as stablePagesRevisionFile } from "./pages-snapshot.mjs";
 
-export function createStablePagesSnapshot(configuration) {
+export function createStablePagesSnapshot(configuration, { preview = false } = {}) {
   if (configuration.host !== stablePagesHost) {
     throw new Error("El candidato de Pages requiere el dominio estable del piloto.");
   }
@@ -10,11 +12,11 @@ export function createStablePagesSnapshot(configuration) {
     configuration,
     async options => {
       const { exportStablePagesFiles } = await import("./export-pages.mjs");
-      return exportStablePagesFiles(options);
+      return exportStablePagesFiles(options, { preview });
     },
     async options => {
       const { buildStablePagesWorker } = await import("./build-stable-pages-worker.mjs");
-      return buildStablePagesWorker(options);
+      return buildStablePagesWorker({ ...options, preview });
     },
   );
 }

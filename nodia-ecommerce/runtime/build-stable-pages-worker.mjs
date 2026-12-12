@@ -7,7 +7,7 @@ const maxWorkerBytes = 64 * 1024 * 1024;
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const entry = fileURLToPath(new URL("./stable-pages-entry.mjs", import.meta.url));
 
-export async function buildStablePagesWorker({ scope, routes, withdrawnRoutes }) {
+export async function buildStablePagesWorker({ scope, routes, withdrawnRoutes, preview }) {
   const result = await build({
     root: packageRoot,
     configFile: false,
@@ -18,6 +18,7 @@ export async function buildStablePagesWorker({ scope, routes, withdrawnRoutes })
     define: {
       "process.env.NODE_ENV": '"production"',
       NODIA_PAGES_SCOPE: JSON.stringify(scope),
+      NODIA_PAGES_PREVIEW: JSON.stringify(preview === true),
       NODIA_PAGES_ROUTES: JSON.stringify([...routes].sort()),
       NODIA_PAGES_WITHDRAWN: JSON.stringify([...withdrawnRoutes].sort()),
     },

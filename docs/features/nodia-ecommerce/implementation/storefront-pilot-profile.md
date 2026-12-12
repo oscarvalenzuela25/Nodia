@@ -35,11 +35,11 @@ confirmados por el comercio. [Plantilla de Server](../../../../nodia-server/src/
 [Recorrido editorial](market-editorial-flow.md#punto-de-partida).
 
 El operador del laboratorio controla el mapeo local y el certificado
-de prueba de ambos hosts. El piloto usa
-`nodia-ecommerce-pilot.pages.dev`, confirmado como destino canónico.
-Operación de Nodia acredita el control del proyecto de Pages y valida
-HTTPS, redirecciones y retiro. Si se incorpora un dominio propio más
-adelante, el comercio designa al administrador de la zona DNS.
+de prueba de ambos hosts. El piloto usa `ecommerce.nodia-tools.cv`
+sobre el proyecto `nodia-ecommerce-pilot`. Operación de Nodia
+acredita el control de Pages y de la zona DNS. En el corte del
+catálogo aprobado, valida canónicos, HTTPS, redirecciones y retiro
+en el subdominio.
 [Dominio confirmado](f1-scope.md#dominio-estable-en-pages) ·
 [Prueba HTTPS y autoridad por host](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md#dominios-y-sesiones-de-visitante).
 

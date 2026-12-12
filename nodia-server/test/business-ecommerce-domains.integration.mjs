@@ -281,15 +281,20 @@ await withBusinessHttpLab({
     assert.equal((await source.runMigrations()).length, 1);
 
     const pilotHost = 'nodia-ecommerce-pilot.pages.dev';
+    const customHost = 'ecommerce.nodia-tools.cv';
     const credentials = { accountId: 'a'.repeat(32), apiToken: 'test-only/pages-token', projectId: randomUUID() };
     const managed = { businessId: naranjo.id, storeId: storeA.id, requestKey: randomUUID() };
+    const custom = { ...managed, hostname: customHost, requestKey: randomUUID() };
     const operator = { userId: '3', sessionId: businessAccessTestSession('3') };
     const assertBindError = (action, code) => assert.rejects(action, error => error.getResponse().code === code);
     const realFetch = globalThis.fetch;
+    const projectUrl = 'https://api.cloudflare.com/client/v4/accounts/' + credentials.accountId + '/pages/projects/nodia-ecommerce-pilot';
     let projectHost = 'foreign.pages.dev';
     let pilotHealthy = false;
+    let customHealthy = false;
+    let association = { name: 'foreign.nodia-tools.cv', status: 'active' };
     globalThis.fetch = async (url, options) => {
-      if (url === 'https://api.cloudflare.com/client/v4/accounts/' + credentials.accountId + '/pages/projects/nodia-ecommerce-pilot') {
+      if (url === projectUrl) {
         assert.equal(new Headers(options.headers).get('authorization'), 'Bearer ' + credentials.apiToken);
         assert.equal(options.redirect, 'error');
         return Response.json({ success: true, errors: [], result: {
@@ -297,19 +302,44 @@ await withBusinessHttpLab({
           production_branch: 'piloto', source: null,
         } });
       }
-      if (url === 'https://' + pilotHost + '/') {
+      if (url === projectUrl + '/domains/' + customHost) {
+        assert.equal(new Headers(options.headers).get('authorization'), 'Bearer ' + credentials.apiToken);
+        assert.equal(options.redirect, 'error');
+        return Response.json({ success: true, errors: [], result: association });
+      }
+      const pilotUrl = 'https://' + pilotHost + '/';
+      if (url === pilotUrl || url === 'https://' + customHost + '/') {
         assert.equal(options.method, 'HEAD');
+        assert.equal(options.redirect, 'error');
         assert.equal(new Headers(options.headers).has('authorization'), false);
-        return new Response(null, { status: pilotHealthy ? 200 : 503 });
+        const healthy = url === pilotUrl ? pilotHealthy : customHealthy;
+        return new Response(null, { status: healthy ? 200 : 503 });
       }
       return realFetch(url, options);
     };
     try {
       expectResponse(await register(bruma, storeB, pilotHost), 409, 'DOMAIN_NOT_VERIFIABLE');
+      expectResponse(await register(bruma, storeB, customHost), 409, 'DOMAIN_NOT_VERIFIABLE');
+      await assertBindError(domains.bindManagedPagesDomain(
+        operator, { ...custom, hostname: 'foreign.nodia-tools.cv' }, credentials,
+      ), 'INVALID_DOMAIN');
       await assertBindError(
         domains.bindManagedPagesDomain(operator, managed, credentials), 'MANAGED_PAGES_PROJECT_MISMATCH',
       );
       projectHost = pilotHost;
+      await assertBindError(
+        domains.bindManagedPagesDomain(operator, custom, credentials), 'MANAGED_PAGES_DOMAIN_MISMATCH',
+      );
+      association = { name: customHost, status: 'pending' };
+      await assertBindError(
+        domains.bindManagedPagesDomain(operator, custom, credentials), 'MANAGED_PAGES_DOMAIN_MISMATCH',
+      );
+      association.status = 'active';
+      await assertBindError(
+        domains.bindManagedPagesDomain(operator, custom, credentials), 'MANAGED_PAGES_HTTPS_UNAVAILABLE',
+      );
+      assert.equal((await list(naranjo, storeA)).some(item => item.hostname === customHost), false);
+      customHealthy = true;
       await assertBindError(
         domains.bindManagedPagesDomain(operator, managed, credentials), 'MANAGED_PAGES_HTTPS_UNAVAILABLE',
       );
@@ -328,6 +358,15 @@ await withBusinessHttpLab({
       assert.equal(bound.domain.isCanonical, true);
       assert.equal(bound.domain.challenge, null);
       assert.ok(bound.domain.verifiedAt && bound.domain.tlsCheckedAt);
+
+      const customBound = await domains.bindManagedPagesDomain(operator, custom, credentials);
+      assert.deepEqual(await domains.bindManagedPagesDomain(operator, custom, credentials), customBound);
+      assert.equal(customBound.domain.hostname, customHost);
+      assert.equal(customBound.domain.state, 'active');
+      assert.equal(customBound.domain.isCanonical, false);
+      await assertBindError(domains.bindManagedPagesDomain(operator, {
+        ...custom, businessId: bruma.id, storeId: storeB.id, requestKey: randomUUID(),
+      }, credentials), 'DOMAIN_IN_USE');
       await assertBindError(domains.bindManagedPagesDomain(operator, {
         ...managed, businessId: bruma.id, storeId: storeB.id, requestKey: randomUUID(),
       }, credentials), 'DOMAIN_IN_USE');
@@ -352,6 +391,7 @@ await withBusinessHttpLab({
       assert.equal(storefront.host, pilotHost);
       assert.equal(storefront.storeId, storeA.id);
       assert.equal(storefront.acceptsNewOrders, false);
+      assert.equal(expectResponse(await bootstrap(customHost), 200).canonicalHost, pilotHost);
       expectResponse(await bootstrap('foreign.pages.dev'), 404, 'STORE_NOT_FOUND');
       const [{ actor_id: actorId, changes: proof }] = await source.query(
         "SELECT actor_id, changes FROM ecommerce_store_audit WHERE action='bind_managed_pages_domain' AND resource_id=$1",
@@ -361,8 +401,17 @@ await withBusinessHttpLab({
       assert.equal(proof.projectId, credentials.projectId);
       assert.equal(proof.verificationMethod, 'cloudflare_pages');
       assert.equal(JSON.stringify(proof).includes(credentials.apiToken), false);
-      expectResponse(await command(naranjo, storeA, bound.domain, 'revoke', { reason: 'Managed test complete' }), 200);
+      const customCanonical = expectResponse(await command(naranjo, storeA, customBound.domain, 'canonical'), 200).domain;
+      const customStorefront = expectResponse(await bootstrap(customHost), 200);
+      assert.equal(customStorefront.storeId, storeA.id);
+      assert.equal(customStorefront.acceptsNewOrders, false);
+      assert.equal(expectResponse(await bootstrap(pilotHost), 200).canonicalHost, customHost);
+
+      const legacyAlias = await domain(naranjo, storeA, bound.domain.id);
+      expectResponse(await command(naranjo, storeA, legacyAlias, 'revoke', { reason: 'Managed test complete' }), 200);
       expectResponse(await bootstrap(pilotHost), 404, 'STORE_NOT_FOUND');
+      expectResponse(await command(naranjo, storeA, customCanonical, 'revoke', { reason: 'Managed test complete' }), 200);
+      expectResponse(await bootstrap(customHost), 404, 'STORE_NOT_FOUND');
       await assert.rejects(source.undoLastMigration(), /ecommerce:managed_pages_rollback_would_lose_proof/);
     } finally {
       globalThis.fetch = realFetch;

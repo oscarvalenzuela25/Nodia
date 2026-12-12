@@ -200,10 +200,12 @@ borrador. El mismo formato Nodia exporta opciones, identidad y
 referencias de medios.
 [QA EC-F1-06](../../../../evidence/ecommerce-f1-06-catalog-transfer-20261210.md).
 
-El dominio estable `nodia-ecommerce-pilot.pages.dev` sirve una captura
-sintética de Naranjo con `noindex`. La adopción conecta a Market y a
-Nodia Server con ese hostname. Agregar un dominio propio es una
-decisión posterior.
+El dominio estable `ecommerce.nodia-tools.cv` sirve una captura
+sintética de Naranjo con `noindex`. El preview del candidato incluye
+canónicos y sitemap para ese subdominio. Cloudflare probó la
+búsqueda contra Nodia Server con un catálogo sintético. El origen
+HTTPS de producción está configurado. Publicar exige el negocio
+y los SKUs autorizados.
 [Decisión y pendientes](../../../../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages) ·
 [DNS, TLS y CDN de prueba](../../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 

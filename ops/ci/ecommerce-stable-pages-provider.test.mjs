@@ -9,7 +9,7 @@ import { createStablePagesProvider } from './ecommerce-stable-pages-provider.mjs
 
 const project = 'nodia-ecommerce-pilot';
 const host = project + '.pages.dev';
-const stable = 'https://' + host;
+const stable = 'https://ecommerce.nodia-tools.cv';
 const environment = { CLOUDFLARE_ACCOUNT_ID: 'a'.repeat(32), CLOUDFLARE_API_TOKEN: 'synthetic-pages-token' };
 const sourceSha = 'e'.repeat(40);
 const marker = 'nodia-ecommerce-stable:v1:' + 'f'.repeat(64);

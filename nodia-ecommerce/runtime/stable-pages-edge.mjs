@@ -1,4 +1,5 @@
 import { sameEpoch } from "./catalog-cache-policy.mjs";
+import { pagesProjectHost } from "./pages-hosts.mjs";
 
 export const stableFunctionRoutes = ["/buscar", "/productos", "/productos/*", "/categorias/*"];
 const catalogPath = /^\/(?:productos|categorias)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -28,13 +29,13 @@ async function respond(response, request, { noindex = false, dynamic = false } =
   }
   const headers = new Headers(response.headers);
   headers.delete("Set-Cookie");
-  if (noindex) headers.set("X-Robots-Tag", "noindex");
+  if (noindex && !/\bnoindex\b/i.test(headers.get("X-Robots-Tag") ?? "")) headers.set("X-Robots-Tag", "noindex");
   if (dynamic) headers.set("Cache-Control", "private, no-store");
   headers.set("X-Content-Type-Options", "nosniff");
   return new Response(body, { status: response.status, headers });
 }
 
-export function createStablePagesWorker({ scope, routes, withdrawnRoutes, createObserver, render }) {
+export function createStablePagesWorker({ scope, routes, withdrawnRoutes, createObserver, render, preview = false }) {
   const publicPaths = new Set(routes);
   const withdrawn = new Set(withdrawnRoutes);
   const canonical = "https://" + scope.host;
@@ -45,8 +46,10 @@ export function createStablePagesWorker({ scope, routes, withdrawnRoutes, create
       const target = new URL(request.url);
       const hostname = target.hostname;
       const canonicalHost = hostname === scope.host;
-      const hashHost = hostname.endsWith("." + scope.host) && immutableHost.test(hostname.slice(0, -scope.host.length - 1));
-      if ((!canonicalHost && !hashHost) || target.protocol !== "https:" || target.port) {
+      const hashHost = hostname.endsWith("." + pagesProjectHost)
+        && immutableHost.test(hostname.slice(0, -pagesProjectHost.length - 1));
+      const allowedHost = hashHost || (!preview && (canonicalHost || hostname === pagesProjectHost));
+      if (!allowedHost || target.protocol !== "https:" || target.port) {
         return statusResponse(404);
       }
       if (reservedPath.test(target.pathname)) return statusResponse(404);
@@ -66,7 +69,7 @@ export function createStablePagesWorker({ scope, routes, withdrawnRoutes, create
       try {
         if (!queryDocument(document, target)) {
           const response = await env.ASSETS.fetch(new Request(target, { method: request.method, signal: request.signal }));
-          return await respond(response, request, { noindex: hashHost || response.status >= 400 });
+          return await respond(response, request, { noindex: !canonicalHost || response.status >= 400 });
         }
         const observe = createObserver(scope, env);
         if (!sameEpoch(scope, await observe(request.signal))) return unavailable();
@@ -84,7 +87,7 @@ export function createStablePagesWorker({ scope, routes, withdrawnRoutes, create
           await response.body?.cancel();
           return unavailable();
         }
-        return await respond(response, request, { noindex: hashHost || isSearch || response.status >= 400, dynamic: true });
+        return await respond(response, request, { noindex: !canonicalHost || isSearch || response.status >= 400, dynamic: true });
       } catch {
         return unavailable();
       }

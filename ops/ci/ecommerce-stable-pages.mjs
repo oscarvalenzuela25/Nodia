@@ -6,9 +6,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { inventory } from '../production/package-backend-release.mjs';
 import { isHex, isSha, requireCd, safeFailure } from './cd-github.mjs';
+import { pagesProjectHost, stablePagesHost as stableHost } from '../../nodia-ecommerce/runtime/pages-hosts.mjs';
 import { observePagesRoute } from './ecommerce-pages-preview.mjs';
 
-export const stableHost = 'nodia-ecommerce-pilot.pages.dev';
+export { stableHost };
 const storefront = '/api/v1/ecommerce/storefront';
 const markerFile = 'ecommerce-market-revision.json';
 const stableOrigin = 'https://' + stableHost;
@@ -131,9 +132,10 @@ async function readPreviousRoutes(baseline, request = fetch) {
   const routes = new Set();
   let locations = 0;
   for (const [, location] of sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)) {
-    requireCd(location.startsWith(stableOrigin + '/'), 'market_pages_stable_baseline_sitemap_invalid');
+    const origin = [stableOrigin, 'https://' + pagesProjectHost].find(host => location.startsWith(host + '/'));
+    requireCd(origin, 'market_pages_stable_baseline_sitemap_invalid');
     locations++;
-    const route = location.slice(stableOrigin.length);
+    const route = location.slice(origin.length);
     if (route.length <= 132 && documentRoute.test(route)) routes.add(route);
   }
   requireCd(locations > 0 && locations <= 512, 'market_pages_stable_baseline_sitemap_invalid');

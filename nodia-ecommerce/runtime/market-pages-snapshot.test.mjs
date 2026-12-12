@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { createMarketPagesSnapshot, marketRevisionFile } from "./market-pages-snapshot.mjs";
+import { pagesProjectHost } from "./pages-hosts.mjs";
 import { createStablePagesSnapshot, stablePagesHost, stablePagesRevisionFile } from "./stable-pages-snapshot.mjs";
 import { createStablePagesWorker, stableFunctionRoutes } from "./stable-pages-edge.mjs";
 
@@ -198,7 +199,7 @@ test("a stable candidate preserves storefront controls, canonical URLs and route
   assert.match(missing, /<meta name="robots" content="noindex"\/?>/);
   assert.doesNotMatch(headers.split("\n/")[0], /X-Robots-Tag/);
   assert.ok(headers.includes("/buscar\n  X-Robots-Tag: noindex"));
-  assert.ok(headers.includes("https://:deployment." + stablePagesHost + "/*\n  X-Robots-Tag: noindex"));
+  assert.ok(headers.includes("https://:deployment." + pagesProjectHost + "/*\n  X-Robots-Tag: noindex"));
   assert.ok(sitemap.includes("<loc>https://" + stablePagesHost + "/productos/pan</loc>"));
   assert.doesNotMatch(sitemap, /sin-fichas|\?variante=/);
   assert.equal(first.files.find(file => file.path === "sitemap.xml").sha256, sha256(sitemap));
@@ -247,10 +248,31 @@ test("the stable snapshot refuses another host and never delivers after checkout
   await assert.rejects(stat(outputDirectory), { code: "ENOENT" });
 });
 
+test("a stable preview exports the final canonical host with dynamic controls and noindex", async t => {
+  const { directory, snapshot } = await fixture(t, {
+    hostname: stablePagesHost, createSnapshot: options => createStablePagesSnapshot(options, { preview: true }),
+  });
+  const scope = await snapshot.observe();
+  const { directory: site, marker, functions } = await snapshot.export({
+    scope, outputDirectory: join(directory, "preview"),
+  });
+  const [home, products, headers] = await Promise.all([
+    readFile(join(site, "index.html"), "utf8"),
+    readFile(join(site, "productos.html"), "utf8"),
+    readFile(join(site, "_headers"), "utf8"),
+  ]);
+  assert.match(home, /rel="canonical" href="https:\/\/ecommerce\.nodia-tools\.cv\/"/);
+  assert.match(home, /<meta name="robots" content="noindex, nofollow">/);
+  assert.match(products, /action="\/buscar"/);
+  assert.ok(headers.startsWith("/*\n  X-Robots-Tag: noindex, nofollow\n"));
+  assert.equal(marker.acceptsNewOrders, false);
+  assert.match(functions.workerSha256, /^[a-f0-9]{64}$/);
+});
+
 const edgeScope = { host: stablePagesHost, storeId, locale: "es-CL", currency: "CLP",
   catalogRevision: "10", contentRevision: "2", storeVersion: "3" };
 const edgeOrigin = "https://" + stablePagesHost;
-const edgeHash = "https://a1b2c3d4." + stablePagesHost;
+const edgeHash = "https://a1b2c3d4." + pagesProjectHost;
 
 test("Pages delegates trusted static paths and refuses retired routes, purchases and foreign hosts", async () => {
   const reads = [];
@@ -305,4 +327,24 @@ test("Pages renders authorized queries at the canonical host and keeps mismatche
   ready = [{ ...edgeScope, storeId: "e48d201e-0e18-4391-ba49-7829c00454ea" }];
   assert.equal((await worker.fetch(new Request(edgeOrigin + "/categorias/bebidas?page=2"))).status, 503);
   assert.deepEqual(responses, [edgeOrigin + "/buscar?q=pan", edgeOrigin + "/productos?page=2"]);
+});
+
+test("the preview Worker renders only on the immutable Pages host", async () => {
+  const worker = createStablePagesWorker({
+    scope: edgeScope,
+    routes: ["/productos"],
+    withdrawnRoutes: [],
+    preview: true,
+    createObserver: () => async () => edgeScope,
+    render(request) {
+      assert.equal(new URL(request.url).hostname, stablePagesHost);
+      return new Response("Catálogo de prueba");
+    },
+  });
+  const route = "/productos?page=2";
+  const result = await worker.fetch(new Request(edgeHash + route));
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("X-Robots-Tag"), "noindex");
+  assert.equal((await worker.fetch(new Request(edgeOrigin + route))).status, 404);
+  assert.equal((await worker.fetch(new Request("https://" + pagesProjectHost + route))).status, 404);
 });

@@ -149,11 +149,14 @@ propio corte por comercio autorizado.
 
 ### Corte estable del catálogo de Ecommerce
 
-El [comando de corte](ecommerce-stable-pages.mjs) usa el proyecto
-`nodia-ecommerce-pilot` y la rama `piloto`. Su preflight de lectura
-comprueba el ID del despliegue, los bytes de Inicio, la compatibilidad
-de Functions, los bindings de origen y la ausencia de carrito y
-checkout. Se ejecuta con credenciales de Pages de lectura.
+El [comando de corte](ecommerce-stable-pages.mjs) usa
+`ecommerce.nodia-tools.cv` en el proyecto `nodia-ecommerce-pilot`
+y su rama `piloto`. El preflight comprueba el despliegue y los bytes
+de Inicio desde el subdominio, la compatibilidad de Functions, los
+bindings de origen y la ausencia de carrito y checkout. Se ejecuta
+con credenciales de Pages de lectura. El primer corte lee el sitemap
+previo tanto si usa el subdominio como si usa el host original de
+Pages. El nuevo paquete usa el subdominio en canónicos y sitemap.
 
 ```sh
 node ops/ci/ecommerce-stable-pages.mjs preflight
@@ -201,8 +204,14 @@ La comprobación pública coteja los bytes sellados y las URL de
 retiro en el alias, el hash nuevo y los hashes históricos de este
 carril. Una URL histórica que sigue sirviendo contenido deja el
 retiro pendiente de verificación.
-Antes de mover el dominio estable, comprobar latencia, CPU por
-invocación y errores `1102` con un candidato en preview.
+Construir el ensayo con `createStablePagesSnapshot` en modo
+`preview` y una tienda sintética como autoridad del hostname en
+la base aislada. Subirlo por Direct Upload en una rama distinta
+de `piloto`. Probar consultas dinámicas en la URL inmutable del
+preview con los bindings de prueba y verificar `noindex`.
+Comprobar latencia, CPU por invocación y errores `1102` antes de
+mover el dominio estable.
+[Recibo del ensayo del subdominio](../../docs/evidence/ecommerce-f1-21-custom-domain-preview-20261211.md).
 [Límites de Workers](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) ·
 [Subsolicitudes a orígenes en Workers](https://developers.cloudflare.com/workers/platform/known-issues/#fetch-to-ip-addresses) ·
 [API de entrega de Pages](https://developers.cloudflare.com/api/pages/deployments/methods/create/) ·

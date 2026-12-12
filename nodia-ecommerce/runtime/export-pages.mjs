@@ -7,7 +7,8 @@ import {
   catalogArtifacts, documentHeaders, maxPreparedBytes, maxPreparedRoutes, readRenderedBody,
 } from "./catalog-artifacts.mjs";
 import { cacheHost, catalogInvalidation, createCatalogCacheClient, preparedDocument, sameEpoch } from "./catalog-cache-policy.mjs";
-import { maxPagesFiles, pagesRevisionFile, stablePagesHost } from "./pages-snapshot.mjs";
+import { pagesProjectHost, stablePagesHost } from "./pages-hosts.mjs";
+import { maxPagesFiles, pagesRevisionFile } from "./pages-snapshot.mjs";
 import { renderStorefront } from "./render.mjs";
 
 const buildFile = new URL("../build/server/index.js", import.meta.url);
@@ -42,7 +43,9 @@ ${sharedHeaders}/buscar
 /${pagesRevisionFile}
   X-Robots-Tag: noindex
   Cache-Control: private, no-store
-https://:deployment.${stablePagesHost}/*
+https://${pagesProjectHost}/*
+  X-Robots-Tag: noindex
+https://:deployment.${pagesProjectHost}/*
   X-Robots-Tag: noindex
 `;
 
@@ -94,11 +97,12 @@ async function readDocument(url, status = 200) {
   return { body, headers };
 }
 
-function previewHtml(body) {
+function previewHtml(body, stylesheet = previewStylePath) {
   const html = body.toString("utf8");
   if (!html.includes("</head>")) throw new Error("El documento no tiene una cabecera HTML completa.");
-  return html.replace("</head>",
-    '<meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/' + previewStylePath + '"></head>');
+  const robots = '<meta name="robots" content="noindex, nofollow">';
+  const link = stylesheet ? '<link rel="stylesheet" href="/' + stylesheet + '">' : "";
+  return html.replace("</head>", robots + link + "</head>");
 }
 
 async function readMedia(origin, path) {
@@ -254,13 +258,13 @@ export function exportPagesPreview(options) {
   });
 }
 
-export async function exportStablePagesFiles(options) {
+export async function exportStablePagesFiles(options, { preview = false } = {}) {
   if (options.host !== stablePagesHost || !options.expectedScope) {
     throw new Error("El paquete de Pages requiere la revisión del dominio estable del piloto.");
   }
   return exportPages(options, {
-    prepareHtml: body => body.toString("utf8"),
-    headers: stableHeaders,
+    prepareHtml: preview ? body => previewHtml(body, null) : body => body.toString("utf8"),
+    headers: preview ? previewHeaders : stableHeaders,
   });
 }
 

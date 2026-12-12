@@ -123,26 +123,32 @@ de edición, fallo y retiro. [Recorrido editorial paso a paso](market-editorial-
 | --- | --- | --- |
 | Primera salida pública | Catálogo público primero y checkout en una entrega posterior. | F1.1 prueba publicación y navegación. F1.2 valida la compra en sandbox. La primera venta real se habilita por comercio cuando cumple los requisitos del piloto. |
 | Productos de la primera entrega | Productos simples y variantes básicas ligadas a SKUs de Market. | La ficha simple enlaza un SKU. La multivariante elige un SKU por combinación válida. Altas, edición comercial y asignación de categorías siguen en Productos. |
-| Dominio de la tienda inicial | Inicialmente se planteó reutilizar un dominio del comercio. El 2026-12-10 el usuario fijó el dominio de Pages de la sección siguiente. | Los dominios de ensayo A/B conservan su alcance. |
+| Dominio de la tienda inicial | El usuario eligió un subdominio de Nodia sobre el proyecto existente de Pages. | Los dominios de ensayo A/B conservan su alcance. |
 | Navegación del catálogo | Categorías planas de F0 como agrupaciones públicas. Colecciones manuales en una ampliación posterior. | F1.1 proyecta categorías y su pertenencia. Las colecciones se retoman en el [primer corte de F2](parity-expansion.md#primer-corte-de-f2). |
 
 ### Dominio estable en Pages
 
-El 2026-12-10 el usuario confirmó que `nodia-ecommerce-pilot.pages.dev`
-será la dirección estable de la tienda. El piloto y la primera
-publicación usan el proyecto existente `nodia-ecommerce-pilot`.
-La incorporación de un dominio propio queda para una decisión
-posterior. Mientras tanto, las URLs públicas y canónicas se
-mantienen en el mismo hostname.
+El 2026-12-11 el usuario eligió `ecommerce.nodia-tools.cv` como
+dirección pública del piloto. Cloudflare Pages tiene vinculado el
+subdominio al proyecto `nodia-ecommerce-pilot`. El CNAME con proxy
+apunta a `nodia-ecommerce-pilot.pages.dev`, el hostname original
+del proyecto.
 
-Hoy ese dominio sirve una captura sintética de Almacén Naranjo con
-`noindex`. Se verificaron DNS, TLS, canónicos, sitemap, recursos
-versionados y revalidación de archivos. El cierre de F1.1 requiere
-asociar el proyecto a la tienda en Nodia Server y demostrar que las
-publicaciones de Market llegan al dominio.
-[Vitrina actual](https://nodia-ecommerce-pilot.pages.dev) ·
-[Evidencia](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md) ·
+Ambas direcciones entregan la captura sintética `e158ff6d` de
+Almacén Naranjo. Se verificaron DNS y HTTPS. En el navegador de GPT
+pasó el recorrido de Inicio a Productos y a la ficha de Leche
+entera. Inicio, Productos y sitemap responden `200` con `noindex`.
+`/carrito` y `/checkout` responden `404`. Los canónicos y el sitemap de
+la captura apuntan al hostname original de Pages.
+
+Para cerrar F1.1, acreditar el subdominio en Nodia Server para el
+negocio y la tienda autorizados. Preparar la entrega y verificar
+los canónicos y el sitemap en el subdominio antes de activar la
+indexación. La publicación real espera el negocio y sus SKUs.
+[Vitrina actual](https://ecommerce.nodia-tools.cv/) ·
+[Evidencia del host de Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md) ·
 [Preview de CI](../../../evidence/ecommerce-f1-20-pages-preview-20261211.md) ·
+[Preview para el subdominio](../../../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md) ·
 [Pasos pendientes](verification-and-rollout.md#cierre-de-f11-en-pages).
 
 ### Datos para completar el ejemplo del piloto

@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — conexión y búsqueda de EC-F1-21, 2026-12-11.**
+Pages tiene configurado el origen HTTPS productivo
+`api.nodia-tools.cv` y su renderer. La búsqueda pasó en un preview
+de Cloudflare con el Nodia Server de ensayo y desde el navegador
+de GPT. Las compras siguen deshabilitadas. La publicación en
+`ecommerce.nodia-tools.cv` espera el negocio y los SKUs.
+[Verificación](../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md).
+
 **Nodia Ecommerce — release de EC-F1-21, 2026-12-11.** Client,
 Server y su esquema llegaron a producción con el release
 `78694c91`. El flujo estable de Pages prepara y verifica el

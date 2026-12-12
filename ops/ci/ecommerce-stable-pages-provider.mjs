@@ -3,6 +3,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { isIP } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { stablePagesHost } from '../../nodia-ecommerce/runtime/pages-hosts.mjs';
 import { inventory } from '../production/package-backend-release.mjs';
 import { forbiddenPackagePath } from './artifact-release.mjs';
 import { CdRejected, isHex, isSha, requireCd } from './cd-github.mjs';
@@ -192,7 +193,7 @@ export function createStablePagesProvider({
 
   async function baseline() {
     const current = await readProject(credentials, request);
-    const snapshot = await stableSnapshot({ production: async () => current }, request);
+    const snapshot = await stableSnapshot({ production: async () => current }, request, 'https://' + stablePagesHost);
     return { ...current, homeSha256: snapshot.home_sha256 };
   }
 
