@@ -20,14 +20,6 @@ export const PanelActions = styled("div")(({ theme }) => ({
   },
 }));
 
-export const Board = styled("div")(({ theme }) => ({
-  display: "flex",
-  flex: 1,
-  alignItems: "stretch",
-  gap: theme.spacing(2),
-  minInlineSize: 0,
-}));
-
 export const Canvas = styled("section")(({ theme }) => ({
   containerType: "inline-size",
   display: "grid",
@@ -83,45 +75,4 @@ export const CanvasSymbol = styled("span")(({ theme }) => ({
   backgroundColor: alpha(theme.palette.primary.main, 0.12),
   border: `1px solid ${alpha(theme.palette.primary.main, 0.25)}`,
   borderRadius: theme.spacing(1.5),
-}));
-
-export const Panel = styled("aside")(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(2),
-  flex: "0 0 clamp(11rem, 17vw, 16rem)",
-  padding: theme.spacing(2),
-  minInlineSize: 0,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(2),
-  backgroundColor: theme.palette.background.paper,
-}));
-
-export const PanelHeading = styled("h2")(({ theme }) => ({
-  ...theme.typography.subtitle1,
-  fontWeight: 700,
-  margin: 0,
-  overflowWrap: "break-word",
-}));
-
-export const SheetBody = styled("div")(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) auto",
-  alignItems: "center",
-  gap: theme.spacing(2),
-  padding: theme.spacing(2),
-  paddingBlockEnd: `max(${theme.spacing(3)}, env(safe-area-inset-bottom, 0px))`,
-  "& .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
-  "& > :last-child": { gridColumn: "1 / -1" },
-}));
-
-export const Reference = styled("dl")(({ theme }) => ({
-  margin: 0,
-  "& dt": { ...theme.typography.caption, color: theme.palette.text.secondary },
-  "& dd": {
-    margin: 0,
-    overflowWrap: "anywhere",
-    color: theme.palette.text.primary,
-    fontVariantNumeric: "tabular-nums",
-  },
 }));

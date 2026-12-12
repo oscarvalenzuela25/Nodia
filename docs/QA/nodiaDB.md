@@ -32,6 +32,10 @@ regresión de traslado, usar un ZIP válido y otro truncado. Repetir el
 válido y forzar un conflicto entre pestañas antes de aplicar. Verificar
 recuperación de permiso con una carpeta sintética y salida portable en
 un segundo origen. [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md).
+DB-03 registra los recorridos P04–P08 y controles de preferencias con
+el editor abierto. Para la regresión de DBML, comprobar guardado con
+autosave apagado, salida de campo, errores con posición y deshacer en
+un lote. [Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md).
 
 | Caso | Recorrido por la interfaz | Resultado que debe comprobarse |
 | --- | --- | --- |
@@ -66,4 +70,5 @@ un segundo origen. [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20
 
 [Recibo DB-00 del legado](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 [Recibo DB-01 del shell](../evidence/nodia-db-frontend-shell-20261212.md) ·
-[Recibo DB-02 de persistencia y traslado](../evidence/nodia-db-local-storage-transfer-20261212.md).
+[Recibo DB-02 de persistencia y traslado](../evidence/nodia-db-local-storage-transfer-20261212.md) ·
+[Recibo DB-03 del editor y DBML](../evidence/nodia-db-editor-dbml-20261212.md).

@@ -1,4 +1,6 @@
 {
+  "presentation_enter": "وضع العرض",
+  "presentation_exit": "الخروج من العرض",
   "app_name": "Nodia DB",
   "skip_to_workspace": "انتقل إلى مساحة العمل",
   "workspace_title": "مساحة عمل المخططات",

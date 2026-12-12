@@ -1,4 +1,6 @@
 {
+  "presentation_enter": "Modo presentación",
+  "presentation_exit": "Salir de presentación",
   "app_name": "Nodia DB",
   "skip_to_workspace": "Ir al espacio de trabajo",
   "workspace_title": "Espacio de diagramas",

@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB — DB-03, 2026-12-12.** El frontend estático ya edita esquemas
+en el lienzo, inspector y DBML. Se verificaron cambios de esquema,
+claves compuestas, historial, guardado con revisión y reapertura.
+DB-04 continúa con los formatos de importación, exportación y datos de prueba.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md).
+
 **Nodia DB — DB-02, 2026-12-12.** Mis diagramas abre, guarda y traslada
 registros locales. Se comprobó IndexedDB entre pestañas y orígenes,
 escritura en carpeta, restauración ZIP y reapertura inversa en el legado.

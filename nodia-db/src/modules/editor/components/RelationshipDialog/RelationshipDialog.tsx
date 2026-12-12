@@ -1,0 +1,130 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Button, Divider, MenuItem, Stack, Typography } from "@mui/material";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import type { DiagramDocument, DiagramRelationship, RelationshipFields } from "../../../library/domain/document";
+import { byKey, entityKey, unusedName } from "../../application/entityKeys";
+import { createRelationship, type EditorCommand } from "../../domain/commands";
+import { getDialect } from "../../domain/dialects";
+import EditorDialog, { FormInput } from "../EditorDialog";
+
+const cardinalities = ["one_to_one", "one_to_many", "many_to_one", "many_to_many"] as const;
+const linkForm = z.object({
+  name: z.string().trim().min(1).max(120),
+  source: z.string().min(1), destination: z.string().min(1),
+  cardinality: z.string().min(1), updateAction: z.string().min(1), deleteAction: z.string().min(1),
+  color: z.string().max(64),
+  pairs: z.array(z.object({ from: z.string().min(1), to: z.string().min(1) })).min(1),
+});
+
+interface RelationshipDialogProps {
+  document: DiagramDocument;
+  relationship?: DiagramRelationship;
+  onClose(): void;
+  commit(command: EditorCommand): boolean;
+  error?: string;
+}
+
+export default function RelationshipDialog({ document, relationship, onClose, commit, error }: RelationshipDialogProps) {
+  const { t } = useTranslation("editor");
+  const { tables, relationships } = document.content;
+  const dialect = getDialect(document.database);
+  const initialSource = relationship ? tables.find((table) => table.id === relationship.startTableId) : tables[0];
+  const initialDestination = relationship ? tables.find((table) => table.id === relationship.endTableId) : tables[1] ?? tables[0];
+  const { control, handleSubmit, setValue, setError, getValues } = useForm<z.infer<typeof linkForm>>({
+    mode: "onTouched", resolver: zodResolver(linkForm),
+    defaultValues: {
+      name: relationship?.name || unusedName("fk", relationships), color: typeof relationship?.color === "string" ? relationship.color : "",
+      source: initialSource ? entityKey(initialSource.id) : "",
+      destination: initialDestination ? entityKey(initialDestination.id) : "",
+      cardinality: relationship?.cardinality || "many_to_one",
+      updateAction: relationship?.updateConstraint || "No action",
+      deleteAction: relationship?.deleteConstraint || "No action",
+      pairs: relationship?.fields.map((pair) => ({ from: entityKey(pair.startFieldId), to: entityKey(pair.endFieldId) }))
+        ?? [{ from: "", to: "" }],
+    },
+  });
+  const { fields, append, remove, move } = useFieldArray({ control, name: "pairs" });
+  const [sourceKey, destinationKey] = useWatch({ control, name: ["source", "destination"] });
+  const source = byKey(tables, sourceKey);
+  const destination = byKey(tables, destinationKey);
+
+  return (
+    <EditorDialog title={t(relationship ? "relationship_edit" : "relationship_add")}
+      onClose={onClose} error={error} wide onSubmit={(event) => { void handleSubmit((values) => {
+        if (!source || !destination) return;
+        const pairs: RelationshipFields[] = [];
+        for (const [index, { from, to }] of values.pairs.entries()) {
+          const left = byKey(source.fields, from);
+          const right = byKey(destination.fields, to);
+          if (!left || !right) {
+            setError(`pairs.${index}.${left ? "to" : "from"}`, { type: "validate" });
+            return;
+          }
+          const existing = relationship?.fields.find(({ startFieldId, endFieldId }) =>
+            startFieldId === left.id && endFieldId === right.id);
+          pairs.push({ ...existing, startFieldId: left.id, endFieldId: right.id });
+        }
+        const [first, ...rest] = pairs;
+        if (!first) return;
+        const data = relationship ?? createRelationship(crypto.randomUUID(), source.id, destination.id, [first, ...rest]);
+        if (commit({ type: "relationship.save", relationship: {
+          ...data, name: values.name, color: values.color,
+          startTableId: source.id, endTableId: destination.id, fields: [first, ...rest], cardinality: values.cardinality,
+          updateConstraint: values.updateAction, deleteConstraint: values.deleteAction,
+        } })) onClose();
+      })(event); }}>
+      <FormInput control={control} name="name" label={t("name")} required />
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+        <FormInput control={control} name="source" select label={t("source_table")}
+          onValueChange={() => setValue("pairs", getValues("pairs").map(({ to }) => ({ from: "", to })))}>
+          {tables.map((table) => <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}>{table.name}</MenuItem>)}
+        </FormInput>
+        <FormInput control={control} name="destination" select label={t("destination_table")}
+          onValueChange={() => setValue("pairs", getValues("pairs").map(({ from }) => ({ from, to: "" })))}>
+          {tables.map((table) => <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}>{table.name}</MenuItem>)}
+        </FormInput>
+      </Stack>
+      <Typography component="h3" variant="subtitle2">{t("field_pairs")}</Typography>
+      {fields.map((field, index) => (
+        <Stack key={field.id} spacing={1}>
+          {index > 0 && <Divider />}
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+            <FormInput control={control} name={`pairs.${index}.from`} select label={t("source_field", { number: index + 1 })}>
+              <MenuItem value=""><em>{t("select_field")}</em></MenuItem>
+              {source?.fields.map((item) => <MenuItem key={entityKey(item.id)} value={entityKey(item.id)}>{item.name}</MenuItem>)}
+            </FormInput>
+            <FormInput control={control} name={`pairs.${index}.to`} select label={t("destination_field", { number: index + 1 })}>
+              <MenuItem value=""><em>{t("select_field")}</em></MenuItem>
+              {destination?.fields.map((item) => <MenuItem key={entityKey(item.id)} value={entityKey(item.id)}>{item.name}</MenuItem>)}
+            </FormInput>
+          </Stack>
+          {fields.length > 1 && <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
+            <Button sx={{ minHeight: 44 }} disabled={index === 0} onClick={() => move(index, index - 1)}>{t("move_up")}</Button>
+            <Button sx={{ minHeight: 44 }} color="error" onClick={() => remove(index)}>{t("remove_pair")}</Button>
+          </Stack>}
+        </Stack>
+      ))}
+      <Button variant="outlined" sx={{ minHeight: 44 }} onClick={() => append({ from: "", to: "" })}>{t("add_pair")}</Button>
+      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+        <FormInput control={control} name="cardinality" select label={t("cardinality")}>
+          {[...new Set([...cardinalities, ...(relationship?.cardinality ? [relationship.cardinality] : [])])].map((value) => (
+            <MenuItem key={value} value={value}>{t(`cardinalities.${value}`, { defaultValue: value })}</MenuItem>
+          ))}
+        </FormInput>
+        <FormInput control={control} name="updateAction" select label={t("on_update")}>
+          {[...new Set([...dialect.updateActions, ...(relationship?.updateConstraint ? [relationship.updateConstraint] : [])])].map((value) => (
+            <MenuItem key={value} value={value}>{t(`reference_actions.${value}`, { defaultValue: value })}</MenuItem>
+          ))}
+        </FormInput>
+        <FormInput control={control} name="deleteAction" select label={t("on_delete")}>
+          {[...new Set([...dialect.actions, ...(relationship?.deleteConstraint ? [relationship.deleteConstraint] : [])])].map((value) => (
+            <MenuItem key={value} value={value}>{t(`reference_actions.${value}`, { defaultValue: value })}</MenuItem>
+          ))}
+        </FormInput>
+      </Stack>
+      <FormInput control={control} name="color" label={t("color")} />
+    </EditorDialog>
+  );
+}

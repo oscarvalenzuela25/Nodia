@@ -18,4 +18,12 @@ const runtimeFile = files.find((file) => {
 assert(!runtimeFile, "The deployment contains only static assets");
 const attribution = await readFile(new URL("licenses/tweakcn.txt", output));
 assert.deepEqual(attribution, await readFile(require.resolve("@nodia/ui-preferences/licenses/tweakcn.txt")));
-console.log("SPA entry, static artifact and theme attribution verified.");
+for (const [name, path] of Object.entries({
+  "dbml-parse.txt": "@dbml/parse/LICENSE",
+  "lodash-es.txt": "lodash-es/LICENSE",
+  "luxon.txt": "luxon/LICENSE.md",
+  "pathe.txt": "pathe/LICENSE",
+})) {
+  assert.deepEqual(await readFile(new URL("licenses/" + name, output)), await readFile(new URL("../node_modules/" + path, import.meta.url)));
+}
+console.log("SPA entry, static artifact and third-party attribution verified.");

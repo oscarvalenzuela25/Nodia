@@ -7,15 +7,22 @@ import {
   workspaceDocumentLocation,
 } from "../../../library/application/documents";
 import type { DiagramDocument } from "../../../library/domain/document";
-import { DiagramStorageError, storageError, type SavedDocument, type StorageErrorCode } from "../../../library/domain/storage";
+import { DiagramStorageError, storageError, type StorageErrorCode } from "../../../library/domain/storage";
 import { diagramNotice } from "../../../library/application/feedback";
+import {
+  acceptWorkspaceWrite, hasDiagramChanges, isWorkspaceDirty, openWorkspaceDraft, type WorkspaceDraft,
+} from "./documentDraft";
 
 type ResourceKind = "home" | "diagram" | "file" | "template";
-type Opened = { saved: SavedDocument; name: string; writeError?: StorageErrorCode | "name" };
 type LoadResult = {
   key: object;
-  result: { kind: "open"; value: Opened } | { kind: "error"; code: StorageErrorCode };
+  result: { kind: "open"; value: WorkspaceDraft } | { kind: "error"; code: StorageErrorCode };
 };
+
+function nameForWrite(value: WorkspaceDraft): string | undefined {
+  if (value.name === value.saved.document.name) return value.name;
+  return documentName.safeParse(value.name).data;
+}
 
 export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
   const { pathname } = useLocation();
@@ -23,6 +30,7 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
   const { folder, ready } = useFolder();
   const [reload, setReload] = useState(0);
   const [readResult, setReadResult] = useState<LoadResult>();
+  const latest = useRef<LoadResult>(null);
   const [pending, setPending] = useState<object>();
   const [autosave, setAutosave] = useState(readAutosave);
   const write = useRef<{ key: object; promise: Promise<boolean> }>(null);
@@ -33,61 +41,84 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
   const key = useMemo(() => ({ resource, folderForResource, reload }), [resource, folderForResource, reload]);
   const current = readResult?.key === key ? readResult.result : null;
   const opened = current?.kind === "open" ? current.value : null;
-  const nameValid = Boolean(opened && documentName.safeParse(opened.name).success);
-  const dirty = Boolean(opened && opened.name !== opened.saved.document.name);
+  const nameValid = opened !== null && nameForWrite(opened) !== undefined;
+  const dirty = Boolean(opened && isWorkspaceDirty(opened));
   const busy = pending === key;
+
+  const publish = useCallback((next: LoadResult) => {
+    latest.current = next;
+    setReadResult(next);
+  }, []);
 
   useEffect(() => {
     if (!resource || !canRead) return;
     let active = true;
     void Promise.resolve().then(() => openDocument(resource, folderForResource)).then(
       (saved) => {
-        if (active) setReadResult({ key, result: { kind: "open", value: { saved, name: saved.document.name } } });
+        if (active) publish({ key, result: { kind: "open", value: openWorkspaceDraft(saved, crypto.randomUUID()) } });
       },
       (error: unknown) => {
-        if (active) setReadResult({ key, result: { kind: "error", code: storageError(error).code } });
+        if (active) publish({ key, result: { kind: "error", code: storageError(error).code } });
       },
     );
-    return () => { active = false; };
-  }, [resource, canRead, folderForResource, key]);
+    return () => {
+      active = false;
+      if (latest.current?.key === key) latest.current = null;
+    };
+  }, [resource, canRead, folderForResource, key, publish]);
 
-  const changeOpened = useCallback((update: (value: Opened) => Opened) => {
-    setReadResult((previous) => {
-      if (previous?.key !== key || previous.result.kind !== "open") return previous;
-      return { key, result: { kind: "open", value: update(previous.result.value) } };
-    });
+  const currentDraft = useCallback(() => {
+    const value = latest.current;
+    return value?.key === key && value.result.kind === "open" ? value.result.value : null;
   }, [key]);
+
+  const changeOpened = useCallback((update: (value: WorkspaceDraft) => WorkspaceDraft) => {
+    const previous = currentDraft();
+    if (!previous) return false;
+    const value = update(previous);
+    if (previous === value) return false;
+    publish({ key, result: { kind: "open", value } });
+    return true;
+  }, [currentDraft, key, publish]);
+
+  const replaceDiagram = useCallback((expected: DiagramDocument, next: DiagramDocument) => {
+    if (expected.id !== next.id || expected.kind !== next.kind) return false;
+    return changeOpened((value) => {
+      if (value.diagram !== expected || expected === next) return value;
+      return { ...value, diagram: next };
+    });
+  }, [changeOpened]);
 
   const flush = useCallback((quiet = false): Promise<boolean> => {
     if (write.current?.key === key) return write.current.promise;
-    if (!dirty || !opened || !resource) return Promise.resolve(true);
-    const validName = documentName.safeParse(opened.name);
-    if (!validName.success) {
+    const attempt = currentDraft();
+    if (!attempt || !resource || !isWorkspaceDirty(attempt)) return Promise.resolve(true);
+    const name = nameForWrite(attempt);
+    if (name === undefined) {
       changeOpened((value) => ({ ...value, writeError: "name" }));
       return Promise.resolve(false);
     }
-    if (validName.data === opened.saved.document.name) {
-      changeOpened((value) => ({ ...value, name: validName.data, writeError: undefined }));
+    if (name === attempt.saved.document.name && !hasDiagramChanges(attempt)) {
+      changeOpened((value) => ({ ...value, name, writeError: undefined }));
       return Promise.resolve(true);
     }
-    const changed = editedTitle(opened.saved.document, validName.data);
+    const changed = editedTitle(attempt.diagram, name);
     setPending(key);
     const permission = !quiet && resource.source === "folder"
       ? requireFolder(folderForResource).requestPermission("readwrite")
       : Promise.resolve("granted");
     const promise = permission.then((state) => {
       if (state !== "granted") throw new DiagramStorageError("permission");
-      return saveDocument(resource, folderForResource, changed, opened.saved.revision);
+      return saveDocument(resource, folderForResource, changed, attempt.saved.revision);
     }).then(
       (saved) => {
-        changeOpened(() => ({ saved, name: saved.document.name }));
-        if (!quiet) sileo.success(diagramNotice(t("saved")));
-        return true;
+        const active = changeOpened((value) => acceptWorkspaceWrite(value, attempt, saved));
+        if (active && !quiet) sileo.success(diagramNotice(t("saved")));
+        return active;
       },
       (error: unknown) => {
         const { code } = storageError(error);
-        changeOpened((value) => ({ ...value, writeError: code }));
-        sileo.error(diagramNotice(t(`errors.${code}`)));
+        if (changeOpened((value) => ({ ...value, writeError: code }))) sileo.error(diagramNotice(t(`errors.${code}`)));
         return false;
       },
     ).finally(() => {
@@ -96,23 +127,33 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
     });
     write.current = { key, promise };
     return promise;
-  }, [key, dirty, opened, resource, changeOpened, folderForResource, t]);
+  }, [key, currentDraft, resource, changeOpened, folderForResource, t]);
+
+  async function flushBeforeLeave() {
+    let value = currentDraft();
+    while (value && isWorkspaceDirty(value)) {
+      if (!await flush(true)) return false;
+      value = currentDraft();
+    }
+    return true;
+  }
 
   useEffect(() => {
     if (!autosave || copying || !dirty || busy || opened?.writeError || !nameValid) return;
     const timer = window.setTimeout(() => { void flush(true); }, 650);
     return () => window.clearTimeout(timer);
-  }, [autosave, copying, dirty, busy, opened?.writeError, nameValid, flush]);
+  }, [autosave, copying, dirty, busy, opened?.name, opened?.diagram, opened?.writeError, nameValid, flush]);
 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => {
     if (allowLeave.current?.from === currentLocation.pathname && allowLeave.current.to === nextLocation.pathname) {
       allowLeave.current = null;
       return false;
     }
-    return (dirty || busy) && currentLocation.pathname !== nextLocation.pathname;
+    const value = currentDraft();
+    return Boolean(value && isWorkspaceDirty(value)) && currentLocation.pathname !== nextLocation.pathname;
   });
 
-  const flushBeforeNavigation = useEffectEvent(() => flush(true));
+  const flushBeforeNavigation = useEffectEvent(flushBeforeLeave);
 
   useEffect(() => {
     if (blocker.state !== "blocked") return;
@@ -147,20 +188,21 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
   }
 
   function draft(): DiagramDocument | null {
-    if (!opened) return null;
-    if (!dirty) return opened.saved.document;
-    const name = documentName.safeParse(opened.name);
-    if (!name.success) {
-      changeOpened((value) => ({ ...value, writeError: "name" }));
+    const value = currentDraft();
+    if (!value) return null;
+    if (!isWorkspaceDirty(value)) return value.saved.document;
+    const name = nameForWrite(value);
+    if (name === undefined) {
+      changeOpened((previous) => ({ ...previous, writeError: "name" }));
       return null;
     }
-    return editedTitle(opened.saved.document, name.data);
+    return editedTitle(value.diagram, name);
   }
 
   return {
     resource, opened, dirty, busy, autosave, loading: Boolean(resource && !current),
     readError: current?.kind === "error" ? current.code : kind !== "home" && !resource ? "invalid" as const : null,
-    flush, draft, changeAutosave,
+    flush, flushBeforeLeave, draft, changeAutosave, replaceDiagram,
     changeName: (name: string) => changeOpened((value) => ({ ...value, name, writeError: undefined })),
     refresh: () => setReload((value) => value + 1),
     allowNextPath: (path: string) => { allowLeave.current = { from: pathname, to: path }; },

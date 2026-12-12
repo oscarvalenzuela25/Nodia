@@ -5,12 +5,13 @@
 > publicar en Cloudflare con CI/CD en **https://db.nodia-tools.cv**.
 > Alcance del 2026-12-12: **sólo frontend**, con los flujos de edición,
 > archivos y almacenamiento local del editor actual.
-> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-02 verificó
-> la persistencia y el traslado local. La siguiente etapa es
-> [DB-03](#db-03--implementar-editor-e-interacción).
+> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-03 verificó
+> la edición del esquema y DBML en el frontend estático. Sigue
+> [DB-04](#db-04--completar-importaciones-y-exportaciones).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
-> [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md).
+> [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md) ·
+> [Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md).
 > Decisión propuesta en [ADR-131](../architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md).
 > Contexto candidato en [NodiaAI](../nodia-ai/knowledge/nodia-db/README.md)
 > y [ficha del editor](../nodia-ai/knowledge/nodia-db/features/browser-editor.md).
@@ -556,13 +557,20 @@ anterior. El ensayo del dominio canónico se mantiene en la fase de entrega.
 
 ### DB-03 — Implementar editor e interacción
 
-- [ ] Completar modelo de esquema de cada dialecto, comandos, inspector,
+- [x] Completar modelo de esquema de cada dialecto, comandos, inspector,
   canvas, tipos, vistas, notas, áreas, búsqueda, historial de sesión,
   atajos, tour y estados vacíos. Reusar los mismos comandos con mouse,
   teclado y tacto. Vincular DBML y diagnóstico con proyección,
   reconciliación y aborto de trabajos obsoletos.
 - **Salida:** QA-EDIT y QA-DBML desde el workspace normal de usuario,
   sin pérdida de modelo o persistencia después de recargar.
+
+**Salida del 2026-12-12.** El editor opera desde diagramas y plantillas con
+modelo tipado, historial de sesión y guardado con revisión. DBML usa un
+área de texto nativa con diagnóstico de línea y columna y un worker
+cargado por intención. Se verificaron recorridos locales de QA-EDIT,
+QA-DBML y preferencias en el artefacto estático.
+[Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md).
 
 ### DB-04 — Completar importaciones y exportaciones
 

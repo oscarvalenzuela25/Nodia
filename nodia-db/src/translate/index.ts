@@ -1,6 +1,12 @@
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { create } from "zustand";
+import canvasEn from "../modules/editor/components/DiagramCanvas/locales/en.json";
+import canvasEs from "../modules/editor/components/DiagramCanvas/locales/es.json";
+import dbmlEn from "../modules/editor/dbml/locales/en.json";
+import dbmlEs from "../modules/editor/dbml/locales/es.json";
+import editorEn from "./en/editor.json";
+import editorEs from "./es/editor.json";
 import libraryEn from "./en/library.json";
 import layoutEn from "./en/layout.json";
 import workspaceEn from "./en/workspace.json";
@@ -12,16 +18,14 @@ import { languageStorageKey, readLanguage, resolveInterfaceLanguage, type Langua
 export const dbTranslations = createInstance();
 
 const resources = {
-  es: { layout: layoutEs, workspace: workspaceEs, library: libraryEs },
-  en: { layout: layoutEn, workspace: workspaceEn, library: libraryEn },
+  es: { layout: layoutEs, workspace: workspaceEs, library: libraryEs, editor: editorEs, canvas: canvasEs, dbml: dbmlEs },
+  en: { layout: layoutEn, workspace: workspaceEn, library: libraryEn, editor: editorEn, canvas: canvasEn, dbml: dbmlEn },
 };
 
 async function loadLanguage(language: InterfaceLanguage) {
   if (language === "ar" && !dbTranslations.hasResourceBundle("ar", "workspace")) {
     const { arabic } = await import("./ar");
-    dbTranslations.addResourceBundle("ar", "layout", arabic.layout);
-    dbTranslations.addResourceBundle("ar", "workspace", arabic.workspace);
-    dbTranslations.addResourceBundle("ar", "library", arabic.library);
+    for (const [namespace, messages] of Object.entries(arabic)) dbTranslations.addResourceBundle("ar", namespace, messages);
   }
 }
 
@@ -49,7 +53,7 @@ export async function initializeTranslations() {
     lng: preferred === "ar" ? "en" : preferred,
     fallbackLng: "en",
     supportedLngs: ["es", "en", "ar"],
-    ns: ["workspace", "layout", "library"],
+    ns: ["workspace", "layout", "library", "editor", "canvas", "dbml"],
     defaultNS: "workspace",
     interpolation: { escapeValue: false },
     resources,
