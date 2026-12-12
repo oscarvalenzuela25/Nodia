@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 4,
+  "revision": 5,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-01 entrega el shell de la SPA local, con rutas y preferencias. Persistencia y edición están planificadas."
+    "notes": "DB-02 verifica el shell, persistencia local y traslado. La edición del modelo y DBML siguen planificados."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -26,9 +26,10 @@
     "checked_on": "2026-12-12",
     "evidence_paths": [
       "docs/evidence/nodia-db-legacy-baseline-20261212.md",
-      "docs/evidence/nodia-db-frontend-shell-20261212.md"
+      "docs/evidence/nodia-db-frontend-shell-20261212.md",
+      "docs/evidence/nodia-db-local-storage-transfer-20261212.md"
     ],
-    "notes": "DB-00 verificó la línea base del legado. DB-01 verificó el shell y las preferencias en un preview estático local."
+    "notes": "DB-02 verificó la persistencia en navegador y carpeta, traslado local y reapertura en el editor legado."
   },
   "approval": null
 }
@@ -38,11 +39,11 @@
 
 ## Qué resuelve y qué significa
 
-DB-01 entrega las rutas y preferencias de la interfaz. Las operaciones
-previstas modelan esquemas ER, manipulan tablas y relaciones, importan
-un esquema y producen archivos que otra persona puede abrir. La
-ubicación elegida determina dónde se guardará un diagrama. La exportación
-local entrega un archivo a la persona que la solicita.
+DB-02 agrega Mis diagramas, guardado con revisión y una vista previa
+para restaurar JSON, DDB y ZIP. La persona elige el navegador o una
+carpeta autorizada como destino de guardado. La descarga JSON y el
+respaldo ZIP permiten trasladar documentos. La edición de tablas,
+relaciones y DBML se implementa en DB-03.
 [Inventario y alcance](../../../../mvp/120-nodia-db-migration-plan.md#2-inventario-de-paridad).
 
 ## Solicitudes en lenguaje natural
@@ -59,7 +60,7 @@ local entrega un archivo a la persona que la solicita.
 | Operación | Efecto propuesto | Contrato |
 | --- | --- | --- |
 | Abrir, guardar y duplicar un diagrama | Lee o escribe en navegador o en carpeta. | [Persistencia y compatibilidad](../../../../mvp/120-nodia-db-migration-plan.md#4-migración-de-datos-y-reversión) |
-| Editar e importar | Modifica el modelo del documento que la persona tiene abierto. | [Editor y operaciones](../../../../mvp/120-nodia-db-migration-plan.md#32-estado-y-operaciones) |
+| Editar e importar | DB-02 restaura documentos completos con revisión. El editor de entidades y la importación dentro del lienzo siguen planificados. | [Editor y operaciones](../../../../mvp/120-nodia-db-migration-plan.md#32-estado-y-operaciones) |
 | Exportar documento y respaldo | Descarga formatos con distinta fidelidad. | [Formatos y traslado](../../../../mvp/120-nodia-db-migration-plan.md#41-qué-viaja-entre-orígenes) |
 | Abrir enlace histórico con broker existente compatible | Lee un snapshot externo desde el navegador. | [Rutas y disponibilidad](../../../../mvp/120-nodia-db-migration-plan.md#33-rutas-enlaces-externos-y-disponibilidad) |
 
@@ -74,9 +75,8 @@ navegador.
 ## Datos mínimos, búsqueda y recuperación
 
 Identificar documento y fuente, formato, motor y destino. Mis
-diagramas busca por título, archivo o motor. La búsqueda del lienzo
-localiza tablas, campos y otras entidades del documento. Ambas
-búsquedas están circunscritas a la vista local.
+diagramas busca por título, archivo o motor. La búsqueda futura del
+lienzo localizará tablas, campos y otras entidades del documento.
 
 Importar sólo tras validar la entrada y seleccionar el efecto.
 Al colisionar un ID, mostrar el caso antes de guardar. Ante un error
@@ -88,8 +88,9 @@ al formato anterior en los casos de traslado.
 
 - [x] Registrar la línea base local del legado con fixtures y navegador.
 - [x] Verificar las rutas y preferencias del shell en Chrome.
-- [ ] Validar edición, persistencia y formatos desde la entrada normal.
-- [ ] Ensayar migración y rollback en perfiles desechables.
+- [x] Verificar persistencia y traslado con dos orígenes de laboratorio.
+- [x] Reabrir el JSON exportado desde la entrada normal del editor legado.
+- [ ] Validar la edición y los formatos adicionales desde la entrada normal.
 - [ ] Documentar servicios externos según la línea base comprobada.
 
 | Revisión | Fuente | Integración |
@@ -98,3 +99,4 @@ al formato anterior en los casos de traslado.
 | 2 | [Recibo DB-00](../../../../evidence/nodia-db-legacy-baseline-20261212.md) | Línea base del legado, integración candidata |
 | 3 | [Alcance frontend](../../../../mvp/120-nodia-db-migration-plan.md) | Compatibilidad de lectura histórica desde el navegador |
 | 4 | [Recibo DB-01](../../../../evidence/nodia-db-frontend-shell-20261212.md) | Shell verificado en preview local, sin integración NodiaAI |
+| 5 | [Recibo DB-02](../../../../evidence/nodia-db-local-storage-transfer-20261212.md) | Persistencia local y traslado verificados, sin integración NodiaAI |

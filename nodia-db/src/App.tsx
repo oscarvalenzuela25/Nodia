@@ -40,6 +40,10 @@ export default function App() {
         <GlobalStyles styles={{
           "html": { backgroundColor: theme.palette.background.default },
           "[data-sileo-viewport]": { overflowX: "clip", "--nodia-toast-bidi": direction },
+          "[data-sileo-viewport][data-position^='bottom']": { bottom: "env(safe-area-inset-bottom, 0px)" },
+          "body:has(.nodia-library-dialog) [data-sileo-viewport][data-position^='bottom']": {
+            [theme.breakpoints.down("sm")]: { bottom: `calc(env(safe-area-inset-bottom, 0px) + ${theme.spacing(10)})` },
+          },
           "[data-sileo-header-inner]": { direction: "var(--nodia-toast-bidi)" },
           "[data-sileo-title].nodia-theme-feedback-title": { color: theme.palette.text.inverse },
         }} />

@@ -1,8 +1,10 @@
 import { createInstance } from "i18next";
 import { initReactI18next } from "react-i18next";
 import { create } from "zustand";
+import libraryEn from "./en/library.json";
 import layoutEn from "./en/layout.json";
 import workspaceEn from "./en/workspace.json";
+import libraryEs from "./es/library.json";
 import layoutEs from "./es/layout.json";
 import workspaceEs from "./es/workspace.json";
 import { languageStorageKey, readLanguage, resolveInterfaceLanguage, type LanguageCode, type InterfaceLanguage } from "./locales";
@@ -10,8 +12,8 @@ import { languageStorageKey, readLanguage, resolveInterfaceLanguage, type Langua
 export const dbTranslations = createInstance();
 
 const resources = {
-  es: { layout: layoutEs, workspace: workspaceEs },
-  en: { layout: layoutEn, workspace: workspaceEn },
+  es: { layout: layoutEs, workspace: workspaceEs, library: libraryEs },
+  en: { layout: layoutEn, workspace: workspaceEn, library: libraryEn },
 };
 
 async function loadLanguage(language: InterfaceLanguage) {
@@ -19,6 +21,7 @@ async function loadLanguage(language: InterfaceLanguage) {
     const { arabic } = await import("./ar");
     dbTranslations.addResourceBundle("ar", "layout", arabic.layout);
     dbTranslations.addResourceBundle("ar", "workspace", arabic.workspace);
+    dbTranslations.addResourceBundle("ar", "library", arabic.library);
   }
 }
 
@@ -46,7 +49,7 @@ export async function initializeTranslations() {
     lng: preferred === "ar" ? "en" : preferred,
     fallbackLng: "en",
     supportedLngs: ["es", "en", "ar"],
-    ns: ["workspace", "layout"],
+    ns: ["workspace", "layout", "library"],
     defaultNS: "workspace",
     interpolation: { escapeValue: false },
     resources,

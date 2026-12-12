@@ -1,9 +1,15 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB — DB-02, 2026-12-12.** Mis diagramas abre, guarda y traslada
+registros locales. Se comprobó IndexedDB entre pestañas y orígenes,
+escritura en carpeta, restauración ZIP y reapertura inversa en el legado.
+DB-03 continúa con editor, operaciones de esquema y DBML.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md).
+
 **Nodia DB — DB-01, 2026-12-12.** El shell web estático incluye rutas
 independientes y comparte con Client 44 presets, modo claro/oscuro y
 selector de idioma. Chrome verificó preferencias y recuperación de carga.
-DB-02 continúa con archivos locales, IndexedDB y traslado.
 [Plan 120](120-nodia-db-migration-plan.md) ·
 [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md).
 

@@ -5,12 +5,12 @@
 > publicar en Cloudflare con CI/CD en **https://db.nodia-tools.cv**.
 > Alcance del 2026-12-12: **sólo frontend**, con los flujos de edición,
 > archivos y almacenamiento local del editor actual.
-> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-01 entregó
-> el shell y las preferencias. La siguiente etapa es
-> [DB-02](#db-02--habilitar-persistencia-y-traslado).
-> La [línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md)
-> y el [recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md)
-> registran lo verificado y sus límites.
+> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-02 verificó
+> la persistencia y el traslado local. La siguiente etapa es
+> [DB-03](#db-03--implementar-editor-e-interacción).
+> [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
+> [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
+> [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md).
 > Decisión propuesta en [ADR-131](../architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md).
 > Contexto candidato en [NodiaAI](../nodia-ai/knowledge/nodia-db/README.md)
 > y [ficha del editor](../nodia-ai/knowledge/nodia-db/features/browser-editor.md).
@@ -538,15 +538,21 @@ se completan en las fases correspondientes.
 
 ### DB-02 — Habilitar persistencia y traslado
 
-- [ ] Implementar decoder/encoder de formatos legacy y almacenamiento
+- [x] Implementar decoder/encoder de formatos legacy y almacenamiento
   versionado, repositorios IndexedDB y carpeta, guardado de revisión,
   anti-sobrescritura, restauración ZIP, informe por lote y exportación
   inversa. Integrar Mis Diagramas y alta/duplicar/baja con confirmación.
-- [ ] Verificar dos orígenes de laboratorio, dos pestañas y recuperación
+- [x] Verificar dos orígenes de laboratorio, dos pestañas y recuperación
   de permiso y cuota. Ensayar escritor de carpeta con archivo cambiado
   externamente, cierre fallido y reapertura desde el legado.
-- **Salida:** fixtures reabiertos con identidad/conteos y ensayo
-  recuperable de ida y vuelta. Cierra QA-DATA.
+
+**Salida del 2026-12-12.** Mis diagramas abre y guarda en IndexedDB
+independiente o en carpeta con permiso. La restauración de JSON, DDB y
+ZIP valida primero, resuelve colisiones y guarda cambios y recibo en la
+misma transacción. Se comprobó QA-DATA en dos orígenes y la reapertura
+inversa desde el legado. El [recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md)
+registra los límites del selector, el escritor externo y el importador
+anterior. El ensayo del dominio canónico se mantiene en la fase de entrega.
 
 ### DB-03 — Implementar editor e interacción
 

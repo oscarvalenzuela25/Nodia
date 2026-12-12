@@ -27,6 +27,11 @@ fila con el legado y registrar sus límites en el recibo de la ronda.
 DB-01 registró las rutas del shell y el subconjunto de preferencias de
 P11. Completar P01 y P11 con documentos y DBML en las fases que los
 implementan. [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md).
+DB-02 cubre P02, P03 y la reapertura de documentos en P01. Para una
+regresión de traslado, usar un ZIP válido y otro truncado. Repetir el
+válido y forzar un conflicto entre pestañas antes de aplicar. Verificar
+recuperación de permiso con una carpeta sintética y salida portable en
+un segundo origen. [Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md).
 
 | Caso | Recorrido por la interfaz | Resultado que debe comprobarse |
 | --- | --- | --- |
@@ -60,4 +65,5 @@ implementan. [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md).
   evidencia del paso. Conservar capturas y temporales fuera de Git.
 
 [Recibo DB-00 del legado](../evidence/nodia-db-legacy-baseline-20261212.md) ·
-[Recibo DB-01 del shell](../evidence/nodia-db-frontend-shell-20261212.md).
+[Recibo DB-01 del shell](../evidence/nodia-db-frontend-shell-20261212.md) ·
+[Recibo DB-02 de persistencia y traslado](../evidence/nodia-db-local-storage-transfer-20261212.md).
