@@ -1,0 +1,120 @@
+---
+{
+  "schema_version": 1,
+  "document_id": "nodia-db.browser-editor",
+  "product_id": "nodia-db",
+  "kind": "feature",
+  "revision": 11,
+  "document_status": "draft",
+  "implementation": {
+    "status": "partial",
+    "notes": "DB-07 verificó con datos sintéticos la cancelación y el reintento del permiso de escritura de Chrome y la selección repetida de ZIP desde disco en Safari. La lectura remota sigue desactivada. Piloto real y publicación pendientes."
+  },
+  "integration_status": "unregistered",
+  "maintainer": "Proyecto Nodia",
+  "sources": [
+    {
+      "path": "docs/mvp/120-nodia-db-migration-plan.md",
+      "kind": "specification"
+    },
+    {
+      "path": "docs/architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md",
+      "kind": "specification"
+    }
+  ],
+  "verification": {
+    "checked_on": "2026-12-12",
+    "evidence_paths": [
+      "docs/evidence/nodia-db-legacy-baseline-20261212.md",
+      "docs/evidence/nodia-db-frontend-shell-20261212.md",
+      "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
+      "docs/evidence/nodia-db-editor-dbml-20261212.md",
+      "docs/evidence/nodia-db-formats-20261212.md",
+      "docs/evidence/nodia-db-compatibility-20261212.md",
+      "docs/evidence/nodia-db-preview-20261212.md"
+    ],
+    "notes": "Chrome, Firefox y WebKit restauraron cuatro diagramas y una plantilla entre previews sin duplicados. El ensayo se limitó a datos sintéticos."
+  },
+  "approval": null
+}
+---
+
+# Editor de diagramas y portabilidad — contexto funcional para NodiaAI
+
+## Qué resuelve y qué significa
+
+DB-02 agrega Mis diagramas, guardado con revisión y una vista previa
+para restaurar JSON, DDB y ZIP. La persona elige el navegador o una
+carpeta autorizada como destino de guardado. La descarga JSON y el
+respaldo ZIP permiten trasladar documentos. El lienzo y el inspector
+permiten editar tablas, campos, relaciones y otras entidades. Un cambio
+DBML válido se aplica al modelo en un lote reversible. El borrador
+inválido conserva texto y diagnóstico para su corrección. Archivo
+permite revisar antes de anexar o reemplazar. El editor prepara
+descargas de esquema, documentación, código, imagen y datos de prueba.
+[Inventario y alcance](../../../../mvp/120-nodia-db-migration-plan.md#2-inventario-de-paridad).
+
+## Solicitudes en lenguaje natural
+
+| Solicitud ilustrativa | Intención | Aclaración o respuesta esperada |
+| --- | --- | --- |
+| «Quiero pasar mis diagramas al sitio nuevo». | Traslado con respaldo. | Identificar origen anterior y si los documentos están en el navegador o en una carpeta. |
+| «Agrega este esquema al diagrama que tengo abierto». | Importar a un documento existente. | Identificar motor y formato, y confirmar anexar o reemplazar antes de tocar el modelo. |
+| «Quiero guardar esta imagen del esquema». | Exportación local. | Elegir imagen o PDF y explicar cómo descargar desde el editor. |
+| «Ejecuta el SQL en mi base». | Efecto en una base real. | El flujo del editor genera texto DDL para revisión. La ejecución en una base no es una operación del editor. |
+
+## Operaciones y reglas de acceso
+
+| Operación | Efecto propuesto | Contrato |
+| --- | --- | --- |
+| Abrir, guardar y duplicar un diagrama | Lee o escribe en navegador o en carpeta. | [Persistencia y compatibilidad](../../../../mvp/120-nodia-db-migration-plan.md#4-migración-de-datos-y-reversión) |
+| Editar e importar | Editar el documento local o aplicar a su esquema una importación JSON, DDB, DBML o SQL revisada. | [Editor y operaciones](../../../../mvp/120-nodia-db-migration-plan.md#32-estado-y-operaciones) |
+| Exportar documento y respaldo | Descarga formatos con distinta fidelidad. JSON intercambia el documento. DDL, DBML, código, documentación e imágenes proyectan partes del modelo. Los datos de prueba salen como SQL, JSON o CSV. | [Formatos y traslado](../../../../mvp/120-nodia-db-migration-plan.md#41-qué-viaja-entre-orígenes) |
+| Recuperar un enlace histórico | Importar una copia JSON o DDB. La lectura directa sólo se probó con respuestas simuladas y queda desactivada. | [Rutas y disponibilidad](../../../../mvp/120-nodia-db-migration-plan.md#33-rutas-enlaces-externos-y-disponibilidad) |
+
+Estos flujos se operan desde la aplicación. Las referencias de esta
+ficha no registran una herramienta, endpoint operativo o permiso de
+NodiaAI. Para la carpeta se requiere permiso explícito del navegador.
+DB-00 observó la lectura Gist con respuestas de laboratorio y la
+ausencia de acciones IA en el build autónomo. Con el aviso de preparación
+completa, la pestaña abierta permite editar, guardar, importar y exportar
+sin red. Esperar a recuperar la conexión antes de recargar. Si la
+preparación falla, reintentar con red o continuar conectado.
+
+## Datos mínimos, búsqueda y recuperación
+
+Identificar documento y fuente, formato, motor y destino. Mis
+diagramas busca por título, archivo o motor. La búsqueda del lienzo
+localiza tablas visibles, campos y otras entidades del documento.
+
+Importar sólo tras validar la entrada y seleccionar el efecto.
+La restauración de biblioteca presenta colisiones antes de guardar.
+Anexar desde el editor reasigna IDs en colisión y conserva las referencias.
+Ante un error
+de parseo o permiso se conserva el borrador y se explica cómo
+reintentar. El respaldo se valida con la reapertura y el regreso
+al formato anterior en los casos de traslado.
+
+## Integración y evidencia
+
+- [x] Registrar la línea base local del legado con fixtures y navegador.
+- [x] Verificar las rutas y preferencias del shell en Chrome.
+- [x] Verificar persistencia y traslado con dos orígenes de laboratorio.
+- [x] Reabrir el JSON exportado desde la entrada normal del editor legado.
+- [x] Verificar edición, historial y DBML desde la entrada normal.
+- [x] Validar los formatos de DB-04 desde la entrada normal.
+- [x] Documentar servicios externos según la línea base comprobada.
+
+| Revisión | Fuente | Integración |
+| --- | --- | --- |
+| 1 | [Plan 120](../../../../mvp/120-nodia-db-migration-plan.md) · [Producto](../README.md) | Candidata sin registrar |
+| 2 | [Recibo DB-00](../../../../evidence/nodia-db-legacy-baseline-20261212.md) | Línea base del legado, integración candidata |
+| 3 | [Alcance frontend](../../../../mvp/120-nodia-db-migration-plan.md) | Compatibilidad de lectura histórica desde el navegador |
+| 4 | [Recibo DB-01](../../../../evidence/nodia-db-frontend-shell-20261212.md) | Shell verificado en preview local, sin integración NodiaAI |
+| 5 | [Recibo DB-02](../../../../evidence/nodia-db-local-storage-transfer-20261212.md) | Persistencia local y traslado verificados, sin integración NodiaAI |
+| 6 | [Recibo DB-03](../../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición y DBML verificados, sin integración NodiaAI |
+| 7 | [Recibo DB-04](../../../../evidence/nodia-db-formats-20261212.md) | Importación, exportación y datos de prueba verificados, sin integración NodiaAI |
+| 8 | [Recibo DB-05](../../../../evidence/nodia-db-compatibility-20261212.md) | Operación local tras perder la red y enlace histórico con recuperación por archivo |
+| 9 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Traslado ZIP sintético verificado sin acceder a perfiles reales |
+| 10 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Carpeta física en Chrome y ZIP en memoria en Safari. Selección manual en Safari pendiente |
+| 11 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Permiso de escritura en Chrome y selección de ZIP desde disco en Safari verificados con datos sintéticos |

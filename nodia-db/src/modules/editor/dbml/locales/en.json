@@ -1,0 +1,32 @@
+{
+  "title": "DBML",
+  "label": "DBML code",
+  "close": "Close DBML",
+  "apply": "Apply DBML",
+  "retry": "Retry validation",
+  "checking": "Validating DBML…",
+  "ready": "Valid draft",
+  "clean": "DBML synchronized",
+  "error": "Fix the problems before applying.",
+  "outdated": "The schema or database engine changed after you wrote this draft. The text is preserved.",
+  "reload": "Load current DBML",
+  "keep": "Keep draft",
+  "reloadConfirm": "Loading current DBML will replace this draft.",
+  "problemCount_one": "{{count}} problem",
+  "problemCount_other": "{{count}} problems",
+  "position": "Line {{line}}, column {{column}}",
+  "confirmRemove_one": "Applying will remove {{count}} schema item.",
+  "confirmRemove_other": "Applying will remove {{count}} schema items.",
+  "confirmApply": "Confirm changes",
+  "cancel": "Cancel",
+  "readOnly": "Read-only DBML",
+  "problem": {
+    "syntax": "Invalid DBML syntax",
+    "limit": "The code exceeds the 2 MiB limit.",
+    "unsupported": "This construct is outside the available DBML editing scope.",
+    "identity": "This identity is already assigned to a declaration.",
+    "reference": "Relationship endpoints must exist and distinct fields must be paired.",
+    "dependent": "A referenced item must stay. Check the named view or table.",
+    "worker": "The DBML validator did not respond. You can retry with the same draft."
+  }
+}

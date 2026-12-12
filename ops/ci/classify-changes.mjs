@@ -5,7 +5,7 @@ import { appendFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const checks = Object.freeze(['client', 'server', 'ecommerce', 'python', 'native', 'contracts', 'docs', 'ci']);
+export const checks = Object.freeze(['client', 'server', 'ecommerce', 'nodia_db', 'python', 'native', 'contracts', 'docs', 'ci']);
 const registryPath = 'nodia-server/config/nodia-ai-knowledge.registry.json';
 const policyInputs = new Set([
   'docs/mvp/nodia-ai-v1-runtime-policy.json',
@@ -47,7 +47,9 @@ const ecommerceBackendInputs = new Set([
   'nodia-server/test/fixtures/business-cash-http.fixture.mjs',
 ]);
 const ecommerceMigration = /^nodia-server\/src\/migrations\/\d+-[^/]*Ecommerce[^/]*\.ts$/;
-const roots = ['docs/', 'nodia-client/', 'nodia-server/', 'nodia-ecommerce/', 'nodia-gemini-microservice/'];
+const sharedPreferences = 'packages/nodia-ui-preferences/';
+const roots = ['docs/', 'nodia-client/', 'nodia-server/', 'nodia-ecommerce/', 'nodia-db/', sharedPreferences, 'nodia-gemini-microservice/'];
+const dependencyReference = new RegExp('(?:' + roots.join('|') + ')[A-Za-z0-9_./-]+', 'g');
 const ensure = (condition, code) => { if (!condition) throw new Error(code); };
 const decode = bytes => {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); }
@@ -68,7 +70,8 @@ export function parseNameStatus(bytes) {
   const changes = [];
   for (let cursor = 0; cursor < fields.length;) {
     const status = fields[cursor++];
-    ensure(/^(?:[ADMT]|[RC](?:100|[0-9]{1,2}))$/.test(status), 'invalid_git_diff_status');
+    // Git pads similarity scores (e.g. R098 when moving the shared theme presets).
+    ensure(/^(?:[ADMT]|[RC](?:100|0?[0-9]{1,2}))$/.test(status), 'invalid_git_diff_status');
     const count = /^[RC]/.test(status) ? 2 : 1;
     ensure(cursor + count <= fields.length, 'incomplete_git_diff');
     changes.push({ status, paths: fields.slice(cursor, cursor + count).map(repositoryPath) });
@@ -126,6 +129,8 @@ function ownerChecks(name) {
   if (name.startsWith('nodia-server/native/')) return ['native', 'python', 'server', 'contracts'];
   if (name.startsWith('nodia-server/')) return ['server', 'contracts'];
   if (name.startsWith('nodia-client/')) return ['client'];
+  if (name.startsWith('nodia-db/')) return ['nodia_db'];
+  if (name.startsWith(sharedPreferences)) return ['client', 'nodia_db'];
   if (name.startsWith('nodia-ecommerce/')) return ['ecommerce'];
   if (name.startsWith('nodia-gemini-microservice/')) return ['python', 'server', 'contracts'];
   return [];
@@ -173,16 +178,15 @@ function dependencies(git, sha) {
   for (const name of policyInputs) add(name, knowledge);
   // Cross-root literals in build tools, runtime and tests are also dependencies.
   // Git grep reads committed objects, not a potentially sparse/dirty working tree.
-  const matches = git(['grep', '-z', '-l', '-I', '-F', '-e', 'docs/', '-e', 'nodia-client/',
-    '-e', 'nodia-server/', '-e', 'nodia-ecommerce/', '-e', 'nodia-gemini-microservice/', sha, '--',
-    'nodia-server', 'nodia-client', 'nodia-ecommerce', 'nodia-gemini-microservice'], { allowNoMatch: true });
+  const matches = git(['grep', '-z', '-l', '-I', '-F', ...roots.flatMap(root => ['-e', root]), sha, '--',
+    ...roots.filter(root => root !== 'docs/')], { allowNoMatch: true });
   if (matches.length) ensure(matches.at(-1) === 0, 'incomplete_git_grep');
   for (const record of decode(matches).split('\0').filter(Boolean)) {
     ensure(record.startsWith(sha + ':'), 'invalid_git_grep');
     const name = record.slice(sha.length + 1);
     if (!/\.(?:[cm]?js|[cm]?ts|tsx|py|rs)$/.test(name)) continue;
     const units = ownerChecks(name);
-    for (const match of read(name).matchAll(/(?:docs|nodia-client|nodia-server|nodia-ecommerce|nodia-gemini-microservice)\/[A-Za-z0-9_./-]+/g)) {
+    for (const match of read(name).matchAll(dependencyReference)) {
       const reference = match[0];
       // Comments and synthetic fixture names are not required committed files.
       if (referencedPath(reference) && tree.has(reference)) add(reference, units);
@@ -217,6 +221,9 @@ export function classifyPaths(changes, dependencyMaps = []) {
       select(['native', 'python', 'server', 'contracts'], 'native_source'); continue;
     }
     if (name.startsWith('nodia-client/')) { select(['client'], 'client_source'); continue; }
+    if (name.startsWith('nodia-db/')) { select(['nodia_db'], 'nodia_db_source'); continue; }
+    if (name.startsWith('ops/lab/nodia-db/')) { select(['nodia_db'], 'nodia_db_fixture'); continue; }
+    if (name.startsWith(sharedPreferences)) { select(['client', 'nodia_db'], 'shared_preferences'); continue; }
     if (name.startsWith('nodia-ecommerce/')) { select(['ecommerce'], 'ecommerce_source'); continue; }
     if (name.startsWith('nodia-server/')) {
       select(['server', 'contracts'], 'server_source');

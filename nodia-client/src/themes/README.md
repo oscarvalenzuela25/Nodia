@@ -12,22 +12,26 @@ Los colores proceden de
 y [`config/theme.ts`](https://github.com/jnsahaj/tweakcn/blob/a3b47b37cba97dd637de517aab52c45ec0f83456/config/theme.ts).
 El [helper original](https://github.com/jnsahaj/tweakcn/blob/a3b47b37cba97dd637de517aab52c45ec0f83456/utils/theme-preset-helper.ts)
 define la combinación de defaults y estilos parciales que reproduce el importador.
-La licencia Apache-2.0 y la atribución se distribuyen en
-[`public/licenses/tweakcn.txt`](../../public/licenses/tweakcn.txt), copiado por Vite
-al build público.
+La licencia Apache-2.0 y la atribución acompañan al
+[catálogo compartido](../../../packages/nodia-ui-preferences/src/themes/tweakcn.txt).
+Client las distribuye en [`public/licenses/tweakcn.txt`](../../public/licenses/tweakcn.txt),
+que Vite copia al build público. Cada aplicación que sirva el catálogo distribuye
+el mismo aviso.
 
 ## Contrato
 
-Cada archivo con el nombre del tema exporta por defecto un `AppThemePreset` con
-`id`, `name`, `light` y `dark`. Sus paletas son `PaletteOptions` de MUI y completan
-los contratos Nodia `background.surface`, `text.inverse`, `tertiary` y `border`.
-`index.ts` registra el catálogo y resuelve IDs desconocidos, ausentes o históricos
-al tema Nodia. Los IDs son estables e independientes de los nombres mostrados.
+El paquete [`@nodia/ui-preferences`](../../../packages/nodia-ui-preferences/src/themes/index.ts)
+contiene un archivo `AppThemePreset` por tema, con `id`, `name`, `light` y `dark`.
+Sus paletas son `PaletteOptions` de MUI y completan los contratos Nodia
+`background.surface`, `text.inverse`, `tertiary` y `border`. La entrada `presets`
+registra el catálogo y resuelve IDs desconocidos o ausentes al tema Nodia.
+Los IDs son estables e independientes de los nombres mostrados.
 
-La composición completa permanece en `MUIProvider`; todos los temas comparten la
-tipografía, tamaños, radios, breakpoints, transiciones, componentes y scrollbars
-de Nodia. El catálogo modifica colores. Las fuentes remotas, geometría, sombras,
-spacing y estilos de componentes shadcn no se importan.
+`MUIProvider` aplica la [fábrica MUI compartida](../../../packages/nodia-ui-preferences/src/theme/index.ts).
+Los temas comparten tipografía, tamaños, radios, breakpoints, transiciones,
+componentes y scrollbars de Nodia. El catálogo aporta colores. La fábrica
+recibe el modo elegido y la dirección de la interfaz. La entrada de cada app
+aplica el idioma, el atributo HTML `dir` y la configuración de Emotion para RTL.
 
 ## Adaptación de los colores
 
@@ -79,9 +83,10 @@ npm run typecheck
 
 El [importador mantenido](../../scripts/import-tweakcn-themes.mjs) descarga sólo
 los tres archivos de la revisión fija, valida sus SHA-256, combina defaults,
-normaliza colores y utiliza `adaptTweakcn.ts` para generar paletas estáticas.
-Incluye la licencia pública y el índice; no modifica `nodia.ts`. No ejecutar la
-regeneración después de añadir temas manuales sin revisar el índice generado.
+normaliza colores y utiliza `adaptTweakcn.ts` del paquete compartido para
+generar paletas estáticas y el índice. También escribe el aviso de licencia
+del paquete y de Client. Después de añadir un tema manual, revisar el índice
+generado y conservar su registro.
 Actualizar la revisión requiere investigar el nuevo catálogo y actualizar sus
 hashes; las pruebas verifican la integridad y legibilidad de las nuevas paletas.
 
@@ -93,6 +98,7 @@ del bundle Rolldown ESM con MUI precargado: variante con adaptación en runtime,
 latencias de navegador o rendimiento productivo. La variante runtime se descartó
 por su mayor trabajo síncrono inicial.
 
-Para un tema propio: crear su archivo `AppThemePreset`, exportarlo por defecto,
-añadirlo al índice y comprobar ambos modos. `adaptTweakcn.ts` y `contrast.ts` son
-herramientas de generación y pruebas; el catálogo final no las importa.
+Para un tema propio, crear su archivo `AppThemePreset` en el paquete, exportarlo
+por defecto, añadirlo al índice y comprobar ambos modos. `adaptTweakcn.ts` y
+`contrast.ts` se pueden importar de forma explícita para regenerar y comprobar
+paletas. El catálogo utiliza las paletas ya calculadas.

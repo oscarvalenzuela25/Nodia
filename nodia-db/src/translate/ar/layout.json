@@ -1,0 +1,16 @@
+{
+  "toggle_theme": "التبديل بين الوضع الفاتح والداكن",
+  "theme_selector": "مظهر التطبيق",
+  "theme_selector_label": "اختيار المظهر: {{theme}}",
+  "theme_search": "البحث عن مظهر",
+  "theme_search_placeholder": "اسم المظهر…",
+  "theme_no_matches": "لا توجد مظاهر تطابق البحث.",
+  "theme_changed": "تم تحديث المظهر",
+  "theme_save_error": "تعذّر حفظ المظهر",
+  "theme_mode_changed": "تم تحديث وضع الألوان",
+  "toggle_language": "تغيير اللغة",
+  "toggle_language_label": "{{language}} · تغيير اللغة",
+  "language_english_fallback": "{{language}} (الواجهة بالإنجليزية)",
+  "language_changed": "تم تحديث اللغة",
+  "language_save_error": "تعذّر تغيير اللغة"
+}

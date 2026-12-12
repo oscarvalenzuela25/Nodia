@@ -2,6 +2,12 @@
 
 Template base para aplicaciones frontend con React + TypeScript + Vite, listo para escalar con auth, rutas protegidas, i18n, React Query, Axios y MUI.
 
+## Instalación desde el monorepo
+
+Ejecutar `npm ci --install-links` en nodia-client para instalar la
+[dependencia local de preferencias](../packages/nodia-ui-preferences/README.md)
+según el lockfile. Usar también `--install-links` al añadir dependencias.
+
 ## Stack
 
 - React 19

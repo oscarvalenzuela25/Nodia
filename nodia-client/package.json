@@ -27,6 +27,7 @@
     "@mui/icons-material": "^9.3.1",
     "@mui/material": "^9.3.1",
     "@mui/x-date-pickers": "^9.15.0",
+    "@nodia/ui-preferences": "file:../packages/nodia-ui-preferences",
     "@react-oauth/google": "^0.13.5",
     "@tanstack/react-query": "^5.101.4",
     "axios": "1.20.0",
