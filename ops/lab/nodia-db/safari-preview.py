@@ -121,6 +121,24 @@ def exercise(session, origin, archive):
         """)
         return sorted(actual) == sorted(DOCUMENTS)
 
+    # Separate a driver that can only see file metadata from an application error.
+    control = js("""
+        const input = document.createElement('input');
+        input.type = 'file';
+        document.body.appendChild(input);
+        return input;
+    """)
+    post("/element/" + quote(control[ELEMENT], safe="") + "/value", text=str(archive))
+    js("""
+        const file = document.querySelector("input").files[0];
+        file.arrayBuffer().then(data => window.readResult = data.byteLength,
+                                error => window.readResult = error.name);
+    """)
+    result = wait_for("Safari file preflight", lambda: js("return window.readResult || null"))
+    print("Native file control:", result, flush=True)
+    if result != archive.stat().st_size:
+        raise RuntimeError("SafariDriver cannot read the local test archive")
+
     post("/url", url=origin + "/")
     if js("return location.origin") != origin:
         raise RuntimeError("Unexpected redirect")
@@ -190,7 +208,9 @@ def main():
         wait_for("SafariDriver ready", ready)
         session = request("POST", "/session", {"capabilities": {"alwaysMatch": {"browserName": "safari"}}})
         try:
-            with tempfile.TemporaryDirectory() as directory:
+            downloads = Path.home() / "Downloads"
+            downloads.mkdir(exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=downloads) as directory:
                 archive = Path(directory).resolve() / ARCHIVE.name
                 archive.write_bytes(ARCHIVE.read_bytes())
                 exercise(session, origin, archive)
