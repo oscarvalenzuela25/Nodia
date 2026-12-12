@@ -43,6 +43,11 @@ jobs:
           sparse-checkout: ops/lab/nodia-db
       - name: Prepare synthetic legacy ZIP
         run: python3 -I ops/lab/nodia-db/generate-backup.py
+      - name: Check availability of native macOS and simulator UI testing
+        run: |
+          swift -e 'import ApplicationServices; print("Accessible GUI", AXIsProcessTrusted(), "Key input", CGPreflightPostEventAccess())'
+          xcrun simctl list devices available | head -30
+          ruby -rxcodeproj -e 'puts Xcodeproj::VERSION'
       - name: Enable Safari WebDriver on the ephemeral runner
         run: sudo /usr/bin/safaridriver --enable
       - name: Restore, repeat and reopen in isolated Safari
