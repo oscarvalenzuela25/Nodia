@@ -91,8 +91,12 @@ y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
    obsoleta y recuperar el borrador en una copia. Simular cuota agotada,
    comprobar el borrador y reintentar tras retirar el fallo.
 4. En Chromium conectar una carpeta temporal con una copia del JSON
-   de laboratorio. Registrar permisos antes y después de guardar desde
-   el editor. Contrastar ID, FK compuesta y viewport en disco. Cambiar
+   de laboratorio. Conceder sólo lectura, recargar, desactivar autoguardado
+   y cambiar el nombre. Pulsar Guardar y cancelar el permiso nativo.
+   Verificar error, borrador intacto, SHA-256 original y escritura en
+   `prompt`. Reintentar desde Guardar y aceptar en el diálogo de Chrome.
+   Tras recargar, comprobar escritura `granted` y nombre nuevo.
+   Contrastar ID, FK compuesta y viewport en disco. Cambiar
    el nombre externamente antes de un segundo guardado y comprobar que
    persisten el cambio externo y el borrador. Reiniciar y repetir la
    conexión desde otro origen con el mismo perfil. Retirar la copia.
@@ -101,9 +105,9 @@ y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
    [laboratorio](../../ops/lab/nodia-db/README.md) con el selector del
    editor. Aplicar dos veces. Esperar tres importados, después el aviso
    de operación ya aplicada. Reabrir ambos diagramas y la plantilla,
-   recargar y contrastar sus rutas y títulos. Registrar por separado
-   selección desde disco y restauración si el controlador solo permitió
-   un archivo en memoria. Cerrar y retirar el perfil de laboratorio.
+   recargar y contrastar sus rutas y títulos. Comprobar el inventario
+   tras cada operación y el hash original del ZIP. Exigir el selector
+   nativo para acreditar la prueba. Cerrar y retirar el perfil de laboratorio.
 
 [Recibo y límites del ensayo](../evidence/nodia-db-preview-20261212.md).
 

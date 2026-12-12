@@ -13,10 +13,12 @@ dígitos hexadecimales del despliegue de Pages, SHA completo, ID de CI
 e intento. Deben coincidir con `/nodia-db-build.json`. El flujo sólo
 lee la preview pública y utiliza el ZIP generado en el runner.
 
-Si SafariDriver devuelve `NotReadableError` en un selector independiente,
-el resumen registra la limitación y el script entrega al editor un
-`File` en memoria. Un fallo del importador detiene el ensayo. Para
-acreditar la selección manual seguir la [suite](../../../docs/QA/nodiaDB.md).
+El [control nativo](safari-picker.swift) usa accesibilidad de macOS
+en el runner efímero para abrir el ZIP dos veces desde Import file.
+Exige el panel Open, el recibo de repetición y tres elementos únicos
+tras cada importación y recarga. La prueba falla si falta acceso a la
+interfaz o cambia el hash del ZIP. Para repetir a mano seguir la
+[suite](../../../docs/QA/nodiaDB.md).
 
 ## Generación y comprobación
 

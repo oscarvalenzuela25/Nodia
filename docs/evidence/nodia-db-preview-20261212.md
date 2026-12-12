@@ -87,8 +87,8 @@ a una carpeta temporal con nombre de archivo `synthetic.json` e ID
    `/diagrams/file/synthetic.json` y recargar, el permiso de lectura era
    `granted` y el de escritura `prompt`.
 2. Se concedió escritura en un selector independiente con gesto de usuario
-   y `mode: "readwrite"`. Queda sin acreditar el diálogo de concesión de
-   escritura desde el editor. Con autoguardado apagado se modificó el nombre
+   y `mode: "readwrite"`. La ronda posterior acredita el diálogo desde
+   el propio editor. Con autoguardado apagado se modificó el nombre
    y se pulsó Guardar. Se comprobó el JSON en disco y tras recargar.
    Se conservaron ID, tablas, ambos pares ordenados de la FK compuesta
    y viewport (-120, 44) con zoom 0,85. Cambiaron nombre y fecha de edición.
@@ -101,13 +101,46 @@ a una carpeta temporal con nombre de archivo `synthetic.json` e ID
    `f989f8d0` en el mismo perfil carecía de conexión. Seleccionar allí la
    carpeta permitió abrir el mismo archivo. Se retiró la copia temporal.
 
+## DB-07 · P03, diálogo de escritura de Chrome
+
+**Verificado** en Windows con Chrome estable 158.0.8127.109, ES,
+1384 × 805, HTTPS, preview `0bdc64a1` del SHA `7362d328d`. Perfil
+aislado, sin sesión. Las acciones del editor se automatizaron con CDP
+y los diálogos del sistema con UI Automation, limitados al proceso de
+prueba, al origen comprobado y a la carpeta `db07-only-synthetic`.
+
+1. Desde Mis diagramas se pulsó Conectar carpeta, se eligió la carpeta
+   en Windows y se aceptó Permitir en Chrome. La carpeta contenía sólo
+   la copia sintética anterior. Al abrir y recargar, lectura `granted`
+   y escritura `prompt`. Se desactivó el guardado automático.
+2. Se cambió el nombre a «DB-07 validación del permiso» y se pulsó
+   Guardar. Al cancelar «¿Quieres guardar los cambios en db07-only-synthetic?»
+   se vio el error de permiso y el borrador conservó el nombre nuevo
+   y el estado de cambios sin guardar. Escritura siguió en `prompt`.
+   El SHA-256 en disco se mantuvo en
+   `a8b14a1664b5ea34a2fff410c3c8959b567232288524ec688081ef33a01ae1fa`.
+3. Se pulsó Guardar de nuevo y Guardar cambios en el diálogo nativo.
+   El editor confirmó el guardado. Tras recargar, ambos permisos eran
+   `granted` y el título coincidía con el JSON. Se comparó el objeto
+   completo. Sólo cambiaron nombre, fecha y normalización de dos listas
+   vacías. Persistieron el ID, las dos tablas, la FK compuesta y el
+   viewport. SHA-256 del resultado de la última pasada
+   `7967e6ef78f721d270c92f4ab98e52cab603bace4c4194a340d08ec8fc0d4bfb`.
+   Se cerraron las instancias de prueba y se retiró el JSON de la carpeta.
+
+La cancelación y el reintento también funcionaron en Canary 161.0.8215.0.
+En perfiles de laboratorio bajo rutas largas, ambas versiones avisaron de
+herramientas sin conexión incompletas. En Canary, una escritura de Cache
+Storage en una caché de prueba nueva devolvió `InvalidAccessError`.
+Chrome estable con perfil temporal de Playwright y la repetición con ruta
+corta de perfil prepararon las 15 herramientas. La causa queda sin aislar.
+
 ## DB-07 · Safari nativo
 
 En [macOS 15](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49015906051)
 y [macOS 26](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49016049238)
 SafariDriver seleccionó el ZIP pero `file.arrayBuffer()` devolvió
-`NotReadableError` en un control independiente del importador. La
-selección manual desde disco queda pendiente.
+`NotReadableError` en un control independiente del importador.
 
 En macOS 26, Safari 27.2 abrió la preview `0bdc64a1` con biblioteca
 vacía y mostró el aviso de carpetas no disponibles. Se entregaron al
@@ -115,9 +148,30 @@ control del editor los bytes del [ZIP sintético](../../ops/lab/nodia-db/generat
 como `File` en memoria. Se importaron dos diagramas y una plantilla.
 Al repetir se reconoció el recibo previo. Persistieron tres elementos
 únicos. Se comprobó el título y la ruta de cada uno tras recargar,
-incluido `legacy-diagram-number-42`. El [ensayo](../../ops/lab/nodia-db/safari-preview.py)
-usa una sesión desechable. La [suite](../QA/nodiaDB.md) separa la
-prueba de disco de la restauración en memoria.
+incluido `legacy-diagram-number-42`.
+
+### P03 · Selector de archivos desde disco
+
+**Verificado** en la [ejecución 49019612957](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49019612957)
+del commit `b61e5f933` contra la misma preview. El [ensayo](../../ops/lab/nodia-db/safari-preview.py)
+comprobó el marcador de Pages y abrió Safari 27.2 en macOS 26, EN, en
+una máquina efímera. La [automatización de accesibilidad](../../ops/lab/nodia-db/safari-picker.swift)
+usó el panel nativo de apertura del editor en ambas ocasiones.
+
+Con biblioteca vacía y el aviso de carpeta no disponible, se eligió
+`legacy-backup.zip` en Import file. El primer intento mostró «3 imported»
+y el segundo «This import was already applied». Se verificó el inventario
+exacto después de cada intento y tras recargar cada ruta con su título.
+
+| Título | Ruta verificada |
+| --- | --- |
+| Levantamiento de campo | `/diagrams/a7f84031-db86-43ab-9d51-9095f060095c` |
+| Muestras antiguas | `/diagrams/legacy-diagram-number-42` |
+| Revisión de sitio | `/templates/ec19309b-48fc-4b90-a429-09d157166d02` |
+
+El ZIP sintético de 7.817 bytes conservó su SHA-256
+`80bebc09e9a12963e68a43546b73c4af09ba94db2a319be8477b9cfbe099e1be`.
+Esta prueba sustituye la inyección en memoria en el workflow.
 
 ## Operación y límites
 

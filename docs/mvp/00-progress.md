@@ -3,9 +3,10 @@
 **Nodia DB — DB-07, 2026-12-12.** Actions publicó y verificó una preview
 de development en Cloudflare. Chrome, Firefox y WebKit recuperaron
 cuatro diagramas y una plantilla de prueba en dos orígenes aislados.
-Chrome verificó la carpeta física y los conflictos. Safari 27.2
-restauró tres elementos desde memoria. Falta seleccionar el ZIP desde
-disco en Safari. El [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
+Chrome verificó carpeta física, conflictos y cancelación del permiso
+de escritura con reintento desde el editor. Safari 27.2 abrió el ZIP
+desde disco dos veces y conservó tres elementos únicos tras recargar.
+El [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
 está en borrador. El piloto real, la protección y la promoción quedan pendientes.
 [Ensayo en preview](../evidence/nodia-db-preview-20261212.md).
 

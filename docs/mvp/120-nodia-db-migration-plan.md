@@ -660,9 +660,11 @@ los perfiles reales, DNS y producción.
   restauración sintética en memoria, repetición y reapertura tras recargar.
 - [x] Abrir el [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
   desde master con los cambios de DB y sus dependencias.
-- [ ] Seleccionar manualmente el ZIP desde disco en Safari y completar
-  el caso P03 de la [suite](../QA/nodiaDB.md). SafariDriver devolvió
-  `NotReadableError` también en un control independiente.
+- [x] Completar los diálogos nativos de P03 de la [suite](../QA/nodiaDB.md)
+  con automatización de accesibilidad. En Safari se seleccionó el ZIP
+  desde disco dos veces. En Chrome se canceló y volvió a solicitar el
+  permiso desde Guardar, verificando el archivo antes y después.
+  [Evidencia de ambas pruebas](../evidence/nodia-db-preview-20261212.md).
 - [ ] Con autorización para datos reales, ejecutar §4.2 y registrar
   comparación, recuperación y decisión del piloto antes de promover.
 - [ ] Verificar la protección de master y volver a comprobar DNS al
