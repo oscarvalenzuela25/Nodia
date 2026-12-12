@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 import time
 from urllib.parse import quote
 
@@ -70,7 +71,7 @@ def wait_for(label, read):
     raise TimeoutError(label)
 
 
-def exercise(session, origin):
+def exercise(session, origin, archive):
     root = "/session/" + session["sessionId"]
     capabilities = session["capabilities"]
     print(capabilities["browserName"], capabilities["browserVersion"], flush=True)
@@ -134,16 +135,26 @@ def exercise(session, origin):
         window.uploadEvents = [];
         for (const type of ['change', 'input']) {
             document.addEventListener(type, e => {
-                if (e.target.type === 'file')
+                if (e.target.type === 'file') {
                     window.uploadEvents.push([type, e.target.files.length, e.target.files[0]?.size]);
+                    const file = e.target.files[0];
+                    if (file && type === "change") {
+                        setTimeout(() => file.arrayBuffer().then(
+                            bytes => window.uploadEvents.push(['read',bytes.byteLength]),
+                            error => window.uploadEvents.push(['read failure',error.name])
+                        ), 500);
+                    }
+                }
             }, true);
         }
+        document.addEventListener('securitypolicyviolation', e => window.uploadEvents.push(['CSP', e.effectiveDirective]));
+        window.addEventListener('error', e => window.uploadEvents.push(['error', e.message]));
     """)
     for message in ("3 importados", "Esta importación ya se aplicó"):
         if js("return location.origin") != origin:
             raise RuntimeError("Unexpected file input origin")
         upload = element('[role=dialog] input[type=file][accept*=".zip"]')
-        post(upload + "/value", text=str(ARCHIVE), value=[str(ARCHIVE)])
+        post(upload + "/value", text=str(archive))
         click("Aplicar importación")
         notice(message)
         click("Volver a Mis diagramas")
@@ -179,7 +190,10 @@ def main():
         wait_for("SafariDriver ready", ready)
         session = request("POST", "/session", {"capabilities": {"alwaysMatch": {"browserName": "safari"}}})
         try:
-            exercise(session, origin)
+            with tempfile.TemporaryDirectory() as directory:
+                archive = Path(directory).resolve() / ARCHIVE.name
+                archive.write_bytes(ARCHIVE.read_bytes())
+                exercise(session, origin, archive)
         finally:
             request("DELETE", "/session/" + session["sessionId"])
     finally:
