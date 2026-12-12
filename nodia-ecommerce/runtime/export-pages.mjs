@@ -7,6 +7,8 @@ import {
   catalogArtifacts, documentHeaders, maxPreparedBytes, maxPreparedRoutes, readRenderedBody,
 } from "./catalog-artifacts.mjs";
 import { cacheHost, catalogInvalidation, createCatalogCacheClient, preparedDocument, sameEpoch } from "./catalog-cache-policy.mjs";
+import { pagesProjectHost, stablePagesHost } from "./pages-hosts.mjs";
+import { maxPagesFiles, pagesRevisionFile } from "./pages-snapshot.mjs";
 import { renderStorefront } from "./render.mjs";
 
 const buildFile = new URL("../build/server/index.js", import.meta.url);
@@ -17,17 +19,34 @@ const documentLink = /\bhref="(\/[^"?#]*)"/g;
 const notFoundPath = "/__nodia_pages_missing";
 const maxAssetBytes = 25 * 1024 * 1024;
 const maxMediaBytes = 2 * 1024 * 1024;
-const maxSiteFiles = 20_000;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
-const previewHeaders = `/*
-  X-Robots-Tag: noindex, nofollow
-  X-Content-Type-Options: nosniff
+const sharedHeaders = `  X-Content-Type-Options: nosniff
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 /media/*
   Content-Type: image/jpeg
   Cache-Control: private, no-store
+`;
+
+const previewHeaders = `/*
+  X-Robots-Tag: noindex, nofollow
+${sharedHeaders}`;
+
+const stableHeaders = `/*
+${sharedHeaders}/buscar
+  X-Robots-Tag: noindex
+/404
+  X-Robots-Tag: noindex
+/__ecommerce-withdrawn/*
+  X-Robots-Tag: noindex
+/${pagesRevisionFile}
+  X-Robots-Tag: noindex
+  Cache-Control: private, no-store
+https://${pagesProjectHost}/*
+  X-Robots-Tag: noindex
+https://:deployment.${pagesProjectHost}/*
+  X-Robots-Tag: noindex
 `;
 
 // The synthetic snapshot serves document paths. Hide controls for queries that require an origin.
@@ -78,11 +97,12 @@ async function readDocument(url, status = 200) {
   return { body, headers };
 }
 
-function previewHtml(body) {
+function previewHtml(body, stylesheet = previewStylePath) {
   const html = body.toString("utf8");
   if (!html.includes("</head>")) throw new Error("El documento no tiene una cabecera HTML completa.");
-  return html.replace("</head>",
-    '<meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/' + previewStylePath + '"></head>');
+  const robots = '<meta name="robots" content="noindex, nofollow">';
+  const link = stylesheet ? '<link rel="stylesheet" href="/' + stylesheet + '">' : "";
+  return html.replace("</head>", robots + link + "</head>");
 }
 
 async function readMedia(origin, path) {
@@ -107,7 +127,10 @@ async function ensureNewDirectory(path) {
   if (existing) throw new Error("El destino de exportación debe ser un directorio nuevo.");
 }
 
-export async function exportPagesPreview({ host, expectedStoreId, outputDirectory, cacheDirectory }) {
+async function exportPages(
+  { host, expectedStoreId, outputDirectory, cacheDirectory, expectedScope },
+  { prepareHtml, headers, extraFiles = [] },
+) {
   if (cacheHost(host ?? "") !== host || !z.uuid().safeParse(expectedStoreId).success || !outputDirectory) {
     throw new Error("Se requiere hostname canónico, tienda esperada y directorio de salida.");
   }
@@ -123,6 +146,9 @@ export async function exportPagesPreview({ host, expectedStoreId, outputDirector
     throw new Error("El hostname de exportación no resuelve a la tienda esperada.");
   }
   const { scope, changes } = observed;
+  if (expectedScope && !sameEpoch(expectedScope, scope)) {
+    throw new Error("La revisión del catálogo cambió antes de renderizar.");
+  }
   const invalidates = previous && !sameEpoch(previous.scope, scope)
     ? catalogInvalidation(previous.scope, scope, changes)
     : () => !previous;
@@ -161,7 +187,7 @@ export async function exportPagesPreview({ host, expectedStoreId, outputDirector
 
   async function record(path, data) {
     const bytes = Buffer.isBuffer(data) ? data : Buffer.from(data);
-    if (bytes.length > maxAssetBytes || files.length >= maxSiteFiles) {
+    if (bytes.length > maxAssetBytes || files.length >= maxPagesFiles) {
       throw new Error("El paquete no cumple los límites de archivos de Pages.");
     }
     if (bytes.includes(renderKey) || bytes.includes(new URL(apiOrigin).origin)) {
@@ -177,7 +203,7 @@ export async function exportPagesPreview({ host, expectedStoreId, outputDirector
     const sitemap = await document("/sitemap.xml");
     const routes = sitemapRoutes(sitemap, host);
     for (const target of routes) {
-      const html = previewHtml(await document(target));
+      const html = prepareHtml(await document(target));
       if (!html.includes('rel="canonical" href="' + origin + target + '"')) {
         throw new Error("El documento no declara la URL canónica esperada.");
       }
@@ -193,9 +219,9 @@ export async function exportPagesPreview({ host, expectedStoreId, outputDirector
     for (const path of media) await record(path.slice(1), await readMedia(origin, path));
     await record("sitemap.xml", sitemap);
     await record("robots.txt", await document("/robots.txt"));
-    await record("404.html", previewHtml((await readDocument(origin + notFoundPath, 404)).body));
-    await record("_headers", previewHeaders);
-    await record(previewStylePath, previewStyle);
+    await record("404.html", prepareHtml((await readDocument(origin + notFoundPath, 404)).body));
+    await record("_headers", headers);
+    for (const [path, bytes] of extraFiles) await record(path, bytes);
     for (const entry of await readdir(assetDirectory, { withFileTypes: true })) {
       if (entry.isFile() && publicAsset.test(entry.name)) {
         await record("assets/" + entry.name, await readFile(join(assetDirectory, entry.name)));
@@ -222,6 +248,24 @@ export async function exportPagesPreview({ host, expectedStoreId, outputDirector
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
+}
+
+export function exportPagesPreview(options) {
+  return exportPages(options, {
+    prepareHtml: previewHtml,
+    headers: previewHeaders,
+    extraFiles: [[previewStylePath, previewStyle]],
+  });
+}
+
+export async function exportStablePagesFiles(options, { preview = false } = {}) {
+  if (options.host !== stablePagesHost || !options.expectedScope) {
+    throw new Error("El paquete de Pages requiere la revisión del dominio estable del piloto.");
+  }
+  return exportPages(options, {
+    prepareHtml: preview ? body => previewHtml(body, null) : body => body.toString("utf8"),
+    headers: preview ? previewHeaders : stableHeaders,
+  });
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

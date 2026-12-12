@@ -736,6 +736,31 @@ HTTP-01 externo, HTTPS externo con cadena/SAN IP validados, renovación simulada
 y última recarga exitosa. Ver [evidencia R01](../../docs/evidence/production-https-ip-20261110-r01.json).
 No interpretar este corte como garantía de futuras renovaciones ni como API lista.
 
+## Origen HTTPS de Nodia Ecommerce
+
+`api.nodia-tools.cv` resuelve al VPS por un registro A DNS only.
+El vhost `nodia-ecommerce-origin.conf` usa el certificado
+`nodia-ecommerce-origin` de Certbot. El puerto 80 entrega el
+challenge desde el webroot de Certbot. El puerto 443 permite
+GET y HEAD en `/api/v1/ecommerce/storefront/` con upstream local
+en el puerto 3000 y caché desactivada. La petición exige la
+credencial del renderer.
+
+El drop-in `60-ecommerce-storefront.conf` de `nodia-api` carga
+`/etc/nodia/ecommerce-storefront.env`, propiedad de root y modo
+0600. El valor se comparte mediante el binding secreto de
+Pages del ambiente productivo. La cuenta de operación usa la
+sesión administrativa privada. Tras cambiar un binding
+verificar el proyecto, el dominio y el ID canónico de Pages.
+
+El bootstrap devuelve `404` con la clave correcta mientras el
+hostname no tenga una tienda asignada. Sin clave se obtiene
+`403`. Comprobar también
+que la entrada anterior de la API sigue en `200`. Después de un
+reinicio, verificar el HTTP efectivo durante la ventana de
+arranque. En esta ronda se observaron 29 segundos.
+[Recibo del origen](../../docs/evidence/ecommerce-f1-21-custom-domain-preview-20261211.md#origen-https-de-producción-después-de-reautenticar).
+
 ## Sesión administrativa compartida
 
 El usuario pide operación autónoma con paso a paso en Obsidian. sudo-rs0.2.13

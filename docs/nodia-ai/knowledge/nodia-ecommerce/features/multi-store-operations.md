@@ -87,7 +87,12 @@ El dueño o `super_admin` registra el host, consulta el TXT, verifica
 DNS y TLS y elige el principal. Puede activar, pausar, reanudar o
 retirar la tienda. Puede conceder lectura o edición de ajustes a un
 colaborador activo del negocio. La revisión publicada conserva su
-identidad y se administra en el flujo editorial.
+identidad y se administra en el flujo editorial. El candidato de
+Server también admite la vinculación administrada de
+`ecommerce.nodia-tools.cv`, mediante un comando de operador que
+comprueba la asociación activa en Pages. Vincular conserva el
+canónico de la tienda hasta elegir el principal. La prueba se
+ejecutó con PostgreSQL descartable.
 [Evidencia A/B](../../../../evidence/ecommerce-f1-02-store-domains-20261210.md) ·
 [F0 de Market](../../../../features/nodia-ecommerce/implementation/market-f0.md) ·
 [Producto](../README.md) · [Plan118 §2](../../../../mvp/118-nodia-ecommerce-research-plan.md#2-piloto-comercial-propuesto).

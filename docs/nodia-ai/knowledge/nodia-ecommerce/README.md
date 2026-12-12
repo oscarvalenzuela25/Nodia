@@ -184,10 +184,12 @@ responsiva con el mismo build.
 [Evidencia editorial y de vitrina](../../../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md) ·
 [Cierre de F0](../../../features/nodia-ecommerce/implementation/f0-handoff.md).
 
-El usuario confirmó `nodia-ecommerce-pilot.pages.dev` como dirección
-estable. Sirve la captura sintética de Naranjo. EC-F1-20 verificó
-un preview separado con el artefacto exacto de CI. La conexión del
-catálogo real corresponde a EC-F1-21.
+El usuario confirmó `ecommerce.nodia-tools.cv` como dirección
+pública. Sirve la captura sintética de Naranjo desde Cloudflare
+Pages. EC-F1-20 verificó el artefacto de CI en preview. EC-F1-21
+probó el paquete y la búsqueda para el subdominio. Pages tiene
+configurado el origen HTTPS productivo. La publicación del
+catálogo real espera el negocio y los SKUs autorizados.
 [Decisión y pendientes](../../../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages) ·
 [Evidencia Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
 Las operaciones propuestas corresponden a los flujos nativos del producto. El

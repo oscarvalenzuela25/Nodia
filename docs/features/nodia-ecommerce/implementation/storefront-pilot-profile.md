@@ -35,10 +35,12 @@ confirmados por el comercio. [Plantilla de Server](../../../../nodia-server/src/
 [Recorrido editorial](market-editorial-flow.md#punto-de-partida).
 
 El operador del laboratorio controla el mapeo local y el certificado
-de prueba de ambos hosts. Para la adopción, el comercio señala el dominio
-existente y la persona que administra su zona DNS. Esa persona acredita
-el control. Operación de Nodia valida DNS, TLS, redirecciones y retiro
-antes de habilitar la entrega pública.
+de prueba de ambos hosts. El piloto usa `ecommerce.nodia-tools.cv`
+sobre el proyecto `nodia-ecommerce-pilot`. Operación de Nodia
+acredita el control de Pages y de la zona DNS. En el corte del
+catálogo aprobado, valida canónicos, HTTPS, redirecciones y retiro
+en el subdominio.
+[Dominio confirmado](f1-scope.md#dominio-estable-en-pages) ·
 [Prueba HTTPS y autoridad por host](../../../evidence/ecommerce-f0-02-scope-and-domains-20261208.md#dominios-y-sesiones-de-visitante).
 
 ## Catálogo de muestra
@@ -133,14 +135,17 @@ del comercio.
 
 | Responsable | Confirmación para F1.1 |
 | --- | --- |
-| Dueño del comercio | Identidad, país y nombre público, logo, colores, textos, contacto atendido y secciones visibles. Confirmar locale, moneda y zona horaria. |
-| Encargado de catálogo del comercio | Origen y volumen del catálogo, qué SKUs de Market se vinculan, unidades, opciones, categorías y precios vigentes. Acreditar cualquier disponibilidad que se muestre. |
-| Dueño del comercio y responsable de contenidos | Permiso para publicar logo, fotografías y textos. Seleccionar la portada y confirmar sus textos alternativos. |
-| Responsable de DNS del comercio y operación Nodia | Dominio existente, control de zona, destino canónico y prueba de DNS/TLS en el alojamiento actual. |
+| Dueño del comercio | Negocio exacto en Market, persona que aprobará la salida, nombre público, país, idioma, moneda y zona horaria. Confirmar logo o nombre de marca, colores, textos de Inicio y secciones opcionales visibles. Definir qué contacto público se mostrará si se activa Contacto. |
+| Encargado de catálogo del comercio | Fuente y alcance de la primera publicación. Identificar los SKUs autorizados por código o confirmar la selección que ya existe en Market. Revisar fichas, opciones, unidades, categorías, precios vigentes y fotos. Mostrar disponibilidad cuando la fuente esté acreditada. |
+| Dueño del comercio y responsable de contenidos | Autorizar la publicación y la indexación del borrador revisado, incluidos marca, precios, textos y medios. Elegir los medios comerciales y revisar sus textos alternativos. |
+| Operación de Nodia | Validar y vincular el proyecto de Pages existente a la tienda autorizada. La confirmación del comercio identifica la tienda. La verificación del host y HTTPS corresponde a Nodia. |
 | Responsable de datos del comercio | Si hay importación, autorización de exportación, cuenta de origen, campos de identidad, archivo de muestra, conteos, mapeo a SKUs, propiedad de históricos y responsable del corte. |
 
-El comercio real y sus responsables siguen pendientes de confirmar. En
-el bloque comercial se completan ubicación de stock, reserva y corte,
+El comercio real y sus responsables siguen pendientes de confirmar.
+Para preparar el borrador basta identificar el negocio de Market,
+el nombre público y la selección inicial de productos. La revisión
+del borrador completa la confirmación de contenidos antes de
+publicar. En el bloque comercial se completan ubicación de stock, reserva y corte,
 formas de pago, despacho o retiro, zonas, tarifas, emisión, términos,
 devoluciones, datos personales, avisos y conciliación. Las decisiones
 del comercio quedan registradas con su fuente y responsable en ese

@@ -85,6 +85,138 @@ escritura. Si un envío anterior puede haberse aplicado, reconcilia con
 el mismo recibo sin volver a enviar. El catálogo real se habilita en
 [EC-F1-21](../../docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto).
 
+### Revisiones de Market en preview
+
+El [conector](ecommerce-market-pages.mjs) lee las revisiones del catálogo
+publicado en Server. El exportador usa el mismo render de la vitrina y
+reutiliza los archivos de las rutas que siguen vigentes. Cuando la
+revisión cambia, entrega el paquete a Pages incluso si el ciclo anterior
+ya fue acusado por el origen SSR.
+
+La ronda admite las ramas `ec-f1-21-naranjo` y `ec-f1-21-bruma`. Preparar
+cada tienda en PostgreSQL descartable con el alias de esa rama como
+host canónico. El archivo privado de configuración identifica el
+`sourceSha` del candidato compilado y una lista `shops` con el
+`branch` y el `storeId` exacto de cada tienda.
+
+Suministrar `NODIA_STOREFRONT_SERVER_ORIGIN` de loopback,
+`NODIA_STOREFRONT_INTERNAL_TOKEN` y las credenciales
+`CLOUDFLARE_ACCOUNT_ID` y `CLOUDFLARE_API_TOKEN` al proceso. El
+bootstrap de la tienda debe devolver `acceptsNewOrders=false` antes
+y después del export.
+
+Con la vitrina compilada, instalar el Wrangler fijado que usa el
+CD de preview. Conservar el directorio de entrega y sus paquetes al
+reiniciar el proceso.
+
+```sh
+npm ci --prefix ops/ci/ecommerce-pages-tools --ignore-scripts --no-audit --no-fund
+node ops/ci/ecommerce-market-pages.mjs <config.json> <directorio-privado-de-entrega>
+```
+
+Usar un directorio privado por ronda y conservarlo si hace falta
+reconciliar una solicitud. Cada rama guarda `receipt.json` con la
+revisión actual, el ID y URL de Pages, el hash del marcador y las
+versiones pendientes o retiradas. El navegador puede comprobar
+`/ecommerce-market-revision.json` en el alias y en el hash del
+despliegue. El marcador contiene datos de revisión y el estado de
+compras.
+
+El directorio de entrega admite un proceso a la vez. En Windows se puede
+crear `stop.requested` en ese directorio para detenerlo entre ciclos
+y liberar su archivo de bloqueo. Si se pierde la respuesta de Pages,
+el conector busca el marcador exacto de la solicitud registrada y
+conserva la revisión pendiente hasta confirmarla.
+
+Para mantener vigentes sólo las URLs de cada revisión de prueba, el
+conector espera que el alias sirva el sucesor. Después retira los
+despliegues anteriores registrados por ese mismo proceso, con la rama
+y la identidad exactas. Comprueba la ausencia en Pages y por HTTPS
+sin forzar la eliminación de aliases. Para cada ficha o medio retirado,
+el exportador incluye en `_redirects` la URL exacta y un redireccionamiento
+`302` a una ruta del mismo host que responde `404`. El recibo conserva
+el estado `retiring` hasta comprobar la ausencia en el alias, el hash
+vigente y los históricos que publicaron esas rutas. Si una ruta se
+publica de nuevo, se verifica el hash de sus bytes públicos.
+El recibo conserva el ID productivo y el hash de Inicio observados
+antes y después. [Retiro de previews en Pages](https://developers.cloudflare.com/pages/configuration/preview-deployments/#delete-preview-deployments) ·
+[Reglas estáticas de Pages](https://developers.cloudflare.com/pages/configuration/redirects/).
+
+Esta entrega por revisión califica únicamente las dos tiendas del
+laboratorio en preview. El HTML y los derivados salen de la proyección
+pública de cada tienda. El catálogo del dominio estable requiere su
+propio corte por comercio autorizado.
+
+### Corte estable del catálogo de Ecommerce
+
+El [comando de corte](ecommerce-stable-pages.mjs) usa
+`ecommerce.nodia-tools.cv` en el proyecto `nodia-ecommerce-pilot`
+y su rama `piloto`. El preflight comprueba el despliegue y los bytes
+de Inicio desde el subdominio, la compatibilidad de Functions, los
+bindings de origen y la ausencia de carrito y checkout. Se ejecuta
+con credenciales de Pages de lectura. El primer corte lee el sitemap
+previo tanto si usa el subdominio como si usa el host original de
+Pages. El nuevo paquete usa el subdominio en canónicos y sitemap.
+
+```sh
+node ops/ci/ecommerce-stable-pages.mjs preflight
+```
+
+Después de confirmar el negocio y los SKUs, registrar en un JSON
+privado el `host` confirmado, `businessId`, `storeId`, `sourceSha`
+del build de la vitrina y `skuProductIds` con los IDs de producto de
+Market correspondientes a los SKUs autorizados. El proceso necesita
+el origen y credencial del renderer y una sesión de operador para
+lectura de la ficha y la publicación. El directorio de entrega debe
+ser nuevo y privado. La preparación guarda el paquete y recibo
+locales. El contrato de aprobación se coteja con las variantes
+efectivamente visibles y con la versión publicada de cada ficha.
+Instalar las dependencias fijadas de la vitrina antes de preparar.
+El comando comprueba que el checkout coincide con `sourceSha` y
+compila ese árbol para la entrega.
+
+```sh
+node ops/ci/ecommerce-stable-pages.mjs prepare <aprobación.json> <directorio-privado>
+```
+
+Para el corte, Operación vigila que la API y los bindings de
+producción del proyecto compartan `NODIA_STOREFRONT_INTERNAL_TOKEN`.
+El binding `NODIA_STOREFRONT_SERVER_ORIGIN` requiere un hostname
+HTTPS resoluble del backend. El preflight bloquea una IP literal como
+destino de `fetch` de Workers. El comando de publicación verifica los bindings,
+el sello del paquete, el conjunto aprobado y la revisión aún vigente.
+Suministrar las credenciales de Pages con permiso de escritura sólo
+en este paso. El operador usa `--apply` tras la confirmación del
+negocio y los SKUs. Una respuesta remota incierta se concilia con
+el recibo existente antes de considerar otro envío.
+Ejecutar la promoción desde una sola estación de operación. El
+bloqueo local serializa el host entre directorios de entrega.
+
+```sh
+npm ci --prefix ops/ci/pages-assets --ignore-scripts --no-audit --no-fund
+node ops/ci/ecommerce-stable-pages.mjs publish <aprobación.json> <directorio-privado> --apply
+```
+
+Inicio, fichas canónicas, categorías, imágenes y sitemap se sirven
+desde el paquete preparado. La Function atiende búsquedas y
+consultas de variante y paginación con la misma revisión de Server.
+La comprobación pública coteja los bytes sellados y las URL de
+retiro en el alias, el hash nuevo y los hashes históricos de este
+carril. Una URL histórica que sigue sirviendo contenido deja el
+retiro pendiente de verificación.
+Construir el ensayo con `createStablePagesSnapshot` en modo
+`preview` y una tienda sintética como autoridad del hostname en
+la base aislada. Subirlo por Direct Upload en una rama distinta
+de `piloto`. Probar consultas dinámicas en la URL inmutable del
+preview con los bindings de prueba y verificar `noindex`.
+Comprobar latencia, CPU por invocación y errores `1102` antes de
+mover el dominio estable.
+[Recibo del ensayo del subdominio](../../docs/evidence/ecommerce-f1-21-custom-domain-preview-20261211.md).
+[Límites de Workers](https://developers.cloudflare.com/workers/platform/limits/#cpu-time) ·
+[Subsolicitudes a orígenes en Workers](https://developers.cloudflare.com/workers/platform/known-issues/#fetch-to-ip-addresses) ·
+[API de entrega de Pages](https://developers.cloudflare.com/api/pages/deployments/methods/create/) ·
+[Validación del piloto](../../docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#preparación-del-corte-estable-del-catálogo).
+
 ## Cómo decide qué comprobar
 
 El detector calcula el cambio y sus dependencias. Sus salidas son booleanos

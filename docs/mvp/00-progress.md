@@ -1,5 +1,30 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — conexión y búsqueda de EC-F1-21, 2026-12-11.**
+Pages tiene configurado el origen HTTPS productivo
+`api.nodia-tools.cv` y su renderer. La búsqueda pasó en un preview
+de Cloudflare con el Nodia Server de ensayo y desde el navegador
+de GPT. Las compras siguen deshabilitadas. La publicación en
+`ecommerce.nodia-tools.cv` espera el negocio y los SKUs.
+[Verificación](../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md).
+
+**Nodia Ecommerce — release de EC-F1-21, 2026-12-11.** Client,
+Server y su esquema llegaron a producción con el release
+`78694c91`. El flujo estable de Pages prepara y verifica el
+paquete privado de la revisión autorizada. La captura sintética
+sigue activa. Faltan el negocio y los SKUs confirmados, un
+hostname HTTPS del API y los bindings del renderer para
+calificar el corte de Pages. [Release y preparación](../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md).
+
+**Nodia Ecommerce — EC-F1-21, 2026-12-11.** El conector entregó
+en Pages la publicación, el cambio de precio y el retiro de Naranjo y
+Bruma desde Market. Las URL retiradas respondieron `302` hacia un
+`404` en la revisión vigente. Siete hashes previos devolvieron
+`404` directo. Las tiendas conservaron el aislamiento y
+`acceptsNewOrders=false`. El corte estable requiere el negocio autorizado
+y entregar las revisiones de Market desde el release productivo.
+[QA en Pages](../evidence/ecommerce-f1-21-market-pages-preview-20261211.md).
+
 **Nodia Ecommerce — EC-F1-20, 2026-12-11.** El artefacto exacto de CI
 pasó el preview de Pages con Almacén Naranjo. Se comprobaron la
 regeneración selectiva, el retiro en laboratorio y el vínculo Pages

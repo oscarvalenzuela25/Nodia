@@ -19,6 +19,7 @@ try {
       'store-id': { type: 'string' },
       'project-id': { type: 'string' },
       'request-key': { type: 'string' },
+      hostname: { type: 'string' },
       apply: { type: 'boolean' },
     },
     allowPositionals: false,
@@ -45,7 +46,7 @@ try {
   const actor = actorReference(await authenticate.execute('Bearer ' + token));
   const domains = new EcommerceDomainsService(new EcommerceAuthority(source, new CheckModuleAccessUseCase(source)));
   const result = await domains.bindManagedPagesDomain(
-    actor, { businessId, storeId, requestKey }, { accountId, apiToken, projectId },
+    actor, { businessId, storeId, requestKey, hostname: values.hostname }, { accountId, apiToken, projectId },
   );
   console.log(JSON.stringify({ status: 'bound', ...result }));
 } catch (error) {
