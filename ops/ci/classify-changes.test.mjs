@@ -53,11 +53,19 @@ test('strict NUL parser preserves newline paths and both sides of a rename/copy'
   const parsed = parseNameStatus(Buffer.from('R100\0nodia-client/old\nname.ts\0docs/new.md\0D\0nodia-server/gone.ts\0C75\0a\0b\0'));
   assert.deepEqual(parsed[0].paths, ['nodia-client/old\nname.ts', 'docs/new.md']);
   assert.deepEqual(parsed[2].paths, ['a', 'b']);
-  for (const raw of ['M\0path', 'R90\0old\0', 'U\0unmerged\0', 'M\0../outside\0', 'M\0\0']) {
+  for (const raw of ['M\0path', 'R90\0old\0', 'R101\0a\0b\0', 'C0001\0a\0b\0', 'U\0unmerged\0', 'M\0../outside\0', 'M\0\0']) {
     assert.throws(() => parseNameStatus(Buffer.from(raw)), /invalid|incomplete/);
   }
   assert.deepEqual(parseNameStatus(Buffer.alloc(0)), []);
   assert.throws(() => parseNameStatus(Buffer.from([77, 0, 0xff, 0])), /invalid_git_utf8/);
+});
+
+test('Git zero-padded similarity scores retain both owners of a moved and edited theme', () => {
+  const changes = parseNameStatus(Buffer.from('R098\0nodia-client/src/themes/a.ts\0packages/nodia-ui-preferences/src/themes/a.ts\0'));
+  const result = classifyPaths(changes);
+  assert.deepEqual(checks.filter(check => result[check]), ['client', 'nodia_db']);
+  assert.equal(result.changed_paths, 2);
+  assert.ok(result.reasons.client.includes('client_source'));
 });
 
 test('CLI arguments reject ambiguity, repetition and option-shaped values', () => {
@@ -94,6 +102,42 @@ test('storefront code and lockfile select Ecommerce and storefront prose selects
   assert.deepEqual(checks.filter(check => result[check]), ['ecommerce']);
   f.write('nodia-ecommerce/AGENTS.md');
   assert.equal(classifyChanges({ repo: f.repo, base: head, head: f.commit() }).docs_only, true);
+});
+
+test('DB input ownership covers the application, laboratory fixtures and both consumers of preferences', () => {
+  for (const [name, selected] of [
+    ['nodia-db/src/App.tsx', ['nodia_db']],
+    ['nodia-db/package-lock.json', ['nodia_db']],
+    ['nodia-db/public/_headers', ['nodia_db']],
+    ['ops/lab/nodia-db/dialects/mysql.sql', ['nodia_db']],
+    ['packages/nodia-ui-preferences/src/theme.ts', ['client', 'nodia_db']],
+    ['packages/nodia-ui-preferences/package.json', ['client', 'nodia_db']],
+    ['nodia-db/AGENTS.md', ['docs']],
+    ['packages/nodia-ui-preferences/README.md', ['docs']],
+    ['ops/lab/nodia-db/README.md', ['docs']],
+    ['ops/ci/nodia-db/artifact.mjs', checks],
+  ]) {
+    const result = classifyPaths([{ status: 'M', paths: [name] }]);
+    assert.deepEqual(checks.filter(check => result[check]), selected, name);
+    assert.equal(result.docs_only, selected.length === 1 && selected[0] === 'docs', name);
+  }
+});
+
+test('a DB test input in docs still selects DB, and moving the test out of DB keeps both checks', t => {
+  const f = fixture(t);
+  const source = 'nodia-db/src/test/input.test.ts';
+  const dependency = 'docs/mvp/db-test-input.md';
+  f.write(source, 'const input = "../../../../' + dependency + '";\n');
+  f.write(dependency);
+  const base = f.commit();
+  f.write(dependency, 'changed input\n');
+  const head = f.commit();
+  const result = classifyChanges({ repo: f.repo, base, head });
+  assert.deepEqual(checks.filter(check => result[check]), ['nodia_db', 'docs']);
+  assert.match(githubOutputs(result), /^nodia_db=true$/m);
+  f.rename(source, 'nodia-client/src/test/moved.test.ts');
+  const moved = classifyChanges({ repo: f.repo, base: head, head: f.commit() });
+  assert.deepEqual(checks.filter(check => moved[check]), ['client', 'nodia_db']);
 });
 
 test('Ecommerce backend contracts select storefront integration without selecting it for unrelated Server changes', () => {

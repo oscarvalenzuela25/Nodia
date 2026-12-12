@@ -1,0 +1,102 @@
+{
+  "name": "Catálogo Oracle histórico",
+  "database": "oraclesql",
+  "lastModified": "2026-12-11T10:00:00.000Z",
+  "tables": [
+    {
+      "id": "beacon",
+      "name": "BEACON",
+      "x": 40,
+      "y": 80,
+      "fields": [
+        {
+          "id": "beacon-id",
+          "name": "ID",
+          "type": "NUMBER",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "",
+          "size": 10
+        },
+        {
+          "id": "beacon-code",
+          "name": "CODE",
+          "type": "VARCHAR2",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "",
+          "size": 40
+        }
+      ],
+      "comment": "",
+      "indices": [],
+      "color": "#276579"
+    },
+    {
+      "id": "inspection",
+      "name": "INSPECTION",
+      "x": 360,
+      "y": 100,
+      "fields": [
+        {
+          "id": "inspection-id",
+          "name": "ID",
+          "type": "NUMBER",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "",
+          "size": 10
+        },
+        {
+          "id": "inspection-beacon",
+          "name": "BEACON_ID",
+          "type": "NUMBER",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "",
+          "size": 10
+        }
+      ],
+      "comment": "",
+      "indices": [],
+      "color": "#276579"
+    }
+  ],
+  "references": [
+    {
+      "id": "oracle-fk",
+      "name": "FK_INSPECTION_BEACON",
+      "startTableId": "inspection",
+      "startFieldId": "inspection-beacon",
+      "endTableId": "beacon",
+      "endFieldId": "beacon-id",
+      "cardinality": "many_to_one",
+      "updateConstraint": "No action",
+      "deleteConstraint": "Set null"
+    }
+  ],
+  "notes": [],
+  "areas": [],
+  "views": [],
+  "pan": {
+    "x": -22,
+    "y": 18
+  },
+  "zoom": 1.15
+}

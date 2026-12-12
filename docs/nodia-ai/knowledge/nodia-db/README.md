@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 1,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "Editor ER autónomo del monorepo. Alcance y paridad por confirmar según DB-00."
+    "status": "partial",
+    "notes": "DB-05 verifica el trabajo sin red en la pestaña preparada y la recuperación de enlaces por archivo. Lectura remota desactivada y publicación pendiente."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -23,9 +23,16 @@
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Plan inicial. El inventario estático y el build legado se registran en Plan 120. La nueva aplicación y la entrega quedan pendientes."
+    "checked_on": "2026-12-12",
+    "evidence_paths": [
+      "docs/evidence/nodia-db-legacy-baseline-20261212.md",
+      "docs/evidence/nodia-db-frontend-shell-20261212.md",
+      "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
+      "docs/evidence/nodia-db-editor-dbml-20261212.md",
+      "docs/evidence/nodia-db-formats-20261212.md",
+      "docs/evidence/nodia-db-compatibility-20261212.md"
+    ],
+    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. Los resultados del lector se obtuvieron con respuestas sintéticas."
   },
   "approval": null
 }
@@ -35,11 +42,14 @@
 
 ## Propósito y alcance
 
-Nodia DB permite diseñar diagramas entidad-relación y producir formatos
-portables de esquema y documentación. La aplicación propuesta se abre
-en db.nodia-tools.cv. El legado usa almacenamiento del navegador o una
-carpeta local. El comportamiento, motores y estados pendientes se
-detallan en [Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
+Nodia DB ofrece un frontend estático con rutas y preferencias de tema,
+modo e idioma. Mis diagramas permite crear, abrir, buscar y guardar en
+IndexedDB o en carpeta desde el navegador. La revisión de respaldo
+permite trasladar documentos entre orígenes. El editor de esquemas ER
+dispone de lienzo, inspector y DBML con historial de sesión. El menú
+Archivo revisa y aplica importaciones y prepara exportaciones del
+documento activo. La publicación en db.nodia-tools.cv sigue el
+[Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
 
 ## Conceptos y relaciones
 
@@ -56,13 +66,18 @@ detallan en [Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
 El uso local se realiza en el navegador y depende de su origen y del
 permiso de carpeta. No hay un módulo de Server que otorgue acceso a
 los documentos locales ni una herramienta NodiaAI para ellos. Las
-dependencias opcionales del legado siguen pendientes de comprobación.
+dependencias opcionales del legado tienen su alcance local registrado.
+Para recuperar un enlace antiguo, pedir una copia JSON o DDB e importarla.
+El lector remoto queda desactivado por falta de un servicio acreditado.
+Tras el aviso de disponibilidad se puede trabajar sin red en la pestaña
+abierta. La carga inicial y la recarga requieren conexión.
+Las demás extensiones remotas quedan en el inventario del legado.
 
 ## Índice de funcionalidades
 
 | Función | Ficha | Implementación | Integración NodiaAI | Módulos de destino |
 | --- | --- | --- | --- | --- |
-| Editar y trasladar diagramas, importar y exportar | [Editor y portabilidad](features/browser-editor.md) | Planificada | Sin registrar | Ninguno para el editor autónomo |
+| Editar y trasladar diagramas, importar y exportar | [Editor y portabilidad](features/browser-editor.md) | Edición, persistencia, traslado y formatos verificados en preview local. | Sin registrar | Ninguno para el editor autónomo |
 
 ## Interpretación de solicitudes y restricciones
 
@@ -79,3 +94,10 @@ importar o reemplazar.
 | Revisión | Cambio | Fuente | Impacto |
 | --- | --- | --- | --- |
 | 1 | Plan de migración y alcance candidato | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md) | Documentación inicial sin registro de operaciones |
+| 2 | Inventario local y formatos de referencia de DB-00 | [Recibo](../../../evidence/nodia-db-legacy-baseline-20261212.md) | Contexto candidato de la aplicación en planificación |
+| 3 | Alcance de sólo frontend | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md) | Contexto candidato del editor autónomo |
+| 4 | Shell estático, navegación y preferencias | [Recibo DB-01](../../../evidence/nodia-db-frontend-shell-20261212.md) | Implementación parcial en preview local |
+| 5 | Mis diagramas, persistencia y traslado local | [Recibo DB-02](../../../evidence/nodia-db-local-storage-transfer-20261212.md) | Operaciones verificadas desde la interfaz local |
+| 6 | Lienzo, inspector, historial y DBML | [Recibo DB-03](../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición verificada desde la interfaz local |
+| 7 | Importación, exportación y datos sintéticos | [Recibo DB-04](../../../evidence/nodia-db-formats-20261212.md) | Formatos verificados en el editor y consumidores de laboratorio |
+| 8 | Uso local sin red y enlaces históricos | [Recibo DB-05](../../../evidence/nodia-db-compatibility-20261212.md) | Copia portable disponible, lectura remota condicionada |

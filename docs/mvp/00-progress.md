@@ -1,5 +1,56 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB — DB-06, 2026-12-12.** La CI prepara un candidato estático
+con manifiesto y digest. Cloudflare tiene un proyecto Direct Upload
+independiente del legado. Se ensayó el rollback de dos versiones en
+un destino aislado. Queda confirmar la automatización con los secretos
+de cada ambiente. El dominio canónico se reserva para DB-07.
+[Plan 120](120-nodia-db-migration-plan.md) · [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
+
+**Nodia DB — DB-05, 2026-12-12.** El editor permite importar, editar,
+guardar y exportar sin red después de preparar la pestaña. El contrato
+de enlaces se verificó con respuestas sintéticas. Sin un servicio HTTPS
+acreditado, la aplicación ofrece importar una copia portable. Sigue DB-06
+con CI y preview de Cloudflare.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md).
+
+**Nodia DB — DB-04, 2026-12-12.** El frontend valida y revisa JSON, DDB,
+DBML y SQL de seis motores antes de crear, anexar o reemplazar. Se
+verificaron exportaciones de esquema, documentación, código e imagen,
+y generación de datos de prueba. DB-05 continúa con el enlace histórico
+y la operación después de perder la red.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-04](../evidence/nodia-db-formats-20261212.md).
+
+**Nodia DB — DB-03, 2026-12-12.** El frontend estático ya edita esquemas
+en el lienzo, inspector y DBML. Se verificaron cambios de esquema,
+claves compuestas, historial, guardado con revisión y reapertura.
+DB-04 continúa con los formatos de importación, exportación y datos de prueba.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md).
+
+**Nodia DB — DB-02, 2026-12-12.** Mis diagramas abre, guarda y traslada
+registros locales. Se comprobó IndexedDB entre pestañas y orígenes,
+escritura en carpeta, restauración ZIP y reapertura inversa en el legado.
+DB-03 continúa con editor, operaciones de esquema y DBML.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md).
+
+**Nodia DB — DB-01, 2026-12-12.** El shell web estático incluye rutas
+independientes y comparte con Client 44 presets, modo claro/oscuro y
+selector de idioma. Chrome verificó preferencias y recuperación de carga.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md).
+
+**Nodia DB — DB-00, 2026-12-12.** Se fijó la línea base del legado
+`92882d5` con lint y build, casos de navegador, fixtures por dialecto y tres
+pasadas por volumen de 100/500 tablas. El recibo distingue defectos
+observados y validaciones condicionadas por carpeta o servicio remoto.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[QA](../QA/nodiaDB.md) ·
+[Recibo DB-00](../evidence/nodia-db-legacy-baseline-20261212.md).
+
 **Nodia Ecommerce — EC-F1-20, 2026-12-11.** El artefacto exacto de CI
 pasó el preview de Pages con Almacén Naranjo. Se comprobaron la
 regeneración selectiva, el retiro en laboratorio y el vínculo Pages

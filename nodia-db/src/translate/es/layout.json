@@ -1,0 +1,16 @@
+{
+  "toggle_theme": "Cambiar modo claro u oscuro",
+  "theme_selector": "Tema de la aplicación",
+  "theme_selector_label": "Elegir tema: {{theme}}",
+  "theme_search": "Buscar un tema",
+  "theme_search_placeholder": "Nombre del tema…",
+  "theme_no_matches": "No hay temas que coincidan con la búsqueda.",
+  "theme_changed": "Tema actualizado",
+  "theme_save_error": "No se pudo guardar el tema",
+  "theme_mode_changed": "Modo de color actualizado",
+  "toggle_language": "Cambiar idioma",
+  "toggle_language_label": "{{language}} · Cambiar idioma",
+  "language_english_fallback": "{{language}} (interfaz en inglés)",
+  "language_changed": "Idioma actualizado",
+  "language_save_error": "No se pudo cambiar el idioma"
+}
