@@ -5,10 +5,12 @@
 > publicar en Cloudflare con CI/CD en **https://db.nodia-tools.cv**.
 > Alcance del 2026-12-12: **sólo frontend**, con los flujos de edición,
 > archivos y almacenamiento local del editor actual.
-> La migración consta de ocho etapas, `DB-00` a `DB-07`. El primer
-> paso de implementación pendiente es [DB-01](#db-01--crear-app-y-lenguaje-visual).
+> La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-01 entregó
+> el shell y las preferencias. La siguiente etapa es
+> [DB-02](#db-02--habilitar-persistencia-y-traslado).
 > La [línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md)
-> registra el alcance verificado y sus límites.
+> y el [recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md)
+> registran lo verificado y sus límites.
 > Decisión propuesta en [ADR-131](../architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md).
 > Contexto candidato en [NodiaAI](../nodia-ai/knowledge/nodia-db/README.md)
 > y [ficha del editor](../nodia-ai/knowledge/nodia-db/features/browser-editor.md).
@@ -513,20 +515,26 @@ remotas quedan inventariadas. DB-01 avanza con la línea base local.
 
 ### DB-01 — Crear app y lenguaje visual
 
-- [ ] Crear `nodia-db/` (manifiesto, lockfile, TS estricto, Vite,
+- [x] Crear `nodia-db/` (manifiesto, lockfile, TS estricto, Vite,
   Vitest y scripts), shell, entrypoint, router y páginas de sistema.
   Extraer e integrar el paquete de preferencias y ejecutar ambas
   instalaciones y builds limpios. Conservar controles y catálogos
   en la entrada de Client. Registrar una sola copia de React por app.
-- [ ] Diseñar el espacio de trabajo según §5. Vincular cada decisión
+- [x] Diseñar el espacio de trabajo según §5. Vincular cada decisión
   de interfaz con la guía local de Modern Web Guidance que la orienta
   y con su prueba. Implementar los tokens del lienzo, los tres
   selectores y un idioma RTL de control. Agregar el catálogo histórico
   según licencia y normalización. Preparar portales, recuperación ante
   fallos de preferencias y reintento de cargas diferidas.
-- **Salida:** SPA con deep links, cambios de tema/idioma persistentes,
-  estados del shell y regresiones de Client. Cierra QA-PREF y base de
-  QA-ROUTE antes de integrar almacenamiento.
+
+**Salida del 2026-12-12.** La SPA estática y Client comparten los
+44 presets, su fábrica MUI y los controles de tema, modo e idioma.
+El shell de DB tiene catálogos ES, EN y AR. Las 48 opciones históricas
+restantes conservan el identificador seleccionado y declaran que la
+interfaz se muestra en inglés. El [recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md)
+registra los builds limpios, regresiones de Client y resultados de
+QA-PREF y QA-ROUTE sobre el shell. Las pruebas con documentos y DBML
+se completan en las fases correspondientes.
 
 ### DB-02 — Habilitar persistencia y traslado
 

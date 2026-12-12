@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "SPA local de sólo frontend. DB-00 registró el legado y DB-01 prepara la aplicación."
+    "status": "partial",
+    "notes": "DB-01 entrega el shell de la SPA local, con rutas y preferencias. Persistencia y edición están planificadas."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -23,11 +23,12 @@
     }
   ],
   "verification": {
-    "checked_on": null,
+    "checked_on": "2026-12-12",
     "evidence_paths": [
-      "docs/evidence/nodia-db-legacy-baseline-20261212.md"
+      "docs/evidence/nodia-db-legacy-baseline-20261212.md",
+      "docs/evidence/nodia-db-frontend-shell-20261212.md"
     ],
-    "notes": "DB-00 documentó el legado desde un build aislado. La verificación de la futura aplicación queda pendiente."
+    "notes": "DB-00 verificó la línea base del legado. DB-01 verificó el shell y las preferencias en un preview estático local."
   },
   "approval": null
 }
@@ -37,12 +38,12 @@
 
 ## Propósito y alcance
 
-Nodia DB permite diseñar diagramas entidad-relación y producir formatos
-portables de esquema y documentación. La aplicación propuesta se abre
-en db.nodia-tools.cv como frontend estático. El navegador procesa el
-modelo y sus formatos y guarda en IndexedDB o en una carpeta autorizada.
-El comportamiento, motores y estados pendientes se
-detallan en [Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
+Nodia DB tiene un shell estático verificado en local. Ofrece rutas de
+trabajo y preferencias de tema, modo e idioma. El editor previsto
+permitirá diseñar diagramas entidad-relación y producir formatos
+portables de esquema y documentación. El procesamiento y guardado en
+IndexedDB o en carpeta se harán en el navegador. La publicación en
+db.nodia-tools.cv sigue el [Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
 
 ## Conceptos y relaciones
 
@@ -67,7 +68,7 @@ Las demás extensiones remotas quedan en el inventario del legado.
 
 | Función | Ficha | Implementación | Integración NodiaAI | Módulos de destino |
 | --- | --- | --- | --- | --- |
-| Editar y trasladar diagramas, importar y exportar | [Editor y portabilidad](features/browser-editor.md) | Planificada | Sin registrar | Ninguno para el editor autónomo |
+| Editar y trasladar diagramas, importar y exportar | [Editor y portabilidad](features/browser-editor.md) | Shell disponible en preview local. Operaciones sobre diagramas planificadas. | Sin registrar | Ninguno para el editor autónomo |
 
 ## Interpretación de solicitudes y restricciones
 
@@ -86,3 +87,4 @@ importar o reemplazar.
 | 1 | Plan de migración y alcance candidato | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md) | Documentación inicial sin registro de operaciones |
 | 2 | Inventario local y formatos de referencia de DB-00 | [Recibo](../../../evidence/nodia-db-legacy-baseline-20261212.md) | Contexto candidato de la aplicación en planificación |
 | 3 | Alcance de sólo frontend | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md) | Contexto candidato del editor autónomo |
+| 4 | Shell estático, navegación y preferencias | [Recibo DB-01](../../../evidence/nodia-db-frontend-shell-20261212.md) | Implementación parcial en preview local |

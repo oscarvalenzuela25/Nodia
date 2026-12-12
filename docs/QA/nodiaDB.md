@@ -24,6 +24,9 @@ como contrato de paridad entre el legado y el candidato de Nodia.
 
 La columna de resultado define la aceptación del candidato. Cotejar cada
 fila con el legado y registrar sus límites en el recibo de la ronda.
+DB-01 registró las rutas del shell y el subconjunto de preferencias de
+P11. Completar P01 y P11 con documentos y DBML en las fases que los
+implementan. [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md).
 
 | Caso | Recorrido por la interfaz | Resultado que debe comprobarse |
 | --- | --- | --- |
@@ -56,4 +59,5 @@ fila con el legado y registrar sus límites en el recibo de la ronda.
   Usar **verificado**, **parcial**, **condicionado** o **bloqueado** con
   evidencia del paso. Conservar capturas y temporales fuera de Git.
 
-[Recibo DB-00 del legado](../evidence/nodia-db-legacy-baseline-20261212.md).
+[Recibo DB-00 del legado](../evidence/nodia-db-legacy-baseline-20261212.md) ·
+[Recibo DB-01 del shell](../evidence/nodia-db-frontend-shell-20261212.md).

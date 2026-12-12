@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "SPA local de sólo frontend. DB-00 registró el legado y DB-01 prepara la aplicación."
+    "status": "partial",
+    "notes": "DB-01 entrega el shell de la SPA local, con rutas y preferencias. Persistencia y edición están planificadas."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -23,11 +23,12 @@
     }
   ],
   "verification": {
-    "checked_on": null,
+    "checked_on": "2026-12-12",
     "evidence_paths": [
-      "docs/evidence/nodia-db-legacy-baseline-20261212.md"
+      "docs/evidence/nodia-db-legacy-baseline-20261212.md",
+      "docs/evidence/nodia-db-frontend-shell-20261212.md"
     ],
-    "notes": "DB-00 documentó el legado desde un build aislado. La verificación de la futura aplicación queda pendiente."
+    "notes": "DB-00 verificó la línea base del legado. DB-01 verificó el shell y las preferencias en un preview estático local."
   },
   "approval": null
 }
@@ -37,10 +38,11 @@
 
 ## Qué resuelve y qué significa
 
-Modelar esquemas ER, manipular tablas y relaciones, importar un
-esquema existente y producir archivos que otra persona puede abrir.
-El origen de almacenamiento elegido determina dónde queda un
-guardado. El diagrama no se publica al exportarlo localmente.
+DB-01 entrega las rutas y preferencias de la interfaz. Las operaciones
+previstas modelan esquemas ER, manipulan tablas y relaciones, importan
+un esquema y producen archivos que otra persona puede abrir. La
+ubicación elegida determina dónde se guardará un diagrama. La exportación
+local entrega un archivo a la persona que la solicita.
 [Inventario y alcance](../../../../mvp/120-nodia-db-migration-plan.md#2-inventario-de-paridad).
 
 ## Solicitudes en lenguaje natural
@@ -85,7 +87,8 @@ al formato anterior en los casos de traslado.
 ## Integración y evidencia
 
 - [x] Registrar la línea base local del legado con fixtures y navegador.
-- [ ] Validar UI, persistencia y formatos desde la entrada normal.
+- [x] Verificar las rutas y preferencias del shell en Chrome.
+- [ ] Validar edición, persistencia y formatos desde la entrada normal.
 - [ ] Ensayar migración y rollback en perfiles desechables.
 - [ ] Documentar servicios externos según la línea base comprobada.
 
@@ -94,3 +97,4 @@ al formato anterior en los casos de traslado.
 | 1 | [Plan 120](../../../../mvp/120-nodia-db-migration-plan.md) · [Producto](../README.md) | Candidata sin registrar |
 | 2 | [Recibo DB-00](../../../../evidence/nodia-db-legacy-baseline-20261212.md) | Línea base del legado, integración candidata |
 | 3 | [Alcance frontend](../../../../mvp/120-nodia-db-migration-plan.md) | Compatibilidad de lectura histórica desde el navegador |
+| 4 | [Recibo DB-01](../../../../evidence/nodia-db-frontend-shell-20261212.md) | Shell verificado en preview local, sin integración NodiaAI |
