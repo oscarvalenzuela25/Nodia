@@ -1,0 +1,12 @@
+CREATE TABLE waypoint (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  label VARCHAR(80) NOT NULL COMMENT 'Survey marker'
+);
+
+CREATE TABLE survey (
+  id INT NOT NULL PRIMARY KEY,
+  waypoint_id INT UNSIGNED,
+  amount DECIMAL(8, 2) UNSIGNED NOT NULL DEFAULT 0,
+  CONSTRAINT fk_survey_waypoint FOREIGN KEY (waypoint_id)
+    REFERENCES waypoint (id) ON DELETE SET NULL
+);

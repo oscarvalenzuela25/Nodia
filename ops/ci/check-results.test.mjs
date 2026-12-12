@@ -5,12 +5,13 @@ import { checkResults } from './check-results.mjs';
 function results(flags = {}) {
   return {
     changes: { result: 'success', outputs: {
-      client: 'false', server: 'false', ecommerce: 'false', python: 'false', native: 'false', contracts: 'false',
+      client: 'false', server: 'false', ecommerce: 'false', nodia_db: 'false', python: 'false', native: 'false', contracts: 'false',
       docs: 'true', ci: 'false', docs_only: 'true', ...flags,
     } },
     client: { result: flags.client === 'true' ? 'success' : 'skipped' },
     server: { result: flags.server === 'true' || flags.contracts === 'true' ? 'success' : 'skipped' },
     ecommerce: { result: flags.ecommerce === 'true' ? 'success' : 'skipped' },
+    nodia_db: { result: flags.nodia_db === 'true' ? 'success' : 'skipped' },
     python: { result: flags.python === 'true' ? 'success' : 'skipped' },
     native: { result: flags.native === 'true' ? 'success' : 'skipped' },
   };
@@ -49,6 +50,24 @@ test('failed, cancelled or incomplete selection never passes the required check'
   }
   const state = results();
   delete state.native;
+  assert.throws(() => checkResults(state), /incomplete/);
+});
+
+test('DB validation is required both independently and alongside Client for shared preferences', () => {
+  for (const client of ['true', 'false']) {
+    const state = results({ client, nodia_db: 'true', docs_only: 'false' });
+    assert.deepEqual(checkResults(state).selected, {
+      client: client === 'true', server: false, ecommerce: false, nodia_db: true, python: false, native: false,
+    });
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      state.nodia_db.result = result;
+      assert.throws(() => checkResults(state), /nodia_db must be success/);
+    }
+  }
+  const state = results();
+  delete state.changes.outputs.nodia_db;
+  assert.throws(() => checkResults(state), /outputs are invalid/);
+  delete state.nodia_db;
   assert.throws(() => checkResults(state), /incomplete/);
 });
 

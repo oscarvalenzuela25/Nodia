@@ -68,6 +68,8 @@ jobs:
       client: ${{ steps.changes.outputs.client }}
       server: ${{ steps.changes.outputs.server }}
       ecommerce: ${{ steps.changes.outputs.ecommerce }}
+      nodia_db: ${{ steps.changes.outputs.nodia_db }}
+      nodia_db_candidate: ${{ steps.changes.outputs.nodia_db_candidate }}
       python: ${{ steps.changes.outputs.python }}
       native: ${{ steps.changes.outputs.native }}
       contracts: ${{ steps.changes.outputs.contracts }}
@@ -89,7 +91,7 @@ jobs:
       - name: Install locked static asset hash tools without lifecycle scripts
         run: npm ci --prefix ops/ci/pages-assets --ignore-scripts --no-audit --no-fund
       - name: Test change selection and required-check rules
-        run: node --test ops/ci/*.test.mjs
+        run: node --test ops/ci/*.test.mjs ops/ci/nodia-db/*.test.mjs
       - name: Test migration policy and updater effect ordering without services
         run: |
           node --test ops/production/tests/update-backend-action.test.mjs ops/production/tests/teacher-restore.test.mjs
@@ -222,7 +224,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: node ../ops/ci/artifact-release.mjs capture --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-client-artifact" --component client
       - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm ci --install-links --no-audit --no-fund
       - name: Lint without a second typecheck
         run: npm run lint
       - name: Build including the single TypeScript check
@@ -455,6 +457,52 @@ jobs:
            (github.event_name == 'push' && github.ref == 'refs/heads/development'))
         uses: ./.github/actions/package-ecommerce-preview
 
+  nodia_db:
+    name: Nodia DB - typecheck, lint, tests and build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.nodia_db == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: nodia-db/package-lock.json
+      - name: Install locked dependencies
+        run: npm --prefix nodia-db ci --install-links --no-audit --no-fund
+      - name: Check TypeScript
+        run: npm --prefix nodia-db run typecheck
+      - name: Lint Nodia DB
+        run: npm --prefix nodia-db run lint
+      - name: Run unit tests with synthetic fixtures
+        run: npm --prefix nodia-db test -- --maxWorkers=2
+      - name: Build the static frontend
+        run: npm --prefix nodia-db run build
+      - name: Verify the build and offline tools
+        run: npm --prefix nodia-db run test:build
+      - name: Package the verified Nodia DB static candidate
+        if: needs.changes.outputs.nodia_db_candidate == 'true'
+        run: |
+          node ops/ci/nodia-db/artifact.mjs package \
+            --dist nodia-db/dist --out .tmp/nodia-db-candidate \
+            --sha "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" \
+            --run-id "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+      - name: Upload the Nodia DB candidate
+        if: needs.changes.outputs.nodia_db_candidate == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nodia-db-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .tmp/nodia-db-candidate/site/
+            .tmp/nodia-db-candidate/manifest.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
   python:
     name: Python adapter - isolated unit tests
     needs: changes
@@ -519,7 +567,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [changes, client, server, ecommerce, python, native]
+    needs: [changes, client, server, ecommerce, nodia_db, python, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:

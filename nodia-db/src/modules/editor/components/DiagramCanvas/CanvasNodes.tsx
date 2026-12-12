@@ -1,0 +1,252 @@
+import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
+import ChatBubbleOutlined from "@mui/icons-material/ChatBubbleOutlined";
+import DragIndicator from "@mui/icons-material/DragIndicator";
+import GridViewOutlined from "@mui/icons-material/GridViewOutlined";
+import KeyOutlined from "@mui/icons-material/KeyOutlined";
+import LinkOutlined from "@mui/icons-material/LinkOutlined";
+import LockOutlined from "@mui/icons-material/LockOutlined";
+import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
+import StickyNote2Outlined from "@mui/icons-material/StickyNote2Outlined";
+import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
+import { Popover, Tooltip, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
+import { useId, useState } from "react";
+import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from "react";
+import { useTranslation } from "react-i18next";
+import type { DiagramField, DiagramEntityId } from "../../../library/domain/document";
+import { directions, fieldKey, nodeKey, safeCanvasColor } from "./geometry";
+import type { Bounds, CanvasNode, Point } from "./geometry";
+import {
+  DiagramNode, FieldContents, FieldLink, FieldRow, FieldRows, NodeControl, NodeCoordinates, NodeHeader, NodeTitle, NoteBody,
+  VisuallyHidden,
+} from "./styles";
+import type { CanvasEntity, CanvasField, CanvasOptions } from "./types";
+
+const icons = {
+  table: TableChartOutlined,
+  note: StickyNote2Outlined,
+  area: GridViewOutlined,
+  view: ArticleOutlined,
+};
+
+type CanvasNodesProps = {
+  node: CanvasNode;
+  bounds: Bounds;
+  selected: boolean;
+  tool: NonNullable<CanvasOptions["tool"]>;
+  options?: CanvasOptions;
+  linkedField?: CanvasField | null;
+  foreignKeys: ReadonlyMap<string, readonly string[]>;
+  onSelect(entity: CanvasEntity, event: MouseEvent<HTMLButtonElement>): void;
+  onBeginMove(event: PointerEvent<HTMLButtonElement>, node: CanvasNode): void;
+  onBeginResize(event: PointerEvent<HTMLButtonElement>, node: CanvasNode): void;
+  onBeginLink(event: PointerEvent<HTMLButtonElement>, field: CanvasField): void;
+  onLinkClick(event: MouseEvent<HTMLButtonElement>, field: CanvasField): void;
+  onMove(node: CanvasNode, direction: Point, accelerated: boolean): void;
+  onResize(node: CanvasNode, direction: Point, accelerated: boolean): void;
+};
+
+function fieldType(field: DiagramField) {
+  return field.size === undefined || field.size === "" ? field.type : `${field.type}(${field.size})`;
+}
+
+function arrow(
+  event: KeyboardEvent<HTMLButtonElement>,
+  operation: (direction: Point, accelerated: boolean) => void,
+) {
+  const delta = directions.find(({ shortcut }) => shortcut === event.key);
+  if (!delta || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  event.stopPropagation();
+  operation(delta, event.shiftKey);
+}
+
+function DiagramFieldContents({ field, foreign, showDataTypes, showComments }: {
+  field: DiagramField;
+  foreign: boolean;
+  showDataTypes: boolean;
+  showComments: boolean;
+}) {
+  const { t } = useTranslation("canvas");
+  return (
+    <FieldContents>
+      {field.primary && <KeyOutlined sx={{ fontSize: 15, color: "warning.main", flexShrink: 0 }} aria-hidden />}
+      {!field.primary && foreign && <LinkOutlined sx={{ fontSize: 15, color: "text.secondary", flexShrink: 0 }} aria-hidden />}
+      {field.primary && <VisuallyHidden>{t("primary_key")}</VisuallyHidden>}
+      {foreign && <VisuallyHidden>{t("foreign_key")}</VisuallyHidden>}
+      <Typography component="span" variant="body2" sx={{ minWidth: 0, display: "flex", flex: 1 }}>
+        <bdi>{field.name}</bdi>
+      </Typography>
+      {showDataTypes && (
+        <Typography component="span" variant="caption" sx={{ minWidth: 0, maxWidth: "45%", display: "flex", color: "text.secondary" }}>
+          <bdi>{fieldType(field)}</bdi>
+        </Typography>
+      )}
+      {showComments && field.comment && <ChatBubbleOutlined sx={{ fontSize: 15, flexShrink: 0 }} aria-hidden />}
+    </FieldContents>
+  );
+}
+
+function FieldSummary({ field, references }: { field: DiagramField; references: readonly string[] | undefined }) {
+  const { t } = useTranslation("canvas");
+  const constraints = [
+    field.primary && t("primary_key"),
+    references && t("foreign_key"),
+    field.unique && t("unique"),
+    field.notNull && t("not_null"),
+    field.increment && t("auto_increment"),
+  ].filter(Boolean);
+  return (
+    <span>
+      <strong><bdi>{field.name}</bdi></strong> · <bdi>{fieldType(field)}</bdi><br />
+      {constraints.length > 0 && <>{constraints.join(" · ")}<br /></>}
+      {references?.length ? <>{t("references")}: <bdi>{references.join(", ")}</bdi><br /></> : null}
+      {t("default_summary", { value: field.default === "" ? t("not_set") : String(field.default) })}
+      {field.comment && <><br /><bdi>{field.comment}</bdi></>}
+    </span>
+  );
+}
+
+function NodeComment({ name, comment }: { name: string; comment: string }) {
+  const { t } = useTranslation("canvas");
+  const id = useId();
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const label = t("comment_for", { name });
+  return (
+    <>
+      <NodeControl
+        type="button"
+        aria-label={label}
+        aria-expanded={Boolean(anchor)}
+        aria-controls={anchor ? id : undefined}
+        onClick={(event) => setAnchor(event.currentTarget)}
+        sx={{ cursor: "pointer", touchAction: "manipulation", "&:active": { cursor: "pointer" } }}
+      >
+        <ChatBubbleOutlined fontSize="small" aria-hidden />
+      </NodeControl>
+      <Popover
+        id={id} open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} disableScrollLock
+        anchorOrigin={{ horizontal: "center", vertical: "bottom" }}
+        transformOrigin={{ horizontal: "center", vertical: "top" }}
+        slotProps={{ paper: { role: "region", "aria-label": label, sx: { maxWidth: "min(24rem, calc(100vw - 2rem))", p: 1.5 } } }}
+      >
+        <Typography variant="body2" sx={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}><bdi>{comment}</bdi></Typography>
+      </Popover>
+    </>
+  );
+}
+
+function fieldsOfTable(tableId: DiagramEntityId, fields: readonly DiagramField[]) {
+  return fields.map((field) => {
+    const reference = { tableId, fieldId: field.id };
+    return { field, reference, key: fieldKey(reference) };
+  });
+}
+
+export function CanvasNodes({
+  node, bounds, selected, tool, options, linkedField, foreignKeys, onSelect, onBeginMove, onBeginResize, onBeginLink,
+  onLinkClick, onMove, onResize,
+}: CanvasNodesProps) {
+  const { t } = useTranslation("canvas");
+  const theme = useTheme();
+  const name = node.kind === "note" ? node.record.title || t("untitled_note") : node.record.name;
+  const Icon = icons[node.kind];
+  const style = {
+    left: bounds.x, top: bounds.y, width: bounds.width, height: bounds.height,
+    "--diagram-node-color": safeCanvasColor(node.color) ?? theme.palette.primary.main,
+  } as CSSProperties;
+  const canMove = !node.locked && tool !== "link";
+  const canResize = canMove && node.kind !== "view";
+  const showDataTypes = options?.showDataTypes ?? true;
+  const showFieldSummary = options?.showFieldSummary ?? true;
+  const showComments = options?.showComments ?? false;
+  const comment = (node.kind === "table" || node.kind === "view") && typeof node.record.comment === "string"
+    ? node.record.comment
+    : "";
+  return (
+    <DiagramNode
+      data-kind={node.kind} data-locked={node.locked} data-selected={selected}
+      aria-label={t("named_entity", { kind: t(`kind.${node.kind}`), name })}
+      style={style}
+    >
+      {options?.showDebugCoordinates && (
+        <NodeCoordinates dir="ltr">{t("coordinates", { x: bounds.x.toFixed(2), y: bounds.y.toFixed(2) })}</NodeCoordinates>
+      )}
+      <NodeHeader>
+        {canMove && (
+          <NodeControl
+            type="button" onPointerDown={(event) => onBeginMove(event, node)}
+            onKeyDown={(event) => arrow(event, (direction, fast) => onMove(node, direction, fast))}
+            onClick={(event) => { if (event.detail === 0) onSelect(node, event); }}
+            aria-label={t("move_handle", { name })}
+          >
+            <DragIndicator fontSize="small" aria-hidden />
+          </NodeControl>
+        )}
+        <NodeTitle
+          type="button" data-diagram-entity={nodeKey(node)} aria-pressed={selected}
+          aria-label={t("inspect", { name })}
+          onClick={(event) => onSelect(node, event)}
+        >
+          <Icon sx={{ fontSize: 18, color: "text.secondary", flexShrink: 0 }} aria-hidden />
+          <bdi>{name}</bdi>
+          {node.locked && <LockOutlined sx={{ fontSize: 14, color: "text.secondary", flexShrink: 0 }} aria-label={t("locked")} />}
+        </NodeTitle>
+        {showComments && comment && <NodeComment name={name} comment={comment} />}
+      </NodeHeader>
+      {node.kind === "table" && node.record.collapsed !== true && (
+        <FieldRows aria-label={t("columns")}>
+          {!node.record.fields.length && (
+            <FieldRow><FieldContents><Typography variant="caption" color="text.secondary">{t("no_columns")}</Typography></FieldContents></FieldRow>
+          )}
+          {fieldsOfTable(node.id, node.record.fields).map(({ field, reference, key }) => {
+            const references = foreignKeys.get(key);
+            const contents = <DiagramFieldContents field={field} foreign={Boolean(references)} showDataTypes={showDataTypes} showComments={showComments} />;
+            const hasDetails = tool !== "link" && (showFieldSummary || (showComments && Boolean(field.comment)));
+            const row = (
+              <FieldRow key={key} tabIndex={tool === "link" ? undefined : hasDetails ? 0 : -1}
+                data-diagram-field={tool === "link" ? undefined : key}>
+                {tool === "link" ? (
+                  <FieldLink
+                    type="button" data-diagram-link={key} data-diagram-field={key}
+                    aria-pressed={Boolean(linkedField && fieldKey(linkedField) === key)}
+                    aria-label={t("link_field", { table: node.record.name, field: field.name })}
+                    onPointerDown={(event) => onBeginLink(event, reference)}
+                    onClick={(event) => onLinkClick(event, reference)}
+                  >
+                    {contents}
+                    <LinkOutlined sx={{ fontSize: 16, flexShrink: 0 }} aria-hidden />
+                  </FieldLink>
+                ) : contents}
+              </FieldRow>
+            );
+            if (!hasDetails) return row;
+            return (
+              <Tooltip
+                key={key} describeChild placement="right" leaveTouchDelay={5500}
+                title={showFieldSummary ? <FieldSummary field={field} references={references} /> : <bdi>{field.comment}</bdi>}
+                slotProps={{ tooltip: { sx: { overflowWrap: "anywhere", whiteSpace: "pre-wrap" } } }}
+              >
+                {row}
+              </Tooltip>
+            );
+          })}
+        </FieldRows>
+      )}
+      {node.kind === "note" && <NoteBody tabIndex={node.record.content ? 0 : undefined}><bdi>{node.record.content}</bdi></NoteBody>}
+      {node.kind === "view" && (
+        <NoteBody>{t("view_summary", { columns: node.record.columns.length, joins: node.record.joins.length })}</NoteBody>
+      )}
+      {canResize && (node.kind !== "table" || selected) && (
+        <NodeControl
+          type="button" data-resize="true" style={node.kind === "table" ? { right: -16, bottom: -17 } : { right: 0 }}
+          onPointerDown={(event) => onBeginResize(event, node)}
+          onKeyDown={(event) => arrow(event, (direction, fast) => onResize(node, direction, fast))}
+          aria-label={t("resize_handle", { name })}
+        >
+          <OpenInFullOutlined sx={{ fontSize: 16 }} aria-hidden />
+        </NodeControl>
+      )}
+    </DiagramNode>
+  );
+}

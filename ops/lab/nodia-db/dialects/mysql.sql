@@ -1,0 +1,12 @@
+CREATE TABLE waypoint (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(32) NOT NULL UNIQUE
+);
+
+CREATE TABLE survey (
+  id INT NOT NULL PRIMARY KEY,
+  waypoint_id INT UNSIGNED,
+  status ENUM('queued', 'done') NOT NULL DEFAULT 'queued',
+  CONSTRAINT fk_survey_waypoint FOREIGN KEY (waypoint_id)
+    REFERENCES waypoint (id) ON DELETE SET NULL ON UPDATE CASCADE
+);

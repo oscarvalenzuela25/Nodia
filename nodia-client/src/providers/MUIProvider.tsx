@@ -1,15 +1,9 @@
 import { useMemo, type FC, type PropsWithChildren } from "react";
 import { CssBaseline } from "@mui/material";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
+import { createNodiaTheme } from "@nodia/ui-preferences/theme";
 import { Toaster } from "sileo";
-import typography from "../theme/typography";
-import spacing from "../theme/spacing";
-import breakpoints from "../theme/breakpoints";
-import zIndex from "../theme/zIndex";
-import transitions from "../theme/transitions";
-import components from "../theme/components";
 import useThemeType from "../hooks/useThemeType";
-import { resolveThemePreset } from "../themes";
 import useThemeStore from "../store/configStore";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
@@ -24,21 +18,10 @@ const MUIProvider: FC<Props> = ({ children }) => {
   const { i18n } = useTranslation();
   const { themeType } = useThemeType();
   const themeId = useThemeStore((state) => state.themeId);
-  const palette = resolveThemePreset(themeId)[themeType];
-
-  const theme = useMemo(() => createTheme({
-    cssVariables: true,
-    palette,
-    typography,
-    spacing,
-    breakpoints,
-    zIndex,
-    transitions,
-    components,
-    shape: {
-      borderRadius: 8,
-    },
-  }), [palette]);
+  const theme = useMemo(
+    () => createNodiaTheme(themeId, themeType),
+    [themeId, themeType],
+  );
 
   return (
     <ThemeProvider theme={theme}>

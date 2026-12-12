@@ -15,7 +15,7 @@ MUI con contraste legible y un archivo por tema con `export default`.
 
 Fuentes internas: [diseño07](07-design-constraints.md),
 [stack08](08-stack-frontend.md), [DESIGN](../../nodia-client/DESIGN.md),
-[paletas actuales](../../nodia-client/src/theme/palette.tsx),
+[paletas actuales](../../packages/nodia-ui-preferences/src/theme/palette.ts),
 [provider único](../../nodia-client/src/providers/MUIProvider.tsx) y
 [preferencia local](../../nodia-client/src/store/configStore.tsx).
 El [repositorio oficial de tweakcn](https://github.com/jnsahaj/tweakcn) es la
@@ -46,10 +46,11 @@ librería de componentes.
 
 ## 3. Catálogo y adaptación MUI
 
-`src/themes/` contiene un archivo por tema, con nombre estable y exportación por
-defecto de su definición clara/oscura. Un catálogo tipado resuelve IDs; añadir
-un tema no exige alterar controles de cada módulo. `MUIProvider` conserva la
-composición única mediante `createTheme`.
+El [catálogo compartido](../../packages/nodia-ui-preferences/src/themes/index.ts)
+contiene un archivo por tema, con ID estable y una paleta por modo. La
+[fábrica compartida](../../packages/nodia-ui-preferences/src/theme/index.ts)
+mantiene la composición mediante `createTheme`. `MUIProvider` aplica la
+selección de Client.
 
 Los tokens de tweakcn se adaptan al contrato existente: `primary`, `secondary`,
 `tertiary`, estados semánticos, `background.default/paper/surface`,

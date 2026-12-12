@@ -1,0 +1,77 @@
+{
+  "title": "Extremo sin identidad",
+  "tables": [
+    {
+      "id": 10,
+      "name": "site",
+      "x": 40,
+      "y": 70,
+      "fields": [
+        {
+          "id": 0,
+          "name": "id",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": ""
+        }
+      ],
+      "comment": "",
+      "indices": [],
+      "color": "#276579"
+    },
+    {
+      "id": 20,
+      "name": "reading",
+      "x": 340,
+      "y": 120,
+      "fields": [
+        {
+          "id": 0,
+          "name": "id",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": ""
+        },
+        {
+          "name": "site_id",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": ""
+        }
+      ],
+      "comment": "",
+      "indices": [],
+      "color": "#276579"
+    }
+  ],
+  "relationships": [
+    {
+      "id": 0,
+      "name": "fk_reading_site",
+      "startTableId": 20,
+      "startFieldId": 1,
+      "endTableId": 10,
+      "endFieldId": 0,
+      "cardinality": "many_to_one",
+      "updateConstraint": "No action",
+      "deleteConstraint": "Set null"
+    }
+  ],
+  "notes": [],
+  "subjectAreas": []
+}

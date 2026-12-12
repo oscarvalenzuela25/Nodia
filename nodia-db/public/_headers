@@ -1,0 +1,30 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'report-sample'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: no-referrer
+  Cache-Control: no-cache
+
+/offline.js
+  Content-Type: application/javascript; charset=utf-8
+  Service-Worker-Allowed: /
+
+/nodia-db-build.json
+  ! Cache-Control
+  Cache-Control: no-store
+
+/assets/:name-:hash.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/:name-:hash.css
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/:name-:hash.woff
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/:name-:hash.woff2
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable

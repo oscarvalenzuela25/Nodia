@@ -1,0 +1,225 @@
+{
+  "version": 1,
+  "provenance": {
+    "content": "Fixtures sintéticos originales de DB-00 para Nodia DB",
+    "legacyCommit": "92882d5eadcc6a6ef2a950d56439fa8667de5a77",
+    "legacyDependencies": "package-lock.json del mismo commit"
+  },
+  "diagrams": [
+    {
+      "file": "dialects/generic.json",
+      "format": "json",
+      "accepted": true,
+      "tables": 2,
+      "fields": 7,
+      "relationships": 1
+    },
+    {
+      "file": "drawdb-numeric.ddb",
+      "format": "ddb",
+      "accepted": true,
+      "tables": 2,
+      "fields": 3,
+      "relationships": 1
+    },
+    {
+      "file": "drawdb-missing-field-id.ddb",
+      "format": "ddb",
+      "accepted": false,
+      "errorPath": "instance.tables[1].fields[1]"
+    },
+    {
+      "file": "rtl-ar.json",
+      "format": "json",
+      "accepted": true,
+      "tables": 1,
+      "fields": 2,
+      "relationships": 0,
+      "locale": "ar"
+    }
+  ],
+  "folders": [
+    {
+      "file": "folder/Levantamiento de campo.json",
+      "database": "generic",
+      "tables": 2,
+      "fields": 7,
+      "relationships": 1,
+      "pan": {
+        "x": -120,
+        "y": 44
+      },
+      "zoom": 0.85
+    },
+    {
+      "file": "folder/Catalogo Oracle historico.json",
+      "database": "oraclesql",
+      "tables": 2,
+      "fields": 4,
+      "relationships": 1,
+      "pan": {
+        "x": -22,
+        "y": 18
+      },
+      "zoom": 1.15
+    }
+  ],
+  "sql": [
+    {
+      "file": "dialects/mysql.sql",
+      "database": "mysql",
+      "tables": [
+        "waypoint",
+        "survey"
+      ],
+      "relationships": 1,
+      "exportIncludes": [
+        "AUTO_INCREMENT",
+        "ENUM('queued', 'done')",
+        "ON UPDATE CASCADE ON DELETE SET NULL"
+      ],
+      "exportOmits": [
+        "UNSIGNED"
+      ]
+    },
+    {
+      "file": "dialects/postgresql.sql",
+      "database": "postgresql",
+      "tables": [
+        "waypoint",
+        "survey"
+      ],
+      "relationships": 1,
+      "exportIncludes": [
+        "CREATE TYPE \"trip_state\" AS ENUM",
+        "CREATE TYPE grid_point AS",
+        "\"labels\" BLOB",
+        "CREATE INDEX \"ix_survey_waypoint\""
+      ],
+      "exportOmits": [
+        "TEXT[]"
+      ]
+    },
+    {
+      "file": "dialects/sqlite.sql",
+      "database": "sqlite",
+      "tables": [
+        "waypoint",
+        "survey"
+      ],
+      "relationships": 1,
+      "exportIncludes": [
+        "CREATE INDEX IF NOT EXISTS \"[object Object]\"",
+        "ON UPDATE NO ACTION ON DELETE SET NULL"
+      ],
+      "exportOmits": [
+        "AUTOINCREMENT"
+      ]
+    },
+    {
+      "file": "dialects/mariadb.sql",
+      "database": "mariadb",
+      "tables": [
+        "waypoint",
+        "survey"
+      ],
+      "relationships": 1,
+      "exportIncludes": [
+        "DECIMAL(8,2) NOT NULL DEFAULT 0",
+        "COMMENT 'Survey marker'",
+        "ON UPDATE NO ACTION ON DELETE SET NULL"
+      ],
+      "exportOmits": [
+        "UNSIGNED"
+      ]
+    },
+    {
+      "file": "dialects/transactsql.sql",
+      "database": "transactsql",
+      "tables": [
+        "waypoint",
+        "survey"
+      ],
+      "relationships": 0,
+      "exportIncludes": [
+        "INTEGER IDENTITY",
+        "NVARCHAR(80)",
+        "BIT NOT NULL DEFAULT 0"
+      ],
+      "exportOmits": [
+        "(7,3)"
+      ]
+    },
+    {
+      "file": "dialects/oraclesql.sql",
+      "database": "oraclesql",
+      "tables": [
+        "BEACON",
+        "INSPECTION"
+      ],
+      "relationships": 1,
+      "exportIncludes": [
+        "\"CODE\" VARCHAR2(40) NOT NULL",
+        "ON UPDATE NO ACTION ON DELETE SET NULL"
+      ],
+      "exportOmits": []
+    }
+  ],
+  "malformedSql": {
+    "file": "dialects/transactsql-fk.sql",
+    "database": "transactsql",
+    "line": 6,
+    "column": 1
+  },
+  "malformedDbml": {
+    "file": "invalid.dbml",
+    "line": 3,
+    "column": 24,
+    "code": 3021
+  },
+  "generated": {
+    "scale": [
+      {
+        "file": "scale-100.json",
+        "tables": 100,
+        "fields": 400,
+        "relationships": 99,
+        "indices": 100,
+        "bytes": 192358,
+        "sha256": "d0132c19c365a939ae87eebdede24222ff6c270ef156d1e4992de0b3280dc017"
+      },
+      {
+        "file": "scale-500.json",
+        "tables": 500,
+        "fields": 2000,
+        "relationships": 499,
+        "indices": 500,
+        "bytes": 962918,
+        "sha256": "2c13b87b9f8f6d59a9079cc57ecdaa30ad228c855f265c945864622d4f4e9440"
+      }
+    ],
+    "backup": {
+      "file": "legacy-backup.zip",
+      "bytes": 7817,
+      "sha256": "80bebc09e9a12963e68a43546b73c4af09ba94db2a319be8477b9cfbe099e1be",
+      "records": [
+        {
+          "file": "diagrams/Levantamiento de campo(41).json",
+          "id": 41,
+          "diagramId": "a7f84031-db86-43ab-9d51-9095f060095c"
+        },
+        {
+          "file": "diagrams/Muestras antiguas(42).json",
+          "id": 42,
+          "diagramId": null
+        },
+        {
+          "file": "templates/Revisión de sitio(7).json",
+          "id": 7,
+          "templateId": "ec19309b-48fc-4b90-a429-09d157166d02",
+          "custom": 1
+        }
+      ]
+    }
+  }
+}

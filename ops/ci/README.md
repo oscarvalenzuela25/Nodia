@@ -88,12 +88,13 @@ el mismo recibo sin volver a enviar. El catálogo real se habilita en
 ## Cómo decide qué comprobar
 
 El detector calcula el cambio y sus dependencias. Sus salidas son booleanos
-explícitos: `client`, `server`, `python`, `native`, `contracts`, `docs`, `ci` y
+explícitos: `client`, `server`, `ecommerce`, `nodia_db`, `python`, `native`, `contracts`, `docs`, `ci` y
 `docs_only`. No basta con mirar si apareció una carpeta en el diff.
 
 | Cambio | Criterio de validación |
 | --- | --- |
 | Client | Lint, build con TypeScript y pruebas del frontend |
+| Nodia DB | Tipos, lint, pruebas, build y manifiesto offline. El paquete de preferencias activa también Client. [Entrega de Pages](nodia-db/README.md) |
 | Server/API/Worker | Lint, build completo, pruebas y contratos compilados pertinentes |
 | Python | Pruebas offline del microservicio y sus dependencias compartidas |
 | Host nativo | Checks de Rust cuando cambien sus fuentes o contratos |
@@ -112,8 +113,8 @@ en verde un error del detector ni una prueba omitida indebidamente.
 
 ## Qué instala y ejecuta el workflow
 
-Todos los jobs utilizan **Ubuntu 24.04 estándar hospedado por GitHub**. Hay ocho
-jobs: `production-baselines`, `changes`, `production-client-config`, `client`, `server`, `python`, `native` y `ci`. `contracts` es una
+Todos los jobs utilizan **Ubuntu 24.04 estándar hospedado por GitHub**. Hay diez
+jobs: `production-baselines`, `changes`, `production-client-config`, `client`, `server`, `ecommerce`, `nodia_db`, `python`, `native` y `ci`. `contracts` es una
 salida del detector que selecciona Server, no otro job. Tampoco hay un job `docs`:
 un cambio realmente docs-only pasa por los checks ligeros y el agregador final.
 Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks.
@@ -123,7 +124,8 @@ Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks
 | `production-baselines` | Solo push master, environment production | GET de Pages y SSH `status`; exporta SHA publicos y cambio de configuracion publica |
 | `changes` | Python 3.12 y Node 24.22.2; actionlint 1.7.12 descargado y comprobado por SHA-256 | `node --test ops/ci/*.test.mjs`, tests puros del updater Node/Python, actionlint, detector sobre el diff completo y `git diff --check` |
 | `production-client-config` | Sin checkout ni dependencias de la app | Sólo push master con Client seleccionado: valida/exporta VITE_API_URL y VITE_GOOGLE_CLIENT_ID públicos |
-| `client` | Node 24.22.2; `npm ci --no-audit --no-fund` | `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` |
+| `client` | Node 24.22.2 con `npm ci --install-links --no-audit --no-fund` | `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` |
+| `nodia_db` | Node 24.22.2 con `npm ci --install-links --no-audit --no-fund` en nodia-db | Tipos, lint, pruebas, build, verificación sin red y candidato según rama y evento |
 | `server` | Node 24.22.2; `npm ci --include=optional --no-audit --no-fund` | `context:prepare`, lint, build, lectores offline, Vitest con dos workers y fixture PostgreSQL desechable |
 | `python` | Python 3.12; `python -m pip install -r requirements.txt` | `python -m pip check` y `python run_tests.py` |
 | `native` | Prerrequisitos Linux y Rust 1.95.0 | `cargo fetch --locked` y `cargo test --locked --offline`, con feature SDK predeterminada |
