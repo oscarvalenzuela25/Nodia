@@ -224,7 +224,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         run: node ../ops/ci/artifact-release.mjs capture --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-client-artifact" --component client
       - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm ci --install-links --no-audit --no-fund
       - name: Lint without a second typecheck
         run: npm run lint
       - name: Build including the single TypeScript check
@@ -473,7 +473,7 @@ jobs:
           cache: npm
           cache-dependency-path: nodia-db/package-lock.json
       - name: Install locked dependencies
-        run: npm --prefix nodia-db ci --no-audit --no-fund
+        run: npm --prefix nodia-db ci --install-links --no-audit --no-fund
       - name: Check TypeScript
         run: npm --prefix nodia-db run typecheck
       - name: Lint Nodia DB

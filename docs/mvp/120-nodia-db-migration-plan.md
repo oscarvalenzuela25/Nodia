@@ -156,7 +156,9 @@ debe instalar desde cero ambos consumidores en Linux y Windows, sin
 workspace raíz, y revisar resolución de peers con **npm ls**,
 declaraciones, CSS, assets y un único runtime React en cada bundle.
 Una instalación **file:../packages/nodia-ui-preferences** empaquetada con
-**install-links=true** es la primera prueba. Evitar imports relativos a
+**npm ci --install-links** conserva la resolución del lockfile. El flag
+va en la invocación de cada consumidor porque la captura de fuentes de
+master rechaza los archivos de configuración `.npmrc`. Evitar imports relativos a
 archivos privados de `nodia-client/src` desde la app DB. La revisión
 incluye los dos builds, la CI que detecta cambios del paquete y la
 regresión de las preferencias de Nodia Client.
@@ -412,7 +414,7 @@ Node vigente (24.22.2 en el SHA base). Fijar CLI y Actions siguiendo los
 pins existentes.
 
 ~~~bash
-npm --prefix nodia-db ci
+npm --prefix nodia-db ci --install-links
 npm --prefix nodia-db run typecheck
 npm --prefix nodia-db run lint
 npm --prefix nodia-db test

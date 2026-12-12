@@ -12,6 +12,8 @@ locales de `modern-web-guidance`. Usar los presets, tokens y controles de
 `@nodia/ui-preferences`. Cada aplicación administra sus traducciones y
 persistencia de preferencias.
 
-Validar tipos, lint, pruebas y build con los scripts de este paquete.
+Instalar con `npm ci --install-links` desde nodia-db para respetar el
+lockfile del paquete compartido. Validar tipos, lint, pruebas y build
+con los scripts de este paquete.
 La suite separa datos sintéticos, operaciones locales y evidencia del
 despliegue. Las capturas se conservan fuera de Git.

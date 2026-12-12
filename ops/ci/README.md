@@ -124,7 +124,8 @@ Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks
 | `production-baselines` | Solo push master, environment production | GET de Pages y SSH `status`; exporta SHA publicos y cambio de configuracion publica |
 | `changes` | Python 3.12 y Node 24.22.2; actionlint 1.7.12 descargado y comprobado por SHA-256 | `node --test ops/ci/*.test.mjs`, tests puros del updater Node/Python, actionlint, detector sobre el diff completo y `git diff --check` |
 | `production-client-config` | Sin checkout ni dependencias de la app | Sólo push master con Client seleccionado: valida/exporta VITE_API_URL y VITE_GOOGLE_CLIENT_ID públicos |
-| `client` | Node 24.22.2; `npm ci --no-audit --no-fund` | `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` |
+| `client` | Node 24.22.2 con `npm ci --install-links --no-audit --no-fund` | `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` |
+| `nodia_db` | Node 24.22.2 con `npm ci --install-links --no-audit --no-fund` en nodia-db | Tipos, lint, pruebas, build, verificación sin red y candidato según rama y evento |
 | `server` | Node 24.22.2; `npm ci --include=optional --no-audit --no-fund` | `context:prepare`, lint, build, lectores offline, Vitest con dos workers y fixture PostgreSQL desechable |
 | `python` | Python 3.12; `python -m pip install -r requirements.txt` | `python -m pip check` y `python run_tests.py` |
 | `native` | Prerrequisitos Linux y Rust 1.95.0 | `cargo fetch --locked` y `cargo test --locked --offline`, con feature SDK predeterminada |
