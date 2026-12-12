@@ -39,11 +39,17 @@ de Client. Mantener los datos y preferencias de cada origen en su
 almacenamiento. El formato portable y la reconexión de carpeta son
 el contrato de traslado.
 
-Publicar el artefacto comprobado por GitHub Actions en un proyecto
-Pages Direct Upload separado, con preview desde development y
-promoción desde master. El subdominio se asocia al proyecto tras los
-humos de aceptación. Si se acredita un flujo remoto del legado,
-conservar su contrato con una autoridad de servidor explícita.
+Publicar estáticos desde GitHub Actions en un proyecto Pages Direct
+Upload separado, con preview desde development y promoción desde
+master. El subdominio se asocia tras las pruebas de aceptación. El
+editor, parsers, exportadores e IndexedDB funcionan en el navegador.
+El navegador accede a la carpeta mediante File System Access API con
+autorización del usuario. JSON y ZIP conservan la portabilidad sin ese selector.
+
+La aplicación es sólo frontend. El despliegue carece de API propia,
+Pages Functions y persistencia remota. Un broker legado acreditado
+puede servir para lectura histórica desde el navegador. El editor
+local funciona con independencia de esa lectura.
 
 ## Consecuencias
 
@@ -54,8 +60,9 @@ conservar su contrato con una autoridad de servidor explícita.
 - CI conserva el manifiesto, el digest y los recibos por SHA. El
   rollback de Pages se complementa con reversión de DNS y una
   exportación inversa ensayada para los datos de usuario.
-- Verificar cuenta, zona, nombre del proyecto, contratos externos
-  y compatibilidad de datos antes de la promoción.
+- Verificar cuenta, zona, nombre del proyecto y compatibilidad de
+  datos antes de la promoción. Registrar la disponibilidad de lectura
+  histórica según la evidencia de DB-05.
 
 ## Referencias
 

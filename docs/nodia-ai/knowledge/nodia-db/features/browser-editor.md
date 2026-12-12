@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
-    "notes": "El inventario, fixtures y mediciones de DB-00 describen el legado. La implementación en Nodia está planificada."
+    "notes": "SPA local de sólo frontend. DB-00 registró el legado y DB-01 prepara la aplicación."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -59,14 +59,15 @@ guardado. El diagrama no se publica al exportarlo localmente.
 | Abrir, guardar y duplicar un diagrama | Lee o escribe en navegador o en carpeta. | [Persistencia y compatibilidad](../../../../mvp/120-nodia-db-migration-plan.md#4-migración-de-datos-y-reversión) |
 | Editar e importar | Modifica el modelo del documento que la persona tiene abierto. | [Editor y operaciones](../../../../mvp/120-nodia-db-migration-plan.md#32-estado-y-operaciones) |
 | Exportar documento y respaldo | Descarga formatos con distinta fidelidad. | [Formatos y traslado](../../../../mvp/120-nodia-db-migration-plan.md#41-qué-viaja-entre-orígenes) |
-| Abrir enlace remoto, cuando exista su servicio | Lee un snapshot externo. | [Rutas y disponibilidad](../../../../mvp/120-nodia-db-migration-plan.md#33-rutas-enlaces-externos-y-disponibilidad) |
+| Abrir enlace histórico con broker existente compatible | Lee un snapshot externo desde el navegador. | [Rutas y disponibilidad](../../../../mvp/120-nodia-db-migration-plan.md#33-rutas-enlaces-externos-y-disponibilidad) |
 
 Estos flujos se operan desde la aplicación. Las referencias de esta
 ficha no registran una herramienta, endpoint operativo o permiso de
 NodiaAI. Para la carpeta se requiere permiso explícito del navegador.
 DB-00 observó la lectura Gist con respuestas de laboratorio y la
-ausencia de acciones IA en el build autónomo. La disponibilidad remota
-se comprueba en DB-05.
+ausencia de acciones IA en el build autónomo. DB-05 comprueba sólo
+compatibilidad. La operación normal del producto es local en el
+navegador.
 
 ## Datos mínimos, búsqueda y recuperación
 
@@ -92,3 +93,4 @@ al formato anterior en los casos de traslado.
 | --- | --- | --- |
 | 1 | [Plan 120](../../../../mvp/120-nodia-db-migration-plan.md) · [Producto](../README.md) | Candidata sin registrar |
 | 2 | [Recibo DB-00](../../../../evidence/nodia-db-legacy-baseline-20261212.md) | Línea base del legado, integración candidata |
+| 3 | [Alcance frontend](../../../../mvp/120-nodia-db-migration-plan.md) | Compatibilidad de lectura histórica desde el navegador |

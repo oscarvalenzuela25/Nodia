@@ -15,10 +15,10 @@ como contrato de paridad entre el legado y el candidato de Nodia.
 3. Generar los fixtures con el laboratorio de Nodia DB. Usar estado de
    navegador limpio para rutas, dialectos y almacenamiento. Mantener el
    mismo perfil para verificar recarga, permisos, borradores e identidad.
-4. Para red o integraciones, usar el broker de pruebas y snapshots sintéticos.
-   La prueba de disponibilidad remota depende del entorno autorizado y
-   queda registrada por separado. La evaluación de IA sigue la
-   [matriz de QA](README.md#matriz-de-ia) cuando exista un flujo operativo.
+4. Comprobar que la edición, persistencia, importación y exportación
+   funcionan con los estáticos servidos y sin servicios de aplicación.
+   Para lectura histórica, usar respuestas interceptadas y datos
+   sintéticos. Registrar por separado un broker ya operativo si se acredita.
 
 ## Casos
 
@@ -38,8 +38,8 @@ fila con el legado y registrar sus límites en el recibo de la ronda.
 | P09 · Importar | Importar JSON, .ddb, DBML y DDL por archivo/pegado según motor y menú. Probar anexar, reemplazar y archivo que falla validación. Para Oracle, abrir por formato histórico. | El efecto visible coincide con lo confirmado. El origen queda intacto ante error. Comparar referencias, tipos y restricciones después de cada conversión; registrar diferencias por dialecto. |
 | P10 · Exportar | En un esquema pequeño, exportar SQL, JSON, DBML, Mermaid, Markdown, PNG, JPEG, SVG, PDF y los generadores de ORM. Copiar PNG. Generar datos SQL/JSON/CSV para una selección de tablas. | El archivo se descarga y resulta usable en su lector. La vista, el tipo y la estructura corresponden al alcance del formato. Se conservan cantidades, escapes y límites de generación comprobados. |
 | P11 · Preferencias | Cambiar idioma, preset y modo con inspector o DBML abierto. Recargar. Probar ES/EN, RTL, claves históricas, overrides por URL y ventanas de 320 a 1440 px. | La preferencia válida persiste por origen. El canvas, borrador, selección y foco mantienen su estado. Verificar el contrato de tokens y navegadores del [Plan 120, §5](../mvp/120-nodia-db-migration-plan.md#5-apariencia-idioma-y-modern-web-guidance). |
-| P12 · Enlace histórico | Abrir `/?shareId=…` contra respuestas controladas 200, 404 y caída de broker. Si el servicio legítimo está confirmado, ensayar su contrato de acceso y revocación. | El snapshot válido se abre de forma visible. Fallos y revocación se distinguen del documento vacío. Registrar si se comprobó un broker real o una respuesta interceptada. |
-| P13 · Extensiones | Usar SQL con error del parser. Verificar cuándo se ofrece el carril IA. Si existe distribución autorizada que lo monta, ejecutar su matriz por modo/modelo y verificar la revisión del resultado. | Una distribución sin extensión mantiene el editor manual y su diagnóstico. La disponibilidad de IA, colaboración y guardado remoto se clasifica por integración real. |
+| P12 · Enlace histórico | Probar el origen, el formato y la validación con respuestas controladas 200, 404 y caída. Si hay un broker existente compatible con el nuevo dominio, probar su lectura desde el navegador. | Con el lector habilitado, el snapshot válido se abre de forma visible. Si falta servicio o falla la respuesta, queda disponible la importación de archivo. Registrar qué se comprobó. |
+| P13 · Extensiones del legado | Usar SQL con error del parser y comprobar que el alcance de la aplicación publicada coincide con el editor autónomo. | El editor manual muestra el diagnóstico y conserva el borrador. IA, colaboración y guardado remoto constan en el inventario histórico. |
 
 ## Rendimiento y evidencia
 

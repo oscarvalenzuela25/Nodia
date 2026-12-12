@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "planned",
-    "notes": "Editor ER autónomo del monorepo. DB-00 estableció la línea base local del legado y DB-01 prepara la aplicación."
+    "notes": "SPA local de sólo frontend. DB-00 registró el legado y DB-01 prepara la aplicación."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -39,8 +39,9 @@
 
 Nodia DB permite diseñar diagramas entidad-relación y producir formatos
 portables de esquema y documentación. La aplicación propuesta se abre
-en db.nodia-tools.cv. El legado usa almacenamiento del navegador o una
-carpeta local. El comportamiento, motores y estados pendientes se
+en db.nodia-tools.cv como frontend estático. El navegador procesa el
+modelo y sus formatos y guarda en IndexedDB o en una carpeta autorizada.
+El comportamiento, motores y estados pendientes se
 detallan en [Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
 
 ## Conceptos y relaciones
@@ -59,8 +60,8 @@ El uso local se realiza en el navegador y depende de su origen y del
 permiso de carpeta. No hay un módulo de Server que otorgue acceso a
 los documentos locales ni una herramienta NodiaAI para ellos. Las
 dependencias opcionales del legado tienen su alcance local registrado.
-La disponibilidad del broker y de extensiones externas se comprueba en
-una entrega posterior.
+La compatibilidad de enlaces históricos depende de un broker existente.
+Las demás extensiones remotas quedan en el inventario del legado.
 
 ## Índice de funcionalidades
 
@@ -84,3 +85,4 @@ importar o reemplazar.
 | --- | --- | --- | --- |
 | 1 | Plan de migración y alcance candidato | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md) | Documentación inicial sin registro de operaciones |
 | 2 | Inventario local y formatos de referencia de DB-00 | [Recibo](../../../evidence/nodia-db-legacy-baseline-20261212.md) | Contexto candidato de la aplicación en planificación |
+| 3 | Alcance de sólo frontend | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md) | Contexto candidato del editor autónomo |

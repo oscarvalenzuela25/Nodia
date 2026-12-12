@@ -3,6 +3,8 @@
 > Borrador del 2026-12-11. Solicitud del usuario: conservar las funciones del
 > editor actual, adoptar el stack y el sistema visual de Nodia Client, y
 > publicar en Cloudflare con CI/CD en **https://db.nodia-tools.cv**.
+> Alcance del 2026-12-12: **sólo frontend**, con los flujos de edición,
+> archivos y almacenamiento local del editor actual.
 > La migración consta de ocho etapas, `DB-00` a `DB-07`. El primer
 > paso de implementación pendiente es [DB-01](#db-01--crear-app-y-lenguaje-visual).
 > La [línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md)
@@ -118,17 +120,25 @@ están fijadas al SHA de §1.
 Usar `nodia-db/` como paquete npm independiente, con AGENTS.md que
 enlace las guías en `nodia-client/skills/`. Seguir el precedente de
 [Nodia Ecommerce](../../nodia-ecommerce/AGENTS.md) para delimitar
-paquetes, pruebas y build. El editor entrega una SPA; sus datos viven
-en el navegador. Se evalúa transporte remoto sólo para P12/P13 si
-DB-00 acredita que forma parte del uso vigente. Adoptar aplicación de
-escritorio y móvil desde la misma entrada web.
+paquetes, pruebas y build. El editor entrega una SPA estática y funciona
+sin cuenta. El modelado, el parseo de SQL y DBML, las exportaciones y
+el guardado se ejecutan en el navegador. El artefacto se sirve desde
+Cloudflare Pages y su alcance técnico es frontend, sin API propia,
+servicios de Server, base de datos remota ni Pages Functions. La misma
+entrada web sirve escritorio y móvil.
+
+Mantener IndexedDB para diagramas y plantillas del navegador. Usar File
+System Access API para leer y escribir JSON en la carpeta que la
+persona elija y autorice. Los navegadores sin selector de carpeta
+mantienen IndexedDB e importación y descarga de JSON/ZIP. Documentar los
+permisos y el traspaso entre orígenes según §4.
 
 | Capa | Decisión y ubicación propuesta |
 | --- | --- |
 | Entrada | `nodia-db/index.html`, `src/main.tsx`, `src/routes/`, `src/providers/` y `src/layouts/`. Rutas lazy con ErrorBoundary, i18n y MUI. Servir **dist/** de esta app. Puerto local 5175. |
-| Módulo | `src/modules/editor/` con **pages/**, **components/**, **hooks/** siguiendo [AGENTS de Client](../../nodia-client/AGENTS.md). **domain/** contiene el documento tipado, dialectos, validación, comandos y geometría puros. **application/** coordina abrir/guardar/importar/exportar y las revisiones de edición. **infrastructure/** conecta archivos, Dexie y formato legado. **workers/** contiene tareas pesadas sólo si se justifican y se verifican con los fixtures. |
+| Módulo | `src/modules/editor/` con **pages/**, **components/**, **hooks/** siguiendo [AGENTS de Client](../../nodia-client/AGENTS.md). **domain/** contiene el documento tipado, dialectos, validación, comandos y geometría puros. **application/** coordina abrir/guardar/importar/exportar y las revisiones de edición. **infrastructure/** conecta archivos, Dexie y formato legado. **workers/** contiene Web Workers del navegador para tareas pesadas cuando los fixtures y medidas los justifiquen. |
 | Preferencias | `packages/nodia-ui-preferences/` como fuente compartida de catálogo, fábrica de tema, normalización y controles. El paquete tiene exports explícitos y dependencias React/MUI/Emotion como peers. Consumidores **nodia-client** y `nodia-db` con lockfile propio. Cada entrada aporta storage, traducción y layout. |
-| Stack | Partir del [lockfile de Client](../../nodia-client/package-lock.json) y de su [manifiesto](../../nodia-client/package.json). En el SHA base: React 19.2.8, Router 8.3.0, TypeScript 6.0.3, Vite 8.2.1, MUI 9.3.1, Emotion 11.14.x, Zustand 5.0.15, React Hook Form 7.86.0 y Zod 4.4.3, i18next 26.3.6/react-i18next 17.0.11, Sileo 0.1.5, boneyard-js 1.9.0, Vitest 4.1.11 y ESLint 10.8.1. Calificar versiones resueltas al ejecutar DB-01 con el Node fijado por Nodia CI. TanStack Query y Axios se usan si hay una integración HTTP comprobada. |
+| Stack | Partir del [lockfile de Client](../../nodia-client/package-lock.json) y de su [manifiesto](../../nodia-client/package.json). En el SHA base: React 19.2.8, Router 8.3.0, TypeScript 6.0.3, Vite 8.2.1, MUI 9.3.1, Emotion 11.14.x, Zustand 5.0.15, React Hook Form 7.86.0 y Zod 4.4.3, i18next 26.3.6/react-i18next 17.0.11, Sileo 0.1.5, boneyard-js 1.9.0, Vitest 4.1.11 y ESLint 10.8.1. Calificar versiones resueltas al ejecutar DB-01 con el Node fijado por Nodia CI. TanStack Query y Axios se evalúan para la lectura histórica de P12 si se califica un endpoint existente. La edición y el guardado local usan los adaptadores del navegador. |
 | Especializadas | Calificar Dexie/IndexedDB, DAGRE, Monaco, DBML y parsers SQL por dialecto, ZIP, PDF, imágenes y el componente de interacción DnD. Fijar en el lockfile la versión que pase fixtures y navegador. Evitar cargar en la entrada librerías de un formato que aún no se pidió. Mantener el grafo como nodos DOM/foco e SVG para conexiones como punto de partida, con geometría independiente y medición antes de cambiar de motor de dibujo. |
 
 Para entregar el paquete compartido, empaquetar el directorio como
@@ -201,36 +211,17 @@ fuera de la preferencia guardada. La vista embebida usa una política
 de frame acorde con los orígenes confirmados en DB-00. Los flags de
 presentación carecen de autoridad de escritura.
 
-- P12: comprobar el origen del legado y el contrato efectivo `GET /gists/:id`
-  con `data.files["share.json"].content` y `loadedFromGistId`. Con un
-  backend autorizado, usar adapter con HTTPS, timeout, origen exacto
-  permitido, respuesta validada y deduplicación al abrir la copia.
-  CORS permite sólo los orígenes acordados si el broker está en otro
-  dominio. La URL pública se configura sólo cuando hay servicio. Tokens
-  y secretos pertenecen al servicio y quedan fuera de VITE_* y del build.
-  Si publicar/actualizar/revocar está operativo en la línea base,
-  conservar los flujos y exigir autoridad de escritura en el servicio
-  y confirmación de envío claro. Un Gist secreto es accesible a quien
-  tenga su URL. Conservar consentimiento, manejo de revocados/404 e IDs
-  válidos. Comprobar en sandbox los enlaces anteriores. Si existe un
-  flujo usado y falta su backend o contrato, queda bloqueada la paridad
-  de ese flujo; el plan no sustituye ese servicio con un proxy genérico.
-  [Tipos de Gists en GitHub](https://docs.github.com/en/get-started/writing-on-github/editing-and-sharing-content-with-gists/creating-gists).
-- P13: si DB-00 acredita una integración IA operativa, documentar su
-  alcance antes de modificarla. Comparar en Codex el recorrido de elegir
-  un modelo compatible, entregar DDL sintético, revisar un resultado y
-  aceptar el cambio. Registrar diferencias de modalidad, selección
-  inicial, error, consumo y confirmación. En Nodia, mantener parser
-  determinista como primer intento. Una nueva llamada remota necesita
-  consentimiento, modelo/conexión/modo explícitos desde el primer
-  intento, política y presupuesto del runtime aprobado, validación de
-  resultado, revisión previa a aplicar cambios y cierre observable sin
-  replay de resultado incierto. Probar sólo selecciones y entornos
-  autorizados conforme a [Plan91](91-ai-provider-onboarding-verification.md),
-  [Plan92](92-nodia-ai-api-chat-parity.md) y [QA](../QA/README.md).
-  Los hooks sin proveedor quedan como evidencia de inventario. Si se
-  verifica colaboración o guardado remoto, documentar igualmente
-  autoridad, formato, reconexión e idempotencia antes de su migración.
+- P12: conservar el formato histórico `data.files["share.json"].content`
+  y la identidad `loadedFromGistId` para compatibilidad. Habilitar la
+  lectura por `GET /gists/:id` desde el navegador sólo si DB-05 acredita
+  un broker HTTPS existente y compatible con el nuevo origen. Validar
+  respuesta e identidad antes de abrir la copia y tratar timeout, 404 y
+  respuesta inválida. Cuando falte el servicio, la recuperación se hace
+  por archivo portable. Las credenciales quedan fuera del frontend y
+  esta entrega cubre sólo la lectura de enlaces históricos.
+- P13: documentar los hooks de IA, colaboración y guardado remoto como
+  inventario del legado. El SQL se procesa mediante el parser local.
+  Ante error, el editor conserva el borrador y muestra el diagnóstico.
 
 ## 4. Migración de datos y reversión
 
@@ -423,7 +414,9 @@ controles de publicación de Nodia.
 
 El job CI empaqueta `site/` a partir de dist y `manifest.json`
 fuera del sitio con SHA, versiones de build, paths, bytes y SHA-256 por
-archivo. Publica un `nodia-db-build.json` mínimo de identificación
+archivo. Validar que el artefacto publicado sólo contenga estáticos y
+configuración de servicio estático. Rechazar Pages Functions y
+`_worker.js`. Publica un `nodia-db-build.json` mínimo de identificación
 del build con política no-store. El job CD verifica repositorio, workflow
 esperado, evento, intento, conclusión, rama, SHA, tamaño y digest del
 artefacto desde Actions y manifiesto interno antes de subir. Protege
@@ -515,8 +508,8 @@ traslado de §4 se ejecutan con perfiles desechables.
 **Salida del 2026-12-12.** Quedan fijados el inventario local, la suite,
 los fixtures y las medidas de referencia. La comprobación nativa de
 carpeta y las variantes de formato siguen en sus fases responsables.
-La disponibilidad de Gist y extensiones en otras distribuciones se
-califica en DB-05. DB-01 puede avanzar con la línea base local.
+La lectura histórica de Gist se califica en DB-05. Las extensiones
+remotas quedan inventariadas. DB-01 avanza con la línea base local.
 
 ### DB-01 — Crear app y lenguaje visual
 
@@ -568,20 +561,16 @@ califica en DB-05. DB-01 puede avanzar con la línea base local.
   consumidores, huellas de dominio equivalentes donde aplique y
   dependencias diferidas sin bloquear la edición.
 
-### DB-05 — Resolver integraciones de paridad
+### DB-05 — Calificar compatibilidad del legado
 
-- [ ] Probar P12/P13 desde su distribución efectiva y tratar fallos
-  de dependencia como pendientes trazables. Para Gist operativo,
-  calificar apertura, duplicados y revocación con IDs de sandbox.
-  Si una operación remota adicional es operativa, aplicar su
-  autoridad, consentimiento y pruebas de §3.3 antes de promover.
-- [ ] Mantener rutas y exportación local independientes de servicios
-  externos en modo sin conexión o con el proveedor caído. Verificar
-  si el legado soporta reapertura en frío offline. Si se confirma,
-  reproducir con estáticos versionados conforme a [Plan103](103-pwa-progressive-implementation-plan.md).
-- **Salida:** evidencia QA-EXT o exclusión por ausencia comprobada
-  en la distribución normal. Un flujo activo pendiente bloquea su
-  aceptación de paridad.
+- [ ] Comprobar la lectura histórica de P12 con respuestas sintéticas.
+  Calificar un broker real sólo si existe y admite el origen nuevo con
+  su servicio actual. Registrar los límites de P13 en el inventario.
+- [ ] Verificar que edición, guardado, importación y exportación siguen
+  operativos después de cargar la página y perder la red. La referencia
+  DB-00 guardó en IndexedDB sin red y falló al recargar desde Firefox.
+- **Salida:** evidencia de compatibilidad y funcionamiento local. La
+  disponibilidad de un enlace histórico se informa por servicio.
 
 ### DB-06 — Encender CI y ensayar Cloudflare
 
@@ -613,10 +602,9 @@ califica en DB-05. DB-01 puede avanzar con la línea base local.
 
 Ejecutar la [suite de Nodia DB](../QA/nodiaDB.md) y registrar SHA
 legado y candidato, URL, perfil, navegador, datos de prueba, acción,
-esperado, observado y evidencia. Ejecutar por entradas normales. Si
-alguna integración depende del Server, usar el protocolo de la suite
-afectada [QA](../QA/README.md). El editor autónomo se prueba sin sesión,
-con un perfil de navegador desechable.
+esperado, observado y evidencia. Ejecutar por entradas normales. El
+editor autónomo se prueba sin sesión, con perfiles de navegador
+desechables y el artefacto estático de la aplicación.
 
 | Suite | Ejecución mínima y criterio de cierre |
 | --- | --- |
@@ -626,7 +614,7 @@ con un perfil de navegador desechable.
 | QA-EDIT | Crear `accounts` y `orders`; PK/FK compuestas, índices y constraint única, tipos, dominios, enums, vista y joins, nota y área. Cambiar el motor y validar conversiones. Eliminar campo referenciado y probar undo/redo y Timeline. Zoom, pan, selección rectangular, caja móvil y reordenar/enlazar por teclado y click/tap sin drag. Validar acciones peligrosas sólo tras confirmación. |
 | QA-DBML | Editar desde lienzo y desde DBML. Validar formato malformado, debounce/blur/guardar, un undo por lote, renombre con mismo ID, FK compuesta, contenido fuera de proyección y un cambio de documento con worker o import pendiente. Se recupera el borrador inválido y el lienzo conserva su último documento válido. |
 | QA-FMT | Por motor, fixture de CREATE TABLE e índices/FK/constraints según alcance, anexar/reemplazar e input inválido con línea/columna; validar JSON/.ddb/DBML y reconstrucción histórica. Por salida P10, descarga/copia con MIME/extensión y contenido verificable. Probar imágenes y PDF legibles, Markdown/Mermaid y los ocho generadores con tipos e identificadores delimitados de cada alcance. Datos sintéticos con cantidades 5/10/25/50/100, NULL, escapes, selección parcial y limitaciones de FK/ciclos documentadas. |
-| QA-EXT | Endpoint controlado para Gist, enlace histórico, duplicación, acceso revocado y caída. Cuando P13 corresponda, comprobar integración y evaluación de IA por modo/modelo/entorno, sin actualizaciones implícitas. Un resultado descartado o tardío deja el diagrama intacto. Registrar la disponibilidad real. |
+| QA-EXT | Validar datos de enlaces históricos con respuestas 200/404 y caída del servicio. Si existe un broker compatible, calificar su lectura desde el navegador. Ejercitar el error del parser SQL y comprobar que conserva el borrador. Verificar edición, guardado y exportación local con la página cargada y sin red. |
 | QA-CD | PR, development, master exacto, archivo alterado, permisos faltantes, dos promociones en cola, envío incierto sin replay y rollback. Comprobar desde URL de preview y canónica: rutas, MIME, marker/digest, 404 de assets, SSL, caché, redirecciones y separación DNS. |
 | QA-PERF | Comparar build y navegaciones en frío con §1 y el recibo DB-00. Registrar bytes/gzip de entrada y bytes nuevos por abrir DBML/import/export, ruta, memoria, tareas largas y latencia de arrastre en 100 y 500 tablas sintéticas. Describir perfil y tres pasadas. Como objetivos iniciales, reducir al menos un 60 % el JS gzip de entrada frente al punto de partida y mantener Monaco, parsers y PDF fuera del arranque. Si una medición contradice lo esperado, aislar causa y documentar la decisión antes de promover. |
 
