@@ -96,7 +96,17 @@ def exercise(session, origin):
         return "/element/" + quote(find(selector, text, label)[ELEMENT], safe="")
 
     def click(text):
-        post(element("button", text) + "/click")
+        try:
+            post(element("button", text) + "/click")
+        except TimeoutError:
+            print(js("""
+                return {
+                    dialogs: Array.from(document.querySelectorAll('[role=dialog]'), d => d.innerText.slice(-650)),
+                    alerts: Array.from(document.querySelectorAll('[role=alert]'), a => a.innerText.slice(-120)),
+                    inputEvents: window.uploadEvents
+                };
+            """), flush=True)
+            raise
 
     def notice(message):
         wait_for(message, lambda: js("""
@@ -120,11 +130,20 @@ def exercise(session, origin):
     if js("return typeof window.showDirectoryPicker === 'function'"):
         raise RuntimeError("Safari now offers directory selection; review fallback coverage")
     notice("Este navegador no permite conectar carpetas")
+    js("""
+        window.uploadEvents = [];
+        for (const type of ['change', 'input']) {
+            document.addEventListener(type, e => {
+                if (e.target.type === 'file')
+                    window.uploadEvents.push([type, e.target.files.length, e.target.files[0]?.size]);
+            }, true);
+        }
+    """)
     for message in ("3 importados", "Esta importación ya se aplicó"):
         if js("return location.origin") != origin:
             raise RuntimeError("Unexpected file input origin")
         upload = element('[role=dialog] input[type=file][accept*=".zip"]')
-        post(upload + "/value", text=str(ARCHIVE))
+        post(upload + "/value", text=str(ARCHIVE), value=[str(ARCHIVE)])
         click("Aplicar importación")
         notice(message)
         click("Volver a Mis diagramas")
