@@ -255,6 +255,22 @@ inversa y servicios históricos. [QA del candidato](../evidence/nodia-db-navigat
 [Paridad entre sitios publicados](../evidence/nodia-db-parity-live-20261212.md) ·
 [Retiro de Noticias](105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
 
+**Nodia DB — DB-07, 2026-12-12.** Actions publicó y verificó una preview
+de development en Cloudflare. Chrome, Firefox y WebKit recuperaron
+cuatro diagramas y una plantilla de prueba en dos orígenes aislados.
+Chrome verificó carpeta física, conflictos y cancelación del permiso
+de escritura con reintento desde el editor. Safari 27.2 abrió el ZIP
+desde disco dos veces y conservó tres elementos únicos tras recargar.
+El piloto local con copia preservó el original. Se protegió master
+y se fusionó el [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
+en `198b69466`. El segundo intento de CI pasó tras registrar la
+configuración de Ecommerce en el verificador del VPS. La publicación
+se comprobó en el dominio canónico y la comparación con el legado
+identificó una brecha en la importación inversa.
+[Corrección del verificador del VPS](../../ops/production/README.md#configuración-de-ecommerce-y-validación-del-vps--2026-12-12) ·
+[Ensayo en preview](../evidence/nodia-db-preview-20261212.md) ·
+[Comparación con el legado](../evidence/nodia-db-parity-live-20261212.md).
+
 **Nodia DB — DB-06, 2026-12-12.** La CI prepara un candidato estático
 con manifiesto y digest. Cloudflare tiene un proyecto Direct Upload
 independiente del legado. Se ensayó el rollback de dos versiones en
