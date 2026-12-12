@@ -40,6 +40,12 @@ RELEASE = re.compile(r'backend-[a-f0-9]{12}-[a-f0-9]{12}')
 HEX = re.compile(r'[a-f0-9]{64}')
 SYSTEMD_UNITS = Path('/etc/systemd/system')
 AI_CONSUMERS = Path('/etc/nodia/ai-runtime/consumers.json')
+# The storefront is local to the API. Its pin is independent of the AI registry
+# shared with the worker, and absent on hosts without the storefront.
+ECOMMERCE_STOREFRONT_NAME = '60-ecommerce-storefront.conf'
+ECOMMERCE_STOREFRONT_TEMPLATE = b'[Service]\nEnvironmentFile=/etc/nodia/ecommerce-storefront.env\n'
+ECOMMERCE_STOREFRONT_SHA256 = hashlib.sha256(ECOMMERCE_STOREFRONT_TEMPLATE).hexdigest()
+ECOMMERCE_STOREFRONT_ENVIRONMENT = Path('/etc/nodia/ecommerce-storefront.env')
 # Explicitly reviewed runtime-only extensions. This is not a generic permission
 # for root-owned drop-ins: ExecStart/User/environment and all unknown bytes reject.
 AI_RUNTIME_TEMPLATES = {
@@ -291,6 +297,17 @@ class Host:
             '--property=ActiveState,SubState,Result,MainPID,ExecMainCode,ExecMainStatus,ControlGroup,InvocationID,UnitFileState,DropInPaths'])
         return dict(line.split('=', 1) for line in values.splitlines() if '=' in line)
 
+    def storefront_overrides(self, unit):
+        if unit != 'nodia-api.service' or 'ecommerce_storefront_dropin_sha256' not in self.settings:
+            return {}
+        self.must(self.settings['ecommerce_storefront_dropin_sha256'] == ECOMMERCE_STOREFRONT_SHA256,
+                  'ecommerce_storefront_pin_invalid')
+        for parent in reversed(ECOMMERCE_STOREFRONT_ENVIRONMENT.parents):
+            protected(parent, directory=True)
+        info = protected(ECOMMERCE_STOREFRONT_ENVIRONMENT, mode=0o600)
+        self.must(info.st_size > 0, 'ecommerce_storefront_environment_invalid')
+        return {ECOMMERCE_STOREFRONT_NAME: ECOMMERCE_STOREFRONT_TEMPLATE}
+
     def service_overrides(self, unit, state):
         # Backups/timers never inherit this allowance. Their reviewed unit hashes
         # and empty DropInPaths continue to be checked by the existing preflight.
@@ -315,8 +332,11 @@ class Host:
             self.runtime_registry_seen = True
         self.must(registry == self.runtime_registry_snapshot, 'ai_runtime_registry_changed_during_update')
         parent = SYSTEMD_UNITS / (unit + '.d')
-        expected = registered['units'][unit] if registry is not None else {}
-        templates = {**AI_RUNTIME_TEMPLATES, TEACHER_RUNTIME_NAME: TEACHER_RUNTIME_TEMPLATE,
+        storefront = self.storefront_overrides(unit)
+        expected = {name: ECOMMERCE_STOREFRONT_SHA256 for name in storefront}
+        if registry is not None:
+            expected.update(registered['units'][unit])
+        templates = {**storefront, **AI_RUNTIME_TEMPLATES, TEACHER_RUNTIME_NAME: TEACHER_RUNTIME_TEMPLATE,
                      CODEX_CV_RUNTIME_NAME: CODEX_CV_RUNTIME_TEMPLATE}
         paths = [parent / name for name in expected]
         self.must(state.get('DropInPaths') == ' '.join(str(path) for path in paths),

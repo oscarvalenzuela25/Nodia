@@ -11,7 +11,7 @@
 > [DB-06](#db-06--encender-ci-y-ensayar-cloudflare) verificó la entrega
 > automática en Pages. [DB-07](#db-07--traslado-piloto-promoción-y-cierre)
 > cubre el [ensayo sintético en preview](../evidence/nodia-db-preview-20261212.md)
-> y el [PR aislado a master](https://github.com/oscarvalenzuela25/Nodia/pull/214) en borrador.
+> y el [PR aislado a master](https://github.com/oscarvalenzuela25/Nodia/pull/214) fusionado.
 > [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
@@ -647,9 +647,9 @@ El relevo efectivo entre versiones se probó en el laboratorio local.
 
 ### DB-07 — Traslado piloto, promoción y cierre
 
-El 2026-12-12 el usuario autorizó pruebas sintéticas y un PR aislado
-a master para revisión. Quedan fuera la fusión, los cambios de protección,
-los perfiles reales, DNS y producción.
+El 2026-12-12, después del ensayo sintético, el usuario autorizó un
+piloto con copia, la protección de master, la fusión del PR aislado y la
+publicación en Pages tras los controles. DNS queda fuera de esta entrega.
 
 - [x] Ensayar el traslado ZIP sintético entre orígenes de preview con
   restauración repetida, reapertura y recuperación ante errores.
@@ -665,10 +665,18 @@ los perfiles reales, DNS y producción.
   desde disco dos veces. En Chrome se canceló y volvió a solicitar el
   permiso desde Guardar, verificando el archivo antes y después.
   [Evidencia de ambas pruebas](../evidence/nodia-db-preview-20261212.md).
-- [ ] Con autorización para datos reales, ejecutar §4.2 y registrar
-  comparación, recuperación y decisión del piloto antes de promover.
-- [ ] Verificar la protección de master y volver a comprobar DNS al
-  promover. Validar el SHA exacto de master, desplegar, asociar
+- [x] Piloto local de §4.2 sobre una copia de carpeta. Se comprobó la
+  integridad del original, la restauración doble, la exportación inversa
+  y la recuperación ante cuota agotada y ediciones concurrentes. Mantener
+  una vía por documento sin ID. Importar directamente y luego transferir
+  una exportación de carpeta del mismo original puede crear dos identidades.
+  Conservar la evidencia privada fuera de Git. Este piloto no cubre el
+  traslado de un perfil completo ni el dominio definitivo.
+- [x] Proteger master y fusionar el PR 214 en `198b69466`. Tras el rechazo
+  de la configuración de Ecommerce se [actualizó el verificador](../../ops/production/README.md#configuración-de-ecommerce-y-validación-del-vps--2026-12-12)
+  y pasó el control en el [segundo intento](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/2).
+- [ ] Comprobar el recibo de publicación de Pages contra el SHA exacto
+  de master. Con autorización separada, volver a comprobar DNS, asociar
   DNS y ejecutar humos desde **db.nodia-tools.cv**. Registrar
   resultados y mantener acceso al origen previo durante la convivencia.
 - [ ] Actualizar progreso, QA y notas de operación junto con las

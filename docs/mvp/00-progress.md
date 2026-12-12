@@ -6,8 +6,11 @@ cuatro diagramas y una plantilla de prueba en dos orígenes aislados.
 Chrome verificó carpeta física, conflictos y cancelación del permiso
 de escritura con reintento desde el editor. Safari 27.2 abrió el ZIP
 desde disco dos veces y conservó tres elementos únicos tras recargar.
-El [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
-está en borrador. El piloto real, la protección y la promoción quedan pendientes.
+El piloto local con copia preservó el original. Se protegió master
+y se fusionó el [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
+en `198b69466`. La [corrección del verificador del VPS](../../ops/production/README.md#configuración-de-ecommerce-y-validación-del-vps--2026-12-12)
+permitió reanudar la CI. Verificar la promoción de Pages por su recibo
+antes de asociar el dominio.
 [Ensayo en preview](../evidence/nodia-db-preview-20261212.md).
 
 **Nodia DB — DB-06, 2026-12-12.** La CI prepara un candidato estático
