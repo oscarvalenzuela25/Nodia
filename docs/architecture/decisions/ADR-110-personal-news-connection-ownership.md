@@ -1,6 +1,6 @@
 # ADR-110 — Propiedad y almacenamiento de conexiones personales de Noticias
 
-> Estado: propuesto
+> Estado: histórico tras el [retiro de Noticias](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12)
 > Fecha: 2026-11-18
 
 ## Contexto

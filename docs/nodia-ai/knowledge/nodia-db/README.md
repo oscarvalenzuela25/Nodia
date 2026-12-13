@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 11,
+  "revision": 12,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-07 verificó con datos sintéticos la cancelación y el reintento del permiso de escritura de Chrome y la selección repetida de ZIP desde disco en Safari. La lectura remota sigue desactivada. Piloto real y publicación pendientes."
+    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. Hay diferencias de plantillas, reversión JSON y enlaces con el sitio anterior."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -31,7 +31,9 @@
       "docs/evidence/nodia-db-editor-dbml-20261212.md",
       "docs/evidence/nodia-db-formats-20261212.md",
       "docs/evidence/nodia-db-compatibility-20261212.md",
-      "docs/evidence/nodia-db-preview-20261212.md"
+      "docs/evidence/nodia-db-preview-20261212.md",
+      "docs/evidence/nodia-db-parity-live-20261212.md",
+      "docs/evidence/nodia-db-navigation-20261212.md"
     ],
     "notes": "Chrome, Firefox y WebKit restauraron cuatro diagramas y una plantilla entre previews sin duplicados. El ensayo se limitó a datos sintéticos."
   },
@@ -49,8 +51,9 @@ IndexedDB o en carpeta desde el navegador. La revisión de respaldo
 permite trasladar documentos entre orígenes. El editor de esquemas ER
 dispone de lienzo, inspector y DBML con historial de sesión. El menú
 Archivo revisa y aplica importaciones y prepara exportaciones del
-documento activo. La publicación en db.nodia-tools.cv sigue el
-[Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
+documento activo. El editor se encuentra en [db.nodia-tools.cv](https://db.nodia-tools.cv).
+El alcance del acceso desde Client y de las preferencias compartidas
+se mantiene en el [Plan 120](../../../mvp/120-nodia-db-migration-plan.md#5-apariencia-idioma-y-modern-web-guidance).
 
 ## Conceptos y relaciones
 
@@ -105,3 +108,4 @@ importar o reemplazar.
 | 9 | Portabilidad entre orígenes | [Ensayo en preview](../../../evidence/nodia-db-preview-20261212.md) | Traslado ZIP sintético verificado sin acceder a perfiles reales |
 | 10 | Permisos y restauración | [Ensayo en preview](../../../evidence/nodia-db-preview-20261212.md) | Carpeta física en Chrome y ZIP en memoria en Safari. Selección manual en Safari pendiente |
 | 11 | Diálogos nativos | [Ensayo en preview](../../../evidence/nodia-db-preview-20261212.md) | Permiso de escritura en Chrome y selección de ZIP desde disco en Safari verificados con datos sintéticos |
+| 12 | Navegación y apariencia compartida | [QA del candidato](../../../evidence/nodia-db-navigation-20261212.md) | Acceso en demo y con sesión, paleta y modo compartidos y selector español/inglés verificados localmente. |

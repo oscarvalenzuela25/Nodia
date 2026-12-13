@@ -4,11 +4,11 @@
   "document_id": "news",
   "product_id": "news",
   "kind": "product",
-  "revision": 15,
-  "document_status": "draft",
+  "revision": 16,
+  "document_status": "retired",
   "implementation": {
-    "status": "partial",
-    "notes": "Los datos de Noticias requieren sesión validada según Plan105 §19. DEMO-01 incorpora una presentación bloqueada para visitantes en el candidato optativo de Client. DEV y el piloto daily.dev conservan sus verificaciones por entorno. La primera versión RSS queda como antecedente."
+    "status": "retired",
+    "notes": "Noticias se retiró de Client, Server y del catálogo de conocimiento. Los resultados siguientes corresponden a versiones anteriores."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",

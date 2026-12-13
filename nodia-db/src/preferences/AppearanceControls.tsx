@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import { useLanguage } from "../translate";
-import { languageOptions, normalizeLanguage } from "../translate/locales";
+import { languageCodes, normalizeLanguage } from "../translate/locales";
 import { readModeOverride, useAppearance } from "./appearance";
 
 const feedbackStyles = { title: "nodia-theme-feedback-title" };
@@ -17,13 +17,6 @@ export default function AppearanceControls() {
   const navigate = useNavigate();
   const override = readModeOverride(location.search);
   const effectiveMode = override ?? themeType;
-  const options = languageOptions.map((option) => ({
-    ...option,
-    label: option.usesEnglishFallback
-      ? t("language_english_fallback", { language: option.label })
-      : option.label,
-  }));
-  const activeOption = options.find((option) => option.id === language);
 
   function onToggle() {
     const next = effectiveMode === "dark" ? "light" : "dark";
@@ -58,7 +51,14 @@ export default function AppearanceControls() {
   }
 
   return (
-    <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexShrink: 0 }}>
+    <Stack direction="row" spacing={{ xs: 0.5, sm: 2 }} sx={{ alignItems: "center", flexShrink: 0 }}>
+      <LanguageSelector
+        language={language}
+        options={languageCodes.map((id) => ({ id, label: t(`language_${id}`) }))}
+        triggerLabel={t("toggle_language_label", { language: language.toUpperCase() })}
+        menuLabel={t("toggle_language")}
+        onChangeLanguage={onLanguageChange}
+      />
       <ThemePresetSelector
         themeId={themeId}
         themeType={effectiveMode}
@@ -68,13 +68,6 @@ export default function AppearanceControls() {
         onThemeSaveError={() => sileo.error({ title: t("theme_save_error"), styles: feedbackStyles })}
       />
       <ThemeModeToggle themeType={effectiveMode} onToggle={onToggle} label={t("toggle_theme")} />
-      <LanguageSelector
-        language={language}
-        options={options}
-        triggerLabel={t("toggle_language_label", { language: activeOption?.label ?? language })}
-        menuLabel={t("toggle_language")}
-        onChangeLanguage={onLanguageChange}
-      />
     </Stack>
   );
 }

@@ -46,7 +46,7 @@ transportes. El cliente de demo carece de identidad operativa, credenciales y
 permisos. Cada contexto monta solo sus propios proveedores de datos, separa
 cachés y descarta resultados tardíos al cambiar de contexto. El fondo de una
 vista bloqueada usa presentación y ejemplos sintéticos. Los servicios privados
-de IA, Noticias, administración, Push y storage requieren su vía autenticada.
+de IA, administración, Push y storage requieren su vía autenticada.
 
 Usar base local versionada, inicialización idempotente y transacciones por
 agregado con sus efectos dependientes. El restablecimiento afecta solo a esa

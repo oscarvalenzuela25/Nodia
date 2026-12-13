@@ -1,13 +1,25 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB y Noticias — 2026-12-12.** El candidato desde development
+incorpora Nodia DB debajo de Inicio y comparte paleta y modo entre
+Client y DB. Chrome verificó demo, sesión sintética, enlace al editor
+y recuperación de la preferencia. Server y Client retiran Noticias.
+El comparativo funcional encontró diferencias de plantillas, importación
+inversa y servicios históricos. [QA del candidato](../evidence/nodia-db-navigation-20261212.md) ·
+[Paridad entre sitios publicados](../evidence/nodia-db-parity-live-20261212.md) ·
+[Retiro de Noticias](105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
+
 **Nodia DB — DB-07, 2026-12-12.** Actions publicó y verificó una preview
 de development en Cloudflare. Chrome, Firefox y WebKit recuperaron
 cuatro diagramas y una plantilla de prueba en dos orígenes aislados.
 Chrome verificó carpeta física, conflictos y cancelación del permiso
 de escritura con reintento desde el editor. Safari 27.2 abrió el ZIP
 desde disco dos veces y conservó tres elementos únicos tras recargar.
-El [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
-está en borrador. El piloto real, la protección y la promoción quedan pendientes.
+El [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214) se
+fusionó en master protegido. Se publicó `198b69466` en Pages y se
+verificó el dominio canónico. El piloto con una copia de carpeta se
+realizó en un entorno local.
+[Publicación](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49040491165) ·
 [Ensayo en preview](../evidence/nodia-db-preview-20261212.md).
 
 **Nodia DB — DB-06, 2026-12-12.** La CI prepara un candidato estático

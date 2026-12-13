@@ -5,6 +5,7 @@ export type SidenavItem = {
   nameKey?: string;
   name?: string;
   path?: string;
+  href?: string;
   icon?: ReactNode;
   subModules?: Omit<SidenavItem, "subModules">[];
 };
