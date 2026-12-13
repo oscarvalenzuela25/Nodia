@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { NodiaCvGenerationScope } from '../nodia-cv-generation-scope.service.js';
 import type { NodiaCvGenerationStore } from '../nodia-cv-generation.store.js';
 import type { NodiaCvPdfVersionsStore } from '../nodia-cv-pdf-versions.store.js';
+import type { NodiaCvProfilesService } from '../nodia-cv-profiles.service.js';
 import {
   CV_PDF_RENDERER,
   type NodiaCvPdfRenderer,
@@ -38,8 +39,12 @@ function fixture() {
   const status = vi.fn().mockResolvedValue(row);
   const prepared = vi.fn().mockResolvedValue(undefined);
   const insertPrepared = vi.fn();
-  const previewSource = vi.fn().mockResolvedValue({ kind: 'profile', language: 'en' });
-  const hasVersion = vi.fn().mockResolvedValue(true);
+  const source = {
+    language: 'en',
+    snapshot: { kind: 'profile', language: 'en' },
+    content_revision: 1,
+  };
+  const versionSource = vi.fn().mockResolvedValue(source);
   const bytes = Buffer.from('synthetic renderer reply');
   const output = {
     bytes,
@@ -57,10 +62,11 @@ function fixture() {
   const useCase = new NodiaCvPdfVersionsUseCase(
     { transaction, authorize } as unknown as NodiaCvGenerationScope,
     { status } as unknown as NodiaCvGenerationStore,
-    { prepared, insertPrepared, previewSource, hasVersion } as unknown as NodiaCvPdfVersionsStore,
+    { prepared, insertPrepared, versionSource } as unknown as NodiaCvPdfVersionsStore,
     { render, renderDocument: render, renderSnapshot: render } as unknown as NodiaCvPdfRenderer,
+    {} as NodiaCvProfilesService,
   );
-  return { status, row, authorize, insertPrepared, hasVersion, render, complete, useCase };
+  return { status, row, authorize, insertPrepared, source, versionSource, render, complete, useCase };
 }
 
 describe('Nodia CV publication fence for verified PDFs', () => {
@@ -115,12 +121,25 @@ describe('Nodia CV archived template previews', () => {
     const test = fixture();
     const work = test.useCase.preview(actor, id, 'compact');
     await vi.waitFor(() => expect(test.render).toHaveBeenCalled());
-    test.hasVersion.mockResolvedValueOnce(false);
+    test.versionSource.mockResolvedValueOnce(undefined);
     test.complete();
 
     await expect(work).rejects.toMatchObject({
       status: 404,
       message: 'nodiaCv:version_not_found',
+    });
+  });
+
+  it('withholds a PDF composed from a superseded saved CV revision', async () => {
+    const test = fixture();
+    const work = test.useCase.preview(actor, id, 'compact');
+    await vi.waitFor(() => expect(test.render).toHaveBeenCalled());
+    test.versionSource.mockResolvedValueOnce({ ...test.source, content_revision: 2 });
+    test.complete();
+
+    await expect(work).rejects.toMatchObject({
+      status: 409,
+      message: 'nodiaCv:stale_version',
     });
   });
 });

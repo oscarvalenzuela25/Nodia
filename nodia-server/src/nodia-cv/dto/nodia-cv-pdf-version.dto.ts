@@ -3,10 +3,12 @@ import {
   ApiPropertyOptional,
   IntersectionType,
 } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsIn,
   IsInt,
+  IsObject,
   IsString,
   IsUUID,
   Length,
@@ -14,11 +16,15 @@ import {
   Max,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 import {
   CV_GENERAL_PDF_CAPACITY,
+  CV_MARKDOWN_MAX_LENGTH,
   CV_PDF_LIMITS,
   CV_PDF_TEMPLATES,
+  type CvPdfDocument,
+  type CvPdfLanguage,
   type CvPdfTemplate,
 } from '../pdf/nodia-cv-pdf-contract.js';
 import type {
@@ -55,7 +61,14 @@ export class PrepareNodiaCvPdfDto extends NodiaCvDraftRevisionDto {
   template!: CvPdfTemplate;
 }
 
-export class PreviewNodiaCvVersionDto {
+export class NodiaCvVersionLanguageDto {
+  @ApiPropertyOptional({ enum: languages })
+  @ValidateIf((_input: unknown, value: unknown) => value !== undefined)
+  @IsIn(languages)
+  language?: CvPdfLanguage;
+}
+
+export class PreviewNodiaCvVersionDto extends NodiaCvVersionLanguageDto {
   @ApiProperty({ enum: CV_PDF_TEMPLATES })
   @IsIn(CV_PDF_TEMPLATES)
   template!: CvPdfTemplate;
@@ -70,17 +83,18 @@ export class RenameNodiaCvVersionDto {
   name!: string;
 }
 
-export class CopyNodiaCvVersionDto {
+export class NodiaCvVersionRequestDto {
   @ApiProperty({ type: String, format: 'uuid' })
   @IsUUID('4')
   request_key!: string;
 }
 
-export class SaveNodiaCvVersionDto extends NodiaCvDraftRevisionDto {
-  @ApiProperty({ type: String, format: 'uuid' })
-  @IsUUID('4')
-  request_key!: string;
+export class CopyNodiaCvVersionDto extends IntersectionType(
+  NodiaCvVersionRequestDto,
+  NodiaCvVersionLanguageDto,
+) {}
 
+export class NodiaCvVerifiedVersionSourceDto extends NodiaCvDraftRevisionDto {
   @ApiProperty({ type: String, format: 'uuid' })
   @IsUUID('4')
   generation_id!: string;
@@ -93,7 +107,21 @@ export class SaveNodiaCvVersionDto extends NodiaCvDraftRevisionDto {
   @IsString()
   @Matches(/^[0-9a-f]{64}$/)
   sha256!: string;
+}
 
+class NodiaCvVersionArtifactsDto extends IntersectionType(
+  NodiaCvVersionRequestDto,
+  NodiaCvVerifiedVersionSourceDto,
+) {
+  @ApiPropertyOptional({ type: NodiaCvVerifiedVersionSourceDto })
+  @ValidateIf((_input: unknown, value: unknown) => value !== undefined)
+  @ValidateNested()
+  @IsObject()
+  @Type(() => NodiaCvVerifiedVersionSourceDto)
+  alternate?: NodiaCvVerifiedVersionSourceDto;
+}
+
+export class SaveNodiaCvVersionDto extends NodiaCvVersionArtifactsDto {
   @ApiPropertyOptional({ type: String, minLength: 1, maxLength: versionNameLength })
   @ValidateIf((_input: unknown, value: unknown) => value !== undefined)
   @normalizeVersionName
@@ -101,6 +129,62 @@ export class SaveNodiaCvVersionDto extends NodiaCvDraftRevisionDto {
   @Length(1, versionNameLength)
   @Matches(validVersionName)
   name?: string;
+}
+
+export class NodiaCvContentRevisionDto {
+  @ApiProperty({ type: Number, minimum: 1, maximum: 2147483647 })
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  content_revision!: number;
+}
+
+export class ReplaceNodiaCvVersionDto extends IntersectionType(
+  NodiaCvVersionArtifactsDto,
+  NodiaCvContentRevisionDto,
+) {}
+
+export class UpdateNodiaCvVersionMarkdownDto extends NodiaCvContentRevisionDto {
+  @ApiProperty({ enum: languages })
+  @IsIn(languages)
+  language!: CvPdfLanguage;
+
+  @ApiProperty({ type: String, minLength: 1, maxLength: CV_MARKDOWN_MAX_LENGTH })
+  @IsString()
+  @Length(1, CV_MARKDOWN_MAX_LENGTH)
+  markdown!: string;
+}
+
+export class NodiaCvVersionPublicationDto extends NodiaCvContentRevisionDto {
+  @ApiProperty({ type: Boolean })
+  @IsBoolean()
+  published!: boolean;
+}
+
+export class NodiaCvPublicPdfQueryDto extends NodiaCvVersionLanguageDto {
+  @ApiPropertyOptional({ enum: CV_PDF_TEMPLATES })
+  @ValidateIf((_input: unknown, value: unknown) => value !== undefined)
+  @IsIn(CV_PDF_TEMPLATES)
+  template?: CvPdfTemplate;
+}
+
+export class NodiaCvVersionContentDto {
+  @ApiProperty({ enum: languages })
+  language!: CvPdfLanguage;
+
+  @ApiProperty({ type: String })
+  markdown!: string;
+}
+
+export class NodiaCvPublicVersionDto extends NodiaCvVersionContentDto {
+  @ApiProperty({ enum: languages, isArray: true })
+  available_languages!: CvPdfLanguage[];
+
+  @ApiProperty({ enum: CV_PDF_TEMPLATES })
+  template!: CvPdfTemplate;
+
+  @ApiProperty({ type: Object })
+  document!: CvPdfDocument;
 }
 
 export class NodiaCvNextVersionNumberDto {
@@ -161,6 +245,11 @@ export class NodiaCvVersionSummaryDto {
   @ApiProperty({ type: String, nullable: true }) vacancy_company!:
     string | null;
   @ApiProperty({ enum: languages }) language!: (typeof languages)[number];
+  @ApiProperty({ enum: languages, isArray: true }) available_languages!: CvPdfLanguage[];
+  @ApiProperty({ type: Number, minimum: 1 }) content_revision!: number;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) synced_at!: Date | null;
+  @ApiProperty({ type: String, format: 'uuid', nullable: true }) public_slug!: string | null;
+  @ApiProperty({ type: String, format: 'date-time', nullable: true }) published_at!: Date | null;
   @ApiProperty({ enum: CV_PDF_TEMPLATES }) template!: CvPdfTemplate;
   @ApiProperty({ type: String, format: 'date-time' }) created_at!: Date;
 }

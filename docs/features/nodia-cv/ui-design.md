@@ -1,5 +1,8 @@
 # Nodia CV — diseño de interfaz
 
+La [sección 8](#8-idiomas-edición-y-cv-público) describe los controles
+vigentes cuando se gestionan idiomas o se abre un CV guardado.
+
 **Estado: en revisión.** Propuesta del 2026-11-24, hora de Santiago.
 El [plan de implementación](../../mvp/113-nodia-cv-implementation-plan.md)
 define los contratos, la secuencia y la verificación por entrega. Esta guía
@@ -439,3 +442,46 @@ Inicio con el diálogo habitual.
   El flujo de demo utiliza sus perfiles y versiones locales.
 
 [Plan113 §32](../../mvp/113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09).
+
+## 8. Idiomas, edición y CV público
+
+**Perfiles.** La cabecera mantiene el nombre de la ficha y la identidad.
+Las pestañas Español e Inglés controlan únicamente los campos localizados.
+Al agregar un idioma se selecciona su copia inicial. Quitar cambia el foco
+al idioma restante. Los errores conservan el formulario y el idioma activo.
+
+**Generar CV.** CV general toma los idiomas disponibles del perfil. La vista
+previa usa botones de idioma cuando hay dos. CV para oferta muestra el
+selector de idioma sólo con dos variantes, con una opción de ambos. Los
+PDF para el guardado corresponden a la plantilla elegida y cada idioma.
+
+**CV guardados.** El visor indica los idiomas disponibles y permite elegir
+cuál verificar y descargar. Duplicar y sincronizar tienen confirmación.
+Editar lleva a Generar CV. El modo edición muestra Markdown y una vista
+previa en dos columnas donde caben, y en una en móvil. Cambiar de idioma
+con modificaciones pendientes ofrece guardar o descartar. La edición con
+IA de una oferta conserva su diálogo de propuesta y confirmación. En demo,
+se presenta inhabilitada y se ocultan las acciones de publicación.
+
+**CV público.** Se compararon Editorial, Dossier técnico y Perfil moderno
+con un perfil sintético. Se aplica el diseño Editorial al marco aislado.
+La plantilla tipográfica elegida cambia las fuentes, manteniendo la
+composición del documento. En escritorio,
+la hoja tiene márgenes amplios y encabezados con una columna de contenido
+legible. En móvil se apila y la barra mantiene controles operables. La barra
+incluye idioma condicional, selector de fondo (Salvia, Arena y Bruma),
+modo claro u oscuro, selector de tipografía, ajuste de texto y descargas
+PDF, Markdown y texto. El ajuste va de 90 % a 150 % en pasos de diez
+puntos. Fondo, modo y tamaño se recuerdan en ese navegador. La
+descarga de PDF conserva el formato verificado de su plantilla.
+El rótulo Currículum usa una serif sencilla. Fondo y Tipografía usan
+selectores nativos con la misma flecha y el mismo margen interior que
+Descargar en escritorio. A 320 px, la columna de Tipografía da espacio
+para leer el nombre completo de la plantilla.
+El estado de carga conserva el espacio del documento y
+la ruta retirada muestra un mensaje propio. El documento delimita el
+idioma y expone encabezados, secciones, listas y enlaces mediante HTML.
+
+Las capturas de mockups y de la aplicación permanecen en
+`output/nodia-cv-multilingual/` del worktree. Los resultados se registran
+en [QA de Nodia CV](../../QA/nodiaCV.md).

@@ -11,14 +11,19 @@ import type {
   CopyNodiaCvVersionDto,
   ListNodiaCvVersionsDto,
   NodiaCvSavedPreviewDto,
+  NodiaCvVerifiedVersionSourceDto,
+  NodiaCvVersionPublicationDto,
   PrepareNodiaCvPdfDto,
+  ReplaceNodiaCvVersionDto,
   SaveNodiaCvVersionDto,
+  UpdateNodiaCvVersionMarkdownDto,
 } from '../dto/nodia-cv-pdf-version.dto.js';
 import { NodiaCvGenerationScope } from '../nodia-cv-generation-scope.service.js';
 import { NodiaCvGenerationStore } from '../nodia-cv-generation.store.js';
 import { NodiaCvPdfVersionsStore } from '../nodia-cv-pdf-versions.store.js';
+import { NodiaCvProfilesService, profileDetail } from '../nodia-cv-profiles.service.js';
 import { composeCvApplicationDocument } from '../pdf/nodia-cv-application-document.js';
-import { cvPdfRendererIncludesFactLinks } from '../pdf/nodia-cv-pdf-contract.js';
+import { cvPdfRendererIncludesFactLinks, type CvPdfLanguage } from '../pdf/nodia-cv-pdf-contract.js';
 import {
   CV_PDF_RENDERER,
   NodiaCvPdfRenderer,
@@ -26,16 +31,24 @@ import {
   type CvPdfSource,
   type CvPdfTemplate,
 } from '../pdf/nodia-cv-pdf-renderer.service.js';
+import {
+  cvDocumentMarkdown,
+  cvLocalizedVersionDocument,
+  normalizeCvVersionMarkdown,
+} from '../pdf/nodia-cv-version-document.js';
 import { cvGenerationError } from '../policies/nodia-cv-generation-errors.js';
 import {
   recoverableGeneration,
   requireLiveCvGeneration,
 } from '../policies/nodia-cv-generation-status.js';
 import { protectNodiaCvDelete } from '../policies/nodia-cv-protected-delete.js';
-import { isCvProfileDraft } from '../policies/nodia-cv-profile-draft.js';
+import { isCvProfileDraft, prepareCvProfileDraft } from '../policies/nodia-cv-profile-draft.js';
+import { cvProfileForLanguage, cvProfileLanguages } from '../policies/nodia-cv-profile-locales.js';
 import {
   CV_VERSION_COPY_PURPOSE,
+  cvSavedLocale,
   prepareCvVersionDraft,
+  type CvVersionLocale,
 } from '../policies/nodia-cv-version-draft.js';
 import type { CvGenerationRow } from '../types/nodia-cv-generation.types.js';
 
@@ -51,6 +64,12 @@ type OwnerTransaction<T> = (
   manager: EntityManager,
   owner: string,
 ) => Promise<T>;
+type VersionArtifact = Awaited<ReturnType<NodiaCvPdfVersionsStore['draftPdf']>>;
+type VerifiedLocale = {
+  draft: CurrentDraft;
+  pdf: NonNullable<VersionArtifact>;
+  locale: CvVersionLocale;
+};
 
 const sha256 = (input: string | Buffer) =>
   createHash('sha256').update(input).digest('hex');
@@ -81,6 +100,56 @@ function sourceOf(draft: CurrentDraft): CvPdfSource {
   };
 }
 
+function archivedLocale(
+  draft: CurrentDraft,
+  renderer: string,
+): CvVersionLocale {
+  const { requirements, selectedFacts, remainingFacts, technologyOptions } = draft.draft;
+  const evidenceIds = new Set(requirements.flatMap(({ evidenceIds }) => evidenceIds));
+  const requirementIds = new Set(requirements.map(({ id }) => id));
+  return {
+    markdown: null,
+    analysis: draft.kind === 'profile' ? null : {
+      requirements,
+      facts: [...selectedFacts, ...remainingFacts].filter(({ id }) => evidenceIds.has(id)),
+      evidence: draft.review.evidence.filter(({ requirement_id }) => requirementIds.has(requirement_id)),
+      ...(technologyOptions ? { technology_options: technologyOptions } : {}),
+      ...(draft.review.technologies ? { technologies: draft.review.technologies } : {}),
+    },
+    snapshot: {
+      ...snapshotCvPdfSource(sourceOf(draft), {
+        includeLinks: cvPdfRendererIncludesFactLinks(renderer),
+      }),
+      profile_id: draft.profile_id,
+      profile_revision: draft.profile_revision,
+      review_revision: draft.review_revision,
+      ...(draft.kind === 'profile'
+        ? { kind: 'profile' }
+        : { offer_sha256: draft.source_version?.offer_sha256 ?? sha256(draft.offer_text) }),
+    },
+  };
+}
+
+function assertPairedLocales(primary: VerifiedLocale, alternate: VerifiedLocale) {
+  const left = primary.locale.snapshot;
+  const right = alternate.locale.snapshot;
+  if (
+    left.language === right.language ||
+    left.profile_id !== right.profile_id ||
+    left.profile_revision !== right.profile_revision ||
+    left.kind !== right.kind ||
+    left.offer_sha256 !== right.offer_sha256 ||
+    primary.pdf.template !== alternate.pdf.template ||
+    primary.draft.source_version?.id !== alternate.draft.source_version?.id ||
+    primary.draft.vacancy_title !== alternate.draft.vacancy_title ||
+    primary.draft.vacancy_company !== alternate.draft.vacancy_company
+  ) cvGenerationError('version_languages_mismatch');
+}
+
+function artifactIdentity(input: NodiaCvVerifiedVersionSourceDto) {
+  return [input.generation_id.toLowerCase(), input.revision, input.artifact_id.toLowerCase(), input.sha256];
+}
+
 @Injectable()
 export class NodiaCvPdfVersionsUseCase {
   private readonly renders = new Map<string, Promise<RenderedPdf>>();
@@ -90,6 +159,7 @@ export class NodiaCvPdfVersionsUseCase {
     private readonly generations: NodiaCvGenerationStore,
     private readonly store: NodiaCvPdfVersionsStore,
     private readonly renderer: NodiaCvPdfRenderer,
+    private readonly profiles: NodiaCvProfilesService,
     @Optional() @Inject(NODIA_AI_DELETION_JOURNAL)
     private readonly deletionJournal?: NodiaAiDeletionJournalPort,
   ) {}
@@ -182,9 +252,9 @@ export class NodiaCvPdfVersionsUseCase {
     });
   }
 
-  detail(actor: ActorReference, id: string) {
+  detail(actor: ActorReference, id: string, language?: CvPdfLanguage) {
     return this.authorized(actor, (manager, owner) =>
-      this.version(manager, owner, id),
+      this.version(manager, owner, id, language),
     );
   }
 
@@ -204,26 +274,21 @@ export class NodiaCvPdfVersionsUseCase {
     actor: ActorReference,
     id: string,
     template: CvPdfTemplate,
+    language?: CvPdfLanguage,
   ): Promise<NodiaCvSavedPreviewDto> {
-    const snapshot = await this.authorized(actor, async (manager, owner) => {
-      const source = await this.store.previewSource(manager, owner, id);
-      if (!source) cvGenerationError('version_not_found', 404);
-      return source;
-    });
-
-    const pdf = await this.renderer.renderSnapshot(snapshot, template, snapshot.kind === 'profile');
-    if (pdf.renderer !== CV_PDF_RENDERER)
-      cvGenerationError('pdf_integrity_failed', 500);
-    assertPdfIntegrity(pdf);
+    const source = await this.authorized(actor, (manager, owner) =>
+      this.savedSource(manager, owner, id),
+    );
+    const locale = cvSavedLocale(source, language);
+    const pdf = await this.renderLocale(locale, template);
     const { bytes, ...diagnostics } = pdf;
     return this.authorized(actor, async (manager, owner) => {
-      if (!(await this.store.hasVersion(manager, owner, id)))
-        cvGenerationError('version_not_found', 404);
+      await this.savedSource(manager, owner, id, source.content_revision);
       return {
         ...diagnostics,
         format: 'a4',
         template,
-        language: snapshot.language,
+        language: locale.snapshot.language,
         pdf_base64: bytes.toString('base64'),
       };
     });
@@ -233,7 +298,7 @@ export class NodiaCvPdfVersionsUseCase {
     const sourceId = id.toLowerCase();
     const request = { key: input.request_key };
     const requestHash = sha256(
-      JSON.stringify([CV_VERSION_COPY_PURPOSE, sourceId]),
+      JSON.stringify([CV_VERSION_COPY_PURPOSE, sourceId, ...(input.language ? [input.language] : [])]),
     );
     const replay = (row: CvGenerationRow | null) => {
       if (!row) cvGenerationError('request_failed', 500);
@@ -251,14 +316,16 @@ export class NodiaCvPdfVersionsUseCase {
       );
       if (previous) return replay(previous);
 
-      const version = await this.store.draftSource(
+      const version = await this.savedSource(
         manager,
         current.actorId,
         sourceId,
+        undefined,
+        true,
       );
-      if (!version) cvGenerationError('version_not_found', 404);
+      const locale = cvSavedLocale(version, input.language);
       const row = await this.generations.copyVersion(manager, {
-        ...prepareCvVersionDraft(version),
+        ...prepareCvVersionDraft({ ...version, ...locale, language: locale.snapshot.language }),
         id: randomUUID(),
         owner: current.actorId,
         sessionId: current.sessionId,
@@ -275,15 +342,15 @@ export class NodiaCvPdfVersionsUseCase {
     });
   }
 
-  versionPdf(actor: ActorReference, id: string) {
+  versionPdf(actor: ActorReference, id: string, language?: CvPdfLanguage) {
     return this.authorized(actor, async (manager, owner) => {
-      const pdf = await this.store.versionPdf(manager, owner, id);
+      const pdf = await this.store.versionPdf(manager, owner, id, language);
       if (!pdf) cvGenerationError('version_not_found', 404);
       assertPdfIntegrity(pdf);
       return {
         bytes: pdf.bytes,
         sha256: pdf.sha256,
-        filename: `nodia-cv-${pdf.version_number}.pdf`,
+        filename: `nodia-cv-${pdf.version_number}${language ? '-' + language : ''}.pdf`,
       };
     });
   }
@@ -291,11 +358,9 @@ export class NodiaCvPdfVersionsUseCase {
   save(actor: ActorReference, input: SaveNodiaCvVersionDto) {
     const hash = sha256(
       JSON.stringify([
-        input.generation_id.toLowerCase(),
-        input.revision,
-        input.artifact_id.toLowerCase(),
-        input.sha256,
+        ...artifactIdentity(input),
         ...(input.name === undefined ? [] : [input.name]),
+        ...(input.alternate ? [artifactIdentity(input.alternate)] : []),
       ]),
     );
     return mapVersionNameConflict(this.authorized(actor, async (manager, owner) => {
@@ -311,64 +376,162 @@ export class NodiaCvPdfVersionsUseCase {
         return this.version(manager, owner, previous.version_id);
       }
 
-      const draft = await this.draft(
-        manager,
-        owner,
-        input.generation_id,
-        input.revision,
-      );
-      const pdf = await this.store.draftPdf(manager, draft, input.artifact_id);
-      if (!pdf || pdf.sha256 !== input.sha256) cvGenerationError('pdf_stale');
-      assertPdfIntegrity(pdf);
+      const [primary, alternate] = await this.verifiedLocales(manager, owner, input);
+      const { draft, pdf, locale } = primary;
 
       const existing = await this.store.versionByArtifact(manager, owner, pdf.id);
       let id: string;
       if (existing) {
-        if (input.name !== undefined && existing.name !== input.name)
+        if (
+          (input.name !== undefined && existing.name !== input.name) ||
+          existing.source_artifact_id !== pdf.id ||
+          existing.alternate_artifact_id !== (alternate?.pdf.id ?? null)
+        )
           cvGenerationError('version_already_saved');
         id = existing.id;
       } else {
+        if (alternate && await this.store.versionByArtifact(manager, owner, alternate.pdf.id))
+          cvGenerationError('version_already_saved');
         if (input.name !== undefined)
           await this.assertVersionNameAvailable(manager, owner, input.name);
         id = randomUUID();
-        const { requirements, selectedFacts, remainingFacts } = draft.draft;
-        const evidenceIds = new Set(
-          requirements.flatMap(({ evidenceIds }) => evidenceIds),
-        );
-        const requirementIds = new Set(requirements.map(({ id }) => id));
         await this.store.insertVersion(manager, draft, pdf, {
           id,
           name: input.name,
           profileName: draft.profile_snapshot.profile_name,
-          analysis: draft.kind === 'profile' ? null : {
-            requirements,
-            facts: [...selectedFacts, ...remainingFacts].filter(({ id }) =>
-              evidenceIds.has(id),
-            ),
-            evidence: draft.review.evidence.filter(({ requirement_id }) =>
-              requirementIds.has(requirement_id),
-            ),
-            ...(draft.draft.technologyOptions
-              ? { technology_options: draft.draft.technologyOptions }
-              : {}),
-            ...(draft.review.technologies ? { technologies: draft.review.technologies } : {}),
-          },
-          snapshot: {
-            ...snapshotCvPdfSource(sourceOf(draft), {
-              includeLinks: cvPdfRendererIncludesFactLinks(pdf.renderer),
-            }),
-            profile_id: draft.profile_id,
-            profile_revision: draft.profile_revision,
-            review_revision: draft.review_revision,
-            ...(draft.kind === 'profile'
-              ? { kind: 'profile' }
-              : { offer_sha256: draft.source_version?.offer_sha256 ?? sha256(draft.offer_text) }),
-          },
+          analysis: locale.analysis,
+          snapshot: locale.snapshot,
+          alternateArtifactId: alternate?.pdf.id,
         });
+        if (alternate)
+          await this.store.putLocale(manager, owner, id, alternate.locale, alternate.pdf, false);
       }
       await this.store.addReceipt(manager, owner, input.request_key, id, hash);
       return this.version(manager, owner, id);
     }));
+  }
+
+  duplicate(actor: ActorReference, id: string, requestKey: string) {
+    const hash = sha256(JSON.stringify(['duplicate-version', id.toLowerCase()]));
+    return this.authorized(actor, async (manager, owner) => {
+      await this.store.lockVersions(manager, owner);
+      const replay = await this.versionReceipt(manager, owner, requestKey, hash);
+      if (replay) return replay;
+      await this.savedSource(manager, owner, id, undefined, true);
+      const copyId = randomUUID();
+      await this.store.duplicate(manager, owner, id, copyId);
+      await this.store.addReceipt(manager, owner, requestKey, copyId, hash);
+      return this.version(manager, owner, copyId);
+    });
+  }
+
+  content(actor: ActorReference, id: string, language?: CvPdfLanguage) {
+    return this.authorized(actor, async (manager, owner) => {
+      const source = await this.savedSource(manager, owner, id);
+      const locale = cvSavedLocale(source, language);
+      return {
+        language: locale.snapshot.language,
+        markdown: locale.markdown ?? cvDocumentMarkdown(cvLocalizedVersionDocument(locale, 'classic')),
+      };
+    });
+  }
+
+  async updateMarkdown(actor: ActorReference, id: string, input: UpdateNodiaCvVersionMarkdownDto) {
+    const markdown = normalizeCvVersionMarkdown(input.markdown);
+    const source = await this.authorized(actor, (manager, owner) =>
+      this.savedSource(manager, owner, id, input.content_revision),
+    );
+    const locale = cvSavedLocale(source, input.language);
+    const edited = { ...locale, markdown };
+    const pdf = await this.renderLocale(edited, source.template);
+    return this.authorized(actor, async (manager, owner) => {
+      await this.savedSource(manager, owner, id, source.content_revision, true);
+      await this.store.putLocale(manager, owner, id, edited, pdf, source.language === input.language);
+      await this.store.advanceContent(manager, owner, id);
+      return this.version(manager, owner, id, input.language);
+    });
+  }
+
+  replace(actor: ActorReference, id: string, input: ReplaceNodiaCvVersionDto) {
+    const hash = sha256(JSON.stringify([
+      'replace-version', id.toLowerCase(), input.content_revision, artifactIdentity(input),
+      ...(input.alternate ? [artifactIdentity(input.alternate)] : []),
+    ]));
+    return this.authorized(actor, async (manager, owner) => {
+      await this.store.lockVersions(manager, owner);
+      const replay = await this.versionReceipt(manager, owner, input.request_key, hash);
+      if (replay) return replay;
+      const source = await this.savedSource(manager, owner, id, input.content_revision, true);
+      if (source.kind === 'profile') cvGenerationError('version_not_offer');
+      const locales = await this.verifiedLocales(manager, owner, input);
+      for (const verified of locales) {
+        if (!verified) continue;
+        const { draft, pdf, locale } = verified;
+        const saved = cvSavedLocale(source, draft.language);
+        if (
+          draft.source_version?.id !== source.id || pdf.template !== source.template ||
+          saved.snapshot.profile_id !== locale.snapshot.profile_id ||
+          saved.snapshot.offer_sha256 !== locale.snapshot.offer_sha256
+        ) cvGenerationError('version_source_mismatch');
+        await this.store.putLocale(manager, owner, id, locale, pdf, source.language === draft.language);
+      }
+      await this.store.advanceContent(manager, owner, id);
+      await this.store.addReceipt(manager, owner, input.request_key, id, hash);
+      return this.version(manager, owner, id);
+    });
+  }
+
+  async sync(actor: ActorReference, id: string, revision: number) {
+    const { source, profile } = await this.authorized(actor, async (manager, owner) => {
+      const source = await this.savedSource(manager, owner, id, revision);
+      if (source.kind !== 'profile') cvGenerationError('version_not_general');
+      const row = await this.profiles.find(manager, source.snapshot.profile_id, owner);
+      if (!row) cvGenerationError('profile_not_found', 404);
+      return { source, profile: profileDetail(row) };
+    });
+    const languages = cvProfileLanguages(profile);
+    const primary = languages.includes(source.language) ? source.language : languages[0];
+    const prepared: { locale: CvVersionLocale; pdf: RenderedPdf }[] = [];
+    // The renderer admits one isolated worker at a time. A partial render never
+    // reaches storage, and the profile revision is fenced again after rendering.
+    for (const language of languages) {
+      const selected = cvProfileForLanguage(profile, language);
+      if (!selected) cvGenerationError('profile_not_found', 404);
+      const { draft, review } = prepareCvProfileDraft(selected, language);
+      const locale: CvVersionLocale = {
+        snapshot: {
+          ...snapshotCvPdfSource({ language, profile: selected, draft, review, profileOnly: true }),
+          profile_id: profile.id,
+          profile_revision: profile.revision,
+          review_revision: 1,
+          kind: 'profile',
+        },
+        analysis: null,
+        markdown: null,
+      };
+      const pdf = await this.renderLocale(locale, source.template);
+      prepared.push({ locale, pdf });
+    }
+    return this.authorized(actor, async (manager, owner) => {
+      await this.savedSource(manager, owner, id, revision, true);
+      const current = await this.profiles.find(manager, profile.id, owner, 'read');
+      if (!current) cvGenerationError('profile_not_found', 404);
+      if (current.revision !== profile.revision) cvGenerationError('stale_profile');
+      if (languages.length === 1) await this.store.removeAlternate(manager, owner, id);
+      for (const { locale, pdf } of prepared) {
+        await this.store.putLocale(manager, owner, id, locale, pdf, locale.snapshot.language === primary);
+      }
+      await this.store.advanceContent(manager, owner, id, profile.profile_name);
+      return this.version(manager, owner, id);
+    });
+  }
+
+  setPublication(actor: ActorReference, id: string, input: NodiaCvVersionPublicationDto) {
+    return this.authorized(actor, async (manager, owner) => {
+      await this.savedSource(manager, owner, id, input.content_revision, true);
+      await this.store.setPublication(manager, owner, id, input.published, randomUUID());
+      return this.version(manager, owner, id);
+    });
   }
 
   remove(actor: ActorReference, id: string) {
@@ -450,10 +613,67 @@ export class NodiaCvPdfVersionsUseCase {
     return work;
   }
 
-  private async version(manager: EntityManager, owner: string, id: string) {
-    const detail = await this.store.detail(manager, owner, id);
+  private async version(
+    manager: EntityManager,
+    owner: string,
+    id: string,
+    language?: CvPdfLanguage,
+  ) {
+    const detail = await this.store.detail(manager, owner, id, language);
     if (!detail) cvGenerationError('version_not_found', 404);
     return detail;
+  }
+
+  private async savedSource(
+    manager: EntityManager,
+    owner: string,
+    id: string,
+    revision?: number,
+    lock = false,
+  ) {
+    const source = await this.store.versionSource(manager, owner, id, lock);
+    if (!source) cvGenerationError('version_not_found', 404);
+    if (revision !== undefined && source.content_revision !== revision)
+      cvGenerationError('stale_version');
+    return source;
+  }
+
+  private async versionReceipt(manager: EntityManager, owner: string, key: string, hash: string) {
+    const previous = await this.store.receipt(manager, owner, key);
+    if (!previous) return undefined;
+    if (previous.request_hash !== hash) cvGenerationError('idempotency_conflict');
+    return this.version(manager, owner, previous.version_id);
+  }
+
+  private async verifiedLocale(manager: EntityManager, owner: string, input: NodiaCvVerifiedVersionSourceDto) {
+    const draft = await this.draft(manager, owner, input.generation_id, input.revision);
+    const pdf = await this.store.draftPdf(manager, draft, input.artifact_id);
+    if (!pdf || pdf.sha256 !== input.sha256 || pdf.language !== draft.language)
+      cvGenerationError('pdf_stale');
+    assertPdfIntegrity(pdf);
+    return { draft, pdf, locale: archivedLocale(draft, pdf.renderer) };
+  }
+
+  private async verifiedLocales(
+    manager: EntityManager,
+    owner: string,
+    input: NodiaCvVerifiedVersionSourceDto & { alternate?: NodiaCvVerifiedVersionSourceDto },
+  ): Promise<[VerifiedLocale, VerifiedLocale?]> {
+    const primary = await this.verifiedLocale(manager, owner, input);
+    if (!input.alternate) return [primary];
+    const alternate = await this.verifiedLocale(manager, owner, input.alternate);
+    assertPairedLocales(primary, alternate);
+    return [primary, alternate];
+  }
+
+  private async renderLocale(locale: CvVersionLocale, template: CvPdfTemplate) {
+    const pdf = locale.markdown
+      ? await this.renderer.renderDocument(cvLocalizedVersionDocument(locale, template), template)
+      : await this.renderer.renderSnapshot(locale.snapshot, template, locale.snapshot.kind === 'profile');
+    if (pdf.renderer !== CV_PDF_RENDERER)
+      cvGenerationError('pdf_integrity_failed', 500);
+    assertPdfIntegrity(pdf);
+    return pdf;
   }
 
   private async assertVersionNameAvailable(

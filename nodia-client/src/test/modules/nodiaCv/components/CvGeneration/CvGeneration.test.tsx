@@ -73,8 +73,8 @@ function openGeneration(firstError?: "server" | "outdated") {
     throw new Error(`Unexpected CV request: ${url}`);
   };
   mainInstance.defaults.adapter = adapter;
-  const router = createMemoryRouter([{ path: "/", element: <CvGeneration active initialCopy={null}
-    onCreateProfile={vi.fn()} onDenial={vi.fn()} onClearCopy={vi.fn()} onOpenVersions={vi.fn()} /> }]);
+  const router = createMemoryRouter([{ path: "/", element: <CvGeneration active
+    onCreateProfile={vi.fn()} onDenial={vi.fn()} onOpenVersions={vi.fn()} /> }]);
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
   return { user: userEvent.setup(), requests };
 }

@@ -12,7 +12,6 @@ import {
   Query,
   Req,
   Res,
-  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
@@ -35,31 +34,26 @@ import {
   NodiaCvPreparedPdfDto,
   NodiaCvSavedPreviewDto,
   NodiaCvVersionDetailDto,
+  NodiaCvContentRevisionDto,
+  NodiaCvVersionContentDto,
+  NodiaCvVersionLanguageDto,
+  NodiaCvVersionPublicationDto,
+  NodiaCvVersionRequestDto,
   NodiaCvVersionPageDto,
   NodiaCvVersionSummaryDto,
   PrepareNodiaCvPdfDto,
   PreviewNodiaCvVersionDto,
   RenameNodiaCvVersionDto,
+  ReplaceNodiaCvVersionDto,
   SaveNodiaCvVersionDto,
+  UpdateNodiaCvVersionMarkdownDto,
 } from './dto/nodia-cv-pdf-version.dto.js';
+import { serveCvPdf } from './pdf/nodia-cv-pdf-http.js';
 import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-case.js';
 
 const uuid = new ParseUUIDPipe({ version: '4' });
 const privateResponse = 'private, no-store';
 const binarySchema = { type: 'string', format: 'binary' };
-
-function servePdf(
-  response: Response,
-  pdf: { bytes: Buffer; sha256: string; filename: string },
-) {
-  response.setHeader('X-Content-SHA256', pdf.sha256);
-  response.setHeader('X-Content-Type-Options', 'nosniff');
-  return new StreamableFile(pdf.bytes, {
-    type: 'application/pdf',
-    disposition: `attachment; filename="${pdf.filename}"`,
-    length: pdf.bytes.length,
-  });
-}
 
 @ApiTags('Nodia CV')
 @Controller('nodia-cv')
@@ -97,7 +91,7 @@ export class NodiaCvPdfVersionsController {
     @Param('id', uuid) id: string,
     @Param('artifactId', uuid) artifactId: string,
   ) {
-    return servePdf(
+    return serveCvPdf(
       response,
       await this.pdfVersions.draftPdf(
         actorReference(request.auth),
@@ -144,15 +138,19 @@ export class NodiaCvPdfVersionsController {
       id,
       input,
     );
-    return servePdf(response, pdf);
+    return serveCvPdf(response, pdf);
   }
 
   @Get('versions/:id')
   @Header('Cache-Control', privateResponse)
   @ApiOkResponse({ type: NodiaCvVersionDetailDto })
   @ApiNotFoundResponse()
-  detail(@Req() request: AuthRequest, @Param('id', uuid) id: string) {
-    return this.pdfVersions.detail(actorReference(request.auth), id);
+  detail(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Query() input: NodiaCvVersionLanguageDto,
+  ) {
+    return this.pdfVersions.detail(actorReference(request.auth), id, input.language);
   }
 
   @Patch('versions/:id')
@@ -177,7 +175,75 @@ export class NodiaCvPdfVersionsController {
     @Param('id', uuid) id: string,
     @Query() input: PreviewNodiaCvVersionDto,
   ) {
-    return this.pdfVersions.preview(actorReference(request.auth), id, input.template);
+    return this.pdfVersions.preview(actorReference(request.auth), id, input.template, input.language);
+  }
+
+  @Get('versions/:id/content')
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvVersionContentDto })
+  content(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Query() input: NodiaCvVersionLanguageDto,
+  ) {
+    return this.pdfVersions.content(actorReference(request.auth), id, input.language);
+  }
+
+  @Patch('versions/:id/content')
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvVersionDetailDto })
+  updateContent(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Body() input: UpdateNodiaCvVersionMarkdownDto,
+  ) {
+    return this.pdfVersions.updateMarkdown(actorReference(request.auth), id, input);
+  }
+
+  @Post('versions/:id/replace')
+  @HttpCode(200)
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvVersionDetailDto })
+  replace(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Body() input: ReplaceNodiaCvVersionDto,
+  ) {
+    return this.pdfVersions.replace(actorReference(request.auth), id, input);
+  }
+
+  @Post('versions/:id/duplicate')
+  @Header('Cache-Control', privateResponse)
+  @ApiCreatedResponse({ type: NodiaCvVersionDetailDto })
+  duplicate(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Body() input: NodiaCvVersionRequestDto,
+  ) {
+    return this.pdfVersions.duplicate(actorReference(request.auth), id, input.request_key);
+  }
+
+  @Post('versions/:id/sync')
+  @HttpCode(200)
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvVersionDetailDto })
+  sync(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Body() input: NodiaCvContentRevisionDto,
+  ) {
+    return this.pdfVersions.sync(actorReference(request.auth), id, input.content_revision);
+  }
+
+  @Patch('versions/:id/publication')
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvVersionDetailDto })
+  setPublication(
+    @Req() request: AuthRequest,
+    @Param('id', uuid) id: string,
+    @Body() input: NodiaCvVersionPublicationDto,
+  ) {
+    return this.pdfVersions.setPublication(actorReference(request.auth), id, input);
   }
 
   @Post('versions/:id/draft-copy')
@@ -211,10 +277,11 @@ export class NodiaCvPdfVersionsController {
     @Req() request: AuthRequest,
     @Res({ passthrough: true }) response: Response,
     @Param('id', uuid) id: string,
+    @Query() input: NodiaCvVersionLanguageDto,
   ) {
-    return servePdf(
+    return serveCvPdf(
       response,
-      await this.pdfVersions.versionPdf(actorReference(request.auth), id),
+      await this.pdfVersions.versionPdf(actorReference(request.auth), id, input.language),
     );
   }
 

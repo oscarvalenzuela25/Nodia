@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readDemoRecord, writeDemoAggregate } from "../../../../demo/demoStorage";
 import { readDemoProfile, readDemoProfiles, writeDemoProfile } from "../../../../modules/nodiaCv/infrastructure/demoProfiles";
 import { emptyProfile, profileEditorSchema, profileEditorValues } from "../../../../modules/nodiaCv/infrastructure/profileSchema";
+import { cvAddProfileLanguage, cvProfileForLanguage, cvProfileLanguages, cvRemoveProfileLanguage } from "../../../../modules/nodiaCv/infrastructure/profileLocales";
 
 vi.mock("../../../../demo/demoStorage", async importOriginal => ({
   ...await importOriginal<typeof import("../../../../demo/demoStorage")>(),
@@ -87,4 +88,33 @@ it("reports invalid persisted data and leaves it available for recovery", async 
   persisted = damaged;
   await expect(readDemoProfiles()).rejects.toMatchObject({ code: "invalid" });
   expect(persisted).toBe(damaged);
+});
+
+it("persists independent locale entries and keeps the English IDs after removing Spanish", async () => {
+  const created = await writeDemoProfile({ kind: "create", requestKey: firstRequest, input: profileInput });
+  if (!created) throw new Error("Expected a profile");
+  const bilingual = cvAddProfileLanguage(profileEditorValues(created), "en");
+  const translation = bilingual.translations?.en;
+  if (!translation) throw new Error("Expected a translation");
+  translation.experiences[0].position = "Engineer";
+
+  const edited = await writeDemoProfile({
+    kind: "update", id: created.id, revision: created.revision, input: profileEditorSchema.parse(bilingual),
+  });
+  if (!edited) throw new Error("Expected an updated profile");
+  const restored = await readDemoProfile(edited.id);
+  expect(cvProfileLanguages(restored)).toEqual(["es", "en"]);
+  expect(restored.experiences[0]).toMatchObject({ id: created.experiences[0].id, position: "Ingeniería" });
+  const translated = cvProfileForLanguage(restored, "en")?.experiences[0];
+  expect(translated?.position).toBe("Engineer");
+  expect(translated?.id).not.toBe(restored.experiences[0].id);
+
+  const englishOnly = cvRemoveProfileLanguage(profileEditorValues(restored), "es");
+  await writeDemoProfile({
+    kind: "update", id: restored.id, revision: restored.revision, input: profileEditorSchema.parse(englishOnly),
+  });
+  const reloaded = await readDemoProfile(restored.id);
+  expect(cvProfileLanguages(reloaded)).toEqual(["en"]);
+  expect(cvProfileForLanguage(reloaded, "es")).toBeUndefined();
+  expect(reloaded.experiences[0]).toEqual(translated);
 });

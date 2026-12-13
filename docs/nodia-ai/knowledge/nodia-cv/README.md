@@ -4,11 +4,11 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 13,
+  "revision": 14,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El candidato local incorpora CV general desde un perfil guardado. Producción verificó la adaptación a oferta con ChatGPT Agentic, ChatGPT API key y Gemini Agentic, junto con la reapertura de requisitos y del PDF."
+    "notes": "El candidato local incorpora ES/EN, edición y sincronización de CV, y publicación por enlace. Las verificaciones productivas anteriores cubrieron generación para oferta y reapertura del PDF original."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -31,9 +31,9 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-02",
-    "evidence_paths": ["docs/evidence/nodia-cv-pdf-spike-20261124.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-first-use-production-20261126.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
-    "notes": "Chromium y PostgreSQL aislado comprobaron CV general, plantillas, guardado y reapertura del PDF exacto con cero despachos. CV-06 verificó la lectura de ambos PDF EN por OneATS público y la restauración aislada de bajas. Plan113 §18 y §19 registran la verificación productiva de GPT-6.1 Sol en Medio y GPT-6.2 Sol en Alto."
+    "checked_on": "2026-12-10",
+    "evidence_paths": ["docs/evidence/nodia-cv-multilingual-local-20261210.md", "docs/evidence/nodia-cv-pdf-spike-20261124.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-first-use-production-20261126.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
+    "notes": "El laboratorio comprobó perfiles, CV guardados y enlace público bilingüe en el navegador de GPT. La generación y edición de oferta se probaron con transporte controlado."
   },
   "approval": null
 }
@@ -54,9 +54,10 @@ Las tres secciones son **Perfiles**, **Generar CV** y **CV
 guardados**. La versión guardada conserva una copia de los datos del CV y el
 vínculo al PDF exacto que se revisó. Las versiones adaptadas conservan
 también el análisis de requisitos y su evidencia de esa misma revisión.
-**Editar una copia** en **CV guardados** lleva el contenido archivado a
-**Generar CV** para revisar otra plantilla o, en CV para oferta, pedir
-cambios con una selección de IA aplicada.
+**Editar CV** en **CV guardados** abre la misma versión en **Generar CV**.
+**Duplicar CV** crea una versión independiente con todos sus idiomas.
+Publicar permite compartir una URL estable que lee el contenido
+vigente al abrirla. [Plan113 §33](../../../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
 
 El alcance de demo comprende el perfil local, la preparación del **CV
 general** y las versiones de **CV guardados** en IndexedDB. El mismo
@@ -105,6 +106,7 @@ revalidan en el ámbito autenticado.
 | --- | --- | --- | --- | --- |
 | Gestionar perfiles y copias | [Perfiles profesionales](features/profiles.md) | Implementada en la rama de CV | Sin herramientas registradas | `/nodia-cv` |
 | Preparar, revisar y guardar CV | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | CV general desde el perfil con PDF verificado e historial. El modo para oferta adapta el CV con IA desde su interfaz. | Sin herramientas registradas | `/nodia-cv` |
+| Duplicar, editar, sincronizar y publicar | [Idiomas, edición y publicación de un CV](features/tailoring-and-verified-versions.md#idiomas-edición-y-publicación-de-un-cv) | Implementación local con ES/EN. La URL pública de un CV se mantiene al actualizar su contenido. | Sin herramientas registradas | `/nodia-cv` y `/cv/:token` |
 | Postular, enviar correos o automatizar portales | Exclusión de [generación y versiones](features/tailoring-and-verified-versions.md#reglas-acceso-y-restricciones) | Fuera del alcance descrito | Sin herramientas registradas | No aplica |
 
 ## Interpretación de solicitudes que combinan funciones

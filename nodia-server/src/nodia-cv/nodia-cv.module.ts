@@ -23,6 +23,8 @@ import { NodiaCvGenerationWorker } from './nodia-cv-generation.worker.js';
 import { NodiaCvSelectionService } from './nodia-cv-selection.service.js';
 import { NodiaCvGenerationsUseCase } from './use-case/nodia-cv-generations.use-case.js';
 import { NodiaCvPdfVersionsController } from './nodia-cv-pdf-versions.controller.js';
+import { NodiaCvPublicVersionsController } from './nodia-cv-public-versions.controller.js';
+import { ReadNodiaCvPublicVersionUseCase } from './use-case/read-nodia-cv-public-version.use-case.js';
 import { NodiaCvPdfVersionsStore } from './nodia-cv-pdf-versions.store.js';
 import { NodiaCvPdfRenderer } from './pdf/nodia-cv-pdf-renderer.service.js';
 import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-case.js';
@@ -43,6 +45,7 @@ import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-
     NodiaCvProfilesController,
     NodiaCvGenerationsController,
     NodiaCvPdfVersionsController,
+    NodiaCvPublicVersionsController,
   ],
   providers: [
     NodiaCvProfilesService,
@@ -67,6 +70,7 @@ import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-
     NodiaCvPdfVersionsStore,
     NodiaCvPdfRenderer,
     NodiaCvPdfVersionsUseCase,
+    ReadNodiaCvPublicVersionUseCase,
   ],
 })
 export class NodiaCvModule {}

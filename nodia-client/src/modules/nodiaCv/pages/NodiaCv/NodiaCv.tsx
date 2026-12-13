@@ -18,10 +18,11 @@ import { ProductHeading } from "../../../../theme/productBrand";
 import ProfileEditor from "../../components/ProfileEditor/ProfileEditor";
 import ProfilesList from "../../components/ProfilesList/ProfilesList";
 import CvGeneration, { type CvGenerationHandle } from "../../components/CvGeneration/CvGeneration";
+import CvSavedEditor from "../../components/CvGeneration/CvSavedEditor";
 import CvSavedVersions from "../../components/CvSavedVersions";
 import { emptyProfile, profileEditorValues, profilesPageSize, type ProfileInput, type ProfileRecord, type ProfileSummary } from "../../infrastructure/profileSchema";
 import { profileAccessDenied, useProfileDetail, useProfiles, useWriteProfile } from "../../infrastructure/profiles";
-import type { CvGenerationView } from "../../infrastructure/useCvGenerationWorkflow";
+import type { CvVersionLanguage, CvVersionSummary } from "../../infrastructure/pdfVersions";
 
 const tabs = [
   { value: "profiles", icon: PersonOutline },
@@ -61,7 +62,7 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
   const narrow = useMediaQuery(theme.breakpoints.down("sm"));
   const [tab, setTab] = useState<Panel>("profiles");
   const [generationOpened, setGenerationOpened] = useState(false);
-  const [draftCopy, setDraftCopy] = useState<CvGenerationView | null>(null);
+  const [editTarget, setEditTarget] = useState<{ version: CvVersionSummary; language: CvVersionLanguage }>();
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<EditorTarget>();
   const [removing, setRemoving] = useState<ProfileSummary>();
@@ -89,7 +90,7 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
     else action();
   };
   const startProfile = () => leaveGeneration(() => {
-    setDraftCopy(null);
+    setEditTarget(undefined);
     setTab("profiles");
     create();
   });
@@ -149,13 +150,13 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
     if (next === tab) return;
     leaveGeneration(() => {
       if (next === "generate") setGenerationOpened(true);
-      else setDraftCopy(null);
+      else setEditTarget(undefined);
       setTab(next);
       if (focusPanel) focus(next);
     });
   };
-  const editSavedCopy = (copy: CvGenerationView) => {
-    setDraftCopy(copy);
+  const editSaved = (version: CvVersionSummary, language: CvVersionLanguage) => {
+    setEditTarget({ version, language });
     switchTab("generate", true);
   };
 
@@ -210,17 +211,21 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
             )}
           </>}
           {tab === "saved" && (
-            <CvSavedVersions onDenial={onDenial} onGoToGeneration={() => switchTab("generate", true)} onEditCopy={editSavedCopy} />
+            <CvSavedVersions onDenial={onDenial} onGoToGeneration={() => switchTab("generate", true)} onEdit={editSaved} />
           )}
         </Stack>}
         {generationOpened && (
           <Box id={`${terminalId}-panel-generate`} hidden={tab !== "generate"} role={narrow ? "region" : "tabpanel"}
             aria-label={narrow ? t("tabs.generate") : undefined}
             aria-labelledby={!narrow ? `${terminalId}-generate` : undefined} tabIndex={0}>
-            <CvGeneration key={draftCopy?.receipt.id ?? "new-draft"} initialCopy={draftCopy} ref={generation}
-              active={tab === "generate"} onCreateProfile={startProfile} onDenial={onDenial}
-              onClearCopy={() => { setDraftCopy(null); focus("generate"); }}
-              onOpenVersions={() => switchTab("saved", true)} />
+            {editTarget ? (
+              <CvSavedEditor key={editTarget.version.id} ref={generation} target={editTarget}
+                onDenial={onDenial} onBack={() => switchTab("saved", true)} />
+            ) : (
+              <CvGeneration ref={generation}
+                active={tab === "generate"} onCreateProfile={startProfile} onDenial={onDenial}
+                onOpenVersions={() => switchTab("saved", true)} />
+            )}
           </Box>
         )}
         {editor && editor.kind !== "create" && !detail.data && (
