@@ -66,6 +66,8 @@
   "move_up": "Mover hacia arriba",
   "move_down": "Mover hacia abajo",
   "pan_group": "Desplazar la vista",
+  "pan_keys": "Desplaza la vista con las flechas",
+  "pan_shortcut": "{{action}} con {{key}}",
   "pan_left": "Desplazar la vista a la izquierda",
   "pan_right": "Desplazar la vista a la derecha",
   "pan_up": "Desplazar la vista hacia arriba",

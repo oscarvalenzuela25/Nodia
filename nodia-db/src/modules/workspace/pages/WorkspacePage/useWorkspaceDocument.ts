@@ -3,7 +3,7 @@ import { useBlocker, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import {
-  documentName, editedTitle, openDocument, readAutosave, requireFolder, saveAutosave, saveDocument, useFolder,
+  documentName, editedTitle, openDocument, readAutosave, saveAutosave, saveDocument, useFolder,
   workspaceDocumentLocation,
 } from "../../../library/application/documents";
 import type { DiagramDocument } from "../../../library/domain/document";
@@ -95,17 +95,24 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
     if (!attempt || !resource || !isWorkspaceDirty(attempt)) return Promise.resolve(true);
     const name = nameForWrite(attempt);
     if (name === undefined) {
-      changeOpened((value) => ({ ...value, writeError: "name" }));
+      changeOpened((value) => ({ ...value, nameError: true }));
       return Promise.resolve(false);
     }
     if (name === attempt.saved.document.name && !hasDiagramChanges(attempt)) {
-      changeOpened((value) => ({ ...value, name, writeError: undefined }));
+      changeOpened((value) => ({ ...value, name, nameError: undefined }));
       return Promise.resolve(true);
+    }
+    if (quiet && attempt.writeError) {
+      const previousError = attempt.writeError;
+      if (previousError.dismissed) {
+        changeOpened((value) => ({ ...value, writeError: { code: previousError.code } }));
+      }
+      return Promise.resolve(false);
     }
     const changed = editedTitle(attempt.diagram, name);
     setPending(key);
-    const permission = !quiet && resource.source === "folder"
-      ? requireFolder(folderForResource).requestPermission("readwrite")
+    const permission = !quiet && resource.source === "folder" && folderForResource
+      ? folderForResource.requestPermission("readwrite")
       : Promise.resolve("granted");
     const promise = permission.then((state) => {
       if (state !== "granted") throw new DiagramStorageError("permission");
@@ -118,7 +125,12 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
       },
       (error: unknown) => {
         const { code } = storageError(error);
-        if (changeOpened((value) => ({ ...value, writeError: code }))) sileo.error(diagramNotice(t(`errors.${code}`)));
+        if (changeOpened((value) => ({ ...value, writeError: { code } }))) {
+          const message = code === "permission" && resource.source === "folder"
+            ? t("file_write_permission")
+            : t(`errors.${code}`);
+          sileo.error(diagramNotice(message));
+        }
         return false;
       },
     ).finally(() => {
@@ -193,17 +205,24 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
     if (!isWorkspaceDirty(value)) return value.saved.document;
     const name = nameForWrite(value);
     if (name === undefined) {
-      changeOpened((previous) => ({ ...previous, writeError: "name" }));
+      changeOpened((previous) => ({ ...previous, nameError: true }));
       return null;
     }
     return editedTitle(value.diagram, name);
   }
 
+  const writeError = opened?.writeError;
+
   return {
     resource, opened, dirty, busy, autosave, loading: Boolean(resource && !current),
     readError: current?.kind === "error" ? current.code : kind !== "home" && !resource ? "invalid" as const : null,
+    writeNotice: dirty && !writeError?.dismissed ? writeError?.code : undefined,
+    dismissWriteNotice: () => changeOpened((value) => {
+      if (!writeError || value.writeError !== writeError) return value;
+      return { ...value, writeError: { ...writeError, dismissed: true } };
+    }),
     flush, flushBeforeLeave, draft, changeAutosave, replaceDiagram,
-    changeName: (name: string) => changeOpened((value) => ({ ...value, name, writeError: undefined })),
+    changeName: (name: string) => changeOpened((value) => ({ ...value, name, nameError: undefined })),
     refresh: () => setReload((value) => value + 1),
     allowNextPath: (path: string) => { allowLeave.current = { from: pathname, to: path }; },
   };

@@ -1,3 +1,4 @@
+import Button from "@mui/material/Button";
 import { alpha, styled } from "@mui/material/styles";
 
 export const Workbench = styled("section")(({ theme }) => ({
@@ -9,16 +10,24 @@ export const Workbench = styled("section")(({ theme }) => ({
   minBlockSize: 0,
 }));
 
-export const ToolStrip = styled("div")(({ theme }) => ({
+export const EditorToolGroups = styled("div")(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
+  justifyContent: "center",
   alignItems: "center",
-  gap: theme.spacing(0.25),
-  padding: theme.spacing(0.375, 0.5),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.5),
-  backgroundColor: theme.palette.background.paper,
-  "& .MuiButton-root, & .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
+  maxInlineSize: "100%",
+  gap: theme.spacing(0.75),
+  "& .MuiToggleButton-root": { minBlockSize: 44, minInlineSize: 44, border: 0, borderRadius: theme.shape.borderRadius },
+  "& [data-editor-command-label]": { display: "none" },
+  "@container (min-width: 50rem)": {
+    "& [data-editor-command-label]": { display: "inline" },
+  },
+}));
+
+export const EditorMenuButton = styled(Button)(({ theme }) => ({
+  gap: theme.spacing(0.75),
+  paddingInline: theme.spacing(1),
+  color: theme.palette.text.primary,
 }));
 
 export const EditorColumns = styled("div")(({ theme }) => ({

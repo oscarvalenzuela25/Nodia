@@ -142,8 +142,11 @@ export function zoomAt(
   };
 }
 
-export function fitViewport(nodes: readonly Bounds[], size: Size, viewport: DiagramViewport): DiagramViewport | null {
-  if (!nodes.length || size.width <= 1 || size.height <= 1) return null;
+export function fitViewport(
+  nodes: readonly Bounds[], size: Size, viewport: DiagramViewport, bottomInset = 0,
+): DiagramViewport | null {
+  const visibleHeight = size.height - bottomInset;
+  if (!nodes.length || size.width <= 1 || visibleHeight <= 1) return null;
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -154,10 +157,10 @@ export function fitViewport(nodes: readonly Bounds[], size: Size, viewport: Diag
     right = Math.max(right, node.x + node.width);
     bottom = Math.max(bottom, node.y + node.height);
   }
-  const padding = Math.min(size.width, size.height, 360) * 0.09;
-  const zoom = clampZoom(Math.min(1, (size.width - 2 * padding) / Math.max(right - left, 1), (size.height - 2 * padding) / Math.max(bottom - top, 1)));
+  const padding = Math.min(size.width, visibleHeight, 360) * 0.09;
+  const zoom = clampZoom(Math.min(1, (size.width - 2 * padding) / Math.max(right - left, 1), (visibleHeight - 2 * padding) / Math.max(bottom - top, 1)));
   return {
-    pan: { ...viewport.pan, x: (right + left) / 2, y: (bottom + top) / 2 },
+    pan: { ...viewport.pan, x: (right + left) / 2, y: (bottom + top) / 2 + bottomInset / (2 * zoom) },
     zoom,
   };
 }

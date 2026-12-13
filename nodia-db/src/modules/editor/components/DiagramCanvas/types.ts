@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { DiagramDocument, DiagramEntityId, DiagramViewport } from "../../../library/domain/document";
 
 export type CanvasNodeKind = "table" | "note" | "area" | "view";
@@ -50,6 +50,8 @@ export interface DiagramCanvasProps {
   onRemoveEntity?(entity: CanvasEntity): void;
   onFocusSearch?(): void;
   onToggleConnector?(): void;
+  editorTools?: ReactNode;
+  shortcutsEnabled?: boolean;
   options?: CanvasOptions;
   ref?: Ref<DiagramCanvasHandle>;
 }

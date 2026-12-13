@@ -9,13 +9,37 @@ export const WorkspaceFrame = styled("div")(({ theme }) => ({
   "&[data-document=true]": { gap: theme.spacing(1) },
 }));
 
-export const DocumentBar = styled("header")(({ theme }) => ({
+export const DocumentBar = styled("div")(({ theme }) => ({
   display: "flex",
   alignItems: "center",
   minInlineSize: 0,
+  gap: theme.spacing(0.5),
+  "& .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
+  [theme.breakpoints.up("sm")]: { gap: theme.spacing(0.75) },
+}));
+
+export const DocumentSummary = styled("div")({
+  minInlineSize: 0,
+  "&[hidden]": { display: "none" },
+});
+
+export const DocumentMetadata = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "baseline",
   gap: theme.spacing(0.75),
-  "& .MuiButton-root, & .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
-  [theme.breakpoints.up("sm")]: { gap: theme.spacing(1.25) },
+  minInlineSize: 0,
+  "& > *": { minInlineSize: 0 },
+}));
+
+export const DocumentSaveStatus = styled("span")(({ theme }) => ({
+  ...theme.typography.caption,
+  display: "block",
+  color: theme.palette.text.secondary,
+  minInlineSize: 0,
+  overflow: "hidden",
+  whiteSpace: "nowrap",
+  textOverflow: "ellipsis",
+  "&[data-dirty='true']": { color: theme.palette.warning.main },
 }));
 
 export const PanelActions = styled("div")(({ theme }) => ({

@@ -4,6 +4,7 @@ import Button from "@mui/material/Button";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
+import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
@@ -24,7 +25,7 @@ const labels: Record<WorkspaceSurface, string> = {
 };
 const surfaces = ["header", "sidebar", "toolbar"] as const;
 
-export default function PresentationMenu({ canPresent = false }: { canPresent?: boolean }) {
+export default function PresentationMenu({ canPresent = false, floating = false }: { canPresent?: boolean; floating?: boolean }) {
   const { t } = useTranslation("workspace");
   const [search] = useSearchParams();
   const { pathname, hash } = useLocation();
@@ -98,28 +99,32 @@ export default function PresentationMenu({ canPresent = false }: { canPresent?: 
 
   const edge = theme.direction === "rtl" ? "left" : "right";
   const open = Boolean(anchor);
+  const label = t("view_options");
 
   return (
     <>
-      <Button
-        id={`${id}-trigger`}
-        ref={control}
-        variant="outlined"
-        startIcon={<TuneOutlined aria-hidden />}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={(event) => setAnchor(event.currentTarget)}
-        sx={{ minHeight: 44, bgcolor: "background.paper" }}
-      >
-        {t("view_options")}
-      </Button>
+      <Tooltip title={floating ? label : ""} placement="top" disableInteractive>
+        <Button
+          id={`${id}-trigger`}
+          ref={control}
+          variant={floating ? "text" : "outlined"}
+          aria-label={label}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          onClick={(event) => setAnchor(event.currentTarget)}
+          sx={{ minHeight: 44, gap: 0.75, px: 1, color: "text.primary", bgcolor: "background.paper" }}
+        >
+          <TuneOutlined fontSize="small" aria-hidden />
+          <span data-editor-command-label={floating ? "" : undefined}>{label}</span>
+        </Button>
+      </Tooltip>
       <Menu
         anchorEl={anchor}
         open={open}
         onClose={() => setAnchor(null)}
-        anchorOrigin={{ vertical: "bottom", horizontal: edge }}
-        transformOrigin={{ vertical: "top", horizontal: edge }}
+        anchorOrigin={{ vertical: floating ? "top" : "bottom", horizontal: edge }}
+        transformOrigin={{ vertical: floating ? "bottom" : "top", horizontal: edge }}
         transitionDuration={reduceMotion ? 0 : "auto"}
         slotProps={{ list: { id, "aria-labelledby": `${id}-trigger` } }}
       >

@@ -6,6 +6,8 @@ export const CanvasViewport = styled("section")(({ theme }) => ({
   minBlockSize: "clamp(21rem, 55dvh, 46rem)",
   flex: "1 1 auto",
   position: "relative",
+  containerType: "inline-size",
+  containerName: "diagram-canvas",
   isolation: "isolate",
   overflow: "hidden",
   "@supports (overflow: clip)": { overflow: "clip" },
@@ -345,14 +347,38 @@ export const CanvasActions = styled("div")(({ theme }) => ({
   position: "absolute",
   insetInline: theme.spacing(1),
   insetBlockEnd: theme.spacing(1),
-  display: "flex",
-  flexWrap: "wrap",
-  justifyContent: "space-between",
+  display: "grid",
+  gridTemplateAreas: '"pan viewport"',
+  gridTemplateColumns: "auto minmax(0, 1fr)",
+  alignItems: "end",
   rowGap: theme.spacing(0.75),
   columnGap: theme.spacing(1),
+  zIndex: 2,
   pointerEvents: "none",
-  "& > :last-child": { marginInlineStart: "auto" },
+  "&[data-with-tools=true]": { gridTemplateAreas: '"tools tools" "pan viewport"' },
+  "&[data-with-navigation=false]": {
+    gridTemplateAreas: '"tools"',
+    gridTemplateColumns: "minmax(0, 1fr)",
+  },
+  "@container diagram-canvas (max-width: 28rem)": {
+    insetInline: theme.spacing(0.5),
+    columnGap: theme.spacing(0.5),
+    "& [data-zoom-readout]": { paddingInline: theme.spacing(0.5) },
+  },
+  "@container diagram-canvas (min-width: 70rem)": {
+    "&[data-with-tools=true][data-with-navigation=true]": {
+      gridTemplateAreas: '"pan tools viewport"',
+      gridTemplateColumns: "minmax(15rem, 1fr) minmax(0, auto) minmax(15rem, 1fr)",
+    },
+  },
 }));
+
+export const CanvasToolsSlot = styled("div")({
+  gridArea: "tools",
+  justifySelf: "center",
+  minInlineSize: 0,
+  maxInlineSize: "100%",
+});
 
 export const CanvasButtonGroup = styled("div")(({ theme }) => ({
   display: "flex",
@@ -363,6 +389,8 @@ export const CanvasButtonGroup = styled("div")(({ theme }) => ({
   border: `1px solid ${theme.palette.divider}`,
   backgroundColor: theme.palette.background.paper,
   boxShadow: theme.shadows[3],
+  "&[data-dock-area=pan]": { gridArea: "pan", justifySelf: "start" },
+  "&[data-dock-area=viewport]": { gridArea: "viewport", justifySelf: "end", justifyContent: "flex-end" },
   "& .MuiIconButton-root, & .MuiButton-root": { minWidth: 44, minHeight: 44 },
   "& .MuiButton-root": { fontVariantNumeric: "tabular-nums", color: theme.palette.text.primary },
 }));

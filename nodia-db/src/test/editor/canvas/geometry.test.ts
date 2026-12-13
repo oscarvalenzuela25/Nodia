@@ -37,19 +37,22 @@ describe("diagram geometry", () => {
     expect(after.y).toBeCloseTo(target.y);
   });
 
-  it("fits a large scene from its physical bounds at mobile dimensions", () => {
+  it("fits a large scene at mobile dimensions and above the floating controls", () => {
     const nodes = [{ x: -300, y: -45, width: 220, height: 300 }, { x: 1794, y: 4700, width: 220, height: 250 }];
     const size = { width: 320, height: 420 };
-    const fitted = fitViewport(nodes, size, empty.viewport)!;
-    const clip = worldBounds(size, fitted);
+    for (const bottomInset of [0, 120]) {
+      const fitted = fitViewport(nodes, size, empty.viewport, bottomInset)!;
+      const clip = worldBounds(size, fitted);
+      const dockTop = worldPoint({ x: 0, y: size.height - bottomInset }, size, fitted).y;
 
-    expect(fitted.zoom).toBeLessThan(0.12);
-    for (const node of nodes) {
-      expect(intersects(clip, node)).toBe(true);
-      expect(node.x).toBeGreaterThanOrEqual(clip.x);
-      expect(node.y).toBeGreaterThanOrEqual(clip.y);
-      expect(node.x + node.width).toBeLessThanOrEqual(clip.x + clip.width);
-      expect(node.y + node.height).toBeLessThanOrEqual(clip.y + clip.height);
+      expect(fitted.zoom).toBeLessThan(0.12);
+      for (const node of nodes) {
+        expect(intersects(clip, node)).toBe(true);
+        expect(node.x).toBeGreaterThanOrEqual(clip.x);
+        expect(node.y).toBeGreaterThanOrEqual(clip.y);
+        expect(node.x + node.width).toBeLessThanOrEqual(clip.x + clip.width);
+        expect(node.y + node.height).toBeLessThanOrEqual(dockTop);
+      }
     }
   });
 

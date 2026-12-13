@@ -7,7 +7,8 @@ export interface WorkspaceDraft {
   accepted: DiagramDocument;
   diagram: DiagramDocument;
   name: string;
-  writeError?: StorageErrorCode | "name";
+  nameError?: boolean;
+  writeError?: { code: StorageErrorCode; dismissed?: boolean };
 }
 
 export function openWorkspaceDraft(saved: SavedDocument, session: string): WorkspaceDraft {
@@ -29,6 +30,7 @@ export function acceptWorkspaceWrite(current: WorkspaceDraft, attempt: Workspace
     saved,
     accepted: attempt.diagram,
     name: current.name === attempt.name ? saved.document.name : current.name,
+    nameError: current.name === attempt.name ? undefined : current.nameError,
     writeError: undefined,
   };
 }

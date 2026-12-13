@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 11,
+  "revision": 12,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. El candidato local reúne el encuadre para JSON históricos, la estructura de edición y el formato de intercambio con el inicio renovado, la biblioteca lateral, el recorrido interactivo y la preparación sin conexión en segundo plano. Persisten diferencias de plantillas y enlaces con el sitio anterior."
+    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. El candidato local reúne el encuadre para JSON históricos, la estructura de edición y el formato de intercambio con el inicio renovado, la biblioteca lateral, el recorrido interactivo y la preparación sin conexión en segundo plano. La cabecera plegable, las herramientas flotantes y la recuperación de guardado se verificaron en el candidato local. Persisten diferencias de plantillas y enlaces con el sitio anterior."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -36,7 +36,7 @@
       "docs/evidence/nodia-db-editor-parity-20261213.md",
       "docs/evidence/nodia-db-workspace-20261213.md"
     ],
-    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen."
+    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados."
   },
   "approval": null
 }
@@ -98,6 +98,12 @@ tabla resalta sus relaciones. En Estructura se puede abrir y editar
 la tabla. Son funciones de la SPA local, con los permisos y el
 alcance de ejecución descritos en esta ficha.
 
+La cabecera muestra estado y fecha de guardado. Las herramientas de
+archivo y edición flotan dentro del lienzo. Las flechas y el arrastre
+con Espacio desplazan la vista. Ante escritura denegada en una
+carpeta, el aviso se puede cerrar. El borrador conserva su estado
+pendiente y se puede descargar o guardar al autorizar la escritura.
+
 Importar sólo tras validar la entrada y seleccionar el efecto.
 La restauración de biblioteca presenta colisiones antes de guardar.
 Anexar desde el editor reasigna IDs en colisión y conserva las referencias.
@@ -129,3 +135,4 @@ al formato anterior en los casos de traslado.
 | 9 | [QA del candidato](../../../../evidence/nodia-db-navigation-20261212.md) | Acceso en demo y con sesión, paleta y modo compartidos y selector español/inglés verificados localmente. |
 | 10 | [Paridad del lienzo](../../../../evidence/nodia-db-editor-parity-20261213.md) | Apertura, estructura y formato de intercambio verificados en el candidato local. |
 | 11 | [Plan 120](../../../../mvp/120-nodia-db-migration-plan.md#inicio-biblioteca-y-recorrido-guiado--2026-12-13) · [QA local](../../../../evidence/nodia-db-workspace-20261213.md) | Biblioteca lateral, recorrido interactivo y preparación en segundo plano verificados en la rama de interfaz. |
+| 12 | [QA de cabecera y permisos](../../../../evidence/nodia-db-editor-parity-20261213.md#cabecera-atajos-y-permisos) | Cabecera, herramientas flotantes y recuperación de escritura verificadas en el candidato local. |

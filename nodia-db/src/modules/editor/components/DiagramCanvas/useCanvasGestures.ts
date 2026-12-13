@@ -334,6 +334,7 @@ export function useCanvasGestures(options: Options) {
 
   const onWheel = useEffectEvent((event: WheelEvent) => {
     if (event.ctrlKey || event.metaKey || event.deltaY === 0 || gesture.current) return;
+    if (event.target instanceof Element && event.target.closest("[data-canvas-dock]")) return;
     event.preventDefault();
     const target = pointerPoint(event, options.frame.current);
     const previous = wheel.current?.viewport ?? options.viewport;

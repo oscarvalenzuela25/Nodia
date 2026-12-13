@@ -1,9 +1,11 @@
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import CodeOutlined from "@mui/icons-material/CodeOutlined";
 import ControlCameraOutlined from "@mui/icons-material/ControlCameraOutlined";
+import FitScreenOutlined from "@mui/icons-material/FitScreenOutlined";
 import LinkOutlined from "@mui/icons-material/LinkOutlined";
 import FolderOpenOutlined from "@mui/icons-material/FolderOpenOutlined";
 import ListAltOutlined from "@mui/icons-material/ListAltOutlined";
+import PlaylistAddOutlined from "@mui/icons-material/PlaylistAddOutlined";
 import RuleOutlined from "@mui/icons-material/RuleOutlined";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import PanToolOutlined from "@mui/icons-material/PanToolOutlined";
@@ -34,6 +36,7 @@ import { EditorCommandError } from "../../domain/editorError";
 import { diagnoseDiagram, getDialect } from "../../domain/dialects";
 import CustomTypeDialog from "../CustomTypeDialog";
 import DiagramCanvas, { type CanvasEntity, type CanvasField, type DiagramCanvasHandle } from "../DiagramCanvas";
+import { CanvasButtonGroup } from "../DiagramCanvas/styles";
 import EditorDialog from "../EditorDialog";
 import EditorInspector, { type StructureKind, type StructureState } from "../EditorInspector";
 import { AnnotationDialog, EnumDialog, TypeDialog } from "../EntityDialogs";
@@ -42,7 +45,10 @@ import { ConstraintDialog, FieldDialog, TableDialog } from "../TableDialogs";
 import ViewDialog from "../ViewDialog";
 import WorkspaceTour from "../WorkspaceTour/WorkspaceTour";
 import DeferredDbml from "./DeferredDbml";
-import { CanvasSlot, CodePane, EditorColumns, EditorSurfaces, Inspector, InspectorFooter, InspectorHeading, ToolStrip, Workbench } from "./styles";
+import {
+  CanvasSlot, CodePane, EditorColumns, EditorMenuButton, EditorSurfaces, EditorToolGroups,
+  Inspector, InspectorFooter, InspectorHeading, Workbench,
+} from "./styles";
 import { EnginePanel, IssuesPanel, OptionsPanel, SearchPanel, TimelinePanel } from "./WorkbenchPanels";
 
 interface EditorWorkbenchProps {
@@ -57,6 +63,13 @@ interface EditorWorkbenchProps {
   initialTourStep?: number;
   onChange(expected: DiagramDocument, next: DiagramDocument): boolean;
   onSave(): void;
+  documentActions?: {
+    canSave: boolean;
+    busy: boolean;
+    onSaveAs(): void;
+    onDownload(): void;
+    onDetails(): void;
+  };
 }
 
 type Tool = "select" | "pan" | "link";
@@ -69,8 +82,9 @@ function isTypingTarget(target: EventTarget | null) {
 
 export default function EditorWorkbench({
   document, draftKey, exportName, showToolbar, showSidebar, presenting, presentation, navigationModal, initialTourStep, onChange, onSave,
+  documentActions,
 }: EditorWorkbenchProps) {
-  const { t } = useTranslation("editor");
+  const { t } = useTranslation(["editor", "canvas", "library", "workspace"]);
   const theme = useTheme();
   const desktop = useMediaQuery(theme.breakpoints.up("sm"));
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -108,7 +122,8 @@ export default function EditorWorkbench({
   }), [content]);
   const selection = selected.filter(({ kind, id }) => resourceIds[kind].has(id));
   const copyable = selection.filter(({ kind }) => kind !== "relationship");
-  const blockShortcuts = navigationModal || Boolean(overlay) || Boolean(menu) || (mobileInspect && !desktop) || presenting;
+  const blockingOverlay = navigationModal || Boolean(overlay || menu) || (mobileInspect && !desktop);
+  const blockShortcuts = blockingOverlay || presenting;
   const desktopSidebar = desktop && showSidebar && inspect;
   const mobileSidebar = !desktop && showSidebar && mobileInspect;
   const codeInSidebar = dbml && (desktopSidebar || mobileSidebar);
@@ -563,39 +578,85 @@ export default function EditorWorkbench({
     </>
   );
   const mobileDrawer = mobileSidebar && !overlay && !navigationModal;
-
-  return (
-    <Workbench aria-label={t("editor_label")}>
-      <ToolStrip role="group" aria-label={t("tools")}>
+  const editorTools = (showToolbar || presentation) ? (
+    <EditorToolGroups>
+      {showToolbar && (
+        <CanvasButtonGroup role="group" aria-label={t("tools")}>
+          <ToggleButtonGroup size="small" exclusive value={tool} aria-label={t("canvas_tool")}
+            onChange={(_, value: Tool | null) => { if (value) setTool(value); }}>
+            <Tooltip title={t("tool_select")} placement="top">
+              <ToggleButton value="select" aria-label={t("tool_select")}><ControlCameraOutlined fontSize="small" /></ToggleButton>
+            </Tooltip>
+            <Tooltip title={t("tool_pan_shortcut")} placement="top" describeChild>
+              <ToggleButton value="pan" aria-label={t("tool_pan")} aria-keyshortcuts="Space"><PanToolOutlined fontSize="small" /></ToggleButton>
+            </Tooltip>
+            <Tooltip title={t("tool_link")} placement="top">
+              <ToggleButton value="link" data-tour-target="link" aria-label={t("tool_link")}><LinkOutlined fontSize="small" /></ToggleButton>
+            </Tooltip>
+          </ToggleButtonGroup>
+          <Tooltip title={t("canvas:fit_view")} placement="top">
+            <IconButton aria-label={t("canvas:fit_view")} onClick={() => canvas.current?.fit()}>
+              <FitScreenOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={t("undo")} placement="top">
+            <span>
+              <IconButton aria-label={t("undo")} disabled={!history.position} onClick={() => undo(-1)}><UndoOutlined fontSize="small" /></IconButton>
+            </span>
+          </Tooltip>
+          <Tooltip title={t("redo")} placement="top">
+            <span>
+              <IconButton aria-label={t("redo")} disabled={history.position === history.entries.length} onClick={() => undo(1)}><RedoOutlined fontSize="small" /></IconButton>
+            </span>
+          </Tooltip>
+          {!desktopSidebar && <Tooltip title="DBML" placement="top">
+            <IconButton ref={dbmlButton} data-tour-target="dbml" aria-label="DBML" aria-expanded={dbml} onClick={toggleDbml}>
+              <CodeOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>}
+          {showSidebar && <Tooltip title={t("structure.title")} placement="top">
+            <IconButton aria-label={t("structure.title")} aria-expanded={desktopSidebar || mobileDrawer}
+              aria-controls={desktopSidebar || mobileDrawer ? inspectorId : undefined} onClick={toggleSidebar}>
+              <ViewSidebarOutlined fontSize="small" sx={{ transform: "scaleX(-1)" }} />
+            </IconButton>
+          </Tooltip>}
+        </CanvasButtonGroup>
+      )}
+      <CanvasButtonGroup role="group" aria-label={t("document_commands")}>
         {showToolbar && (
           <>
-            <Button variant="contained" data-tour-target="table" startIcon={<AddOutlined />} sx={{ width: { xs: "100%", sm: "auto" } }}
-              onClick={() => open({ kind: "table" })}>{t("table_add")}</Button>
-            <Button startIcon={<FolderOpenOutlined aria-hidden />} aria-haspopup="menu" aria-expanded={menu?.kind === "file"}
-              onClick={(event) => setMenu({ kind: "file", anchor: event.currentTarget })}>{t("file_menu")}</Button>
-            <Button aria-haspopup="menu" aria-expanded={menu?.kind === "add"} onClick={(event) => setMenu({ kind: "add", anchor: event.currentTarget })}>{t("add")}</Button>
-            <ToggleButtonGroup size="small" exclusive value={tool} aria-label={t("canvas_tool")}
-              onChange={(_, value: Tool | null) => { if (value) setTool(value); }}>
-              <ToggleButton value="select" aria-label={t("tool_select")} sx={{ minWidth: 44, minHeight: 44 }}><ControlCameraOutlined fontSize="small" /></ToggleButton>
-              <ToggleButton value="pan" aria-label={t("tool_pan")} sx={{ minWidth: 44, minHeight: 44 }}><PanToolOutlined fontSize="small" /></ToggleButton>
-              <ToggleButton value="link" data-tour-target="link" aria-label={t("tool_link")} sx={{ minWidth: 44, minHeight: 44 }}><LinkOutlined fontSize="small" /></ToggleButton>
-            </ToggleButtonGroup>
-            <IconButton aria-label={t("undo")} disabled={!history.position} onClick={() => undo(-1)}><UndoOutlined /></IconButton>
-            <IconButton aria-label={t("redo")} disabled={history.position === history.entries.length} onClick={() => undo(1)}><RedoOutlined /></IconButton>
-            {!desktopSidebar && <Button ref={dbmlButton} data-tour-target="dbml" startIcon={<CodeOutlined />}
-              aria-expanded={dbml} onClick={toggleDbml}>DBML</Button>}
-            {showSidebar && <Tooltip title={t("structure.title")}>
-              <IconButton aria-label={t("structure.title")} aria-expanded={desktopSidebar || mobileDrawer}
-                aria-controls={desktopSidebar || mobileDrawer ? inspectorId : undefined} onClick={toggleSidebar}>
-                <ViewSidebarOutlined sx={{ transform: "scaleX(-1)" }} />
+            <Tooltip title={t("table_add")} placement="top">
+              <IconButton color="primary" data-tour-target="table" aria-label={t("table_add")} onClick={() => open({ kind: "table" })}>
+                <AddOutlined fontSize="small" />
               </IconButton>
-            </Tooltip>}
-            <IconButton ref={moreButton} aria-label={t("more")} aria-haspopup="menu" aria-expanded={menu?.kind === "other"}
-              onClick={(event) => setMenu({ kind: "other", anchor: event.currentTarget })}><MoreHoriz /></IconButton>
+            </Tooltip>
+            <Tooltip title={t("file_menu")} placement="top">
+              <EditorMenuButton aria-label={t("file_menu")} aria-haspopup="menu" aria-expanded={menu?.kind === "file"}
+                onClick={(event) => setMenu({ kind: "file", anchor: event.currentTarget })}>
+                <FolderOpenOutlined fontSize="small" aria-hidden />
+                <span data-editor-command-label>{t("file_menu")}</span>
+              </EditorMenuButton>
+            </Tooltip>
+            <Tooltip title={t("add")} placement="top">
+              <EditorMenuButton aria-label={t("add")} aria-haspopup="menu" aria-expanded={menu?.kind === "add"}
+                onClick={(event) => setMenu({ kind: "add", anchor: event.currentTarget })}>
+                <PlaylistAddOutlined fontSize="small" aria-hidden />
+                <span data-editor-command-label>{t("add")}</span>
+              </EditorMenuButton>
+            </Tooltip>
+            <Tooltip title={t("more")} placement="top">
+              <IconButton ref={moreButton} aria-label={t("more")} aria-haspopup="menu" aria-expanded={menu?.kind === "other"}
+                onClick={(event) => setMenu({ kind: "other", anchor: event.currentTarget })}><MoreHoriz fontSize="small" /></IconButton>
+            </Tooltip>
           </>
         )}
         {presentation}
-      </ToolStrip>
+      </CanvasButtonGroup>
+    </EditorToolGroups>
+  ) : undefined;
+
+  return (
+    <Workbench aria-label={t("editor_label")} data-diagram-workbench>
       {error && !overlay && <Alert severity="error" onClose={() => setError(undefined)}>{error}</Alert>}
       <EditorColumns data-structure={desktopSidebar}>
         {desktopSidebar && (
@@ -615,6 +676,7 @@ export default function EditorWorkbench({
               onToggleConnector={() => changeOptions({ ...options, connector: options.connector === "orthogonal" ? "curved" : "orthogonal" })}
               onMove={(changes) => execute([{ type: "entities.move", positions: changes.map(({ entity, x, y }) => ({ ...entity, x, y })) }])}
               onResize={({ entity, width, height }) => resize(entity, width, height)}
+              editorTools={editorTools} shortcutsEnabled={!blockingOverlay}
               options={{ ...options, tool, showControls: showToolbar }} />
             {dbml && !codeInSidebar && !presenting && codePanel}
           </EditorSurfaces>
@@ -635,6 +697,8 @@ export default function EditorWorkbench({
         {inspector}
       </Drawer>}
       <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}
+        anchorOrigin={{ vertical: "top", horizontal: "left" }}
+        transformOrigin={{ vertical: "bottom", horizontal: "left" }}
         transitionDuration={reduceMotion ? 0 : undefined}
         slotProps={{ list: { "aria-label": t(menu?.kind === "add" ? "add" : menu?.kind === "file" ? "file_menu" : "more") } }}>
         {menu?.kind === "add" ? [
@@ -645,6 +709,22 @@ export default function EditorWorkbench({
           ...(dialect.hasEnums ? [<MenuItem key="enum" onClick={() => open({ kind: "enum" })}>{t("enum_add")}</MenuItem>] : []),
           ...(dialect.hasTypes ? [<MenuItem key="type" onClick={() => open({ kind: "type" })}>{t("type_add")}</MenuItem>] : []),
         ] : menu?.kind === "file" ? [
+          ...(documentActions ? [
+            <MenuItem key="save" disabled={!documentActions.canSave || documentActions.busy}
+              onClick={() => { setMenu(null); onSave(); }}>{t("library:save")}</MenuItem>,
+            <MenuItem key="save-as" disabled={documentActions.busy} onClick={() => {
+              setMenu(null);
+              documentActions.onSaveAs();
+            }}>{t("library:save_copy_title")}</MenuItem>,
+            <MenuItem key="download" disabled={documentActions.busy} onClick={() => {
+              setMenu(null);
+              documentActions.onDownload();
+            }}>{t("library:download")}</MenuItem>,
+            <MenuItem key="details" onClick={() => {
+              setMenu(null);
+              documentActions.onDetails();
+            }}>{t("workspace:document_details")}</MenuItem>,
+          ] : []),
           <MenuItem key="import" onClick={() => open({ kind: "import" })}>{t("import_command")}</MenuItem>,
           <MenuItem key="export" onClick={() => open({ kind: "export" })}>{t("export_command")}</MenuItem>,
           <MenuItem key="seeds" onClick={() => open({ kind: "seeds" })}>{t("seed_command")}</MenuItem>,

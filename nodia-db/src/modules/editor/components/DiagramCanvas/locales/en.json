@@ -66,6 +66,8 @@
   "move_up": "Move up",
   "move_down": "Move down",
   "pan_group": "Pan view",
+  "pan_keys": "Pan the view with the arrow keys",
+  "pan_shortcut": "{{action}} with {{key}}",
   "pan_left": "Pan view left",
   "pan_right": "Pan view right",
   "pan_up": "Pan view up",

@@ -451,6 +451,34 @@ respetan el tema efectivo y el diseño del espacio disponible.
 [QA](../QA/nodiaDB.md) · [Resultados del candidato](../evidence/nodia-db-workspace-20261213.md) ·
 [Configuración de Driver.js](https://driverjs.com/docs/configuration).
 
+### Cabecera y controles flotantes — 2026-12-13
+
+La cabecera común reúne la marca, el título del diagrama, el motor,
+los conteos y el estado de guardado. Cuando existe un guardado
+confirmado se muestra su fecha y hora localizadas. El botón a la
+izquierda del título pliega el resumen y conserva a la vista los
+cambios pendientes. Los selectores de idioma, paleta y modo mantienen
+su orden antes de Mis diagramas.
+
+Archivo, Añadir, Vista y las herramientas de edición flotan al pie del
+lienzo. Archivo da acceso a guardar, descargar y abrir los detalles
+del diagrama. La navegación y el zoom tienen sus propios grupos.
+Los grupos se acomodan al ancho del lienzo y el encuadre reserva el
+espacio que ocupan. Las flechas desplazan la vista como los botones
+de navegación. Mantener Espacio mientras se arrastra activa el
+desplazamiento temporal. Los controles muestran los atajos y los
+campos y diálogos conservan sus propias teclas.
+
+Abrir un archivo de carpeta requiere permiso de lectura. Guardarlo
+requiere permiso de escritura. Si falla el guardado, el editor
+conserva el borrador y el estado de cambios pendientes. La X oculta
+el aviso, que también ofrece descargar el borrador. La acción
+Autorizar y guardar solicita escritura mediante un gesto explícito.
+El aviso reaparece si falla un nuevo intento. Las notificaciones
+largas ajustan su texto al ancho y conservan el acceso a las acciones.
+[Regresión P03 y P07](../QA/nodiaDB.md) ·
+[Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md#cabecera-atajos-y-permisos).
+
 ## 6. CI/CD a Cloudflare
 
 ### 6.1. Contrato de CI y CD

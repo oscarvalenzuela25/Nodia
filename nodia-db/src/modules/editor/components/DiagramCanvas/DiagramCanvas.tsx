@@ -1,21 +1,10 @@
-import Add from "@mui/icons-material/Add";
-import ArrowDownward from "@mui/icons-material/ArrowDownward";
-import ArrowUpward from "@mui/icons-material/ArrowUpward";
-import ArrowBack from "@mui/icons-material/ArrowBack";
-import ArrowForward from "@mui/icons-material/ArrowForward";
-import AltRouteOutlined from "@mui/icons-material/AltRouteOutlined";
-import FitScreenOutlined from "@mui/icons-material/FitScreenOutlined";
-import Remove from "@mui/icons-material/Remove";
-import SearchOutlined from "@mui/icons-material/SearchOutlined";
-import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { DiagramViewport } from "../../../library/domain/document";
 import { CanvasDiagnostics } from "./CanvasDiagnostics";
+import { CanvasDock } from "./CanvasDock";
 import { CanvasNodes } from "./CanvasNodes";
 import { CanvasRelationship } from "./CanvasRelationship";
 import {
@@ -23,15 +12,17 @@ import {
   relationshipWires, resizeNode, safeCanvasColor, sceneFor, worldBounds, zoomAt,
 } from "./geometry";
 import type { Bounds, CanvasNode, Point, Size } from "./geometry";
-import {
-  Background, CanvasActions, CanvasButtonGroup, CanvasNotice, CanvasViewport, RectangleOverlay, VisuallyHidden,
-  WireLayer, World,
-} from "./styles";
+import { Background, CanvasNotice, CanvasViewport, RectangleOverlay, VisuallyHidden, WireLayer, World } from "./styles";
 import type { CanvasEntity, CanvasField, DiagramCanvasProps, SelectionModifiers } from "./types";
 import { useCanvasGestures } from "./useCanvasGestures";
 import { relationshipLabelBounds } from "./wireRouting";
 
-const directionIcons = [ArrowBack, ArrowUpward, ArrowDownward, ArrowForward] as const;
+const keyboardWidgets = [
+  "input", "textarea", "select", "[contenteditable]:not([contenteditable='false'])",
+  "[role='textbox']", "[role='combobox']", "[role='listbox']", "[role='menu']",
+  "[role='dialog']", "[role='tablist']", "[role='toolbar']", "[role='radiogroup']",
+  "[role='tree']", "[role='grid']", "[role='slider']", "[role='spinbutton']", "[data-dbml-panel]",
+].join(",");
 
 function sameViewport(first: DiagramViewport, second: DiagramViewport) {
   return first.zoom === second.zoom && first.pan.x === second.pan.x && first.pan.y === second.pan.y;
@@ -43,16 +34,19 @@ function measuredSize(element: HTMLElement): Size {
 
 export default function DiagramCanvas({
   document, selection, onSelectionChange, onMove, onResize, onViewportChange, onConnect, onActivate,
-  onToggleLock, onToggleCollapse, onDuplicateEntity, onRemoveEntity, onFocusSearch, onToggleConnector, options, ref,
+  onToggleLock, onToggleCollapse, onDuplicateEntity, onRemoveEntity, onFocusSearch, onToggleConnector,
+  editorTools, shortcutsEnabled = true, options, ref,
 }: DiagramCanvasProps) {
   const { t } = useTranslation("canvas");
   const theme = useTheme();
   const frame = useRef<HTMLElement>(null);
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 });
+  const [size, setSize] = useState<Size & { bottomInset: number }>({ width: 0, height: 0, bottomInset: 0 });
+  const [dockNode, setDockNode] = useState<HTMLDivElement | null>(null);
   const tool = options?.tool ?? "select";
   const [linkTool, setLinkTool] = useState(tool);
   const [linkSource, setLinkSource] = useState<CanvasField | null>(null);
   const [spacePan, setSpacePan] = useState(false);
+  const activeSpacePan = shortcutsEnabled && spacePan;
   const [announcement, setAnnouncement] = useState({ revision: 0, text: "" });
   const [focusRequest, setFocusRequest] = useState<{ entity: CanvasEntity; field?: CanvasField }>();
   if (linkTool !== tool) {
@@ -112,7 +106,7 @@ export default function DiagramCanvas({
   const snap = options?.snap ?? false;
   const viewport = useMemo(() => {
     const saved = { pan: document.viewport.pan, zoom: clampZoom(document.viewport.zoom) };
-    return opening ? fitViewport(opening.bounds, size, saved) ?? saved : saved;
+    return opening ? fitViewport(opening.bounds, size, saved, size.bottomInset) ?? saved : saved;
   }, [document.viewport, opening, size]);
 
   function announce(text: string) {
@@ -142,7 +136,15 @@ export default function DiagramCanvas({
     if (!node) return;
     const measure = () => {
       const measured = measuredSize(node);
-      setSize((previous) => previous.width === measured.width && previous.height === measured.height ? previous : measured);
+      const dockBounds = dockNode?.getBoundingClientRect();
+      const bottomInset = dockBounds?.height
+        ? Math.max(0, Math.min(measured.height - 2, node.getBoundingClientRect().bottom - dockBounds.top))
+        : 0;
+      setSize((previous) => (
+        previous.width === measured.width && previous.height === measured.height && previous.bottomInset === bottomInset
+          ? previous
+          : { ...measured, bottomInset }
+      ));
     };
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", measure);
@@ -154,8 +156,9 @@ export default function DiagramCanvas({
     }
     const observer = new ResizeObserver(measure);
     observer.observe(node);
+    if (dockNode) observer.observe(dockNode);
     return () => observer.disconnect();
-  }, []);
+  }, [dockNode]);
 
   const live = gestures.viewport;
   const clip = worldBounds(size, live);
@@ -233,7 +236,7 @@ export default function DiagramCanvas({
   }
 
   function fit() {
-    const fitted = fitViewport(framingBounds, size, gestures.currentViewport());
+    const fitted = fitViewport(framingBounds, size, gestures.currentViewport(), size.bottomInset);
     if (fitted) gestures.commitViewport(fitted);
   }
 
@@ -244,7 +247,14 @@ export default function DiagramCanvas({
 
   function center(bounds: Bounds) {
     const current = gestures.currentViewport();
-    gestures.commitViewport({ ...current, pan: { ...current.pan, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 } });
+    gestures.commitViewport({
+      ...current,
+      pan: {
+        ...current.pan,
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2 + size.bottomInset / (2 * current.zoom),
+      },
+    });
   }
 
   useImperativeHandle(ref, () => ({
@@ -292,12 +302,13 @@ export default function DiagramCanvas({
     const frameRect = node.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     const margin = 8;
+    const bottom = frameRect.bottom - size.bottomInset;
     const projectedX = targetRect.left < frameRect.left + margin ? targetRect.left - frameRect.left - margin
       : Math.max(0, targetRect.right - frameRect.right + margin);
     const projectedY = targetRect.top < frameRect.top + margin ? targetRect.top - frameRect.top - margin
-      : Math.max(0, targetRect.bottom - frameRect.bottom + margin);
+      : Math.max(0, targetRect.bottom - bottom + margin);
     const dx = targetRect.width <= frameRect.width - 2 * margin ? projectedX : 0;
-    const dy = targetRect.height <= frameRect.height - 2 * margin ? projectedY : 0;
+    const dy = targetRect.height <= frameRect.height - size.bottomInset - 2 * margin ? projectedY : 0;
     if (!dx && !dy) return;
     const current = gestures.currentViewport();
     gestures.commitViewport({
@@ -307,28 +318,18 @@ export default function DiagramCanvas({
   }
 
   function keyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!shortcutsEnabled || !(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     if (event.key === "Escape") {
       const stopped = gestures.escapeGesture();
       if (start) setLinkSource(null);
-      if (stopped || start) {
+      if (spacePan) setSpacePan(false);
+      if (stopped || start || spacePan) {
         event.preventDefault();
         event.stopPropagation();
       }
       return;
     }
     if (event.target !== event.currentTarget || event.altKey || event.metaKey || event.ctrlKey || event.nativeEvent.isComposing) return;
-    if (event.key === " ") {
-      event.preventDefault();
-      setSpacePan(true);
-      return;
-    }
-    const direction = directions.find(({ shortcut }) => shortcut === event.key);
-    if (direction) {
-      event.preventDefault();
-      if (movable.length && tool === "select") nudge(movable[0], direction, event.shiftKey);
-      else pan(direction, event.shiftKey);
-      return;
-    }
     if (event.key === "+" || event.key === "=" || event.key === "-") {
       event.preventDefault();
       zoom(event.key === "-" ? -1 : 1);
@@ -341,19 +342,45 @@ export default function DiagramCanvas({
     }
   }
 
-  const optionsHidden = !(options?.showControls ?? true);
-  const showMove = tool === "select" && movable.length > 0;
-  const viewportActions = [
-    { icon: Remove, label: "zoom_out", run: () => zoom(-1) },
-    { icon: Add, label: "zoom_in", run: () => zoom(1) },
-    { icon: FitScreenOutlined, label: "fit_view", run: fit },
-  ] as const;
+  const navigateOnKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (!shortcutsEnabled || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    const direction = directions.find(({ shortcut }) => shortcut === event.key);
+    if (!direction && event.key !== " ") return;
+    const node = frame.current;
+    const target = event.target;
+    if (!node || !(target instanceof Element) || target.closest(keyboardWidgets) || node.closest("[aria-hidden='true'],[inert]")) return;
+    const { body, documentElement } = node.ownerDocument;
+    const editor = node.closest("[data-diagram-workbench]") ?? node;
+    if (target !== body && target !== documentElement && !editor.contains(target)) return;
+    if (direction) {
+      event.preventDefault();
+      pan(direction, event.shiftKey);
+    } else if (!target.closest("button,a,[role='button'],summary")) {
+      event.preventDefault();
+      setSpacePan(true);
+    }
+  });
+
+  useEffect(() => {
+    const keyDown = (event: globalThis.KeyboardEvent) => navigateOnKey(event);
+    const releaseSpace = () => setSpacePan(false);
+    const keyUp = (event: globalThis.KeyboardEvent) => { if (event.key === " ") releaseSpace(); };
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp, true);
+    window.addEventListener("blur", releaseSpace);
+    return () => {
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp, true);
+      window.removeEventListener("blur", releaseSpace);
+    };
+  }, []);
+
+  const showNavigation = options?.showControls ?? true;
   const linkDraft = gestures.preview?.link;
   const linkAnchor = linkDraft ? scene.tables.get(linkDraft.start.tableId) : undefined;
   const linkY = linkDraft && linkAnchor ? fieldCenter(linkAnchor, linkDraft.start.fieldId) : null;
   const linkFromLeft = linkDraft && linkAnchor && (linkDraft.side === -1 ||
     (linkDraft.side === undefined && linkDraft.end.x < linkAnchor.x + linkAnchor.width / 2));
-  const connectorLabel = t(connector === "curved" ? "use_orthogonal_connectors" : "use_curved_connectors");
 
   function nodeView(node: CanvasNode) {
     const key = nodeKey(node);
@@ -375,12 +402,14 @@ export default function DiagramCanvas({
   return (
     <CanvasViewport
       ref={frame} aria-label={t("canvas_label")} tabIndex={0}
+      aria-keyshortcuts={shortcutsEnabled ? "ArrowLeft ArrowUp ArrowDown ArrowRight Space" : undefined}
       onFocusCapture={revealKeyboardFocus}
-      onBlur={(event) => { if (event.target === event.currentTarget) setSpacePan(false); }}
-      onKeyUp={(event) => { if (event.key === " ") setSpacePan(false); }}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSpacePan(false); }}
       onPointerDownCapture={(event) => {
+        const target = event.target;
+        if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest("[data-canvas-dock]")) return;
         gestures.clearMoveClick();
-        if (event.button !== 1 && (!spacePan || event.button !== 0)) return;
+        if (event.button !== 1 && (!activeSpacePan || event.button !== 0)) return;
         event.preventDefault();
         event.stopPropagation();
         gestures.startPan(event);
@@ -389,7 +418,8 @@ export default function DiagramCanvas({
       onPointerCancel={gestures.cancelPointer} onLostPointerCapture={gestures.cancelPointer}
     >
       <Background
-        data-pan={tool === "pan" || spacePan} data-link={tool === "link"} onPointerDown={gestures.backgroundDown}
+        data-pan={tool === "pan" || activeSpacePan} data-link={tool === "link" && !activeSpacePan}
+        onPointerDown={gestures.backgroundDown}
         style={options?.showGrid === false ? undefined : {
           backgroundImage: "radial-gradient(circle at center, var(--diagram-grid-color) 1px, transparent 1.4px)",
           backgroundSize: `${grid}px ${grid}px`, backgroundPosition: `${origin.x - grid / 2}px ${origin.y - grid / 2}px`,
@@ -446,43 +476,13 @@ export default function DiagramCanvas({
         </CanvasNotice>
       )}
       {options?.showDebugCoordinates && <CanvasDiagnostics frame={frame} viewport={live} clip={clip} linking={tool === "link"} />}
-      {!optionsHidden && (
-        <CanvasActions>
-          <CanvasButtonGroup role="group" dir="ltr" aria-label={t(showMove ? "move_group" : "pan_group")}>
-            {directions.map((direction, position) => {
-              const Icon = directionIcons[position];
-              return (
-                <IconButton
-                  key={direction.shortcut}
-                  aria-label={t(`${showMove ? "move" : "pan"}_${direction.label}`)}
-                  onClick={() => { if (showMove) nudge(movable[0], direction); else pan(direction); }}
-                >
-                  <Icon fontSize="small" aria-hidden />
-                </IconButton>
-              );
-            })}
-          </CanvasButtonGroup>
-          <CanvasButtonGroup role="group" aria-label={t("viewport_group")}>
-            {viewportActions.map(({ icon: Icon, label, run }) => (
-              <Tooltip key={label} title={t(label)}>
-                <IconButton type="button" aria-label={t(label)} onClick={run}>
-                  <Icon fontSize="small" aria-hidden />
-                </IconButton>
-              </Tooltip>
-            ))}
-            <Tooltip title={t("reset_view")}>
-              <Button type="button" aria-label={t("reset_view")} onClick={reset}>
-                {t("zoom_percentage", { percent: Math.round(live.zoom * 100) })}
-              </Button>
-            </Tooltip>
-            {onFocusSearch && <Tooltip title={t("search_diagram")}>
-              <IconButton aria-label={t("search_diagram")} onClick={onFocusSearch}><SearchOutlined fontSize="small" /></IconButton>
-            </Tooltip>}
-            {onToggleConnector && <Tooltip title={connectorLabel}>
-              <IconButton aria-label={connectorLabel} onClick={onToggleConnector}><AltRouteOutlined fontSize="small" /></IconButton>
-            </Tooltip>}
-          </CanvasButtonGroup>
-        </CanvasActions>
+      {(showNavigation || editorTools) && (
+        <CanvasDock ref={setDockNode} editorTools={editorTools} showNavigation={showNavigation}
+          compact={measured && size.width < 480} shortcutsEnabled={shortcutsEnabled} zoom={live.zoom} connector={connector}
+          onPan={pan}
+          onMoveSelection={tool === "select" && movable.length ? (direction) => nudge(movable[0], direction) : undefined}
+          onZoom={zoom} onFit={fit} onReset={reset} onSearch={onFocusSearch} onToggleConnector={onToggleConnector}
+        />
       )}
       <VisuallyHidden role="status" aria-live="polite">
         <span key={announcement.revision}>{announcement.text}</span>

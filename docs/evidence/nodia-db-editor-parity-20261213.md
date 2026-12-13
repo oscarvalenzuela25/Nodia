@@ -32,3 +32,29 @@ conserva el vínculo con una ruta de respaldo que puede quedar en
 parte detrás de las tablas. Esta ronda acredita el candidato local.
 Las diferencias de plantillas integradas y enlaces históricos siguen
 registradas en la [comparación anterior](nodia-db-parity-live-20261212.md).
+
+## Cabecera, atajos y permisos
+
+13 de diciembre de 2026. Candidato local sobre `c0c24bbf3`. La
+inspección de la pestaña abierta encontró un diagrama editable con
+escritura rechazada y cambios pendientes. Se descargó un borrador
+local para resguardo. La pestaña original siguió abierta sin volver a
+solicitar permisos. Los recorridos del ajuste usaron un origen local
+distinto y un diagrama sintético de 10 tablas y 8 relaciones.
+
+| Caso | Resultado observado |
+| --- | --- |
+| P07 · Cabecera y accesos | Chromium verificó plegar el resumen con clic, restaurarlo con Enter, abrir Archivo y Detalles y ocultar y recuperar las herramientas desde Vista. El panel Estructura siguió accesible. |
+| P07 · Teclado y puntero | La flecha de teclado desplazó la vista lo mismo que el botón correspondiente. La selección, sus coordenadas y las teclas de un campo de texto se conservaron. Chrome verificó que Espacio y arrastre desde una tabla mueven la cámara sin mover la tabla. |
+| P07 · Encuadre y tamaño | Chrome mostró las 10 tablas completas por encima de las barras tras Ajustar diagrama a 1573 × 909, 390 × 844 y 320 × 568, sin desbordamiento horizontal. A 1280 × 720, Chromium dejó 624 px de altura al lienzo y encuadró las 10 tablas. |
+| P01 y P07 · Recorrido del editor | A 320 px, Chrome abrió el recorrido desde Más acciones, resaltó Añadir tabla, Conectar campos y DBML y lo cerró con Escape. |
+| P03 · Escritura y aviso | Las pruebas con un controlador de archivo simulado comprobaron lectura, escritura denegada, cierre del aviso, conservación del borrador tras renombrar, reintento y guardado de la última revisión al otorgar permiso. La reautorización del archivo de la sesión original quedó pendiente. |
+| P03 · Recuperación desde la interfaz | Chrome abrió un archivo de laboratorio desde Mis diagramas en el sistema de archivos privado del origen. Con permisos simulados verificó que cerrar el aviso, seguir editando y rechazar otro intento conserva los bytes del archivo. Descargar borrador produjo un JSON. Autorizar y guardar modificó el archivo de laboratorio y actualizó la cabecera. Hubo dos solicitudes de escritura, ambas iniciadas mediante clic. |
+| P03 · Snackbar | Chrome comprobó el texto largo en claro y oscuro a 320 × 256, 390 × 844 y 1573 × 909. Las líneas conservaron el texto y quedaron dentro de la ventana. |
+
+Pasaron 217 pruebas, lint, tipado, build y la verificación del
+artefacto estático. El catálogo de conocimiento conservó su publicación
+aprobada tras validar la ficha candidata.
+[Menús flotantes](../../nodia-client/skills/modern-web-guidance/guides/ui-components/app-menus.md) ·
+[Ancho disponible](../../nodia-client/skills/modern-web-guidance/guides/css/size-aware-styling.md) ·
+[Arrastre](../../nodia-client/skills/modern-web-guidance/guides/ui-behaviors/drag.md).

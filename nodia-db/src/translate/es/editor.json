@@ -157,6 +157,8 @@
   "title": "Título",
   "tool_link": "Conectar campos",
   "tool_pan": "Desplazar el lienzo",
+  "tool_pan_shortcut": "Mantén Espacio y arrastra para desplazar el lienzo",
+  "document_commands": "Acciones del documento",
   "tool_select": "Seleccionar en el lienzo",
   "tools": "Herramientas del editor",
   "tour": "Recorrido del editor",

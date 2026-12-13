@@ -25,16 +25,35 @@ export const Header = styled("header")(({ theme }) => ({
     minBlockSize: theme.spacing(8),
     paddingInline: theme.spacing(3),
   },
-  [theme.breakpoints.up("md")]: { paddingInline: theme.spacing(4) },
+  [theme.breakpoints.up("md")]: { paddingInline: theme.spacing(4), flexWrap: "nowrap" },
+}));
+
+export const HeaderIdentity = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  gap: theme.spacing(0.5),
+  flex: "1 1 auto",
+  minInlineSize: 0,
+  [theme.breakpoints.up("md")]: { flexBasis: 0, gap: theme.spacing(1.5) },
 }));
 
 export const Brand = styled(Link)(productBrandStyle, ({ theme }) => ({
   display: "inline-flex",
   alignItems: "center",
+  flexShrink: 0,
   minBlockSize: 44,
   [theme.breakpoints.down("sm")]: { fontSize: "clamp(17px, 6vw, 25px)" },
   textDecoration: "none",
   "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 3 },
+}));
+
+export const HeaderDocumentSlot = styled("div")(({ theme }) => ({
+  flex: "1 1 auto",
+  minInlineSize: 0,
+  borderInlineStart: `1px solid ${theme.palette.divider}`,
+  paddingInlineStart: theme.spacing(0.25),
+  "&:empty": { display: "none" },
+  [theme.breakpoints.up("md")]: { paddingInlineStart: theme.spacing(0.75) },
 }));
 
 export const HeaderActionSlot = styled("div")({

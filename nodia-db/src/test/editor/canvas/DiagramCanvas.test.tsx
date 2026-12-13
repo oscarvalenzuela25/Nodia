@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { createRef, useState } from "react";
+import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vitest";
 import DiagramCanvas from "../../../modules/editor/components/DiagramCanvas";
@@ -27,8 +28,14 @@ const relationship: DiagramRelationship = {
 afterEach(() => vi.restoreAllMocks());
 
 async function setup(options?: CanvasOptions, {
-  viewport = document.viewport, nodes = tables, wires = [relationship],
-}: { viewport?: DiagramViewport; nodes?: DiagramTable[]; wires?: DiagramRelationship[] } = {}) {
+  viewport = document.viewport, nodes = tables, wires = [relationship], shortcutsEnabled = true, editorTools,
+}: {
+  viewport?: DiagramViewport;
+  nodes?: DiagramTable[];
+  wires?: DiagramRelationship[];
+  shortcutsEnabled?: boolean;
+  editorTools?: ReactNode;
+} = {}) {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(620);
   const i18n = createInstance();
@@ -42,14 +49,18 @@ async function setup(options?: CanvasOptions, {
   function CanvasFixture({ options }: { options?: CanvasOptions }) {
     const [selection, setSelection] = useState<CanvasEntity[]>([]);
     return (
-      <DiagramCanvas
-        document={{ ...document, viewport, content: { ...document.content, tables: nodes, relationships: wires } }}
-        ref={canvas}
-        selection={selection} onSelectionChange={setSelection}
-        onMove={onMove} onConnect={onConnect} onResize={onResize} onViewportChange={onViewportChange}
-        onActivate={onActivate}
-        options={options}
-      />
+      <section data-diagram-workbench="">
+        <button type="button">Table list item</button>
+        <input aria-label="Filter tables" />
+        <DiagramCanvas
+          document={{ ...document, viewport, content: { ...document.content, tables: nodes, relationships: wires } }}
+          ref={canvas}
+          selection={selection} onSelectionChange={setSelection}
+          onMove={onMove} onConnect={onConnect} onResize={onResize} onViewportChange={onViewportChange}
+          onActivate={onActivate}
+          options={options} shortcutsEnabled={shortcutsEnabled} editorTools={editorTools}
+        />
+      </section>
     );
   }
   const view = (options?: CanvasOptions) => <I18nextProvider i18n={i18n}><CanvasFixture options={options} /></I18nextProvider>;
@@ -76,17 +87,72 @@ it("commits one move after release and discards a canceled pointer", async () =>
   expect(onMove).toHaveBeenCalledExactlyOnceWith([{ entity: { kind: "table", id: 1 }, x: 30, y: 20 }]);
 });
 
-it("offers clickable movement and keeps number IDs distinct from text IDs", async () => {
+it("offers explicit selection movement and keeps number IDs distinct from text IDs", async () => {
   const { onMove } = await setup({ multiSelect: true, snap: true });
   fireEvent.click(screen.getByRole("button", { name: "Select orders" }));
   fireEvent.click(screen.getByRole("button", { name: "Select accounts" }));
   expect(screen.getByRole("button", { name: "Select orders" })).toHaveAttribute("aria-pressed", "true");
   expect(screen.getByRole("button", { name: "Select accounts" })).toHaveAttribute("aria-pressed", "true");
-  fireEvent.click(screen.getByRole("button", { name: "Move right" }));
+  fireEvent.click(screen.getByRole("button", { name: "Move selection" }));
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Move right" }));
   expect(onMove).toHaveBeenCalledExactlyOnceWith([
     { entity: { kind: "table", id: 1 }, x: 24, y: 0 },
     { entity: { kind: "table", id: "1" }, x: 364, y: 0 },
   ]);
+});
+
+it("pans with the same direction from the arrow keys and buttons even with a selection", async () => {
+  const { onMove, onViewportChange } = await setup();
+  const table = screen.getByRole("button", { name: "Select orders" });
+  fireEvent.click(table);
+  const panRight = screen.getByRole("button", { name: "Pan view right" });
+  expect(panRight).toHaveAttribute("aria-keyshortcuts", "ArrowRight");
+
+  const sidebar = screen.getByRole("button", { name: "Table list item" });
+  sidebar.focus();
+  expect(fireEvent.keyDown(sidebar, { key: "ArrowRight" })).toBe(false);
+  fireEvent.click(panRight);
+  expect(onViewportChange.mock.calls).toEqual([
+    [{ ...document.viewport, pan: { x: 48, y: 0 } }],
+    [{ ...document.viewport, pan: { x: 48, y: 0 } }],
+  ]);
+  expect(onMove).not.toHaveBeenCalled();
+  expect(table).toHaveAttribute("aria-pressed", "true");
+
+  const filter = screen.getByRole("textbox", { name: "Filter tables" });
+  filter.focus();
+  expect(fireEvent.keyDown(filter, { key: "ArrowRight" })).toBe(true);
+  expect(fireEvent.keyDown(filter, { key: " " })).toBe(true);
+  expect(onViewportChange).toHaveBeenCalledTimes(2);
+});
+
+it("holds Space to pan a drag over a table and releases it before moving the node", async () => {
+  const { onMove, onViewportChange } = await setup();
+  const frame = screen.getByRole("region", { name: "Diagram canvas" });
+  const grip = screen.getByRole("button", { name: "Move orders with the arrow keys" });
+  frame.focus();
+  expect(fireEvent.keyDown(frame, { key: " " })).toBe(false);
+  fireEvent.pointerDown(grip, { pointerId: 7, clientX: 20, clientY: 30, button: 0 });
+  fireEvent.pointerUp(grip, { pointerId: 7, clientX: 50, clientY: 50 });
+  expect(onViewportChange).toHaveBeenCalledExactlyOnceWith({ ...document.viewport, pan: { x: -30, y: -20 } });
+  expect(onMove).not.toHaveBeenCalled();
+
+  fireEvent.keyUp(frame, { key: " " });
+  fireEvent.pointerDown(grip, { pointerId: 8, clientX: 20, clientY: 30, button: 0 });
+  fireEvent.pointerUp(grip, { pointerId: 8, clientX: 50, clientY: 50 });
+  expect(onMove).toHaveBeenCalledExactlyOnceWith([{ entity: { kind: "table", id: 1 }, x: 30, y: 20 }]);
+});
+
+it("suspends arrow shortcuts for overlays and renders external tools without native navigation", async () => {
+  const { onViewportChange } = await setup({ showControls: false }, {
+    shortcutsEnabled: false,
+    editorTools: <button type="button">Exit presentation</button>,
+  });
+  const frame = screen.getByRole("region", { name: "Diagram canvas" });
+  expect(screen.getByRole("button", { name: "Exit presentation" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Fit diagram" })).not.toBeInTheDocument();
+  expect(fireEvent.keyDown(frame, { key: "ArrowRight" })).toBe(true);
+  expect(onViewportChange).not.toHaveBeenCalled();
 });
 
 it("links from the chosen source field to the referenced field through two button activations", async () => {

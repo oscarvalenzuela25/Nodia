@@ -74,6 +74,23 @@ desaparecer cuando la preparación termine correctamente.
    anotación con ID de texto y una relación compuesta. Verificar la
    recuperación de extensiones y la conservación de una edición
    realizada en el archivo proyectado.
+5. Plegar y desplegar el resumen desde la cabecera con puntero y
+   teclado. Comprobar título, estado pendiente y retorno del foco.
+   Acceder a Archivo, Añadir y Vista desde las barras flotantes.
+   Ajustar el esquema en escritorio y móvil y verificar que los
+   controles caben y las tablas encuadradas quedan por encima.
+6. Pulsar un botón de navegación y usar su flecha de teclado desde
+   el lienzo. Comparar el desplazamiento y las coordenadas de la
+   tabla seleccionada. Mantener Espacio y arrastrar desde una tabla.
+   Verificar los tooltips, la vuelta al modo anterior y las teclas
+   propias de un campo de texto o diálogo.
+7. Con una copia de laboratorio, abrir con permiso de lectura y
+   rechazar la escritura. Comprobar que el snackbar largo cabe en
+   móvil. Cerrar el aviso, seguir editando y descargar el borrador
+   desde Archivo. Verificar que el destino sigue intacto y
+   reaparece el aviso si se rechaza otro guardado. Otorgar permiso
+   con Autorizar y guardar y comprobar que se escribe la última
+   revisión y se actualiza el estado de la cabecera.
 
 [Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md).
 

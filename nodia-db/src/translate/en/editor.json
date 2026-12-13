@@ -157,6 +157,8 @@
   "title": "Title",
   "tool_link": "Connect fields",
   "tool_pan": "Pan the canvas",
+  "tool_pan_shortcut": "Hold Space and drag to pan the canvas",
+  "document_commands": "Document commands",
   "tool_select": "Select on canvas",
   "tools": "Editor tools",
   "tour": "Editor tour",
