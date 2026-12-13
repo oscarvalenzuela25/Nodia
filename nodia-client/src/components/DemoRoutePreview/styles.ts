@@ -131,15 +131,6 @@ export const ChatComposerFrame = styled("div")(({ theme }) => ({
   backgroundColor: theme.palette.background.paper,
 }));
 
-export const NewsWorkspace = styled("div")(({ theme }) => ({
-  display: "grid",
-  gap: theme.spacing(2),
-  alignContent: "start",
-  width: "100%",
-  maxWidth: 1120,
-  marginInline: "auto",
-}));
-
 export const PreviewSurface = styled("div")(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(1.5),
@@ -148,18 +139,6 @@ export const PreviewSurface = styled("div")(({ theme }) => ({
   border: `1px solid ${theme.palette.divider}`,
   borderRadius: theme.spacing(2),
   backgroundColor: theme.palette.background.paper,
-}));
-
-export const NewsMasthead = styled(PreviewSurface)(({ theme }) => ({
-  gap: theme.spacing(0.75),
-  borderInlineStart: `3px solid ${theme.palette.primary.main}`,
-  backgroundImage: `linear-gradient(115deg, ${alpha(theme.palette.primary.main, 0.09)}, transparent 65%)`,
-}));
-
-export const NewsGrid = styled("div")(({ theme }) => ({
-  display: "grid",
-  gap: theme.spacing(2),
-  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
 }));
 
 export const DocumentFrame = styled("div")(({ theme }) => ({

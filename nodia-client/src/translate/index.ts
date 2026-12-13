@@ -22,7 +22,6 @@ import nodiaAiErrorsEs from "./es/nodia_ai.json";
 import teacherEs from "./es/teacher.json";
 import nodiaCvEs from "./es/nodiaCv.json";
 import teacherStudyCalendarImportEs from "./es/teacher_study_calendar_import.json";
-import newsEs from "./es/news.json";
 import notificationsEs from "./es/notifications.json";
 
 // en
@@ -46,7 +45,6 @@ import nodiaAiErrorsEn from "./en/nodia_ai.json";
 import teacherEn from "./en/teacher.json";
 import nodiaCvEn from "./en/nodiaCv.json";
 import teacherStudyCalendarImportEn from "./en/teacher_study_calendar_import.json";
-import newsEn from "./en/news.json";
 import notificationsEn from "./en/notifications.json";
 
 export const SUPPORTED_LANGUAGES = ["es", "en"] as const;
@@ -104,7 +102,6 @@ const resources = {
     teacher: teacherEs,
     nodiaCv: nodiaCvEs,
     teacher_study_calendar_import: teacherStudyCalendarImportEs,
-    news: newsEs,
     notifications: notificationsEs,
   },
   en: {
@@ -128,7 +125,6 @@ const resources = {
     teacher: teacherEn,
     nodiaCv: nodiaCvEn,
     teacher_study_calendar_import: teacherStudyCalendarImportEn,
-    news: newsEn,
     notifications: notificationsEn,
   },
 };
@@ -161,7 +157,6 @@ i18n
       "teacher",
       "nodiaCv",
       "teacher_study_calendar_import",
-      "news",
       "notifications",
     ],
     defaultNS: "home",

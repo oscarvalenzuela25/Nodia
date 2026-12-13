@@ -1,11 +1,4 @@
-/* Font Faces */
-@font-face {
-  font-family: "Karmatic Arcade";
-  src: url("../assets/fonts/karmatic-arcade.ttf") format("truetype");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+@import "@nodia/ui-preferences/product-brand.css";
 
 /* Modern Minimal CSS Reset / Normalize */
 

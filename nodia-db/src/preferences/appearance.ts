@@ -1,13 +1,9 @@
 import { create } from "zustand";
-import { DEFAULT_THEME_ID, normalizeThemeType, resolveThemePreset } from "@nodia/ui-preferences/presets";
+import { DEFAULT_THEME_ID, isThemePresetId, normalizeThemeType, resolveThemePreset } from "@nodia/ui-preferences/presets";
+import { readSharedAppearance, writeSharedAppearance, type Appearance } from "@nodia/ui-preferences/appearance";
 import type { ThemeType } from "@nodia/ui-preferences/theme";
 
 export const appearanceStorageKey = "configStore";
-
-interface Appearance {
-  themeId: string;
-  themeType: ThemeType;
-}
 
 const defaultAppearance: Appearance = { themeId: DEFAULT_THEME_ID, themeType: "dark" };
 
@@ -20,6 +16,9 @@ function storedObject(raw: string | null): Record<string, unknown> | null {
 }
 
 export function readAppearance(): Appearance {
+  const shared = readSharedAppearance();
+  if (shared) return shared;
+
   try {
     const storage = window.localStorage;
     const config = storedObject(storage.getItem(appearanceStorageKey));
@@ -46,12 +45,14 @@ interface AppearanceState extends Appearance {
 }
 
 export const useAppearance = create<AppearanceState>((set, get) => {
-  function save(appearance: Appearance) {
-    const current = get();
-    if (appearance.themeId === current.themeId && appearance.themeType === current.themeType) {
+  function save(change: Partial<Appearance>) {
+    const { themeId, themeType } = get();
+    const appearance = { themeId, themeType, ...readSharedAppearance(), ...change };
+    if (appearance.themeId === themeId && appearance.themeType === themeType) {
       return false;
     }
     window.localStorage.setItem(appearanceStorageKey, JSON.stringify({ state: appearance, version: 0 }));
+    writeSharedAppearance(appearance);
     set(appearance);
     return true;
   }
@@ -59,11 +60,11 @@ export const useAppearance = create<AppearanceState>((set, get) => {
   return {
     ...readAppearance(),
     changeTheme(themeId) {
-      if (resolveThemePreset(themeId).id !== themeId) return false;
-      return save({ themeId, themeType: get().themeType });
+      if (!isThemePresetId(themeId)) return false;
+      return save({ themeId });
     },
     changeMode(themeType) {
-      return save({ themeId: get().themeId, themeType });
+      return save({ themeType });
     },
   };
 });

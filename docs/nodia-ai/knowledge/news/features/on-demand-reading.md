@@ -4,11 +4,11 @@
   "document_id": "news.on-demand-reading",
   "product_id": "news",
   "kind": "feature",
-  "revision": 11,
-  "document_status": "draft",
+  "revision": 12,
+  "document_status": "retired",
   "implementation": {
-    "status": "implemented",
-    "notes": "La primera entrega RSS queda como antecedente. Client abre la vista personal con sesión válida y el GET de compatibilidad devuelve una lista vacía."
+    "status": "retired",
+    "notes": "Noticias se retiró de Client, Server y del catálogo de conocimiento. Los resultados siguientes corresponden a versiones anteriores."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",

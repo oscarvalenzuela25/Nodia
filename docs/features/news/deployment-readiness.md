@@ -1,5 +1,7 @@
 # Noticias — preparación y entrega
 
+> Procedimiento histórico. [Retiro de Noticias](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
+
 ## Acceso de Client a Noticias personales
 
 El ajuste de [Plan105 §19](../../mvp/105-on-demand-tech-news.md#19-noticias-con-sesión-y-ajuste-de-inicio--2026-11-19)

@@ -1,5 +1,14 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB y Noticias — 2026-12-12.** El candidato desde development
+incorpora Nodia DB debajo de Inicio y comparte paleta y modo entre
+Client y DB. Chrome verificó demo, sesión sintética, enlace al editor
+y recuperación de la preferencia. Server y Client retiran Noticias.
+El comparativo funcional encontró diferencias de plantillas, importación
+inversa y servicios históricos. [QA del candidato](../evidence/nodia-db-navigation-20261212.md) ·
+[Paridad entre sitios publicados](../evidence/nodia-db-parity-live-20261212.md) ·
+[Retiro de Noticias](105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
+
 **Nodia DB — DB-06, 2026-12-12.** La CI prepara un candidato estático
 con manifiesto y digest. Cloudflare tiene un proyecto Direct Upload
 independiente del legado. Se ensayó el rollback de dos versiones en

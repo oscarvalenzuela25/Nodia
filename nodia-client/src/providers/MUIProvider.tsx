@@ -1,10 +1,11 @@
-import { useMemo, type FC, type PropsWithChildren } from "react";
+import { useEffect, useMemo, type FC, type PropsWithChildren } from "react";
 import { CssBaseline } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { createNodiaTheme } from "@nodia/ui-preferences/theme";
+import { observeSharedAppearance } from "@nodia/ui-preferences/appearance";
 import { Toaster } from "sileo";
 import useThemeType from "../hooks/useThemeType";
-import useThemeStore from "../store/configStore";
+import useThemeStore, { restoreSharedAppearance } from "../store/configStore";
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { esES, enUS } from "@mui/x-date-pickers/locales";
@@ -22,6 +23,7 @@ const MUIProvider: FC<Props> = ({ children }) => {
     () => createNodiaTheme(themeId, themeType),
     [themeId, themeType],
   );
+  useEffect(() => observeSharedAppearance(restoreSharedAppearance), []);
 
   return (
     <ThemeProvider theme={theme}>

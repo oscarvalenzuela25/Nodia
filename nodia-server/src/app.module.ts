@@ -40,7 +40,6 @@ import { RentalModule } from './rental-common/rental.module.js';
 import { NodiaAiModule } from './nodia-ai/nodia-ai.module.js';
 import { NodiaAiPreferenceModule } from './nodia-ai-preference/nodia-ai-preference.module.js';
 import { TeacherModule } from './teacher/teacher.module.js';
-import { NewsModule } from './news/news.module.js';
 import { NodiaCvModule } from './nodia-cv/nodia-cv.module.js';
 
 @Module({
@@ -78,7 +77,6 @@ import { NodiaCvModule } from './nodia-cv/nodia-cv.module.js';
     NodiaAiModule,
     NodiaAiPreferenceModule,
     TeacherModule,
-    NewsModule,
     NodiaCvModule,
   ],
   controllers: [AppController],

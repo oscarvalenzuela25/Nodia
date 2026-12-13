@@ -1,6 +1,6 @@
 # ADR-105 — Noticias públicas y acceso separado por fuente
 
-> Estado: propuesto
+> Estado: histórico tras el [retiro de Noticias](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12)
 > Fecha:2026-11-16
 
 El corte posterior de Noticias personales separa las conexiones privadas por

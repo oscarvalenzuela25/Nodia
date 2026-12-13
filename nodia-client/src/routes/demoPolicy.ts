@@ -1,6 +1,5 @@
 import { BUSINESS_ROUTE } from "../modules/business/constants/routes";
 import { PERSONAL_FINANCE_ROUTE } from "../modules/finances/constants/routes";
-import { NEWS_ROUTE } from "../modules/news/constants/routes";
 import { NODIA_AI_ROUTE } from "../modules/nodiaAi/constants/routes";
 import { NODIA_CV_ROUTE } from "../modules/nodiaCv/constants/routes";
 import { NOTIFICATIONS_ROUTE } from "../modules/notifications/constants/routes";
@@ -13,14 +12,13 @@ export interface DemoDestination {
   key: string;
   labelKey: string;
   group: "products" | "settings";
-  preview?: "chat" | "news" | "teacher";
+  preview?: "chat" | "teacher";
   localPreview?: true;
 }
 
 /** Public presentation only. Session authorization never reads this catalog. */
 export const DEMO_DESTINATIONS: readonly DemoDestination[] = [
   { path: NODIA_AI_ROUTE, key: "nodia_ai", labelKey: "modules:routes.nodia_ai", group: "products", preview: "chat" },
-  { path: NEWS_ROUTE, key: "news", labelKey: "layout:menu_news", group: "products", preview: "news" },
   { path: NODIA_TEACHER_ROUTE, key: "nodia_teacher", labelKey: "modules:routes.nodia_teacher", group: "products", preview: "teacher" },
   { path: NODIA_CV_ROUTE, key: "nodia_cv", labelKey: "modules:routes.nodia_cv", group: "products" },
   { path: BUSINESS_ROUTE, key: "business", labelKey: "modules:routes.business", group: "products" },
