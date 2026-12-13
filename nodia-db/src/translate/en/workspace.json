@@ -1,9 +1,13 @@
 {
   "offline": {
-    "preparing": "Preparing offline tools…",
-    "ready": "Ready to work offline in this tab",
-    "failed": "Some offline tools are missing.",
-    "unsupported": "Some tools require a connection in this browser."
+    "failed": "Some offline tools are missing."
+  },
+  "welcome": {
+    "title": "Design your databases",
+    "description": "Model tables and relationships on the canvas. Save your diagrams in the browser or in a local folder.",
+    "projects": "Projects",
+    "tasks": "Tasks",
+    "members": "Members"
   },
   "share": {
     "error": "Could not open link",

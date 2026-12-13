@@ -1,9 +1,13 @@
 {
   "offline": {
-    "preparing": "Preparando herramientas sin conexión…",
-    "ready": "Puedes trabajar sin conexión en esta pestaña",
-    "failed": "Faltan herramientas para trabajar sin conexión.",
-    "unsupported": "Algunas herramientas requieren conexión en este navegador."
+    "failed": "Faltan herramientas para trabajar sin conexión."
+  },
+  "welcome": {
+    "title": "Diseña tus bases de datos",
+    "description": "Modela tablas y relaciones en el lienzo. Guarda tus diagramas en el navegador o en una carpeta local.",
+    "projects": "Proyectos",
+    "tasks": "Tareas",
+    "members": "Integrantes"
   },
   "share": {
     "error": "Error al abrir el enlace",

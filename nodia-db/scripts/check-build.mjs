@@ -27,7 +27,7 @@ for (const { path, integrity } of assets) {
   assert(bytes.length <= 2 * 1024 * 1024);
   size += bytes.length;
 }
-for (const tool of ["FormatDialogs", "visual", "DbmlPanel", "backupArchive", "readJson.worker",
+for (const tool of ["driver.js", "FormatDialogs", "visual", "DbmlPanel", "backupArchive", "readJson.worker",
   "parse.worker", "readSql.worker", "writeSql.worker", "writeText.worker", "writeInterchange.worker", "seed.worker"]) {
   assert([...paths].some((path) => path.startsWith("/assets/" + tool + "-")), "Missing offline tool " + tool);
 }
@@ -43,6 +43,7 @@ assert(!runtimeFile, "The deployment contains only static assets");
 const attribution = await readFile(new URL("licenses/tweakcn.txt", output));
 assert.deepEqual(attribution, await readFile(require.resolve("@nodia/ui-preferences/licenses/tweakcn.txt")));
 for (const [name, path] of Object.entries({
+  "driver-js.txt": "driver.js/license",
   "dbml-parse.txt": "@dbml/parse/LICENSE",
   "lodash-es.txt": "lodash-es/LICENSE",
   "luxon.txt": "luxon/LICENSE.md",

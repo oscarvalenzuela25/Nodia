@@ -40,9 +40,10 @@ import { AnnotationDialog, EnumDialog, TypeDialog } from "../EntityDialogs";
 import RelationshipDialog from "../RelationshipDialog";
 import { ConstraintDialog, FieldDialog, TableDialog } from "../TableDialogs";
 import ViewDialog from "../ViewDialog";
+import WorkspaceTour from "../WorkspaceTour/WorkspaceTour";
 import DeferredDbml from "./DeferredDbml";
 import { CanvasSlot, CodePane, EditorColumns, EditorSurfaces, Inspector, InspectorFooter, InspectorHeading, ToolStrip, Workbench } from "./styles";
-import { EnginePanel, IssuesPanel, OptionsPanel, SearchPanel, TimelinePanel, TourPanel } from "./WorkbenchPanels";
+import { EnginePanel, IssuesPanel, OptionsPanel, SearchPanel, TimelinePanel } from "./WorkbenchPanels";
 
 interface EditorWorkbenchProps {
   document: DiagramDocument;
@@ -76,6 +77,7 @@ export default function EditorWorkbench({
   const canvas = useRef<DiagramCanvasHandle>(null);
   const dbmlButton = useRef<HTMLButtonElement>(null);
   const structureCodeButton = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
   const clipboardRequest = useRef(0);
   const inspectorId = useId();
   const inspectorTitleId = useId();
@@ -495,7 +497,9 @@ export default function EditorWorkbench({
       case "export":
       case "seeds": return <DeferredFormatDialog kind={overlay.kind} onClose={close} view={options}
         document={exportName?.trim() ? { ...document, name: exportName.trim() } : document} />;
-      case "tour": return <TourPanel initialStep={initialTourStep ?? 1} close={close} />;
+      case "tour": return showToolbar && !navigationModal && (
+        <WorkspaceTour surface="editor" initialStep={initialTourStep} onClose={close} returnFocus={moreButton} />
+      );
       case "catalog": return <CustomTypeDialog types={typesFor(catalog, document.database)} onClose={close} error={error}
         onSave={(entries) => {
           const next = { ...catalog, [document.database]: entries };
@@ -546,7 +550,9 @@ export default function EditorWorkbench({
           onChange={(_, value: "code" | "structure" | null) => { if (value) changeSurface(value === "code"); }}
           aria-label={t("structure.surface")}>
           <ToggleButton value="structure" data-dbml-action><ListAltOutlined fontSize="small" />{t("structure.title")}</ToggleButton>
-          <ToggleButton value="code" ref={structureCodeButton}><CodeOutlined fontSize="small" />DBML</ToggleButton>
+          <ToggleButton value="code" ref={structureCodeButton} data-tour-target={desktopSidebar ? "dbml" : undefined}>
+            <CodeOutlined fontSize="small" />DBML
+          </ToggleButton>
         </ToggleButtonGroup>
         <Tooltip title={t("issues")}>
           <IconButton aria-label={t("issues")} data-dbml-action onClick={() => open({ kind: "issues" })}>
@@ -563,7 +569,7 @@ export default function EditorWorkbench({
       <ToolStrip role="group" aria-label={t("tools")}>
         {showToolbar && (
           <>
-            <Button variant="contained" startIcon={<AddOutlined />} sx={{ width: { xs: "100%", sm: "auto" } }}
+            <Button variant="contained" data-tour-target="table" startIcon={<AddOutlined />} sx={{ width: { xs: "100%", sm: "auto" } }}
               onClick={() => open({ kind: "table" })}>{t("table_add")}</Button>
             <Button startIcon={<FolderOpenOutlined aria-hidden />} aria-haspopup="menu" aria-expanded={menu?.kind === "file"}
               onClick={(event) => setMenu({ kind: "file", anchor: event.currentTarget })}>{t("file_menu")}</Button>
@@ -572,18 +578,19 @@ export default function EditorWorkbench({
               onChange={(_, value: Tool | null) => { if (value) setTool(value); }}>
               <ToggleButton value="select" aria-label={t("tool_select")} sx={{ minWidth: 44, minHeight: 44 }}><ControlCameraOutlined fontSize="small" /></ToggleButton>
               <ToggleButton value="pan" aria-label={t("tool_pan")} sx={{ minWidth: 44, minHeight: 44 }}><PanToolOutlined fontSize="small" /></ToggleButton>
-              <ToggleButton value="link" aria-label={t("tool_link")} sx={{ minWidth: 44, minHeight: 44 }}><LinkOutlined fontSize="small" /></ToggleButton>
+              <ToggleButton value="link" data-tour-target="link" aria-label={t("tool_link")} sx={{ minWidth: 44, minHeight: 44 }}><LinkOutlined fontSize="small" /></ToggleButton>
             </ToggleButtonGroup>
             <IconButton aria-label={t("undo")} disabled={!history.position} onClick={() => undo(-1)}><UndoOutlined /></IconButton>
             <IconButton aria-label={t("redo")} disabled={history.position === history.entries.length} onClick={() => undo(1)}><RedoOutlined /></IconButton>
-            {!desktopSidebar && <Button ref={dbmlButton} startIcon={<CodeOutlined />} aria-expanded={dbml} onClick={toggleDbml}>DBML</Button>}
+            {!desktopSidebar && <Button ref={dbmlButton} data-tour-target="dbml" startIcon={<CodeOutlined />}
+              aria-expanded={dbml} onClick={toggleDbml}>DBML</Button>}
             {showSidebar && <Tooltip title={t("structure.title")}>
               <IconButton aria-label={t("structure.title")} aria-expanded={desktopSidebar || mobileDrawer}
                 aria-controls={desktopSidebar || mobileDrawer ? inspectorId : undefined} onClick={toggleSidebar}>
                 <ViewSidebarOutlined sx={{ transform: "scaleX(-1)" }} />
               </IconButton>
             </Tooltip>}
-            <IconButton aria-label={t("more")} aria-haspopup="menu" aria-expanded={menu?.kind === "other"}
+            <IconButton ref={moreButton} aria-label={t("more")} aria-haspopup="menu" aria-expanded={menu?.kind === "other"}
               onClick={(event) => setMenu({ kind: "other", anchor: event.currentTarget })}><MoreHoriz /></IconButton>
           </>
         )}

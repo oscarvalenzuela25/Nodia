@@ -106,6 +106,7 @@ function writeDocument(transaction: IDBTransaction, document: DiagramDocument): 
     name: document.name,
     database: document.database,
     lastModified: document.metadata.lastModified,
+    tableCount: document.content.tables.length,
     revision,
   };
   transaction.objectStore(documents).put(saved, addressKey(document));

@@ -425,6 +425,32 @@ shell MUI del editor. Conservar decisiones y enlaces en el ticket. Guardar captu
 [Regresión P04, P05, P07, P09 y P10](../QA/nodiaDB.md) ·
 [Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md).
 
+### Inicio, biblioteca y recorrido guiado — 2026-12-13
+
+El área bajo la cabecera muestra la cuadrícula de puntos hasta los
+bordes. El inicio pone las acciones Crear diagrama, Importar esquema y
+Recorrido del editor junto a una ilustración de un esquema relacional.
+La cuadrícula del documento abierto sigue la opción propia del lienzo.
+
+**Mis diagramas** abre un drawer derecho de altura completa, situado
+después del selector de modo. El acceso compacto conserva su nombre
+accesible. La biblioteca reúne Carpeta local y Almacenamiento del
+navegador en secciones plegables, con búsqueda común por nombre, archivo
+o motor. Los permisos, la apertura y las acciones de cada fila siguen su
+origen. Las filas muestran la cantidad de tablas cuando está disponible
+en su metadato. La búsqueda conserva su valor al cambiar de ancho.
+Importar archivo y Descargar respaldo ZIP quedan al pie del drawer.
+
+El recorrido a demanda usa Driver.js y destaca controles que se pueden
+accionar. En el inicio muestra creación, biblioteca e importación. En el
+editor muestra Añadir tabla, Conectar campos y DBML. La persona puede
+avanzar, retroceder, cerrar y reiniciar. Escape restaura el foco.
+Los scripts diferidos se preparan en segundo plano. Si la preparación
+falla, el editor muestra el reintento. La cuadrícula y el drawer
+respetan el tema efectivo y el diseño del espacio disponible.
+[QA](../QA/nodiaDB.md) · [Resultados del candidato](../evidence/nodia-db-workspace-20261213.md) ·
+[Configuración de Driver.js](https://driverjs.com/docs/configuration).
+
 ## 6. CI/CD a Cloudflare
 
 ### 6.1. Contrato de CI y CD

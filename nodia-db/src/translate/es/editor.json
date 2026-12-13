@@ -161,6 +161,7 @@
   "tools": "Herramientas del editor",
   "tour": "Recorrido del editor",
   "tour_step": "Paso {{step}} de {{total}}",
+  "tour_load_error": "No pudimos cargar el recorrido. Reintenta.",
   "type_add": "Añadir tipo o dominio",
   "type_composite": "Tipo compuesto",
   "type_domain": "Dominio",
@@ -310,15 +311,27 @@
     "import": "Importar esquema"
   },
   "tour_steps": {
-    "1": {
+    "create": {
+      "title": "Empieza un diagrama",
+      "content": "Pulsa Crear diagrama para elegir el motor y dónde guardarlo."
+    },
+    "library": {
+      "title": "Encuentra tus diagramas",
+      "content": "Abre la biblioteca para buscar diagramas del navegador o conectar una carpeta local."
+    },
+    "import": {
+      "title": "Parte de un esquema existente",
+      "content": "Revisa un archivo JSON, DDB, DBML o SQL antes de convertirlo en un diagrama."
+    },
+    "table": {
       "title": "Crea la primera tabla",
       "content": "Pulsa Añadir tabla para crear una entidad. Selecciónala y añade campos desde Estructura."
     },
-    "2": {
+    "link": {
       "title": "Conecta las tablas",
-      "content": "Usa Conectar campos en el lienzo o Añadir relación para elegir pares de campos desde el formulario."
+      "content": "Activa Conectar campos y elige los dos campos en el lienzo. También puedes definir la relación desde Añadir."
     },
-    "3": {
+    "dbml": {
       "title": "Edita con DBML",
       "content": "Abre DBML para editar el esquema como texto. Revisa los problemas antes de aplicar los cambios."
     }

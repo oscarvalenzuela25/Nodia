@@ -161,6 +161,7 @@
   "tools": "Editor tools",
   "tour": "Editor tour",
   "tour_step": "Step {{step}} of {{total}}",
+  "tour_load_error": "Could not load the tour. Try again.",
   "type_add": "Add type or domain",
   "type_composite": "Composite type",
   "type_domain": "Domain",
@@ -310,15 +311,27 @@
     "import": "Import schema"
   },
   "tour_steps": {
-    "1": {
+    "create": {
+      "title": "Start a diagram",
+      "content": "Use this button to choose a database engine and where to save the schema."
+    },
+    "library": {
+      "title": "Find your diagrams",
+      "content": "Open the library to find diagrams saved in your browser or connect a local folder."
+    },
+    "import": {
+      "title": "Start from an existing schema",
+      "content": "Review a JSON, DDB, DBML or SQL file before turning it into a diagram."
+    },
+    "table": {
       "title": "Create your first table",
       "content": "Choose Add table to create an entity. Select it and add fields in Structure."
     },
-    "2": {
+    "link": {
       "title": "Connect your tables",
-      "content": "Use Connect fields on the canvas or Add relationship to choose field pairs in the form."
+      "content": "Turn on Connect fields and choose the two fields on the canvas. You can also define the relationship from Add."
     },
-    "3": {
+    "dbml": {
       "title": "Edit with DBML",
       "content": "Open DBML to edit the schema as text. Review any issues before applying changes."
     }
