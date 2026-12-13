@@ -4,7 +4,7 @@ import { QueryFailedError } from 'typeorm';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
 import type { EcommerceListingDetailDto } from '../dto/ecommerce-listing.dto.js';
 import { writeEcommerceAudit } from '../ecommerce-audit.js';
-import { EcommerceAuthority } from '../ecommerce-authority.service.js';
+import { EcommerceAuthority, type EcommerceStoreTransaction } from '../ecommerce-authority.service.js';
 import { runEcommerceCommand } from '../ecommerce-command.js';
 import { ecommerceError } from '../ecommerce-errors.js';
 import { EcommerceListingRepository } from '../ecommerce-listing.repository.js';
@@ -14,6 +14,13 @@ import type {
   EcommercePublicationSummaryDto, PublicationIssue,
 } from './ecommerce-publication.dto.js';
 import { catalogSnapshot, EcommercePublicationRepository } from './ecommerce-publication.repository.js';
+
+function canPublishStorefrontListing(scope: EcommerceStoreTransaction, hasCanonicalDomain: boolean): boolean {
+  if (scope.reference) {
+    return scope.reference.activeStoreId === scope.store.id && scope.store.state === 'draft' && !hasCanonicalDomain;
+  }
+  return hasCanonicalDomain && (scope.store.state === 'active' || scope.store.state === 'paused');
+}
 
 function publicationIssues(
   listing: EcommerceListingDetailDto, canServeStore: boolean, eligibleVariants: number, mediaReady: boolean,
@@ -63,7 +70,7 @@ export class EcommercePublicationsUseCase {
       const { images, ready } = await this.publications.gallery(scope, listing.id);
       const revisions = await this.publications.history(scope, listing.id);
       const { variants } = catalogSnapshot(detail, images);
-      const canServe = state.hasCanonicalDomain && ['active', 'paused'].includes(scope.store.state);
+      const canServe = canPublishStorefrontListing(scope, state.hasCanonicalDomain);
       return {
         businessId: scope.businessId, storeId: scope.store.id, listingId: listing.id,
         listingVersion: listing.version, storeState: scope.store.state, hasCanonicalDomain: state.hasCanonicalDomain,
@@ -134,7 +141,7 @@ export class EcommercePublicationsUseCase {
         const current = await this.listings.detail(scope, listing);
         const { images, ready } = await this.publications.gallery(scope, listing.id);
         const snapshot = catalogSnapshot(current, images);
-        const canServe = state.hasCanonicalDomain && ['active', 'paused'].includes(scope.store.state);
+        const canServe = canPublishStorefrontListing(scope, state.hasCanonicalDomain);
         const [issue] = publicationIssues(current, canServe, snapshot.variants.length, ready);
         if (issue) rejectPublication(issue);
         publicationId = await this.publications.createSnapshot(scope, current, version, snapshot);

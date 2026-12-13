@@ -1,7 +1,10 @@
 import type { z } from "zod";
 import type { categoryFields, configurationFields, draftSections } from "./schemas";
 
-export const storeViews = ["overview", "content", "categories", "settings", "domains", "permissions", "publications", "transfers"] as const;
+export const operationViews = ["orders", "reconciliation", "reports", "privacy"] as const;
+export type OperationView = (typeof operationViews)[number];
+
+export const storeViews = ["overview", ...operationViews, "content", "categories", "organization", "inventory", "settings", "domains", "permissions", "publications", "transfers"] as const;
 export type StoreView = (typeof storeViews)[number];
 
 export type EcommerceScope = {
@@ -9,6 +12,7 @@ export type EcommerceScope = {
   actorId: string;
   sessionVersion: number;
   delegated?: true;
+  canOpenProduct?: boolean;
 };
 
 export type StoreScope = EcommerceScope & { storeId: string };
@@ -25,6 +29,7 @@ export type CategoryFilter = {
 
 export type EcommerceOperation =
   | "create_store"
+  | "activate_reference_store"
   | "save_draft"
   | "publish_store_content"
   | "create_category"
@@ -46,7 +51,16 @@ export type EcommerceOperation =
   | "publish_listing"
   | "withdraw_listing"
   | "prepare_catalog_import"
-  | "confirm_catalog_import";
+  | "confirm_catalog_import"
+  | "create_collection"
+  | "edit_collection"
+  | "publish_collection"
+  | "withdraw_collection"
+  | "archive_collection"
+  | "edit_attribute_definitions"
+  | "edit_listing_attributes"
+  | "publish_attributes"
+  | "store_operation";
 
 export type EcommerceCommand<Result> = {
   method: "POST" | "PUT" | "PATCH";

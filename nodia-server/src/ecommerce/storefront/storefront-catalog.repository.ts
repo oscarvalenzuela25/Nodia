@@ -1,51 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
-import { catalogPageSize, type CatalogPosition, type CatalogQuery, type CatalogSort } from './catalog-query.js';
-import type { CatalogScope, PublicCatalogImage } from './storefront-catalog.types.js';
-
-const eligiblePrice = '(CASE WHEN sku.is_offer_enabled THEN sku.offer_price ELSE sku.sale_price END)';
-const visibleSku = `sku.is_active AND sku.is_publish AND ${eligiblePrice} BETWEEN 0 AND 2147483647`;
-const variantSku = 'JOIN products sku ON sku.business_id=variant.business_id AND sku.id=variant.product_id';
-const listingVariants = `variant.business_id=candidate.business_id AND variant.store_id=candidate.store_id
-  AND variant.listing_id=candidate.listing_id AND variant.publication_id=candidate.publication_id`;
-const currentListing = `JOIN ecommerce_listings listing ON listing.business_id=candidate.business_id
-  AND listing.store_id=candidate.store_id AND listing.id=candidate.listing_id
-  AND listing.current_publication_id=candidate.publication_id AND listing.archived_at IS NULL`;
-const listingPublication = `JOIN ecommerce_catalog_publications publication ON publication.business_id=candidate.business_id
-  AND publication.store_id=candidate.store_id AND publication.listing_id=candidate.listing_id
-  AND publication.id=candidate.publication_id AND publication.snapshot_schema=1`;
-const visibleListing = `EXISTS (
-  SELECT 1 FROM ecommerce_public_variants variant ${variantSku} WHERE ${listingVariants} AND ${visibleSku}
-)`;
-const categoryMembership = `EXISTS (
-  SELECT 1 FROM ecommerce_public_variants variant ${variantSku}
-  JOIN ecommerce_product_category_members member ON member.business_id=variant.business_id
-    AND member.store_id=variant.store_id AND member.product_id=variant.product_id
-  WHERE ${listingVariants} AND ${visibleSku} AND member.category_id=$3::uuid
-)`;
-const imageSource = `FROM ecommerce_publication_media link
-  JOIN ecommerce_media_derivatives derivative ON derivative.business_id=link.business_id
-    AND derivative.store_id=link.store_id AND derivative.listing_id=link.listing_id
-    AND derivative.id=link.derivative_id AND derivative.rendition=link.rendition AND derivative.state='ready'`;
-const approvedImage = `link.business_id=candidate.business_id AND link.store_id=candidate.store_id
-  AND link.listing_id=candidate.listing_id AND link.publication_id=candidate.publication_id AND link.rendition='web'`;
-const imageFields = `'/media/' || derivative.id::text || '/' || derivative.sha256 AS path,
-  link.alt_text AS "altText", derivative.width, derivative.height`;
-
-const ordered: Record<CatalogSort, string> = {
-  title: 'candidate.title_sort COLLATE "C", candidate.listing_id',
-  newest: 'candidate.published_at DESC, candidate.listing_id',
-  relevance: 'candidate.rank DESC, candidate.title_sort COLLATE "C", candidate.listing_id',
-};
-const seek: Record<CatalogSort, string> = {
-  title: '(candidate.title_sort COLLATE "C", candidate.listing_id) > (input.after_title, input.after_id)',
-  newest: `(candidate.published_at<input.after_time OR
-    (candidate.published_at=input.after_time AND candidate.listing_id>input.after_id))`,
-  relevance: `(-candidate.rank, candidate.title_sort COLLATE "C", candidate.listing_id)
-    > (-input.after_rank, input.after_title, input.after_id)`,
-};
-
-const utcTimestamp = `'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'`;
+import { catalogPageSize, type CatalogPosition, type CatalogQuery } from './catalog-query.js';
+import {
+  approvedImage, categoryMembership, coverJoin, currentListing, eligiblePrice, imageFields, imageSource,
+  listingPublication, ordered, priceJoin, seek, utcTimestamp, variantSku, visibleListing, visibleSku,
+} from './storefront-catalog-sql.js';
+import { storefrontDiscoveryQuery } from './storefront-discovery-query.js';
+import type {
+  CatalogAttributeKind, CatalogScope, PublicCatalogAttribute, PublicCatalogCollection, PublicCatalogFacet, PublicCatalogImage,
+} from './storefront-catalog.types.js';
 
 interface CatalogListingRow {
   id: string;
@@ -58,6 +21,15 @@ interface CatalogListingRow {
   price: string | null;
   hasPriceRange: boolean;
   cover: PublicCatalogImage | null;
+  variantId?: string | null;
+  collectionPosition?: number | null;
+}
+
+interface CatalogDiscoveryRow {
+  accepted: boolean;
+  total: number;
+  facets: (PublicCatalogFacet & { kind: CatalogAttributeKind })[];
+  items: CatalogListingRow[];
 }
 
 interface CatalogCategoryRow {
@@ -129,19 +101,26 @@ export class StorefrontCatalogRepository {
         ${includeCover ? 'row_to_json(cover)' : 'NULL'} AS cover
       FROM selected candidate
       ${listingPublication}
-      CROSS JOIN LATERAL (
-        SELECT min(${eligiblePrice})::text AS amount, coalesce(min(${eligiblePrice})<>max(${eligiblePrice}), false) AS varies
-        FROM ecommerce_public_variants variant ${variantSku}
-        WHERE ${listingVariants} AND ${visibleSku}
-      ) price
-      ${includeCover ? `LEFT JOIN LATERAL (
-        SELECT ${imageFields} ${imageSource}
-        WHERE ${approvedImage}
-        ORDER BY link.position LIMIT 1
-      ) cover ON true` : ''}
+      ${priceJoin}
+      ${includeCover ? coverJoin : ''}
       ORDER BY ${ordered[mode.sort]}
     `, [...keys(scope), categoryId, mode.q, id, title, publishedAt, rank, mode.limit + 1,
       ((BigInt(mode.page) - 1n) * BigInt(catalogPageSize)).toString(), scope.currency === 'CLP']);
+  }
+
+  async discover(
+    manager: EntityManager, scope: CatalogScope, query: CatalogQuery, categoryId: string | null,
+    collectionId: string | null, after?: CatalogPosition,
+  ): Promise<CatalogDiscoveryRow> {
+    const mode = 'page' in query ? { sort: 'title' as const, q: null, limit: catalogPageSize, page: query.page } :
+      { sort: query.sort, q: query.q ?? null, limit: query.limit, page: 1 };
+    const [rank, title, publishedAt, id, position = null] = after ?? [null, null, null, null];
+    const [result] = await manager.query<CatalogDiscoveryRow[]>(storefrontDiscoveryQuery(mode.sort, collectionId !== null), [
+      ...keys(scope), categoryId, mode.q, id, title, publishedAt, rank, mode.limit + 1,
+      ((BigInt(mode.page) - 1n) * BigInt(catalogPageSize)).toString(), scope.currency === 'CLP',
+      collectionId, position, JSON.stringify(Object.fromEntries(query.filters ?? [])),
+    ]);
+    return result;
   }
 
   async find(manager: EntityManager, scope: CatalogScope, slug: string): Promise<CatalogDetailRow | undefined> {
@@ -187,6 +166,28 @@ export class StorefrontCatalogRepository {
     `, [...keys(scope), listing.id, listing.publicationId]);
   }
 
+  async visibleImage(
+    manager: EntityManager,
+    scope: Pick<CatalogScope, 'businessId' | 'storeId' | 'currency'>,
+    derivativeId: string,
+    digest: string,
+  ): Promise<{ objectKey: string; byteSize: number } | undefined> {
+    if (scope.currency !== 'CLP') return undefined;
+    const [image] = await manager.query<{ objectKey: string; byteSize: number }[]>(`
+      SELECT image.* FROM ecommerce_public_listings candidate
+      ${currentListing}
+      ${listingPublication}
+      CROSS JOIN LATERAL (
+        SELECT derivative.object_key AS "objectKey", derivative.byte_size AS "byteSize"
+        ${imageSource}
+        WHERE ${approvedImage} AND derivative.id=$3 AND derivative.sha256=$4
+          AND derivative.mime_type='image/jpeg'
+      ) image
+      WHERE candidate.business_id=$1 AND candidate.store_id=$2 AND ${visibleListing}
+    `, [...keys(scope), derivativeId, digest]);
+    return image;
+  }
+
   categories(manager: EntityManager, scope: CatalogScope, slug?: string) {
     return manager.query<CatalogCategoryRow[]>(`
       SELECT category.id, category.slug, category.name AS title, $4::boolean AND EXISTS (
@@ -209,6 +210,42 @@ export class StorefrontCatalogRepository {
         ))
       ORDER BY ecommerce_fold_catalog_text(category.name) COLLATE "C",category.id
     `, [...keys(scope), slug ?? null, scope.currency === 'CLP']);
+  }
+
+  collections(manager: EntityManager, scope: CatalogScope, slug?: string) {
+    return manager.query<PublicCatalogCollection[]>(`
+      SELECT collection.collection_id AS id,collection.slug,collection.title,collection.description,
+        $4::boolean AND EXISTS (
+          SELECT 1 FROM ecommerce_public_collection_members member
+          JOIN ecommerce_public_listings candidate ON candidate.business_id=member.business_id
+            AND candidate.store_id=member.store_id AND candidate.listing_id=member.listing_id
+          ${currentListing}
+          WHERE member.business_id=collection.business_id AND member.store_id=collection.store_id
+            AND member.collection_id=collection.collection_id AND ${visibleListing}
+        ) AS "hasListings"
+      FROM ecommerce_public_collections collection
+      WHERE collection.business_id=$1 AND collection.store_id=$2
+        AND ($3::text IS NULL OR collection.slug=$3 OR EXISTS (
+          SELECT 1 FROM ecommerce_public_collection_aliases alias
+          WHERE alias.business_id=collection.business_id AND alias.store_id=collection.store_id
+            AND alias.collection_id=collection.collection_id AND alias.slug=$3
+        ))
+      ORDER BY ecommerce_fold_catalog_text(collection.title) COLLATE "C",collection.collection_id
+    `, [...keys(scope), slug ?? null, scope.currency === 'CLP']);
+  }
+
+  attributes(
+    manager: EntityManager, scope: CatalogScope, listingId: string, variantIds: string[],
+  ): Promise<(PublicCatalogAttribute & { variantId: string | null; kind: CatalogAttributeKind })[]> {
+    return manager.query(`
+      SELECT def.key,def.label,def.kind,value.label AS value,value.variant_id AS "variantId"
+      FROM ecommerce_public_attribute_definitions def
+      JOIN ecommerce_public_attribute_values value ON value.business_id=def.business_id
+        AND value.store_id=def.store_id AND value.definition_id=def.definition_id
+      WHERE def.business_id=$1 AND def.store_id=$2 AND value.listing_id=$3
+        AND (value.variant_id IS NULL OR value.variant_id=ANY($4::uuid[]))
+      ORDER BY def.position,def.key,value.variant_id
+    `, [...keys(scope), listingId, variantIds]);
   }
 
   listingUrls(manager: EntityManager, scope: CatalogScope) {

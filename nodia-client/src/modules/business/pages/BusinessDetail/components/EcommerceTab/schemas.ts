@@ -67,6 +67,7 @@ export const categoryFields = z.object({
 export const categoryReason = text(250).trim();
 
 const positiveVersion = z.string().regex(/^[1-9]\d{0,18}$/);
+export const storeReference = z.object({ active: z.boolean(), version: positiveVersion });
 export const storeSummary = z.object({
   id: z.uuid(),
   businessId: z.uuid(),

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { canUseDemoData } from "../../../demo/demoQuerySync";
+import { canUseDemoMarketData } from "../../../demo/demoQuerySync";
 import useAuthStore from "../../../store/authStore";
 import { DemoBusinessError, readBusinessDemo, requireDemoBusiness, writeBusinessDemo, type BusinessDemoState } from "./demoBusinessState";
 import { demoInvoiceFileLimit, type DemoBusinessAccounting, type DemoCashMovement, type DemoInvoice, type DemoInvoiceAttachment } from "./demoBusinessAccountingSchema";
@@ -212,7 +212,7 @@ function ordered(value: unknown): unknown {
 export async function writeDemoCash(businessId: string, requestKey: string, input: CashMutationCommand): Promise<Committed> {
   if (input.operation === "invoice_ocr_confirm") return fail("cash_invalid_command", "invalid");
   const sessionVersion = useAuthStore.getState().sessionVersion;
-  if (!canUseDemoData()) throw new DOMException("Visitor context ended", "AbortError");
+  if (!canUseDemoMarketData()) throw new DOMException("Visitor context ended", "AbortError");
   parse(cashUuidSchema, requestKey);
   const command: LocalCommand = input.operation === "invoice_create"
     ? { ...input, fields: structuredClone(input.fields) }
@@ -222,7 +222,7 @@ export async function writeDemoCash(businessId: string, requestKey: string, inpu
   const fingerprint = await sha256(new TextEncoder().encode(JSON.stringify([
     command.operation, id, ordered(command.fields), prepared?.attachment.name, prepared?.attachment.bytes.type, prepared?.hash,
   ])));
-  if (useAuthStore.getState().sessionVersion !== sessionVersion || !canUseDemoData()) {
+  if (useAuthStore.getState().sessionVersion !== sessionVersion || !canUseDemoMarketData()) {
     throw new DOMException("Visitor context ended", "AbortError");
   }
   return writeBusinessDemo(state => {

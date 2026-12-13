@@ -71,6 +71,7 @@ function fixture() {
             isSuperAdmin: true,
           },
         ];
+      if (sql.includes("to_regclass('ecommerce_inventory_positions')")) return [];
       if (sql.includes('FROM products'))
         return ((parameters?.[0] ?? []) as string[]).includes(product.id)
           ? [{ id: product.id, business_id: product.business_id, provider_id: product.provider_id }]

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
 import { CatalogDocumentCache } from "./catalog-document-cache.mjs";
-import { createCatalogCacheClient, privateCache } from "./catalog-cache-policy.mjs";
+import { catalogInvalidation, createCatalogCacheClient, preparedDocument, privateCache } from "./catalog-cache-policy.mjs";
 
 const naranjo = "a.ecommerce.test";
 const bruma = "b.ecommerce.test";
@@ -15,6 +15,22 @@ const variant = shared + "?variante=bd4ea077-872b-4601-aca3-9f1fee175750";
 const home = "/";
 const catalog = "/productos?page=2";
 const sitemap = "/sitemap.xml";
+
+test("invalidates the published collection and discovery without caching filtered URLs", () => {
+  const before = controlledScope(naranjo, "6");
+  const current = controlledScope(naranjo, "7");
+  const invalidates = catalogInvalidation(before, current, [
+    { revision: "7", kind: "catalog.collection_changed", slug: "seleccion", previousSlug: "para-la-once" },
+  ]);
+  assert.equal(invalidates("/colecciones/para-la-once"), true);
+  assert.equal(invalidates("/colecciones/seleccion?page=2"), true);
+  assert.equal(invalidates("/colecciones/otra"), false);
+  assert.equal(invalidates("/productos"), true);
+  assert.equal(invalidates("/sitemap.xml"), true);
+  assert.equal(invalidates("/"), false);
+  assert.equal(preparedDocument("/colecciones/seleccion?f.marca=campo-claro"), null);
+  assert.equal(preparedDocument("/catalogo/lote?path=%2Fproductos"), null);
+});
 
 function controlledScope(host, catalogRevision = "1") {
   return {

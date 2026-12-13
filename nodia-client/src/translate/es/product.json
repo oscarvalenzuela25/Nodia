@@ -6,6 +6,8 @@
   "invalid_availability": "La disponibilidad del producto no es válida.",
   "invalid_stock": "Ingresa un stock válido entre 0 y 2.147.483.647, con hasta tres decimales.",
   "invalid_stock_tracking": "La configuración de Usar stock no es válida.",
+  "stock_reserved": "El cambio afectaría unidades reservadas para pedidos web. Revisa el inventario disponible.",
+  "inventory_unit_mismatch": "No puedes cambiar la unidad de un producto vinculado al inventario de la tienda.",
   "stock_tracking_disabled": "Activa Usar stock para cambiar el saldo.",
   "stock_quantity_required": "Ingresa el saldo en la nueva unidad de medida.",
   "invalid_activity": "El estado de actividad del producto no es válido.",

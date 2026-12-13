@@ -9,6 +9,7 @@ interface PublishedStorefrontRow {
   storeId: string;
   revision: string;
   projection: unknown;
+  catalogDiscovery?: boolean;
 }
 
 @Injectable()
@@ -18,8 +19,8 @@ export class StorefrontRepository {
     private readonly domains: Repository<EcommerceStoreDomain>,
   ) {}
 
-  findPublication(host: string): Promise<PublishedStorefrontRow | undefined> {
-    return this.domains.createQueryBuilder('domain')
+  findPublication(host: string, discovery: boolean): Promise<PublishedStorefrontRow | undefined> {
+    const query = this.domains.createQueryBuilder('domain')
       .innerJoin('domain.store', 'store')
       .innerJoin(
         EcommerceStorefrontPublication,
@@ -39,7 +40,8 @@ export class StorefrontRepository {
       .where('domain.hostname = :host', { host })
       // Repeat the partial-index predicate so Postgres can use it for the host lookup.
       .andWhere("domain.state <> 'revoked' AND domain.state = 'active'")
-      .andWhere("store.state IN ('active', 'paused')")
-      .getRawOne<PublishedStorefrontRow>();
+      .andWhere("store.state IN ('active', 'paused')");
+    if (discovery) query.addSelect("to_regclass('ecommerce_public_collections') IS NOT NULL", 'catalogDiscovery');
+    return query.getRawOne<PublishedStorefrontRow>();
   }
 }

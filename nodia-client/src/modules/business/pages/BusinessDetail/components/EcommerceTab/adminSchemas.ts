@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { categoryReason, configurationFields, storeSummary } from "./schemas";
 
+export const orderPermissions = [
+  "orders:read", "orders:read_private", "orders:fulfill", "orders:cancel", "payments:read",
+  "returns:manage", "inventory:restock", "refunds:manage", "refunds:reconcile",
+  "finance:read", "settlements:import", "settlements:resolve", "finance:export",
+  "notifications:read", "notifications:resend", "fiscal:read", "fiscal:register", "privacy:manage",
+] as const;
+
 const positiveId = z.string().regex(/^[1-9][0-9]{0,18}$/);
 const instant = z.iso.datetime({ offset: true });
 
@@ -13,17 +20,18 @@ export const storeDetail = storeSummary.extend({
   templateKey: z.literal("standard").nullable(),
   templateVersion: z.literal(1).nullable(),
   capabilities: z.array(z.enum([
-    "store:read", "store:manage", "domain:manage", "staff:manage", "catalog:write", "catalog:publish", "content:publish",
-  ])).max(7),
+    "store:read", "store:manage", "domain:manage", "staff:manage", "catalog:write", "catalog:publish", "inventory:read", "content:publish",
+    ...orderPermissions,
+  ])).max(8 + orderPermissions.length),
   hasPublication: z.boolean(),
   canonicalHostname: z.string().min(1).max(253).nullable(),
 });
 
-const editorCapability = z.enum(["store:read", "store:manage", "catalog:write", "catalog:publish"]);
+const editorCapability = z.enum(["store:read", "store:manage", "catalog:write", "catalog:publish", "inventory:read", ...orderPermissions]);
 export const staffMember = z.object({
   userId: positiveId,
   name: z.string().nullable(),
-  capabilities: z.array(editorCapability).max(4).refine(values =>
+  capabilities: z.array(editorCapability).max(editorCapability.options.length).refine(values =>
     !values.length || values.includes("store:read")),
 });
 

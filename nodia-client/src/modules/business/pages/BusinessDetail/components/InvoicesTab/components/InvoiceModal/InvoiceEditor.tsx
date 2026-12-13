@@ -11,7 +11,7 @@ import { formatCashAmount } from "../../../../../../infrastructure/cashValues";
 import { invoiceKeys } from "../../../../../../infrastructure/queryKeys";
 import { getInvoiceEditSource, type InvoiceEditSource } from "../../../../../../infrastructure/services";
 import { getDemoInvoiceEditSource } from "../../../../../../infrastructure/demoBusinessAccountingReads";
-import { isDemoPreviewEnabled } from "../../../../../../../../routes/demoPolicy";
+import { canUseDemoMarketData } from "../../../../../../../../demo/demoQuerySync";
 import { useCashMutation } from "../../../../../../infrastructure/useCashServices";
 import { usePagedProviderOptions } from "../../../../../../infrastructure/usePagedOptions";
 import { CashMutationFeedback } from "../../../CashTab/CashEditors/CashMutationFeedback";
@@ -20,7 +20,7 @@ import InvoiceModal from "./InvoiceModal";
 import { buildInvoiceCommand, toInvoiceFormData, type InvoiceFormSubmitData } from "./invoiceCommands";
 
 function matchesScope(scope: CashScope, auth: ReturnType<typeof useAuthStore.getState>): boolean {
-  if (scope.local) return auth.sessionVersion === scope.sessionVersion && isDemoPreviewEnabled(auth.sessionStatus === "anonymous");
+  if (scope.local) return auth.sessionVersion === scope.sessionVersion && canUseDemoMarketData();
   return auth.user?.id === scope.actorId &&
     auth.sessionVersion === scope.sessionVersion &&
     hasActiveSession(auth);

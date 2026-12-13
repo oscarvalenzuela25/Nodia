@@ -6,11 +6,12 @@ function results(flags = {}) {
   return {
     changes: { result: 'success', outputs: {
       client: 'false', server: 'false', ecommerce: 'false', python: 'false', native: 'false', contracts: 'false',
-      docs: 'true', ci: 'false', docs_only: 'true', ...flags,
+      ecommerce_commercial: 'false', docs: 'true', ci: 'false', docs_only: 'true', ...flags,
     } },
-    client: { result: flags.client === 'true' ? 'success' : 'skipped' },
-    server: { result: flags.server === 'true' || flags.contracts === 'true' ? 'success' : 'skipped' },
-    ecommerce: { result: flags.ecommerce === 'true' ? 'success' : 'skipped' },
+    client: { result: flags.client === 'true' || flags.ecommerce_commercial === 'true' ? 'success' : 'skipped' },
+    server: { result: flags.server === 'true' || flags.contracts === 'true' || flags.ecommerce_commercial === 'true' ? 'success' : 'skipped' },
+    ecommerce: { result: flags.ecommerce === 'true' || flags.ecommerce_commercial === 'true' ? 'success' : 'skipped' },
+    'ecommerce-commercial': { result: flags.ecommerce_commercial === 'true' ? 'success' : 'skipped' },
     python: { result: flags.python === 'true' ? 'success' : 'skipped' },
     native: { result: flags.native === 'true' ? 'success' : 'skipped' },
   };
@@ -39,6 +40,20 @@ test('a storefront change requires the Ecommerce job without requiring Client or
   assert.equal(checkResults(state).selected.ecommerce, true);
   state.ecommerce.result = 'skipped';
   assert.throws(() => checkResults(state), /ecommerce must be success/);
+});
+
+test('commercial CI requires all three builds and the common browser run', () => {
+  const flags = { ecommerce_commercial: 'true', docs_only: 'false' };
+  const selected = checkResults(results(flags)).selected;
+  for (const job of ['client', 'server', 'ecommerce', 'ecommerce-commercial']) {
+    assert.equal(selected[job], true);
+    const state = results(flags);
+    state[job].result = 'skipped';
+    assert.throws(() => checkResults(state), new RegExp(job + ' must be success'));
+  }
+  const unsolicited = results();
+  unsolicited['ecommerce-commercial'].result = 'success';
+  assert.throws(() => checkResults(unsolicited), /ecommerce-commercial must be skipped/);
 });
 
 test('failed, cancelled or incomplete selection never passes the required check', () => {

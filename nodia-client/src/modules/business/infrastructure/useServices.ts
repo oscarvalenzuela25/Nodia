@@ -14,7 +14,7 @@ import {
 } from "@tanstack/react-query";
 import { sileo } from "sileo";
 import i18n from "../../../translate";
-import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
+import { canUseDemoMarketData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
 import { DemoStorageError } from "../../../demo/demoStorage";
 import { BusinessDemoCatalogContext, type BusinessDemoCatalog } from "./demoBusinessCatalogContext";
 import type { DemoProductImageChange } from "./demoProductImage";
@@ -183,7 +183,7 @@ export const useProducts = (
       return local.list(normalizedParams, signal);
     },
     placeholderData: local ? (data, previous) => previous?.queryKey[2] === local.businessId ? data : undefined : keepPreviousData,
-    enabled: (local ? Boolean(localScope) && canUseDemoData() : isSessionActive) && (options?.enabled ?? true),
+    enabled: (local ? Boolean(localScope) && canUseDemoMarketData() : isSessionActive) && (options?.enabled ?? true),
     ...(local && { networkMode: "always" as const, retry: false, meta: { errorNotification: "handled-locally" } }),
   });
 };
@@ -212,7 +212,7 @@ export const useCreateProduct = () => {
     onSuccess: async () => {
       if (local) {
         await notifyDemoChange(queryClient);
-        if (canUseDemoData()) sileo.success({ title: i18n.t("business:product_created_success") });
+        if (canUseDemoMarketData()) sileo.success({ title: i18n.t("business:product_created_success") });
         return;
       }
       await queryClient.invalidateQueries({ queryKey: productKeys.all });
@@ -254,7 +254,7 @@ export const useUpdateProduct = () => {
     onSuccess: async () => {
       if (local) {
         await notifyDemoChange(queryClient);
-        if (canUseDemoData()) sileo.success({ title: i18n.t("business:product_updated_success") });
+        if (canUseDemoMarketData()) sileo.success({ title: i18n.t("business:product_updated_success") });
         return;
       }
       await queryClient.invalidateQueries({ queryKey: productKeys.all });
@@ -276,7 +276,7 @@ export const useUpdateProduct = () => {
 };
 
 function notifyCatalogError(catalog: BusinessDemoCatalog, error: unknown) {
-  if (!canUseDemoData()) return;
+  if (!canUseDemoMarketData()) return;
   const key = catalog.errorKey(error) ?? demoStorageErrorKey(error);
   if (key) sileo.error({ title: i18n.t(key) });
 }

@@ -1,0 +1,5 @@
+URL handle,Title,Variant ID,SKU,Option1 name,Option1 value,Price,Inventory quantity,Currency,Available (B-01),Product image URL
+bandeja,Bandeja de madera,,bandeja,Title,Default Title,24990,1,CLP,1,
+cojin,Funda de cojín,,cojin-arena,Color,Arena,14990,3,CLP,3,
+cojin,,,cojin-oliva,Color,Oliva,16990,4,CLP,4,
+cojin,,,,,,,,,,https://lab-bruma.invalid/cover.jpg

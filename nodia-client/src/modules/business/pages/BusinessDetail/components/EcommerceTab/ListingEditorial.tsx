@@ -89,6 +89,7 @@ function ListingEditorialWorkspace({
   const tabsId = useId();
   const [tab, setTab] = useState<TabKey>(mediaWritable ? "media" : "publication");
   const [preview, setPreview] = useState(false);
+  const [attributes, setAttributes] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [baseline, setBaseline] = useState(media.listingVersion);
   const [reviewing, setReviewing] = useState(false);
@@ -174,14 +175,45 @@ function ListingEditorialWorkspace({
               void client.invalidateQueries({ queryKey: ecommerceKeys.listings(scope) });
               void review();
             }} />
+          <Stack direction={{ xs: "column", sm: "row" }} sx={{ mt: 2 }}>
+            <Button variant="outlined" disabled={busy || blocking || tab !== "publication"}
+              onClick={() => setAttributes(true)}>{t("business:ecommerce.listing_attributes")}</Button>
+          </Stack>
         </div>
       </Stack>
       {preview && <ListingPreviewDialog scope={scope} listing={listing} images={media.items} onClose={() => setPreview(false)} />}
+      {attributes && <ListingAttributesEntry scope={scope} listing={listing} writable={editable}
+        busy={busy || blocking} onClose={() => setAttributes(false)} />}
       {confirmClose && (
         <ConfirmDialog open title={t("business:ecommerce.media_discard_heading")}
           message={t("business:ecommerce.media_discard_help")} confirmText={t("business:ecommerce.discard_and_leave")}
           onClose={() => setConfirmClose(false)} onConfirm={onClose} autoFocusCancel closeOnEscape />
       )}
+    </BaseModal>
+  );
+}
+
+function ListingAttributesEntry(props: {
+  scope: ListingScope;
+  listing: ListingDetail;
+  writable: boolean;
+  busy: boolean;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation("business");
+  const entry = useQuery({
+    queryKey: ["business-ecommerce-view-code", "listing-attributes"],
+    queryFn: async ({ signal }) => {
+      const { ListingAttributesEditor } = await import("./ListingAttributesEditor");
+      signal.throwIfAborted();
+      return ListingAttributesEditor;
+    },
+    retry: false, staleTime: Infinity, gcTime: Infinity, networkMode: "always",
+  });
+  const Editor = entry.data;
+  return Editor ? <Editor {...props} /> : (
+    <BaseModal open title={t("business:ecommerce.listing_attributes")} onClose={props.onClose}>
+      <StoreReadFeedback error={entry.error} loading={entry.isLoading} fetching={entry.isFetching} retry={entry.refetch} />
     </BaseModal>
   );
 }

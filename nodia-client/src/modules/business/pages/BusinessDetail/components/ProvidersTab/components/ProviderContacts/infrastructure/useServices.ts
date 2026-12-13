@@ -7,7 +7,7 @@ import {
 import { sileo } from "sileo";
 import useAuth from "../../../../../../../../../hooks/useAuth";
 import { notifyHttpError } from "../../../../../../../../../config/httpFeedback";
-import { canUseDemoData, notifyDemoChange } from "../../../../../../../../../demo/demoQuerySync";
+import { canUseDemoMarketData, notifyDemoChange } from "../../../../../../../../../demo/demoQuerySync";
 import i18n from "../../../../../../../../../translate";
 import {
   createDemoSupplierContact,
@@ -35,7 +35,7 @@ export function useContacts(providerId: string, params: ContactListParams, demoB
       [...contactKeys.provider(user?.id ?? "", providerId), params],
     queryFn: ({ signal }) => demoBusinessId ? listDemoSupplierContacts(demoBusinessId, providerId, params, signal) :
       getContacts(providerId, params, signal),
-    enabled: demoBusinessId ? canUseDemoData() : isSessionActive,
+    enabled: demoBusinessId ? canUseDemoMarketData() : isSessionActive,
     ...(demoBusinessId && { networkMode: "always", retry: false, meta: { errorNotification: "handled-locally" } }),
     placeholderData: keepPreviousData,
   });
@@ -46,7 +46,7 @@ export function useContactMutations(providerId: string, demoBusinessId?: string)
   const client = useQueryClient();
   const { user } = useAuth();
   const success = async () => {
-    if (demoBusinessId && !canUseDemoData()) return;
+    if (demoBusinessId && !canUseDemoMarketData()) return;
     sileo.success({ title: i18n.t("provider_contacts:saved") });
     if (demoBusinessId) await notifyDemoChange(client);
     else await client.invalidateQueries({
@@ -56,7 +56,7 @@ export function useContactMutations(providerId: string, demoBusinessId?: string)
   const failure = (error: unknown) => {
     if (!demoBusinessId) return notifyHttpError(error);
     const key = demoSupplierErrorKey(error);
-    if (key && canUseDemoData()) sileo.error({ title: i18n.t("core:server_error_toast"), description: i18n.t(key) });
+    if (key && canUseDemoMarketData()) sileo.error({ title: i18n.t("core:server_error_toast"), description: i18n.t(key) });
   };
   const options = { ...(demoBusinessId && { networkMode: "always" as const }), retry: false, onSuccess: success, onError: failure };
   const create = useMutation({

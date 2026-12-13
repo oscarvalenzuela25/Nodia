@@ -17,12 +17,13 @@ type StoreResult = ReturnType<ReturnType<typeof createStoreCommand>["parse"]>;
 type Props = {
   scope: EcommerceScope;
   name: string;
+  reference: boolean;
   onClose: () => void;
   onSaved: (result: StoreResult) => void;
   onReload: () => void;
 };
 
-export function ConfigureStoreDialog({ scope, name, onClose, onSaved, onReload }: Props) {
+export function ConfigureStoreDialog({ scope, name, reference, onClose, onSaved, onReload }: Props) {
   const { t } = useTranslation(["business", "core"]);
   const id = useId();
   const form = useForm<StoreConfiguration>({
@@ -30,6 +31,7 @@ export function ConfigureStoreDialog({ scope, name, onClose, onSaved, onReload }
     defaultValues: { displayName: name.slice(0, 120), defaultLocale: "", baseCurrency: "", timeZone: "" },
     mode: "onTouched",
   });
+  const action = reference ? "business:ecommerce.reference_activate" : "business:ecommerce.configure";
   const write = useEcommerceWrite<StoreResult>(scope, "business:ecommerce.store_created");
   const disabled = write.disabled || write.pending || write.uncertain;
   const close = () => { if (!write.pending) onClose(); };
@@ -49,7 +51,7 @@ export function ConfigureStoreDialog({ scope, name, onClose, onSaved, onReload }
   return (
     <BaseModal
       open
-      title={t("business:ecommerce.configure")}
+      title={t(action)}
       onClose={close}
       showCloseButton={!write.pending}
       disableEscapeKeyDown={write.pending}
@@ -62,7 +64,7 @@ export function ConfigureStoreDialog({ scope, name, onClose, onSaved, onReload }
             variant="contained" type="submit" form={id} loading={write.pending}
             disabled={write.disabled || write.pending}
           >
-            {t(write.uncertain ? "business:ecommerce.recover_save" : "business:ecommerce.configure")}
+            {t(write.uncertain ? "business:ecommerce.recover_save" : action)}
           </Button>
         )}
       </>}
@@ -75,7 +77,7 @@ export function ConfigureStoreDialog({ scope, name, onClose, onSaved, onReload }
             void commit(write.retry());
             return;
           }
-          void form.handleSubmit(values => commit(write.save(createStoreCommand(scope, values))), () => focusEcommerceError(id))(event);
+          void form.handleSubmit(values => commit(write.save(createStoreCommand(scope, values, reference))), () => focusEcommerceError(id))(event);
         }}
       >
         {write.message && <Alert severity={write.uncertain ? "warning" : "error"}>

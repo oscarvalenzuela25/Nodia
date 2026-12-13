@@ -14,8 +14,8 @@ import { StoreReadFeedback } from "./StoreReadFeedback";
 import { CardActions, SectionPanel } from "./styles";
 import type { StoreScope, StoreView } from "./types";
 
-export function StoreOverview({ scope, store, busy, onSelect }: {
-  scope: StoreScope; store: StoreDetail; busy: boolean; onSelect: (view: StoreView) => void;
+export function StoreOverview({ scope, store, busy, privateReference, onSelect }: {
+  scope: StoreScope; store: StoreDetail; busy: boolean; privateReference: boolean; onSelect: (view: StoreView) => void;
 }) {
   const { t } = useTranslation("business");
   const client = useQueryClient();
@@ -23,9 +23,9 @@ export function StoreOverview({ scope, store, busy, onSelect }: {
   const canPublish = store.capabilities.includes("content:publish");
   const history = useContentPublications(scope, store.hasPublication && canPublish);
   const latest = isEcommerceAccessError(history.error) ? undefined : history.data?.current;
-  const canActivate = store.state === "draft" && store.capabilities.includes("staff:manage");
+  const canActivate = !privateReference && store.state === "draft" && store.capabilities.includes("staff:manage");
   const ready = Boolean(store.canonicalHostname && store.hasPublication);
-  const publicUrl = storefrontHref(store);
+  const publicUrl = privateReference ? undefined : storefrontHref(store);
   return (
     <SectionPanel variant="outlined">
       <Stack spacing={1} direction={{ xs: "column", sm: "row" }} useFlexGap
@@ -34,15 +34,15 @@ export function StoreOverview({ scope, store, busy, onSelect }: {
         <Chip label={t(`business:ecommerce.store_states.${store.state}`)}
           color={store.state === "active" ? "success" : "default"} sx={{ alignSelf: { xs: "start", sm: "auto" } }} />
       </Stack>
-      <Typography variant="body2">
+      {!privateReference && <Typography variant="body2">
         {store.canonicalHostname ?? t("business:ecommerce.no_primary_domain")}
-      </Typography>
+      </Typography>}
       {store.hasPublication
         ? <Typography variant="body2">
             {latest ? t("business:ecommerce.content_current_revision", { revision: latest.revision })
               : t("business:ecommerce.publication_available")}
           </Typography>
-        : <Alert severity="info">{t("business:ecommerce.publication_missing")}</Alert>}
+        : <Alert severity="info">{t("business:ecommerce.store_publication_missing")}</Alert>}
       <StoreReadFeedback error={history.error} loading={history.isLoading} fetching={history.isFetching} retry={history.refetch} />
       <CardActions>
         {canPublish && store.state !== "retired" && (
@@ -50,7 +50,7 @@ export function StoreOverview({ scope, store, busy, onSelect }: {
             {t("business:ecommerce.edit_store_content")}
           </Button>
         )}
-        {!store.canonicalHostname && store.state !== "retired" && (
+        {!privateReference && !store.canonicalHostname && store.state !== "retired" && (
           <Button onClick={() => onSelect("domains")} disabled={busy} variant="outlined">
             {t("business:ecommerce.domains")}
           </Button>

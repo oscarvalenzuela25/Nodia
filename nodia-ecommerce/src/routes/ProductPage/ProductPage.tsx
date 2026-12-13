@@ -8,7 +8,7 @@ import { productPath, storefrontPaths } from "../../storefront/pages";
 import type { StorefrontView } from "../../storefront/pages";
 import { CatalogDescription, CatalogHeading, CatalogLink, CatalogSection } from "../CatalogPage/styles";
 import {
-  OfferSummary, ProductCopy, ProductDetails, ProductGallery, ProductIdentity, ProductImage,
+  AddItem, OfferSummary, ProductCopy, ProductDetails, ProductGallery, ProductIdentity, ProductImage,
   Thumbnail, ThumbnailLink, Thumbnails, VariantLinks,
 } from "./styles";
 
@@ -19,6 +19,21 @@ export default function ProductPage() {
   const { t } = useTranslation("ecommerce");
   const { product, host, locale, displayName } = view;
   const [selectedImagePath, setSelectedImagePath] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function add(variantId: string) {
+    if (adding) return;
+    setAdding(true);
+    setFailed(false);
+    try {
+      const { addItem } = await import("../../commerce/add-item.client");
+      await addItem(variantId);
+      window.location.assign("/carrito");
+    } catch {
+      setAdding(false);
+      setFailed(true);
+    }
+  }
   const selected = product.variants.find(variant => variant.variantId === view.selectedVariant);
   const basePath = productPath(product.slug);
   const canonical = "https://" + host + basePath;
@@ -26,6 +41,7 @@ export default function ProductPage() {
   const description = product.seo.description || product.summary;
   const price = selected?.price;
   const selectedLabel = selected ? variantLabel(product, selected) : "";
+  const attributes = [...(product.attributes ?? []), ...(selected?.attributes ?? [])];
   const availability = selected?.availability;
   const recordedAvailability = availability && availability !== "unknown";
   const primaryImage = product.images[0];
@@ -88,6 +104,23 @@ export default function ProductPage() {
               </VariantLinks>
             </nav>
           ) : selectedLabel && <p>{selectedLabel}</p>}
+          {view.lab && selected && price && (availability === "in_stock" || availability === "unknown") && (
+            <div>
+              <p>{t("labHint")}</p>
+              <AddItem type="button" disabled={adding} onClick={() => void add(selected.variantId)}>
+                {t(adding ? "adding" : "addItem")}
+              </AddItem>
+              {failed && <p role="alert">{t("addError")} <CatalogLink href="/carrito">{t("cart")}</CatalogLink></p>}
+            </div>
+          )}
+          {attributes.length > 0 && (
+            <dl>
+              {attributes.map(({ key, label, value }) => <div key={key}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>)}
+            </dl>
+          )}
           {product.description && product.description !== product.summary && (
             <CatalogDescription>{product.description}</CatalogDescription>
           )}

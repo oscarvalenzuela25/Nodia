@@ -27,7 +27,7 @@ import { parseStockQuantity } from "../../../../../../infrastructure/productStoc
 import { formatQuantity } from "../../../../../../infrastructure/saleQuantities";
 import { getProduct } from "../../../../../../infrastructure/salesServices";
 import { notifyHttpError } from "../../../../../../../../config/httpFeedback";
-import { canUseDemoData, demoStorageErrorKey } from "../../../../../../../../demo/demoQuerySync";
+import { canUseDemoMarketData, demoStorageErrorKey } from "../../../../../../../../demo/demoQuerySync";
 import { DemoStorageError } from "../../../../../../../../demo/demoStorage";
 import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
 import QueryErrorAlert from "../../../../../../../../components/QueryErrorAlert";
@@ -80,7 +80,7 @@ function LocalProductModal(props: Props) {
   const supplierId = (reviewed ?? props.initialData)?.provider_id;
   const { data: supplierOptions, isFetching, error, refetch } = useQuery({ queryKey: ["demo", "product-providers", props.businessId, supplierId],
     queryFn: ({ signal }) => getDemoProductProviderOptions(props.businessId, supplierId, signal),
-    enabled: props.open && canUseDemoData(), networkMode: "always", retry: false,
+    enabled: props.open && canUseDemoMarketData(), networkMode: "always", retry: false,
     meta: { errorNotification: "handled-locally" } });
   const save: Saving["save"] = async (data, image) => {
     if (pending.current) throw new Error("product_save_pending");
@@ -250,7 +250,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   const options = initialData?.provider && !providers.some((provider) => provider.id === initialData.provider?.id) ? [initialData.provider, ...providers] : providers;
   const notifyError = (error: unknown) => {
     if (!catalog) { notifyHttpError(error); return; }
-    if (!canUseDemoData()) return;
+    if (!canUseDemoMarketData()) return;
     const key = catalog.errorKey(error) ?? demoStorageErrorKey(error);
     if (key) sileo.error({ title: t(key) });
   };
@@ -299,7 +299,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
       ...(sendStockTracking ? { track_stock } : {}),
       ...(!currentProduct || dirtyFields.allow_zero_stock_sales ? { allow_zero_stock_sales } : {}),
       ...(sendStockBalance ? { stock } : {}),
-      ...(dirtyFields.sale_price ? { sale_price_edited: true } : {}),
+      ...(!catalog && dirtyFields.sale_price ? { sale_price_edited: true } : {}),
       ...(needsPriceReview ? { price_update_target_expected_version: priceTarget?.version } : {}),
       ...(publicationChanged ? { publication: { value: is_publish, expectedVersion: publicationVersion, only: publicationOnly } } : {}),
       alias: resolveProductAlias(data.name, data.alias, aliasUsesName), expected_version: version,

@@ -31,6 +31,13 @@ publicación y vitrina con dos marcas.
 La integración conversacional sigue sin registrar.
 [Operación por tienda](nodia-ecommerce/features/multi-store-operations.md) ·
 [Catálogo y publicación](nodia-ecommerce/features/storefront-and-publication.md).
+La [propuesta del 2026-12-12](../../features/nodia-ecommerce/implementation/reference-template-and-demo.md)
+plantea usar el host de Nodia para demo y prueba privada. Los candidatos C
+y D verificaron en laboratorio la publicación local, la vitrina privada
+del dueño y los escenarios de Ajustes. EC-F1-21E comprobó ambas vitrinas
+en Pages preview. La compra real queda para la calificación de cada
+instalación comercial.
+[QA de referencia en Pages](../../evidence/ecommerce-f1-21e-reference-pages-preview-20261212.md).
 La [revisión del 2026-12-07](../../features/nodia-ecommerce/implementation/market-f0.md)
 sitúa el borrador interno de secciones y la gestión de categorías en
 Negocios → Market → Ecommerce. El catálogo comercial y la asignación

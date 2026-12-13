@@ -14,6 +14,7 @@ const scopeKey = ({ actorId, sessionVersion, businessId, delegated }: EcommerceS
 export const ecommerceKeys = {
   store: (scope: EcommerceScope) => [...scopeKey(scope), "store"] as const,
   detail: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "detail"] as const,
+  inventory: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "inventory"] as const,
   domains: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "domains"] as const,
   staff: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "staff"] as const,
   listings: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "listings"] as const,
@@ -22,6 +23,9 @@ export const ecommerceKeys = {
   draft: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "draft"] as const,
   categories: (scope: StoreScope) => [...scopeKey(scope), "categories", scope.storeId] as const,
   category: (scope: StoreScope, id: string) => [...scopeKey(scope), scope.storeId, "category", id] as const,
+  collectionList: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "collections"] as const,
+  collection: (scope: StoreScope, id: string) => [...scopeKey(scope), scope.storeId, "collection", id] as const,
+  attributes: (scope: StoreScope) => [...scopeKey(scope), scope.storeId, "attributes"] as const,
 };
 
 export function ownsEcommerceSession(scope: EcommerceScope, auth = useAuthStore.getState()) {

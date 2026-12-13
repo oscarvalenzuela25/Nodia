@@ -4,6 +4,7 @@ import type { ActorReference } from '../../authorization/authority-transaction.j
 import type {
   EcommerceStaffParamsDto, ListEcommerceStoreStaffDto, ListEcommerceStoreStaffResponseDto,
   MutateEcommerceAdminStoreDto, MutateEcommerceStoreStaffResponseDto, ReadEcommerceAdminStoreDto,
+  SetEcommerceReferenceActivationDto, SetEcommerceReferenceActivationResponseDto,
   TransitionEcommerceStoreDto, UpdateEcommerceStoreSettingsDto, UpdateEcommerceStoreStaffDto,
 } from '../dto/ecommerce-store-admin.dto.js';
 import { positiveVersionPattern } from '../dto/ecommerce-content.dto.js';
@@ -11,6 +12,7 @@ import { writeEcommerceAudit, writeEcommerceRoutingEvent } from '../ecommerce-au
 import { EcommerceAuthority } from '../ecommerce-authority.service.js';
 import { runEcommerceCommand } from '../ecommerce-command.js';
 import { ecommerceError } from '../ecommerce-errors.js';
+import { assertPublicEcommerceStoreAllowed, setEcommerceReferenceActivation } from '../ecommerce-reference.js';
 import {
   ecommerceStaffPageSize, listEcommerceStoreStaff, projectEcommerceAdminStore, readEcommerceActiveHosts,
   replaceEcommerceStoreGrants, revokeEcommerceStoreDomains, updateEcommerceStore, type EcommerceStoreChanges,
@@ -87,6 +89,28 @@ export class EcommerceStoreAdminUseCase {
     });
   }
 
+  setReferenceActivation(
+    actor: ActorReference,
+    storeId: string,
+    requestKey: string,
+    dto: SetEcommerceReferenceActivationDto,
+  ): Promise<SetEcommerceReferenceActivationResponseDto> {
+    const { active, expectedVersion } = dto;
+    return this.authority.write(actor, dto.businessId, async scope => {
+      const store = await requireEcommerceStore(scope, storeId);
+      assertEcommerceStoreConfigured(store);
+      const reference = scope.reference;
+      if (!reference) throw ecommerceError(409, 'REFERENCE_REQUIRED', 'reference_required');
+      return runEcommerceCommand(scope, {
+        storeId: store.id, operation: 'activate_reference_store', requestKey, command: { active, expectedVersion },
+      }, async () => {
+        assertEcommerceVersion(reference.version, expectedVersion);
+        const selection = await setEcommerceReferenceActivation(scope, reference, store.id, active);
+        return { storeId: store.id, result: { requestKey, reference: selection } };
+      });
+    });
+  }
+
   transition(
     actor: ActorReference,
     storeId: string,
@@ -100,6 +124,7 @@ export class EcommerceStoreAdminUseCase {
     }
     return this.authority.write(actor, dto.businessId, async scope => {
       const store = await requireEcommerceStore(scope, storeId);
+      assertPublicEcommerceStoreAllowed(scope);
       return runEcommerceCommand(scope, {
         storeId: store.id, operation: 'transition_store', requestKey, command: { expectedVersion, action, reason },
       }, async () => {

@@ -17,7 +17,7 @@ interface StorefrontProvidersProps {
   children: ReactNode;
 }
 
-export function StorefrontProviders({ locale, colors, children }: StorefrontProvidersProps) {
+export function StorefrontLanguage({ locale, children }: Pick<StorefrontProvidersProps, "locale" | "children">) {
   const i18n = useMemo(() => {
     const instance = createInstance();
     void instance.init({
@@ -33,14 +33,18 @@ export function StorefrontProviders({ locale, colors, children }: StorefrontProv
     });
     return instance;
   }, [locale]);
+  return <I18nextProvider i18n={i18n}>{children}</I18nextProvider>;
+}
+
+export function StorefrontProviders({ locale, colors, children }: StorefrontProvidersProps) {
   const theme = useMemo(() => createStorefrontTheme(colors), [colors]);
 
   return (
-    <I18nextProvider i18n={i18n}>
+    <StorefrontLanguage locale={locale}>
       <ThemeProvider theme={theme}>
         <CssBaseline />
         {children}
       </ThemeProvider>
-    </I18nextProvider>
+    </StorefrontLanguage>
   );
 }

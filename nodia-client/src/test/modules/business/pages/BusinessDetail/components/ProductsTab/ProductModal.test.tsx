@@ -1,7 +1,9 @@
 import { createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ProductModal from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/ProductModal";
+import { BusinessDemoCatalogProvider } from "../../../../../../../modules/business/infrastructure/demoBusinessCatalogProvider";
 import type { ProductEntity } from "../../../../../../../modules/business/infrastructure/types";
 import { getProduct } from "../../../../../../../modules/business/infrastructure/salesServices";
 import { useInvoiceMatchProduct } from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices";
@@ -27,6 +29,22 @@ describe("ProductModal", () => {
   const input = (name: string) => screen.getByTestId(`product-${name}-input`).querySelector("input")!;
   const trackStock = () => screen.getByRole("switch", { name: "Usar stock" });
   const stock = () => screen.getByRole("textbox", { name: "Stock" });
+  it("passes the local price without the account recovery field when saving in demo", async () => {
+    submit.mockResolvedValueOnce({ ...product, sale_price: 1990 });
+    const onClose = vi.fn();
+    const client = new QueryClient();
+    render(<QueryClientProvider client={client}>
+      <BusinessDemoCatalogProvider businessId="business-1">
+        <ProductModal businessId="business-1" open onClose={onClose} onSubmit={submit} initialData={product} />
+      </BusinessDemoCatalogProvider>
+    </QueryClientProvider>);
+
+    fireEvent.change(input("sale-price"), { target: { value: "1990" } });
+    fireEvent.click(screen.getByTestId("save-product-btn"));
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    expect(submit.mock.calls[0][0]).toMatchObject({ sale_price: 1990 });
+    expect(submit.mock.calls[0][0]).not.toHaveProperty("sale_price_edited");
+  });
   it("retains pending cover recovery in the catalogue editor", () => {
     recovery.imagePending = true;
     render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={product} />);

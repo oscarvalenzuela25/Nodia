@@ -2,7 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsString, IsUUID,
+  ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsNotEmpty, IsObject, IsString, IsUUID,
   Matches, MaxLength, ValidateIf, ValidateNested,
 } from 'class-validator';
 import {
@@ -10,7 +10,7 @@ import {
   type EcommerceStaffCapability, type EcommerceStoreCapability, type EcommerceStoreState, type EcommerceStoreTransition,
 } from '../ecommerce-store-policy.js';
 import { positiveVersionPattern, templateKey } from './ecommerce-content.dto.js';
-import { EcommerceStoreSummaryDto, ReadEcommerceStoreQueryDto } from './ecommerce-store.dto.js';
+import { EcommerceReferenceStateDto, EcommerceStoreSummaryDto, ReadEcommerceStoreQueryDto } from './ecommerce-store.dto.js';
 
 const cleanText = Transform(({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.normalize('NFC').trim() : value,
@@ -34,6 +34,20 @@ class VersionedStoreCommandDto extends ReadEcommerceStoreQueryDto {
   @IsString()
   @Matches(positiveVersionPattern)
   expectedVersion: string;
+}
+
+export class SetEcommerceReferenceActivationDto extends VersionedStoreCommandDto {
+  @ApiProperty({ type: Boolean })
+  @IsBoolean()
+  active: boolean;
+}
+
+export class SetEcommerceReferenceActivationResponseDto {
+  @ApiProperty({ format: 'uuid' })
+  requestKey: string;
+
+  @ApiProperty({ type: EcommerceReferenceStateDto })
+  reference: EcommerceReferenceStateDto;
 }
 
 export class EcommerceStoreSettingsDto {

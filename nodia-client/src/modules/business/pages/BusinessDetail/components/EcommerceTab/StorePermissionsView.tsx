@@ -1,10 +1,10 @@
-import { Alert, Button, Chip, Stack, Typography } from "@mui/material";
+import { Alert, Button, Checkbox, Chip, FormControlLabel, Stack, Typography } from "@mui/material";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
-import type { StaffMember, StoreDetail } from "./adminSchemas";
+import { orderPermissions, type StaffMember, type StoreDetail } from "./adminSchemas";
 import { useEcommerceWrite } from "./hooks/useEcommerceWrite";
 import { updateStaffCommand } from "./infrastructure/adminServices";
 import { updateStoreDetailCache, useStoreDetail, useStoreStaff } from "./infrastructure/useAdminServices";
@@ -14,6 +14,9 @@ import { StoreReadFeedback } from "./StoreReadFeedback";
 import { StoreWriteFeedback } from "./StoreWriteFeedback";
 import { CardActions, CategoryCard } from "./styles";
 import type { StoreScope } from "./types";
+
+const permissionKey = (permission: typeof orderPermissions[number]) =>
+  "business:ecommerce." + permission.replace(":", "_");
 
 const options = {
   none: [],
@@ -74,12 +77,17 @@ export function StorePermissionsView({ scope, busy }: { scope: StoreScope; busy:
           {!staff.data.items.length && <Alert severity="info">{t("business:ecommerce.staff_empty")}</Alert>}
           {staff.data.items.map(member => (
             <CategoryCard key={member.userId} variant="outlined">
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ alignItems: { sm: "center" } }}>
+              <Stack direction={{ xs: "column", sm: "row" }} useFlexGap spacing={1} sx={{ flexWrap: "wrap", alignItems: { sm: "center" } }}>
                 <Typography variant="subtitle1">
                   {member.name ?? t("business:ecommerce.staff_fallback", { id: member.userId })}
                 </Typography>
                 <Chip size="small" variant="outlined" sx={{ alignSelf: { xs: "flex-start", sm: "auto" } }}
                   label={t(`business:ecommerce.staff_access.${staffAccess(member)}`)} />
+                {orderPermissions.filter(value => member.capabilities.includes(value)).map(value =>
+                  <Chip key={value} size="small" variant="outlined" sx={{ alignSelf: { xs: "flex-start", sm: "auto" } }}
+                    label={t(permissionKey(value))} />)}
+                {member.capabilities.includes("inventory:read") && <Chip size="small" variant="outlined"
+                  sx={{ alignSelf: { xs: "flex-start", sm: "auto" } }} label={t("business:ecommerce.inventory_read")} />}
               </Stack>
               {canManage && <CardActions><Button variant="outlined" disabled={controlsDisabled} onClick={() => {
                 if (store.data) setEdit({ member, version: store.data.version });
@@ -130,6 +138,9 @@ function EditPermissionsDialog({ scope, initial, disabled, currentVersion, readC
   const { t } = useTranslation("business");
   const [baseline, setBaseline] = useState(initial);
   const [access, setAccess] = useState<StaffAccess>(() => staffAccess(initial.member));
+  const [permissions, setPermissions] = useState(() =>
+    orderPermissions.filter(value => initial.member.capabilities.includes(value)));
+  const [inventory, setInventory] = useState(() => initial.member.capabilities.includes("inventory:read"));
   const [reading, setReading] = useState(false);
   const write = useEcommerceWrite<ReturnType<ReturnType<typeof updateStaffCommand>["parse"]>>(
     scope, "business:ecommerce.permissions_saved");
@@ -145,6 +156,7 @@ function EditPermissionsDialog({ scope, initial, disabled, currentVersion, readC
         const current = await readCurrent();
         if (current) {
           setBaseline(current);
+          setPermissions(orderPermissions.filter(value => current.member.capabilities.includes(value)));
           write.clearError();
         }
       } finally {
@@ -154,7 +166,9 @@ function EditPermissionsDialog({ scope, initial, disabled, currentVersion, readC
     }
     const result = write.uncertain
       ? await write.retry()
-      : await write.save(updateStaffCommand(scope, baseline.version, baseline.member.userId, options[access]));
+      : await write.save(updateStaffCommand(scope, baseline.version, baseline.member.userId,
+          access === "none" ? [] : [...options[access], ...(inventory ? ["inventory:read" as const] : []),
+            ...orderPermissions.filter(value => permissions.includes(value))]));
     if (result) onSaved(result.store);
   };
 
@@ -165,14 +179,29 @@ function EditPermissionsDialog({ scope, initial, disabled, currentVersion, readC
       confirmText={t(write.uncertain ? "business:ecommerce.recover_save"
         : conflict ? "business:ecommerce.review_current" : "business:ecommerce.save_permissions")}
       isLoading={busy}
-      confirmDisabled={blocked || (!conflict && !write.uncertain && access === staffAccess(baseline.member))}>
+      confirmDisabled={blocked || (!conflict && !write.uncertain && access === staffAccess(baseline.member)
+        && orderPermissions.every(key => permissions.includes(key) === baseline.member.capabilities.includes(key))
+        && inventory === baseline.member.capabilities.includes("inventory:read"))}>
       <Stack spacing={2}>
         <StoreWriteFeedback message={write.message ?? (conflict ? t("business:ecommerce.version_conflict") : undefined)}
           uncertain={write.uncertain} />
         <SelectSingleInput label={t("business:ecommerce.ecommerce_access_label")} searchable={false} clearable={false}
           value={access} options={Object.keys(options).map(value => ({ value, label: t(`business:ecommerce.staff_access.${value}`) }))}
-          onChange={value => { if (value && Object.hasOwn(options, value)) setAccess(value as StaffAccess); }}
+          onChange={value => {
+            if (!value || !Object.hasOwn(options, value)) return;
+            setAccess(value as StaffAccess);
+            if (value === "none") {
+              setInventory(false);
+              setPermissions([]);
+            }
+          }}
           disabled={blocked || write.uncertain} />
+        <FormControlLabel label={t("business:ecommerce.inventory_read")} disabled={blocked || write.uncertain || access === "none"}
+          control={<Checkbox checked={inventory} onChange={(_, checked) => setInventory(checked)} />} />
+        {orderPermissions.map(value =>
+          <FormControlLabel key={value} label={t(permissionKey(value))} disabled={blocked || write.uncertain || access === "none"}
+            control={<Checkbox checked={permissions.includes(value)} onChange={(_, checked) =>
+              setPermissions(current => checked ? [...current, value] : current.filter(key => key !== value))} />} />)}
       </Stack>
     </ConfirmDialog>
   );

@@ -1,5 +1,197 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — EC-F1-20 comercial, 2026-12-12.**
+El candidato SSR sellado sirvió ambas vitrinas en staging aislado.
+Pasaron el ensayo de migración y los recorridos con Fintoc simulado.
+El resultado de CI del candidato publicado determinará el avance a
+EC-F1-21. Compras deshabilitadas y corte estable en pausa.
+[Evidencia de staging](../evidence/ecommerce-f1-20-commercial-staging-20261212.md).
+
+**Nodia Ecommerce — EC-F1-19 comercial, 2026-12-12.**
+La vitrina y Market operaron tres pedidos en dos tiendas sobre el mismo
+Server. Se verificaron la recuperación de un intento en PostgreSQL y
+los reportes separados por tienda. Fintoc se probó con simulador.
+Compras deshabilitadas y corte estable en pausa.
+[Evidencia](../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md) ·
+[Sigue EC-F1-20 comercial](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+
+**Nodia Ecommerce — EC-F1-18, 2026-12-12.**
+Market incorpora Pedidos, Conciliación, Informes y Privacidad. El
+laboratorio usa dos negocios y datos sintéticos. Las compras siguen
+deshabilitadas y el corte estable continúa en pausa. Fintoc se configura
+al final. [Evidencia](../evidence/ecommerce-f1-18-market-operations-local-20261212.md). Sigue [EC-F1-19, integración comercial](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-19--integración-y-qa-por-alcance).
+
+**Nodia Ecommerce — EC-F1-17, 2026-12-12.**
+El laboratorio verificó la copia del contrato, siete avisos de servicio y
+el registro de ventas y ajustes con dos modelos fiscales sintéticos.
+Sin correo ni emisión real. Fintoc se configura al final. Compras
+deshabilitadas y corte estable en pausa. [Evidencia](../evidence/ecommerce-f1-17-communications-local-20261212.md).
+Sigue [EC-F1-18, panel de pedidos y operación](../features/nodia-ecommerce/implementation/client-and-storefront.md#ec-f1-18--panel-de-pedidos-y-operación).
+
+**Nodia Ecommerce — EC-F1-16, 2026-12-12.**
+Conciliación y reportes verificados por API con PostgreSQL y un
+extracto sintético. El control de Bruma cuadró en 32.570 CLP.
+Configuración de Fintoc al final, compras deshabilitadas y corte
+estable en pausa. [Laboratorio](../evidence/ecommerce-f1-16-settlements-local-20261212.md). Sigue [EC-F1-17, avisos y documentos fiscales](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-17--avisos-y-documentos-fiscales).
+
+**Nodia Ecommerce — EC-F1-15, 2026-12-12.**
+Se verificaron devoluciones parciales, reintegro autorizado y
+reembolsos en PostgreSQL y Fintoc simulado. El seguimiento privado
+distingue entrega, devolución y pago. Compras deshabilitadas y corte
+estable en pausa. Configuración externa al final.
+[Laboratorio](../evidence/ecommerce-f1-15-aftercare-local-20261212.md). Sigue [EC-F1-16, conciliación de liquidaciones, diferencias y reportes](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-16--conciliación-de-liquidaciones-diferencias-y-reportes).
+
+**Nodia Ecommerce — EC-F1-14, 2026-12-12.**
+En laboratorio se verificaron la administración de pedidos por API, los
+permisos de tienda, el despacho, el retiro y la cancelación. Los cobros
+previos o tardíos quedan en revisión. Compras deshabilitadas, Fintoc sin
+configurar y corte estable en pausa.
+[Resultados](../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md) ·
+[EC-F1-15, devoluciones, reembolsos y reintegro a stock](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-15--devoluciones-reembolsos-y-reintegro-a-stock).
+
+**Nodia Ecommerce — EC-F1-13, 2026-12-12.**
+Dos vitrinas de laboratorio verificaron carrito, cotización, pago simulado
+y consulta privada. El correo queda para F1-17 y Fintoc para el final.
+Compras deshabilitadas y corte estable en pausa.
+[Resultados](../evidence/ecommerce-f1-13-storefront-purchase-local-20261212.md) ·
+[EC-F1-14, pedidos, despacho, retiro y cancelación](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-14--órdenes-despacho-retiro-y-cancelación).
+
+**Nodia Ecommerce — EC-F1-12D y E, 2026-12-12.**
+Verificados en laboratorio reembolsos parciales y totales, comisión y saldo,
+confirmación de pedidos con stock, pagos tardíos y revisión de diferencias.
+Fintoc sin configurar. Compras deshabilitadas y corte estable en pausa.
+[Resultados](../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md) ·
+[EC-F1-13, carrito, pago y seguimiento en local](../features/nodia-ecommerce/implementation/client-and-storefront.md#ec-f1-13--carrito-pago-y-seguimiento).
+
+**Nodia Ecommerce — EC-F1-12C, 2026-12-12.**
+Verificados webhooks firmados, deduplicación y recuperación ante
+interrupciones y señales contradictorias en PostgreSQL local. Sin cuentas
+configuradas ni cobros. Compras deshabilitadas y corte estable en pausa.
+[Resultados](../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md) ·
+[EC-F1-12D, reembolsos simulados](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-12d--reembolsos-simulados).
+
+**Nodia Ecommerce — EC-F1-12B, 2026-12-12.**
+Tarjeta y transferencia simuladas con dos tiendas y diez pedidos en
+PostgreSQL. Sin cobros ni cambios de stock. Configuración al final,
+compras deshabilitadas y corte estable en pausa.
+[Resultados](../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md) ·
+[EC-F1-12C, webhooks y recuperación en local](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-12c--webhooks-y-conciliación-local).
+
+**Nodia Ecommerce — EC-F1-12A, 2026-12-12.**
+Fintoc primero. Adaptador interno de sesiones implementado y verificado
+con dos comercios, PostgreSQL y HTTP local. Sin cuentas ni pagos externos.
+La configuración del proveedor queda para el final. Compras deshabilitadas
+y corte estable en pausa. [Resultados](../evidence/ecommerce-f1-12a-fintoc-local-20261212.md) ·
+[EC-F1-12B, tarjeta y transferencia simuladas](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-12b--tarjeta-y-transferencia-simuladas).
+
+**Nodia Ecommerce — EC-F1-11, 2026-12-12.**
+Confirmación invitada, reserva atómica y apertura única verificadas
+con Nest, PostgreSQL y preparación sintética en dos tiendas. Sin cobros.
+Compras deshabilitadas y corte estable en pausa.
+[Resultados de EC-F1-11](../evidence/ecommerce-f1-11-guest-attempts-20261212.md) ·
+[EC-F1-12, señales y conciliación](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-12--psp-señales-y-conciliación-técnica).
+
+**Nodia Ecommerce — EC-F1-10, 2026-12-12.**
+Carrito de invitado, configuración de entrega e impuestos y cotizaciones
+verificados en Nest y PostgreSQL aislados. Naranjo y Bruma reprodujeron
+los tres totales de ensayo. Sin reserva ni pedido al cotizar.
+Compras deshabilitadas y corte estable en pausa.
+[Pruebas de EC-F1-10](../evidence/ecommerce-f1-10-cart-quotes-20261212.md) ·
+[EC-F1-11, pedido e intento con reserva](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-11--confirmación-invitada-pedido-y-reserva).
+
+**Nodia Ecommerce — EC-F1-09, 2026-12-12.**
+POS, Productos y OCR respetan las reservas del inventario compartido
+en laboratorio. Market consulta saldos y la vitrina recibe sólo la
+clase de disponibilidad. Compras deshabilitadas y corte estable en pausa.
+[Pruebas y límites](../evidence/ecommerce-f1-09-shared-inventory-20261212.md) ·
+[EC-F1-10, carrito y cotización](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-10--carrito-y-cotización-reproducible).
+
+**Nodia Ecommerce — cierre comercial EC-F0-07, 2026-12-12.**
+El cierre fijó EC-F1-09 como siguiente paso en laboratorio. POS, Productos y OCR
+deben respetar los compromisos sobre Product. La reserva local y
+la confirmación remota del pago tienen vigencias independientes.
+Compras deshabilitadas y corte estable en pausa.
+[Decisiones y dependencias](../features/nodia-ecommerce/implementation/f0-commerce-handoff.md) ·
+[Pruebas de cierre](../evidence/ecommerce-f0-07-commerce-handoff-20261212.md).
+
+**Nodia Ecommerce — perfil comercial EC-F0-06, 2026-12-12.**
+Naranjo y Bruma tienen muestras de despacho, retiro, IVA, devolución
+y conciliación. Sigue el cierre comercial EC-F0-07. El comercio real
+queda pendiente. Compras deshabilitadas y corte estable en pausa.
+[Perfil](../features/nodia-ecommerce/implementation/commerce-pilot-profile.md) ·
+[Ensayo de laboratorio](../evidence/ecommerce-f0-06-commerce-profile-20261212.md).
+
+**Nodia Ecommerce — pasarela EC-F0-05, 2026-12-12.** Webpay Plus
+estándar REST v1.2 fue calificado en integración y queda como
+candidato inicial de EC-F1-12. PostgreSQL comprobó recuperación del
+pago incierto y tratamiento del tardío. Mercado Pago requiere una
+cuenta de pruebas por modalidad. Sigue el perfil comercial EC-F0-06.
+Compras deshabilitadas y corte estable en pausa.
+[Resultados y condiciones](../evidence/ecommerce-f0-05-payment-qualification-20261212.md).
+
+**Nodia Ecommerce — inventario compartido EC-F0-04, 2026-12-12.**
+PostgreSQL comprobó que releer los compromisos tras bloquear Product
+protege la última unidad en el candidato. POS, Productos y OCR
+requieren la barrera común de EC-F1-09. Sigue EC-F0-05 para calificar
+la pasarela. Las compras siguen deshabilitadas y el corte estable
+queda en pausa.
+[Ensayo y condiciones de integración](../evidence/ecommerce-f0-04-shared-inventory-20261212.md).
+
+**Nodia Ecommerce — primer corte de F2, 2026-12-12.** Market edita y
+publica colecciones manuales y atributos de ficha o variante. La
+vitrina filtra por la proyección vigente y conserva la oferta del SKU
+coincidente. Dos tiendas sintéticas pasaron en laboratorio. Se midió
+la consulta con 160 fichas. Las compras siguen deshabilitadas y el
+corte estable queda en pausa.
+[QA y medición](../evidence/ecommerce-f2-first-catalog-20261212.md).
+
+**Nodia Ecommerce — EC-F1-21E, 2026-12-12.** La demo y la vitrina
+privada pasaron en Cloudflare Pages preview. Se midió CPU de
+la Function, se verificaron cabeceras y compras bloqueadas y se
+cotejó el despliegue estable. El corte del dominio sigue en pausa.
+[Vitrinas y medición](../evidence/ecommerce-f1-21e-reference-pages-preview-20261212.md).
+
+**Nodia Ecommerce — EC-F1-21D, 2026-12-12.** Ajustes abre la vitrina
+privada del dueño activo y administra escenarios de demo por actor. El
+laboratorio verificó la publicación sin dominio público, el retiro de
+medios al desactivar, la revocación de sesión y las simulaciones con
+compras deshabilitadas.
+[Resultados y limpieza](../evidence/ecommerce-f1-21d-reference-settings-20261212.md).
+
+**Nodia Ecommerce — EC-F1-21C, 2026-12-12.** Market demo carga Ecommerce
+al abrir la pestaña y conserva una selección activa en IndexedDB. El
+visor muestra la publicación local y descarta el catálogo al cambiar de
+negocio. El QA confirmó aislamiento de dos perfiles, login y logout, y
+cero escrituras de negocio en Server. El Resumen ya no muestra el aviso
+falso.
+[Resultados y limpieza](../evidence/ecommerce-f1-21c-market-demo-20261212.md).
+
+**Nodia Ecommerce — EC-F1-21B, 2026-12-12.** Seed idempotente del
+negocio protegido del dueño `super_admin`. Market abrió con Ecommerce
+inactivo. Activar creó el borrador y desactivar o reactivar conservó
+sus datos. La integración PostgreSQL y el QA de Client pasaron con
+las compras deshabilitadas. Sigue EC-F1-21C para Market demo.
+[Prueba y operación](../evidence/ecommerce-f1-21b-reference-seed-20261212.md).
+
+**Nodia Ecommerce — laboratorio EC-F1-21A, 2026-12-12.** Market abrió
+Productos con Ecommerce inactivo y cargó la pestaña al seleccionarla.
+Dos prototipos verificaron la demo local y la vitrina privada del dueño
+con Server, con las compras deshabilitadas. Sigue EC-F1-21B para seed y
+activación explícita.
+[Resultados y pendientes](../evidence/ecommerce-f1-21a-reference-lab-20261212.md).
+
+**Nodia Ecommerce — revisión de EC-F1-21, 2026-12-12.** El PR #212 quedó
+integrado en `development` y el preview de Pages fue verificado. El corte
+público en el dominio de Nodia queda en pausa. Se confirmó la plantilla
+comercial reutilizable con ajustes a pedido. La propuesta dedica el host
+a demo y prueba privada. Se precisó el arranque con Market y Ecommerce
+inactivo y el acceso de prueba reservado al `super_admin` dueño.
+EC-F1-21A es el primer trabajo de laboratorio
+tras confirmar el alcance. Las compras siguen deshabilitadas.
+[Propuesta](../features/nodia-ecommerce/implementation/reference-template-and-demo.md) ·
+[Preview verificado](https://2409ecda.nodia-ecommerce-pilot.pages.dev/) ·
+[PR #212](https://github.com/oscarvalenzuela25/Nodia/pull/212).
+
 **Nodia Ecommerce — conexión y búsqueda de EC-F1-21, 2026-12-11.**
 Pages tiene configurado el origen HTTPS productivo
 `api.nodia-tools.cv` y su renderer. La búsqueda pasó en un preview

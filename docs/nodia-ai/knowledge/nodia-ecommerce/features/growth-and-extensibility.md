@@ -4,15 +4,23 @@
   "document_id": "nodia-ecommerce.growth-and-extensibility",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 5,
+  "revision": 6,
   "document_status": "draft",
   "implementation": {
-    "status": "planned",
-    "notes": "Discovery de F2 con catálogo y navegación como primera prioridad. El resto de capacidades avanzadas sigue como inventario candidato."
+    "status": "partial",
+    "notes": "El primer corte F2 de colecciones, atributos y filtros está verificado en laboratorio. Las capacidades avanzadas siguen como inventario candidato."
   },
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/evidence/ecommerce-f2-first-catalog-20261212.md",
+      "kind": "evidence"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/organization/ecommerce-organization.controller.ts",
+      "kind": "implementation"
+    },
     {
       "path": "docs/features/nodia-ecommerce/implementation/parity-expansion.md",
       "kind": "specification"
@@ -35,9 +43,11 @@
     }
   ],
   "verification": {
-    "checked_on": null,
-    "evidence_paths": [],
-    "notes": "Investigación del 2026-12-04 y especificación candidata del 2026-12-05. Comprobación funcional pendiente."
+    "checked_on": "2026-12-12",
+    "evidence_paths": [
+      "docs/evidence/ecommerce-f2-first-catalog-20261212.md"
+    ],
+    "notes": "QA del primer corte de catálogo en dos tiendas sintéticas. Las capacidades de expansión conservan su calificación propia."
   },
   "approval": null
 }
@@ -57,12 +67,12 @@ tarea candidata, con disponibilidad sujeta a implementación y validación.
 [Producto](../README.md) · [Plan118 §5](../../../../mvp/118-nodia-ecommerce-research-plan.md#5-entregas-y-dependencias).
 
 El primer corte de F2 amplía la vitrina F1.1 con colecciones manuales,
-atributos de catálogo y filtros. Se planifica antes del bloque de
+atributos de catálogo y filtros. Se verificó antes del bloque de
 checkout, pagos y despacho. Las colecciones organizan fichas de la tienda.
-Los filtros usan atributos públicos de su catálogo publicado. La
-propuesta usa Marca y Presentación en el minimarket de ejemplo.
-Considera una ficha por resultado y exige que el mismo SKU cumpla
-las condiciones simultáneas de variante.
+Los filtros usan atributos públicos del catálogo publicado. La muestra
+verificó Marca y Presentación, una ficha por resultado y coincidencia
+de las condiciones simultáneas en el mismo SKU.
+[QA F2](../../../../evidence/ecommerce-f2-first-catalog-20261212.md).
 [Discovery de catálogo de F2](../../../../features/nodia-ecommerce/implementation/f2-catalog-discovery.md).
 
 ## Solicitudes en lenguaje natural
@@ -125,3 +135,4 @@ cada conector y flujo incorporado.
 | 3 | Catálogo y navegación como primer corte de F2. | Contexto de discovery | Confirmar atributos y filtros iniciales. |
 | 4 | Ampliación de la vitrina antes del modelo de compra. | Contexto de discovery | Validar publicación y navegación. |
 | 5 | Colecciones manuales, atributos tipados y filtros con muestra de minimarket. | Propuesta de discovery | Confirmar el vocabulario y validar los casos de EC-F2-04/06. |
+| 6 | Primer corte de catálogo comprobado en laboratorio. | Contexto candidato | Probar próximas capacidades por separado. |

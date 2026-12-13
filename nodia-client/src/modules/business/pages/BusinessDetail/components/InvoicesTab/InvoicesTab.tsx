@@ -50,7 +50,7 @@ import useAuthStore from "../../../../../../store/authStore";
 import { useInvoices, useUpdateInvoice } from "../../../../infrastructure/useServices";
 import { getDemoInvoices } from "../../../../infrastructure/demoBusinessAccountingReads";
 import { useCashMutation } from "../../../../infrastructure/useCashServices";
-import { isDemoPreviewEnabled } from "../../../../../../routes/demoPolicy";
+import { canUseDemoMarketData } from "../../../../../../demo/demoQuerySync";
 import { usePagedProviderOptions, usePagedInvoiceCodeOptions } from "../../../../infrastructure/usePagedOptions";
 import type { InvoiceEntity } from "../../../../infrastructure/types";
 import InvoiceEditor from "./components/InvoiceModal/InvoiceEditor";
@@ -81,7 +81,7 @@ export const InvoicesTab: FC<Props> = ({
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
   const actorId = useAuthStore((state) => state.user?.id);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
-  const demoActive = useAuthStore(state => demo && isDemoPreviewEnabled(state.sessionStatus === "anonymous"));
+  const demoActive = demo && canUseDemoMarketData();
   const scope = { businessId, actorId: actorId ?? "", sessionVersion, ...(demo ? { local: true as const } : {}) };
 
   const formatDate = (dateStr?: string) => {

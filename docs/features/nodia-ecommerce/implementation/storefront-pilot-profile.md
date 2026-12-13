@@ -133,6 +133,10 @@ del comercio.
 
 ## Confirmaciones del comercio
 
+Estas confirmaciones aplican a la salida pública de un comercio real.
+La [revisión del 2026-12-12](reference-template-and-demo.md) propone un
+negocio de prueba sembrado para el host de referencia y pausa esa salida.
+
 | Responsable | Confirmación para F1.1 |
 | --- | --- |
 | Dueño del comercio | Negocio exacto en Market, persona que aprobará la salida, nombre público, país, idioma, moneda y zona horaria. Confirmar logo o nombre de marca, colores, textos de Inicio y secciones opcionales visibles. Definir qué contacto público se mostrará si se activa Contacto. |
@@ -150,4 +154,5 @@ formas de pago, despacho o retiro, zonas, tarifas, emisión, términos,
 devoluciones, datos personales, avisos y conciliación. Las decisiones
 del comercio quedan registradas con su fuente y responsable en ese
 bloque.
-[Perfil de operación comercial](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio).
+[Perfil de operación comercial](commerce-pilot-profile.md) ·
+[Alcance de EC-F0-06](feasibility.md#ec-f0-06--preparar-perfil-y-operación-del-comercio).

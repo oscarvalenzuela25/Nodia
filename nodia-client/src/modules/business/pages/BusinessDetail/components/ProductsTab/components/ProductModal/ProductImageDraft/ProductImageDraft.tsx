@@ -9,7 +9,7 @@ import { sileo } from "sileo";
 import { mainInstance } from "../../../../../../../../../config/api";
 import { apiPath } from "../../../../../../../../../config/apiPath";
 import { notifyHttpError } from "../../../../../../../../../config/httpFeedback";
-import { canUseDemoData } from "../../../../../../../../../demo/demoQuerySync";
+import { canUseDemoMarketData } from "../../../../../../../../../demo/demoQuerySync";
 import { prepareDemoProductImage, type DemoProductImage } from "../../../../../../../infrastructure/demoProductImage";
 import type { ProductImageChange } from "../hooks/useDeferredProductSave";
 import { ImageArea, ImagePicker, RemoveImageButton } from "./styles";
@@ -40,7 +40,7 @@ export default function ProductImageDraft({ businessId, productId, value, onChan
   const url = apiPath(`/businesses/${encodeURIComponent(businessId)}/products/${encodeURIComponent(productId ?? "")}/image`);
   const image = useQuery({
     queryKey: readLocal ? ["demo", "product-image", businessId, productId] : ["product-image", businessId, productId, url],
-    enabled: Boolean(productId) && (!readLocal || canUseDemoData()), retry: false,
+    enabled: Boolean(productId) && (!readLocal || canUseDemoMarketData()), retry: false,
     queryFn: async ({ signal }) => readLocal ? readLocal(businessId, productId!, signal) :
       (await mainInstance.get<ImageMetadata | null>(url)).data,
     ...(readLocal && { networkMode: "always" as const, meta: { errorNotification: "handled-locally" } }),
@@ -75,11 +75,11 @@ export default function ProductImageDraft({ businessId, productId, value, onChan
     setPreparing(true);
     try {
       const prepared = await prepareDemoProductImage(file);
-      if (selection.current !== file || !canUseDemoData()) return;
+      if (selection.current !== file || !canUseDemoMarketData()) return;
       setFailedSource(null);
       onChange({ kind: "replace", file, prepared });
     } catch {
-      if (selection.current !== file || !canUseDemoData()) return;
+      if (selection.current !== file || !canUseDemoMarketData()) return;
       setInvalidSelection(true);
       sileo.error({ title: t("product:image_invalid") });
     } finally {

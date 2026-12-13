@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { sileo } from "sileo";
-import { canUseDemoData } from "../../../../../../../demo/demoQuerySync";
+import { canUseDemoMarketData } from "../../../../../../../demo/demoQuerySync";
 import useAuth from "../../../../../../../hooks/useAuth";
 import useAuthStore, { hasActiveSession } from "../../../../../../../store/authStore";
 import i18n from "../../../../../../../translate";
@@ -19,7 +19,7 @@ type OpeningRequest = {
 const isCurrentContext = (actorId: string | undefined, sessionVersion: number, demo: boolean) => {
   const auth = useAuthStore.getState();
   if (auth.sessionVersion !== sessionVersion) return false;
-  return demo ? canUseDemoData() : Boolean(actorId && auth.user?.id === actorId && hasActiveSession(auth));
+  return demo ? canUseDemoMarketData() : Boolean(actorId && auth.user?.id === actorId && hasActiveSession(auth));
 };
 
 /** Keep the list mounted until this exact context's requested contact editor is ready. */

@@ -10,6 +10,14 @@ candidatos para el esquema de F1 y se contrastan con Server.
 
 ## Persistencia y ejecución de trabajos de F1-01 y F1-02
 
+El [primer consumidor de pago](../../../evidence/ecommerce-f1-11-guest-attempts-20261212.md) separa
+`ecommerce_payment_outbox` y `ecommerce_payment_job_attempts` del registro
+de revisiones públicas según el [ADR-136](../../../architecture/decisions/ADR-136-ecommerce-guest-order-and-payment-outbox.md).
+El efecto `create_session` versión 1 se identifica por intento. Se toman
+hasta 20 tareas con lease de 10 s y hasta 50 vencimientos. Se guarda cada
+generación y se recupera únicamente una preparación sin envío. El adaptador
+de red y la medición operativa del conector corresponden a F1-12.
+
 | Registro | Contrato propuesto |
 | --- | --- |
 | `ecommerce_outbox` | UUID, ámbito validado, `kind`, `payloadVersion`, referencia de agregado, `effectKey`, payload de campos autorizados, fecha, `availableAt`, estado, generación de lease, `leaseUntil`, intentos, clase de último fallo y fecha terminal. Unicidad por tienda, tipo y efecto. Índice de reclamación por estado, fecha y UUID, e índice de investigación por tienda/agregado. |
@@ -138,6 +146,18 @@ en la misma carga de bootstrap. El contrato anterior conserva su
 forma para el despliegue compatible de ambos builds.
 
 ## Configurar entrega, fiscalización y conectores para F1-10 a F1-17
+
+**Resultado del 2026-12-12.** [EC-F1-10](../../../evidence/ecommerce-f1-10-cart-quotes-20261212.md)
+implementó los puntos 1 a 3 en Server para el perfil CLP de impuesto
+incluido. Los [DTOs](../../../../nodia-server/src/ecommerce/dto/checkout-config.dto.ts)
+y el [controlador](../../../../nodia-server/src/ecommerce/checkout/config.controller.ts)
+usan `store:manage` dentro de la tienda. GET recibe `businessId`.
+PUT exige `businessId,expectedVersion,config`. Publicar recibe
+`businessId,expectedVersion`. Ambas escrituras requieren Idempotency-Key.
+La lectura inicial devuelve versión «0», sin borrador ni revisión publicada.
+Cada escritura incrementa la versión. El borrador conserva el ID efectivo
+anterior hasta la publicación. Los conectores, credenciales y generación
+de intentos pertenecen a los cortes posteriores.
 
 1. Bajo `/api/v1/ecommerce/stores/:storeId` implementar lecturas y
    actualización de borrador `GET/PUT /delivery-config` y

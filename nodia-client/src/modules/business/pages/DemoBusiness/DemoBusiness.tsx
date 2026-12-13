@@ -13,10 +13,11 @@ import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import InputSearch from "../../../../components/inputs/InputSearch";
 import ActiveStatusSelect from "../../../../components/Filter/components/ActiveStatusSelect";
 import type { ActiveFilterStatus } from "../../../../components/Filter/components/ActiveStatusSelect/types";
+import DemoEcommerceEntry from "./DemoEcommerceEntry";
 import RouteLoader from "../../../../components/RouteLoader";
-import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../../demo/demoQuerySync";
+import { canUseDemoMarketData, demoStorageErrorKey, notifyDemoChange } from "../../../../demo/demoQuerySync";
 import BusinessPagination from "../../components/BusinessPagination";
-import { BUSINESS_ROUTE, demoBusinessHref, demoBusinessId, isDemoBusinessSegment } from "../../constants/routes";
+import { BUSINESS_ROUTE, DEMO_MARKET_ROUTE, demoBusinessHref, demoBusinessId, isDemoBusinessSegment } from "../../constants/routes";
 import { getBusinessDescription } from "../../infrastructure/businessDescription";
 import { BusinessDemoCatalogProvider } from "../../infrastructure/demoBusinessCatalogProvider";
 import { readDemoBusinessDirectory, readDemoBusinessSummary, saveDemoBusiness } from "../../infrastructure/demoBusinessDirectory";
@@ -44,6 +45,7 @@ const sections = [
   { key: "cash", label: "business:tab_cash" },
   { key: "providers", label: "business:tab_providers" },
   { key: "products", label: "business:tab_products" },
+  { key: "ecommerce", label: "business:ecommerce.tab" },
   { key: "invoices", label: "business:tab_invoices" },
   { key: "lists", label: "business:market_lists.title" },
   { key: "pos", label: "business:pos.title" },
@@ -64,13 +66,13 @@ function useBusinessSave(onSaved: () => void) {
     mutationFn: saveDemoBusiness,
     onSuccess: async (_entry, command) => {
       await notifyDemoChange(client);
-      if (!canUseDemoData()) return;
+      if (!canUseDemoMarketData()) return;
       sileo.success({ title: t(command.previous ? "business:updated_success" : "business:created_success") });
       onSaved();
     },
     onError: error => {
       const key = errorKey(error);
-      if (key && canUseDemoData()) sileo.error({ title: t(key) });
+      if (key && canUseDemoMarketData()) sileo.error({ title: t(key) });
     },
   });
 }
@@ -84,7 +86,7 @@ function BusinessLoadError({ error, busy, onRetry }: { error: unknown; busy: boo
   }>{t(key)}</Alert>;
 }
 
-function DemoBusinessDirectory() {
+function DemoBusinessDirectory({ explicitMarket }: { explicitMarket: boolean }) {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState<ActiveFilterStatus>("active");
   const [search, setSearch] = useState("");
@@ -131,7 +133,7 @@ function DemoBusinessDirectory() {
           {entries.slice(visiblePage * limit, (visiblePage + 1) * limit).map(entry => (
             <BusinessCard key={entry.id} role="article">
               <CardHeader>
-                <BusinessName to={demoBusinessHref(entry.id)} aria-disabled={busy || query.isError}
+                <BusinessName to={demoBusinessHref(entry.id, explicitMarket)} aria-disabled={busy || query.isError}
                   tabIndex={busy || query.isError ? -1 : 0}
                   onClick={event => { if (busy || query.isError) event.preventDefault(); }}>{entry.name}</BusinessName>
                 <Chip size="small" label={t(entry.is_active ? "business:status_active" : "business:status_inactive")} />
@@ -165,7 +167,7 @@ function BlockedBusinessSection({ loginState, message }: { loginState: LoginStat
   </BusinessNotice>;
 }
 
-function DemoBusinessDetail({ id, loginState }: { id: string; loginState: LoginState }) {
+function DemoBusinessDetail({ id, loginState, explicitMarket }: { id: string; loginState: LoginState; explicitMarket: boolean }) {
   const { t } = useTranslation();
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
   const region = useId();
@@ -189,7 +191,7 @@ function DemoBusinessDetail({ id, loginState }: { id: string; loginState: LoginS
   const saleSection = selected.key === "pos" || selected.key === "sales" ? selected.key : undefined;
 
   return <Stack spacing={3}>
-    <Button component={Link} to={BUSINESS_ROUTE} startIcon={<ArrowBackOutlined />} sx={linkButton}>{t("business:back_to_list")}</Button>
+    <Button component={Link} to={explicitMarket ? DEMO_MARKET_ROUTE : BUSINESS_ROUTE} startIcon={<ArrowBackOutlined />} sx={linkButton}>{t("business:back_to_list")}</Button>
     {query.isLoading && <Skeleton loading name="demo-business-detail"><BusinessNotice variant="outlined" sx={{ height: 140 }} /></Skeleton>}
     {removed ? <Alert severity="info">{t("business:demo_business_missing")}</Alert> :
       query.isError && <BusinessLoadError error={query.error} busy={query.isFetching} onRetry={() => { void query.refetch(); }} />}
@@ -217,6 +219,8 @@ function DemoBusinessDetail({ id, loginState }: { id: string; loginState: LoginS
           {selected.key === "cash" && <DemoCashSection businessId={id} />}
           {selected.key === "providers" && <DemoProvidersTab businessId={id} demoLoginState={loginState} />}
           {selected.key === "products" && <DemoProductsTab businessId={id} />}
+          {selected.key === "ecommerce" && <DemoEcommerceEntry businessId={id} businessName={business.name}
+            onOpenProducts={() => select("products")} />}
           {selected.key === "invoices" && <Stack spacing={2}>
             <BlockedBusinessSection loginState={loginState} message="business:demo_invoice_locked" />
             <DemoInvoicesTab businessId={id} demo />
@@ -232,12 +236,12 @@ function DemoBusinessDetail({ id, loginState }: { id: string; loginState: LoginS
   </Stack>;
 }
 
-export default function DemoBusinessPage({ loginState }: { loginState: LoginState }) {
+export default function DemoBusinessPage({ loginState, explicitMarket = false }: { loginState: LoginState; explicitMarket?: boolean }) {
   const { id: segment } = useParams<{ id: string }>();
-  if (!segment) return <DemoBusinessDirectory />;
+  if (!segment) return <DemoBusinessDirectory explicitMarket={explicitMarket} />;
   const id = demoBusinessId(segment);
   if (id) return <BusinessDemoCatalogProvider businessId={id}>
-    <DemoBusinessDetail key={id} id={id} loginState={loginState} />
+    <DemoBusinessDetail key={id} id={id} loginState={loginState} explicitMarket={explicitMarket} />
   </BusinessDemoCatalogProvider>;
   return <BlockedBusinessSection loginState={loginState}
     message={isDemoBusinessSegment(segment) ? "business:demo_business_missing" : "core:demo_preview.section_locked"} />;
