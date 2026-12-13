@@ -7,7 +7,7 @@ import {
 import { CheckModuleAccessUseCase } from '../authorization/use-case/check-module-access.use-case.js';
 import { resolveBusinessAccess } from '../business-access/business-access.js';
 import { ecommerceError } from './ecommerce-errors.js';
-import { assertEcommerceReferenceOwner, readEcommerceReference, type EcommerceReference } from './ecommerce-reference.js';
+import { assertEcommerceMarketAccess, readEcommerceReference, type EcommerceReference } from './ecommerce-reference.js';
 import { readEcommerceStoreGrants } from './ecommerce-store-grants.js';
 import {
   ecommerceOwnerCapabilities, type EcommerceStaffCapability, type EcommerceStoreCapability,
@@ -181,7 +181,7 @@ export class EcommerceAuthority {
         );
         if (!business) throw new NotFoundException('business:resource_not_found');
         const reference = await readEcommerceReference(manager, business.id);
-        assertEcommerceReferenceOwner(reference, scope.userId, scope.isSuperAdmin);
+        assertEcommerceMarketAccess(reference, scope.userId, scope.isSuperAdmin);
         return work(
           { manager, businessId: business.id, actorId: scope.userId, ...(reference && { reference }) },
           business.isManager,

@@ -146,6 +146,7 @@
       "VARIANT_REQUIRED": "Agrega una variante con un SKU para la ficha."
     },
     "tab": "Ecommerce",
+    "demo_tab": "Ecommerce demo",
     "store": "Configuración de tienda",
     "organization": "Organización",
     "collections": "Colecciones",

@@ -1,5 +1,19 @@
 # Progreso del MVP — Nodia
 
+**Nodia Ecommerce — Market de referencia, 2026-12-13.**
+Se preparó un único negocio de prueba con Server y PostgreSQL locales.
+El `super_admin` dueño gestionó el catálogo privado. El resto de accesos
+de Ecommerce en esa instalación va a Market demo. Compras
+deshabilitadas y corte estable en pausa.
+[Evidencia](../evidence/ecommerce-reference-pilot-market-20261213.md).
+
+**Nodia Ecommerce — EC-F2-04 y EC-F2-06, 2026-12-13.**
+Pasaron la publicación de Para la once y los filtros de Marca y
+Presentación con el surtido sintético del piloto sobre `development`.
+El surtido comercial sigue pendiente de confirmación. Compras
+deshabilitadas y corte estable en pausa.
+[Evidencia de QA](../evidence/ecommerce-f2-pilot-assortment-20261213.md).
+
 **Nodia Ecommerce — EC-F1-22 recuperación, 2026-12-13.**
 Se restauraron dos tiendas ficticias en PostgreSQL desechable.
 La reconciliación recuperó un pago y un reembolso simulados sin duplicarlos.

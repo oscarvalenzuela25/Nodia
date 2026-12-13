@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 process.env.DOTENV_CONFIG_PATH = process.platform === 'win32' ? 'NUL' : '/dev/null';
 process.env.NODE_ENV = 'test';
 process.env.RATE_LIMIT_STORAGE = 'memory';
+delete process.env.ECOMMERCE_REFERENCE_MARKET_ONLY;
 const rendererKey = randomBytes(32).toString('hex');
 process.env.NODIA_STOREFRONT_INTERNAL_TOKEN = rendererKey;
 process.env.NODIA_STOREFRONT_DOMAIN_CHALLENGE_KEY = randomBytes(32).toString('hex');
@@ -263,6 +264,20 @@ await withBusinessHttpLab(
     assert.deepEqual(expectResponse(await send('GET', storeSummary(otherBusiness), '2'), 200), {
       store: ordinaryStore,
     });
+
+    process.env.ECOMMERCE_REFERENCE_MARKET_ONLY = 'true';
+    const otherStorePath = stores + '/' + ordinaryStore.id;
+    for (const actor of ['2', '3']) {
+      expectResponse(await send('GET', storeSummary(otherBusiness), actor), 404);
+      expectResponse(await send('GET', otherStorePath + '?businessId=' + otherBusiness, actor), 404);
+      expectResponse(await command(send, 'PATCH', otherStorePath, {
+        businessId: otherBusiness, expectedVersion: '1',
+        changes: { displayName: 'Cambio que debe rechazarse' },
+      }, actor), 404);
+    }
+    const [unchanged] = await source.query('SELECT display_name FROM ecommerce_stores WHERE id=$1', [ordinaryStore.id]);
+    assert.equal(unchanged.display_name, ordinaryStore.displayName);
+    assert.equal(expectResponse(await send('GET', storeSummary(businessId), '1'), 200).store.id, created.store.id);
   },
 );
 

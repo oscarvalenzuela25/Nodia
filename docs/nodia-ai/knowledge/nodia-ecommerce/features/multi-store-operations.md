@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.multi-store-operations",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 18,
+  "revision": 19,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -13,6 +13,14 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/evidence/ecommerce-reference-pilot-market-20261213.md",
+      "kind": "evidence"
+    },
+    {
+      "path": "nodia-server/src/ecommerce/ecommerce-reference.ts",
+      "kind": "implementation"
+    },
     {
       "path": "docs/evidence/ecommerce-f1-18-market-operations-local-20261212.md",
       "kind": "evidence"
@@ -218,7 +226,11 @@ los registros y la selección de ese perfil. EC-F1-21D añade el gestor de
 referencia en Ajustes Generales. El propietario activo puede consultar su
 estado y abrir la vitrina privada. Los administradores autorizados pueden
 guardar su propio escenario de demo. La selección se audita por versión y
-sólo afecta la previsualización simulada.
+sólo afecta la previsualización simulada. En el modo dedicado de
+Market de referencia, Server reserva los endpoints de administración
+de Ecommerce al `super_admin` dueño del negocio semilla. Client abre
+Market demo para el resto de accesos de Ecommerce en esa instalación.
+El modo ordinario mantiene las capacidades de cada tienda autorizada.
 [Evidencia EC-F1-21D](../../../../evidence/ecommerce-f1-21d-reference-settings-20261212.md).
 [Evidencia EC-F1-21B](../../../../evidence/ecommerce-f1-21b-reference-seed-20261212.md).
 [Revisión de EC-F1-21](../../../../features/nodia-ecommerce/implementation/reference-template-and-demo.md).

@@ -1,9 +1,9 @@
 import { useMediaQuery, useTheme } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import type { FC, SyntheticEvent } from "react";
-import { BUSINESS_ROUTE } from "../../constants/routes";
+import { BUSINESS_ROUTE, DEMO_MARKET_ROUTE } from "../../constants/routes";
 import { useEffect, useId, useState } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router";
+import { Navigate, useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -185,12 +185,14 @@ const BusinessDetail: FC = () => {
   const { data: business, isLoading, isFetching, isError, refetch } = useBusiness(id);
   const routeBusinessId = id?.toLowerCase();
   const ecommerceOwnerControls = Boolean(user?.id && (business?.owner_id === user.id || isSuperAdmin));
+  const marketBusiness = isSessionValid && business?.id === routeBusinessId && !isError ? business : undefined;
+  const ecommerceDemo = isSessionActive && marketBusiness?.ecommerce_access === "demo";
   const ecommerceScope: EcommerceScope | undefined =
-    isSessionValid && user?.id && business && business.id === routeBusinessId && !isError &&
-    (ecommerceOwnerControls || business.user_role === "collaborator")
-      ? { businessId: business.id, actorId: user.id, sessionVersion, canOpenProduct: business.user_role === "owner" }
+    marketBusiness && !ecommerceDemo && user?.id &&
+    (ecommerceOwnerControls || marketBusiness.user_role === "collaborator")
+      ? { businessId: marketBusiness.id, actorId: user.id, sessionVersion, canOpenProduct: marketBusiness.user_role === "owner" }
       : undefined;
-  const canOpenEcommerce = Boolean(ecommerceScope);
+  const canOpenEcommerce = ecommerceDemo || Boolean(ecommerceScope);
   const visibleMarketSections = canOpenEcommerce ? marketSections : marketSections.filter(({ value }) => value !== "ecommerce");
   const selectedMarketSection = activeSection === "ecommerce" && !canOpenEcommerce
     ? "products"
@@ -253,8 +255,12 @@ const BusinessDetail: FC = () => {
   const isMutating = useIsMutating() > 0;
   const isBusy = isLoading || isFetching || isMutating;
 
+  const sectionLabel = (value: BusinessTab["value"], label: BusinessTab["label"]) =>
+    t(value === "ecommerce" && ecommerceDemo ? "business:ecommerce.demo_tab" : label);
+
   const renderSectionTabs = (items: readonly BusinessTab[]) => items.map(({ value, label, icon: Icon }) => {
     const count = sectionCounts[value];
+    const title = sectionLabel(value, label);
     return <StyledTab
       key={value}
       value={value}
@@ -263,9 +269,9 @@ const BusinessDetail: FC = () => {
       icon={<Icon sx={{ fontSize: 18 }} />}
       iconPosition="start"
       disabled={isBusy}
-      label={count === undefined ? t(label) :
+      label={count === undefined ? title :
         <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
-          {t(label)}
+          {title}
           <Chip label={count} size="small" sx={{ height: 18, fontSize: "0.68rem" }} />
         </Box>}
       data-testid={`tab-${value}`}
@@ -315,6 +321,10 @@ const BusinessDetail: FC = () => {
         </Alert>
       </DetailContainer>
     );
+  }
+
+  if (activeSection === "ecommerce" && ecommerceDemo && !isFetching) {
+    return <Navigate to={DEMO_MARKET_ROUTE} replace />;
   }
 
   const descriptionText = getBusinessDescription(business);
@@ -462,7 +472,7 @@ const BusinessDetail: FC = () => {
                   disabled={isBusy}
                   options={visibleMarketSections.map(({ value, label }) => {
                     const count = sectionCounts[value];
-                    const title = t(label);
+                    const title = sectionLabel(value, label);
                     return { value, label: count === undefined ? title : `${title} (${count})` };
                   })}
                 />

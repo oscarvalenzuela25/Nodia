@@ -47,6 +47,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
+          VITE_ECOMMERCE_DEMO_ORIGIN: ${{ vars.VITE_ECOMMERCE_DEMO_ORIGIN }}
         run: node ops/ci/cd-pages.mjs baseline
       - name: Read verified running backend source through restricted SSH
         id: server
@@ -180,6 +181,7 @@ jobs:
       api_url: ${{ steps.public.outputs.api_url }}
       google_client_id: ${{ steps.public.outputs.google_client_id }}
       demo_mode: ${{ steps.public.outputs.demo_mode }}
+      ecommerce_demo_origin: ${{ steps.public.outputs.ecommerce_demo_origin }}
     steps:
       - name: Export validated public build variables
         id: public
@@ -187,16 +189,23 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
+          VITE_ECOMMERCE_DEMO_ORIGIN: ${{ vars.VITE_ECOMMERCE_DEMO_ORIGIN }}
         run: |
           python3 - <<'PY'
           import os,re
           api=os.environ['VITE_API_URL']; client=os.environ['VITE_GOOGLE_CLIENT_ID']
           demo=os.environ['VITE_DEMO_MODE'] or 'false'
+          ecommerce_demo_origin=os.environ['VITE_ECOMMERCE_DEMO_ORIGIN']
           assert api=='https://166.0.112.187/api/v1'
           assert re.fullmatch(r'[A-Za-z0-9_-]+\.apps\.googleusercontent\.com',client)
           assert demo in ('false', 'true'), 'Invalid VITE_DEMO_MODE'
+          assert ecommerce_demo_origin in (
+              '', 'https://ec-f1-21e-reference.nodia-ecommerce-pilot.pages.dev'
+          ), 'Invalid VITE_ECOMMERCE_DEMO_ORIGIN'
+          assert not ecommerce_demo_origin or demo=='true', 'VITE_ECOMMERCE_DEMO_ORIGIN requires demo mode'
           with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as f:
               f.write('api_url='+api+'\ngoogle_client_id='+client+'\ndemo_mode='+demo+'\n')
+              f.write('ecommerce_demo_origin='+ecommerce_demo_origin+'\n')
           PY
 
   client:
@@ -215,6 +224,7 @@ jobs:
       VITE_API_URL: ${{ needs.production-client-config.outputs.api_url }}
       VITE_GOOGLE_CLIENT_ID: ${{ needs.production-client-config.outputs.google_client_id }}
       VITE_DEMO_MODE: ${{ needs.production-client-config.outputs.demo_mode || 'false' }}
+      VITE_ECOMMERCE_DEMO_ORIGIN: ${{ needs.production-client-config.outputs.ecommerce_demo_origin }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

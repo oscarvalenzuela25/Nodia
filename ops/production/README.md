@@ -782,6 +782,20 @@ la configuración de Core. La reversión de código conserva la tabla
 aditiva cuando ya existe el negocio protegido.
 [Contrato de referencia](../../docs/features/nodia-ecommerce/implementation/reference-template-and-demo.md#contrato-de-activación-de-referencia).
 
+La instalación de referencia usa `ECOMMERCE_REFERENCE_MARKET_ONLY=true`
+en el entorno privado de Server. El dueño con rol activo `super_admin`
+abre el Market con Server. Los otros accesos de Market Ecommerce van a
+la demo de navegador.
+[QA del Market](../../docs/evidence/ecommerce-reference-pilot-market-20261213.md).
+
+La vista embebida usa el alias dedicado
+`https://ec-f1-21e-reference.nodia-ecommerce-pilot.pages.dev` en
+`VITE_ECOMMERCE_DEMO_ORIGIN` con `VITE_DEMO_MODE=true`. Verificar
+`frame-ancestors` para el origen exacto de Client antes de activar la
+configuración. CI y CD ligan esa configuración al artefacto de Client.
+La promoción de Ecommerce queda en pausa.
+[Flujo de ramas](../../docs/mvp/99-production-deployment-and-cicd-plan.md#3-ramas-y-promoción-de-versiones).
+
 ## Sesión administrativa compartida
 
 El usuario pide operación autónoma con paso a paso en Obsidian. sudo-rs0.2.13
