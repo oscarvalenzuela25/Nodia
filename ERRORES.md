@@ -61,6 +61,10 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   SDK. CD exige que la atestación de Gemini corresponda al árbol
   exacto y que su prueba SDK corresponda a la imagen activa. Un árbol
   distinto produce `unmanaged_runtime_change_requires_coordinated_rollout`.
+  Ejecutar localmente el selector de CD sobre la reconciliación
+  `7c17446e2` con la atestación del último CD exitoso reprodujo ese
+  rechazo. Con `master` como control, el selector aceptó la línea
+  base. [Último CD confirmado](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49056748640).
   El [Plan 119](docs/mvp/119-gemini-agentic-tool-calling-plan.md#4-entregas-y-primer-pendiente)
   conserva la calificación y adopción pendientes.
 - **Resolución pendiente.** Acreditar el runtime exacto y su
@@ -78,7 +82,8 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   y `ENOENT` para `nodia-ai-tools/config/common-schema.json`.
 - **Causa y solución.** Las pruebas se ejecutaron antes de generar los
   assets que consume Server. Usar el build normal o `npm run prepare:chat`
-  para preparar el entorno de esas pruebas.
+  para preparar el entorno de esas pruebas. Tras el build aprobaron 834
+  pruebas unitarias en el ensayo focalizado, con una omitida.
 - **Regla preventiva.** Ejecutar la preparación en worktrees limpios
   antes de correr suites que lean esos assets. Mantener los archivos
   generados fuera de Git.
