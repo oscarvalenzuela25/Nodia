@@ -380,3 +380,13 @@ Para GTC-04 sigue pendiente demostrar la paridad funcional por selección
 y conciliar los recibos de ambos transportes durante el corte.
 [Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md) ·
 [Matriz de QA](../QA/gemini-agentic-tool-calling.md).
+
+### Calificación del candidato de producción — 2026-12-13
+
+El [PR #226](https://github.com/oscarvalenzuela25/Nodia/pull/226)
+quedó en `development` con CI aprobada. En NodiaAI, Carbon en Medio
+cerró la planificación por nombre de proveedor y completó el borrador
+OCR de un PNG. El PDF original agotó el plazo en la etapa independiente
+de extracción. La promoción [PR #225](https://github.com/oscarvalenzuela25/Nodia/pull/225)
+requiere un PDF cotejado y la acreditación productiva del árbol Gemini
+y del SDK activos. [Evidencia del candidato](../evidence/gemini-runtime-pr225-validation-20261213.md).

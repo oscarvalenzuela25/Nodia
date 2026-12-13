@@ -87,3 +87,23 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 - **Regla preventiva.** Ejecutar la preparación en worktrees limpios
   antes de correr suites que lean esos assets. Mantener los archivos
   generados fuera de Git.
+
+## REL-006 · Plazo agotado en OCR conversacional de Gemini
+
+- **Diagnóstico.** El flujo de facturas mostró `nodia_ai:outcome_unknown`
+  en dos etapas distintas. En planificación, el plazo venció después
+  de consultar proveedores y antes de registrar la solicitud de
+  extracción. En PDF, el planificador llegó a cerrar con ACK y la
+  extracción venció después de que el proveedor abriera la respuesta
+  HTTP 200 y enviara datos parciales. Un control sin streaming hacia
+  el proveedor agotó el mismo plazo antes de recibir cabeceras.
+- **Corrección verificada.** El [PR #226](https://github.com/oscarvalenzuela25/Nodia/pull/226)
+  resuelve en Server el nombre explícito dentro del negocio y fija la
+  identidad para la extracción. El ensayo real completó la planificación
+  y el OCR de PNG en Carbon, Agentic y Medio. La extracción de PDF
+  sigue pendiente. [Recibos de laboratorio](docs/evidence/gemini-runtime-pr225-validation-20261213.md).
+- **Regla preventiva.** Registrar por separado los permisos, los
+  terminales y los ACK de planificación y extracción. Validar cada
+  formato original con un borrador y valores cotejados. Después de
+  un timeout posterior al despacho, conciliar el intento y conservar
+  el resultado remoto desconocido sin reenviar.
