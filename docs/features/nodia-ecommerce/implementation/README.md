@@ -84,7 +84,9 @@ aplicación del pago al pedido y conversión de reservas.
 [EC-F1-17](../../../evidence/ecommerce-f1-17-communications-local-20261212.md) verificó la copia del contrato, los avisos y el registro fiscal con dos tiendas sintéticas.
 [EC-F1-18](../../../evidence/ecommerce-f1-18-market-operations-local-20261212.md) incorporó el panel operativo de Market.
 [EC-F1-19 comercial](../../../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md) verificó el candidato F1.2/F1.3 en laboratorio.
-Sigue [EC-F1-20 comercial](verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+[EC-F1-20 comercial](../../../evidence/ecommerce-f1-20-commercial-staging-20261212.md) verificó el paquete SSR, la migración y el staging en CI.
+[EC-F1-21 preactivación](../../../evidence/ecommerce-f1-21-catalog-preflight-20261213.md) verificó publicación, retiro y recuperación del catálogo sintético.
+[EC-F1-22 recuperación](../../../evidence/ecommerce-f1-22-recovery-lab-20261213.md) verificó la restauración y conciliación de operaciones pendientes en laboratorio.
 Las compras siguen deshabilitadas y el corte estable en pausa.
 [Orden comercial confirmado](f1-scope.md#secuencia-confirmada).
 [Calificación de pago](../../../evidence/ecommerce-f0-05-payment-qualification-20261212.md).

@@ -131,9 +131,8 @@ job es el desajuste del catálogo esperado.
 El 13 de diciembre, hora de Santiago, el run cerró en `failure`.
 Client, la vitrina y los controles de cambios terminaron con éxito.
 El job comercial de staging quedó `skipped` por su dependencia
-de Server. EC-F1-20 queda abierto y EC-F1-21 espera el `success`
-acordado.
-El próximo ajuste es actualizar la prueba de instalación limpia
+de Server. En ese intento EC-F1-20 quedó abierto y EC-F1-21 en espera.
+El ajuste identificado fue actualizar la prueba de instalación limpia
 para registrar el módulo y comprobar sus permisos. La puesta en
 servicio del dominio estable y las compras reales permanecen en pausa.
 [Nodia CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49058362787).
@@ -148,4 +147,21 @@ preservación de datos anteriores, reversión y concurrencia.
 La selección de CI incluye ahora la instalación limpia como entrada
 del control comercial. Así, un cambio de esta prueba vuelve a comprobar
 los tres builds y la adopción del paquete en staging.
-La puerta sigue siendo el resultado de CI del candidato corregido.
+
+### Cierre del staging comercial en CI, 2026-12-13
+
+La CI del commit `6efe978e1fb1d5e53ba74455485079ecfc639dc0`
+terminó en `success`. El run `49062638993`, intento 1,
+aprobó la instalación limpia, la migración desde F1.1 y el
+ensayo del paquete SSR en staging aislado. El recibo verificado
+corresponde a ese commit y a tres pedidos sintéticos en dos tiendas.
+Usó Node 24.22.2, PostgreSQL 16.16 y Chromium 151.0.7922.34.
+Las dos vitrinas bloquearon el checkout fuera del ensayo.
+El ZIP del recibo coincide con el SHA-256 de GitHub
+`f4c5c3f6ee5b0b3c0d3734ee8e5b536bf71636fc111ae3e8a16f16df4f31e77d`.
+[CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49062638993) ·
+[Paquete SSR](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49062638993/artifacts/16654532068) ·
+[Recibo de staging](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49062638993/artifacts/16654759561).
+
+EC-F1-20 comercial queda verificado. Sigue la preactivación
+de EC-F1-21. Las compras reales y el corte estable siguen en pausa.

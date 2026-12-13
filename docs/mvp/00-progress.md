@@ -1,12 +1,27 @@
 # Progreso del MVP — Nodia
 
-**Nodia Ecommerce — EC-F1-20 comercial, 2026-12-12.**
-El candidato SSR sellado sirvió ambas vitrinas en staging aislado.
-Pasaron el ensayo de migración y los recorridos con Fintoc simulado.
-La prueba de instalación limpia ya incorpora `ecommerce_settings`
-y pasó sus 47 comprobaciones en PostgreSQL desechable. Sigue la CI
-del candidato corregido. Compras deshabilitadas y corte estable en pausa.
-[Evidencia de staging](../evidence/ecommerce-f1-20-commercial-staging-20261212.md).
+**Nodia Ecommerce — EC-F1-22 recuperación, 2026-12-13.**
+Se restauraron dos tiendas ficticias en PostgreSQL desechable.
+La reconciliación recuperó un pago y un reembolso sin duplicarlos.
+Pasaron los ensayos complementarios de posventa, avisos, conciliación,
+privacidad de solicitudes y reversión de esquema. Compras reales y
+corte estable en pausa.
+[Recibo de laboratorio](../evidence/ecommerce-f1-22-recovery-lab-20261213.md).
+
+**Nodia Ecommerce — EC-F1-21 preactivación, 2026-12-13.**
+Pasaron publicación, cambio de precio, retiro y recuperación del
+catálogo sintético. El dominio estable conserva su captura y las
+compras siguen deshabilitadas. El usuario autorizó continuar con
+EC-F1-22 en laboratorio. El corte comercial permanece en pausa.
+[Recibo](../evidence/ecommerce-f1-21-catalog-preflight-20261213.md).
+
+**Nodia Ecommerce — EC-F1-20 comercial, 2026-12-13.**
+La CI del candidato corregido pasó la instalación limpia, la migración
+desde F1.1 y el ensayo del paquete SSR en dos tiendas sintéticas.
+EC-F1-20 comercial queda verificado. Sigue la preactivación de EC-F1-21
+con compras y corte estable en pausa.
+[Evidencia de staging](../evidence/ecommerce-f1-20-commercial-staging-20261212.md) ·
+[CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49062638993).
 
 **Nodia Ecommerce — EC-F1-19 comercial, 2026-12-12.**
 La vitrina y Market operaron tres pedidos en dos tiendas sobre el mismo

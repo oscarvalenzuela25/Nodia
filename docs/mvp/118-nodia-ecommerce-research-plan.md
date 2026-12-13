@@ -40,7 +40,9 @@ implementó las sesiones de Fintoc tras un ensayo HTTP local.
 [EC-F1-17](../evidence/ecommerce-f1-17-communications-local-20261212.md) verificó avisos, contrato y registro fiscal sintéticos.
 [EC-F1-18](../evidence/ecommerce-f1-18-market-operations-local-20261212.md) incorporó el panel de pedidos, posventa, finanzas y privacidad de ensayo.
 [EC-F1-19 comercial](../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md) verificó la vitrina y Market con dos negocios y Fintoc simulado.
-Sigue [EC-F1-20 comercial](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración) para paquete, staging y migración. La configuración de Fintoc queda para el final.
+[EC-F1-20 comercial](../evidence/ecommerce-f1-20-commercial-staging-20261212.md) verificó el paquete, la migración y el staging en CI.
+[EC-F1-21 preactivación](../evidence/ecommerce-f1-21-catalog-preflight-20261213.md) verificó la publicación y recuperación del catálogo en laboratorio.
+[EC-F1-22 recuperación](../evidence/ecommerce-f1-22-recovery-lab-20261213.md) restauró dos tiendas y reconcilió efectos pendientes con proveedores simulados. La configuración de Fintoc queda para el final.
 La compra y el corte estable siguen en pausa.
 EC-F1-01 verificó el build de vitrina con dos comercios y Server aislado.
 EC-F1-02 comprobó configuración, permisos, TXT, HTTPS y dominio principal.
@@ -442,13 +444,11 @@ autorización aisladas para roles específicos.
     posventa y exportación separada por tienda. La cancelación pagada
     exigió disposición de stock y confirmación del reembolso acordado.
     [Matriz y resultados](../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md).
-  - [ ] **EC-F1-20 comercial · siguiente.** Preparar el artefacto, staging
-    y la migración del candidato con compras deshabilitadas.
-    Paquete y ensayo aislado verificados. La prueba de instalación
-    limpia incluye `ecommerce_settings` y pasó 47 comprobaciones en
-    PostgreSQL desechable. EC-F1-21 queda sujeto a una CI exitosa
-    del candidato corregido.
-    [Recibo local](../evidence/ecommerce-f1-20-commercial-staging-20261212.md) ·
+  - [x] **EC-F1-20 comercial.** Paquete SSR, instalación limpia, migración
+    desde F1.1 y staging comercial verificados en CI con las compras
+    pausadas al cerrar el ensayo.
+    [Evidencia](../evidence/ecommerce-f1-20-commercial-staging-20261212.md) ·
+    [CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49062638993) ·
     [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
   - [ ] **Configuración de Fintoc al final.** Conectar cuentas autorizadas,
     probar el sandbox oficial y calificar por comercio antes de habilitar.
@@ -467,12 +467,20 @@ autorización aisladas para roles específicos.
     dedicada entregó el artefacto de `development` en Pages. El dominio
     estable conservó su despliegue. [CD verificado](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48716737227).
     [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+  - [x] **EC-F1-21 · preactivación en laboratorio.** Publicación, precio,
+    retiro y recuperación verificados desde Market con dos tiendas.
+    [Recibo](../evidence/ecommerce-f1-21-catalog-preflight-20261213.md).
   - [ ] **EC-F1-21 · corte estable en pausa.** Publicar el catálogo autorizado en el dominio de
     Pages y comprobar publicación, cambio y retiro con caché caliente.
     Publicación, precio y retiro pasaron desde Market hasta dos
     previews separados, con compras deshabilitadas y revisión de
     las URL retiradas. [Evidencia en Pages](../evidence/ecommerce-f1-21-market-pages-preview-20261211.md) ·
     [Cierre F1.1](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
+  - [x] **EC-F1-22 · recuperación en laboratorio.** Restauración,
+    conciliación de operaciones pendientes y aislamiento verificados.
+    La operación comercial, las alertas de tienda y la entrega de
+    artefactos de privacidad mantienen sus condiciones en el plan.
+    [Resultados](../evidence/ecommerce-f1-22-recovery-lab-20261213.md).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
   Revisar Marca y Presentación, la secuencia editorial y las reglas
   de filtros con un surtido del comercio piloto. Verificar sus casos

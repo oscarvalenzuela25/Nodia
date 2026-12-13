@@ -253,7 +253,8 @@ reales deshabilitadas. La CI remota con resultado satisfactorio
 es la puerta para avanzar a EC-F1-21. El corte estable conserva
 su pausa.
 [QA de staging](../../../QA/nodiaEcommerce.md#ec-f1-20--staging-comercial) ·
-[Recibo local](../../../evidence/ecommerce-f1-20-commercial-staging-20261212.md).
+[Evidencia del candidato](../../../evidence/ecommerce-f1-20-commercial-staging-20261212.md) ·
+[Recibo de CI del 2026-12-13](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49062638993/artifacts/16654759561).
 
 ### Preparación de F1.1 en Pages
 
@@ -478,6 +479,11 @@ siguen pendientes. El dominio estable conserva el despliegue
 [CD productivo](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48729664998) ·
 [Recibo y comprobaciones públicas](../../../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md#release-productivo-verificado).
 
+La preactivación del 13 de diciembre pasó en dos tiendas de prueba.
+El dominio estable conservó la captura sintética. Ese resultado
+habilitó la recuperación de EC-F1-22 en laboratorio por decisión
+del usuario. [Recibo de preactivación](../../../evidence/ecommerce-f1-21-catalog-preflight-20261213.md).
+
 ## EC-F1-22 — Operar y recuperar por tienda
 
 **Entrada.** Roles, efectos y eventos de F1-16, F1-17 y F1-20. Definir
@@ -531,3 +537,9 @@ responsables por alerta, disponibilidad y respuesta antes de operar.
 y sin repetir efectos. Se comprobó observabilidad, export, retirada y
 restore en ambiente aislado. Un resultado real se registra con titular,
 entorno y autorización aplicable.
+
+El ensayo del 13 de diciembre acreditó la restauración por tienda,
+la reconciliación de efectos pendientes y las lecturas con compras
+pausadas. El recibo incluye tiempos observados, comandos y casos
+complementarios del laboratorio.
+[Resultados de recuperación](../../../evidence/ecommerce-f1-22-recovery-lab-20261213.md).

@@ -208,7 +208,8 @@ se probaron en Workerd o desde Pages. El `503` con bindings ausentes
 acredita el cierre ante fallo del origen.
 
 [Resultados ECO-38 a ECO-40](../evidence/ecommerce-f1-21-market-preactivation-20261211.md) ·
-[Preview del subdominio](../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md).
+[Preview del subdominio](../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md) ·
+[Preactivación del 13 de diciembre](../evidence/ecommerce-f1-21-catalog-preflight-20261213.md).
 
 Para la ronda conectada, repetir ECO-38, ECO-39 y ECO-40 en cada tienda
 mientras el conector observa las revisiones del Server de prueba.
@@ -601,3 +602,19 @@ al inicio y al terminar.
 | ECO-STAGE-04 | Migrar el prefijo F1.1 con escrituras pausadas, fallar al confirmar, restaurar y comparar negocio, catálogo, ventas y stock con el candidato. Cerrar los recursos y registrar el recibo de CI con el alcance verificado. |
 
 [Resultados y reproducción](../evidence/ecommerce-f1-20-commercial-staging-20261212.md).
+
+## EC-F1-22 · Recuperación en laboratorio
+
+Usar Server compilado, dos tiendas sintéticas, origen y destino
+PostgreSQL desechables y el simulador. Mantener la pausa de compras
+en el destino y ejercitar la recuperación por referencia.
+
+| Caso | Comprobación |
+| --- | --- |
+| EC-QA-22 | Restaurar catálogo, inventario y pedidos de ambas tiendas desde el mismo respaldo. Observar el pago y reembolso pendientes por sus referencias originales. Comprobar un solo efecto de cada tipo, stock coherente y ausencia de nuevas operaciones de proveedor. Medir respaldo, restauración, primera lectura y conciliación. |
+| ECO-RET-04 y ECO-RET-06 | Perder la respuesta o observar un importe distinto en un reembolso. Mantenerlo en revisión y verificar un recobro de estado sin duplicar la operación. Cotejar dinero e inventario por separado. |
+| ECO-SET-02 y ECO-COM-03 | Interrumpir la importación y perder el acuse de un aviso. Recuperar un solo resultado por trabajo y conservar su historial. |
+| ECO-OPS-06 | Confirmar el aislamiento de las solicitudes de privacidad y registrar la decisión pendiente. Conservar la trazabilidad del caso. |
+| ECO-STAGE-04 | Verificar la reversión de una migración ante un fallo de transacción y su aplicación repetible sobre una copia de ensayo. |
+
+[Resultados y reproducción](../evidence/ecommerce-f1-22-recovery-lab-20261213.md).
