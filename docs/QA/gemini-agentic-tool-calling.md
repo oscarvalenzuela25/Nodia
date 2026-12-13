@@ -159,8 +159,8 @@ bloqueada hasta acreditar un destino de generación en la conexión SDK.
 [Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md).
 
 Para la promoción del 13 de diciembre, cotejar una factura en imagen
-con la selección SDK disponible. Confirmar que el OCR anuncia únicamente
-imágenes verificadas. Un PDF de factura con solicitud explícita de OCR
+por el CLI y el SDK cuando su sesión esté disponible. Confirmar que el
+OCR anuncia imágenes según el adaptador. Un PDF de factura con solicitud explícita de OCR
 debe recibir un rechazo antes del primer permiso. Un PDF de consulta
 general conserva su acceso por formato verificado.
 

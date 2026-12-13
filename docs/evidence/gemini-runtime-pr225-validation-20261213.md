@@ -279,3 +279,27 @@ trabajos, slots y puertos del clon activos. El Native histórico
 `18037` volvió a responder HTTP 200 con la contención verificada.
 Los archivos residuales del clon quedaron en el volumen privado del
 laboratorio. Las capturas quedan fuera de Git.
+
+### Alcance aprobado de OCR de imágenes
+
+El usuario acotó este corte a imágenes. El control abarca Gemini
+Agentic por CLI y SDK. El alcance de la lectura general de adjuntos
+se conserva por formato acreditado.
+
+Desde NodiaAI y con Carbon en Medio, el candidato SDK completó el
+PNG sintético de folio 27158, SHA-256
+`6d64bc747b2146f49dfc8ea73a0034db75216123073b01c50473f881f2107eab`.
+Server/Worker usaron `ocr-image-only-74b547ff` y el Client
+`ocr-image-only-client-516512e7`. El turno
+`aaf36a51-6be8-4018-a649-61eb2d0f9c58` registró dos permisos de
+planificación y un permiso de extracción
+`9102dd8d-b48b-47a7-8803-eb23c7099c42`. Tras recargar, la interfaz
+mostró el folio 27158, total $4.284 CLP, fecha 2026-12-13 y dos partidas.
+
+El inventario protegido del VPS confirmó que el perfil OAuth de CV y
+los cuatro hashes de material seguían vinculados al recibo anterior.
+El mismo contenedor de Gemini había reiniciado y cambió su PID y hora
+de inicio. El verificador devolvió
+`gemini_cv_attestation_generation_changed`. El árbol activo seguía en
+`39aee4bccd178dbf1403460763eec5a1b2024ab8`. El candidato requiere
+la acreditación de la imagen del nuevo árbol.

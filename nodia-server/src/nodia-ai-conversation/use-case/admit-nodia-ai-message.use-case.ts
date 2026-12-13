@@ -242,10 +242,11 @@ export class AdmitNodiaAiMessageUseCase {
       const requestsInvoiceOcr = dto.parts.some(
         (part) => part.kind === 'text' && explicitlyRequestsInvoiceOcr(part.text),
       );
-      if (geminiSdk && requestsInvoiceOcr && attachments.some((file) => file.kind === 'pdf'))
-        throw new ConflictException('nodia_ai:invoice_ocr_image_required');
       const prefersInvoiceOcr =
         prepared.contextManifest.invoice_ocr_media_types !== undefined && requestsInvoiceOcr;
+      if ((geminiSdk && requestsInvoiceOcr || prefersInvoiceOcr) &&
+          attachments.some((file) => file.kind === 'pdf'))
+        throw new ConflictException('nodia_ai:invoice_ocr_image_required');
       const ocrReferences = attachments.filter(file =>
         (prefersInvoiceOcr || !isNodiaAiNativeFormatVerified(verifiedFormats, file.kind, file.metadata.media_type)) &&
         isInvoiceOcrReference(file, prepared.contextManifest));

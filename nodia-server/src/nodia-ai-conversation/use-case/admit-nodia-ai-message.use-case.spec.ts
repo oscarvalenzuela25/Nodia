@@ -321,8 +321,11 @@ describe('AI-32 attachment admission', () => {
     invoice_ocr_capability: true,
     invoice_ocr_media_types: ['image/png'],
   };
-  it('blocks an explicit PDF invoice OCR request before admitting a Gemini SDK run', async () => {
-    const f = attachmentSetup(null, ['pdf'], ['application/pdf'], 'pdf', imageOnlyOcrManifest);
+  it.each([imageOnlyOcrManifest.adapter_identity, undefined])(
+    'blocks an explicit PDF invoice OCR request before admitting a Gemini run with identity %j', async adapterIdentity => {
+    const f = attachmentSetup(null, ['pdf'], ['application/pdf'], 'pdf', {
+      ...imageOnlyOcrManifest, adapter_identity: adapterIdentity ?? null,
+    });
     await expect(f.subject.execute(testIdentity, testChatId, {
       ...f.payload,
       parts: [{ kind: 'text', text: 'Extrae los datos de la factura adjunta' }, ...f.payload.parts],

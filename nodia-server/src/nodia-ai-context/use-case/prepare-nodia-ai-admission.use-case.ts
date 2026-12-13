@@ -154,6 +154,7 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
     const codex = eligibility.source === 'codex_live_session_and_catalog';
     const geminiSdk =
       eligibility.source === 'gemini_sdk_live_session_and_catalog';
+    const gemini = geminiSdk || eligibility.source === 'gemini_live_session_and_catalog';
     const qualifiedGeminiMcp =
       selection.mode === 'agentic' &&
       eligibility.source === 'gemini_live_session_and_catalog' &&
@@ -325,7 +326,7 @@ export class PrepareNodiaAiAdmissionUseCase implements NodiaAiAdmissionPreparer 
         ...(invoiceOcr
           ? {
               invoice_ocr_capability: true,
-              ...(geminiSdk ? { invoice_ocr_media_types: [...ocrMediaTypes] } : {}),
+              ...(gemini ? { invoice_ocr_media_types: [...ocrMediaTypes] } : {}),
             }
           : {}),
         ...adapterManifest,

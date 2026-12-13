@@ -59,6 +59,8 @@ export class ProductsInvoiceOcrAdapter extends NodiaAiInvoiceOcrPort {
         (source.kind === 'pdf') !== (source.media_type === 'application/pdf')) fail();
     validateInvoiceFile({ buffer: source.buffer, mimetype: source.media_type } as Express.Multer.File);
     const observation = input.observation;
+    if (!invoiceOcrMediaTypes(observation).includes(source.media_type))
+      throw new NodiaAiKnownPreDispatchError('nodia_ai:invoice_ocr_mode_unavailable');
     if (!observation.resourceKey || !observation.sessionGeneration ||
         !/^[a-f0-9]{64}$/.test(observation.configurationGeneration) ||
         !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(attemptId) ||
@@ -72,7 +74,7 @@ export class ProductsInvoiceOcrAdapter extends NodiaAiInvoiceOcrPort {
     await input.assertLease(signal);
     if (input.selection.mode === 'api_key' && this.api) return this.api.execute(input, source);
     if (observation.source === 'gemini_sdk_live_session_and_catalog') {
-      if (!input.onProviderDispatch || !invoiceOcrMediaTypes(observation).includes(source.media_type))
+      if (!input.onProviderDispatch)
         throw new NodiaAiKnownPreDispatchError('nodia_ai:invoice_ocr_mode_unavailable');
       const reply = await this.adapters.execute({
         attemptId,

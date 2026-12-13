@@ -182,8 +182,7 @@ export class ProcessNodiaAiInvoiceOcrStageUseCase {
     )
       throw new NodiaAiKnownPreDispatchError('nodia_ai:eligibility_changed');
     this.port.assertSupported(selection, observation);
-    if (observation.source === 'gemini_sdk_live_session_and_catalog' &&
-        !invoiceOcrMediaTypes(observation).includes(String(source.media_type)))
+    if (!invoiceOcrMediaTypes(observation).includes(String(source.media_type)))
       throw new NodiaAiKnownPreDispatchError('nodia_ai:invoice_ocr_mode_unavailable');
     const file = await this.attachments.content(
       claim.identity,
