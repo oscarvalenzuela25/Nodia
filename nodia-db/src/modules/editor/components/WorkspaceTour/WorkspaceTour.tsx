@@ -1,0 +1,86 @@
+import { GlobalStyles } from "@mui/material";
+import { useEffect, useEffectEvent, type RefObject } from "react";
+import { useTranslation } from "react-i18next";
+import { sileo } from "sileo";
+import type { Driver, DriveStep } from "driver.js";
+import "driver.js/dist/driver.css";
+import { diagramNotice } from "../../../library/application/feedback";
+import { tourStyles } from "./styles";
+
+const targets = {
+  welcome: ["create", "library", "import"],
+  editor: ["table", "link", "dbml"],
+} as const;
+
+interface WorkspaceTourProps {
+  surface: keyof typeof targets;
+  initialStep?: number;
+  onClose: () => void;
+  returnFocus: RefObject<HTMLButtonElement | null>;
+}
+
+export default function WorkspaceTour({ surface, initialStep = 1, onClose, returnFocus }: WorkspaceTourProps) {
+  const { t } = useTranslation("editor");
+  const close = useEffectEvent(onClose);
+
+  useEffect(() => {
+    let mounted = true;
+    let tour: Driver | undefined;
+
+    void import("driver.js").then(({ driver }) => {
+      if (!mounted) return;
+      const steps: DriveStep[] = [];
+      for (const target of targets[surface]) {
+        const element = document.querySelector(`[data-tour-target="${target}"]`);
+        if (!element?.getClientRects().length) continue;
+        steps.push({
+          element,
+          popover: {
+            side: "bottom",
+            align: "start",
+            title: t(`tour_steps.${target}.title`),
+            description: t(`tour_steps.${target}.content`),
+          },
+        });
+      }
+      if (!steps.length) {
+        close();
+        return;
+      }
+
+      tour = driver({
+        steps,
+        animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        stagePadding: 5,
+        stageRadius: 10,
+        popoverOffset: 12,
+        popoverClass: "nodia-editor-tour",
+        overlayOpacity: 0.65,
+        showProgress: true,
+        progressText: t("tour_step", { step: "{{current}}", total: "{{total}}" }),
+        nextBtnText: t("next"),
+        prevBtnText: t("previous"),
+        doneBtnText: t("done"),
+        closeBtnLabel: t("close"),
+        onDestroyed: () => {
+          if (!mounted) return;
+          close();
+          requestAnimationFrame(() => returnFocus.current?.focus({ preventScroll: true }));
+        },
+      });
+      tour.drive(Math.min(initialStep - 1, steps.length - 1));
+    }).catch(() => {
+      if (!mounted) return;
+      tour?.destroy();
+      sileo.error(diagramNotice(t("tour_load_error")));
+      close();
+    });
+
+    return () => {
+      mounted = false;
+      tour?.destroy();
+    };
+  }, [initialStep, returnFocus, surface, t]);
+
+  return <GlobalStyles styles={tourStyles} />;
+}

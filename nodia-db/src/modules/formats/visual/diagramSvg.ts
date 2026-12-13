@@ -1,8 +1,9 @@
 import {
-  fieldHeight, fieldKey, headerHeight, relationshipSegments, safeCanvasColor, sceneFor,
+  cardinalityLabels, fieldCenter, fieldHeight, fieldKey, headerHeight, relationshipWires, safeCanvasColor, sceneFor,
 } from "../../editor/components/DiagramCanvas/geometry";
-import type { Bounds, CanvasNode, RelationshipSegment } from "../../editor/components/DiagramCanvas/geometry";
-import type { DiagramDocument, DiagramRelationship } from "../../library/domain/document";
+import type { Bounds, CanvasNode, Point } from "../../editor/components/DiagramCanvas/geometry";
+import { relationshipLabelBounds } from "../../editor/components/DiagramCanvas/wireRouting";
+import type { DiagramDocument } from "../../library/domain/document";
 import { exportBounds, visualPixelSize } from "./size";
 import { estimatedTextWidth, svgElement, svgNamespace, svgText, visualColors, wrapText } from "./svg";
 import type { VisualColors } from "./svg";
@@ -11,7 +12,7 @@ import type { VisualOptions } from "./types";
 const gap = 12;
 const labelWidth = 160;
 
-type Wire = { relationship: DiagramRelationship; segments: RelationshipSegment[] };
+type Wire = ReturnType<typeof relationshipWires>[number];
 type TableNode = Extract<CanvasNode, { kind: "table" }>;
 type Paint = { colors: VisualColors; options: VisualOptions };
 
@@ -42,16 +43,15 @@ function drawArea(root: SVGElement, node: CanvasNode, paint: Paint) {
 }
 
 function drawTableRows(group: SVGElement, node: TableNode, keys: ReadonlySet<string>, { colors, options }: Paint) {
-  if (node.record.collapsed === true) return;
   const rtl = options.direction === "rtl";
   const showType = options.showDataTypes !== false;
-  if (!node.record.fields.length) {
+  if (!node.visibleFields.length && node.record.collapsed !== true) {
     svgText(group, options.labels?.noColumns ?? "No columns", {
       ...textEdge(node, rtl), y: node.y + headerHeight + fieldHeight / 2, width: node.width - 2 * gap,
       fill: colors.muted, size: 12,
     });
   }
-  for (const [index, field] of node.record.fields.entries()) {
+  for (const [index, field] of node.visibleFields.entries()) {
     const row = svgElement(group, "g");
     const top = node.y + headerHeight + index * fieldHeight;
     svgElement(row, "path", {
@@ -65,7 +65,7 @@ function drawTableRows(group: SVGElement, node: TableNode, keys: ReadonlySet<str
     const typeWidth = showType ? Math.ceil(Math.min(node.width * 0.45, estimatedTextWidth(type, 12))) : 0;
     const comment = options.showComments && field.comment;
     const commentWidth = comment ? 17 : 0;
-    const y = top + fieldHeight / 2;
+    const y = fieldCenter(node, field.id) ?? top + fieldHeight / 2;
     svgElement(row, "title", {}, showType ? `${field.name} · ${type}` : field.name);
     if (marker) svgText(row, marker, {
       ...textEdge(node, rtl), y, width: marked, fill: colors.primary, bold: true, size: 10,
@@ -127,11 +127,18 @@ function drawNode(root: SVGElement, node: CanvasNode, foreignKeys: ReadonlySet<s
   }
 }
 
-function cardinality(point: RelationshipSegment["from"], many: boolean) {
-  const { x, y, side } = point;
-  return many
-    ? `M ${x} ${y - 5} L ${x + side * 10} ${y} L ${x} ${y + 5}`
-    : `M ${x + side * 5} ${y - 4} V ${y + 4}`;
+function wireBadgeBounds(point: Point, text: string, size: number, height: number) {
+  const width = Math.max(height, Math.min(labelWidth, estimatedTextWidth(text, size) + 14));
+  return { x: point.x - width / 2, y: point.y - height / 2, width, height };
+}
+
+function drawWireBadge(
+  group: SVGElement, point: Point, text: string, height: number, { paper, text: foreground }: VisualColors, stroke: string,
+) {
+  const size = 12;
+  const bounds = wireBadgeBounds(point, text, size, height);
+  svgElement(group, "rect", { ...bounds, rx: height / 2, fill: paper, stroke });
+  svgText(group, text, { ...point, width: bounds.width - 12, anchor: "middle", fill: foreground, size, bold: true });
 }
 
 function drawWire(root: SVGElement, { relationship, segments }: Wire, { colors, options }: Paint) {
@@ -140,19 +147,22 @@ function drawWire(root: SVGElement, { relationship, segments }: Wire, { colors, 
   if (relationship.name) svgElement(group, "title", {}, relationship.name);
   svgElement(group, "path", { d: segments.map(({ path }) => path).join(" "), fill: "none", stroke: color, "stroke-width": 1.5 });
   if (options.showCardinality !== false) {
-    const many = relationship.cardinality === "many_to_many";
-    const sourceMany = many || relationship.cardinality === "many_to_one";
-    const targetMany = many || relationship.cardinality === "one_to_many";
-    svgElement(group, "path", {
-      d: segments.map(({ from, to }) => `${cardinality(from, sourceMany)} ${cardinality(to, targetMany)}`).join(" "),
-      fill: "none", stroke: color, "stroke-width": 1.5,
-    });
+    const labels = cardinalityLabels(relationship);
+    for (const { markers } of segments) {
+      if (!markers) continue;
+      drawWireBadge(group, markers.start, labels.start, 22, colors, color);
+      drawWireBadge(group, markers.end, labels.end, 22, colors, color);
+    }
   }
-  if (options.showRelationshipLabels !== false && relationship.name) {
-    const { x, y } = segments[0].label;
-    svgText(group, relationship.name, {
-      x, y: y - 8, anchor: "middle", width: labelWidth, fill: colors.text, halo: colors.background, size: 12, bold: true,
-    });
+  const label = segments[0].label;
+  if (options.showRelationshipLabels !== false && label.text) {
+    if (label.leader) svgElement(group, "path", { d: label.leader, fill: "none", stroke: color });
+    const badge = svgElement(group, "g", { "data-wire-label": "" });
+    svgElement(badge, "rect", { ...relationshipLabelBounds(label), rx: 5, fill: colors.paper, stroke: colors.divider });
+    svgElement(badge, "text", {
+      x: label.x, y: label.y, fill: colors.text, "text-anchor": "middle", "dominant-baseline": "middle",
+      "font-size": 12, "font-weight": 600,
+    }, label.text);
   }
 }
 
@@ -160,22 +170,23 @@ export function createDiagramSvg(document: DiagramDocument, options: VisualOptio
   const colors = visualColors(options);
   const width = options.tableWidth;
   const scene = sceneFor(document.content, width && Number.isFinite(width) && width > 0 ? width : undefined);
-  const paths: Wire[] = [];
+  const paths = relationshipWires(document.content.relationships, scene, options.connector ?? "orthogonal");
   const boxes: Bounds[] = [...scene.nodes];
   const foreignKeys = new Set<string>();
   for (const relationship of document.content.relationships) {
     for (const pair of relationship.fields) {
       foreignKeys.add(fieldKey({ tableId: relationship.startTableId, fieldId: pair.startFieldId }));
     }
-    if (relationship.hidden === true) continue;
-    const segments = relationshipSegments(relationship, scene.tables, options.connector ?? "curved");
-    if (!segments.length) continue;
-    paths.push({ relationship, segments });
-    for (const { bounds } of segments) boxes.push(bounds);
-    if (options.showRelationshipLabels !== false && relationship.name) {
-      const label = segments[0].label;
-      boxes.push({ x: label.x - labelWidth / 2, y: label.y - 14, width: labelWidth, height: 16 });
+  }
+  for (const { relationship, segments } of paths) {
+    for (const { bounds, markers } of segments) {
+      boxes.push(bounds);
+      if (options.showCardinality === false || !markers) continue;
+      const labels = cardinalityLabels(relationship);
+      boxes.push(wireBadgeBounds(markers.start, labels.start, 12, 22), wireBadgeBounds(markers.end, labels.end, 12, 22));
     }
+    const label = segments[0].label;
+    if (options.showRelationshipLabels !== false && label.text) boxes.push(relationshipLabelBounds(label));
   }
   const bounds = exportBounds(boxes);
   const size = visualPixelSize(bounds, scale);

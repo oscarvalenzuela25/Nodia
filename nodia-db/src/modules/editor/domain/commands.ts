@@ -11,7 +11,7 @@ import { detectRelationships, flipRelationship, validateRelationship } from "./r
 import { removeNamedType, saveEnum, saveType } from "./schemaTypes";
 import { replaceAt, requireId, requireName, requirePosition, requireSize, requireUniqueName, type Position } from "./schemaUtils";
 import {
-  addField, addTable, duplicateTable, patchField, patchTable, removeField, removeTables, reorderField, withContent,
+  addField, addTable, duplicateTable, patchField, patchTable, removeField, removeTables, reorderField, reorderTable, withContent,
   type TableChanges, type FieldChanges,
 } from "./tables";
 import { buildViewQuery } from "./views";
@@ -24,6 +24,7 @@ export type EditorCommand =
   | { readonly type: "table.add"; readonly table: DiagramTable }
   | { readonly type: "table.patch"; readonly id: DiagramEntityId; readonly changes: TableChanges }
   | { readonly type: "table.remove"; readonly ids: readonly DiagramEntityId[] }
+  | { readonly type: "table.reorder"; readonly id: DiagramEntityId; readonly toIndex: number }
   | { readonly type: "table.duplicate"; readonly id: DiagramEntityId; readonly newId: DiagramEntityId; readonly name?: string }
   | { readonly type: "field.add"; readonly tableId: DiagramEntityId; readonly field: DiagramField }
   | { readonly type: "field.patch"; readonly tableId: DiagramEntityId; readonly fieldId: DiagramEntityId; readonly changes: FieldChanges }
@@ -132,6 +133,7 @@ export function applyEditorCommand(document: DiagramDocument, command: EditorCom
     case "table.add": return addTable(document, command.table, options);
     case "table.patch": return patchTable(document, command.id, command.changes);
     case "table.remove": return removeTables(document, command.ids);
+    case "table.reorder": return reorderTable(document, command.id, command.toIndex);
     case "table.duplicate": return duplicateTable(document, command.id, command.newId, command.name);
     case "field.add": return addField(document, command.tableId, command.field, options);
     case "field.patch": return patchField(document, command.tableId, command.fieldId, command.changes, options);
@@ -154,7 +156,7 @@ export function applyEditorCommand(document: DiagramDocument, command: EditorCom
       const { viewport } = command;
       requirePosition(viewport.pan);
       requireSize(viewport.zoom);
-      const next = { ...viewport, pan: { ...document.viewport.pan, ...viewport.pan } };
+      const next: DiagramViewport = { zoom: viewport.zoom, pan: { ...document.viewport.pan, ...viewport.pan } };
       return stableDiagramJson(next) === stableDiagramJson(document.viewport) ? document : { ...document, viewport: next };
     }
     case "database.change": return planDialectChange(document, command.database, { customTypes: options.targetCustomTypes }).document;

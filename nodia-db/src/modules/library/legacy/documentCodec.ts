@@ -1,3 +1,5 @@
+import { isEntityId } from "../../editor/domain/schemaUtils";
+import { conditionOperators, formatViewConditionValue, type ConditionOperator } from "../../editor/domain/views";
 import {
   stableDiagramJson,
   type DiagramArea,
@@ -47,11 +49,14 @@ export type DecodeLegacyDocumentOptions = {
 
 const MAX_JSON_DEPTH = 64;
 const unsafeMembers = new Set(["__proto__", "constructor", "prototype"]);
+const exchangeProjectionKey = "nodiaDbExchangeProjection";
+const legacyEntityColor = "#4f46e5";
+const legacyNoteColor = "#fcf7ac";
 const documentKeys = new Set([
   "id", "diagramId", "templateId", "name", "title", "database",
   "lastModified", "custom", "gistId", "loadedFromGistId",
   "tables", "references", "relationships", "notes", "areas", "subjectAreas",
-  "views", "types", "enums", "transform", "pan", "zoom",
+  "views", "types", "enums", "transform", "pan", "zoom", "fitOnOpen",
 ]);
 
 function invalid(path: string): never {
@@ -95,6 +100,46 @@ function isRecord(value: LegacyJsonValue | undefined): value is LegacyJsonObject
 
 function record(value: LegacyJsonValue | undefined, path: string): LegacyJsonObject {
   return isRecord(value) ? value : invalid(path);
+}
+
+function projectExchangeFields(item: LegacyJsonObject, fields: Readonly<Record<string, string | number>>): LegacyJsonObject {
+  const changes = Object.entries(fields).filter(([key, value]) => item[key] !== value);
+  if (!changes.length) return item;
+  return {
+    ...item,
+    ...Object.fromEntries(changes),
+    [exchangeProjectionKey]: {
+      version: 1,
+      fields: Object.fromEntries(changes.map(([key, value]) => [key, { original: item[key], value }])),
+      ...(item[exchangeProjectionKey] === undefined ? {} : { previous: item[exchangeProjectionKey] }),
+    },
+  };
+}
+
+function restoreExchangeFields(item: LegacyJsonObject, allowed: readonly ("color" | "id" | "value")[]): LegacyJsonObject {
+  const projection = item[exchangeProjectionKey];
+  if (!isRecord(projection) || projection.version !== 1 || !isRecord(projection.fields)) return item;
+  const fields = Object.entries(projection.fields);
+  if (!fields.length) return item;
+  const restored = { ...item };
+  for (const [key, change] of fields) {
+    if ((key !== "color" && key !== "id" && key !== "value") || !allowed.includes(key) || !isRecord(change)) return item;
+    if (key === "color" && (typeof change.original !== "string" || typeof change.value !== "string")) return item;
+    if (key === "id" && (!isEntityId(change.original) || !isEntityId(change.value))) return item;
+    if (key === "value" && (typeof change.value !== "string" ||
+      !(change.original === null || typeof change.original === "boolean" || Array.isArray(change.original)))) return item;
+    // Keep changes that were made in the legacy editor after the export.
+    if (item[key] === change.value && change.original !== undefined) restored[key] = change.original;
+  }
+  delete restored[exchangeProjectionKey];
+  if (projection.previous !== undefined) restored[exchangeProjectionKey] = projection.previous;
+  return restored;
+}
+
+function legacyColor(color: string, fallback = legacyEntityColor): string {
+  if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+  if (/^#[0-9a-f]{3}$/i.test(color)) return "#" + [...color.slice(1)].map((character) => character.repeat(2)).join("");
+  return fallback;
 }
 
 function text(value: LegacyJsonValue | undefined, path: string): string {
@@ -199,7 +244,7 @@ function readField(value: LegacyJsonValue, path: string): DiagramField {
 }
 
 function readTable(value: LegacyJsonValue, path: string): DiagramTable {
-  const item = record(value, path);
+  const item = restoreExchangeFields(record(value, path), ["color"]);
   return {
     ...item,
     ...readPosition(item, path),
@@ -249,7 +294,7 @@ function readRelationship(value: LegacyJsonValue, path: string): DiagramRelation
 }
 
 function readNote(value: LegacyJsonValue, path: string): DiagramNote {
-  const item = record(value, path);
+  const item = restoreExchangeFields(record(value, path), ["id", "color"]);
   if (item.width !== undefined) number(item.width, `${path}.width`);
   return {
     ...item,
@@ -263,7 +308,7 @@ function readNote(value: LegacyJsonValue, path: string): DiagramNote {
 }
 
 function readArea(value: LegacyJsonValue, path: string): DiagramArea {
-  const item = record(value, path);
+  const item = restoreExchangeFields(record(value, path), ["id", "color"]);
   return {
     ...item,
     ...readPosition(item, path),
@@ -297,7 +342,7 @@ function readViewJoin(value: LegacyJsonValue, path: string): LegacyJsonObject {
 }
 
 function readView(value: LegacyJsonValue, path: string): DiagramView {
-  const item = record(value, path);
+  const item = restoreExchangeFields(record(value, path), ["color"]);
   return {
     ...item,
     ...readPosition(item, path),
@@ -307,12 +352,13 @@ function readView(value: LegacyJsonValue, path: string): DiagramView {
     baseTableId: item.baseTableId == null ? null : entityId(item.baseTableId, `${path}.baseTableId`),
     joins: mapped(item.joins === undefined ? [] : item.joins, `${path}.joins`, readViewJoin),
     columns: mapped(item.columns === undefined ? [] : item.columns, `${path}.columns`, readViewEntry),
-    conditions: mapped(item.conditions === undefined ? [] : item.conditions, `${path}.conditions`, readViewEntry),
+    conditions: mapped(item.conditions === undefined ? [] : item.conditions, `${path}.conditions`,
+      (value, conditionPath) => readViewEntry(restoreExchangeFields(record(value, conditionPath), ["value"]), conditionPath)),
   };
 }
 
 function readTypeField(value: LegacyJsonValue, path: string): LegacyJsonObject {
-  const item = record(value, path);
+  const item = restoreExchangeFields(record(value, path), ["id"]);
   text(item.name, `${path}.name`);
   text(item.type, `${path}.type`);
   if (item.id !== undefined) entityId(item.id, `${path}.id`);
@@ -320,7 +366,7 @@ function readTypeField(value: LegacyJsonValue, path: string): LegacyJsonObject {
 }
 
 function readType(value: LegacyJsonValue, path: string): DiagramType {
-  const item = record(value, path);
+  const item = restoreExchangeFields(record(value, path), ["id"]);
   if (item.id !== undefined) entityId(item.id, `${path}.id`);
   return {
     ...item,
@@ -391,9 +437,15 @@ function readZoom(value: LegacyJsonValue, path: string): number {
 }
 
 function readViewport(root: LegacyJsonObject, transform: LegacyJsonObject): DiagramViewport {
+  const pan = readAlias(root.pan, "$.pan", transform.pan, "$.transform.pan", readPan);
+  const zoom = readAlias(root.zoom, "$.zoom", transform.zoom, "$.transform.zoom", readZoom);
+  const fitOnOpen = root.fitOnOpen === undefined
+    ? pan === undefined && zoom === undefined
+    : flag(root.fitOnOpen, "$.fitOnOpen");
   return {
-    pan: readAlias(root.pan, "$.pan", transform.pan, "$.transform.pan", readPan) ?? { x: 0, y: 0 },
-    zoom: readAlias(root.zoom, "$.zoom", transform.zoom, "$.transform.zoom", readZoom) ?? 1,
+    pan: pan ?? { x: 0, y: 0 },
+    zoom: zoom ?? 1,
+    ...(fitOnOpen ? { fitOnOpen: true } : {}),
   };
 }
 
@@ -474,11 +526,36 @@ export function decodeLegacyDocument(input: unknown, options: DecodeLegacyDocume
   const content = readContent(root);
   const metadata = readMetadata(root, kind, extraTransform);
   const idKey = kind === "template" ? "templateId" : "diagramId";
+  // A missing camera used to hash as the default pan and zoom. Keep the library identity
+  // for those same files when their initial framing behavior changes.
+  const identityViewport = { pan: viewport.pan, zoom: viewport.zoom };
   const id = root[idKey] === undefined
-    ? legacyId(kind, metadata.legacyLocalId, options.sourceKey, { name, database, viewport, content, extras: metadata.extras })
+    ? legacyId(kind, metadata.legacyLocalId, options.sourceKey,
+      { name, database, viewport: identityViewport, content, extras: metadata.extras })
     : readDocumentId(root[idKey], `$.${idKey}`);
 
   return { schemaVersion: 1, id, kind, name, database, metadata, content, viewport };
+}
+
+function projectExchangeType(type: DiagramType): LegacyJsonObject {
+  const asStringId = (item: LegacyJsonObject) =>
+    typeof item.id === "number" ? projectExchangeFields(item, { id: String(item.id) }) : item;
+  return { ...asStringId(type), comment: type.comment ?? "", fields: type.fields.map(asStringId) };
+}
+
+function projectExchangeView(
+  view: DiagramView, tables: ReadonlyMap<DiagramEntityId, DiagramTable>, database: string,
+): LegacyJsonObject {
+  const conditions = view.conditions.map((condition) => {
+    const { operator, value, tableId, fieldId } = condition;
+    if (!(typeof value === "boolean" || value === null || Array.isArray(value)) ||
+      !isEntityId(tableId) || !isEntityId(fieldId) || !conditionOperators.includes(operator as ConditionOperator)) return condition;
+    const field = tables.get(tableId)?.fields.find(({ id }) => id === fieldId);
+    const literal = field && formatViewConditionValue(operator as ConditionOperator, value, field, database);
+    // The legacy view editor accepts a virtual SQL literal as text, including parenthesized IN lists.
+    return literal === undefined ? condition : projectExchangeFields(condition, { value: literal.trim() });
+  });
+  return { ...projectExchangeFields(view, { color: legacyColor(view.color) }), conditions };
 }
 
 export function encodeLegacyDocument(document: DiagramDocument, format: LegacyDocumentFormat = "exchange"): LegacyJsonObject {
@@ -488,15 +565,19 @@ export function encodeLegacyDocument(document: DiagramDocument, format: LegacyDo
     startFieldId: relationship.fields[0].startFieldId,
     endFieldId: relationship.fields[0].endFieldId,
   }));
-  const naming: LegacyJsonObject = format === "exchange" || (format === "zip" && kind === "template") ? { title: name } : { name };
+  const exchange = format === "exchange";
+  const tables = exchange ? new Map(content.tables.map((table) => [table.id, table])) : undefined;
+  const naming: LegacyJsonObject = exchange || (format === "zip" && kind === "template") ? { title: name } : { name };
+  // The legacy editor uses the annotation ID as its index when editing or deleting it.
+  const areas = exchange ? content.areas.map((item, id) => projectExchangeFields(item, { id, color: legacyColor(item.color) })) : content.areas;
   const relationshipsAndAreas: LegacyJsonObject = format === "folder"
-    ? { references: relationships, areas: content.areas }
-    : { relationships, subjectAreas: content.areas };
+    ? { references: relationships, areas }
+    : { relationships, subjectAreas: areas };
   const transform = metadata.extras.transform;
 
   return {
     ...rootExtras(metadata.extras),
-    ...(isRecord(transform) ? { transform: { ...transform, ...viewport } } : {}),
+    ...(isRecord(transform) ? { transform: { ...transform, pan: viewport.pan, zoom: viewport.zoom } } : {}),
     ...naming,
     [kind === "template" ? "templateId" : "diagramId"]: id,
     ...(metadata.legacyLocalId === undefined ? {} : { id: metadata.legacyLocalId }),
@@ -505,13 +586,15 @@ export function encodeLegacyDocument(document: DiagramDocument, format: LegacyDo
     ...(metadata.gistId === undefined ? {} : { gistId: metadata.gistId }),
     ...(metadata.loadedFromGistId === undefined ? {} : { loadedFromGistId: metadata.loadedFromGistId }),
     database,
-    tables: content.tables,
-    notes: content.notes,
-    views: content.views,
-    types: content.types,
+    tables: exchange ? content.tables.map((item) => projectExchangeFields(item, { color: legacyColor(item.color) })) : content.tables,
+    notes: exchange ? content.notes.map((item, id) =>
+      projectExchangeFields(item, { id, color: legacyColor(item.color, legacyNoteColor) })) : content.notes,
+    views: tables ? content.views.map((item) => projectExchangeView(item, tables, database)) : content.views,
+    types: exchange ? content.types.map(projectExchangeType) : content.types,
     enums: content.enums,
     ...relationshipsAndAreas,
     pan: viewport.pan,
     zoom: viewport.zoom,
+    ...(viewport.fitOnOpen ? { fitOnOpen: true } : {}),
   };
 }

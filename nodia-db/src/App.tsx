@@ -20,6 +20,10 @@ export default function App() {
   const mode = readModeOverride(search) ?? themeType;
   const language = i18n.resolvedLanguage ?? "en";
   const theme = useMemo(() => createNodiaTheme(themeId, mode), [themeId, mode]);
+  const toastGutter = theme.spacing(1.5);
+  const toastBottom = `max(${toastGutter}, env(safe-area-inset-bottom, 0px))`;
+  const toastLeft = `max(${toastGutter}, env(safe-area-inset-left, 0px))`;
+  const toastRight = `max(${toastGutter}, env(safe-area-inset-right, 0px))`;
 
   useLayoutEffect(() => {
     document.documentElement.lang = language;
@@ -32,10 +36,50 @@ export default function App() {
       <CssBaseline />
       <GlobalStyles styles={{
         "html": { backgroundColor: theme.palette.background.default },
-        "[data-sileo-viewport]": { overflowX: "clip" },
-        "[data-sileo-viewport][data-position^='bottom']": { bottom: "env(safe-area-inset-bottom, 0px)" },
+        "[data-sileo-viewport]": {
+          maxInlineSize: `min(24rem, calc(100% - ${toastLeft} - ${toastRight}))`,
+          padding: 0,
+        },
+        "[data-sileo-viewport][data-position^='bottom']": { bottom: toastBottom },
+        "[data-sileo-viewport][data-position$='right']": { right: toastRight },
         "body:has(.nodia-library-dialog) [data-sileo-viewport][data-position^='bottom']": {
-          [theme.breakpoints.down("sm")]: { bottom: `calc(env(safe-area-inset-bottom, 0px) + ${theme.spacing(10)})` },
+          [theme.breakpoints.down("sm")]: { bottom: `calc(${toastBottom} + ${theme.spacing(10)})` },
+        },
+        // The fixed-size SVG cannot widen or grow around wrapped text.
+        "[data-sileo-viewport] [data-sileo-canvas]": { display: "none" },
+        "[data-sileo-viewport] [data-sileo-toast]": {
+          inlineSize: "fit-content",
+          maxInlineSize: "100%",
+          blockSize: "auto",
+          minBlockSize: "var(--sileo-height)",
+          backgroundColor: theme.palette.text.primary,
+          color: theme.palette.text.inverse,
+          borderRadius: theme.spacing(2.5),
+          boxShadow: theme.shadows[3],
+          textAlign: "start",
+          zoom: 1,
+          "&:focus-visible": { outline: "2px solid", outlineColor: theme.palette.primary.main, outlineOffset: 2 },
+        },
+        "[data-sileo-viewport] [data-sileo-header]": {
+          position: "relative",
+          inset: "auto",
+          transform: "none",
+          maxWidth: "none",
+          blockSize: "auto",
+          minBlockSize: "var(--sileo-height)",
+          overflow: "visible",
+        },
+        "[data-sileo-viewport] [data-sileo-header-stack]": { minInlineSize: 0, blockSize: "auto" },
+        "[data-sileo-viewport] [data-sileo-header-inner]": { minInlineSize: 0, whiteSpace: "normal" },
+        "[data-sileo-viewport] [data-sileo-title]": { minInlineSize: 0, overflowWrap: "anywhere", textTransform: "none" },
+        "[data-sileo-viewport] [data-sileo-content]": {
+          position: "static",
+          display: "none",
+          "&[data-visible='true']": { display: "block" },
+        },
+        "[data-sileo-viewport][data-theme] [data-sileo-description]": {
+          color: theme.palette.text.inverse,
+          overflowWrap: "anywhere",
         },
         "[data-sileo-title].nodia-theme-feedback-title": { color: theme.palette.text.inverse },
       }} />

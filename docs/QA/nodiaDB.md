@@ -41,18 +41,69 @@ lectura del worker y reintenta con el mismo archivo. La ronda de
 exportación revisa la descarga desde Archivo y la validez en los
 consumidores de prueba. [Recibo DB-04](../evidence/nodia-db-formats-20261212.md).
 DB-05 cubre P12, P13 y la pérdida de red en la pestaña abierta.
-En un perfil nuevo, servir el build y esperar el mensaje de disponibilidad
-sin conexión. Cortar la red antes de abrir Archivo o DBML por primera vez.
-Importar, corregir SQL inválido, aplicar, deshacer, rehacer, guardar,
-volver al inicio, reabrir por historial y descargar formatos y respaldo.
-Repetir con un recurso alterado durante la preparación. Debe faltar el
-aviso de disponibilidad hasta reintentar con el recurso correcto.
-Comprobar que la caché contiene sólo módulos públicos con huella.
+En un perfil nuevo, servir el build y comprobar que el worker controla
+la pestaña y que el caché de herramientas contiene los assets públicos
+con huella del manifiesto. Cortar la red antes de abrir Archivo, DBML
+o el recorrido por primera vez. Importar, corregir SQL inválido, aplicar,
+deshacer, rehacer, guardar, volver al inicio, reabrir por historial y
+descargar formatos y respaldo. Repetir con un recurso alterado durante
+la preparación. El fallo debe mostrar un reintento y el aviso debe
+desaparecer cuando la preparación termine correctamente.
+
+### Regresión de paridad del lienzo
+
+1. Abrir un JSON histórico con coordenadas negativas, decimales y
+   relaciones que apunten a tablas de ambos lados. Verificar que el
+   encuadre inicial incluye el esquema cuando falta cámara. Comparar
+   coordenadas e IDs al exportar. Repetir con cámara explícita y
+   confirmar la vista tras recargar.
+2. Seleccionar una tabla con el puntero y con teclado. Comprobar
+   relaciones incidentes resaltadas, relaciones ajenas atenuadas y
+   edición disponible explícitamente desde la tabla o Estructura.
+   Plegar columnas sin relación, bloquear y desbloquear, arrastrar,
+   enlazar por columna y deshacer. Verificar las anclas en los dos
+   estilos de conector.
+3. Buscar una columna, alternar Estructura y DBML y confirmar la
+   edición de campos desde la fila expandida. Repetir en escritorio,
+   tablet y móvil. Arrastrar una tabla plegada, una expandida y una
+   columna. Comprobar que la fila sigue al puntero y las vecinas
+   muestran el hueco antes de soltar. Probar autodesplazamiento y
+   cancelar con Escape o soltando fuera. Verificar un solo deshacer
+   por movimiento y reordenar con el menú. Comparar el orden guardado
+   y las coordenadas al reabrir. Mantener vista y selección al cambiar
+   de tema.
+4. Descargar JSON desde el documento. Validar con el lector histórico
+   y reimportar en el candidato. Incluir algún color abreviado, una
+   anotación con ID de texto y una relación compuesta. Verificar la
+   recuperación de extensiones y la conservación de una edición
+   realizada en el archivo proyectado.
+5. Mostrar y ocultar Estructura desde el botón superior izquierdo del
+   lienzo con puntero y teclado. Comprobar que la cabecera conserva
+   el título y estado y que el foco vuelve al botón. Acceder a
+   Archivo, Añadir y Vista desde las barras flotantes. Verificar
+   iconos, tooltips, descripción de descarga y exportación, y el
+   atajo de guardado. Ajustar el esquema en escritorio y móvil y
+   verificar que los controles caben y las tablas encuadradas quedan
+   por encima de las barras inferiores.
+6. Pulsar un botón de navegación y usar su flecha de teclado desde
+   el lienzo. Comparar el desplazamiento y las coordenadas de la
+   tabla seleccionada. Mantener Espacio y arrastrar desde una tabla.
+   Verificar los tooltips, la vuelta al modo anterior y las teclas
+   propias de un campo de texto o diálogo.
+7. Con una copia de laboratorio, abrir con permiso de lectura y
+   rechazar la escritura. Comprobar que el snackbar largo cabe en
+   móvil. Cerrar el aviso, seguir editando y descargar el borrador
+   desde Archivo. Verificar que el destino sigue intacto y
+   reaparece el aviso si se rechaza otro guardado. Otorgar permiso
+   con Autorizar y guardar y comprobar que se escribe la última
+   revisión y se actualiza el estado de la cabecera.
+
+[Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md).
 
 | Caso | Recorrido por la interfaz | Resultado que debe comprobarse |
 | --- | --- | --- |
-| P01 · Inicio y rutas | Abrir `/` en perfil limpio. Cerrar, avanzar y reiniciar el tour. Crear un diagrama genérico y uno PostgreSQL. Abrir rutas de diagrama, plantilla, mantenimiento, 404 y un ID desconocido. Probar recarga, Atrás y Adelante. | Las rutas válidas conservan documento y estado. El tour se puede omitir y reiniciar. Un ID ausente o una ruta inválida tiene recuperación visible. Las opciones de motor coinciden con el alcance validado. |
-| P02 · Mis diagramas | Desde el botón y el inicio, crear, buscar por título/archivo/motor, abrir, renombrar, duplicar y borrar una copia tras confirmar. Cambiar de diagrama con cambios pendientes y volver. Recargar con autosave activo y desactivado. | Identidades y destino estables. Duplicar asigna una identidad nueva. El original sobrevive si falla la copia. Borrador y estado de guardado son verificables. |
+| P01 · Inicio y rutas | Abrir `/` en perfil limpio. Verificar fondo de puntos hasta los bordes. Iniciar el recorrido, avanzar, retroceder, cerrar con Escape y reiniciar. Accionar un control resaltado en el inicio y otro en el editor. Crear un diagrama genérico y uno PostgreSQL. Abrir rutas de diagrama, plantilla, mantenimiento, 404 y un ID desconocido. Probar recarga, Atrás y Adelante. | Las rutas válidas conservan documento y estado. El recorrido destaca controles reales, permite usarlos y restaura el foco al cerrar. Un ID ausente o una ruta inválida tiene recuperación visible. Las opciones de motor coinciden con el alcance validado. |
+| P02 · Mis diagramas | Abrir Mis diagramas junto al selector de modo. Probar drawer de altura completa, paneles plegables, scroll independiente y retorno de foco. Crear, buscar por título/archivo/motor, abrir, renombrar, duplicar y borrar una copia tras confirmar. Cambiar de diagrama con cambios pendientes y volver. Recargar con autosave activo y desactivado. | La búsqueda abarca ambos orígenes y se conserva al redimensionar. Identidades y destino estables. Duplicar asigna una identidad nueva. El original sobrevive si falla la copia. Borrador y estado de guardado son verificables. |
 | P03 · Almacenamiento y traslado | Crear y abrir en navegador y en carpeta. Abrir el archivo sin permiso, reautorizar y modificar una copia de laboratorio. Simular cambio externo, error de escritura y baja confirmada. Exportar el ZIP de datos guardados. Importarlo en un origen nuevo y repetir. Ensayar reversión. | Los permisos se piden por gesto. El destino anterior se conserva si falla una escritura. Se recuperan diagramas y plantillas compatibles. Un conflicto se muestra antes de reemplazar. Firefox y Safari disponen de navegador + archivo de intercambio si falta el selector. |
 | P04 · Tablas, campos y motores | Crear `accounts` y `orders`. Editar campos, orden, PK, NN, UNIQUE, índice y constraint compuesta, comentarios, default y autoincremento donde aplica. Duplicar, plegar, bloquear y borrar un campo referenciado. Cambiar de motor. | Cambios atómicos, diagnóstico de tipos y referencias coherentes al borrar, deshacer y rehacer. Las opciones no aplicables dependen del dialecto. |
 | P05 · Relaciones y disposición | Crear una FK desde el lienzo y una compuesta desde inspector. Cambiar cardinalidad, dirección, color y acciones referenciales. Ejecutar autodetección dos veces y autolayout. Alternar curva/ortogonal. | La FK mantiene orden de pares y extremos válidos. No duplica por reintento. El layout y el conector siguen el estado visible. |
@@ -81,6 +132,8 @@ y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
 La [prueba comparativa de los sitios publicados](../evidence/nodia-db-parity-live-20261212.md)
 registra resultados por familia de función. La [ronda del candidato](../evidence/nodia-db-navigation-20261212.md)
 verifica navegación, marca, apariencia entre hosts e idioma.
+La [ronda de interfaz del 2026-12-13](../evidence/nodia-db-workspace-20261213.md)
+registra el fondo, el drawer, el recorrido y la preparación silenciosa.
 
 - Usar `scale-100.json` y `scale-500.json`, tres pasadas
   por volumen con caché HTTP desactivada, mismo navegador y viewport.

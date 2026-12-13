@@ -6,6 +6,30 @@ export const WorkspaceFrame = styled("div")(({ theme }) => ({
   flex: 1,
   minInlineSize: 0,
   gap: theme.spacing(2),
+  "&[data-document=true]": { gap: theme.spacing(1) },
+}));
+
+export const DocumentSummary = styled("div")({
+  minInlineSize: 0,
+});
+
+export const DocumentMetadata = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "baseline",
+  gap: theme.spacing(0.75),
+  minInlineSize: 0,
+  "& > *": { minInlineSize: 0 },
+}));
+
+export const DocumentSaveStatus = styled("span")(({ theme }) => ({
+  ...theme.typography.caption,
+  display: "block",
+  color: theme.palette.text.secondary,
+  minInlineSize: 0,
+  overflow: "hidden",
+  whiteSpace: "nowrap",
+  textOverflow: "ellipsis",
+  "&[data-dirty='true']": { color: theme.palette.warning.main },
 }));
 
 export const PanelActions = styled("div")(({ theme }) => ({
@@ -20,21 +44,14 @@ export const PanelActions = styled("div")(({ theme }) => ({
   },
 }));
 
-export const Canvas = styled("section")(({ theme }) => ({
+export const Canvas = styled("section")({
   containerType: "inline-size",
   display: "grid",
   gridTemplateRows: "auto 1fr",
   flex: 1,
-  backgroundColor: theme.palette.background.paper,
-  backgroundImage: `radial-gradient(circle at 1px 1px, ${alpha(theme.palette.text.primary, 0.17)} 1px, transparent 1.35px)`,
-  backgroundSize: `${theme.spacing(3)} ${theme.spacing(3)}`,
   minInlineSize: 0,
   minBlockSize: "min(28rem, 75dvh)",
-  padding: theme.spacing(1.5),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(2),
-  [theme.breakpoints.up("sm")]: { padding: theme.spacing(2) },
-}));
+});
 
 export const CanvasActions = styled("div")({
   display: "flex",

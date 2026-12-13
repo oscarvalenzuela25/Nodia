@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { DiagramDocument, DiagramEntityId, DiagramViewport } from "../../../library/domain/document";
 
 export type CanvasNodeKind = "table" | "note" | "area" | "view";
@@ -7,6 +7,7 @@ export type CanvasEntity = { kind: CanvasNodeKind | "relationship"; id: DiagramE
 export type CanvasNodeEntity = { kind: CanvasNodeKind; id: DiagramEntityId };
 export type CanvasSelection = CanvasEntity[];
 export type CanvasField = { tableId: DiagramEntityId; fieldId: DiagramEntityId };
+export type SelectionModifiers = Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">;
 export type CanvasMove = { entity: CanvasNodeEntity; x: number; y: number };
 export type CanvasResize = { entity: CanvasNodeEntity; width: number; height: number };
 
@@ -27,6 +28,7 @@ export type CanvasOptions = {
 };
 
 export interface DiagramCanvasHandle {
+  getViewport(): DiagramViewport;
   fit(): void;
   reset(): void;
   zoom(step: number): void;
@@ -42,6 +44,15 @@ export interface DiagramCanvasProps {
   onViewportChange(viewport: DiagramViewport): void;
   onConnect(start: CanvasField, end: CanvasField): void | boolean;
   onActivate?(entity: CanvasEntity): void;
+  onToggleLock?(entity: CanvasEntity): void;
+  onToggleCollapse?(entity: CanvasEntity): void;
+  onDuplicateEntity?(entity: CanvasEntity): void;
+  onRemoveEntity?(entity: CanvasEntity): void;
+  onFocusSearch?(): void;
+  onToggleConnector?(): void;
+  cornerControls?: ReactNode;
+  editorTools?: ReactNode;
+  shortcutsEnabled?: boolean;
   options?: CanvasOptions;
   ref?: Ref<DiagramCanvasHandle>;
 }

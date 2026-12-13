@@ -23,7 +23,7 @@ type Gesture = Common & (
   | { kind: "selection"; append: boolean }
   | { kind: "move"; anchor: CanvasNode; nodes: readonly CanvasNode[] }
   | { kind: "resize"; node: CanvasNode }
-  | { kind: "connect"; field: CanvasField }
+  | { kind: "connect"; field: CanvasField; side?: -1 | 1 }
   | { kind: "pinch"; secondId: number; first: Point; second: Point; distance: number }
 );
 
@@ -31,7 +31,7 @@ type Preview = {
   viewport?: DiagramViewport;
   positions?: ReadonlyMap<string, Bounds>;
   rectangle?: Bounds;
-  link?: { start: CanvasField; end: Point };
+  link?: { start: CanvasField; side?: -1 | 1; end: Point };
 };
 
 type Options = {
@@ -98,7 +98,9 @@ function draftGeometry(base: Gesture, point: Point, size: Size, snap: boolean): 
   const delta = { x: pixels.x / base.viewport.zoom, y: pixels.y / base.viewport.zoom };
   if (base.kind === "pan") return { viewport: shiftedViewport(base.viewport, pixels) };
   if (base.kind === "selection") return { rectangle: dragBounds(base.origin, point) };
-  if (base.kind === "connect") return { link: { start: base.field, end: worldPoint(point, size, base.viewport) } };
+  if (base.kind === "connect") {
+    return { link: { start: base.field, side: base.side, end: worldPoint(point, size, base.viewport) } };
+  }
   if (base.kind === "resize") {
     return { positions: new Map([[nodeKey(base.node), { ...base.node, ...resizeNode(base.node, delta, snap) }]]) };
   }
@@ -118,6 +120,7 @@ export function useCanvasGestures(options: Options) {
   const lastPanPoint = useRef<Point | null>(null);
   const wheel = useRef<WheelChange | null>(null);
   const suppressLinkClick = useRef(false);
+  const suppressMoveClick = useRef(false);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [wheelPreview, setWheelPreview] = useState<DiagramViewport | null>(null);
 
@@ -190,6 +193,10 @@ export function useCanvasGestures(options: Options) {
 
   function moveDown(event: CanvasPointerEvent<HTMLButtonElement>, anchor: CanvasNode) {
     if (gesture.current || anchor.locked || event.button !== 0 || options.tool === "link") return;
+    if (options.tool === "pan") {
+      startPan(event);
+      return;
+    }
     const keys = new Set(options.selection.map(nodeKey));
     const nodes = (keys.has(nodeKey(anchor)) ? options.scene.nodes.filter((node) => keys.has(nodeKey(node))) : [anchor])
       .filter(({ locked }) => !locked);
@@ -201,10 +208,16 @@ export function useCanvasGestures(options: Options) {
     gesture.current = { ...begin(event), kind: "resize", node };
   }
 
-  function connectDown(event: CanvasPointerEvent<HTMLButtonElement>, field: CanvasField) {
+  function connectDown(event: CanvasPointerEvent<HTMLButtonElement>, field: CanvasField, side?: -1 | 1) {
     if (gesture.current || event.button !== 0) return;
     suppressLinkClick.current = false;
-    gesture.current = { ...begin(event), kind: "connect", field };
+    gesture.current = { ...begin(event), kind: "connect", field, side };
+  }
+
+  function startPan(event: CanvasPointerEvent<Element>) {
+    if (gesture.current) return;
+    lastPanPoint.current = null;
+    gesture.current = { ...begin(event), kind: "pan" };
   }
 
   function currentGesture(event: CanvasPointerEvent<HTMLElement>) {
@@ -255,7 +268,10 @@ export function useCanvasGestures(options: Options) {
       if (active.kind === "selection" && !active.append) options.onSelect([]);
       return;
     }
-    if (final.viewport) return commitViewport(final.viewport);
+    if (final.viewport) {
+      suppressMoveClick.current = true;
+      return commitViewport(final.viewport);
+    }
     if (final.rectangle && active.kind === "selection") return completeRectangle(active, final.rectangle);
     if (final.link && active.kind === "connect") {
       suppressLinkClick.current = true;
@@ -276,12 +292,19 @@ export function useCanvasGestures(options: Options) {
       }
     }
     if (active.kind === "move") {
+      suppressMoveClick.current = true;
       const moves: CanvasMove[] = active.nodes.flatMap(({ id, kind, ...old }) => {
         const next = final.positions?.get(nodeKey({ id, kind }));
         if (!next || (next.x === old.x && next.y === old.y)) return [];
         return [{ entity: { id, kind }, x: next.x, y: next.y }];
       });
-      if (moves.length) options.onMove(moves);
+      if (moves.length) {
+        const key = nodeKey(active.anchor);
+        if (!options.selection.some((entity) => nodeKey(entity) === key)) {
+          options.onSelect([{ kind: active.anchor.kind, id: active.anchor.id }]);
+        }
+        options.onMove(moves);
+      }
     }
   }
 
@@ -303,8 +326,15 @@ export function useCanvasGestures(options: Options) {
     return true;
   }
 
+  function moveClickWasDragged(isPointerClick: boolean) {
+    if (!isPointerClick || !suppressMoveClick.current) return false;
+    suppressMoveClick.current = false;
+    return true;
+  }
+
   const onWheel = useEffectEvent((event: WheelEvent) => {
     if (event.ctrlKey || event.metaKey || event.deltaY === 0 || gesture.current) return;
+    if (event.target instanceof Element && event.target.closest("[data-canvas-dock]")) return;
     event.preventDefault();
     const target = pointerPoint(event, options.frame.current);
     const previous = wheel.current?.viewport ?? options.viewport;
@@ -337,13 +367,16 @@ export function useCanvasGestures(options: Options) {
     currentViewport: () => wheel.current?.viewport ?? options.viewport,
     commitViewport,
     backgroundDown,
+    startPan,
     moveDown,
     resizeDown,
     connectDown,
+    clearMoveClick: () => { suppressMoveClick.current = false; },
     pointerMove,
     pointerUp,
     cancelPointer,
     escapeGesture,
     linkClickWasDragged,
+    moveClickWasDragged,
   };
 }

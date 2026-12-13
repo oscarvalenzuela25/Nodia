@@ -1,5 +1,6 @@
 import type { DiagramDocument, DiagramEntityId, DiagramTable } from "../../library/domain/document";
 import { editorError } from "./editorError";
+import { defaultTableWidth, linkedFieldsByTable, positiveSize, tableHeight, viewHeight, visibleTableFields } from "./nodeDimensions";
 import { requirePosition, type Position } from "./schemaUtils";
 import { withContent } from "./tables";
 
@@ -44,29 +45,26 @@ export function moveEntities(document: DiagramDocument, positions: readonly Edit
   });
 }
 
-function tableWidth(table: DiagramTable) {
-  return typeof table.width === "number" && Number.isFinite(table.width) && table.width > 0 ? table.width : 220;
-}
-
 const placementOffsets = [
   [0, 0], [0, 1], [1, 0], [-1, 0], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1],
 ] as const;
 
 export function placeDiagramEntity(
   { content, viewport }: DiagramDocument,
-  width = 220,
+  width = defaultTableWidth,
   height = 180,
 ): Position {
   const clearance = 28;
   const x = Math.round(viewport.pan.x - width / 2);
   const y = Math.round(viewport.pan.y - height / 2);
+  const linked = linkedFieldsByTable(content.relationships);
   const occupied = [
     ...content.tables.filter(({ hidden }) => hidden !== true).map((table) => ({
-      x: table.x, y: table.y, width: tableWidth(table),
-      height: 44 + (table.collapsed === true ? 0 : Math.max(1, table.fields.length) * 44),
+      x: table.x, y: table.y, width: positiveSize(table.width, defaultTableWidth),
+      height: tableHeight(visibleTableFields(table, linked.get(table.id)).length, table.collapsed === true),
     })),
     ...content.views.filter(({ hidden }) => hidden !== true).map((view) => ({
-      x: view.x, y: view.y, width: typeof view.width === "number" ? view.width : 220, height: 104,
+      x: view.x, y: view.y, width: positiveSize(view.width, defaultTableWidth), height: viewHeight,
     })),
     ...content.notes.filter(({ hidden }) => hidden !== true).map(({ x, y, width, height }) => ({
       x, y, width: width ?? 240, height,
@@ -122,16 +120,17 @@ export function arrangeTables(document: DiagramDocument): DiagramDocument {
   const locked = remaining.filter((table) => table.locked === true);
   const movable = arrangedOrder(document, remaining.filter((table) => table.locked !== true));
   if (!movable.length) return document;
+  const linked = linkedFieldsByTable(document.content.relationships);
   const columns = Math.min(8, Math.ceil(Math.sqrt(movable.length)));
-  const offsetX = locked.reduce((next, table) => Math.max(next, table.x + tableWidth(table) + 48), 32);
+  const offsetX = locked.reduce((next, table) => Math.max(next, table.x + positiveSize(table.width, defaultTableWidth) + 48), 32);
   const positions: EditorEntityPosition[] = [];
   let x = offsetX;
   let y = 32;
   let rowHeight = 0;
   for (const [index, table] of movable.entries()) {
     positions.push({ kind: "table", id: table.id, x, y });
-    x += tableWidth(table) + 48;
-    rowHeight = Math.max(rowHeight, 64 + (table.collapsed === true ? 0 : table.fields.length * 38));
+    x += positiveSize(table.width, defaultTableWidth) + 48;
+    rowHeight = Math.max(rowHeight, tableHeight(visibleTableFields(table, linked.get(table.id)).length, table.collapsed === true));
     if ((index + 1) % columns === 0) {
       x = offsetX;
       y += rowHeight + 48;

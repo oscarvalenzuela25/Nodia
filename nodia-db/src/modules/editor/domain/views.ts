@@ -85,7 +85,9 @@ function isLiteral(value: LegacyJsonValue | undefined): value is Literal {
     (typeof value === "number" && Number.isFinite(value));
 }
 
-function conditionValue(operator: ConditionOperator, value: LegacyJsonValue | undefined, field: DiagramField, database: string) {
+export function formatViewConditionValue(
+  operator: ConditionOperator, value: LegacyJsonValue | undefined, field: DiagramField, database: string,
+) {
   if (operator === "IS NULL" || operator === "IS NOT NULL") return "";
   if (operator === "IN") {
     const values = Array.isArray(value) ? value : (typeof value === "string" ? value.split(",").map((item) => item.trim()) : []);
@@ -146,7 +148,7 @@ export function buildViewQuery(
       issues.push({ code: "condition", index });
       continue;
     }
-    const value = conditionValue(operator, condition.value, endpoint.field, database);
+    const value = formatViewConditionValue(operator, condition.value, endpoint.field, database);
     if (value === undefined) {
       issues.push({ code: "condition", index });
       continue;

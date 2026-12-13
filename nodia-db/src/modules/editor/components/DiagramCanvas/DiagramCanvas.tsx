@@ -1,40 +1,28 @@
-import Add from "@mui/icons-material/Add";
-import ArrowDownward from "@mui/icons-material/ArrowDownward";
-import ArrowUpward from "@mui/icons-material/ArrowUpward";
-import ArrowBack from "@mui/icons-material/ArrowBack";
-import ArrowForward from "@mui/icons-material/ArrowForward";
-import FitScreenOutlined from "@mui/icons-material/FitScreenOutlined";
-import Remove from "@mui/icons-material/Remove";
-import RestartAltOutlined from "@mui/icons-material/RestartAltOutlined";
-import IconButton from "@mui/material/IconButton";
-import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
-import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { DiagramViewport } from "../../../library/domain/document";
 import { CanvasDiagnostics } from "./CanvasDiagnostics";
+import { CanvasDock } from "./CanvasDock";
 import { CanvasNodes } from "./CanvasNodes";
+import { CanvasRelationship } from "./CanvasRelationship";
 import {
   clampZoom, directions, fieldCenter, fieldHeight, fieldKey, fitViewport, gridSize, intersects, moveNodes, nodeKey,
-  relationshipSegments, resizeNode, safeCanvasColor, sceneFor, worldBounds, zoomAt,
+  relationshipWires, resizeNode, safeCanvasColor, sceneFor, worldBounds, zoomAt,
 } from "./geometry";
-import type { Bounds, CanvasNode, Point, RelationshipSegment, Size } from "./geometry";
-import {
-  Background, CanvasActions, CanvasButtonGroup, CanvasNotice, CanvasViewport, RectangleOverlay, VisuallyHidden,
-  WireLabel, WireLayer, World,
-} from "./styles";
-import type { CanvasEntity, CanvasField, DiagramCanvasProps } from "./types";
+import type { Bounds, CanvasNode, Point, Size } from "./geometry";
+import { Background, CanvasCorner, CanvasNotice, CanvasViewport, RectangleOverlay, VisuallyHidden, WireLayer, World } from "./styles";
+import type { CanvasEntity, CanvasField, DiagramCanvasProps, SelectionModifiers } from "./types";
 import { useCanvasGestures } from "./useCanvasGestures";
+import { relationshipLabelBounds } from "./wireRouting";
 
-const directionIcons = [ArrowBack, ArrowUpward, ArrowDownward, ArrowForward] as const;
-
-function cardinalityTick(point: RelationshipSegment["from"], many: boolean) {
-  const { x, y, side } = point;
-  return many
-    ? `M ${x} ${y - 5} L ${x + side * 10} ${y} L ${x} ${y + 5}`
-    : `M ${x + side * 5} ${y - 4} V ${y + 4}`;
-}
+const keyboardWidgets = [
+  "input", "textarea", "select", "[contenteditable]:not([contenteditable='false'])",
+  "[role='textbox']", "[role='combobox']", "[role='listbox']", "[role='menu']",
+  "[role='dialog']", "[role='tablist']", "[role='toolbar']", "[role='radiogroup']",
+  "[role='tree']", "[role='grid']", "[role='slider']", "[role='spinbutton']", "[data-dbml-panel]",
+].join(",");
 
 function sameViewport(first: DiagramViewport, second: DiagramViewport) {
   return first.zoom === second.zoom && first.pan.x === second.pan.x && first.pan.y === second.pan.y;
@@ -45,15 +33,20 @@ function measuredSize(element: HTMLElement): Size {
 }
 
 export default function DiagramCanvas({
-  document, selection, onSelectionChange, onMove, onResize, onViewportChange, onConnect, onActivate, options, ref,
+  document, selection, onSelectionChange, onMove, onResize, onViewportChange, onConnect, onActivate,
+  onToggleLock, onToggleCollapse, onDuplicateEntity, onRemoveEntity, onFocusSearch, onToggleConnector,
+  cornerControls, editorTools, shortcutsEnabled = true, options, ref,
 }: DiagramCanvasProps) {
   const { t } = useTranslation("canvas");
   const theme = useTheme();
   const frame = useRef<HTMLElement>(null);
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 });
+  const [size, setSize] = useState<Size & { bottomInset: number }>({ width: 0, height: 0, bottomInset: 0 });
+  const [dockNode, setDockNode] = useState<HTMLDivElement | null>(null);
   const tool = options?.tool ?? "select";
   const [linkTool, setLinkTool] = useState(tool);
   const [linkSource, setLinkSource] = useState<CanvasField | null>(null);
+  const [spacePan, setSpacePan] = useState(false);
+  const activeSpacePan = shortcutsEnabled && spacePan;
   const [announcement, setAnnouncement] = useState({ revision: 0, text: "" });
   const [focusRequest, setFocusRequest] = useState<{ entity: CanvasEntity; field?: CanvasField }>();
   if (linkTool !== tool) {
@@ -62,12 +55,31 @@ export default function DiagramCanvas({
   }
 
   const scene = useMemo(() => sceneFor(document.content, options?.tableWidth), [document.content, options?.tableWidth]);
+  const connector = options?.connector ?? "orthogonal";
+  const relationships = document.content.relationships;
+  const baseWires = useMemo(() => relationshipWires(relationships, scene, connector), [relationships, scene, connector]);
+  const showLabels = options?.showRelationshipLabels !== false;
+  const framingBounds = useMemo(() => {
+    const bounds: Bounds[] = [...scene.nodes];
+    for (const { segments } of baseWires) {
+      for (const segment of segments) bounds.push(segment.bounds);
+      if (showLabels && segments[0].label.text) bounds.push(relationshipLabelBounds(segments[0].label));
+    }
+    return bounds;
+  }, [scene.nodes, baseWires, showLabels]);
   const selectedKeys = useMemo(() => new Set(selection.map(nodeKey)), [selection]);
+  const selectedTables = useMemo(() => new Set(selection.filter(({ kind }) => kind === "table").map(({ id }) => id)), [selection]);
+  const highlightWires = selectedTables.size > 0 || selection.some(({ kind }) => kind === "relationship");
+  const fitRequest = document.viewport.fitOnOpen ? document.viewport : undefined;
+  const [opening, setOpening] = useState<{ request: DiagramViewport; bounds: readonly Bounds[] }>();
+  if (opening?.request !== fitRequest) {
+    if (fitRequest && framingBounds.length) setOpening({ request: fitRequest, bounds: framingBounds });
+    else if (opening) setOpening(undefined);
+  }
   const fieldTargets = useMemo(() => {
     const fields = new Map<string, CanvasField>();
     for (const table of scene.tables.values()) {
-      if (table.record.collapsed === true) continue;
-      for (const field of table.record.fields) {
+      for (const field of table.visibleFields) {
         const reference = { tableId: table.id, fieldId: field.id };
         fields.set(fieldKey(reference), reference);
       }
@@ -92,8 +104,10 @@ export default function DiagramCanvas({
 
   const start = linkSource && fieldTargets.get(fieldKey(linkSource));
   const snap = options?.snap ?? false;
-  const viewport = useMemo(() => ({ ...document.viewport, zoom: clampZoom(document.viewport.zoom) }), [document.viewport]);
-  const connector = options?.connector ?? "curved";
+  const viewport = useMemo(() => {
+    const saved = { pan: document.viewport.pan, zoom: clampZoom(document.viewport.zoom) };
+    return opening ? fitViewport(opening.bounds, size, saved, size.bottomInset) ?? saved : saved;
+  }, [document.viewport, opening, size]);
 
   function announce(text: string) {
     setAnnouncement((previous) => ({ revision: previous.revision + 1, text }));
@@ -112,7 +126,7 @@ export default function DiagramCanvas({
     onMove: (moves) => { onMove(moves); announce(t("position_changed")); },
     onResize: (change) => { onResize(change); announce(t("size_changed")); },
     onViewportChange: (next) => {
-      if (!sameViewport(viewport, next)) onViewportChange(next);
+      if (fitRequest || !sameViewport(viewport, next)) onViewportChange(next);
     },
     onConnect: linkFields,
   });
@@ -122,7 +136,15 @@ export default function DiagramCanvas({
     if (!node) return;
     const measure = () => {
       const measured = measuredSize(node);
-      setSize((previous) => previous.width === measured.width && previous.height === measured.height ? previous : measured);
+      const dockBounds = dockNode?.getBoundingClientRect();
+      const bottomInset = dockBounds?.height
+        ? Math.max(0, Math.min(measured.height - 2, node.getBoundingClientRect().bottom - dockBounds.top))
+        : 0;
+      setSize((previous) => (
+        previous.width === measured.width && previous.height === measured.height && previous.bottomInset === bottomInset
+          ? previous
+          : { ...measured, bottomInset }
+      ));
     };
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", measure);
@@ -134,8 +156,9 @@ export default function DiagramCanvas({
     }
     const observer = new ResizeObserver(measure);
     observer.observe(node);
+    if (dockNode) observer.observe(dockNode);
     return () => observer.disconnect();
-  }, []);
+  }, [dockNode]);
 
   const live = gestures.viewport;
   const clip = worldBounds(size, live);
@@ -150,13 +173,11 @@ export default function DiagramCanvas({
     const key = nodeKey(node);
     return key === focusedKey || selectedKeys.has(key) || intersects(positions?.get(key) ?? node, overscan);
   }) : [];
-  const wires = useMemo(() => document.content.relationships.flatMap((relationship) => {
-    if (relationship.hidden === true) return [];
-    return [{ relationship, segments: relationshipSegments(relationship, scene.tables, connector, positions) }];
-  }), [document.content.relationships, scene.tables, connector, positions]);
+  const wires = useMemo(() => positions ? relationshipWires(relationships, scene, connector, positions) : baseWires,
+    [relationships, scene, connector, positions, baseWires]);
   const movable = scene.nodes.filter((node) => !node.locked && selectedKeys.has(nodeKey(node)));
 
-  function selectEntity(entity: CanvasEntity, event: MouseEvent<Element>) {
+  function selectEntity(entity: CanvasEntity, event: SelectionModifiers) {
     const key = nodeKey(entity);
     if (options?.multiSelect || event.shiftKey || event.ctrlKey || event.metaKey) {
       onSelectionChange(selectedKeys.has(key)
@@ -165,7 +186,11 @@ export default function DiagramCanvas({
       return;
     }
     onSelectionChange([{ kind: entity.kind, id: entity.id }]);
-    onActivate?.({ kind: entity.kind, id: entity.id });
+  }
+
+  function openEntity({ kind, id }: CanvasEntity) {
+    onSelectionChange([{ kind, id }]);
+    onActivate?.({ kind, id });
   }
 
   function linkClick(event: MouseEvent<HTMLButtonElement>, field: CanvasField) {
@@ -211,21 +236,29 @@ export default function DiagramCanvas({
   }
 
   function fit() {
-    const fitted = fitViewport(scene.nodes, size, gestures.currentViewport());
+    const fitted = fitViewport(framingBounds, size, gestures.currentViewport(), size.bottomInset);
     if (fitted) gestures.commitViewport(fitted);
   }
 
   function reset() {
     const current = gestures.currentViewport();
-    gestures.commitViewport({ pan: { ...current.pan, x: 0, y: 0 }, zoom: 1 });
+    gestures.commitViewport({ pan: current.pan, zoom: 1 });
   }
 
   function center(bounds: Bounds) {
     const current = gestures.currentViewport();
-    gestures.commitViewport({ ...current, pan: { ...current.pan, x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 } });
+    gestures.commitViewport({
+      ...current,
+      pan: {
+        ...current.pan,
+        x: bounds.x + bounds.width / 2,
+        y: bounds.y + bounds.height / 2 + size.bottomInset / (2 * current.zoom),
+      },
+    });
   }
 
   useImperativeHandle(ref, () => ({
+    getViewport: gestures.currentViewport,
     fit,
     reset,
     zoom,
@@ -269,12 +302,13 @@ export default function DiagramCanvas({
     const frameRect = node.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
     const margin = 8;
+    const bottom = frameRect.bottom - size.bottomInset;
     const projectedX = targetRect.left < frameRect.left + margin ? targetRect.left - frameRect.left - margin
       : Math.max(0, targetRect.right - frameRect.right + margin);
     const projectedY = targetRect.top < frameRect.top + margin ? targetRect.top - frameRect.top - margin
-      : Math.max(0, targetRect.bottom - frameRect.bottom + margin);
+      : Math.max(0, targetRect.bottom - bottom + margin);
     const dx = targetRect.width <= frameRect.width - 2 * margin ? projectedX : 0;
-    const dy = targetRect.height <= frameRect.height - 2 * margin ? projectedY : 0;
+    const dy = targetRect.height <= frameRect.height - size.bottomInset - 2 * margin ? projectedY : 0;
     if (!dx && !dy) return;
     const current = gestures.currentViewport();
     gestures.commitViewport({
@@ -284,23 +318,18 @@ export default function DiagramCanvas({
   }
 
   function keyDown(event: KeyboardEvent<HTMLElement>) {
+    if (!shortcutsEnabled || !(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     if (event.key === "Escape") {
       const stopped = gestures.escapeGesture();
       if (start) setLinkSource(null);
-      if (stopped || start) {
+      if (spacePan) setSpacePan(false);
+      if (stopped || start || spacePan) {
         event.preventDefault();
         event.stopPropagation();
       }
       return;
     }
     if (event.target !== event.currentTarget || event.altKey || event.metaKey || event.ctrlKey || event.nativeEvent.isComposing) return;
-    const direction = directions.find(({ shortcut }) => shortcut === event.key);
-    if (direction) {
-      event.preventDefault();
-      if (movable.length && tool === "select") nudge(movable[0], direction, event.shiftKey);
-      else pan(direction, event.shiftKey);
-      return;
-    }
     if (event.key === "+" || event.key === "=" || event.key === "-") {
       event.preventDefault();
       zoom(event.key === "-" ? -1 : 1);
@@ -313,25 +342,57 @@ export default function DiagramCanvas({
     }
   }
 
-  const optionsHidden = !(options?.showControls ?? true);
-  const showMove = tool === "select" && movable.length > 0;
-  const viewportActions = [
-    { icon: Remove, label: "zoom_out", run: () => zoom(-1) },
-    { icon: Add, label: "zoom_in", run: () => zoom(1) },
-    { icon: FitScreenOutlined, label: "fit_view", run: fit },
-    { icon: RestartAltOutlined, label: "reset_view", run: reset },
-  ] as const;
+  const navigateOnKey = useEffectEvent((event: globalThis.KeyboardEvent) => {
+    if (!shortcutsEnabled || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+    const direction = directions.find(({ shortcut }) => shortcut === event.key);
+    if (!direction && event.key !== " ") return;
+    const node = frame.current;
+    const target = event.target;
+    if (!node || !(target instanceof Element) || target.closest(keyboardWidgets) || node.closest("[aria-hidden='true'],[inert]")) return;
+    const { body, documentElement } = node.ownerDocument;
+    const editor = node.closest("[data-diagram-workbench]") ?? node;
+    if (target !== body && target !== documentElement && !editor.contains(target)) return;
+    if (direction) {
+      event.preventDefault();
+      pan(direction, event.shiftKey);
+    } else if (!target.closest("button,a,[role='button'],summary")) {
+      event.preventDefault();
+      setSpacePan(true);
+    }
+  });
+
+  useEffect(() => {
+    const keyDown = (event: globalThis.KeyboardEvent) => navigateOnKey(event);
+    const releaseSpace = () => setSpacePan(false);
+    const keyUp = (event: globalThis.KeyboardEvent) => { if (event.key === " ") releaseSpace(); };
+    window.addEventListener("keydown", keyDown);
+    window.addEventListener("keyup", keyUp, true);
+    window.addEventListener("blur", releaseSpace);
+    return () => {
+      window.removeEventListener("keydown", keyDown);
+      window.removeEventListener("keyup", keyUp, true);
+      window.removeEventListener("blur", releaseSpace);
+    };
+  }, []);
+
+  const showNavigation = options?.showControls ?? true;
   const linkDraft = gestures.preview?.link;
   const linkAnchor = linkDraft ? scene.tables.get(linkDraft.start.tableId) : undefined;
   const linkY = linkDraft && linkAnchor ? fieldCenter(linkAnchor, linkDraft.start.fieldId) : null;
-  const relationshipName = (id: CanvasEntity["id"], name: string) => name || t("unnamed_relationship", { id });
+  const linkFromLeft = linkDraft && linkAnchor && (linkDraft.side === -1 ||
+    (linkDraft.side === undefined && linkDraft.end.x < linkAnchor.x + linkAnchor.width / 2));
 
   function nodeView(node: CanvasNode) {
     const key = nodeKey(node);
     return (
       <CanvasNodes
         key={key} node={node} bounds={positions?.get(key) ?? node} selected={selectedKeys.has(key)} tool={tool}
-        linkedField={start} foreignKeys={foreignKeys} options={options} onSelect={selectEntity}
+        linkedField={start} foreignKeys={foreignKeys} options={options}
+        onSelect={(entity, event) => {
+          if (!gestures.moveClickWasDragged(event.detail > 0)) selectEntity(entity, event);
+        }}
+        onOpen={onActivate ? openEntity : undefined}
+        onToggleLock={onToggleLock} onToggleCollapse={onToggleCollapse} onDuplicate={onDuplicateEntity} onRemove={onRemoveEntity}
         onBeginMove={gestures.moveDown} onBeginResize={gestures.resizeDown} onBeginLink={gestures.connectDown}
         onLinkClick={linkClick} onMove={nudge} onResize={nudgeResize}
       />
@@ -341,12 +402,26 @@ export default function DiagramCanvas({
   return (
     <CanvasViewport
       ref={frame} aria-label={t("canvas_label")} tabIndex={0}
+      aria-keyshortcuts={shortcutsEnabled ? "ArrowLeft ArrowUp ArrowDown ArrowRight Space" : undefined}
       onFocusCapture={revealKeyboardFocus}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSpacePan(false); }}
+      onPointerDownCapture={(event) => {
+        const target = event.target;
+        if (!(target instanceof Element) || !event.currentTarget.contains(target)
+          || target.closest("[data-canvas-dock],[data-canvas-corner]")) return;
+        gestures.clearMoveClick();
+        if (event.button !== 1 && (!activeSpacePan || event.button !== 0)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        gestures.startPan(event);
+      }}
       onKeyDown={keyDown} onPointerMove={gestures.pointerMove} onPointerUp={gestures.pointerUp}
       onPointerCancel={gestures.cancelPointer} onLostPointerCapture={gestures.cancelPointer}
     >
+      {cornerControls && <CanvasCorner data-canvas-corner="">{cornerControls}</CanvasCorner>}
       <Background
-        data-pan={tool === "pan"} data-link={tool === "link"} onPointerDown={gestures.backgroundDown}
+        data-pan={tool === "pan" || activeSpacePan} data-link={tool === "link" && !activeSpacePan}
+        onPointerDown={gestures.backgroundDown}
         style={options?.showGrid === false ? undefined : {
           backgroundImage: "radial-gradient(circle at center, var(--diagram-grid-color) 1px, transparent 1.4px)",
           backgroundSize: `${grid}px ${grid}px`, backgroundPosition: `${origin.x - grid / 2}px ${origin.y - grid / 2}px`,
@@ -361,46 +436,22 @@ export default function DiagramCanvas({
         {measured && wires.map(({ relationship, segments }) => {
           const key = nodeKey({ kind: "relationship", id: relationship.id });
           const selected = selectedKeys.has(key);
-          const activeSegments = selected ? segments : segments.filter((segment) => intersects(segment.bounds, overscan));
+          const label = segments[0].label;
+          const labelVisible = showLabels && label.text && intersects(relationshipLabelBounds(label), overscan);
+          const activeSegments = selected ? segments : segments.filter((segment, index) =>
+            intersects(segment.bounds, overscan) || (index === 0 && labelVisible),
+          );
           if (!activeSegments.length) return null;
-          const color = selected ? theme.palette.primary.main : safeCanvasColor(relationship.color) ?? theme.palette.text.secondary;
-          const name = relationshipName(relationship.id, relationship.name);
-          const sourceMany = relationship.cardinality === "many_to_one" || relationship.cardinality === "many_to_many";
-          const targetMany = relationship.cardinality === "one_to_many" || relationship.cardinality === "many_to_many";
-          const paths = activeSegments.map(({ path }) => path).join(" ");
-          const label = activeSegments[0].label;
-          const characters = Array.from(relationship.name);
-          const labelText = characters.length > 26 ? `${characters.slice(0, 25).join("")}…` : relationship.name;
-          const relationshipTarget: CanvasEntity = { kind: "relationship", id: relationship.id };
+          const related = selectedTables.has(relationship.startTableId) || selectedTables.has(relationship.endTableId);
+          const state = selected ? "selected" : related ? "related" : highlightWires ? "muted" : "normal";
           return (
-            <g key={key} fill="none" strokeLinecap="round" strokeLinejoin="round" color={color}>
-              <path d={paths} stroke="currentColor" vectorEffect="non-scaling-stroke" strokeWidth={selected ? 2.5 : 1.5} aria-hidden />
-              {options?.showCardinality !== false && (
-                <path data-wire-cardinality d={activeSegments.map(({ from, to }) =>
-                  `${cardinalityTick(from, sourceMany)} ${cardinalityTick(to, targetMany)}`,
-                ).join(" ")} stroke="currentColor" strokeWidth="1.5" aria-hidden />
-              )}
-              {options?.showRelationshipLabels !== false && labelText && (
-                <WireLabel x={label.x} y={label.y - 6} textAnchor="middle" aria-hidden>{labelText}</WireLabel>
-              )}
-              <path
-                d={paths} data-wire-hit data-diagram-entity={key} role="button" tabIndex={0}
-                vectorEffect="non-scaling-stroke" aria-pressed={selected} aria-label={t("inspect_relationship", { name })}
-                onClick={(event) => selectEntity(relationshipTarget, event)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    onSelectionChange([relationshipTarget]);
-                    onActivate?.(relationshipTarget);
-                  }
-                }}
-              />
-            </g>
+            <CanvasRelationship key={key} relationship={relationship} segments={activeSegments} label={label}
+              state={state} options={options} onSelect={selectEntity} onOpen={openEntity} />
           );
         })}
         {linkDraft && linkAnchor && linkY !== null && (
           <path
-            d={`M ${linkAnchor.x + linkAnchor.width} ${linkY} L ${linkDraft.end.x} ${linkDraft.end.y}`}
+            d={`M ${linkAnchor.x + (linkFromLeft ? 0 : linkAnchor.width)} ${linkY} L ${linkDraft.end.x} ${linkDraft.end.y}`}
             fill="none" stroke={theme.palette.primary.main} strokeDasharray="5 4" strokeWidth="2" vectorEffect="non-scaling-stroke" aria-hidden
           />
         )}
@@ -416,8 +467,10 @@ export default function DiagramCanvas({
           height: gestures.preview.rectangle.height,
         }} />
       )}
-      {tool === "link" && scene.tables.size > 0 && (
-        <CanvasNotice role="status">{t(fieldTargets.size ? (start ? "link_destination" : "link_source") : "link_no_columns")}</CanvasNotice>
+      {(tool === "link" || start) && scene.tables.size > 0 && (
+        <CanvasNotice role="status" data-with-corner={Boolean(cornerControls)}>
+          {t(fieldTargets.size ? (start ? "link_destination" : "link_source") : "link_no_columns")}
+        </CanvasNotice>
       )}
       {!scene.nodes.length && (
         <CanvasNotice data-empty="true">
@@ -427,32 +480,13 @@ export default function DiagramCanvas({
         </CanvasNotice>
       )}
       {options?.showDebugCoordinates && <CanvasDiagnostics frame={frame} viewport={live} clip={clip} linking={tool === "link"} />}
-      {!optionsHidden && (
-        <CanvasActions>
-          <CanvasButtonGroup role="group" dir="ltr" aria-label={t(showMove ? "move_group" : "pan_group")}>
-            {directions.map((direction, position) => {
-              const Icon = directionIcons[position];
-              return (
-                <IconButton
-                  key={direction.shortcut}
-                  aria-label={t(`${showMove ? "move" : "pan"}_${direction.label}`)}
-                  onClick={() => { if (showMove) nudge(movable[0], direction); else pan(direction); }}
-                >
-                  <Icon fontSize="small" aria-hidden />
-                </IconButton>
-              );
-            })}
-          </CanvasButtonGroup>
-          <CanvasButtonGroup role="group" aria-label={t("viewport_group")}>
-            {viewportActions.map(({ icon: Icon, label, run }) => (
-              <Tooltip key={label} title={t(label)}>
-                <IconButton type="button" aria-label={t(label)} onClick={run}>
-                  <Icon fontSize="small" aria-hidden />
-                </IconButton>
-              </Tooltip>
-            ))}
-          </CanvasButtonGroup>
-        </CanvasActions>
+      {(showNavigation || editorTools) && (
+        <CanvasDock ref={setDockNode} editorTools={editorTools} showNavigation={showNavigation}
+          compact={measured && size.width < 480} shortcutsEnabled={shortcutsEnabled} zoom={live.zoom} connector={connector}
+          onPan={pan}
+          onMoveSelection={tool === "select" && movable.length ? (direction) => nudge(movable[0], direction) : undefined}
+          onZoom={zoom} onFit={fit} onReset={reset} onSearch={onFocusSearch} onToggleConnector={onToggleConnector}
+        />
       )}
       <VisuallyHidden role="status" aria-live="polite">
         <span key={announcement.revision}>{announcement.text}</span>

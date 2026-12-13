@@ -1,13 +1,145 @@
-import { styled } from "@mui/material/styles";
+import { ButtonBase, DialogActions, DialogContent, Drawer } from "@mui/material";
+import { alpha, styled } from "@mui/material/styles";
 
-export const LibraryTools = styled("div")(({ theme }) => ({
+export const LibraryDrawer = styled(Drawer)(({ theme }) => ({
+  "& .MuiDrawer-paper": {
+    inlineSize: "min(100%, 33rem)",
+    blockSize: "100vh",
+    "@supports (height: 100dvh)": { blockSize: "100dvh" },
+    overflow: "hidden",
+    paddingBlockStart: "env(safe-area-inset-top, 0px)",
+    borderInlineStart: `1px solid ${theme.palette.divider}`,
+    backgroundColor: theme.palette.background.paper,
+    backgroundImage: "none",
+    [theme.breakpoints.down("sm")]: { borderInlineStart: 0 },
+  },
+  "& .MuiBackdrop-root": { backdropFilter: "blur(2px)" },
+}));
+
+export const DrawerContent = styled(DialogContent)(({ theme }) => {
+  const ink = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
+  const thumb = alpha(ink, 0.2);
+  return {
+    minBlockSize: 0,
+    overscrollBehavior: "contain",
+    padding: theme.spacing(2),
+    scrollbarWidth: "thin",
+    scrollbarColor: `${thumb} transparent`,
+    "&::-webkit-scrollbar": { width: 6, height: 6 },
+    "&::-webkit-scrollbar-track": { background: "transparent !important" },
+    "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
+    "&::-webkit-scrollbar-thumb": { backgroundColor: thumb, borderRadius: 9999 },
+    "&::-webkit-scrollbar-thumb:hover": { backgroundColor: alpha(ink, 0.35) },
+    [theme.breakpoints.up("sm")]: { padding: theme.spacing(2, 3) },
+  };
+});
+
+export const DrawerActions = styled(DialogActions)(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
-  alignItems: "center",
+  flex: "0 0 auto",
+  justifyContent: "space-between",
+  gap: theme.spacing(0.5, 1),
+  padding: theme.spacing(1, 2),
+  paddingBlockEnd: `max(${theme.spacing(1)}, env(safe-area-inset-bottom, 0px))`,
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  "& .MuiButton-root": { minBlockSize: 44, margin: 0, textAlign: "start" },
+  [theme.breakpoints.up("sm")]: { paddingInline: theme.spacing(3) },
+}));
+
+export const DrawerForm = styled("form")({
+  display: "flex",
+  flexDirection: "column",
+  flex: "1 1 0",
+  minBlockSize: 0,
+});
+
+export const DrawerTools = styled("div")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1),
-  "& .MuiButton-root": { minHeight: 44 },
-  [theme.breakpoints.down("sm")]: {
-    "& .MuiButton-root": { flex: "1 1 auto" },
+  padding: theme.spacing(0.5, 2, 2),
+  "& .MuiButton-root": { minBlockSize: 44 },
+  "& .MuiInputBase-root": { minBlockSize: 44 },
+  [theme.breakpoints.up("sm")]: {
+    paddingInline: theme.spacing(3),
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+  },
+}));
+
+export const SourceCard = styled("section")(({ theme }) => ({
+  minInlineSize: 0,
+  border: `1px solid ${theme.palette.divider}`,
+  borderRadius: theme.spacing(2),
+  backgroundColor: alpha(theme.palette.text.primary, 0.025),
+}));
+
+export const SourceHeading = styled("div")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) auto",
+  alignItems: "center",
+  gap: theme.spacing(0.25),
+  padding: theme.spacing(0.5, 0.75),
+}));
+
+export const SourceToggle = styled(ButtonBase)(({ theme }) => ({
+  inlineSize: "100%",
+  minBlockSize: 44,
+  display: "flex",
+  justifyContent: "flex-start",
+  gap: theme.spacing(0.75),
+  padding: theme.spacing(0.5, 0.75),
+  borderRadius: theme.spacing(1),
+  color: theme.palette.text.primary,
+  textAlign: "start",
+  fontSize: theme.typography.pxToRem(14),
+  fontWeight: 700,
+  lineHeight: 1.25,
+  "&:hover": { backgroundColor: theme.palette.action.hover },
+  "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+  "& > svg": { flexShrink: 0, color: theme.palette.text.secondary },
+  "&[aria-expanded='false'] > svg": { transform: "rotate(-90deg)" },
+  "& .source-icon": { display: "flex", color: theme.palette.primary.main },
+}));
+
+export const SourceCount = styled("span")(({ theme }) => ({
+  flexShrink: 0,
+  padding: theme.spacing(0.25, 0.75),
+  borderRadius: theme.spacing(2),
+  color: theme.palette.text.secondary,
+  backgroundColor: theme.palette.action.selected,
+  fontSize: theme.typography.pxToRem(12),
+  fontVariantNumeric: "tabular-nums",
+}));
+
+export const SourceBody = styled("div")(({ theme }) => ({
+  "&:not([hidden])": { display: "grid" },
+  gap: theme.spacing(1.25),
+  padding: theme.spacing(1.25),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+}));
+
+export const RecordOpen = styled(ButtonBase)(({ theme }) => ({
+  minInlineSize: 0,
+  flex: 1,
+  display: "flex",
+  justifyContent: "flex-start",
+  gap: theme.spacing(1.25),
+  padding: theme.spacing(1.25, 1.5),
+  minBlockSize: 64,
+  textAlign: "start",
+  borderRadius: theme.spacing(1.25),
+  "&:hover": { backgroundColor: theme.palette.action.hover },
+  "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+  "& .record-icon": {
+    display: "grid",
+    placeItems: "center",
+    flexShrink: 0,
+    inlineSize: 36,
+    blockSize: 36,
+    borderRadius: theme.spacing(1.25),
+    color: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.13),
   },
 }));
 
@@ -27,6 +159,8 @@ export const RecordItem = styled("li")(({ theme }) => ({
   padding: theme.spacing(1.25, 1.5),
   backgroundColor: theme.palette.background.paper,
   "& .MuiButton-root, & .MuiIconButton-root": { minHeight: 44, minWidth: 44 },
+  "&[data-library-record]": { display: "flex", alignItems: "center", gap: theme.spacing(0.25), padding: theme.spacing(0.25) },
+  "&[data-current]": { borderColor: theme.palette.primary.main },
 }));
 
 export const RecordBody = styled("div")(({ theme }) => ({
@@ -40,18 +174,11 @@ export const RecordBody = styled("div")(({ theme }) => ({
   },
 }));
 
-export const RecordActions = styled("div")(({ theme }) => ({
-  display: "flex",
-  gap: theme.spacing(0.5),
-  alignItems: "center",
-  justifyContent: "flex-end",
-}));
-
 export const NoticePanel = styled("div")(({ theme }) => ({
-  padding: theme.spacing(2),
-  border: `1px dashed ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.5),
+  padding: theme.spacing(1.5, 1),
   color: theme.palette.text.secondary,
+  fontSize: theme.typography.pxToRem(14),
+  textAlign: "center",
 }));
 
 export const FileInput = styled("input")({

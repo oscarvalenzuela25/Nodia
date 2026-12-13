@@ -208,6 +208,22 @@ tras confirmar el alcance. Las compras siguen deshabilitadas.
 [Preview verificado](https://2409ecda.nodia-ecommerce-pilot.pages.dev/) ·
 [PR #212](https://github.com/oscarvalenzuela25/Nodia/pull/212).
 
+**Nodia DB — paridad del lienzo, 2026-12-13.** El candidato local
+encuadra JSON históricos sin cámara, conserva posiciones y restaura
+el trabajo con relaciones y estructura. Se comprobó la reapertura de
+la copia de referencia con 10 tablas, 68 campos y 8 relaciones.
+[Plan 120](120-nodia-db-migration-plan.md#revisión-del-lienzo-y-de-la-apertura-json--2026-12-13) ·
+[Verificación local](../evidence/nodia-db-editor-parity-20261213.md).
+
+**Nodia DB y acceso al portal — 2026-12-13.** La ronda de interfaz
+verificó el inicio con una cuadrícula a pantalla completa, una biblioteca
+lateral y un recorrido accionable. La preparación sin conexión se hace
+en segundo plano. El diagnóstico del login registró que el API público
+rechazó el origen del portal nuevo. La activación de ese origen en
+producción queda pendiente.
+[Interfaz y QA](../evidence/nodia-db-workspace-20261213.md) ·
+[Diagnóstico del login](14-authentication.md#portal-nodia-toolscv--2026-12-13).
+
 **Nodia DB y Noticias — 2026-12-12.** El candidato desde development
 incorpora Nodia DB debajo de Inicio y comparte paleta y modo entre
 Client y DB. Chrome verificó demo, sesión sintética, enlace al editor
