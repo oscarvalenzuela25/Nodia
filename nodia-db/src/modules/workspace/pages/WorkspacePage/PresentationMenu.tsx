@@ -1,10 +1,13 @@
 import CheckOutlined from "@mui/icons-material/CheckOutlined";
+import DesktopWindowsOutlined from "@mui/icons-material/DesktopWindowsOutlined";
+import PresentToAllOutlined from "@mui/icons-material/PresentToAllOutlined";
 import TuneOutlined from "@mui/icons-material/TuneOutlined";
+import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
+import WebAssetOutlined from "@mui/icons-material/WebAssetOutlined";
 import Button from "@mui/material/Button";
 import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
-import MenuItem from "@mui/material/MenuItem";
-import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
@@ -17,12 +20,14 @@ import {
   toggleSurfaceVisibility,
   type WorkspaceSurface,
 } from "../../../../routes/workspacePresentation";
+import { CommandItem } from "../../../editor/components/EditorWorkbench/styles";
+import { CommandTooltip } from "../../../editor/components/EditorWorkbench/WorkbenchMenu";
 
-const labels: Record<WorkspaceSurface, string> = {
-  header: "view_header",
-  sidebar: "view_sidebar",
-  toolbar: "view_toolbar",
-};
+const surfaceCommands = {
+  header: { label: "view_header", Icon: WebAssetOutlined },
+  sidebar: { label: "view_sidebar", Icon: ViewSidebarOutlined },
+  toolbar: { label: "view_toolbar", Icon: DesktopWindowsOutlined },
+} satisfies Record<WorkspaceSurface, { label: string; Icon: typeof TuneOutlined }>;
 const surfaces = ["header", "sidebar", "toolbar"] as const;
 
 export default function PresentationMenu({ canPresent = false, floating = false }: { canPresent?: boolean; floating?: boolean }) {
@@ -103,7 +108,7 @@ export default function PresentationMenu({ canPresent = false, floating = false 
 
   return (
     <>
-      <Tooltip title={floating ? label : ""} placement="top" disableInteractive>
+      <CommandTooltip description={t("view_help")} placement={floating ? "top" : "bottom"}>
         <Button
           id={`${id}-trigger`}
           ref={control}
@@ -118,7 +123,7 @@ export default function PresentationMenu({ canPresent = false, floating = false 
           <TuneOutlined fontSize="small" aria-hidden />
           <span data-editor-command-label={floating ? "" : undefined}>{label}</span>
         </Button>
-      </Tooltip>
+      </CommandTooltip>
       <Menu
         anchorEl={anchor}
         open={open}
@@ -128,11 +133,17 @@ export default function PresentationMenu({ canPresent = false, floating = false 
         transitionDuration={reduceMotion ? 0 : "auto"}
         slotProps={{ list: { id, "aria-labelledby": `${id}-trigger` } }}
       >
-        {canPresent && <MenuItem onClick={startPresentation} sx={{ minHeight: 44 }}>{t("presentation_enter")}</MenuItem>}
+        {canPresent && (
+          <CommandItem onClick={startPresentation}>
+            <ListItemIcon aria-hidden><PresentToAllOutlined fontSize="small" /></ListItemIcon>
+            <ListItemText primary={t("presentation_enter")} />
+          </CommandItem>
+        )}
         {menuItems.map((surface) => {
           const visible = getSurfaceVisibility(search, surface) === "visible";
+          const { label: labelKey, Icon } = surfaceCommands[surface];
           return (
-            <MenuItem
+            <CommandItem
               role="menuitemcheckbox"
               aria-checked={visible}
               key={surface}
@@ -140,11 +151,11 @@ export default function PresentationMenu({ canPresent = false, floating = false 
                 updateQuery(toggleSurfaceVisibility(search, surface));
                 setAnchor(null);
               }}
-              sx={{ minHeight: 44 }}
             >
-              <ListItemIcon>{visible && <CheckOutlined aria-hidden />}</ListItemIcon>
-              {t(labels[surface])}
-            </MenuItem>
+              <ListItemIcon aria-hidden><Icon fontSize="small" /></ListItemIcon>
+              <ListItemText primary={t(labelKey)} />
+              {visible && <CheckOutlined aria-hidden fontSize="small" color="primary" sx={{ ml: 1 }} />}
+            </CommandItem>
           );
         })}
       </Menu>

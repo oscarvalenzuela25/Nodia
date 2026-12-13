@@ -58,3 +58,23 @@ aprobada tras validar la ficha candidata.
 [Menús flotantes](../../nodia-client/skills/modern-web-guidance/guides/ui-components/app-menus.md) ·
 [Ancho disponible](../../nodia-client/skills/modern-web-guidance/guides/css/size-aware-styling.md) ·
 [Arrastre](../../nodia-client/skills/modern-web-guidance/guides/ui-behaviors/drag.md).
+
+## Estructura y reordenamiento
+
+13 de diciembre de 2026. Candidato local sobre `19c7a42be`. Se cotejó el
+menú Archivo del sitio anterior y el detalle de tabla de la referencia
+del usuario. Los recorridos usaron un diagrama sintético de 10 tablas y
+8 relaciones en perfiles de prueba.
+
+| Caso | Resultado observado |
+| --- | --- |
+| P07 · Cabecera y comandos | Chrome y WebKit mostraron título y estado en la cabecera y el control de Estructura en la esquina superior izquierda. Enter ocultó y restauró el panel con el foco en el botón. Archivo identificó la descarga JSON y mostró el atajo de Guardar. Chromium comprobó el menú de campo por separado. |
+| P04, P07 y P11 · Panel compacto | Se inspeccionó el detalle de tabla con el asa a la izquierda, chevrón a la derecha, acciones por campo y acordeón de índices. A 390 y 320 px el panel conservó sus controles y el desplazamiento local. Chrome comprobó a 320 px con toque emulado y modo claro áreas táctiles de 44 px, cierre del panel y cambio de español a inglés. |
+| P07 · Arrastre y persistencia | Chrome y WebKit confirmaron desplazamiento visible de la fila y sus vecinas antes de confirmar. Se arrastraron una tabla plegada, otra expandida y una columna. Un solo Deshacer restauró el orden y Rehacer lo repuso. Escape y soltar fuera cancelaron. Las tablas conservaron coordenadas y encuadre. La reapertura recuperó el orden de tablas y campos. Chrome comprobó también el cambio de orden de una columna por toque emulado. |
+
+Pasaron 226 pruebas, lint, tipado, build y la revisión del artefacto
+estático. Las pruebas enfocadas cubrieron arrastre a través de filas de
+altura distinta, autodesplazamiento, pérdida de captura y foco.
+[Arrastre de la fila](../../nodia-client/skills/modern-web-guidance/guides/ui-behaviors/drag-and-drop.md) ·
+[Acordeón nativo](../../nodia-client/skills/modern-web-guidance/guides/ui-components/accordion.md) ·
+[Menús de aplicación](../../nodia-client/skills/modern-web-guidance/guides/ui-components/app-menus.md).

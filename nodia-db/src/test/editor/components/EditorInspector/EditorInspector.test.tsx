@@ -38,13 +38,14 @@ function setup(initialSelection: CanvasEntity[] = []) {
   const commit = vi.fn<(command: EditorCommand) => void>();
   const select = vi.fn<(entity: CanvasEntity) => void>();
   const locate = vi.fn<(entity: CanvasEntity) => void>();
+  const open = vi.fn();
   function Panel() {
     const [document, setDocument] = useState(fixture);
     const [selection, setSelection] = useState(initialSelection);
     const [state, setState] = useState<StructureState>({ kind: "table", filter: "" });
     return <EditorInspector document={document} customTypes={[]} selection={selection} state={state} onStateChange={setState}
       readOnly={false} select={(entity) => { select(entity); setSelection([entity]); }} locate={locate}
-      add={vi.fn()} toggleVisibility={vi.fn()} open={vi.fn()} duplicate={vi.fn()} remove={vi.fn()} confirmRemove={vi.fn()}
+      add={vi.fn()} toggleVisibility={vi.fn()} open={open} duplicate={vi.fn()} remove={vi.fn()} confirmRemove={vi.fn()}
       commit={(command) => {
         commit(command);
         try {
@@ -56,7 +57,7 @@ function setup(initialSelection: CanvasEntity[] = []) {
       }} />;
   }
   render(<I18nextProvider i18n={i18n}><Panel /></I18nextProvider>);
-  return { user, select, commit, locate };
+  return { user, select, commit, locate, open };
 }
 
 describe("diagram structure", () => {
@@ -81,7 +82,7 @@ describe("diagram structure", () => {
   });
 
   it("keeps a rejected field-name draft local and applies the correct field by identity", async () => {
-    const { user, commit } = setup();
+    const { user, commit, open } = setup();
     await user.click(screen.getByText("orders"));
     const name = screen.getByRole("textbox", { name: "Name of customer_id" });
 
@@ -101,6 +102,21 @@ describe("diagram structure", () => {
 
     await user.click(screen.getByText("Indexes (1)"));
     expect(screen.getByText("idx_customer")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: en.constraints }));
+    expect(open).toHaveBeenLastCalledWith({ kind: "constraints", tableId: child.id });
+  });
+
+  it("uses the actions at the end of a column row to reorder that field", async () => {
+    const { user, commit } = setup();
+    await user.click(screen.getByText("orders"));
+    const actions = screen.getByRole("button", { name: "Actions for customer_id" });
+    await user.click(actions);
+    const menu = screen.getByRole("menu", { name: "Actions for customer_id" });
+    await user.click(within(menu).getByRole("menuitem", { name: "Move customer_id up" }));
+
+    expect(commit).toHaveBeenLastCalledWith({ type: "field.reorder", tableId: child.id, fieldId: 1, toIndex: 0 });
+    expect(within(screen.getByRole("list", { name: en.columns })).getAllByRole("textbox").map((input) =>
+      input.getAttribute("aria-label"))).toEqual(["Name of customer_id", "Name of id"]);
   });
 
   it("reorders the intended table through the menu while the outline is filtered", async () => {

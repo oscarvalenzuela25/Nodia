@@ -12,7 +12,7 @@ import {
   relationshipWires, resizeNode, safeCanvasColor, sceneFor, worldBounds, zoomAt,
 } from "./geometry";
 import type { Bounds, CanvasNode, Point, Size } from "./geometry";
-import { Background, CanvasNotice, CanvasViewport, RectangleOverlay, VisuallyHidden, WireLayer, World } from "./styles";
+import { Background, CanvasCorner, CanvasNotice, CanvasViewport, RectangleOverlay, VisuallyHidden, WireLayer, World } from "./styles";
 import type { CanvasEntity, CanvasField, DiagramCanvasProps, SelectionModifiers } from "./types";
 import { useCanvasGestures } from "./useCanvasGestures";
 import { relationshipLabelBounds } from "./wireRouting";
@@ -35,7 +35,7 @@ function measuredSize(element: HTMLElement): Size {
 export default function DiagramCanvas({
   document, selection, onSelectionChange, onMove, onResize, onViewportChange, onConnect, onActivate,
   onToggleLock, onToggleCollapse, onDuplicateEntity, onRemoveEntity, onFocusSearch, onToggleConnector,
-  editorTools, shortcutsEnabled = true, options, ref,
+  cornerControls, editorTools, shortcutsEnabled = true, options, ref,
 }: DiagramCanvasProps) {
   const { t } = useTranslation("canvas");
   const theme = useTheme();
@@ -407,7 +407,8 @@ export default function DiagramCanvas({
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSpacePan(false); }}
       onPointerDownCapture={(event) => {
         const target = event.target;
-        if (!(target instanceof Element) || !event.currentTarget.contains(target) || target.closest("[data-canvas-dock]")) return;
+        if (!(target instanceof Element) || !event.currentTarget.contains(target)
+          || target.closest("[data-canvas-dock],[data-canvas-corner]")) return;
         gestures.clearMoveClick();
         if (event.button !== 1 && (!activeSpacePan || event.button !== 0)) return;
         event.preventDefault();
@@ -417,6 +418,7 @@ export default function DiagramCanvas({
       onKeyDown={keyDown} onPointerMove={gestures.pointerMove} onPointerUp={gestures.pointerUp}
       onPointerCancel={gestures.cancelPointer} onLostPointerCapture={gestures.cancelPointer}
     >
+      {cornerControls && <CanvasCorner data-canvas-corner="">{cornerControls}</CanvasCorner>}
       <Background
         data-pan={tool === "pan" || activeSpacePan} data-link={tool === "link" && !activeSpacePan}
         onPointerDown={gestures.backgroundDown}
@@ -466,7 +468,9 @@ export default function DiagramCanvas({
         }} />
       )}
       {(tool === "link" || start) && scene.tables.size > 0 && (
-        <CanvasNotice role="status">{t(fieldTargets.size ? (start ? "link_destination" : "link_source") : "link_no_columns")}</CanvasNotice>
+        <CanvasNotice role="status" data-with-corner={Boolean(cornerControls)}>
+          {t(fieldTargets.size ? (start ? "link_destination" : "link_source") : "link_no_columns")}
+        </CanvasNotice>
       )}
       {!scene.nodes.length && (
         <CanvasNotice data-empty="true">

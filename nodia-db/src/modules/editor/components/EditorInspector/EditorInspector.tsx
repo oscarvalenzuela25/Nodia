@@ -1,6 +1,6 @@
 import AddOutlined from "@mui/icons-material/AddOutlined";
-import ChevronRight from "@mui/icons-material/ChevronRight";
 import DragIndicatorOutlined from "@mui/icons-material/DragIndicatorOutlined";
+import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
@@ -11,10 +11,12 @@ import type { DiagramDocument, DiagramTable, DiagramType } from "../../../librar
 import { entityKey } from "../../application/entityKeys";
 import { getDialect } from "../../domain/dialects";
 import type { CanvasEntity } from "../DiagramCanvas";
-import { safeCanvasColor } from "../DiagramCanvas/geometry";
 import RelationshipStructure from "./RelationshipStructure";
 import TableStructure from "./TableStructure";
-import { EntityDetails, EntityList, EntityRow, EntitySummary, InspectorBody, PanelActions, ScreenReaderStatus, StructurePanel, TableDragHandle } from "./styles";
+import {
+  EntityDetails, EntityList, EntityRow, EntitySummary, EntityVisibility, InspectorBody, PanelActions,
+  ScreenReaderStatus, StructurePanel, TableDragHandle,
+} from "./styles";
 import type { StructureActions, StructureKind, StructureState } from "./types";
 import { usePointerReorder } from "./usePointerReorder";
 
@@ -29,7 +31,7 @@ interface EditorInspectorProps extends StructureActions {
 }
 
 type StructureEntry =
-  | { entity: CanvasEntity; name: string; terms?: readonly string[]; color?: unknown; hidden?: boolean }
+  | { entity: CanvasEntity; name: string; terms?: readonly string[]; hidden?: boolean }
   | { kind: "enum" | "type"; name: string };
 
 type StructureGroup = { kind: StructureKind; items: readonly StructureEntry[]; canAdd?: boolean };
@@ -39,17 +41,17 @@ function groupsFor(content: DiagramDocument["content"], database: string): Struc
   const { tables, views, relationships, areas, notes, types, enums } = content;
   const dialect = getDialect(database);
   const groups: StructureGroup[] = [
-    { kind: "table", items: tables.map(({ id, name, fields, color, hidden }) => ({
-      entity: { kind: "table", id }, name, color, hidden: hidden === true, terms: fields.map((field) => field.name),
+    { kind: "table", items: tables.map(({ id, name, fields, hidden }) => ({
+      entity: { kind: "table", id }, name, hidden: hidden === true, terms: fields.map((field) => field.name),
     })) },
-    { kind: "view", canAdd: tables.length > 0, items: views.map(({ id, name, color, hidden }) => ({
-      entity: { kind: "view", id }, name, color, hidden: hidden === true,
+    { kind: "view", canAdd: tables.length > 0, items: views.map(({ id, name, hidden }) => ({
+      entity: { kind: "view", id }, name, hidden: hidden === true,
     })) },
-    { kind: "relationship", canAdd: tables.some(({ fields }) => fields.length > 0), items: relationships.map(({ id, name, color }) => ({
-      entity: { kind: "relationship", id }, name, color,
+    { kind: "relationship", canAdd: tables.some(({ fields }) => fields.length > 0), items: relationships.map(({ id, name }) => ({
+      entity: { kind: "relationship", id }, name,
     })) },
-    { kind: "area", items: areas.map(({ id, name, color }) => ({ entity: { kind: "area", id }, name, color })) },
-    { kind: "note", items: notes.map(({ id, title, color }) => ({ entity: { kind: "note", id }, name: title, color })) },
+    { kind: "area", items: areas.map(({ id, name }) => ({ entity: { kind: "area", id }, name })) },
+    { kind: "note", items: notes.map(({ id, title }) => ({ entity: { kind: "note", id }, name: title })) },
   ];
   if (dialect.hasTypes || types.length) {
     groups.push({ kind: "type", canAdd: dialect.hasTypes, items: types.map(({ name }) => ({ kind: "type", name })) });
@@ -180,12 +182,20 @@ export default function EditorInspector(props: EditorInspectorProps) {
               const sortable = entity?.kind === "table" && content.tables.length > 1
                 ? { id: entity.id, name: item.name } : undefined;
               const dragLabel = sortable ? t("structure.reorder_named", { name: sortable.name }) : "";
-              const color = "entity" in item && safeCanvasColor(item.color);
               const visibilityLabel = t(hidden ? "structure.show_named" : "structure.hide_named", { name: item.name });
               return (
                 <EntityRow key={key} data-selected={Boolean(selected)} data-visibility={showVisibility}
-                  data-sortable={Boolean(sortable)} {...(sortable ? row(sortable.id) : {})}
-                  sx={color ? { "--entity-color": color } : undefined}>
+                  data-sortable={Boolean(sortable)} {...(sortable ? row(sortable.id) : {})}>
+                  {sortable && (
+                    <Tooltip describeChild title={canDrag ? t("structure.drag_hint") : ""}>
+                      <TableDragHandle id={`${panelId}-drag-${encodeURIComponent(key)}`} size="small" disabled={readOnly} aria-label={dragLabel}
+                        aria-haspopup="menu" aria-expanded={dragMenu?.item.id === sortable.id}
+                        aria-controls={dragMenu?.item.id === sortable.id ? reorderMenuId : undefined}
+                        {...handle(sortable, (event) => setDragMenu({ item: sortable, anchor: event.currentTarget }))}>
+                        <DragIndicatorOutlined aria-hidden fontSize="small" />
+                      </TableDragHandle>
+                    </Tooltip>
+                  )}
                   <details open={expanded}>
                     <EntitySummary ref={expanded ? revealRow : undefined} title={item.name}
                       aria-current={selected ? "true" : undefined} onClick={(event) => {
@@ -193,30 +203,19 @@ export default function EditorInspector(props: EditorInspectorProps) {
                         onStateChange({ ...state, kind: group.kind, expanded: expanded ? undefined : key, reveal: false });
                         if (!expanded && entity) select(entity);
                       }}>
-                      <ChevronRight aria-hidden fontSize="small" />
                       <bdi>{item.name || t("structure.unnamed")}</bdi>
+                      <ExpandMoreOutlined aria-hidden />
                     </EntitySummary>
                     {expanded && details(item)}
                   </details>
-                  {sortable && (
-                    <Tooltip title={canDrag ? `${dragLabel} · ${t("structure.drag_hint")}` : dragLabel}>
-                      <TableDragHandle id={`${panelId}-drag-${encodeURIComponent(key)}`} size="small" disabled={readOnly} aria-label={dragLabel}
-                        aria-haspopup="menu" aria-expanded={dragMenu?.item.id === sortable.id}
-                        aria-controls={dragMenu?.item.id === sortable.id ? reorderMenuId : undefined}
-                        {...handle(sortable, (event) => setDragMenu({ item: sortable, anchor: event.currentTarget }))}>
-                        <DragIndicatorOutlined fontSize="small" />
-                      </TableDragHandle>
-                    </Tooltip>
-                  )}
                   {showVisibility && (
                     <Tooltip title={visibilityLabel}>
-                      <span style={{ display: "flex", position: "absolute", insetInlineEnd: 2, insetBlockStart: 3 }}>
+                      <EntityVisibility>
                         <IconButton size="small" disabled={readOnly} aria-label={visibilityLabel}
-                          onClick={() => toggleVisibility(entity)}
-                          sx={{ width: 40, height: 40, "@media (pointer: coarse)": { width: 44, height: 44, mt: -0.25 } }}>
+                          onClick={() => toggleVisibility(entity)}>
                           {hidden ? <VisibilityOffOutlined fontSize="small" /> : <VisibilityOutlined fontSize="small" />}
                         </IconButton>
-                      </span>
+                      </EntityVisibility>
                     </Tooltip>
                   )}
                 </EntityRow>

@@ -334,6 +334,7 @@ export const CanvasNotice = styled("div")(({ theme }) => ({
   fontSize: theme.typography.pxToRem(13),
   textAlign: "center",
   pointerEvents: "none",
+  "&[data-with-corner=true]:not([data-empty])": { insetInlineStart: theme.spacing(8) },
   "&[data-empty=true]": {
     insetBlock: 0,
     marginBlock: "auto",
@@ -393,6 +394,13 @@ export const CanvasButtonGroup = styled("div")(({ theme }) => ({
   "&[data-dock-area=viewport]": { gridArea: "viewport", justifySelf: "end", justifyContent: "flex-end" },
   "& .MuiIconButton-root, & .MuiButton-root": { minWidth: 44, minHeight: 44 },
   "& .MuiButton-root": { fontVariantNumeric: "tabular-nums", color: theme.palette.text.primary },
+}));
+
+export const CanvasCorner = styled(CanvasButtonGroup)(({ theme }) => ({
+  position: "absolute",
+  insetBlockStart: theme.spacing(1),
+  insetInlineStart: theme.spacing(1),
+  zIndex: 2,
 }));
 
 export const CanvasDebug = styled("div")(({ theme }) => ({

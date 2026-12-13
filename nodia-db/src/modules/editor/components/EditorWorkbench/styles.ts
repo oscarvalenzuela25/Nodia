@@ -1,4 +1,5 @@
 import Button from "@mui/material/Button";
+import MenuItem from "@mui/material/MenuItem";
 import { alpha, styled } from "@mui/material/styles";
 
 export const Workbench = styled("section")(({ theme }) => ({
@@ -18,6 +19,8 @@ export const EditorToolGroups = styled("div")(({ theme }) => ({
   maxInlineSize: "100%",
   gap: theme.spacing(0.75),
   "& .MuiToggleButton-root": { minBlockSize: 44, minInlineSize: 44, border: 0, borderRadius: theme.shape.borderRadius },
+  "& button[data-primary-command]": { color: theme.palette.primary.main },
+  "& [aria-haspopup='menu'][aria-expanded='true']": { backgroundColor: theme.palette.action.selected, color: theme.palette.primary.main },
   "& [data-editor-command-label]": { display: "none" },
   "@container (min-width: 50rem)": {
     "& [data-editor-command-label]": { display: "inline" },
@@ -28,6 +31,26 @@ export const EditorMenuButton = styled(Button)(({ theme }) => ({
   gap: theme.spacing(0.75),
   paddingInline: theme.spacing(1),
   color: theme.palette.text.primary,
+}));
+
+export const CommandItem = styled(MenuItem)(({ theme }) => ({
+  minBlockSize: 44,
+  whiteSpace: "normal",
+  "& .MuiListItemIcon-root": { minInlineSize: 32, color: theme.palette.text.secondary },
+  "& .MuiListItemText-root": { minInlineSize: 0 },
+  "& .MuiListItemText-primary": { fontSize: theme.typography.pxToRem(14), fontWeight: 500 },
+  "& .MuiListItemText-secondary": { fontSize: theme.typography.pxToRem(12), lineHeight: 1.35 },
+}));
+
+export const CommandShortcut = styled("kbd")(({ theme }) => ({
+  ...theme.typography.caption,
+  marginInlineStart: theme.spacing(1.5),
+  paddingInline: theme.spacing(0.625),
+  color: theme.palette.text.secondary,
+  borderRadius: theme.shape.borderRadius,
+  backgroundColor: theme.palette.action.hover,
+  whiteSpace: "nowrap",
+  flexShrink: 0,
 }));
 
 export const EditorColumns = styled("div")(({ theme }) => ({

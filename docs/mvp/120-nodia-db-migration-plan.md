@@ -455,14 +455,16 @@ respetan el tema efectivo y el diseño del espacio disponible.
 
 La cabecera común reúne la marca, el título del diagrama, el motor,
 los conteos y el estado de guardado. Cuando existe un guardado
-confirmado se muestra su fecha y hora localizadas. El botón a la
-izquierda del título pliega el resumen y conserva a la vista los
-cambios pendientes. Los selectores de idioma, paleta y modo mantienen
-su orden antes de Mis diagramas.
+confirmado se muestra su fecha y hora localizadas. El resumen está
+siempre visible en la cabecera del editor. Los selectores de idioma,
+paleta y modo mantienen su orden antes de Mis diagramas.
 
 Archivo, Añadir, Vista y las herramientas de edición flotan al pie del
 lienzo. Archivo da acceso a guardar, descargar y abrir los detalles
-del diagrama. La navegación y el zoom tienen sus propios grupos.
+del diagrama. Los menús identifican sus acciones con iconos, atajos
+activos y descripciones cuando el nombre requiere contexto. Los
+tooltips de la barra explican para qué sirve cada acceso. La
+navegación y el zoom tienen sus propios grupos.
 Los grupos se acomodan al ancho del lienzo y el encuadre reserva el
 espacio que ocupan. Las flechas desplazan la vista como los botones
 de navegación. Mantener Espacio mientras se arrastra activa el
@@ -478,6 +480,23 @@ El aviso reaparece si falla un nuevo intento. Las notificaciones
 largas ajustan su texto al ancho y conservan el acceso a las acciones.
 [Regresión P03 y P07](../QA/nodiaDB.md) ·
 [Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md#cabecera-atajos-y-permisos).
+
+### Estructura y reordenamiento — 2026-12-13
+
+El botón superior izquierdo del lienzo muestra u oculta Estructura
+con un tooltip adaptado al estado. El panel presenta entidades en
+filas continuas. El chevrón derecho abre y cierra el detalle de cada
+entidad. El detalle de tabla agrupa nombre, campos, claves, nulabilidad,
+índices y acciones. Las filas de campos se adaptan al espacio disponible.
+
+Al arrastrar un asa, la fila sigue al puntero y las vecinas muestran
+el espacio de destino. Soltar dentro de la lista confirma un solo
+cambio de orden. Escape, perder la captura o soltar fuera cancela el
+movimiento. El foco vuelve al control y el menú permite mover con
+clic, toque o teclado. Reordenar tablas modifica la lista, mantiene
+sus coordenadas y conserva la selección y el detalle abierto.
+[Regresión P04 y P07](../QA/nodiaDB.md) ·
+[Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md#estructura-y-reordenamiento).
 
 ## 6. CI/CD a Cloudflare
 

@@ -6,17 +6,19 @@ const rowReorderStyles = (theme: Theme) => ({
     cursor: "grab", touchAction: "none", WebkitUserSelect: "none", userSelect: "none",
     "&:active": { cursor: "grabbing" },
   },
+  "&[data-reorder-shift]": {
+    transform: "translateY(var(--reorder-shift))",
+    "@media (prefers-reduced-motion: no-preference)": {
+      transition: theme.transitions.create("transform", { duration: 140 }),
+    },
+  },
   "&[data-reorder-source]": {
-    opacity: 0.65,
+    zIndex: 2,
+    backgroundColor: theme.palette.background.paper,
+    boxShadow: theme.shadows[3],
+    transition: "none",
     "& [data-reorder-handle]": { cursor: "grabbing" },
   },
-  "&[data-reorder-drop]::before": {
-    content: '""', position: "absolute", zIndex: 1, pointerEvents: "none",
-    insetInline: 0, borderBlockStart: `2px solid ${theme.palette.primary.main}`,
-    "@media (forced-colors: active)": { borderBlockStartColor: "Highlight" },
-  },
-  "&[data-reorder-drop=before]::before": { insetBlockStart: -2 },
-  "&[data-reorder-drop=after]::before": { insetBlockEnd: -2 },
 } as const);
 
 export const InspectorBody = styled("div")(({ theme }) => ({
@@ -82,50 +84,51 @@ export const EntityList = styled("ul")(({ theme }) => {
     "&::-webkit-scrollbar-thumb": { background: thumb, borderRadius: 9999 },
     "&::-webkit-scrollbar-thumb:hover": { background: hoveredThumb },
     margin: 0,
-    padding: theme.spacing(0, 1, 1),
+    padding: theme.spacing(0, 0, 1),
     listStyle: "none",
-    "& > li + li": { marginBlockStart: theme.spacing(0.5) },
   };
 });
 
 export const EntityRow = styled("li")(({ theme }) => ({
   ...rowReorderStyles(theme),
+  "--outline-row-height": theme.spacing(5),
+  "--outline-action-size": theme.spacing(4.25),
   position: "relative",
-  "&[data-sortable=true] > details > summary": {
-    paddingInlineStart: 31,
-    "@media (pointer: coarse)": { paddingInlineStart: 46 },
-  },
   minInlineSize: 0,
-  "& > details": {
-    backgroundColor: theme.palette.background.paper,
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-    borderInlineStartColor: `var(--entity-color, ${theme.palette.divider})`,
-    borderInlineStartWidth: 3,
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  "@media (pointer: coarse)": {
+    "--outline-row-height": theme.spacing(5.5),
+    "--outline-action-size": theme.spacing(5.5),
   },
-  "&[data-selected=true] > details": { outline: `1px solid ${theme.palette.primary.main}` },
-  "&[data-selected=true] summary": { backgroundColor: theme.palette.action.selected },
-  "&[data-visibility=true] summary": { paddingInlineEnd: 46 },
+  "&[data-sortable=true] > details > summary": {
+    paddingInlineStart: `calc(var(--outline-action-size) + ${theme.spacing(0.5)})`,
+  },
+  "& > details[open] > summary": { backgroundColor: alpha(theme.palette.text.primary, 0.045) },
+  "&[data-selected=true] > details > summary": { backgroundColor: theme.palette.action.selected },
+  "&[data-visibility=true] > details > summary > bdi": { marginInlineEnd: "var(--outline-action-size)" },
 }));
 
+const disclosureMarkerStyles = (theme: Theme) => ({
+  listStyle: "none",
+  "&::-webkit-details-marker": { display: "none" },
+  "& > svg": { flexShrink: 0, color: theme.palette.text.secondary, fontSize: 16 },
+  "details[open] > & > svg": { transform: "rotate(180deg)" },
+  "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+});
+
 export const EntitySummary = styled("summary")(({ theme }) => ({
+  ...disclosureMarkerStyles(theme),
   display: "flex",
   alignItems: "center",
-  gap: theme.spacing(0.75),
-  minBlockSize: 44,
+  justifyContent: "space-between",
+  gap: theme.spacing(0.5),
+  minBlockSize: "var(--outline-row-height)",
   cursor: "pointer",
-  paddingInline: theme.spacing(0.75, 1),
+  paddingInline: theme.spacing(1.5),
   fontSize: theme.typography.pxToRem(13),
-  fontWeight: 650,
-  listStyle: "none",
-  borderRadius: theme.shape.borderRadius,
-  "&::-webkit-details-marker": { display: "none" },
-  "& > svg": { flexShrink: 0, color: theme.palette.text.secondary, transition: theme.transitions.create("transform") },
-  "details[open] > & > svg": { transform: "rotate(90deg)" },
-  "@media (prefers-reduced-motion: reduce)": { "& > svg": { transition: "none" } },
-  "& > bdi": { whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" },
+  fontWeight: 600,
+  "& > bdi": { flex: 1, minInlineSize: 0, whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" },
   "&:hover": { backgroundColor: theme.palette.action.hover },
-  "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
 }));
 
 export const ScreenReaderStatus = styled("span")({
@@ -139,12 +142,35 @@ export const ScreenReaderStatus = styled("span")({
 
 export const TableDragHandle = styled(IconButton)({
   position: "absolute",
-  insetInlineStart: 2,
-  insetBlockStart: 4,
-  inlineSize: 29,
-  blockSize: 38,
-  "@media (pointer: coarse)": { inlineSize: 44, blockSize: 44, insetBlockStart: 1 },
+  insetInlineStart: 0,
+  insetBlockStart: 0,
+  inlineSize: "var(--outline-action-size)",
+  blockSize: "var(--outline-row-height)",
 });
+
+export const EntityVisibility = styled("span")(({ theme }) => ({
+  display: "flex",
+  position: "absolute",
+  insetInlineEnd: theme.spacing(3.75),
+  insetBlockStart: 0,
+  inlineSize: "var(--outline-action-size)",
+  blockSize: "var(--outline-row-height)",
+  "& .MuiIconButton-root": { inlineSize: "100%", blockSize: "100%" },
+}));
+
+export const ConstraintDisclosure = styled("summary")(({ theme }) => ({
+  ...disclosureMarkerStyles(theme),
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  minBlockSize: 36,
+  paddingInline: theme.spacing(1),
+  cursor: "pointer",
+  fontSize: theme.typography.pxToRem(13),
+  fontWeight: 600,
+  "&:hover": { backgroundColor: theme.palette.action.hover },
+  "@media (pointer: coarse)": { minBlockSize: 44 },
+}));
 
 export const EntityDetails = styled("div")(({ theme }) => ({
   display: "grid",
@@ -160,23 +186,73 @@ export const EntityDetails = styled("div")(({ theme }) => ({
   },
 }));
 
+export const TableEditor = styled(EntityDetails)(({ theme }) => ({
+  gap: theme.spacing(1.25),
+  padding: theme.spacing(1.25, 1.5, 1.5),
+  "& .MuiOutlinedInput-root": {
+    backgroundColor: alpha(theme.palette.text.primary, 0.075),
+    borderRadius: theme.spacing(0.5),
+    minBlockSize: 34,
+    "&:not(.Mui-error):not(.Mui-focused) .MuiOutlinedInput-notchedOutline": { borderColor: "transparent" },
+  },
+  "& .MuiOutlinedInput-input": { paddingBlock: theme.spacing(0.75) },
+  "& input:not(:focus)": { textOverflow: "ellipsis" },
+  "& > details": {
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.spacing(0.5),
+  },
+  "@media (pointer: coarse)": { "& .MuiOutlinedInput-root": { minBlockSize: 44 } },
+}));
+
 export const FieldRow = styled("li")(({ theme }) => ({
   ...rowReorderStyles(theme),
+  "--field-grip-size": theme.spacing(3.25),
+  "--field-action-size": theme.spacing(4),
   position: "relative",
   display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
-  alignItems: "center",
+  gridTemplateColumns: "var(--field-grip-size) minmax(0, 1fr) minmax(0, 1fr)",
+  alignItems: "start",
   gap: theme.spacing(0.5),
-  paddingBlock: theme.spacing(0.625),
-  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  paddingBlock: theme.spacing(0.25),
   minInlineSize: 0,
   "& .MuiInputBase-input": { paddingInline: theme.spacing(0.875) },
   "& .MuiSelect-select.MuiOutlinedInput-input": { paddingInline: theme.spacing(0.875, 3) },
-  "& > :last-child": { gridColumn: "1 / -1", justifyContent: "flex-end" },
-  "@container (min-width: 18.5rem)": {
-    "@media (pointer: fine)": {
-      gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 1fr) auto",
-      "& > :last-child": { gridColumn: "auto" },
+  "& > .MuiTextField-root": { minInlineSize: 0 },
+  "& > .MuiTextField-root:first-of-type": { gridColumn: 2 },
+  "& > [data-field-grip]": {
+    gridColumn: 1,
+    inlineSize: "var(--field-grip-size)",
+    blockSize: 34,
+    padding: 0,
+  },
+  "& > [data-field-actions]": {
+    gridColumn: "2 / -1",
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: theme.spacing(0.5),
+    "& .MuiIconButton-root": {
+      borderRadius: theme.spacing(0.5),
+      backgroundColor: alpha(theme.palette.text.primary, 0.065),
+      inlineSize: "var(--field-action-size)",
+      blockSize: 34,
+      padding: 0,
+      "&[aria-pressed=true]": {
+        backgroundColor: alpha(theme.palette.primary.main, 0.18),
+        color: theme.palette.primary.main,
+      },
+      "&:hover": { backgroundColor: theme.palette.action.hover },
+      "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
     },
+  },
+  "@container (min-width: 20.5rem)": {
+    "@media (pointer: fine)": {
+      gridTemplateColumns: "var(--field-grip-size) minmax(0, 1fr) minmax(0, 1fr) auto",
+      "& > [data-field-actions]": { gridColumn: 4 },
+    },
+  },
+  "@media (pointer: coarse)": {
+    "--field-grip-size": theme.spacing(5.5),
+    "--field-action-size": theme.spacing(5.5),
+    "& > [data-field-grip], & > [data-field-actions] .MuiIconButton-root": { minBlockSize: 44 },
   },
 }));

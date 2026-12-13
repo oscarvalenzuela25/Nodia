@@ -1,18 +1,43 @@
-import AddOutlined from "@mui/icons-material/AddOutlined";
+import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
+import AutoFixHighOutlined from "@mui/icons-material/AutoFixHighOutlined";
+import BorderOuterOutlined from "@mui/icons-material/BorderOuterOutlined";
 import CodeOutlined from "@mui/icons-material/CodeOutlined";
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
+import ContentCutOutlined from "@mui/icons-material/ContentCutOutlined";
+import ContentPasteOutlined from "@mui/icons-material/ContentPasteOutlined";
 import ControlCameraOutlined from "@mui/icons-material/ControlCameraOutlined";
+import DashboardCustomizeOutlined from "@mui/icons-material/DashboardCustomizeOutlined";
+import DataObjectOutlined from "@mui/icons-material/DataObjectOutlined";
+import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
+import FileDownloadOutlined from "@mui/icons-material/FileDownloadOutlined";
+import FileUploadOutlined from "@mui/icons-material/FileUploadOutlined";
 import FitScreenOutlined from "@mui/icons-material/FitScreenOutlined";
-import LinkOutlined from "@mui/icons-material/LinkOutlined";
 import FolderOpenOutlined from "@mui/icons-material/FolderOpenOutlined";
+import FormatListNumberedOutlined from "@mui/icons-material/FormatListNumberedOutlined";
+import FullscreenOutlined from "@mui/icons-material/FullscreenOutlined";
+import HelpOutlineOutlined from "@mui/icons-material/HelpOutlineOutlined";
+import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import KeyboardDoubleArrowLeft from "@mui/icons-material/KeyboardDoubleArrowLeft";
+import KeyboardDoubleArrowRight from "@mui/icons-material/KeyboardDoubleArrowRight";
+import LibraryAddOutlined from "@mui/icons-material/LibraryAddOutlined";
+import LinkOutlined from "@mui/icons-material/LinkOutlined";
 import ListAltOutlined from "@mui/icons-material/ListAltOutlined";
-import PlaylistAddOutlined from "@mui/icons-material/PlaylistAddOutlined";
-import RuleOutlined from "@mui/icons-material/RuleOutlined";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
+import NoteAddOutlined from "@mui/icons-material/NoteAddOutlined";
+import OutputOutlined from "@mui/icons-material/OutputOutlined";
 import PanToolOutlined from "@mui/icons-material/PanToolOutlined";
+import PlaylistAddOutlined from "@mui/icons-material/PlaylistAddOutlined";
 import RedoOutlined from "@mui/icons-material/RedoOutlined";
+import RuleOutlined from "@mui/icons-material/RuleOutlined";
+import SaveAsOutlined from "@mui/icons-material/SaveAsOutlined";
+import SaveOutlined from "@mui/icons-material/SaveOutlined";
+import ScienceOutlined from "@mui/icons-material/ScienceOutlined";
+import StorageOutlined from "@mui/icons-material/StorageOutlined";
+import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
+import TuneOutlined from "@mui/icons-material/TuneOutlined";
 import UndoOutlined from "@mui/icons-material/UndoOutlined";
-import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
-import { Alert, Button, Drawer, IconButton, Menu, MenuItem, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
+import { Alert, Button, Drawer, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -50,6 +75,7 @@ import {
   Inspector, InspectorFooter, InspectorHeading, Workbench,
 } from "./styles";
 import { EnginePanel, IssuesPanel, OptionsPanel, SearchPanel, TimelinePanel } from "./WorkbenchPanels";
+import { CommandTooltip, WorkbenchMenu, type WorkbenchCommand, type WorkbenchCommandId } from "./WorkbenchMenu";
 
 interface EditorWorkbenchProps {
   document: DiagramDocument;
@@ -95,6 +121,7 @@ export default function EditorWorkbench({
   const clipboardRequest = useRef(0);
   const inspectorId = useId();
   const inspectorTitleId = useId();
+  const commandMenuId = useId();
   const [selected, setSelected] = useState<CanvasEntity[]>([]);
   const [inspect, setInspect] = useState(true);
   const [mobileInspect, setMobileInspect] = useState(false);
@@ -545,6 +572,127 @@ export default function EditorWorkbench({
     }
   }
 
+  const modifierShortcut = (key: string) => ({
+    label: t("command_modifier_shortcut", { key }), keys: `Control+${key} Meta+${key}`,
+  });
+  const commands: WorkbenchCommand[] = [];
+  switch (menu?.kind) {
+    case "add":
+      commands.push(
+        {
+          id: "relationship", label: t("relationship_add"), icon: <LinkOutlined fontSize="small" />,
+          disabled: !content.tables.some(({ fields }) => fields.length > 0),
+        },
+        {
+          id: "view", label: t("view_add"), icon: <DashboardCustomizeOutlined fontSize="small" />,
+          disabled: !content.tables.length,
+        },
+        { id: "note", label: t("note_add"), icon: <NoteAddOutlined fontSize="small" /> },
+        { id: "area", label: t("area_add"), icon: <BorderOuterOutlined fontSize="small" /> },
+      );
+      if (dialect.hasEnums) commands.push({ id: "enum", label: t("enum_add"), icon: <FormatListNumberedOutlined fontSize="small" /> });
+      if (dialect.hasTypes) commands.push({ id: "type", label: t("type_add"), icon: <DataObjectOutlined fontSize="small" /> });
+      break;
+    case "file":
+      if (documentActions) commands.push(
+        {
+          id: "save", label: t("library:save"), icon: <SaveOutlined fontSize="small" />,
+          shortcut: modifierShortcut("S"), disabled: !documentActions.canSave || documentActions.busy,
+        },
+        {
+          id: "save-as", label: t("library:save_copy_title"), icon: <SaveAsOutlined fontSize="small" />,
+          disabled: documentActions.busy,
+        },
+        {
+          id: "download", label: t("library:download"), icon: <FileDownloadOutlined fontSize="small" />,
+          description: t("command_download_hint"), disabled: documentActions.busy,
+        },
+        {
+          id: "details", label: t("workspace:document_details"), icon: <InfoOutlined fontSize="small" />,
+          description: t("command_details_hint"), disabled: documentActions.busy, divider: true,
+        },
+      );
+      commands.push(
+        {
+          id: "import", label: t("import_command"), icon: <FileUploadOutlined fontSize="small" />,
+          description: t("command_import_hint"),
+        },
+        {
+          id: "export", label: t("export_command"), icon: <OutputOutlined fontSize="small" />,
+          description: t("command_export_hint"),
+        },
+        { id: "seeds", label: t("seed_command"), icon: <ScienceOutlined fontSize="small" /> },
+      );
+      break;
+    case "other":
+      commands.push(
+        { id: "engine", label: t("engine_change"), icon: <StorageOutlined fontSize="small" /> },
+        { id: "detect", label: t("detect"), icon: <AccountTreeOutlined fontSize="small" /> },
+        { id: "arrange", label: t("arrange"), icon: <AutoFixHighOutlined fontSize="small" /> },
+        { id: "options", label: t("options"), icon: <TuneOutlined fontSize="small" /> },
+        { id: "catalog", label: t("catalog"), icon: <DataObjectOutlined fontSize="small" /> },
+        { id: "issues", label: t("issues"), icon: <RuleOutlined fontSize="small" /> },
+        { id: "timeline", label: t("timeline"), icon: <HistoryOutlined fontSize="small" /> },
+        { id: "tour", label: t("tour"), icon: <HelpOutlineOutlined fontSize="small" />, divider: true },
+        { id: "duplicate", label: t("duplicate"), icon: <LibraryAddOutlined fontSize="small" />, disabled: !copyable.length },
+        {
+          id: "copy", label: t("copy"), icon: <ContentCopyOutlined fontSize="small" />,
+          shortcut: modifierShortcut("C"), disabled: !copyable.length,
+        },
+        {
+          id: "cut", label: t("cut"), icon: <ContentCutOutlined fontSize="small" />,
+          shortcut: modifierShortcut("X"), disabled: !copyable.length,
+        },
+        {
+          id: "paste", label: t("paste"), icon: <ContentPasteOutlined fontSize="small" />,
+          shortcut: modifierShortcut("V"), disabled: !clipboard && !navigator.clipboard?.readText,
+        },
+        {
+          id: "remove", label: t("remove"), icon: <DeleteOutlined fontSize="small" />,
+          shortcut: { label: t("command_delete_key"), keys: "Delete" }, disabled: !selection.length, divider: true,
+        },
+        {
+          id: "fullscreen", label: t("fullscreen"), icon: <FullscreenOutlined fontSize="small" />,
+          disabled: !window.document.fullscreenEnabled,
+        },
+      );
+      break;
+  }
+
+  function runCommand(command: WorkbenchCommandId) {
+    switch (command) {
+      case "relationship":
+      case "view":
+      case "note":
+      case "area":
+      case "enum":
+      case "type":
+      case "import":
+      case "export":
+      case "seeds":
+      case "engine":
+      case "options":
+      case "catalog":
+      case "issues":
+      case "timeline":
+      case "tour": return open({ kind: command });
+      case "save": return onSave();
+      case "save-as": return documentActions?.onSaveAs();
+      case "download": return documentActions?.onDownload();
+      case "details": return documentActions?.onDetails();
+      case "detect": return discover();
+      case "arrange": return execute([{ type: "layout.arrange" }]);
+      case "duplicate": return duplicate();
+      case "copy": return copy();
+      case "cut": return confirmRemove(removeCommands(copyable), undefined, true);
+      case "paste": return void pasteFromSystem();
+      case "remove": return confirmRemove(removeCommands());
+      case "fullscreen":
+        if (window.document.fullscreenElement) void window.document.exitFullscreen();
+        else void window.document.documentElement.requestFullscreen().catch(() => sileo.error(diagramNotice(t("errors.general"))));
+    }
+  }
+
   const codePanel = (
     <CodePane data-dbml-panel>
       <DeferredDbml document={document} draftKey={draftKey}
@@ -578,6 +726,17 @@ export default function EditorWorkbench({
     </>
   );
   const mobileDrawer = mobileSidebar && !overlay && !navigationModal;
+  const sidebarExpanded = desktopSidebar || mobileDrawer;
+  const sidebarToggleLabel = t(sidebarExpanded ? "sidebar_collapse" : "sidebar_show");
+  const sidebarToggle = showToolbar && showSidebar && (
+    <Tooltip placement="bottom" title={sidebarToggleLabel}>
+      <IconButton type="button" aria-label={sidebarToggleLabel} aria-expanded={sidebarExpanded}
+        aria-controls={sidebarExpanded ? inspectorId : undefined} color={sidebarExpanded ? "primary" : "default"}
+        onClick={toggleSidebar}>
+        {sidebarExpanded ? <KeyboardDoubleArrowLeft fontSize="small" aria-hidden /> : <KeyboardDoubleArrowRight fontSize="small" aria-hidden />}
+      </IconButton>
+    </Tooltip>
+  );
   const editorTools = (showToolbar || presentation) ? (
     <EditorToolGroups>
       {showToolbar && (
@@ -614,40 +773,41 @@ export default function EditorWorkbench({
               <CodeOutlined fontSize="small" />
             </IconButton>
           </Tooltip>}
-          {showSidebar && <Tooltip title={t("structure.title")} placement="top">
-            <IconButton aria-label={t("structure.title")} aria-expanded={desktopSidebar || mobileDrawer}
-              aria-controls={desktopSidebar || mobileDrawer ? inspectorId : undefined} onClick={toggleSidebar}>
-              <ViewSidebarOutlined fontSize="small" sx={{ transform: "scaleX(-1)" }} />
-            </IconButton>
-          </Tooltip>}
         </CanvasButtonGroup>
       )}
       <CanvasButtonGroup role="group" aria-label={t("document_commands")}>
         {showToolbar && (
           <>
-            <Tooltip title={t("table_add")} placement="top">
-              <IconButton color="primary" data-tour-target="table" aria-label={t("table_add")} onClick={() => open({ kind: "table" })}>
-                <AddOutlined fontSize="small" />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={t("file_menu")} placement="top">
-              <EditorMenuButton aria-label={t("file_menu")} aria-haspopup="menu" aria-expanded={menu?.kind === "file"}
+            <CommandTooltip description={t("command_table_hint")}>
+              <EditorMenuButton data-primary-command="" data-tour-target="table" aria-label={t("table_add")}
+                onClick={() => open({ kind: "table" })}>
+                <TableChartOutlined fontSize="small" aria-hidden />
+                <span data-editor-command-label>{t("table_add")}</span>
+              </EditorMenuButton>
+            </CommandTooltip>
+            <CommandTooltip description={t("command_file_hint")}>
+              <EditorMenuButton id={`${commandMenuId}-file`} aria-label={t("file_menu")} aria-haspopup="menu"
+                aria-expanded={menu?.kind === "file"} aria-controls={menu?.kind === "file" ? commandMenuId : undefined}
                 onClick={(event) => setMenu({ kind: "file", anchor: event.currentTarget })}>
                 <FolderOpenOutlined fontSize="small" aria-hidden />
                 <span data-editor-command-label>{t("file_menu")}</span>
               </EditorMenuButton>
-            </Tooltip>
-            <Tooltip title={t("add")} placement="top">
-              <EditorMenuButton aria-label={t("add")} aria-haspopup="menu" aria-expanded={menu?.kind === "add"}
+            </CommandTooltip>
+            <CommandTooltip description={t("command_add_hint")}>
+              <EditorMenuButton id={`${commandMenuId}-add`} aria-label={t("add")} aria-haspopup="menu"
+                aria-expanded={menu?.kind === "add"} aria-controls={menu?.kind === "add" ? commandMenuId : undefined}
                 onClick={(event) => setMenu({ kind: "add", anchor: event.currentTarget })}>
                 <PlaylistAddOutlined fontSize="small" aria-hidden />
                 <span data-editor-command-label>{t("add")}</span>
               </EditorMenuButton>
-            </Tooltip>
-            <Tooltip title={t("more")} placement="top">
-              <IconButton ref={moreButton} aria-label={t("more")} aria-haspopup="menu" aria-expanded={menu?.kind === "other"}
-                onClick={(event) => setMenu({ kind: "other", anchor: event.currentTarget })}><MoreHoriz fontSize="small" /></IconButton>
-            </Tooltip>
+            </CommandTooltip>
+            <CommandTooltip description={t("command_more_hint")}>
+              <IconButton id={`${commandMenuId}-more`} ref={moreButton} aria-label={t("more")} aria-haspopup="menu"
+                aria-expanded={menu?.kind === "other"} aria-controls={menu?.kind === "other" ? commandMenuId : undefined}
+                onClick={(event) => setMenu({ kind: "other", anchor: event.currentTarget })}>
+                <MoreHoriz fontSize="small" aria-hidden />
+              </IconButton>
+            </CommandTooltip>
           </>
         )}
         {presentation}
@@ -676,7 +836,7 @@ export default function EditorWorkbench({
               onToggleConnector={() => changeOptions({ ...options, connector: options.connector === "orthogonal" ? "curved" : "orthogonal" })}
               onMove={(changes) => execute([{ type: "entities.move", positions: changes.map(({ entity, x, y }) => ({ ...entity, x, y })) }])}
               onResize={({ entity, width, height }) => resize(entity, width, height)}
-              editorTools={editorTools} shortcutsEnabled={!blockingOverlay}
+              cornerControls={sidebarToggle} editorTools={editorTools} shortcutsEnabled={!blockingOverlay}
               options={{ ...options, tool, showControls: showToolbar }} />
             {dbml && !codeInSidebar && !presenting && codePanel}
           </EditorSurfaces>
@@ -696,63 +856,8 @@ export default function EditorWorkbench({
         </InspectorHeading>
         {inspector}
       </Drawer>}
-      <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}
-        anchorOrigin={{ vertical: "top", horizontal: "left" }}
-        transformOrigin={{ vertical: "bottom", horizontal: "left" }}
-        transitionDuration={reduceMotion ? 0 : undefined}
-        slotProps={{ list: { "aria-label": t(menu?.kind === "add" ? "add" : menu?.kind === "file" ? "file_menu" : "more") } }}>
-        {menu?.kind === "add" ? [
-          <MenuItem key="relationship" disabled={!content.tables.some(({ fields }) => fields.length > 0)} onClick={() => open({ kind: "relationship" })}>{t("relationship_add")}</MenuItem>,
-          <MenuItem key="view" disabled={!content.tables.length} onClick={() => open({ kind: "view" })}>{t("view_add")}</MenuItem>,
-          <MenuItem key="note" onClick={() => open({ kind: "note" })}>{t("note_add")}</MenuItem>,
-          <MenuItem key="area" onClick={() => open({ kind: "area" })}>{t("area_add")}</MenuItem>,
-          ...(dialect.hasEnums ? [<MenuItem key="enum" onClick={() => open({ kind: "enum" })}>{t("enum_add")}</MenuItem>] : []),
-          ...(dialect.hasTypes ? [<MenuItem key="type" onClick={() => open({ kind: "type" })}>{t("type_add")}</MenuItem>] : []),
-        ] : menu?.kind === "file" ? [
-          ...(documentActions ? [
-            <MenuItem key="save" disabled={!documentActions.canSave || documentActions.busy}
-              onClick={() => { setMenu(null); onSave(); }}>{t("library:save")}</MenuItem>,
-            <MenuItem key="save-as" disabled={documentActions.busy} onClick={() => {
-              setMenu(null);
-              documentActions.onSaveAs();
-            }}>{t("library:save_copy_title")}</MenuItem>,
-            <MenuItem key="download" disabled={documentActions.busy} onClick={() => {
-              setMenu(null);
-              documentActions.onDownload();
-            }}>{t("library:download")}</MenuItem>,
-            <MenuItem key="details" onClick={() => {
-              setMenu(null);
-              documentActions.onDetails();
-            }}>{t("workspace:document_details")}</MenuItem>,
-          ] : []),
-          <MenuItem key="import" onClick={() => open({ kind: "import" })}>{t("import_command")}</MenuItem>,
-          <MenuItem key="export" onClick={() => open({ kind: "export" })}>{t("export_command")}</MenuItem>,
-          <MenuItem key="seeds" onClick={() => open({ kind: "seeds" })}>{t("seed_command")}</MenuItem>,
-        ] : [
-          <MenuItem key="engine" onClick={() => open({ kind: "engine" })}>{t("engine_change")}</MenuItem>,
-          <MenuItem key="detect" onClick={() => { setMenu(null); discover(); }}>{t("detect")}</MenuItem>,
-          <MenuItem key="arrange" onClick={() => { setMenu(null); execute([{ type: "layout.arrange" }]); }}>{t("arrange")}</MenuItem>,
-          <MenuItem key="options" onClick={() => open({ kind: "options" })}>{t("options")}</MenuItem>,
-          <MenuItem key="catalog" onClick={() => open({ kind: "catalog" })}>{t("catalog")}</MenuItem>,
-          <MenuItem key="issues" onClick={() => open({ kind: "issues" })}>{t("issues")}</MenuItem>,
-          <MenuItem key="timeline" onClick={() => open({ kind: "timeline" })}>{t("timeline")}</MenuItem>,
-          <MenuItem key="tour" onClick={() => open({ kind: "tour" })}>{t("tour")}</MenuItem>,
-          <MenuItem key="duplicate" disabled={!copyable.length} onClick={() => { setMenu(null); duplicate(); }}>{t("duplicate")}</MenuItem>,
-          <MenuItem key="copy" disabled={!copyable.length} onClick={() => { setMenu(null); copy(); }}>{t("copy")}</MenuItem>,
-          <MenuItem key="cut" disabled={!copyable.length} onClick={() => confirmRemove(removeCommands(copyable), undefined, true)}>{t("cut")}</MenuItem>,
-          <MenuItem key="paste" disabled={!clipboard && !navigator.clipboard?.readText} onClick={() => {
-            setMenu(null);
-            void pasteFromSystem();
-          }}>{t("paste")}</MenuItem>,
-          <MenuItem key="remove" disabled={!selection.length} onClick={() => confirmRemove(removeCommands())}>{t("remove")}</MenuItem>,
-          <MenuItem key="fullscreen" disabled={!window.document.fullscreenEnabled}
-            onClick={() => {
-              setMenu(null);
-              if (window.document.fullscreenElement) void window.document.exitFullscreen();
-              else void window.document.documentElement.requestFullscreen().catch(() => sileo.error(diagramNotice(t("errors.general"))));
-            }}>{t("fullscreen")}</MenuItem>,
-        ]}
-      </Menu>
+      <WorkbenchMenu id={commandMenuId} anchor={menu?.anchor} commands={commands}
+        reducedMotion={reduceMotion} close={() => setMenu(null)} onCommand={runCommand} />
       {renderOverlay()}
     </Workbench>
   );

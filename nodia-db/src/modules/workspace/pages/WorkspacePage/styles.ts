@@ -9,18 +9,8 @@ export const WorkspaceFrame = styled("div")(({ theme }) => ({
   "&[data-document=true]": { gap: theme.spacing(1) },
 }));
 
-export const DocumentBar = styled("div")(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  minInlineSize: 0,
-  gap: theme.spacing(0.5),
-  "& .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
-  [theme.breakpoints.up("sm")]: { gap: theme.spacing(0.75) },
-}));
-
 export const DocumentSummary = styled("div")({
   minInlineSize: 0,
-  "&[hidden]": { display: "none" },
 });
 
 export const DocumentMetadata = styled("div")(({ theme }) => ({

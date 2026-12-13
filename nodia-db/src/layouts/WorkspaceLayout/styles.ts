@@ -51,9 +51,9 @@ export const HeaderDocumentSlot = styled("div")(({ theme }) => ({
   flex: "1 1 auto",
   minInlineSize: 0,
   borderInlineStart: `1px solid ${theme.palette.divider}`,
-  paddingInlineStart: theme.spacing(0.25),
+  paddingInlineStart: theme.spacing(1),
   "&:empty": { display: "none" },
-  [theme.breakpoints.up("md")]: { paddingInlineStart: theme.spacing(0.75) },
+  [theme.breakpoints.up("md")]: { paddingInlineStart: theme.spacing(1.5) },
 }));
 
 export const HeaderActionSlot = styled("div")({

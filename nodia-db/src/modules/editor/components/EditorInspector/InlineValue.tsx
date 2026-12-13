@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 interface InlineValueProps {
+  id?: string;
   name: string;
   label?: string;
   value: string;
@@ -10,7 +11,7 @@ interface InlineValueProps {
   commit(next: string): boolean;
 }
 
-export default function InlineValue({ name, label, value, readOnly, commit }: InlineValueProps) {
+export default function InlineValue({ id, name, label, value, readOnly, commit }: InlineValueProps) {
   const { t } = useTranslation("editor");
   const [input, setInput] = useState<{ base: string; text: string; error?: boolean }>();
   const draft = input?.base === value ? input : undefined;
@@ -22,7 +23,7 @@ export default function InlineValue({ name, label, value, readOnly, commit }: In
   }
 
   return (
-    <TextField fullWidth size="small" label={label} value={draft?.text ?? value}
+    <TextField fullWidth size="small" id={id} label={label} value={draft?.text ?? value}
       error={draft?.error} helperText={draft?.error ? t("invalid_field") : undefined}
       slotProps={{ htmlInput: { "aria-label": name, readOnly, maxLength: 120, spellCheck: false, autoComplete: "off" } }}
       onChange={(event) => setInput({ base: value, text: event.target.value })}

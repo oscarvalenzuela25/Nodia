@@ -65,20 +65,26 @@ desaparecer cuando la preparación termine correctamente.
    estilos de conector.
 3. Buscar una columna, alternar Estructura y DBML y confirmar la
    edición de campos desde la fila expandida. Repetir en escritorio,
-   tablet y móvil. Arrastrar una tabla y una columna, cancelar otro
-   arrastre con Escape y mover con el menú del asa. Comparar el orden
-   guardado y las coordenadas al reabrir. Mantener la vista y selección
-   al cambiar de tema.
+   tablet y móvil. Arrastrar una tabla plegada, una expandida y una
+   columna. Comprobar que la fila sigue al puntero y las vecinas
+   muestran el hueco antes de soltar. Probar autodesplazamiento y
+   cancelar con Escape o soltando fuera. Verificar un solo deshacer
+   por movimiento y reordenar con el menú. Comparar el orden guardado
+   y las coordenadas al reabrir. Mantener vista y selección al cambiar
+   de tema.
 4. Descargar JSON desde el documento. Validar con el lector histórico
    y reimportar en el candidato. Incluir algún color abreviado, una
    anotación con ID de texto y una relación compuesta. Verificar la
    recuperación de extensiones y la conservación de una edición
    realizada en el archivo proyectado.
-5. Plegar y desplegar el resumen desde la cabecera con puntero y
-   teclado. Comprobar título, estado pendiente y retorno del foco.
-   Acceder a Archivo, Añadir y Vista desde las barras flotantes.
-   Ajustar el esquema en escritorio y móvil y verificar que los
-   controles caben y las tablas encuadradas quedan por encima.
+5. Mostrar y ocultar Estructura desde el botón superior izquierdo del
+   lienzo con puntero y teclado. Comprobar que la cabecera conserva
+   el título y estado y que el foco vuelve al botón. Acceder a
+   Archivo, Añadir y Vista desde las barras flotantes. Verificar
+   iconos, tooltips, descripción de descarga y exportación, y el
+   atajo de guardado. Ajustar el esquema en escritorio y móvil y
+   verificar que los controles caben y las tablas encuadradas quedan
+   por encima de las barras inferiores.
 6. Pulsar un botón de navegación y usar su flecha de teclado desde
    el lienzo. Comparar el desplazamiento y las coordenadas de la
    tabla seleccionada. Mantener Espacio y arrastrar desde una tabla.
