@@ -218,6 +218,24 @@ permite desactivar su Ecommerce y conservar sus borradores.
   con compras deshabilitadas y sin dominio público asignado.
   [Seed operativo](../../../../ops/production/README.md#seed-de-ecommerce-de-referencia).
 
+### Market para pruebas con Server
+
+El 2026-12-13 el usuario eligió el negocio semilla para los ensayos con
+endpoints de Ecommerce. En la instalación dedicada, activar
+`ECOMMERCE_REFERENCE_MARKET_ONLY=true` y la entrada de Market demo en
+Client. El detalle de negocio devuelve `ecommerce_access: "demo"` si
+el actor y negocio quedan fuera del Market de referencia. Client abre
+`/demo/market` al elegir **Ecommerce demo**. El Server reserva el
+resumen de tienda y las lecturas y mutaciones de administración de
+Ecommerce al `super_admin` activo que figura como dueño en ambos registros.
+Las instalaciones comerciales usan el contrato habitual por ámbito.
+
+El catálogo de ensayo se prepara en la tienda de referencia en borrador,
+con proyección privada para el propietario y compras deshabilitadas.
+Las categorías, fichas, atributos y colecciones se mantienen desde
+Market en su propio ámbito. La vista privada de referencia muestra
+fichas. El corte estable queda en pausa.
+
 **Gestor de Ecommerce.** Enlazar un destino de Settings autorizado en
 Server por rol y ámbito. El dueño del negocio semilla puede consultar el
 estado y abrir la vista privada de prueba. Los controles de escenarios

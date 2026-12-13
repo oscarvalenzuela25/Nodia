@@ -53,6 +53,7 @@ export class Business {
   user_role?: 'owner' | 'collaborator';
   user_position?: string | null;
   user_action_ids?: string[];
+  declare ecommerce_access?: 'demo';
   collaborators_count?: number;
   has_collaborators?: boolean;
   products_count?: number;

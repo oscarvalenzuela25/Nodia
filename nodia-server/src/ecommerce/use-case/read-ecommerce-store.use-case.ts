@@ -4,7 +4,7 @@ import type { ActorReference } from '../../authorization/authority-transaction.j
 import { CheckModuleAccessUseCase } from '../../authorization/use-case/check-module-access.use-case.js';
 import { resolveBusinessAccess } from '../../business-access/business-access.js';
 import type { ReadEcommerceStoreResponseDto } from '../dto/ecommerce-store.dto.js';
-import { assertEcommerceReferenceOwner, ecommerceReferenceState, readEcommerceReference } from '../ecommerce-reference.js';
+import { assertEcommerceMarketAccess, ecommerceReferenceState, readEcommerceReference } from '../ecommerce-reference.js';
 import { EcommerceService } from '../ecommerce.service.js';
 
 @Injectable()
@@ -30,7 +30,7 @@ export class ReadEcommerceStoreUseCase {
       );
       if (!store) throw new NotFoundException('business:resource_not_found');
       const reference = await readEcommerceReference(manager, store.businessId);
-      assertEcommerceReferenceOwner(reference, scope.userId, scope.isSuperAdmin);
+      assertEcommerceMarketAccess(reference, scope.userId, scope.isSuperAdmin);
       return {
         store: store.id === null ? null : store,
         ...(reference && { reference: ecommerceReferenceState(reference) }),

@@ -38,6 +38,7 @@ export interface BusinessEntity {
   owner?: BusinessOwner;
   collaborators?: BusinessCollaborator[];
   user_role?: "owner" | "collaborator";
+  ecommerce_access?: "demo";
   user_position?: string | null;
   user_action_ids?: string[];
   collaborators_count?: number;

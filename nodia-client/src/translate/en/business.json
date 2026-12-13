@@ -146,6 +146,7 @@
       "VARIANT_REQUIRED": "Add a variant with a SKU for the listing."
     },
     "tab": "Ecommerce",
+    "demo_tab": "Ecommerce demo",
     "store": "Store settings",
     "organization": "Organization",
     "collections": "Collections",

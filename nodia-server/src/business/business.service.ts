@@ -8,7 +8,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, type EntityManager } from 'typeorm';
 import { lockAuthority } from '../authorization/authority-transaction.js';
 import { ecommerceError } from '../ecommerce/ecommerce-errors.js';
-import { readEcommerceReference } from '../ecommerce/ecommerce-reference.js';
+import {
+  isEcommerceReferenceMarketOnly, isEcommerceReferenceOwner, readEcommerceReference,
+} from '../ecommerce/ecommerce-reference.js';
 import { Business } from './entities/business.entity.js';
 import { BusinessCollaborator } from './entities/business-collaborator.entity.js';
 import { BusinessAction } from '../business-action/entities/business-action.entity.js';
@@ -258,6 +260,10 @@ export class BusinessService {
       business.user_role = isOwner || isSuper ? 'owner' : 'collaborator';
       business.user_position = isOwner ? 'Owner' : (isSuper ? 'Super Admin' : (collaborator?.position ?? null));
       business.user_action_ids = isOwner || isSuper ? [] : (collaborator?.action_ids ?? []);
+      if (includeSummary && isEcommerceReferenceMarketOnly()) {
+        const reference = await readEcommerceReference(this.businessRepository.manager, business.id);
+        if (!isEcommerceReferenceOwner(reference, String(userId), isSuper)) business.ecommerce_access = 'demo';
+      }
     }
 
     if (!includeSummary) return business;

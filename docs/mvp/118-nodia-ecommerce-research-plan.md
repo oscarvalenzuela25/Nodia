@@ -359,6 +359,11 @@ autorización aisladas para roles específicos.
   [Pages](../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages).
   El desarrollo usa los perfiles editoriales sintéticos de
   [EC-F0-06](../features/nodia-ecommerce/implementation/storefront-pilot-profile.md).
+  Para ensayar con Server, el usuario eligió una instalación dedicada
+  con el negocio semilla del `super_admin` dueño y el resto de accesos
+  de Ecommerce en Market demo.
+  [Contrato de referencia](../features/nodia-ecommerce/implementation/reference-template-and-demo.md#market-para-pruebas-con-server) ·
+  [Instancia local verificada](../evidence/ecommerce-reference-pilot-market-20261213.md).
 - [ ] **EC-00.3** Después de validar la vitrina, cerrar el modelo de
   checkout y calificar inventario compartido, despacho, PSP y operación
   del comercio. Confirmar
@@ -482,11 +487,15 @@ autorización aisladas para roles específicos.
     artefactos de privacidad mantienen sus condiciones en el plan.
     [Resultados](../evidence/ecommerce-f1-22-recovery-lab-20261213.md).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
-  Revisar Marca y Presentación, la secuencia editorial y las reglas
-  de filtros con un surtido del comercio piloto. Verificar sus casos
-  al desarrollar EC-F2-04/06. Priorizar el resto de F2, F3 y E con
-  los resultados del piloto y las solicitudes de clientes.
-  [Criterios y pendientes](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md#continuidad).
+  - [x] Verificar EC-F2-04/06 con el surtido sintético documentado.
+    Pasaron la publicación de Para la once y las combinaciones de Marca
+    y Presentación en el candidato integrado.
+    [Evidencia](../evidence/ecommerce-f2-pilot-assortment-20261213.md).
+  - [ ] Repetir la secuencia editorial y las reglas de filtro con el
+    surtido autorizado del comercio una vez confirmado en EC-00.2.
+    Priorizar el resto de F2, F3 y E con los resultados del piloto
+    y las solicitudes de clientes.
+    [Continuidad](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md#continuidad).
 
 El laboratorio de EC-F0-01 y EC-F0-02 usa datos sintéticos. Los valores del piloto
 y el alojamiento final del render permanecen como hipótesis. La sección

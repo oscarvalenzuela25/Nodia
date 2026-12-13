@@ -5,6 +5,7 @@ import {
 } from "../../../../../../../shared/ecommerce/reference-channel";
 import type { ReferenceScenarioKind, ReferenceStorefront } from "../../../../../../../shared/ecommerce/reference-channel";
 import { mainInstance } from "../../../../../config/api";
+import { apiPath } from "../../../../../config/apiPath";
 
 const base = "/ecommerce/reference";
 const timeout = 5000;
@@ -40,12 +41,12 @@ export type ReferenceSettings = z.infer<typeof settingsSchema>;
 export type ScenarioIntent = { kind: ReferenceScenarioKind; expectedVersion: string; requestKey: string };
 
 export async function readReferenceSettings(signal?: AbortSignal): Promise<ReferenceSettings> {
-  const { data } = await mainInstance.get<unknown>(base + "/settings", { signal, timeout });
+  const { data } = await mainInstance.get<unknown>(apiPath(base + "/settings"), { signal, timeout });
   return settingsSchema.parse(data);
 }
 
 export async function saveReferenceScenario({ kind, expectedVersion, requestKey }: ScenarioIntent, signal: AbortSignal) {
-  const { data } = await mainInstance.put<unknown>(base + "/settings/scenario", { kind, expectedVersion }, {
+  const { data } = await mainInstance.put<unknown>(apiPath(base + "/settings/scenario"), { kind, expectedVersion }, {
     signal, timeout, headers: { "Idempotency-Key": requestKey },
   });
   return scenario.parse(data);
@@ -53,14 +54,14 @@ export async function saveReferenceScenario({ kind, expectedVersion, requestKey 
 
 async function readCover(image: z.infer<typeof productSchema>["image"], revision: string, signal: AbortSignal) {
   if (!image) return null;
-  const { data } = await mainInstance.get<Blob>(base + "/storefront/media/" + image.id + "/" + image.digest, {
+  const { data } = await mainInstance.get<Blob>(apiPath(base + "/storefront/media/" + image.id + "/" + image.digest), {
     params: { revision }, responseType: "blob", signal, timeout,
   });
   return isReferenceImage(data) ? data : null;
 }
 
 export async function readReferenceStorefront(expectedRevision: string, signal: AbortSignal): Promise<ReferenceStorefront | null> {
-  const { data } = await mainInstance.get<unknown>(base + "/storefront", { signal, timeout });
+  const { data } = await mainInstance.get<unknown>(apiPath(base + "/storefront"), { signal, timeout });
   const { storefront } = catalogResponse.parse(data);
   if (storefront?.revision !== expectedRevision) return null;
 

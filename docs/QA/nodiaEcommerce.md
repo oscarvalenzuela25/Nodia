@@ -258,6 +258,14 @@ por HTTP con cuentas sintéticas por separado.
 | ECO-REF-07 · Retiro de la vista | Desactivar y reactivar Market desde otra pestaña con el visor abierto. Cerrar sesión y probar una revisión o digest obsoletos. | La desactivación retira catálogo y revoca imágenes. La reactivación recupera la publicación. Cerrar la sesión desmonta el iframe y Server rechaza el token anterior. |
 | ECO-REF-08 · Escenarios | Guardar y previsualizar mantenimiento, error de sistema, error de pago y pagos deshabilitados. Reintentar ambos errores y recargar tras volver a normal. Enviar dos cambios desde la misma versión y repetir una clave. | Sólo el visor de escenario cambia. El reintento de sistema recupera la publicación local y el reintento de pago conserva la referencia. Pagos deshabilitados permite ver el catálogo. La versión y auditoría conservan un único cambio efectivo. No se crean pedidos ni se hacen intentos de pago. |
 
+Con `ECOMMERCE_REFERENCE_MARKET_ONLY=true`, comprobar que el detalle
+del negocio para otra cuenta anuncia el modo demo. Abrir **Ecommerce
+demo** por la pestaña y por un enlace de Ecommerce de cuenta. La ruta
+abre Market demo con los datos del navegador. Probar también que
+Server rechaza el resumen de tienda y una mutación de otro negocio,
+y que sólo el propietario activo puede cargar la referencia real.
+[Ensayo del Market dedicado](../evidence/ecommerce-reference-pilot-market-20261213.md).
+
 [Contrato de Settings](../features/nodia-ecommerce/implementation/reference-template-and-demo.md#implementación-del-candidato-d) ·
 [Resultados de EC-F1-21D](../evidence/ecommerce-f1-21d-reference-settings-20261212.md).
 
@@ -295,7 +303,8 @@ de QA. Mantener compras deshabilitadas.
 | ECO-F2-06 · Concurrencia y carga | Correr la migración sobre F1 publicado. Ejercitar versiones simultáneas, recuperación de recibo e idempotencia. Medir SQL y HTTP con una muestra declarada por número de fichas, variantes y facetas. |
 
 [Contrato de catálogo](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md) ·
-[Resultados de F2](../evidence/ecommerce-f2-first-catalog-20261212.md).
+[Primera ronda de F2](../evidence/ecommerce-f2-first-catalog-20261212.md) ·
+[Revalidación con el surtido de prueba](../evidence/ecommerce-f2-pilot-assortment-20261213.md).
 
 ## Inventario compartido · EC-F0-04
 

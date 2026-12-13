@@ -126,6 +126,7 @@ const renderWithClient = (ui: ReactElement, initialEntry = "/business/biz-123") 
         <Routes>
           <Route path="/business/:id" element={ui} />
           <Route path="/business" element={<div>Business List Page</div>} />
+          <Route path="/demo/market" element={<h1>Market demo</h1>} />
         </Routes>
       </QueryClientProvider>
     </MemoryRouter>
@@ -353,6 +354,19 @@ describe("BusinessDetail Page", () => {
     expect(screen.getByRole("tab", { name: "Ecommerce" })).toHaveAttribute("aria-selected", "true");
     expect(getEcommerceDraft).not.toHaveBeenCalled();
     expect(readStoreDetail).not.toHaveBeenCalled();
+  });
+
+  it.each(["products", "ecommerce"])("opens the demo for a demo-only business from %s", async (section) => {
+    vi.mocked(businessServices.getBusinessById).mockResolvedValue({ ...mockBusiness, ecommerce_access: "demo" });
+    const user = userEvent.setup();
+    renderWithClient(<BusinessDetail />, `/business/biz-123?section=${section}`);
+
+    if (section === "products") {
+      await user.click(await screen.findByRole("tab", { name: "Ecommerce demo" }));
+    }
+    expect(await screen.findByRole("heading", { name: "Market demo" })).toBeVisible();
+    expect(getEcommerceStore).not.toHaveBeenCalled();
+    expect(getEcommerceDraft).not.toHaveBeenCalled();
   });
 
   it("opens read-only settings for a granted collaborator without loading the private draft", async () => {
