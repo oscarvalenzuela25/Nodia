@@ -107,3 +107,20 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   formato original con un borrador y valores cotejados. Después de
   un timeout posterior al despacho, conciliar el intento y conservar
   el resultado remoto desconocido sin reenviar.
+
+## REL-007 · Notificación de React Query después de finalizar la prueba
+
+- **Diagnóstico previo.** La CI del PR #227 reportó
+  `ReferenceError: window is not defined` en
+  `AgenticLoginModal.test.tsx`. Las 4.001 pruebas de Client
+  pasaron. Vitest rechazó la ejecución por una excepción no capturada
+  en el temporizador de `notifyManager` que llamó a React sin DOM.
+  [Log del primer intento](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49160630699/job/151228645404).
+- **Corrección.** La suite usa un `QueryClient` por caso y limita
+  sus notificaciones a microtareas mientras está montada. Desmonta
+  la interfaz, cancela las lecturas, limpia sus cachés y restaura el
+  planificador. Los dos cambios de estado controlados por la prueba
+  esperan a React mediante `act`.
+- **Regla preventiva.** Cerrar consultas, suscripciones y cachés de
+  prueba dentro del ciclo de vida del DOM. Mantener activada la
+  detección de excepciones no capturadas.
