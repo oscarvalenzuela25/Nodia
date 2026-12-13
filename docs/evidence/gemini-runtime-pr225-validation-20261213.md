@@ -202,3 +202,30 @@ El permiso y el contador se escriben antes de llamar al transporte. Un
 timeout con ACK acredita cierre local y resultado remoto desconocido.
 La evidencia disponible del PDF no identifica la fase exacta de la
 conexión HTTP. El éxito de un PNG acredita esa selección y modalidad.
+
+### Ensayo PDF con respuesta estructurada
+
+Se probó en el clon un cambio temporal que pide `ANY` con la única
+función permitida `finish` para un PDF sin herramientas de negocio.
+La variante usó el mismo modelo, esfuerzo y plazo. Pasaron 722 pruebas
+Python aisladas antes del ensayo. El PDF de un folio nuevo tenía
+SHA-256 `d52c75bcae5a3acfbf6caf1664c0100b7510be52ba8aa96f425d94686ccef74b`.
+
+El turno `386adc29-ddef-4749-94fa-169246ee0d16` cerró la planificación
+y programó el intento de extracción `d73f639b-75fe-478b-ab9c-5e10ba388193`.
+El cambio tampoco produjo un borrador. Una conexión TLS del contenedor
+asociada temporalmente a la etapa recibió bytes de forma sostenida
+hasta el cierre. La muestra registró 23.286 bytes recibidos a las
+20:12:01 UTC. La observación de TCP no identifica el contenido ni
+demuestra que el proveedor enviara un resultado final válido.
+Nodia mantuvo `nodia_ai:outcome_unknown`. Cancelación, conciliación y ACK
+devolvieron HTTP 200. La recarga conservó el fallo sin reenvío.
+El guard temporal no forma parte de la corrección local.
+
+El PDF sigue bloqueado y el PNG quedó verificado en Carbon/Agentic/Medio.
+No se inició la acreditación productiva del PR #225.
+
+Se revocó la sesión sintética y se cerraron los servicios, puertos,
+almacenamiento y base de datos del clon. El runtime histórico volvió a
+responder HTTP 200 con la contención verificada. Quedaron cero trabajos
+abiertos y cero slots retenidos.
