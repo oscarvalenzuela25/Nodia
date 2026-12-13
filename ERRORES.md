@@ -87,3 +87,40 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 - **Regla preventiva.** Ejecutar la preparación en worktrees limpios
   antes de correr suites que lean esos assets. Mantener los archivos
   generados fuera de Git.
+
+## REL-006 · Plazo agotado en OCR conversacional de Gemini
+
+- **Diagnóstico.** El flujo de facturas mostró `nodia_ai:outcome_unknown`
+  en dos etapas distintas. En planificación, el plazo venció después
+  de consultar proveedores y antes de registrar la solicitud de
+  extracción. En PDF, el planificador llegó a cerrar con ACK y la
+  extracción venció después de que el proveedor abriera la respuesta
+  HTTP 200 y enviara datos parciales. Un control sin streaming hacia
+  el proveedor agotó el mismo plazo antes de recibir cabeceras.
+- **Corrección verificada.** El [PR #226](https://github.com/oscarvalenzuela25/Nodia/pull/226)
+  resuelve en Server el nombre explícito dentro del negocio y fija la
+  identidad para la extracción. El ensayo real completó la planificación
+  y el OCR de PNG en Carbon, Agentic y Medio. La extracción de PDF
+  sigue pendiente. [Recibos de laboratorio](docs/evidence/gemini-runtime-pr225-validation-20261213.md).
+- **Regla preventiva.** Registrar por separado los permisos, los
+  terminales y los ACK de planificación y extracción. Validar cada
+  formato original con un borrador y valores cotejados. Después de
+  un timeout posterior al despacho, conciliar el intento y conservar
+  el resultado remoto desconocido sin reenviar.
+
+## REL-007 · Notificación de React Query después de finalizar la prueba
+
+- **Diagnóstico previo.** La CI del PR #227 reportó
+  `ReferenceError: window is not defined` en
+  `AgenticLoginModal.test.tsx`. Las 4.001 pruebas de Client
+  pasaron. Vitest rechazó la ejecución por una excepción no capturada
+  en el temporizador de `notifyManager` que llamó a React sin DOM.
+  [Log del primer intento](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49160630699/job/151228645404).
+- **Corrección.** La suite usa un `QueryClient` por caso y limita
+  sus notificaciones a microtareas mientras está montada. Desmonta
+  la interfaz, cancela las lecturas, limpia sus cachés y restaura el
+  planificador. Los dos cambios de estado controlados por la prueba
+  esperan a React mediante `act`.
+- **Regla preventiva.** Cerrar consultas, suscripciones y cachés de
+  prueba dentro del ciclo de vida del DOM. Mantener activada la
+  detección de excepciones no capturadas.

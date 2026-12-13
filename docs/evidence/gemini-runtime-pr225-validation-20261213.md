@@ -229,3 +229,53 @@ Se revocó la sesión sintética y se cerraron los servicios, puertos,
 almacenamiento y base de datos del clon. El runtime histórico volvió a
 responder HTTP 200 con la contención verificada. Quedaron cero trabajos
 abiertos y cero slots retenidos.
+
+### Integración de la corrección y diagnóstico del transporte PDF
+
+El [PR #226](https://github.com/oscarvalenzuela25/Nodia/pull/226) pasó
+la [CI de su revisión](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49158551461)
+y quedó integrado en `development` con el merge `1ab863882`.
+
+Un clon nuevo ejecutó por la interfaz de NodiaAI el PDF sintético
+27156, SHA-256
+`4b7b629fb4020625ec26b1a7f9cc3c206fe0f8b7a7c5b79ada853aed80813153`.
+El guard temporal `717bf2c9` conservó bytes, modelo Carbon, esfuerzo
+Medio y plazo de etapa. Agregó `MEDIA_RESOLUTION_LOW` a la parte PDF
+ya verificada. El turno `6b2664de-0e31-4fad-9f65-ca30da1f7d2e`
+cerró la planificación con dos permisos y ACK. La extracción
+`e386f06c-a48c-42be-a555-0e9837ac2856` consumió un permiso.
+
+El proveedor abrió la respuesta HTTP 200 a los 4,135 s desde el POST.
+Se observaron al menos 18.969 bytes de respuesta a los 111,446 s
+sin registrar fin de lectura ni una respuesta validada. La observación
+acredita que la espera ocurrió durante la respuesta. El diagnóstico
+se limitó a hitos y tamaños.
+La cancelación, la conciliación y el ACK devolvieron HTTP 200.
+El turno conservó `nodia_ai:outcome_unknown` tras recargar, con
+cero borradores, facturas, tiendas, pedidos o intentos de pago.
+
+El control con el folio 27157 conservó la resolución del ensayo anterior,
+el PDF original de SHA-256
+`6012e4d1f1bd704d7e5c2f48fc430733f47f12298474d9de60dc739e6e7eb38d`,
+la selección y el presupuesto. El guard temporal `2b017fb1` usó una
+respuesta única del proveedor y conservó el contrato de entrega al SDK.
+La extracción `87145dd5-02d4-42ae-8095-eee28f211159` inició un solo POST
+tras el cierre de planificación. El plazo venció sin recibir cabeceras
+HTTP del proveedor. Cancelación, conciliación y ACK devolvieron 200.
+La recarga conservó `nodia_ai:outcome_unknown` y tres permisos totales
+en el turno `c2fb2d9d-9057-4a3d-b936-4bc40af7364d`, sin reenvío.
+La auditoría final del clon registró cero borradores, propuestas,
+facturas, tiendas, pedidos e intentos de pago.
+
+Ambas variantes temporales quedan fuera del candidato. La extracción
+PDF sigue sin acreditación. El merge simulado entre `development`
+`1ab863882` y `master` `b81eddaf2` fue limpio. El candidato conserva
+el árbol Gemini `2997d06be8c116be445daa831875e5c8728fd5cc` y
+queda pendiente su atestación productiva para el PR #225.
+
+Se revocó la única sesión sintética y se retiraron el túnel, API,
+Worker, nginx, S3 y los contenedores del clon. Quedaron cero sesiones,
+trabajos, slots y puertos del clon activos. El Native histórico
+`18037` volvió a responder HTTP 200 con la contención verificada.
+Los archivos residuales del clon quedaron en el volumen privado del
+laboratorio. Las capturas quedan fuera de Git.

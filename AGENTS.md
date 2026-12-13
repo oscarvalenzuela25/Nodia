@@ -7,6 +7,8 @@
 - Promover a `master` mediante PR desde `development`. Simular primero el merge con el `master` vigente. Reconciliar las divergencias en `development` y validar los contratos de producción y de integración. Esperar CI verde del PR y verificar CI, CD y el recibo del commit fusionado. [Plan de despliegue](docs/mvp/99-production-deployment-and-cicd-plan.md#3-ramas-y-promoción-de-versiones).
 - En paquetes publicables, pasar las opciones públicas de npm en el comando y conservar el control de archivos de configuración versionados. Para el verificador del VPS, probar conjuntamente las extensiones registradas y mantener sus huellas y ámbitos exactos.
 - Comparar los árboles de los runtimes con sus atestaciones antes de fusionar una promoción. Una CI de aplicación aprobada no certifica un runtime distinto al instalado. En Server, preparar los assets del build antes de probar suites que los consuman.
+- En OCR conversacional, verificar por separado el cierre de la planificación y la extracción de cada formato original. Identificar la etapa agotada mediante su recibo y acreditar la extracción con un borrador cotejado. Conservar el resultado remoto desconocido sin reenviar. [REL-006](ERRORES.md#rel-006--plazo-agotado-en-ocr-conversacional-de-gemini).
+- En pruebas de Client con consultas activas, desmontar la interfaz, cancelar lecturas pendientes y cerrar el `QueryClient` de prueba antes de liberar jsdom. Restaurar cualquier planificador de notificaciones que la prueba configure. [REL-007](ERRORES.md#rel-007--notificación-de-react-query-después-de-finalizar-la-prueba).
 
 ## Regla principal de IA — Codex como referencia (2026-11-26)
 
