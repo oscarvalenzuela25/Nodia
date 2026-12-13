@@ -2,8 +2,9 @@ import type { NodiaAiJsonObject } from '../nodia-ai-conversation/types/nodia-ai-
 import type { NodiaAiAdapterObservation } from '../nodia-ai-adapter/types/nodia-ai-adapter.types.js';
 
 export const INVOICE_OCR_FILE_BYTES = 10 * 1024 * 1024;
+const invoiceOcrImageMediaTypes = ['image/png', 'image/jpeg', 'image/webp'];
 export const INVOICE_OCR_MEDIA_TYPES = Object.freeze([
-  'image/png', 'image/jpeg', 'image/webp', 'application/pdf',
+  ...invoiceOcrImageMediaTypes, 'application/pdf',
 ]);
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 
@@ -11,7 +12,7 @@ export function invoiceOcrMediaTypes(
   observation: Pick<NodiaAiAdapterObservation, 'source' | 'verifiedAttachmentMediaTypes'>,
 ): readonly string[] {
   return observation.source === 'gemini_sdk_live_session_and_catalog'
-    ? INVOICE_OCR_MEDIA_TYPES.filter((mime) => observation.verifiedAttachmentMediaTypes?.includes(mime))
+    ? invoiceOcrImageMediaTypes.filter((mime) => observation.verifiedAttachmentMediaTypes?.includes(mime))
     : INVOICE_OCR_MEDIA_TYPES;
 }
 

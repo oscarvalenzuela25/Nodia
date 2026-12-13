@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { INVOICE_OCR_FILE_BYTES, invoiceOcrReferenceIds, isInvoiceOcrReference } from './invoice-ocr-delivery.js';
+import { INVOICE_OCR_FILE_BYTES, invoiceOcrMediaTypes, invoiceOcrReferenceIds, isInvoiceOcrReference } from './invoice-ocr-delivery.js';
 
 const id = '76a1dd25-e0e8-468e-9c7d-bd0d83ddfb71';
 const source = { kind: 'pdf', text: null, metadata: { media_type: 'application/pdf', byte_count: 100 } };
 describe('authorized invoice OCR references', () => {
+  it('limits Gemini SDK invoice OCR to verified images and preserves the legacy PDF route', () => {
+    const verifiedAttachmentMediaTypes = ['application/pdf', 'image/png', 'image/webp', 'audio/wav'];
+    const mediaTypes = invoiceOcrMediaTypes({
+      source: 'gemini_sdk_live_session_and_catalog', verifiedAttachmentMediaTypes,
+    });
+    expect(mediaTypes).toEqual(['image/png', 'image/webp']);
+    expect(isInvoiceOcrReference(source, {
+      invoice_ocr_capability: true, invoice_ocr_media_types: [...mediaTypes],
+    })).toBe(false);
+    expect(invoiceOcrMediaTypes({ source: 'gemini_sdk_live_session_and_catalog' })).toEqual([]);
+    expect(invoiceOcrMediaTypes({ source: 'gemini_live_session_and_catalog' })).toContain('application/pdf');
+  });
   it('permits a stored original for OCR without declaring native vision verified', () => {
     expect(isInvoiceOcrReference(source, { invoice_ocr_capability: true })).toBe(true);
     expect(isInvoiceOcrReference(source, {})).toBe(false);

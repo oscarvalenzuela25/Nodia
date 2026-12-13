@@ -62,6 +62,7 @@ privado mientras se implementa y verifica el nuevo recorrido.
 | --- | --- |
 | «¿Cuántos productos activos tiene Minimarket Prueba?» | Resolver el negocio autorizado con `nodia_businesses_list` y consultar `nodia_products_list`; el total procede de la lectura filtrada. Pedir aclaración cuando el nombre coincida con varios negocios. |
 | «¿Qué egresos manuales registró la caja de ese negocio?» | Consultar la lectura autorizada de Caja. Comunicar período, ámbito, importes y paginación del resultado. |
+| «Extrae los datos de esta factura». | Para el corte del 13 de diciembre, el OCR del SDK acepta imágenes PNG, JPEG o WebP verificadas para la selección. Pide una imagen si la factura viene en PDF. La preparación y el borrador requieren negocio y proveedor comercial autorizados. |
 | «Prepara la desactivación de un producto de mi negocio para revisar». | Sólo si el catálogo vigente tiene un preparador aplicable y el recurso está autorizado, construir la propuesta revisable. La ejecución exige confirmar la revisión exacta. |
 | «Crea o anula una venta desde aquí». | Remitir al flujo manual de Negocios. Las consultas publicadas de ventas y sus informes son de solo lectura. |
 | «Te paso mi contraseña para conectar Gemini». | Orientar al flujo seguro de autenticación de la conexión, fuera de la conversación. |

@@ -232,15 +232,20 @@ export class AdmitNodiaAiMessageUseCase {
       );
       const formats = prepared.contextManifest.verified_attachment_media_types;
       const adapterIdentity = prepared.contextManifest.adapter_identity;
-      if (adapterIdentity && typeof adapterIdentity === 'object' && !Array.isArray(adapterIdentity) &&
-          adapterIdentity.contract_version === GEMINI_SDK_CHAT_CONTRACT &&
+      const geminiSdk = adapterIdentity && typeof adapterIdentity === 'object' &&
+        !Array.isArray(adapterIdentity) && adapterIdentity.contract_version === GEMINI_SDK_CHAT_CONTRACT;
+      if (geminiSdk &&
           attachments.reduce((bytes, file) => bytes + (file.metadata.byte_count ?? 0), 0) > GEMINI_SDK_ATTACHMENT_TOTAL_BYTES)
         throw new BadRequestException('nodia_ai:invalid_input');
       const verifiedFormats = Array.isArray(formats)
         ? formats.filter((value): value is string => typeof value === 'string') : [];
+      const requestsInvoiceOcr = dto.parts.some(
+        (part) => part.kind === 'text' && explicitlyRequestsInvoiceOcr(part.text),
+      );
+      if (geminiSdk && requestsInvoiceOcr && attachments.some((file) => file.kind === 'pdf'))
+        throw new ConflictException('nodia_ai:invoice_ocr_image_required');
       const prefersInvoiceOcr =
-        prepared.contextManifest.invoice_ocr_media_types !== undefined &&
-        dto.parts.some((part) => part.kind === 'text' && explicitlyRequestsInvoiceOcr(part.text));
+        prepared.contextManifest.invoice_ocr_media_types !== undefined && requestsInvoiceOcr;
       const ocrReferences = attachments.filter(file =>
         (prefersInvoiceOcr || !isNodiaAiNativeFormatVerified(verifiedFormats, file.kind, file.metadata.media_type)) &&
         isInvoiceOcrReference(file, prepared.contextManifest));

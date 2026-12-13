@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ManageNodiaAiAttachmentUseCase } from '../../nodia-ai-attachment/use-case/manage-nodia-ai-attachment.use-case.js';
+import { GEMINI_SDK_CHAT_CONTRACT } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
+import type { NodiaAiJsonObject } from '../types/nodia-ai-persistence.types.js';
 import { AdmitNodiaAiMessageUseCase } from './admit-nodia-ai-message.use-case.js';
 import {
   conversationFixture,
@@ -227,6 +229,7 @@ describe('AI-32 attachment admission', () => {
     verified: string[] = [],
     formats: string[] = verified.includes('pdf') ? ['application/pdf'] : [],
     kind: 'pdf' | 'image' | 'audio' = 'pdf',
+    manifest: NodiaAiJsonObject = {},
   ) {
     const f = conversationFixture();
     const file = {
@@ -239,6 +242,7 @@ describe('AI-32 attachment admission', () => {
           image: 'image/png',
           audio: 'audio/webm',
         }[kind],
+        byte_count: 100,
         interpretation: text ? { text, reviewed: true, revision: 1 } : null,
       },
     };
@@ -257,6 +261,7 @@ describe('AI-32 attachment admission', () => {
         schema_version: 1,
         verified_modalities: verified,
         verified_attachment_media_types: formats,
+        ...manifest,
       },
       grantScope: { conversation_id: testChatId },
       allowedModules: ['2'],
@@ -310,6 +315,30 @@ describe('AI-32 attachment admission', () => {
       attachment_id: testChatId,
       text: null,
     });
+  });
+  const imageOnlyOcrManifest = {
+    adapter_identity: { provider_key: 'gemini', contract_version: GEMINI_SDK_CHAT_CONTRACT, connection_id: '1' },
+    invoice_ocr_capability: true,
+    invoice_ocr_media_types: ['image/png'],
+  };
+  it('blocks an explicit PDF invoice OCR request before admitting a Gemini SDK run', async () => {
+    const f = attachmentSetup(null, ['pdf'], ['application/pdf'], 'pdf', imageOnlyOcrManifest);
+    await expect(f.subject.execute(testIdentity, testChatId, {
+      ...f.payload,
+      parts: [{ kind: 'text', text: 'Extrae los datos de la factura adjunta' }, ...f.payload.parts],
+    })).rejects.toThrow('nodia_ai:invoice_ocr_image_required');
+    expect(f.save).not.toHaveBeenCalled();
+    expect(f.insert).not.toHaveBeenCalled();
+  });
+  it('preserves a verified PDF for general Gemini SDK chat', async () => {
+    const f = attachmentSetup(null, ['pdf'], ['application/pdf'], 'pdf', imageOnlyOcrManifest);
+    await f.subject.execute(testIdentity, testChatId, {
+      ...f.payload,
+      parts: [{ kind: 'text', text: 'Resume este documento' }, ...f.payload.parts],
+    });
+    expect(f.insert.mock.calls[0][0]).toContainEqual(expect.objectContaining({
+      kind: 'pdf', attachment_id: testChatId, text: null,
+    }));
   });
   it('rejects a different format even with a trusted category summary', async () => {
     for (const [kind, proved, actual] of [
