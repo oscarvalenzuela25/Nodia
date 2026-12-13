@@ -80,7 +80,6 @@ describe('ObserveNodiaAiEligibilityUseCase', () => {
             'image/png',
             'image/jpeg',
             'image/webp',
-            'application/pdf',
           ],
           file_bytes: 10485760,
         });

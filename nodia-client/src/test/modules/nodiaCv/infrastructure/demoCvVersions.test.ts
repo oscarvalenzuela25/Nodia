@@ -5,9 +5,10 @@ import {
   demoCvVersionIndexKey, readDemoRecord, withVisitorAccess, writeDemoCvVersionIndex,
 } from "../../../../demo/demoStorage";
 import {
-  deleteDemoCvVersion, listDemoCvVersions, nextDemoCvVersionNumber, readDemoCvVersion, renameDemoCvVersion,
-  saveDemoCvVersion, type SaveDemoCvVersion,
+  deleteDemoCvVersion, duplicateDemoCvVersion, listDemoCvVersions, nextDemoCvVersionNumber, readDemoCvMarkdown,
+  readDemoCvVersion, renameDemoCvVersion, saveDemoCvMarkdown, saveDemoCvVersion, syncDemoCvVersion, type SaveDemoCvVersion,
 } from "../../../../modules/nodiaCv/infrastructure/demoCvVersions";
+import { generateDemoCvPdf } from "../../../../modules/nodiaCv/infrastructure/demoCvPdf";
 import { emptyProfile, profileRecordSchema } from "../../../../modules/nodiaCv/infrastructure/profileSchema";
 
 vi.mock("../../../../demo/demoStorage", async importOriginal => ({
@@ -16,6 +17,7 @@ vi.mock("../../../../demo/demoStorage", async importOriginal => ({
   withVisitorAccess: vi.fn(),
   writeDemoCvVersionIndex: vi.fn(),
 }));
+vi.mock("../../../../modules/nodiaCv/infrastructure/demoCvPdf", () => ({ generateDemoCvPdf: vi.fn() }));
 
 const firstId = "00000000-0000-4000-8000-000000000001";
 const secondId = "00000000-0000-4000-8000-000000000002";
@@ -50,6 +52,21 @@ beforeEach(() => {
   vi.stubGlobal("Blob", NodeBlob);
   vi.stubGlobal("crypto", webcrypto);
   vi.mocked(readDemoRecord).mockImplementation(async (_name, key) => store.get(key));
+  vi.mocked(generateDemoCvPdf).mockImplementation(async (_source, options) => {
+    const document = options.document;
+    if (!document) throw new Error("Expected a composed PDF document");
+    const text = document.blocks.map(block => block.text).join("\n");
+    const rendered = new TextEncoder().encode("%PDF-1.4\n" + text);
+    const sha256 = createHash("sha256").update(rendered).digest("hex");
+    return {
+      description: {
+        format: "a4", renderer: "test", page_count: 1, extracted_text: text,
+        missing_contact: document.missing_contact, sha256,
+      },
+      bytes: { sha256, buffer: rendered.buffer },
+      // The document content is asserted through the bytes and description.
+    };
+  });
   vi.mocked(withVisitorAccess).mockImplementation(async (signal, run) => {
     signal?.throwIfAborted();
     return run(signal ?? new AbortController().signal);
@@ -171,4 +188,57 @@ it("reserves both localized labels of a legacy version until that version is ren
   await renameDemoCvVersion(firstId, "Archivo histórico");
   const saved = await saveDemoCvVersion({ ...candidate(secondId), name: "Versión 1 · CV general" });
   expect(saved.version_number).toBe(2);
+});
+
+it("keeps a historical save request idempotent after synchronizing to a different language", async () => {
+  const original = candidate();
+  const saved = await saveDemoCvVersion(original);
+  const key = `cv-version:${saved.id}`;
+  const readHistorical = (value: unknown) => ({
+    ...(value as Record<string, unknown>), available_languages: undefined,
+    save_receipt: undefined, content_revision: undefined, synced_at: undefined,
+  });
+  store.set(key, readHistorical(store.get(key)));
+  store.set(demoCvVersionIndexKey, { version: 1, last_version: 1, records: [readHistorical(saved)], closed: [] });
+  const opened = await readDemoCvVersion(saved.id);
+  replaceProfile({ revision: 2, content_language: "en", professional_title: "Platform engineer" });
+
+  const synced = await syncDemoCvVersion(opened);
+  expect(synced).toMatchObject({
+    id: saved.id, language: "en", available_languages: ["en"], profile_revision: 2, content_revision: 2,
+  });
+  expect((await readDemoCvVersion(saved.id)).extracted_text).toContain("Platform engineer");
+  expect(await saveDemoCvVersion(original)).toEqual(synced);
+  await expect(saveDemoCvVersion(candidate(firstId, "%PDF-1.4\nOtro archivo")))
+    .rejects.toMatchObject({ key: "nodiaCv:request_key_conflict" });
+});
+
+it("duplicates both exact variants and rejects a stale sync after a manual edit", async () => {
+  const locale = {
+    professional_title: "Frontend engineer", main_stack: [], contact: {},
+    experiences: [], projects: [], skill_areas: [], education: [], certifications: [], languages: [], additional_sections: [],
+    work_references: undefined,
+  };
+  replaceProfile({ translations: { en: locale } });
+  const input = candidate();
+  await expect(saveDemoCvVersion(input)).rejects.toMatchObject({ key: "nodiaCv:profile_language_unavailable" });
+  const other = candidate(secondId, "%PDF-1.4\nAlternate English version");
+  const bilingual = { ...input, alternate: { language: "en" as const, description: other.description, pdf: other.pdf } };
+  const saved = await saveDemoCvVersion(bilingual);
+  const original = await readDemoCvVersion(saved.id);
+
+  const edited = await saveDemoCvMarkdown(original, "en", "# Amy Example\r\n\r\n**Platform engineer**");
+  await expect(syncDemoCvVersion(original)).rejects.toMatchObject({ key: "nodiaCv:stale_version" });
+  expect(await saveDemoCvVersion(bilingual)).toEqual(edited);
+  const current = await readDemoCvVersion(saved.id);
+  expect(current.bytes).toEqual(original.bytes);
+  expect(readDemoCvMarkdown(current, "en")).toBe("# Amy Example\n\n**Platform engineer**");
+
+  const copy = await duplicateDemoCvVersion(saved.id, secondId);
+  const copied = await readDemoCvVersion(copy.id);
+  expect(await duplicateDemoCvVersion(saved.id, secondId)).toEqual(copy);
+  expect(copied.bytes).toEqual(current.bytes);
+  expect(copied.alternate).toEqual(current.alternate);
+  expect(copied.duplicate_of).toBe(saved.id);
+  expect(copied.available_languages).toEqual(["es", "en"]);
 });

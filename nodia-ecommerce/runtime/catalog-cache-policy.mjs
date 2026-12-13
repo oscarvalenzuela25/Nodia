@@ -30,7 +30,7 @@ const epochSchema = scopeSchema.extend({ changes: z.array(changeSchema).max(250)
 const aliasSchema = z.strictObject({ canonicalHost: z.string().regex(dnsHost) });
 const pageParameter = /^\?page=(?:[2-9]|[1-9][0-9]{1,9})$/;
 const variantParameter = /^\?variante=[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
-const itemPath = /^\/(productos|categorias|paginas)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
+const itemPath = /^\/(productos|categorias|colecciones|paginas)\/([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 
 export function cacheHost(hostname) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
@@ -50,6 +50,7 @@ export function preparedDocument(target) {
   if (!item || !slug.safeParse(item[2]).success) return null;
   if (item[1] === "productos" && (!query || variantParameter.test(query))) return { kind: "listing", slug: item[2] };
   if (item[1] === "categorias" && (!query || pageParameter.test(query))) return { kind: "category", slug: item[2] };
+  if (item[1] === "colecciones" && (!query || pageParameter.test(query))) return { kind: "collection", slug: item[2] };
   return item[1] === "paginas" && !query ? { kind: "page", slug: item[2] } : null;
 }
 
@@ -74,7 +75,7 @@ function completeDelta(previous, current, changes) {
 }
 
 function invalidates(route, change) {
-  const catalogSurface = ["catalog", "category", "sitemap"].includes(route.kind);
+  const catalogSurface = ["catalog", "category", "collection", "sitemap"].includes(route.kind);
   switch (change.kind) {
     case "listing.published":
     case "listing.withdrawn":
@@ -90,6 +91,11 @@ function invalidates(route, change) {
       return route.kind === "home" || catalogSurface;
     case "catalog.category_members_changed":
       return catalogSurface;
+    case "catalog.collection_changed": {
+      const slugs = [change.previousSlug, change.slug].filter(Boolean);
+      return !slugs.length || route.kind === "catalog" || route.kind === "sitemap" ||
+        (route.kind === "collection" && slugs.includes(route.slug));
+    }
     default:
       return true;
   }

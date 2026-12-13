@@ -1,4 +1,4 @@
-import { styled } from "@mui/material/styles";
+import { alpha, styled } from "@mui/material/styles";
 import { productBrandStyle } from "@nodia/ui-preferences/product-brand";
 import { Link } from "react-router";
 
@@ -25,16 +25,40 @@ export const Header = styled("header")(({ theme }) => ({
     minBlockSize: theme.spacing(8),
     paddingInline: theme.spacing(3),
   },
-  [theme.breakpoints.up("md")]: { paddingInline: theme.spacing(4) },
+  [theme.breakpoints.up("md")]: { paddingInline: theme.spacing(4), flexWrap: "nowrap" },
+}));
+
+export const HeaderIdentity = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  gap: theme.spacing(0.5),
+  flex: "1 1 auto",
+  minInlineSize: 0,
+  [theme.breakpoints.up("md")]: { flexBasis: 0, gap: theme.spacing(1.5) },
 }));
 
 export const Brand = styled(Link)(productBrandStyle, ({ theme }) => ({
   display: "inline-flex",
   alignItems: "center",
+  flexShrink: 0,
   minBlockSize: 44,
+  [theme.breakpoints.down("sm")]: { fontSize: "clamp(17px, 6vw, 25px)" },
   textDecoration: "none",
   "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 3 },
 }));
+
+export const HeaderDocumentSlot = styled("div")(({ theme }) => ({
+  flex: "1 1 auto",
+  minInlineSize: 0,
+  borderInlineStart: `1px solid ${theme.palette.divider}`,
+  paddingInlineStart: theme.spacing(1),
+  "&:empty": { display: "none" },
+  [theme.breakpoints.up("md")]: { paddingInlineStart: theme.spacing(1.5) },
+}));
+
+export const HeaderActionSlot = styled("div")({
+  "&:empty": { display: "none" },
+});
 
 export const Content = styled("main")(({ theme }) => ({
   display: "flex",
@@ -43,6 +67,11 @@ export const Content = styled("main")(({ theme }) => ({
   minInlineSize: 0,
   padding: theme.spacing(2),
   paddingBlockEnd: `max(${theme.spacing(2)}, env(safe-area-inset-bottom, 0px))`,
+  "&:has([data-workspace-grid])": {
+    backgroundColor: theme.palette.background.default,
+    backgroundImage: `radial-gradient(circle at center, ${alpha(theme.palette.text.primary, 0.21)} 0.9px, transparent 1.4px), radial-gradient(ellipse at 52% 46%, ${alpha(theme.palette.primary.main, 0.12)}, transparent 72%)`,
+    backgroundSize: `${theme.spacing(3)} ${theme.spacing(3)}, 100% 100%`,
+  },
   [theme.breakpoints.up("sm")]: { paddingInline: theme.spacing(3) },
   [theme.breakpoints.up("md")]: { paddingInline: theme.spacing(4) },
 }));

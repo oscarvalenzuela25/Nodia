@@ -4,6 +4,7 @@ import { ReconcileGeminiNodiaAiRuntimeUseCase } from './use-case/reconcile-gemin
 import { NodiaAiAdapterTransport } from './nodia-ai-adapter.service.js';
 import { NodiaAiAdapterPort } from './types/nodia-ai-adapter.types.js';
 import { GeminiNodiaAiAdapterUseCase } from './use-case/gemini-nodia-ai-adapter.use-case.js';
+import { GeminiSdkNodiaAiAdapterUseCase } from './use-case/gemini-sdk-nodia-ai-adapter.use-case.js';
 import { CodexRuntimeModule } from '../common/ai/codex/codex-runtime.module.js';
 import { CodexNodiaAiAdapterUseCase } from './use-case/codex-nodia-ai-adapter.use-case.js';
 import { ReconcileCodexNodiaAiRuntimeUseCase } from './use-case/reconcile-codex-nodia-ai-runtime.use-case.js';
@@ -26,6 +27,7 @@ import { ApiProviderModule } from '../common/ai/api-provider.module.js';
     ApiNodiaAiAdapterUseCase,
     ApiNodiaAiAcceptanceService,
     GeminiNodiaAiAdapterUseCase,
+    GeminiSdkNodiaAiAdapterUseCase,
     ReconcileGeminiNodiaAiRuntimeUseCase,
     CodexNodiaAiAdapterUseCase,
     ReconcileCodexNodiaAiRuntimeUseCase,

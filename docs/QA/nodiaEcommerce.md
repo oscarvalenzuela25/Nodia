@@ -178,3 +178,452 @@ proyecto `nodia-ecommerce-pilot`.
 
 [Resultados del preview](../evidence/ecommerce-f1-20-pages-preview-20261211.md) ·
 [Release y operación](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+
+## Preactivación del catálogo · EC-F1-21
+
+Usar los builds del `development` integrado, PostgreSQL descartable,
+Almacén Naranjo y Casa Bruma. Entrar a Market con una sola sesión
+`super_admin` y abrir las vitrinas en contexto de visitante. Mantener
+`acceptsNewOrders=false` en cada comprobación.
+
+| Caso | Pasos | Verificación |
+| --- | --- | --- |
+| ECO-38 · Publicar ficha | Abrir el borrador en Market → Ecommerce. Comprobar la URL antes de publicar. Publicar y leer ficha, listado, imagen y sitemap. | El borrador devuelve `404`. La revisión publicada entra al catálogo de la tienda y su medio responde en el host correcto. |
+| ECO-39 · Cambiar precio | Calentar ambas vitrinas y editar el precio del SKU de Naranjo desde Market → Productos. Guardar y volver a consultar ficha y catálogo público. | La revisión publicada muestra el precio nuevo. Casa Bruma conserva su precio y su ficha. |
+| ECO-40 · Retirar ficha | Con la caché caliente, retirar la publicación desde Market → Ecommerce. Consultar la URL de la ficha y el derivado anterior. Volver a Productos. | La ficha y su medio devuelven `404`, el sitemap excluye la ruta y el SKU sigue en Market. La otra tienda conserva su publicación. |
+
+Registrar las revisiones de origen y de los paquetes estáticos por
+separado. Una prueba local de exportación comprueba qué documentos se
+regeneran, se reutilizan o salen de la siguiente revisión. Antes de
+activar un catálogo autorizado, repetir el retiro en el mecanismo
+que entregará el dominio estable y verificar las rutas de revisión
+anterior alcanzables. Conservar el recibo del host estable.
+
+Para el candidato del dominio propio, comparar el HTML servido por
+el hash de preview con el paquete. Comprobar canónicos y sitemap de
+`ecommerce.nodia-tools.cv`, `noindex`, carrito y checkout en `404` y
+aislamiento entre revisiones. Calificar búsqueda, paginación y variante
+con un origen autorizado. Registrar si las consultas de la Function
+se probaron en Workerd o desde Pages. El `503` con bindings ausentes
+acredita el cierre ante fallo del origen.
+
+[Resultados ECO-38 a ECO-40](../evidence/ecommerce-f1-21-market-preactivation-20261211.md) ·
+[Preview del subdominio](../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md) ·
+[Preactivación del 13 de diciembre](../evidence/ecommerce-f1-21-catalog-preflight-20261213.md).
+
+Para la ronda conectada, repetir ECO-38, ECO-39 y ECO-40 en cada tienda
+mientras el conector observa las revisiones del Server de prueba.
+Verificar la nueva revisión en el alias y en la URL inmutable antes de
+seguir con la acción siguiente. Conservar las URLs de ficha, imagen y
+sitemap y las referencias a sus despliegues. Después del retiro comprobar
+su ausencia en la revisión vigente y en los despliegues anteriores de
+esa tienda. En el alias y hash vigentes de Pages, solicitar las URL
+originales sin parámetros ni cabeceras especiales. Comprobar `302`
+a un destino del mismo host y `404` al seguirlo. Confirmar `404`
+directo en los hashes previos. A cada paso, comparar la revisión y el
+catálogo de la otra tienda y acreditar `acceptsNewOrders=false`.
+El dominio estable se verifica por ID de despliegue y hash de Inicio.
+[Operación del conector](../../ops/ci/README.md#revisiones-de-market-en-preview) ·
+[Resultados en Pages](../evidence/ecommerce-f1-21-market-pages-preview-20261211.md).
+
+## Vitrina de referencia y Market demo · EC-F1-21C
+
+Usar Client compilado y el mismo build SSR de Ecommerce en dos orígenes
+de laboratorio. Preparar dos negocios y catálogos sintéticos mediante
+Market demo. Usar una cuenta de QA `super_admin` para comprobar la transición
+de sesión con Server y PostgreSQL descartables.
+
+| Caso | Pasos | Verificación |
+| --- | --- | --- |
+| ECO-REF-01 · Entrada de referencia | Abrir Inicio directo y seguir el enlace Market demo. Pedir carrito, checkout, una ficha y sitemap. | Mantenimiento con `noindex` y `private, no-store`. El catálogo requiere una vitrina abierta desde Market. Las rutas de compra, ficha directa y sitemap devuelven `404`. |
+| ECO-REF-02 · Proyección | Activar sin publicar. Guardar un borrador con categoría, opciones y foto local. Publicar y cambiar el borrador. | Mantenimiento hasta publicar. La vitrina muestra los recursos y datos visibles de la revisión publicada. Los cambios pendientes permanecen en Market. |
+| ECO-REF-03 · Aislamiento y canal | Abrir el visor, buscar y cambiar de negocio desde otra pestaña. Recargar, abrir un perfil independiente y repetir en viewport móvil. Probar ventana, origen, esquema y revisión discordantes y pérdida de conexión. | La revisión anterior se invalida con sus medios y búsqueda. El perfil nuevo empieza vacío. El canal rechaza mensajes no autorizados y vuelve a mantenimiento al perder la conexión. |
+| ECO-REF-04 · Sesión | Iniciar sesión con el visor abierto en otra pestaña. Abrir el Market de cuenta y volver al Market demo desde la vitrina. Cerrar sesión y comprobar el token anterior. | Las rutas de cuenta muestran únicamente la cuenta. La entrada explícita abre el mismo perfil local. La vitrina sólo recibe la proyección. Las operaciones de la demo carecen de escrituras de producto en Server. |
+
+[Casos de Market](Negocios.md#ecommerce-en-market) ·
+[Contrato de referencia](../features/nodia-ecommerce/implementation/reference-template-and-demo.md#market-demo-y-acceso-a-la-vitrina) ·
+[Resultados de EC-F1-21C](../evidence/ecommerce-f1-21c-market-demo-20261212.md).
+
+## Ajustes y vitrina privada de referencia · EC-F1-21D
+
+Usar Server y PostgreSQL descartables con el negocio semilla, Client
+compilado y el mismo build SSR de A a C. Ejecutar el recorrido funcional
+con el propietario `super_admin` de QA. Ejecutar el control de autorización
+por HTTP con cuentas sintéticas por separado.
+
+| Caso | Pasos | Verificación |
+| --- | --- | --- |
+| ECO-REF-05 · Entrada y autoridad | Abrir `/preview` directamente. Iniciar sesión e ingresar por Ajustes Generales → Ecommerce. Pedir Settings, catálogo y medios como anónimo, cuenta ordinaria, otro administrador y dueño con sesión revocada. | La entrada directa ofrece el enlace a Ajustes y carece de datos de tienda. Sólo el dueño activo recibe la proyección. Otro administrador puede gestionar su propio escenario. El HTML y las respuestas privadas usan `noindex` y `private, no-store`. |
+| ECO-REF-06 · Publicación privada | Activar desde Market, publicar contenido y luego una ficha con portada. Revisar el visor abierto en escritorio y en móvil. | Mantenimiento inicial, después catálogo vacío y finalmente ficha con imagen. La tienda comercial sigue en borrador, sin dominio público. Carrito, checkout, ficha directa y sitemap devuelven `404`. |
+| ECO-REF-07 · Retiro de la vista | Desactivar y reactivar Market desde otra pestaña con el visor abierto. Cerrar sesión y probar una revisión o digest obsoletos. | La desactivación retira catálogo y revoca imágenes. La reactivación recupera la publicación. Cerrar la sesión desmonta el iframe y Server rechaza el token anterior. |
+| ECO-REF-08 · Escenarios | Guardar y previsualizar mantenimiento, error de sistema, error de pago y pagos deshabilitados. Reintentar ambos errores y recargar tras volver a normal. Enviar dos cambios desde la misma versión y repetir una clave. | Sólo el visor de escenario cambia. El reintento de sistema recupera la publicación local y el reintento de pago conserva la referencia. Pagos deshabilitados permite ver el catálogo. La versión y auditoría conservan un único cambio efectivo. No se crean pedidos ni se hacen intentos de pago. |
+
+Con `ECOMMERCE_REFERENCE_MARKET_ONLY=true`, comprobar que el detalle
+del negocio para otra cuenta anuncia el modo demo. Abrir **Ecommerce
+demo** por la pestaña y por un enlace de Ecommerce de cuenta. La ruta
+abre Market demo con los datos del navegador. Probar también que
+Server rechaza el resumen de tienda y una mutación de otro negocio,
+y que sólo el propietario activo puede cargar la referencia real.
+[Ensayo del Market dedicado](../evidence/ecommerce-reference-pilot-market-20261213.md).
+
+[Contrato de Settings](../features/nodia-ecommerce/implementation/reference-template-and-demo.md#implementación-del-candidato-d) ·
+[Resultados de EC-F1-21D](../evidence/ecommerce-f1-21d-reference-settings-20261212.md).
+
+## Las dos vitrinas en Pages preview · EC-F1-21E
+
+Usar el alias dedicado de Pages y registrar el ID de su despliegue.
+Preparar Client y Server con datos sintéticos según EC-F1-21C y D.
+Abrir ambos visores desde el origen exacto de Client del paquete.
+Comparar los bytes del marcador en el alias y la URL inmutable.
+
+| Caso | Recorrido y resultado esperado |
+| --- | --- |
+| ECO-REF-09 · Bordes de preview | Abrir las tres rutas de visor y probar GET y HEAD. Comprobar `private, no-store`, `noindex`, CSP con el origen de Client, assets versionados, robots y ausencia de catálogo en HTML directo. La URL inmutable permite verificar el marcador. Las rutas de visor requieren el alias exacto. Carrito, checkout, ficha directa, sitemap y API quedan cerrados. |
+| ECO-REF-10 · Market demo en Pages | Repetir ECO-REF-01 a 04 con el iframe del alias HTTPS. Publicar desde el agregado local y cambiar de negocio o revisión desde otra pestaña. Verificar la pérdida de medios y el aislamiento del perfil y de Market de cuenta. |
+| ECO-REF-11 · Vitrina privada en Pages | Repetir ECO-REF-05 a 08 con el iframe del alias HTTPS. Comprobar publicación y portada, retiro y recuperación, logout cruzado y separación de los escenarios. Verificar ausencia de credenciales y solicitudes hacia Server en los iframes. |
+| ECO-REF-12 · CPU y corte estable | Separar la CPU emitida por Cloudflare de la duración y de la latencia HTTP. Identificar despliegue o script, ventana, muestras por ruta o alcance del agregado y errores `1102`. Comparar ID productivo y SHA-256 de Inicio antes y después. |
+
+[Operación del preview de referencia](../../ops/ci/README.md#vitrinas-de-referencia-en-pages-preview) ·
+[Resultados de EC-F1-21E](../evidence/ecommerce-f1-21e-reference-pages-preview-20261212.md).
+
+## Descubrimiento de catálogo · EC-F2-04 y EC-F2-06
+
+Usar Server y PostgreSQL descartables y dos vitrinas compiladas con el
+mismo renderer. Preparar Almacén Naranjo y Casa Bruma con la misma ruta
+de colección y catálogos independientes. Usar en Market al administrador
+de QA. Mantener compras deshabilitadas.
+
+| Caso | Recorrido y resultado esperado |
+| --- | --- |
+| ECO-F2-01 · Colección editorial | Abrir Organización desde Market. Ordenar fichas, previsualizar y publicar. El borrador queda fuera de la vitrina y el orden se aplica al publicar. Editar, retirar miembros o archivar y comprobar alias, navegación y sitemap. |
+| ECO-F2-02 · Atributos publicados | Preparar Marca y Presentación, asignar un término de ficha y valores de variante. Guardar un mapeo explícito entre una opción F1 y un término. La vitrina conserva los valores vigentes hasta publicar y muestra los de la variante seleccionada. Comprobar el decimal de la cantidad en facetas y en ficha con `es-CL` y `en-US`, con la misma clave de filtro y los términos editoriales intactos. |
+| ECO-F2-03 · Facetas y ofertas | Combinar opciones de Marca con Presentación. Cotejar conteos por ficha, OR de un campo y AND entre campos sobre el mismo SKU. Comparar una combinación vacía, precio cero y la oferta de una variante con un enlace directo. |
+| ECO-F2-04 · Navegación | Aplicar filtros en móvil y escritorio. Comprobar Escape, foco, chips, datos proporcionales al ámbito y consulta sólo al aplicar. Pasar de lote, abrir una ficha y volver. El cursor queda fuera de la URL compartible. Una revisión retirada reinicia el lote con aviso. |
+| ECO-F2-05 · Aislamiento y caché | Probar los mismos slugs por los dos hosts. Descartar cursores de otra tienda y comprobar publicación, cambio y retiro con caché caliente. Sitemap sólo incluye colecciones elegibles y las rutas filtradas usan `noindex`. GET de carrito y checkout devuelve `404` y el runtime local bloquea POST de checkout por método. |
+| ECO-F2-06 · Concurrencia y carga | Correr la migración sobre F1 publicado. Ejercitar versiones simultáneas, recuperación de recibo e idempotencia. Medir SQL y HTTP con una muestra declarada por número de fichas, variantes y facetas. |
+
+[Contrato de catálogo](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md) ·
+[Primera ronda de F2](../evidence/ecommerce-f2-first-catalog-20261212.md) ·
+[Revalidación con el surtido de prueba](../evidence/ecommerce-f2-pilot-assortment-20261213.md).
+
+## Inventario compartido · EC-F0-04
+
+Usar PostgreSQL 16 descartable, dos tiendas sintéticas con el mismo
+código de SKU y un `super_admin` activo. Mantener el checkout web
+deshabilitado. Preparar una unidad rastreada en la primera tienda.
+Confirmar esperas con otra conexión antes de cerrar el lock inicial.
+
+| Caso | Qué verificar |
+| --- | --- |
+| ECO-INV-01 · Escritores nativos | Contrastar checkout y fin de borrador POS, ajuste y baja de Productos y confirmación OCR `add`/`replace` frente a una reserva de laboratorio. Registrar saldo, compromiso y efectos. Repetir las intenciones recuperables y cotejar la segunda tienda. |
+| ECO-INV-02 · Candidato de reserva | Calificar web/web y los dos órdenes web/POS, OCR, ajuste, cambio de elegibilidad y varios SKU invertidos. Releer holds después del lock y comprobar que el perdedor o el rollback no dejan efectos parciales. |
+| ECO-INV-03 · Cierre de reserva | Competir captura y expiración, comprobar reloj de DB tras la espera, cobro simulado tardío con y sin unidades, restitución repetida y apertura `shadow` idempotente. Verificar fracciones, negativos legados sin seguimiento y FKs de ámbito. |
+| ECO-INV-04 · Coste y limpieza | Registrar escala del fixture, muestras, espera, sección crítica y plan de consulta por SKU y vencimiento. Comprobar compras deshabilitadas, revocar la sesión y retirar los recursos de ensayo. |
+| ECO-INV-05 · Disponibilidad | En Market de cuenta abrir Ecommerce, Inventario y filtrar incidencias. Recargar y abrir el producto en móvil y escritorio. Comprobar `inventory:read`, revocación, paginación, estados de sombra, sin inscripción, reservado y agotado. El renderer autorizado sólo recibe clases por variante publicada de su host con `private, no-store`. |
+| ECO-INV-06 · Recuperación | Migrar desde cero y un respaldo anterior. Comparar factura, venta, producto, imágenes e historial. Probar rollback vacío y rechazo con datos. En base descartable quitar una apertura, un recibo de conversión y las líneas de una reserva. Exigir alerta y permitir sólo la reparación de apertura con saldo explicable, actor y efecto repetible. |
+
+[Candidatos y resultados](../evidence/ecommerce-f0-04-shared-inventory-20261212.md) ·
+[Casos nativos de stock y confirmación OCR](Negocios.md#casos).
+
+## Pasarela de pago · EC-F0-05
+
+Probar cada carril en su ambiente de integración, con comercio, datos y
+tarjetas de prueba. Usar el simulador HTTP y PostgreSQL descartable
+para instrumentar pérdida de respuesta, reservas y efectos repetidos.
+Mantener compras públicas deshabilitadas.
+
+| Caso | Qué verificar |
+| --- | --- |
+| ECO-PSP-01 · Alta y checkout alojado | Crear una intención y abrir el formulario de prueba. En Webpay, repetir el alta en una transacción de QA y comparar identidad. Aprobar y rechazar, registrar método y forma del retorno y cotejar estado, código, importe, orden y sesión. |
+| ECO-PSP-02 · Retorno, reembolso y vigencia | Probar abandono y recepción perdida, observar la referencia original, comparar antes y después de `commit` y cotejar reversa total y anulación parcial. Medir si el estado y el retorno respaldan el vencimiento. |
+| ECO-PSP-03 · Recuperación | Perder la respuesta del alta antes y después del efecto, perder la referencia local y revertir la escritura de confirmación. Reabrir desde otra conexión. Verificar que los duplicados, señales desordenadas, importe ajeno y `429` conservan identidad y efecto. |
+| ECO-PSP-04 · Inventario al cobrar tarde | Vencer el hold, intentar otro enlace y recibir cobro confirmado con y sin saldo. Preservar la evidencia financiera y bloquear despacho cuando se consumió la unidad. Repetir el reembolso y verificar que el dinero y la restitución física son independientes. |
+
+[Resultados y cuentas de prueba](../evidence/ecommerce-f0-05-payment-qualification-20261212.md) ·
+[Contrato EC-F1-12](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-12--psp-señales-y-conciliación-técnica).
+
+## Perfil comercial · EC-F0-06
+
+Con los builds locales de Server y vitrina, ejecutar el
+[ensayo de contrato](../evidence/ecommerce-f0-06-commerce-profile-20261212.md#entorno-y-repetición).
+Usar exclusivamente el [perfil sintético](../features/nodia-ecommerce/implementation/commerce-pilot-profile.md).
+Mantener las compras bloqueadas.
+
+| Caso | Qué verificar |
+| --- | --- |
+| ECO-PER-01 · Transferencia | Leer los CSV por cuenta. Comprobar grupos, SKU, precio, cero de stock y aviso sobre ubicación. Repetir con SKU duplicado, corregir y renombrar una opción con y sin ID. |
+| ECO-PER-02 · Entrega | Contrastar C1 y C2, país o región ajenos, restricción del pan, falta de stock, superposición, retiro gratuito en A y ausente en B. Comparar promesa antes y al corte de mediodía local. |
+| ECO-PER-03 · Dinero | Comprobar precio efectivo y por litro, oferta sin importe, IVA por línea y flete, diferencia con redondeo global, tasa cero y desconocida. Repartir IVA por unidad y conciliar devolución parcial con comisión explícita, cero y ausente. |
+| ECO-PER-04 · Condiciones y límites | Cotejar copia íntegra contra la versión aceptada, monto y dominio de prueba por tienda. Identificar documentos, fuentes, responsables y pendientes del comercio. Repetir bloqueo de compras y no enviar mensajes externos. |
+
+Al integrar F1, ejecutar por separado los recorridos de compra, entrega,
+devolución, emisión, conciliación y privacidad del
+[plan de verificación](../features/nodia-ecommerce/implementation/verification-and-rollout.md).
+
+## Cierre comercial · EC-F0-07
+
+Usar PostgreSQL 16 descartable por banco, dos tiendas sintéticas y un
+proveedor HTTP local. Preservar los recibos anteriores. Mantener el corte
+estable en pausa. [Traspaso](../features/nodia-ecommerce/implementation/f0-commerce-handoff.md) ·
+[Repetición y límites](../evidence/ecommerce-f0-07-commerce-handoff-20261212.md).
+
+| Caso | Qué verificar |
+| --- | --- |
+| ECO-CIE-01 · Inventario | Repetir ECO-INV-02 y 03 en el esquema de ensayo y medir ECO-INV-04. Contrastar la lectura de compromisos en la sentencia que espera y en la posterior. Reservar ECO-INV-01 con el nuevo escritor para F1-09. |
+| ECO-CIE-02 · Recuperación | Repetir ECO-PSP-03 y 04 en loopback. Añadir retorno ambiguo, contradicción posterior al rechazo y pérdida del comprobante parcial. Separar el vencimiento local de la decisión remota. |
+| ECO-CIE-03 · Integridad | Verificar el vínculo de pedido e intento, las reservas por propósito, ubicación y variante. Probar dos decisiones sobre una línea devuelta y duplicado con efecto diferente. Revertir las tablas de ensayo. |
+| ECO-CIE-04 · Aislamiento | Repetir los controles automatizados del perfil y del artefacto de referencia. Revisar los comprobantes de pruebas anteriores por entorno y confirmar que las compras siguen cerradas. Retirar recursos propios y verificar puertos y credenciales. |
+
+## Inventario integrado · EC-F1-09
+
+Repetir ECO-INV-01 a 06 desde el release de laboratorio. Ejecutar
+`npm run test:business-ecommerce-inventory:integration` en Server con
+Docker local. Usar los perfiles sintéticos y un único super_admin en
+la visita de Market. La simulación de orden e intento se limita a la
+transacción de prueba. Conservar checkout cerrado. Comparar los resultados
+con [EC-F1-09](../evidence/ecommerce-f1-09-shared-inventory-20261212.md) y repetir al integrar los pedidos.
+
+## Carrito y cotización · EC-F1-10
+
+Entrar por el contrato HTTP del storefront en Nest y PostgreSQL
+descartables. Ejecutar `npm run test:business-ecommerce-cart:integration`
+desde Server. Usar las [dos tiendas de ensayo](../features/nodia-ecommerce/implementation/commerce-pilot-profile.md)
+y un contexto por invitado. Las acciones de operador se comprueban con
+sesiones sintéticas de autorización. La visita de comprador por navegador
+corresponde a EC-F1-13. No habilitar pedidos ni exponer credenciales del renderer.
+[Resultados de laboratorio](../evidence/ecommerce-f1-10-cart-quotes-20261212.md).
+
+| Caso | Verificación |
+| --- | --- |
+| ECO-CAR-01 · Configuración | Guardar y publicar entrega e impuestos. Comprobar versión, recibo, revocación, comercio ajeno, solapamiento, tasas y ubicación. Un borrador no cambia la tarifa efectiva. |
+| ECO-CAR-02 · Invitado | Probar modo cerrado, credencial de renderer, origen, CSRF, cookie, alta simultánea, pérdida de respuesta, ETag ausente y vencido, límites e independencia entre sesiones. Reemplazar el carrito exige versión posterior. |
+| ECO-CAR-03 · Importes | Cotizar despacho y retiro de Naranjo y despacho de Bruma. Comparar bruto, descuento, entrega, neto, IVA, total, fechas y reparto por unidad. Distinguir gratuidad, destino ausente, restricción y zona sin servicio. |
+| ECO-CAR-04 · Cambios | Cambiar oferta, tarifa, impuestos, stock y publicación. La opción vieja queda inválida, el resumen previo permanece intacto y se puede retirar una línea oculta. Reutilizar la clave con otra dirección devuelve conflicto. |
+| ECO-CAR-05 · Concurrencia | Abrir una reserva externa sobre el último stock mientras se cotiza. Observar la espera SQL y el saldo actualizado. Expirar durante la espera. Comprobar que cotizar no reserva ni descuenta, no vende y mantiene el bootstrap cerrado. |
+| ECO-CAR-06 · Recuperación | Aislar dirección, invalidar cookie, expirar, purgar con dos workers y retener cotización aceptada y carrito bloqueado. Verificar inmutabilidad de revisión y snapshot, reversión vacía y protección de historial. |
+
+## Pedido e intento de invitado · EC-F1-11
+
+Ejecutar `npm run test:business-ecommerce-attempts:integration` en Server.
+Usar Nest y PostgreSQL descartables, las dos tiendas de laboratorio y
+conexiones sintéticas. Verificar bootstrap cerrado al terminar y destruir
+los recursos. [Evidencia](../evidence/ecommerce-f1-11-guest-attempts-20261212.md).
+
+| Caso | Verificación |
+| --- | --- |
+| ECO-ATT-01 · Revalidación | Cambiar precio con el SKU bloqueado, vencer el resumen y cruzar tienda y sesión. Exigir una aceptación nueva y comprobar el reemplazo persistido cuando sea calculable. |
+| ECO-ATT-02 · Atomicidad | Repetir la clave en paralelo, perder una respuesta y cambiar el cuerpo. Forzar fallos antes de la reserva y al commit. Contar pedidos, intentos, reservas, recibos y tareas. |
+| ECO-ATT-03 · Datos | Comparar vendedor, políticas, importes, líneas y cantidades con la cotización y la reserva. Verificar custodia del contacto y domicilio e inmutabilidad del pedido. |
+| ECO-ATT-04 · Autorización | Confrontar dos aperturas y dos canjes. Verificar CSRF, origen, CSP, no-store, pausa, cambio de secreto, enlace de consulta sin permiso de pago, pérdida de sesión y reemplazo del carrito. |
+| ECO-ATT-05 · Última unidad | Enfrentar dos visitantes y un visitante con POS en ambos órdenes. Comprobar saldo y variantes afectadas. |
+| ECO-ATT-06 · Recuperación | Competir conversión y vencimiento. Recuperar un lease previo al envío. Simular pérdida después del envío. Exigir una liberación, bloqueo ante incertidumbre y revisión al agotarse la observación. |
+
+## Sesiones Fintoc · EC-F1-12A
+
+En Server ejecutar `npm run test:business-ecommerce-fintoc:integration`.
+Usar sólo PostgreSQL descartable, transporte local y claves efímeras
+generadas por la prueba. [Resultados y límites](../evidence/ecommerce-f1-12a-fintoc-local-20261212.md).
+
+| Caso | Verificación |
+| --- | --- |
+| ECO-FIN-01 · Conexión | Sin cuenta, en modo incorrecto, con clave real simulada o con identidad ajena se bloquea la llamada antes de enviar. |
+| ECO-FIN-02 · Sesión | Usar las cotizaciones CLP de Naranjo y Bruma, confirmar referencias y verificar plazo, modo, importe y destino del alta. |
+| ECO-FIN-03 · Aislamiento | Cortar el transporte tras crear. Recuperar el mismo efecto. Impedir la expiración desde otra cuenta o intento. |
+| ECO-FIN-04 · Expiración | Expirar y observar por ID. Una repetición del alta tras expirar no entrega un enlace aunque repita el recibo de creación. |
+| ECO-FIN-05 · Incertidumbre | Validar errores de transporte, 429, cuerpos rotos, destinos ajenos, respuestas incoherentes y pago pendiente al finalizar el checkout. |
+| ECO-FIN-06 · Cierre | Revisar cada pedido, reserva, tarea, lanzamiento y bootstrap. Confirmar cierre de listeners y base de pruebas. |
+
+## Intentos de pago Fintoc · EC-F1-12B
+
+Repetir el comando de EC-F1-12A y ejecutar `npm run test -- src/ecommerce/checkout/fintoc`
+en Server. El simulador de HTTP queda limitado a loopback. [Resultados](../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md).
+
+| Caso | Verificación |
+| --- | --- |
+| ECO-FIN-07 · Lectura | Con tarjeta y transferencia validar importe CLP, modo, tienda, sesión y medio. Comparar sesión, intento financiero y sesión mediante GET. Repetir el éxito sin nuevos efectos. |
+| ECO-FIN-08 · Espera | Simular una sesión finalizada con autorización o pago pendientes. Diferenciar éxito posterior, rechazo y fallo del intento. |
+| ECO-FIN-09 · Abandono | Cerrar antes de empezar y durante el pago. Mantener la evidencia hasta expiración explícita. Distinguir el abandono informado por el proveedor. |
+| ECO-FIN-10 · Incertidumbre | Sustituir intento, estado, modo, medio, monto o moneda. Simular resultado indeterminado, pérdida de respuesta y 429. Exigir lectura incierta sin reenvío automático. |
+| ECO-FIN-11 · Aislamiento | Denegar acceso cruzado al intento. Excluir datos del pagador, tokens y referencias bancarias del resultado. Comprobar pedido, reserva, tarea, stock, movimientos y cierre de compras en ambas tiendas. |
+
+## Webhooks y conciliación local · EC-F1-12C
+
+En Server ejecutar `npm run test:business-ecommerce-fintoc:integration`
+y `npm run test -- src/ecommerce/checkout/fintoc`. Repetir las integraciones
+de intentos e inventario en bases independientes. Mantener las claves
+efímeras, la ruta de recepción y el proveedor simulado dentro del laboratorio.
+[Resultados](../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md).
+
+| Caso | Verificación |
+| --- | --- |
+| ECO-FIN-12 · Autenticidad | Probar los bytes exactos, secreto de otro endpoint, tiempo firmado fuera de tolerancia, cuerpo excesivo y modo o recurso incompatibles. |
+| ECO-FIN-13 · Persistencia | Impedir el commit mediante bloqueo. Exigir 503 y cero señales. Reenviar en paralelo y confirmar un solo registro antes de 204 sin consultar el pago desde la petición. |
+| ECO-FIN-14 · Identidad | Reintentar un pago recibido antes de verificar el vínculo. Repetir un ID en dos comercios. Rechazar una colisión de tipo o recurso dentro de la misma conexión. |
+| ECO-FIN-15 · Conciliación | Entregar un pendiente tardío y un fallo incompatible con un éxito verificado. Conservar lecturas, abrir revisión y mantener el pedido sin confirmar. |
+| ECO-FIN-16 · Recuperación | Interrumpir al observador con la tarea tomada. Probar recuperación sin webhook, respuesta tardía de otra generación y una señal durante un GET. |
+| ECO-FIN-17 · Plazos | Probar 429 con espera mínima, presupuesto agotado y vencimiento. Rechazar consultas adicionales fuera de plazo y proteger la evidencia de una reversión destructiva. |
+| ECO-FIN-18 · Reserva | Hacer competir la expiración de checkout e inventario con una conversión tardía. Repetir la expiración y verificar un único efecto por reserva. |
+
+## Reembolsos y confirmación del pedido · EC-F1-12D y E
+
+Ejecutar en Server `npm run test:business-ecommerce-fintoc:integration`
+con Node 24 y Docker. El comando prueba el simulador, compila Server y
+ejercita A a D y E en bases descartables separadas. Repetir las integraciones
+de intentos e inventario y las pruebas de Ecommerce.
+[Evidencia de D y E](../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md).
+
+| Caso | Verificación |
+| --- | --- |
+| ECO-FIN-19 · Importe | Solicitar dos parciales sobre tarjeta y competir por el último saldo reembolsable. Rechazar importe excesivo, identidad ajena y clave reutilizada con otro importe. |
+| ECO-FIN-20 · Respuesta perdida | Cortar la respuesta al alta. Exigir recuperación explícita con la misma clave y lectura actual. Comprobar una sola devolución y traza de ambos resultados. |
+| ECO-FIN-21 · Fondos | En transferencia probar cancelación, fallo y total pendiente por falta de saldo. Incorporar ventas simuladas del medio correcto. Conciliar importes y comisiones por separado. |
+| ECO-FIN-22 · Consumidor | Duplicar el envío del pedido y hacer competir los consumidores. Simular pérdida al crear, indisponibilidad al leer y cambio de generación. Bloquear la apertura al comprador. |
+| ECO-FIN-23 · Atomicidad | Forzar fallo SQL al registrar los efectos tras convertir stock. Verificar reversión completa y recuperación sin otra petición al proveedor. Repetir señal de éxito. |
+| ECO-FIN-24 · Cierre negativo | Observar rechazo, abandono con sesión aún abierta y sesión expirada sin pago. Verificar disponibilidad del carrito y un solo cierre de reserva. |
+| ECO-FIN-25 · Pago tardío | Competir con expiración, obtener otra reserva y confirmar. Probar última unidad ocupada y SKU suspendido. Conservar el pago sin despacho cuando no se pueda convertir. |
+| ECO-FIN-26 · Revisión | Simular cancelación admitida y contradicción posterior al éxito. Preservar evidencia, evitar cargos o movimientos adicionales y registrar tareas locales sin emitir avisos ni documentos. |
+
+## EC-F1-13 · Compra invitada local
+
+Ejecutar con datos sintéticos desde la ficha de cada tienda, sin sesión
+de cuenta en el navegador del comprador. Usar la [preparación y resultados](../evidence/ecommerce-f1-13-storefront-purchase-local-20261212.md).
+No configurar Fintoc ni abrir compras públicas.
+
+| Caso | Comprobación |
+| --- | --- |
+| ECO-BUY-01 · Disponibilidad | Pausar el piloto y revisar carrito. Reanudar, probar dirección sin cobertura y comprobar que sólo se ofrecen alternativas devueltas. Agotar la cantidad disponible en Bruma. |
+| ECO-BUY-02 · Dos pestañas | Modificar cantidad y precio. Quitar desde otra pestaña con versión anterior. Exigir 412, diferencia de precio y acción explícita para aplicar otra vez. |
+| ECO-BUY-03 · Cotización | Probar correo inválido y corte de red. Reintentar sin perder datos, cambiar ubicación y comprobar que se invalida la revisión. Cambiar precio al confirmar y exigir otra aceptación. |
+| ECO-BUY-04 · Recuperación | Perder el recibo después del commit y confirmar desde otra pestaña. Comprobar un intento, recuperación desde el carrito y limpieza de un falso éxito en la URL. |
+| ECO-BUY-05 · Pago | Contrastar la confirmación simulada, el total en CLP, la captura y el movimiento de inventario. Revisar soporte, privacidad del HTML y cabeceras tras recargar. |
+| ECO-BUY-06 · Enlace | Denegar pedido ajeno y canje cruzado. Canjear en otro perfil autorizado, verificar retiro del fragmento y denegar reutilización y acceso vencido. |
+| ECO-BUY-07 · Retiro | Omitir dirección. Probar rechazo, vencimiento y revisión. Contrastar reserva, carrito y ausencia de captura en cada caso. |
+| ECO-BUY-08 · Pasarela | Verificar en móvil el envío explícito de un único formulario al destino sintético. Volver atrás y recargar sin repetir el lanzamiento. Cerrar el laboratorio. |
+
+## EC-F1-14 · Pedidos y entregas
+
+Usar el [laboratorio de pedidos](../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md) con Server compilado,
+PostgreSQL descartable, dos tiendas, operador y colaborador sintéticos.
+Mantener el pago externo desconectado y las compras reales cerradas.
+
+| Caso | Comprobación |
+| --- | --- |
+| ECO-ORD-01 | Consultar página, cursor, orden y filtros combinados. Medir el plan con 5.000 pedidos y exigir una consulta de lista. |
+| ECO-ORD-02 | Denegar petición ajena, revocar permisos entre comandos y verificar el acceso separado a datos privados, búsqueda e intento. Rotar la clave local. |
+| ECO-ORD-03 | Preparar, despachar y entregar. Rechazar otra modalidad, fechas fuera de secuencia y enlace ajeno. Forzar fallo de aviso y revisar rollback, reintento y auditoría. |
+| ECO-ORD-04 | Preparar retiro, marcar disponibilidad y recoger con verificación manual. Probar evidencia incompleta y bloqueo de cancelación tras traspaso. |
+| ECO-ORD-05 | Cancelar antes de exposición y tras envío. Hacer competir cancelación, despacho y cobro. Contrastar reserva, stock, recibo y revisión de reembolso. |
+| ECO-ORD-06 | Consultar el pedido como invitado en móvil y escritorio. Comparar historial, entrega y seguimiento con administración. Descartar datos privados en enlaces y eventos. |
+| ECO-ORD-07 | Reconstruir desde el snapshot, probar reversión con datos operativos y cerrar navegador, listeners y contenedores efímeros. |
+
+## EC-F1-15 · Devoluciones y reembolsos
+
+[Laboratorio de posventa](../evidence/ecommerce-f1-15-aftercare-local-20261212.md). Ejecutar con dos tiendas
+sintéticas, servidor compilado y PostgreSQL temporal. Conservar el piloto
+cerrado fuera de la instancia de prueba y usar sólo el transporte simulado.
+
+| Caso | Comprobación |
+| --- | --- |
+| ECO-RET-01 | Abrir una devolución con dos operadores concurrentes. Rechazar líneas ajenas, duplicadas o en exceso. Comprobar la revisión y la revocación de permisos incluso al repetir un recibo. |
+| ECO-RET-02 | Recibir por lotes. Reintegrar, suspender el SKU, conservar la inspección y resolver tras reactivarlo. Contrastar movimientos únicos, merma y saldo financiero. |
+| ECO-RET-03 | Cotizar por unidad y sólo flete. Contrastar descuento, reparto de impuestos y exención. Denegar cotización vencida, ajena, alterada u obsoleta y competir por el saldo final. |
+| ECO-RET-04 | Interrumpir el alta del trabajo. Perder la respuesta del proveedor y recuperar con la misma clave. Contar operaciones y descartar reposición automática. |
+| ECO-RET-05 | Cancelar con y sin débito, rechazar un reembolso y solicitar otro. Exigir cierre físico cuando corresponda. Verificar la captura tardía sin movimiento de stock. |
+| ECO-RET-06 | Alterar el importe observado. Bloquear el rechazo de unidades comprometidas y revisar sólo con GET. Interrumpir el registro fiscal y comprobar que la recuperación confirme una vez el asiento, aviso y ajuste pendiente. |
+| ECO-RET-07 | Recargar el pedido en móvil y escritorio antes y después del reembolso. Verificar entrega, devolución y pago independientes, sin referencias ni datos privados de operación. Cerrar navegador, procesos y PostgreSQL. |
+
+## EC-F1-16 · Conciliación de liquidaciones y reportes
+
+Usar el [laboratorio financiero](../evidence/ecommerce-f1-16-settlements-local-20261212.md) y el perfil de Bruma.
+Aislar dos tiendas, una venta presencial y el transporte simulado.
+
+| Caso | Comprobación |
+| --- | --- |
+| ECO-SET-01 | Probar cuenta ajena, límite de carga, revocación, dos altas simultáneas, reintento con contenido cambiado, formato futuro y vencimiento de fuente cifrada. |
+| ECO-SET-02 | Interrumpir la segunda inserción. Verificar rollback y recuperación con dos consumidores. Repetir archivo y filas en otro orden. Comprobar huella y un único hecho. |
+| ECO-SET-03 | Comparar dos cobros con un abono y un reembolso en período posterior. Verificar ajuste tardío, neto, ceros, nulos y ausencia de doble conteo. |
+| ECO-SET-04 | Forzar cuenta distinta con igual ID, falta de fila, importe inválido, diferencia de moneda y monto, comisión ausente. Paginar, filtrar, reobservar y resolver con evidencia. Verificar historial y versión. |
+| ECO-SET-05 | Comparar los tres ejes y el CSV al cambiar el offset. Verificar límites de fecha, 5.000 y 5.001 hechos, celdas de fórmula, acceso y auditoría sin PII. |
+| ECO-SET-06 | Importar abono de pedido pendiente. Verificar que POS, pedidos, pagos y stock se mantienen, no se consulta al proveedor y la purga conserva evidencia. Probar reversión y cerrar PostgreSQL. |
+
+## EC-F1-17 · Avisos y documentos fiscales
+
+Usar [el laboratorio de comunicaciones](../evidence/ecommerce-f1-17-communications-local-20261212.md) con Naranjo y Bruma.
+
+| Caso | Comprobación |
+| --- | --- |
+| ECO-COM-01 | En escritorio y móvil, revisar vendedor y soporte, abrir con teclado y descargar las condiciones. Cotejar texto. Cambiar oferta y comprobar que se exige aceptación nueva. |
+| ECO-COM-02 | Confirmar, revisar pago, despachar, entregar, preparar retiro, retirar, cancelar y reembolsar parcialmente. Verificar los siete avisos, huella y copia del contrato. Canjear en otro perfil, probar tienda incorrecta, repetición y caducidad. |
+| ECO-COM-03 | Competir por el trabajo y el reenvío. Perder la respuesta y cortar persistencia tras aceptar el mensaje. Observar por referencia con firma falsa y válida. Verificar un único envío por trabajo y la separación de estados. |
+| ECO-COM-04 | Fallar identidad y transporte, corregir, reenviar y provocar rebote. Comprobar supresión, permisos revocados, cursor ajeno, destinatario enmascarado, auditoría y ausencia de contenido privado en recibos. |
+| ECO-COM-05 | Registrar boleta y nota de crédito, voucher y reversa. Comparar importes y entrega. Probar comprobante ajeno, faltante, tardío, folio duplicado, respuesta perdida y ajuste con otro reembolso. Comprobar que pagos, pedidos y stock se conservan. Verificar rollback y cierre. |
+
+## EC-F1-18 · Panel de pedidos y operación
+
+Abrir Negocios, elegir Naranjo y entrar en Market → Ecommerce como
+`super_admin` del ensayo. Usar [los datos y casos integrados](../evidence/ecommerce-f1-18-market-operations-local-20261212.md).
+Para permisos de menor alcance usar otra sesión de laboratorio.
+
+| Caso | Comprobación |
+| --- | --- |
+| ECO-OPS-01 | Activar Pedidos por teclado. Probar lista vacía, primera lectura fallida, respuesta inválida y reintento. Filtrar por referencia y fecha, paginar y entrar al detalle. Al volver conserva filtros, cursor y foco. Probar tarjetas en móvil y tabla desde 600 px. |
+| ECO-OPS-02 | Preparar, despachar, entregar y retirar. Simular una segunda revisión y perder un acuse. Conservar campos, releer revisión, reenviar con la misma clave y comprobar un solo evento. Verificar estados y trazabilidad en detalle. |
+| ECO-OPS-03 | Confirmar una cancelación con y sin cobro. En el caso pagado, registrar devolución y disposición, cotizar, confirmar reembolso y cerrar sólo tras verificar el importe completo. Para devolución parcial, cotejar líneas e importe con el recibo y el historial. |
+| ECO-OPS-04 | Reenviar un aviso confirmado y registrar el documento fiscal con evidencia de ensayo. Simular evidencia incorrecta. Comprobar que el diálogo conserva campos y distingue registro, trabajo pendiente, entrega y resultado incierto. |
+| ECO-OPS-05 | Generar informe con monto CLP y descargar CSV. Importar extracto, observar recibo y fila con problema. Buscar la referencia exacta, revisar una discrepancia con motivo y consultar su constancia. Comprobar que no se emite otro cobro. |
+| ECO-OPS-06 | Registrar solicitud de privacidad con referencia de ensayo, verificar, revisar y registrar decisión. Probar filtros, revisión concurrente e historial. El estado de una decisión pendiente no equivale a borrado o artefacto emitido. |
+| ECO-OPS-07 | Probar acceso directo con otro negocio, colaborador con lectura parcial, revocación de permiso y dos pestañas. Cerrar laboratorio y contrastar roles, estado y resultados con Server. |
+
+## EC-F1-19 · Candidato comercial F1.2/F1.3
+
+Identificar los builds de Server, Market y vitrina antes de cada ronda.
+Usar PostgreSQL desechable y Naranjo y Bruma con hosts HTTPS de ensayo.
+Abrir Negocios y Market con una cuenta activa de `super_admin`. Abrir
+cada compra desde un perfil invitado separado. Los colaboradores y las
+revocaciones se comprueban en la integración de autoridad.
+[Casos de aceptación](../features/nodia-ecommerce/implementation/verification-and-rollout.md#casos-de-aceptación-que-pasan-a-la-suite).
+
+| Casos | Repetición |
+| --- | --- |
+| EC-QA-09 a EC-QA-15 | Preparar las dos vitrinas con compras pausadas. Habilitar sólo el ensayo en memoria. Crear despacho y retiro de Naranjo y despacho de Bruma. Confirmar una tarjeta y una transferencia en el simulador, perder un recibo y comprobar que un retorno no confirmado carece de efecto. Cerrar nuevas compras. Repetir las carreras de carrito, stock, POS, OCR sintético, rechazo, expiración y cobro tardío. |
+| EC-QA-16 a EC-QA-19 | Abrir en Market los mismos pedidos. Preparar, despachar, entregar y retirar. Tramitar devolución, reembolso parcial y cancelación con reembolso total. Verificar constancia de liquidación, CSV y aviso de servicio con canje. Recargar la vitrina y cotejar posventa e historial con Market. |
+| EC-QA-20 y EC-QA-21 | Comprobar teclado, condiciones descargables, modos de carga y error y tamaño de los paneles. Medir los dos hosts con navegador frío y caliente. Comprobar el host canónico, la ausencia de cookies en el catálogo y las cabeceras privadas del flujo comercial. Registrar qué perfiles y ayudas técnicas se ejercitaron. |
+| EC-QA-22 | Restaurar un respaldo en un segundo PostgreSQL con la compra cerrada y un intento de pago abierto. Fallar una lectura del simulador y recuperar dos consumidores. Comprobar un recibo, una captura, un débito y ausencia de sesión de pago nueva. |
+| EC-QA-23 y EC-QA-24 | Revisar la privacidad de ensayo sujeta a permiso y tienda. Exportar cada tienda con montos cotejados y sin registros ajenos. Comprobar que ambas vitrinas siguen cerradas a nuevos pedidos. Eliminar los recursos del laboratorio. |
+
+La ronda local pasó las pruebas comerciales con Fintoc simulado. La
+calificación externa, los entornos de release y los efectos operativos
+de privacidad conservan sus pasos en el plan.
+[Matriz, resultados y reproducción](../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md).
+
+## EC-F1-20 · Staging comercial
+
+Usar el paquete SSR sellado y los builds de Server y Market del
+mismo SHA e intento. Ejecutar el recorrido con PostgreSQL desechable,
+hosts de ensayo y Fintoc simulado. Conservar las compras cerradas
+al inicio y al terminar.
+
+| Caso | Comprobación |
+| --- | --- |
+| ECO-STAGE-01 | Verificar el paquete antes de instalar dependencias. Probar artefacto ausente, intento incompatible, archivo modificado y control tras la adopción. |
+| ECO-STAGE-02 | Arrancar el runtime de catálogo del paquete. Cotejar canónico, TLS, assets y caché por dominio. Reiniciar, leer la revisión y comprobar que se recupera la caché del mismo runtime. |
+| ECO-STAGE-03 | Probar cierre inicial, rechazo de origen y host ajenos, CSRF y tamaño de cuerpo. Habilitar la simulación, crear tres pedidos y comprobar posventa y exportaciones separadas. Cerrar y volver a comprobar el bloqueo. |
+| ECO-STAGE-04 | Migrar el prefijo F1.1 con escrituras pausadas, fallar al confirmar, restaurar y comparar negocio, catálogo, ventas y stock con el candidato. Cerrar los recursos y registrar el recibo de CI con el alcance verificado. |
+
+[Resultados y reproducción](../evidence/ecommerce-f1-20-commercial-staging-20261212.md).
+
+## EC-F1-22 · Recuperación en laboratorio
+
+Usar Server compilado, dos tiendas sintéticas, origen y destino
+PostgreSQL desechables y el simulador. Mantener la pausa de compras
+en el destino y ejercitar la recuperación por referencia.
+
+| Caso | Comprobación |
+| --- | --- |
+| EC-QA-22 | Restaurar catálogo, inventario y pedidos de ambas tiendas desde el mismo respaldo. Observar el pago y reembolso pendientes por sus referencias originales. Comprobar un solo efecto de cada tipo, stock coherente y ausencia de nuevas operaciones de proveedor. Medir respaldo, restauración, primera lectura y conciliación. |
+| ECO-RET-04 y ECO-RET-06 | Perder la respuesta o observar un importe distinto en un reembolso. Mantenerlo en revisión y verificar un recobro de estado sin duplicar la operación. Cotejar dinero e inventario por separado. |
+| ECO-SET-02 y ECO-COM-03 | Interrumpir la importación y perder el acuse de un aviso. Recuperar un solo resultado por trabajo y conservar su historial. |
+| ECO-OPS-06 | Confirmar el aislamiento de las solicitudes de privacidad y registrar la decisión pendiente. Conservar la trazabilidad del caso. |
+| ECO-STAGE-04 | Verificar la reversión de una migración ante un fallo de transacción y su aplicación repetible sobre una copia de ensayo. |
+
+[Resultados y reproducción](../evidence/ecommerce-f1-22-recovery-lab-20261213.md).

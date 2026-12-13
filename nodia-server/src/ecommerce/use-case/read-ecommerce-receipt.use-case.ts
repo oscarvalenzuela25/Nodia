@@ -12,6 +12,7 @@ export const ecommerceStoreReceiptOperations = [
   'assign_product_categories',
   'update_store',
   'transition_store',
+  'activate_reference_store',
   'update_staff',
   'register_domain',
   'verify_domain',

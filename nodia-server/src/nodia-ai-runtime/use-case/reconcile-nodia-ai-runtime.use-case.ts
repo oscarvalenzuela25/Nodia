@@ -7,6 +7,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import { finishChatGeneration } from '../../ai-generation/chat-generation-ownership.js';
 import { lockAuthority } from '../../authorization/authority-transaction.js';
 import { AuthorizeNodiaAiUseCase } from '../../nodia-ai/use-case/authorize-nodia-ai.use-case.js';
 import type { NodiaAiActorReference } from '../../nodia-ai/types/nodia-ai-authorization.types.js';
@@ -220,6 +221,8 @@ export class ReconcileNodiaAiRuntimeUseCase {
       )
         throw new ConflictException('nodia_ai:reconciliation_changed');
       const descriptor = terminalRuntimeProofDescriptor(proof);
+      if (proof.adapterIdentity?.contractVersion === 'nodia-ai-gemini-sdk-chat/1')
+        await finishChatGeneration(manager, proof.attemptId, proof);
       if (job.run_id) {
         await manager.query(
           "UPDATE nodia_ai_runs SET state='failed',error_code=$2,completed_at=clock_timestamp() WHERE id=$1",

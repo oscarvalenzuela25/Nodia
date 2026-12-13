@@ -1,3 +1,4 @@
+import { CheckoutConflict } from '../../ecommerce/ecommerce-errors.js';
 import {
   ExceptionFilter,
   Catch,
@@ -16,6 +17,7 @@ const nodiaCvErrors = new Set([
   'auth:unauthorized',
   'core:module_access_required',
   'nodiaCv:invalid_profile_dates',
+  'nodiaCv:invalid_profile_language',
   'nodiaCv:invalid_profile_entry',
   'nodiaCv:profile_too_large',
   'nodiaCv:profile_not_found',
@@ -40,6 +42,14 @@ const nodiaCvErrors = new Set([
   'nodiaCv:pdf_text_mismatch',
   'nodiaCv:pdf_integrity_failed',
   'nodiaCv:version_not_found',
+  'nodiaCv:version_language_not_found',
+  'nodiaCv:version_languages_mismatch',
+  'nodiaCv:version_source_mismatch',
+  'nodiaCv:version_not_general',
+  'nodiaCv:version_not_offer',
+  'nodiaCv:stale_version',
+  'nodiaCv:invalid_cv_markdown',
+  'nodiaCv:profile_language_unavailable',
   'nodiaCv:version_name_conflict',
   'nodiaCv:version_already_saved',
   'nodiaCv:idempotency_conflict',
@@ -76,7 +86,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
-    if (request.path === '/api/v1/ecommerce' || request.path.startsWith('/api/v1/ecommerce/')) {
+    const privateReference = /^\/api\/v1\/ecommerce\/reference(?:\/|$)/iu.test(request.path);
+    if (privateReference || request.path === '/api/v1/ecommerce' || request.path.startsWith('/api/v1/ecommerce/')) {
+      if (privateReference) response.setHeader('X-Robots-Tag', 'noindex, nofollow');
       this.ecommerceError(exception, response);
       return;
     }
@@ -232,6 +244,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       error: code,
       message,
       ...(fields && Object.keys(fields).length > 0 ? { fields } : {}),
+      ...(exception instanceof CheckoutConflict ? exception.projection : {}),
       correlationId,
     });
   }

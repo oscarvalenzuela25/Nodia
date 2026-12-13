@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
+import { runtimeProofDescriptor } from '../../nodia-ai-runtime/use-case/runtime-reconciliation-descriptor.js';
+import { GEMINI_SDK_CHAT_CONTRACT, GEMINI_SDK_CHAT_ROUTE } from '../gemini-sdk-chat-policy.js';
+import { parseNativeTerminalProof } from '../native-terminal-proof.js';
 import { NodiaAiAdapterTransport } from '../nodia-ai-adapter.service.js';
 import {
   NodiaAiRuntimeReconciliationPort,
   type NodiaAiRuntimeProofRequest,
   type NodiaAiRuntimeTerminalProof,
-  type NodiaAiGeminiRuntimeProofRequest,
 } from '../../nodia-ai-runtime/types/reconciliation.types.js';
 
 function record(input: unknown): Record<string, unknown> | null {
@@ -13,7 +15,13 @@ function record(input: unknown): Record<string, unknown> | null {
     : null;
 }
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
-function valid(request: NodiaAiRuntimeProofRequest): asserts request is NodiaAiGeminiRuntimeProofRequest {
+function attemptPath(request: NodiaAiRuntimeProofRequest): string {
+  if (request.engine === 'agentic' &&
+    request.adapterIdentity?.providerKey === 'gemini' &&
+    request.adapterIdentity.contractVersion === GEMINI_SDK_CHAT_CONTRACT) {
+    runtimeProofDescriptor(request);
+    return `${GEMINI_SDK_CHAT_ROUTE}/attempts/${request.attemptId}`;
+  }
   if (
     request.adapterIdentity !== undefined ||
     !['web', 'agentic'].includes(request.engine) ||
@@ -23,6 +31,7 @@ function valid(request: NodiaAiRuntimeProofRequest): asserts request is NodiaAiG
     request.operationRef !== request.attemptId
   )
     throw Error('nodia_ai:invalid_reconciliation');
+  return `/nodia-ai/${request.engine}/attempts/${request.attemptId}`;
 }
 function payload(request: NodiaAiRuntimeProofRequest) {
   return {
@@ -55,8 +64,7 @@ export class ReconcileGeminiNodiaAiRuntimeUseCase extends NodiaAiRuntimeReconcil
     signal: AbortSignal,
     allowPending: boolean,
   ): Promise<NodiaAiRuntimeTerminalProof | null> {
-    valid(request);
-    const path = `/nodia-ai/${request.engine}/attempts/${request.attemptId}/reconcile`;
+    const path = `${attemptPath(request)}/reconcile`;
     let pending = false;
     const body = await (allowPending
       ? this.transport.request(path, payload(request), signal, false, (body, status) => {
@@ -74,56 +82,22 @@ export class ReconcileGeminiNodiaAiRuntimeUseCase extends NodiaAiRuntimeReconcil
       throw error;
     });
     if (allowPending && pending && body === null) return null;
-    const response = record(body);
-    const keys = [
-      'attempt_id',
-      'resource_key',
-      'session_generation',
-      'operation_ref',
-      'terminal_proof_id',
-      'process_closed',
-      'outcome',
-      'observed_at',
-    ];
-    if (
-      !response ||
-      Object.keys(response).length !== keys.length ||
-      keys.some((key) => !Object.hasOwn(response, key)) ||
-      response.attempt_id !== request.attemptId ||
-      response.resource_key !== request.resourceKey ||
-      response.session_generation !== request.sessionGeneration ||
-      response.operation_ref !== request.operationRef ||
-      typeof response.terminal_proof_id !== 'string' ||
-      !uuid.test(response.terminal_proof_id) ||
-      response.process_closed !== true ||
-      !['completed', 'abandoned_unknown'].includes(String(response.outcome)) ||
-      typeof response.observed_at !== 'string'
-    )
+    try {
+      return parseNativeTerminalProof(body, request);
+    } catch {
       throw Error('nodia_ai:invalid_terminal_proof');
-    const observedAt = new Date(response.observed_at);
-    if (
-      !Number.isFinite(observedAt.getTime()) ||
-      observedAt.getTime() > Date.now() + 5000
-    )
-      throw Error('nodia_ai:invalid_terminal_proof');
-    return Object.freeze({
-      ...request,
-      terminalProofId: response.terminal_proof_id,
-      processClosed: true,
-      outcome: response.outcome as 'completed' | 'abandoned_unknown',
-      observedAt,
-    });
+    }
   }
   async acknowledge(
     proof: NodiaAiRuntimeTerminalProof,
     signal: AbortSignal,
   ): Promise<void> {
-    valid(proof);
+    const path = attemptPath(proof);
     if (!uuid.test(proof.terminalProofId) || proof.processClosed !== true)
       throw Error('nodia_ai:invalid_terminal_proof');
     const response = record(
       await this.transport.request(
-        `/nodia-ai/${proof.engine}/attempts/${proof.attemptId}/acknowledge`,
+        `${path}/acknowledge`,
         { ...payload(proof), terminal_proof_id: proof.terminalProofId },
         signal,
       ),

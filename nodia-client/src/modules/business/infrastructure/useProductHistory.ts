@@ -3,7 +3,7 @@ import { skipToken, useInfiniteQuery } from "@tanstack/react-query";
 import { sileo } from "sileo";
 import { z } from "zod";
 import { claimHttpErrorNotification } from "../../../config/httpFeedback";
-import { canUseDemoData, demoStorageErrorKey } from "../../../demo/demoQuerySync";
+import { canUseDemoMarketData, demoStorageErrorKey } from "../../../demo/demoQuerySync";
 import useAuth from "../../../hooks/useAuth";
 import i18n from "../../../translate";
 import { BusinessDemoCatalogContext } from "./demoBusinessCatalogContext";
@@ -52,7 +52,7 @@ export function useProductHistory(businessId: string, productId: string) {
   const catalog = useContext(BusinessDemoCatalogContext);
   const { user, sessionVersion, isSessionActive } = useAuth();
   const enabled = Boolean(businessId && productId && (catalog
-    ? catalog.businessId === businessId && canUseDemoData()
+    ? catalog.businessId === businessId && canUseDemoMarketData()
     : isSessionActive && user?.id));
   const query = useInfiniteQuery({
     queryKey: catalog
@@ -83,7 +83,7 @@ export function useProductHistory(businessId: string, productId: string) {
 
   const { error } = query;
   useEffect(() => {
-    if (!catalog || !error || !canUseDemoData()) return;
+    if (!catalog || !error || !canUseDemoMarketData()) return;
     const key = catalog.errorKey(error) ?? demoStorageErrorKey(error);
     if (key && claimHttpErrorNotification(error)) sileo.error({ title: i18n.t(key) });
   }, [catalog, error]);

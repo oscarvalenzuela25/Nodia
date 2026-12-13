@@ -736,6 +736,66 @@ HTTP-01 externo, HTTPS externo con cadena/SAN IP validados, renovación simulada
 y última recarga exitosa. Ver [evidencia R01](../../docs/evidence/production-https-ip-20261110-r01.json).
 No interpretar este corte como garantía de futuras renovaciones ni como API lista.
 
+## Origen HTTPS de Nodia Ecommerce
+
+`api.nodia-tools.cv` resuelve al VPS por un registro A DNS only.
+El vhost `nodia-ecommerce-origin.conf` usa el certificado
+`nodia-ecommerce-origin` de Certbot. El puerto 80 entrega el
+challenge desde el webroot de Certbot. El puerto 443 permite
+GET y HEAD en `/api/v1/ecommerce/storefront/` con upstream local
+en el puerto 3000 y caché desactivada. La petición exige la
+credencial del renderer.
+
+El drop-in `60-ecommerce-storefront.conf` de `nodia-api` carga
+`/etc/nodia/ecommerce-storefront.env`, propiedad de root y modo
+0600. El valor se comparte mediante el binding secreto de
+Pages del ambiente productivo. La cuenta de operación usa la
+sesión administrativa privada. Tras cambiar un binding
+verificar el proyecto, el dominio y el ID canónico de Pages.
+
+El bootstrap devuelve `404` con la clave correcta mientras el
+hostname no tenga una tienda asignada. Sin clave se obtiene
+`403`. Comprobar también
+que la entrada anterior de la API sigue en `200`. Después de un
+reinicio, verificar el HTTP efectivo durante la ventana de
+arranque. En esta ronda se observaron 29 segundos.
+[Recibo del origen](../../docs/evidence/ecommerce-f1-21-custom-domain-preview-20261211.md#origen-https-de-producción-después-de-reautenticar).
+
+### Seed de Ecommerce de referencia
+
+EC-F1-21B incorpora la migración aditiva `1794380000000`. Una vez
+aplicada y verificado Core, ejecutar el seed únicamente en la instalación
+de referencia. Usar el release compilado, las variables de conexión
+explícitas de ese ambiente y `BOOTSTRAP_SUPER_ADMIN_EMAIL` de la cuenta
+`super_admin` activa.
+
+```sh
+node dist/ecommerce/seed-ecommerce-reference.cli.js
+```
+
+La primera ejecución devuelve `created` y las siguientes `verified`
+con el mismo negocio. Confirmar que el dueño abre Market con Ecommerce
+inactivo. La acción de Market crea y selecciona el borrador.
+La repetición del seed conserva el estado configurado. Una identidad
+distinta se reporta como conflicto de propietario y requiere revisar
+la configuración de Core. La reversión de código conserva la tabla
+aditiva cuando ya existe el negocio protegido.
+[Contrato de referencia](../../docs/features/nodia-ecommerce/implementation/reference-template-and-demo.md#contrato-de-activación-de-referencia).
+
+La instalación de referencia usa `ECOMMERCE_REFERENCE_MARKET_ONLY=true`
+en el entorno privado de Server. El dueño con rol activo `super_admin`
+abre el Market con Server. Los otros accesos de Market Ecommerce van a
+la demo de navegador.
+[QA del Market](../../docs/evidence/ecommerce-reference-pilot-market-20261213.md).
+
+La vista embebida usa el alias dedicado
+`https://ec-f1-21e-reference.nodia-ecommerce-pilot.pages.dev` en
+`VITE_ECOMMERCE_DEMO_ORIGIN` con `VITE_DEMO_MODE=true`. Verificar
+`frame-ancestors` para el origen exacto de Client antes de activar la
+configuración. CI y CD ligan esa configuración al artefacto de Client.
+La promoción de Ecommerce queda en pausa.
+[Flujo de ramas](../../docs/mvp/99-production-deployment-and-cicd-plan.md#3-ramas-y-promoción-de-versiones).
+
 ## Sesión administrativa compartida
 
 El usuario pide operación autónoma con paso a paso en Obsidian. sudo-rs0.2.13
@@ -1082,6 +1142,66 @@ TeacherPurposeQualification, API/worker activos. La sesión autenticada y el
 catálogo no suplen esa evidencia. Actualizar primero el backend/esquema mediante
 el flujo de release autorizado y después calificar la selección exacta; no copiar
 recibos de laboratorio ni conceder disponibilidad desde Client. [verificación consolidada](../../docs/mvp/96-nodia-teacher-implementation-plan.md#verificación-local-y-diagnóstico-de-producción--2026-11-13).
+
+## Configuración de Ecommerce y validación del VPS · 2026-12-12
+
+El [intento 1 de CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/1)
+de `198b69466` se detuvo en la consulta inicial con `backend_status_failed`.
+La identidad restringida devolvió `installed_service_changed_or_overridden`.
+El inventario de la API incluía `60-ecommerce-storefront.conf`, instalado
+para el origen de la tienda. La unidad base y las extensiones registradas
+seguían en sus rutas. La comprobación falló antes de generar artefactos.
+
+El operador [refresh-storefront.py](refresh-storefront.py) registra
+exclusivamente la plantilla revisada de la API en `settings.json` mediante
+`ecommerce_storefront_dropin_sha256`. El updater verifica el archivo de
+entorno con metadatos de sistema, sin leer la credencial. Exige propietario
+y grupo root, modo 0600, archivo regular no vacío y ruta protegida. El
+worker y el registro de consumidores de IA conservan su inventario.
+El control se mantiene cerrado para cualquier otro nombre, contenido,
+unidad o permiso. El instalador inicial sin esta huella sigue rechazando
+la extensión. Revisar el inventario de `ai-runtime/register-consumers.py`
+antes de una futura reinstalación de esos consumidores.
+
+### Procedimiento histórico del operador
+
+La intervención ya se aplicó en el VPS. La integración en
+`development` registra el verificador y sus pruebas.
+El operador histórico conserva las huellas de los archivos revisados
+del commit [4023cd5a5](https://github.com/oscarvalenzuela25/Nodia/commit/4023cd5a590ca0c0c61e1d99ba294fb6989e955d).
+En ese recibo, `update-backend.py` corresponde a ese commit exacto.
+
+1. Verificar el estado real por SSH restringido y confirmar el rechazo
+   anterior. Contrastar la versión activa, la unidad y los archivos de
+   configuración mediante la sesión administrativa de confianza. No
+   extraer variables ni secretos. Verificar la huella del operador antes
+   de ejecutar sus bytes con Python aislado en la sesión autenticada.
+2. Preparar un directorio privado con los dos helpers `refresh-production-cd.py`
+   y `refresh-post-migration-cd.py`, el `update-backend.py` revisado y
+   `storefront-adoption.json`. El manifiesto de versión 1 lleva
+   `schema_version`, `expected_current` (source_sha, package_tree_sha256,
+   release_id) y `previous_assets` con los SHA-256 revisados de los cinco
+   archivos del updater y los cuatro del transporte. Verificar los bytes
+   contra la revisión desplegada antes de construir el manifiesto.
+3. Ejecutar primero con `--bundle DIRECTORIO --manifest-sha256 SHA256`.
+   Debe devolver `storefront_dry_run`. Sólo entonces repetir con
+   `--apply` para ese mismo paquete. Bajo ambos locks, el operador revisa
+   versión, integridad del árbol, operaciones previas, unidades, procesos
+   y API local. Guarda originales y manifiesto en el directorio privado
+   `storefront-refresh-<sha256>` del estado del updater. Reemplaza el
+   updater y su configuración, y verifica el receptor instalado y los PID
+   antes de guardar `receipt.json`. Ante un intento incompleto, inspeccionar
+   los originales y el estado efectivo bajo los mismos locks. No reenviar
+   la operación ni borrar el registro para permitir un reintento.
+4. Comprobar `deployment_ready`, `blocked=false`, versión y procesos
+   por la identidad de Actions. Cerrar la autorización temporal de sudo.
+   Reanudar la CI fallida cuando master conserve el SHA revisado.
+
+La intervención verificó la versión `78694c918` antes y después, con los
+mismos PID de API y worker. No se reiniciaron servicios ni se ejecutaron
+migraciones durante la corrección. El [intento 2](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/2)
+pasó la consulta inicial. El resultado de cada despliegue se acredita por
+separado con su recibo.
 
 ## Baseline de CD y configuraciones registradas de IA — 2026-11-13
 

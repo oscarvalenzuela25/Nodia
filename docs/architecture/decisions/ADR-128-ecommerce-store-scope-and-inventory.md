@@ -1,6 +1,7 @@
 # ADR-128 — Ámbito de tienda e inventario para Nodia Ecommerce
 
 > Estado propuesto. Administración y preparación de vitrina calificadas en EC-F0-07.
+> Cierre técnico comercial actualizado el 2026-12-12. Implementación en laboratorio pendiente.
 > Fecha 2026-12-04.
 > Alcance administrativo y recomendación de render actualizados el 2026-12-07.
 
@@ -182,6 +183,57 @@ Las reservas de inventario, el retorno de pago y la operación del
 comercio conservan su calificación por carril después de validar la
 vitrina. EC-F1-09 requiere la evidencia de EC-F0-04.
 
+## Resultado de EC-F0-04 — 2026-12-12
+
+El candidato en PostgreSQL mantiene `Product.stock` como saldo operativo
+y registra cada compromiso sobre la posición de negocio, ubicación y
+SKU. Los escritores toman Product en orden numérico ascendente. En
+`READ COMMITTED`, la suma de compromisos y el reloj de vigencia se leen
+en una sentencia posterior al último lock. La transacción que esperó
+puede entonces observar la reserva que confirmó su competidora.
+[Aislamiento en PostgreSQL 16](https://www.postgresql.org/docs/16/transaction-iso.html#XACT-READ-COMMITTED) ·
+[Reloj de PostgreSQL 16](https://www.postgresql.org/docs/16/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT).
+
+Se conserva el inventario compartido como candidato para implementar
+en EC-F1-09. Las rutas nativas actuales validan contra el saldo
+operativo aunque hayan esperado por Product. La integración debe
+alcanzar los puertos de POS y Product, las altas y cambios de
+elegibilidad de Productos desde propuestas autorizadas, y OCR en el
+mismo manager que factura y Caja. Probar las FK contra los locks de
+Business, Store y revisión editorial. Si se confirma un escritor
+incompatible, se evalúa la ubicación exclusiva con transferencias.
+El ensayo carece de efecto sobre la habilitación de compras y el
+estado propuesto de este ADR.
+[Matriz de escritores y carreras](../../evidence/ecommerce-f0-04-shared-inventory-20261212.md).
+
+## Resultado comercial de EC-F0-07 — 2026-12-12
+
+Para EC-F1-09 implementar la opción B con Product como saldo único y
+sumar compromisos por negocio, ubicación y SKU. La observación de
+[F0-04](../../evidence/ecommerce-f0-04-shared-inventory-20261212.md)
+descarta confiar en el lock nativo sin una lectura posterior. La
+integración comprende también permisos de inventario, apertura
+idempotente en `shadow`, censo de escritores, drenaje y control de las
+FK y del outbox editorial. Sin cobertura completa se mantiene cerrada
+la compra. La alternativa de ubicación exclusiva exige transferencias
+trazadas y una nueva evaluación de conservación de unidades.
+
+El [control de F0-07](../../evidence/ecommerce-f0-07-commerce-handoff-20261212.md)
+comprobó en esquema reducido el vínculo de reserva al intento y pedido,
+la identidad de variante y las restituciones parciales. Para F1-11 usar
+la FK desde la reserva al par intento/pedido. Cada propósito tiene una
+reserva por intento. La conversión tardía usa los datos del pedido.
+El [contrato de F1-09](../../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#modelo-e-invariantes)
+fija las claves y el orden de los escritores.
+
+[F0-05](../../evidence/ecommerce-f0-05-payment-qualification-20261212.md)
+y [ADR-134](ADR-134-ecommerce-first-payment-lane.md) separan el reloj
+del compromiso y el estado del PSP. El [perfil de F0-06](../../features/nodia-ecommerce/implementation/commerce-pilot-profile.md)
+aporta datos sintéticos. El [traspaso](../../features/nodia-ecommerce/implementation/f0-commerce-handoff.md)
+delimita el desarrollo y las pruebas de F1.2. El comercio productivo y
+la recuperación tras restaurar una copia requieren pruebas propias.
+La referencia conserva el corte estable en pausa y compras deshabilitadas.
+
 ## Consecuencias
 
 - Provisionar un segundo cliente exige configuración, dominio y credenciales
@@ -191,10 +243,19 @@ vitrina. EC-F1-09 requiere la evidencia de EC-F0-04.
   conciliación de saldos y estrategia de corte por alcance.
 - El diseño suma obligaciones de enrutamiento, TLS, aislamiento de caché,
   versionado de tema, capacidad compartida y recuperación por tienda.
-- F0 comprueba la última unidad entre POS y web, pago tardío, solicitudes de
+- La verificación de F0 y F1 abarca la última unidad entre POS y web, pago tardío, solicitudes de
   un ID, objeto o recibo de otro comercio, revocación de dominio con caché,
   convergencia de un trabajo reintentado y restauración aislada de intentos
   externos que quedan por conciliar.
+
+## Verificación del inventario en laboratorio · 2026-12-12
+
+[EC-F1-09](../../evidence/ecommerce-f1-09-shared-inventory-20261212.md) integró los escritores nativos
+bajo el lock de Product. PostgreSQL relee compromisos en otra sentencia
+con READ COMMITTED y reloj de base. El diario conserva la apertura por
+ubicación y SKU. La activación por negocio requiere conciliar, drenar
+versiones antiguas y repetir QA con los consumidores comerciales.
+El estado de la decisión se conserva.
 
 ## Referencias
 

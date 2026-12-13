@@ -17,7 +17,10 @@ const orders: DiagramTable = {
 };
 const accounts: DiagramTable = {
   ...orders, id: "1", name: "accounts", x: 1900, y: -610, collapsed: true,
-  fields: [{ ...field, name: "account_key", primary: true }, { ...field, id: "1", name: "tenant_key" }],
+  fields: [
+    { ...field, name: "account_key", primary: true }, { ...field, id: "1", name: "tenant_key" },
+    { ...field, id: 2, name: "unlinked_account_field" },
+  ],
 };
 const blank = createEmptyDiagram({ id: "visual-fixture", name: "ملف & <diagram> 💡\u0000", database: "postgresql" });
 const document: DiagramDocument = {
@@ -59,9 +62,12 @@ it("renders the complete visible scene and composite connector independently of 
   expect(svg.querySelectorAll("[data-entity=table]")).toHaveLength(2);
   expect([...svg.querySelectorAll("[data-entity=table] text")].some((node) => node.textContent === "VARCHAR(48)")).toBe(true);
   const path = svg.querySelector("[data-entity=relationship] path")?.getAttribute("d");
-  expect(path?.match(/M /g)).toHaveLength(2);
+  expect(path?.match(/M /g)).toHaveLength(5);
   expect(path).toContain(" H ");
-  expect(xml).not.toContain("account_key");
+  expect(xml).toContain("account_key");
+  expect(xml).not.toContain("unlinked_account_field");
+  expect([...svg.querySelectorAll("[data-entity=relationship] text")].map(({ textContent }) => textContent))
+    .toEqual(["n", "1", "order account"]);
   expect(xml).toContain(options.divider);
   expect(svg.querySelector("image, script, foreignObject, [href]")).toBeNull();
 });

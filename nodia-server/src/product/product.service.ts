@@ -13,6 +13,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, type EntityManager } from 'typeorm';
 import { Product } from './entities/product.entity.js';
+import { applyCatalogBalanceChanges } from '../ecommerce/inventory/business-balance.js';
 import { ProductLog } from './entities/product-log.entity.js';
 import { normalizeProductAlias } from './product-alias.js';
 import { applyProductLookupFilters } from './product-lookup-filters.js';
@@ -908,11 +909,15 @@ export class ProductService {
       }
       return async () => {
         try {
+          const logIds = await applyCatalogBalanceChanges(manager, actor.userId, 'ocr_adjust', locked, allStages);
           const saved = await this.persist(() => products.save(allStages.map((entry) => entry.candidate)));
           await logs.save(saved.flatMap((product, index) => {
             const { source, changedFields } = allStages[index];
             if (source === 'publication' && !changedFields.length) return [];
-            return [logs.create(productSnapshot(product, source, actor.userId, changedFields))];
+            const log = logs.create(productSnapshot(product, source, actor.userId, changedFields));
+            const logId = logIds.get(product.id);
+            if (logId) log.id = logId;
+            return [log];
           }));
           return saved.slice(0, staged.length).map(({ id, version }) => ({ id, version }));
         } catch (error) {
@@ -1267,7 +1272,7 @@ export class ProductService {
     const derived = source === 'publication' ? [] : await this.stageCatalogPriceUpdates(
       manager, locked, [stage], [updateDto], reviewedNativeTarget,
     );
-    return this.persistProductUpdate(manager, stage, derived, source, current);
+    return this.persistProductUpdate(manager, locked, stage, derived, source, current);
   }
 
   async updateProductDetail({
@@ -1316,6 +1321,7 @@ export class ProductService {
     }
     return this.persistProductUpdate(
       manager,
+      locked,
       stage,
       derived,
       source,
@@ -1326,6 +1332,7 @@ export class ProductService {
 
   private async persistProductUpdate(
     manager: EntityManager,
+    locked: ReadonlyMap<string, Product>,
     stage: ProductStage,
     derived: readonly StagedPriceProduct[],
     source: 'update' | 'publication' | 'image',
@@ -1334,10 +1341,13 @@ export class ProductService {
   ): Promise<Product> {
     const products = manager.getRepository(Product);
     const logs = manager.getRepository(ProductLog);
+    const logIds = await applyCatalogBalanceChanges(manager, actor.userId, 'manual_adjust', locked, [stage]);
     const savedProduct = await this.persist(() => products.save(stage.candidate));
     const log = logs.create(
       productSnapshot(savedProduct, source, actor.userId, stage.changedFields, imageId),
     );
+    const logId = logIds.get(savedProduct.id);
+    if (logId) log.id = logId;
     if (derived.length) {
       const savedTargets = await this.persist(() => products.save(derived.map(({ candidate }) => candidate)));
       await logs.save([log, ...savedTargets.map((product, index) => logs.create(
@@ -1379,10 +1389,16 @@ export class ProductService {
       manager, locked, updates, bulkDto.items, reviewedNativeTarget,
     );
     const stages = [...updates, ...derived];
+    const logIds = await applyCatalogBalanceChanges(manager, current.userId, 'manual_adjust', locked, stages);
     const savedProducts = await this.persist(() => products.save(stages.map(({ candidate }) => candidate)));
-    await productLogs.save(savedProducts.map((product, index) => productLogs.create(
-      productSnapshot(product, stages[index].source, current.userId, stages[index].changedFields),
-    )));
+    await productLogs.save(savedProducts.map((product, index) => {
+      const log = productLogs.create(
+        productSnapshot(product, stages[index].source, current.userId, stages[index].changedFields),
+      );
+      const logId = logIds.get(product.id);
+      if (logId) log.id = logId;
+      return log;
+    }));
     return savedProducts.slice(0, updates.length).map((product) => this.productResponse(product));
   }
 

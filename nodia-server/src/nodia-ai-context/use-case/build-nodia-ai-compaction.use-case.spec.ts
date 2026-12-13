@@ -69,6 +69,19 @@ describe('BuildNodiaAiCompactionUseCase', () => {
     const geminiTransportReply = { kind: 'answer', text: JSON.stringify(summary()) };
     expect(builder.parse({ ...fixture(), text: geminiTransportReply.text })).toEqual(summary());
   });
+  it('uses the SDK finish text for the same grounded JSON contract', () => {
+    const builder = new BuildNodiaAiCompactionUseCase(policy);
+    const input = fixture();
+    const request = JSON.parse(builder.execute(input, 'gemini_sdk_finish').prompt);
+    expect(request.instructions).toContain('Llama a finish una vez');
+    expect(request.instructions).toContain('en su argumento text exclusivamente el objeto JSON');
+    expect(request.instructions).toContain('No consultes datos ni ejecutes acciones.');
+    expect(request.response_schema).toEqual(JSON.parse(builder.execute(input, 'plain_text').prompt).response_schema);
+    const text = JSON.stringify(summary());
+    expect(builder.parse({ ...input, text })).toEqual(summary());
+    expect(() => builder.parse({ ...input, text: JSON.stringify({ text }) }))
+      .toThrow('nodia_ai:compaction_invalid');
+  });
   it.each([undefined, null, 'unknown_transport'])('rejects an omitted or unrecognized response transport %s instead of assuming Gemini', transport => {
     expect(() => new BuildNodiaAiCompactionUseCase(policy).execute(fixture(), transport as never)).toThrow('nodia_ai:compaction_invalid');
   });

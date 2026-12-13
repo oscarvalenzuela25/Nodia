@@ -43,6 +43,7 @@ import {
 import type { ReserveNodiaAiRuntimeSlotUseCase } from '../../nodia-ai-runtime/use-case/reserve-nodia-ai-runtime-slot.use-case.js';
 import type { ReleaseNodiaAiRuntimeSlotUseCase } from '../../nodia-ai-runtime/use-case/release-nodia-ai-runtime-slot.use-case.js';
 import type { NodiaAiRuntimePolicy } from '../../nodia-ai-runtime/config/runtime-policy.js';
+import { terminalRuntimeProofDescriptor } from '../../nodia-ai-runtime/use-case/runtime-reconciliation-descriptor.js';
 import type {
   NodiaAiClaim,
   NodiaAiStageContext,
@@ -477,6 +478,39 @@ function applyCodexIdentity(f: ReturnType<typeof fixture>) {
   return f;
 }
 
+function applyGeminiSdkIdentity(f: ReturnType<typeof fixture>) {
+  const adapterIdentity = {
+    providerKey: 'gemini',
+    contractVersion: 'nodia-ai-gemini-sdk-chat/1',
+    connectionId: f.claim.run.selection_snapshot.connection_id,
+  } as const;
+  f.claim.attempt.id = '4f38c773-074e-4690-9a34-180221b742b8';
+  f.reservation.operationRef = f.claim.attempt.id;
+  Object.assign(f.observation, {
+    source: 'gemini_sdk_live_session_and_catalog',
+    adapterContractVersion: adapterIdentity.contractVersion,
+    adapterIdentity,
+    supportsTools: true,
+  });
+  f.claim.run.context_manifest.adapter_identity = {
+    provider_key: adapterIdentity.providerKey,
+    contract_version: adapterIdentity.contractVersion,
+    connection_id: adapterIdentity.connectionId,
+  };
+  f.claim.run.context_manifest.tool_selection_profile = { profile_id: 'product_catalog_reads' };
+  f.claim.run.context_manifest.tool_selection = {
+    schema_version: 1,
+    phase: 'execution',
+    catalog_hash: 'a'.repeat(64),
+  };
+  Object.assign(f.proof, {
+    attemptId: f.claim.attempt.id,
+    operationRef: f.claim.attempt.id,
+    adapterIdentity,
+  });
+  return adapterIdentity;
+}
+
 describe('Process NodiaAI stage', () => {
   function imageFixture() {
     const attachments = {
@@ -838,6 +872,33 @@ describe('Process NodiaAI stage', () => {
   function codexFixture() {
     return applyCodexIdentity(fixture());
   }
+  it('routes SDK product callbacks and rejects a cancelled POST permit', async () => {
+    const f = fixture();
+    const identity = applyGeminiSdkIdentity(f);
+    const product = { id: 'prod-1', name: 'Arroz', effective_price: 900 };
+    const call = { callId: 'product-page', name: 'nodia_products_list', arguments: { limit: 1 } };
+    const meta = { total_items: 1, total_pages: 1 };
+    f.tools.execute.mockResolvedValue({ data: [product], meta });
+    f.adapter.execute.mockImplementationOnce(async (request: NodiaAiAdapterRequest) => {
+      expect(request.adapterIdentity).toEqual(identity);
+      const cancelled = AbortSignal.abort();
+      await expect(request.onProviderDispatch!(1, cancelled)).rejects.toThrow('lease_lost');
+      await expect(request.onToolCall!(call, f.context.signal)).resolves.toEqual({
+        data: [{ name: 'Arroz', effective_price: 900 }],
+        meta,
+      });
+      return {
+        kind: 'answer',
+        text: 'Respuesta sintética',
+        terminalProof: f.proof,
+      };
+    });
+    const outcome = await f.subject.execute(f.claim, f.context);
+    expect(outcome.status).toBe('completed');
+    expect(f.tools.execute).toHaveBeenCalledExactlyOnceWith(f.claim, f.context, call);
+    expect(f.query.mock.calls.some(([sql]) => sql.includes('FROM ai_generation_operations o'))).toBe(false);
+  });
+
   it('binds Codex observation identity before dispatch and routes callbacks through fenced checkpoints and the common gateway', async () => {
     const f = codexFixture(),
       signal = f.context.signal;
@@ -915,6 +976,7 @@ describe('Process NodiaAI stage', () => {
     await f.subject.execute(f.claim, f.context);
     const request = f.adapter.execute.mock.calls[0][0] as NodiaAiAdapterRequest;
     expect(request.onToolCall).toBeUndefined();
+    expect(request.onProviderDispatch).toBeUndefined();
     await request.onProtocolProgress!(7, f.context.signal, 2);
     expect(f.tools.progress).toHaveBeenCalledExactlyOnceWith(
       f.claim,
@@ -1841,6 +1903,165 @@ describe('AI-34 compaction orchestration', () => {
       created_at: new Date(),
     };
   }
+  it('compacts SDK context with one fenced text-only dispatch and the exact v4 proof', async () => {
+    const f = longFixture();
+    const identity = applyGeminiSdkIdentity(f);
+    f.claim.run.selection_snapshot.effort_id = 'fixture-medium';
+    Object.assign(f.manager, { queryRunner: { isTransactionActive: true } });
+    f.adapter.measureContext.mockRejectedValueOnce(
+      new NodiaAiAdapterError('context_limit', 'not_dispatched'),
+    );
+    const original = f.query.getMockImplementation()!;
+    f.query.mockImplementation(async (sql, args) => {
+      if (sql.includes('FROM ai_generation_operations o'))
+        return [{
+          phase: 'dispatch_armed',
+          reserved_exchanges: 1,
+          started_exchanges: 0,
+          exchange_limit: 3,
+        }];
+      if (sql.includes("UPDATE ai_generation_operations SET phase='transport_open'"))
+        return [{ id: f.claim.attempt.id }];
+      return original(sql, args);
+    });
+    f.adapter.execute.mockImplementationOnce(async (request: NodiaAiAdapterRequest) => {
+      expect(request).toMatchObject({
+        selection: f.claim.run.selection_snapshot,
+        adapterIdentity: identity,
+        sessionGeneration: f.observation.sessionGeneration,
+        configurationGeneration: f.observation.configurationGeneration,
+        tools: [],
+        geminiSdkToolProfile: 'business_reads',
+        onLeaseCheck: expect.any(Function),
+      });
+      expect(request).not.toHaveProperty('onToolCall');
+      expect(request).not.toHaveProperty('attachments');
+      expect(request).not.toHaveProperty('imageGeneration');
+      expect(request.canonicalPrompt).not.toContain('historical-audio');
+      expect(request.canonicalPrompt).not.toContain('¿Qué falta definir?');
+      await request.onProviderDispatch!(1, f.context.signal);
+      return { kind: 'answer', text: JSON.stringify(compacted()), terminalProof: f.proof };
+    });
+    const outcome = await f.subject.execute(f.claim, f.context);
+    expect(outcome).toMatchObject({
+      status: 'continue',
+      nextStage: 'inference',
+      terminalProof: f.proof,
+    });
+    const [request] = f.adapter.execute.mock.calls[0];
+    expect(f.adapter.measureContext).toHaveBeenLastCalledWith(
+      {
+        selection: request.selection,
+        canonicalPrompt: request.canonicalPrompt,
+        tools: [],
+        geminiSdkToolProfile: 'business_reads',
+      },
+      f.context.signal,
+    );
+    expect(f.armDispatch).toHaveBeenCalledExactlyOnceWith(
+      request.selection,
+      expect.objectContaining({ adapterIdentity: identity }),
+      expect.any(Function),
+    );
+    const permit = f.query.mock.calls.find(([sql]) =>
+      sql.includes("UPDATE ai_generation_operations SET phase='transport_open'"),
+    );
+    expect(permit?.[1]).toEqual([f.claim.attempt.id, 1, 'dispatch_armed', 1, 0]);
+    expect(f.query.mock.calls.some(([sql]) =>
+      sql.includes('SET provider_dispatches_used=provider_dispatches_used+1'),
+    )).toBe(false);
+    expect(f.snapshots.insert).not.toHaveBeenCalled();
+    if ('persist' in outcome) await outcome.persist?.(f.manager);
+    expect(f.snapshots.insert).toHaveBeenCalledExactlyOnceWith(
+      f.manager,
+      expect.objectContaining({ throughSeq: '1', sourceHash: f.sourceHash, summary: compacted() }),
+    );
+    expect(f.release.execute).toHaveBeenCalledExactlyOnceWith(
+      f.claim,
+      expect.objectContaining({ adapterIdentity: identity }),
+      f.proof,
+      f.manager,
+    );
+    expect(terminalRuntimeProofDescriptor(f.proof)).toMatchObject({
+      schema_version: 4,
+      runtime: { attempt_id: f.claim.attempt.id, connection_id: identity.connectionId },
+    });
+    expect(f.attachments.content).not.toHaveBeenCalled();
+    expect(f.tools.execute).not.toHaveBeenCalled();
+    expect(f.adapter.execute).toHaveBeenCalledOnce();
+  });
+
+  it.each(['unproven outcome', 'wrong operation'] as const)(
+    'does not publish SDK compaction with %s',
+    async (reason) => {
+      const f = longFixture();
+      applyGeminiSdkIdentity(f);
+      Object.assign(f.proof, reason === 'unproven outcome'
+        ? { outcome: 'abandoned_unknown' }
+        : { operationRef: '5c66aaca-87ab-4235-ad00-c6f0d13016c3' });
+      expect(await f.subject.execute(f.claim, f.context)).toMatchObject({ status: 'unknown' });
+      expect(f.adapter.execute).toHaveBeenCalledOnce();
+      expect(f.snapshots.insert).not.toHaveBeenCalled();
+      expect(f.release.execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a prefix beyond the SDK compaction limit before reservation', async () => {
+    const f = longFixture();
+    applyGeminiSdkIdentity(f);
+    f.adapter.measureContext.mockRejectedValue(
+      new NodiaAiAdapterError('context_limit', 'not_dispatched'),
+    );
+    await expect(f.subject.execute(f.claim, f.context)).rejects.toThrow('nodia_ai:context_limit');
+    expect(f.adapter.measureContext).toHaveBeenCalledTimes(2);
+    expect(f.reserve.execute).not.toHaveBeenCalled();
+    expect(f.armDispatch).not.toHaveBeenCalled();
+    expect(f.adapter.execute).not.toHaveBeenCalled();
+  });
+
+  it('requires the SDK compaction ACK before observing and sends only the validated memory and tail', async () => {
+    const f = longFixture('inference');
+    applyGeminiSdkIdentity(f);
+    f.claim.run.context_manifest.compaction = { through_seq: '1' };
+    f.snapshots.latest.mockResolvedValue(storedSnapshot(f));
+    f.historyReader.load.mockImplementation(async (_manager, input) => {
+      expect(input.afterSeq).toBe('1');
+      return { history: [f.history[1]], throughSeq: '2', complete: true };
+    });
+    let acknowledged = false;
+    const original = f.query.getMockImplementation()!;
+    f.query.mockImplementation(async (sql, args) =>
+      sql.includes('o.acknowledged_at IS NOT NULL AS acknowledged')
+        ? [{ acknowledged, acknowledgement_id: acknowledged ? null : 'compaction-ack-job' }]
+        : original(sql, args),
+    );
+    f.cleanupProofs.execute.mockResolvedValueOnce({ processed: 1, settled: 0 });
+    await expect(f.subject.execute(f.claim, f.context)).rejects.toMatchObject({
+      errorCode: 'nodia_ai:runtime_busy',
+      retryable: true,
+    });
+    expect(f.adapter.observe).not.toHaveBeenCalled();
+    expect(f.armDispatch).not.toHaveBeenCalled();
+    f.cleanupProofs.execute.mockImplementationOnce(async () => {
+      acknowledged = true;
+      return { processed: 1, settled: 1 };
+    });
+    f.adapter.execute.mockResolvedValueOnce({ kind: 'answer', text: 'Respuesta al turno', terminalProof: f.proof });
+    expect(await f.subject.execute(f.claim, f.context)).toMatchObject({ status: 'completed' });
+    expect(f.cleanupProofs.execute.mock.calls).toEqual([
+      ['compaction-ack-job'],
+      ['compaction-ack-job'],
+    ]);
+    expect(f.cleanupProofs.execute.mock.invocationCallOrder[1]).toBeLessThan(
+      f.adapter.observe.mock.invocationCallOrder[0],
+    );
+    const prompt = JSON.parse(f.adapter.execute.mock.calls[0][0].canonicalPrompt);
+    expect(prompt.conversation_memory).toEqual(compacted());
+    expect(prompt.messages).toEqual([{ role: 'user', content: '¿Qué falta definir?' }]);
+    expect(f.snapshots.insert).not.toHaveBeenCalled();
+    expect(f.adapter.execute).toHaveBeenCalledOnce();
+  });
+
   function compactionProtocolFixture() {
     const f = longFixture();
     applyCodexIdentity(f);
@@ -2619,6 +2840,46 @@ describe('AI-32 native attachment dispatch fences', () => {
     });
     return { ...f, attachments };
   }
+  it('carries an SDK PDF through only with a fresh exact MIME proof', async () => {
+    const f = nativeFixture(true, 'pdf');
+    const identity = applyGeminiSdkIdentity(f);
+    f.claim.job.stage_key = 'context';
+    const assembled = await f.subject.execute(f.claim, f.context);
+    expect(assembled.status).toBe('continue');
+    if (assembled.status !== 'continue') throw Error('Expected persisted context');
+    await assembled.persist!(f.manager);
+    expect(f.attachments.content).not.toHaveBeenCalled();
+    expect(f.adapter.measureContext).toHaveBeenLastCalledWith(
+      expect.objectContaining({ attachments: [{ kind: 'pdf' }] }),
+      f.context.signal,
+    );
+
+    f.claim.job.stage_key = 'inference';
+    Object.assign(f.observation, { verifiedAttachmentMediaTypes: [] });
+    await expect(f.subject.execute(f.claim, f.context)).rejects.toThrow('nodia_ai:modality_unavailable');
+    expect(f.attachments.content).not.toHaveBeenCalled();
+    expect(f.armDispatch).not.toHaveBeenCalled();
+    expect(f.adapter.execute).not.toHaveBeenCalled();
+
+    Object.assign(f.observation, { verifiedAttachmentMediaTypes: ['application/pdf'] });
+    expect(await f.subject.execute(f.claim, f.context)).toMatchObject({ status: 'completed' });
+    expect(f.adapter.measureContext).toHaveBeenLastCalledWith(
+      expect.objectContaining({ attachments: [{ kind: 'pdf', media_type: 'application/pdf' }] }),
+      f.context.signal,
+    );
+    expect(f.adapter.execute).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        adapterIdentity: identity,
+        attachments: [{
+          kind: 'pdf',
+          media_type: 'application/pdf',
+          sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+          content_base64: Buffer.from('synthetic decoded document').toString('base64'),
+        }],
+      }),
+      f.context.signal,
+    );
+  });
   it('carries an accepted Codex image through context measurement, persistence and fenced inference with its exact MIME', async () => {
     const f = nativeFixture(true, 'image');
     applyCodexIdentity(f);

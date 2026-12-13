@@ -1,4 +1,5 @@
 import { NODIA_CV_CONTROLLER, NODIA_CV_ROUTE } from '../nodia-cv/types/nodia-cv-profile.types.js';
+import { ecommerceReferenceSettingsRoute } from '../ecommerce/reference/reference-settings.constants.js';
 
 export type HttpModulePolicy = {
   routes: readonly string[];
@@ -29,6 +30,44 @@ const ecommerceOperations = new Set([
   'GET stores/:storeId',
   'PATCH stores/:storeId',
   'POST stores/:storeId/transitions',
+  'PUT stores/:storeId/reference-activation',
+  'GET stores/:storeId/inventory',
+  'GET stores/:storeId/orders',
+  'GET stores/:storeId/orders/:orderId',
+  'POST stores/:storeId/orders/:orderId/fulfillment/start',
+  'POST stores/:storeId/orders/:orderId/fulfillment/dispatch',
+  'POST stores/:storeId/orders/:orderId/fulfillment/deliver',
+  'POST stores/:storeId/orders/:orderId/fulfillment/ready-for-pickup',
+  'POST stores/:storeId/orders/:orderId/fulfillment/collect',
+  'POST stores/:storeId/orders/:orderId/cancellation',
+  'POST stores/:storeId/orders/:orderId/returns',
+  'POST stores/:storeId/orders/:orderId/returns/:returnId/receive',
+  'POST stores/:storeId/orders/:orderId/returns/:returnId/resolve',
+  'POST stores/:storeId/orders/:orderId/refunds/quotes',
+  'POST stores/:storeId/orders/:orderId/refunds',
+  'POST stores/:storeId/refunds/:refundId/reconcile',
+  'GET stores/:storeId/orders/:orderId/notifications',
+  'POST stores/:storeId/orders/:orderId/notifications/:notificationId/resend',
+  'GET stores/:storeId/orders/:orderId/fiscal-documents',
+  'POST stores/:storeId/orders/:orderId/fiscal-documents',
+  'GET stores/:storeId/privacy-requests',
+  'POST stores/:storeId/privacy-requests',
+  'GET stores/:storeId/privacy-requests/:requestId',
+  'POST stores/:storeId/privacy-requests/:requestId/transitions',
+  'GET stores/:storeId/settlement-accounts',
+  'POST stores/:storeId/settlement-imports',
+  'GET stores/:storeId/settlement-imports',
+  'GET stores/:storeId/settlement-imports/:importId',
+  'GET stores/:storeId/reconciliation/cases',
+  'POST stores/:storeId/reconciliation/cases/:caseId/resolve',
+  'GET stores/:storeId/reports/financial-summary',
+  'GET stores/:storeId/reports/financial-export',
+  'GET stores/:storeId/delivery-config',
+  'PUT stores/:storeId/delivery-config',
+  'POST stores/:storeId/delivery-config/publications',
+  'GET stores/:storeId/tax-config',
+  'PUT stores/:storeId/tax-config',
+  'POST stores/:storeId/tax-config/publications',
   'GET stores/:storeId/staff',
   'PUT stores/:storeId/staff/:userId',
   'GET stores/:storeId/domains',
@@ -45,6 +84,17 @@ const ecommerceOperations = new Set([
   'GET stores/:storeId/content/brand-images',
   'GET stores/:storeId/content/brand-images/:imageId',
   'GET stores/:storeId/categories',
+  'GET stores/:storeId/collections',
+  'GET stores/:storeId/collections/:collectionId',
+  'GET stores/:storeId/collections/:collectionId/preview',
+  'POST stores/:storeId/collections',
+  'PUT stores/:storeId/collections/:collectionId',
+  'POST stores/:storeId/collections/:collectionId/publications',
+  'GET stores/:storeId/attributes',
+  'PUT stores/:storeId/attributes',
+  'POST stores/:storeId/attributes/publications',
+  'GET stores/:storeId/listings/:listingId/attributes',
+  'PUT stores/:storeId/listings/:listingId/attributes',
   'POST stores/:storeId/categories',
   'GET stores/:storeId/categories/:categoryId',
   'PATCH stores/:storeId/categories/:categoryId',
@@ -75,6 +125,13 @@ const ecommerceOperations = new Set([
 ]);
 const ecommerceAssignmentPath = 'ecommerce/businesses/:businessId/products/:productId/category-assignment';
 
+const ecommerceReferenceOperations = new Set([
+  'GET settings',
+  'PUT settings/scenario',
+  'GET storefront',
+  'GET storefront/media/:id/:digest',
+]);
+
 const nodiaCvOperations = new Set([
   'GET profiles',
   'GET profiles/:id',
@@ -101,6 +158,12 @@ const nodiaCvOperations = new Set([
   'DELETE versions/:id',
   'GET versions/:id/pdf',
   'GET versions/:id/preview',
+  'GET versions/:id/content',
+  'PATCH versions/:id/content',
+  'POST versions/:id/replace',
+  'POST versions/:id/duplicate',
+  'POST versions/:id/sync',
+  'PATCH versions/:id/publication',
 ]);
 
 const ownWebPushOperations = new Set([
@@ -212,6 +275,12 @@ function policyForPath(
     return handlerPaths.length === 1 &&
       ecommerceOperations.has(`${method} ${normalize(handlerPaths[0])}`)
       ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === 'ecommerce/reference') {
+    return handlerPaths.length === 1 &&
+      ecommerceReferenceOperations.has(`${method} ${normalize(handlerPaths[0])}`)
+      ? { routes: [ecommerceReferenceSettingsRoute], match: 'all' }
       : undefined;
   }
   if (path === ecommerceAssignmentPath) {

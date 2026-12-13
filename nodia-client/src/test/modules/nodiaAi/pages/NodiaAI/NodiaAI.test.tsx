@@ -1002,9 +1002,11 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     expect(writes[1].body.parts).toEqual(writes[0].body.parts);
   });
 
-  it("explains an unresolved turn on the same account and retains the draft without resending", async () => {
+  it.each([
+    ["nodia_ai:reconciliation_pending", "Otro turno de tu cuenta está pendiente de conciliación. Tu mensaje sigue en el borrador."],
+    ["nodia_ai:invoice_ocr_image_required", "Adjunta una imagen PNG, JPEG o WebP para extraer los datos de la factura con Gemini."],
+  ])("explains %s and retains the draft without resending", async (code, title) => {
     admitAction = config => {
-      const code = "nodia_ai:reconciliation_pending";
       const conflict = response(config, { error: {
         code, message_key: code, field_errors: [], retry_action: "manual_after_review", correlation_id: run.run_id,
       } });
@@ -1015,9 +1017,7 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     await user.type(input, "Conservar este borrador");
     vi.mocked(sileo.error).mockClear();
     await user.click(screen.getByRole("button", { name: "Enviar mensaje" }));
-    await waitFor(() => expect(sileo.error).toHaveBeenCalledWith({
-      title: "Otro turno de tu cuenta está pendiente de conciliación. Tu mensaje sigue en el borrador.",
-    }));
+    await waitFor(() => expect(sileo.error).toHaveBeenCalledWith({ title }));
     expect(sileo.error).toHaveBeenCalledTimes(1);
     expect(input).toHaveValue("Conservar este borrador");
     expect(writes).toHaveLength(1);

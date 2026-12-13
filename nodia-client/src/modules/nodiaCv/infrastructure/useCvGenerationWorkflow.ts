@@ -24,14 +24,24 @@ import {
   type CvReviewSave,
 } from "./generationSchema";
 import type { ProfileRecord } from "./profileSchema";
-import { clearCvReceipt, cvRecoveryKeys, discardOtherCvReceipt, rememberCvReceipt } from "./receiptStorage";
+import {
+  clearCvReceipt,
+  cvReceiptFingerprint,
+  cvReceiptReferences,
+  discardOtherCvReceipt,
+  rememberCvReceipt,
+} from "./receiptStorage";
 import { profileAccessDenied, profileWriteMayHaveCommitted, useProfileScope } from "./profiles";
 
-type Intent = { input: CvGenerationInput; profile: ProfileRecord };
+type Intent = { input: CvGenerationInput; profile: ProfileRecord; fingerprint: string };
 export type CvGenerationView = TrackedCvGeneration & { profile: ProfileRecord };
 export type CvReviewTarget = Pick<CvGenerationView, "intent" | "receipt">;
 type UncertainAdmission = { intent: Intent; receiptMissing: boolean };
 type PriorRequest = { state: "working" } | { state: "missing"; key: string };
+
+function canContinueBatch(receipt: CvGeneration) {
+  return receipt.state === "queued" || receipt.state === "running" || receipt.state === "ready";
+}
 
 export function cvHttpStatus(error: unknown) {
   return isAxiosError(error) ? (error.response?.status ?? null) : null;
@@ -55,7 +65,7 @@ export function useCvGenerationWorkflow(
   const [clock, setClock] = useState(Date.now);
   const mounted = useRef(true);
   const recovering = useRef<AbortController | null>(null);
-  const localReceipts = useRef(new Set<string>());
+  const localReceipts = useRef(new Map<string, string | undefined>());
   const status = useCvGenerationStatus(tracked, observeStatus);
   const startRequest = useMutation({
     mutationFn: (input: CvGenerationInput) => startCvGeneration(input, scope[2]),
@@ -160,18 +170,25 @@ export function useCvGenerationWorkflow(
     if (actorId) clearCvReceipt(actorId, key);
   };
 
+  const remember = (key: string, pendingFingerprint?: string) => {
+    localReceipts.current.set(key, pendingFingerprint);
+    if (actorId) rememberCvReceipt(actorId, key, pendingFingerprint);
+  };
+
   const submit = async (intent: Intent, signal: AbortSignal, keepKeyOnFailure = false) => {
-    localReceipts.current.add(intent.input.request_key);
-    if (actorId) rememberCvReceipt(actorId, intent.input.request_key);
+    const key = intent.input.request_key;
+    remember(key, intent.fingerprint);
     setAdmissionError(null);
     try {
       const value = await startRequest.mutateAsync(intent.input);
-      if (!sameActor()) return;
+      if (!sameActor()) return false;
+      remember(key);
       if (!signal.aborted) accept(intent, value);
-      else if (value.state === "ready" || value.state === "failed") forget(intent.input.request_key);
+      else if (value.state === "ready" || value.state === "failed") forget(key);
       sileo.success({ title: i18n.t("nodiaCv:generation_accepted") });
+      return !signal.aborted && canContinueBatch(value);
     } catch (error) {
-      if (!sameActor()) return;
+      if (!sameActor()) return false;
       if (!signal.aborted) setAdmissionError(error);
       const message: unknown = isAxiosError(error) ? error.response?.data?.message : null;
       if (intent.input.selection.mode === "agentic" && (
@@ -187,67 +204,113 @@ export function useCvGenerationWorkflow(
       if (profileWriteMayHaveCommitted(error)) {
         if (!signal.aborted) setUncertain({ intent, receiptMissing: false });
       } else if (message === "nodiaCv:request_key_conflict") {
+        remember(key);
         if (!signal.aborted) setUncertain(null);
-      } else if (!uncertain && !keepKeyOnFailure) {
-        forget(intent.input.request_key);
+      } else if (!keepKeyOnFailure) {
+        forget(key);
       }
       reportError(error);
+      return false;
     } finally {
       startRequest.reset();
     }
   };
 
-  const startGeneration = async (input: Omit<CvGenerationInput, "request_key">, profile: ProfileRecord, resumeKey?: string) => {
+  const startGeneration = async (input: Omit<CvGenerationInput, "request_key">, profile: ProfileRecord) => {
     const identity = cvInputIdentity(input);
-    if (uncertain || working || hasUnknown(identity)) return;
+    if (uncertain || working || hasUnknown(identity)) return false;
     const controller = beginCommand();
-    if (!controller) return;
+    if (!controller) return false;
     setPriorRequest(null);
     setAdmissionError(null);
     try {
-      let verifiedMissingKey: string | undefined;
-      const keys = new Set([...cvRecoveryKeys(actorId), ...localReceipts.current]);
-      for (const key of keys) {
+      const fingerprint = await cvReceiptFingerprint(identity);
+      if (!sameActor() || controller.signal.aborted) return false;
+      const references = new Map(
+        cvReceiptReferences(actorId).map(({ requestKey, pendingFingerprint }) => [requestKey, pendingFingerprint]),
+      );
+      for (const [key, pendingFingerprint] of localReceipts.current) {
+        if (!references.has(key)) references.set(key, pendingFingerprint);
+      }
+      for (const [key, pendingFingerprint] of references) {
+        if (pendingFingerprint && pendingFingerprint !== fingerprint) continue;
         let previous: { input: CvGenerationIntent; receipt: CvGeneration };
         try {
           previous = receipt && key === tracked?.intent.request_key
             ? { input: tracked.intent, receipt }
             : await restoreCvGeneration(key, scope[2], controller.signal);
         } catch (error) {
-          if (!sameActor() || controller.signal.aborted) return;
+          if (!sameActor() || controller.signal.aborted) return false;
           if (cvHttpStatus(error) === 410) {
             forget(key);
             continue;
           }
           if (cvHttpStatus(error) === 404) {
-            // The earlier request can still commit. Explicit continuation uses
-            // its own key so the server can recognize or reject that intent.
-            if (key === resumeKey) {
-              verifiedMissingKey = key;
-              continue;
+            if (pendingFingerprint) {
+              setUncertain({ intent: { input: { ...input, request_key: key }, profile, fingerprint }, receiptMissing: true });
+            } else {
+              setPriorRequest({ state: "missing", key });
             }
-            setPriorRequest({ state: "missing", key });
           } else {
             setAdmissionError(error);
           }
           reportError(error);
-          return;
+          return false;
         }
-        if (!sameActor() || controller.signal.aborted) return;
+        if (!sameActor() || controller.signal.aborted) return false;
+        const matches = cvInputIdentity(previous.input) === identity;
+        if (pendingFingerprint) {
+          remember(key);
+          if (matches) {
+            accept({ input: previous.input, profile }, previous.receipt);
+            return canContinueBatch(previous.receipt);
+          }
+        }
         const state = previous.receipt.state;
         if (state === "ready" || state === "failed") forget(key);
-        else if (cvInputIdentity(previous.input) === identity) {
+        else if (matches) {
           if (state === "unknown") accept({ input: previous.input, profile }, previous.receipt);
           else setPriorRequest({ state: "working" });
-          return;
+          return false;
         }
       }
-      if (!controller.signal.aborted) {
-        await submit({
-          input: { ...input, request_key: verifiedMissingKey ?? crypto.randomUUID() },
-          profile,
-        }, controller.signal, Boolean(verifiedMissingKey));
+      return await submit({
+        input: { ...input, request_key: crypto.randomUUID() },
+        profile,
+        fingerprint,
+      }, controller.signal);
+    } catch (error) {
+      if (sameActor() && !controller.signal.aborted) {
+        setAdmissionError(error);
+        reportError(error);
       }
+      return false;
+    } finally {
+      finishCommand();
+    }
+  };
+
+  const checkPrior = async () => {
+    if (priorRequest?.state !== "missing") return;
+    const controller = beginCommand();
+    if (!controller) return;
+    const { key } = priorRequest;
+    setAdmissionError(null);
+    try {
+      const { receipt: previous } = await restoreCvGeneration(key, scope[2], controller.signal);
+      if (!sameActor() || controller.signal.aborted) return;
+      if (previous.state === "ready" || previous.state === "failed") forget(key);
+      setPriorRequest(null);
+    } catch (error) {
+      if (!sameActor() || controller.signal.aborted) return;
+      const status = cvHttpStatus(error);
+      if (status === 410) {
+        forget(key);
+        setPriorRequest(null);
+      } else if (status !== 404) {
+        setAdmissionError(error);
+      }
+      reportError(error);
     } finally {
       finishCommand();
     }
@@ -262,8 +325,8 @@ export function useCvGenerationWorkflow(
     try {
       const recovered = await restoreCvGeneration(intent.input.request_key, scope[2], controller.signal);
       if (!sameActor() || controller.signal.aborted) return;
+      remember(intent.input.request_key);
       if (cvInputIdentity(recovered.input) !== cvInputIdentity(intent.input)) {
-        // A different original request won a reused legacy key.
         setUncertain(null);
         return;
       }
@@ -322,8 +385,7 @@ export function useCvGenerationWorkflow(
       if (latest.state !== "ready" || latest.review?.revision !== revision) return "stale";
 
       forget(base.intent.request_key);
-      localReceipts.current.add(next.intent.request_key);
-      if (actorId) rememberCvReceipt(actorId, next.intent.request_key);
+      remember(next.intent.request_key);
       accept({ input: next.intent, profile: visible.profile }, next.receipt);
       return "applied";
     } catch (error) {
@@ -375,10 +437,8 @@ export function useCvGenerationWorkflow(
     clearPresentation,
     applyEdit,
     hasUnknown,
-    generate: (input: Omit<CvGenerationInput, "request_key">, profile: ProfileRecord) => startGeneration(input, profile),
-    resumeMissing: (input: Omit<CvGenerationInput, "request_key">, profile: ProfileRecord) => {
-      if (priorRequest?.state === "missing") return startGeneration(input, profile, priorRequest.key);
-    },
+    generate: startGeneration,
+    checkPrior,
     recover,
     review,
     reloadReview,
@@ -386,7 +446,7 @@ export function useCvGenerationWorkflow(
     resend: () => {
       if (!uncertain?.receiptMissing) return;
       const controller = beginCommand();
-      if (controller) void submit(uncertain.intent, controller.signal).finally(finishCommand);
+      if (controller) void submit(uncertain.intent, controller.signal, true).finally(finishCommand);
     },
   };
 }

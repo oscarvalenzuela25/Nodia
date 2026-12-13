@@ -1,4 +1,4 @@
-import { canUseDemoData, demoStorageErrorKey } from "../../../../../../demo/demoQuerySync";
+import { canUseDemoMarketData, demoStorageErrorKey } from "../../../../../../demo/demoQuerySync";
 import { DemoBusinessError } from "../../../../infrastructure/demoBusinessState";
 import { demoCatalogErrorKey, getDemoProduct, getDemoProductByBarcode, getDemoProducts } from "../../../../infrastructure/demoBusinessCatalog";
 import { DemoSaleContext, type DemoSalePort } from "../../../../infrastructure/demoSalePort";
@@ -7,7 +7,7 @@ import type { SaleSection } from "../../../../infrastructure/salesTypes";
 import SalesWorkspace from "./SalesWorkspace";
 
 const demo: DemoSalePort = {
-  isCurrent: canUseDemoData,
+  isCurrent: canUseDemoMarketData,
   errorKey: error => error instanceof DemoBusinessError ? error.key : demoCatalogErrorKey(error) ?? demoStorageErrorKey(error),
   getProduct: getDemoProduct,
   getProductByBarcode: getDemoProductByBarcode,

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { armChatGeneration,finishChatGeneration } from '../../ai-generation/chat-generation-ownership.js';
+import { armChatGeneration, finishChatGeneration, hasGenerationBridge } from '../../ai-generation/chat-generation-ownership.js';
 import { assertNativeDispatchRejection } from '../types/native-dispatch-rejection.js';
 import type { EntityManager } from 'typeorm';
 import { lockAuthority } from '../../authorization/authority-transaction.js';
@@ -204,6 +204,11 @@ export class CheckpointNodiaAiJobUseCase {
         } catch {
           rejectBeforeArming('nodia_ai:eligibility_changed');
         }
+        if (
+          identity.contractVersion === 'nodia-ai-gemini-sdk-chat/1' &&
+          !await hasGenerationBridge(manager)
+        )
+          rejectBeforeArming('nodia_ai:mode_unavailable');
       } else if (
         runtime?.resourceKey.startsWith('codex-profile:') ||
         selection.mode === 'api_key'
@@ -224,10 +229,15 @@ export class CheckpointNodiaAiJobUseCase {
         });
       }
       if (runtime) {
+        const sdk =
+          runtime.adapterIdentity?.contractVersion === 'nodia-ai-gemini-sdk-chat/1';
         const slots: {
           resource_key: string;
         }[] = await manager.query(
-          "SELECT resource_key FROM nodia_ai_runtime_slots WHERE resource_key=$1 AND state='held' AND job_id=$2 AND holder_worker_id=$3 AND fence=$4 AND external_operation_ref=$5 AND lease_until>clock_timestamp() FOR UPDATE",
+          `SELECT resource_key FROM nodia_ai_runtime_slots WHERE resource_key=$1 AND state='held'
+           AND job_id=$2 AND holder_worker_id=$3 AND fence=$4 AND external_operation_ref=$5
+           AND lease_until>clock_timestamp()
+           ${sdk ? 'AND generation_operation_id::text=$5' : ''} FOR UPDATE`,
           [
             runtime.resourceKey,
             claim.job.id,

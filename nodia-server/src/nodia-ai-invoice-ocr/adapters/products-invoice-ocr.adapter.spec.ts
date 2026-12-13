@@ -61,6 +61,40 @@ describe('Products OCR with durable chat identity', () => {
     await expect(f.adapter.execute({ ...f.input, input: { ...f.input.input, provider_id: null } })).rejects.toThrow('supplier_required');
     expect(f.request).not.toHaveBeenCalled();
   });
+  it('uses the SDK original and a fenced permit for a qualified Gemini extraction', async () => {
+    const f = fixture();
+    const adapterIdentity = { providerKey: 'gemini', contractVersion: 'nodia-ai-gemini-sdk-chat/1', connectionId: '2' } as const;
+    const execute = vi.fn().mockResolvedValue({
+      kind: 'answer',
+      text: JSON.stringify({
+        code: 'F1', issue_date: null, total_amount: 0,
+        items: [{ code: null, name: 'P', quantity: 0, cost_price: 0, cost_price_tax: null,
+          unit_price: null, total_price: null, packages: null, units_per_package: null }],
+      }),
+      terminalProof: { attemptId: attempt, adapterIdentity, outcome: 'completed', processClosed: true },
+    });
+    const subject = new ProductsInvoiceOcrAdapter({ request: f.request } as unknown as NodiaAiAdapterTransport,
+      { execute, verifyConfiguration: f.verifyConfiguration } as unknown as NodiaAiAdapterPort);
+    const input: NodiaAiInvoiceOcrExecution = {
+      ...f.input,
+      onProviderDispatch: vi.fn().mockResolvedValue(undefined),
+      observation: { ...f.input.observation, source: 'gemini_sdk_live_session_and_catalog',
+        adapterContractVersion: 'nodia-ai-gemini-sdk-chat/1', adapterIdentity, supportsMcp: false,
+        supportsTools: true, verifiedAttachmentMediaTypes: ['image/png'] },
+    };
+    await expect(subject.execute(input)).resolves.toMatchObject({
+      extraction: { provider_id: '3', total_amount: 0, data: { items: [{ quantity: 0, cost_price_tax: null }] } },
+      terminalProof: { adapterIdentity, outcome: 'completed' },
+    });
+    expect(execute).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      selection: input.selection, adapterIdentity, tools: [], onProviderDispatch: input.onProviderDispatch,
+      attachments: [{ kind: 'image', media_type: 'image/png',
+        sha256: input.sources[0].content_hash, content_base64: input.sources[0].buffer.toString('base64') }],
+    }), expect.any(AbortSignal));
+    expect(f.request).not.toHaveBeenCalled();
+    await expect(subject.execute({ ...input, onProviderDispatch: undefined })).rejects.toThrow('invoice_ocr_mode_unavailable');
+    expect(execute).toHaveBeenCalledOnce();
+  });
   it('rejects a closed proof for a different original attempt', async () => {
     const f = fixture(); f.reply.native.operation_ref = 'other';
     await expect(f.adapter.execute(f.input)).rejects.toThrow('adapter_terminal_proof_invalid');

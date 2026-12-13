@@ -19,7 +19,7 @@ export function ecommerceRequestKey(value: string | undefined): string {
   return value.toLowerCase();
 }
 
-function digest(value: unknown) {
+export function ecommerceDigest(value: unknown) {
   const canonical = JSON.stringify(value, (_key, item: unknown) => {
     if (item === null || typeof item !== 'object' || Array.isArray(item)) return item;
     return Object.fromEntries(
@@ -35,7 +35,7 @@ export async function runEcommerceCommand<T>(
   execute: () => Promise<{ storeId: string; result: T }>,
 ): Promise<T> {
   const requestId = ecommerceRequestKey(requestKey);
-  const commandDigest = digest({ storeId: storeId?.toLowerCase() ?? null, command });
+  const commandDigest = ecommerceDigest({ storeId: storeId?.toLowerCase() ?? null, command });
   // Authority holds the business lock before this lookup. A concurrent replay reads the committed receipt.
   const [receipt]: { commandDigest: string; result: T }[] = await manager.query(
     `SELECT command_digest AS "commandDigest", result FROM ecommerce_admin_receipts

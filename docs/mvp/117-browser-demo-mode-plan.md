@@ -50,9 +50,23 @@ breakpoint y en escritorio. [Guía de Client](../../nodia-client/DESIGN.md).
 
 ## 2. Sesión, autoridad y referencia Codex
 
-El panel demo se habilita únicamente en `sessionStatus === "anonymous"`.
-`restoring`, `unavailable` y renovación siguen la recuperación vigente. Una
-sesión autenticada conserva `GuardStrict` o `Guard requireSession` según su
+El panel demo general se habilita en `sessionStatus === "anonymous"`.
+EC-F1-21C incorpora la entrada explícita `/demo/market` al candidato.
+El enlace de la vitrina de referencia abre Market local tanto para visitantes
+como para cuentas con sesión vigente. La ruta limita ese acceso al agregado
+de Negocios y lo cierra al salir o cambiar de sesión. `/business` y sus
+rutas autenticadas conservan la autoridad de cuenta.
+[Contrato de Ecommerce](../features/nodia-ecommerce/implementation/reference-template-and-demo.md#market-demo-y-acceso-a-la-vitrina).
+
+EC-F1-21D permite que un `super_admin` con acceso a Ajustes Generales
+previsualice un escenario de Ecommerce. Ese visor sólo lee la revisión
+publicada del agregado local en este perfil. La escritura de Settings
+guarda el escenario por actor en Server y conserva por separado los datos
+de Market demo y la vitrina privada del dueño.
+[Contrato de escenarios](../features/nodia-ecommerce/implementation/reference-template-and-demo.md#implementación-del-candidato-d).
+
+`restoring`, `unavailable` y renovación siguen la recuperación vigente. Las
+rutas de cuenta conservan `GuardStrict` o `Guard requireSession` según su
 destino, el contexto de autorización y los scopes del backend. El menú demo se
 compone con destinos y labels públicos declarados en Client. Sus entradas son
 de presentación y las asignaciones reales siguen siendo responsabilidad de
@@ -92,6 +106,7 @@ lector PWA de Teacher.
 | `/nodia-teacher/downloads` | El lector PWA conserva su entrada y presenta su estado de acceso. | Abrir o sincronizar copias privadas. La demo no usa la base cifrada de Teacher. |
 | `/nodia-cv` | Perfiles manuales y CV general desde un perfil local. Vista previa, guardado y reapertura del PDF en **CV guardados**, con datos en IndexedDB. | CV para oferta, selector de modelos, análisis, edición y extracción con IA. Acceso a versiones y documentos privados de la cuenta. |
 | `/business` y `/business/:id` · Gestión y Market | Crear negocios de ejemplo y operar Resumen, Proveedores/Contactos, Productos, Facturas manuales, Listas, y horarios/fecha de visita. Precios, stock, archivos permitidos y cálculos de demo. | Facturas OCR, comparación y propuestas IA, adjuntos de Server, colaboradores/cuentas y envío de recordatorios. |
+| `/demo/market` y `/demo/market/:id` · Candidato Ecommerce | Mismo Market local y mismo IndexedDB del navegador. Ecommerce permite editar, activar, publicar, retirar y abrir la vitrina conectada. Una sola selección activa por perfil. | Compras, checkout y proyección de datos de cuenta. |
 | `/business/:id` · Caja, POS, Ventas y Reportes | Caja, borradores concurrentes de POS, cobro de práctica con los medios comerciales del contrato, historial, recibos locales y agregados con los datos de demo. | Cobro o emisión externa, sincronización y cualquier operación de NodiaAI. |
 | `/finances-personal` | General, Movimientos, Préstamos y deudas, categorías/grupos y filtros, pagos y agregados propios del conjunto local. | Selector administrativo y datos de otras cuentas. |
 | `/reservations` | Propiedades, agenda, reservas, bloqueos, operación, caja/preparación y reportes; registrar una plataforma como procedencia local. | Usuarios y colaboradores reales, sincronización o confirmaciones a terceros. |

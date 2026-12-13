@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, type EntityManager } from 'typeorm';
+import { envs } from '../../config/envs.config.js';
 import type { NodiaAiSelection } from '../../nodia-ai-conversation/types/nodia-ai-persistence.types.js';
 import { NodiaAiAdapterError } from '../types/nodia-ai-adapter.types.js';
 /** Selection uses the exact connection/catalog pair, never a model name or default. */
@@ -9,7 +10,7 @@ export class ResolveNodiaAiAdapterUseCase {
   async execute(
     selection: NodiaAiSelection,
     manager: EntityManager = this.source.manager,
-  ): Promise<'gemini' | 'openai' | 'api'> {
+  ): Promise<'gemini' | 'gemini_sdk' | 'openai' | 'api'> {
     if (
       !selection ||
       typeof selection.connection_id !== 'string' ||
@@ -68,7 +69,15 @@ export class ResolveNodiaAiAdapterUseCase {
       ['gemini', 'openai'].includes(String(row.provider_key))
     )
       return 'api';
-    if (row.provider_key === 'gemini') return 'gemini';
+    if (row.provider_key === 'gemini') {
+      const sdkConnection = envs.NODIA_AI_GEMINI_SDK_CONNECTION_ID;
+      if (sdkConnection && (
+        !/^[1-9][0-9]{0,18}$/.test(sdkConnection) ||
+        BigInt(sdkConnection) > 9223372036854775807n
+      ))
+        throw new NodiaAiAdapterError('adapter_unconfigured', 'not_dispatched');
+      return sdkConnection === selection.connection_id ? 'gemini_sdk' : 'gemini';
+    }
     if (row.provider_key === 'openai' && selection.mode === 'agentic')
       return 'openai';
     throw new NodiaAiAdapterError(

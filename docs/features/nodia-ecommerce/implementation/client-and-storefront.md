@@ -324,14 +324,16 @@ con enlace por correo requiere la entrega efectiva de F1-17.
    | Estado proyectado | Presentación y acción |
    | --- | --- |
    | `preparing_payment` | Mostrar preparación y observación con plazo del contrato. Bloquear nuevo intento. |
-   | `payment_ready` | Mostrar acción voluntaria para abrir la pasarela del intento. Navegar a `/checkout/attempts/:attemptId/launch` de la API en el mismo origen. |
+   | `payment_ready` | Mostrar acción voluntaria sólo con `continueUrl` válida de la API propia. Enviar el formulario POST con CSRF a `/checkout/attempts/:attemptId/launch` una sola vez. |
    | `verifying_payment` | Mostrar verificación, permitir volver o consultar otra vez sin iniciar otra compra pendiente. |
    | `confirmed` | Mostrar pedido y navegación al estado privado. El resultado proviene de Server. |
    | `payment_failed`, `expired` | Mostrar el resultado y volver a cotizar cuando Server permita otra intención. |
    | `attention_required` | Mostrar soporte con referencia y estado seguro de conciliación. Mantener control de nueva compra según el estado del intento. |
 
 5. La acción de pasarela ocurre en navegación superior sin prefetch y
-   permite el redirect o formulario que Server construye para su PSP.
+   usa el [formulario de Webpay preparado por Server](purchase-payments-fulfillment.md#ec-f1-11--confirmación-invitada-pedido-y-reserva).
+   Si se pierde la respuesta, volver a observar el intento sin repetir
+   la apertura. Una reserva vencida no acredita un rechazo del proveedor.
    Validar el host con el adaptador del backend. Al volver, consultar la
    referencia del intento mediante autorización propia y limpiar de la
    URL datos de la señal procesada. Un resultado en query string jamás
@@ -352,6 +354,40 @@ con enlace por correo requiere la entrega efectiva de F1-17.
 volver y recupera su pedido con el acceso permitido. En todos los
 fallos conserva un siguiente paso con referencia y sin doble efecto
 local. Los totales y estados visibles se contrastan con su recibo.
+
+### Resultado de EC-F1-13 en laboratorio · 2026-12-12
+
+[Pruebas en dos tiendas](../../../evidence/ecommerce-f1-13-storefront-purchase-local-20261212.md) · [QA](../../../QA/nodiaEcommerce.md#ec-f1-13--compra-invitada-local).
+La vitrina sólo ofrece el recorrido con orígenes HTTPS de prueba enumerados,
+Server en loopback y el piloto de pruebas en Server. La referencia, Pages y
+el dominio estable conservan el catálogo sin compras. La cotización registra
+la revisión de condiciones de ensayo. La integración de Fintoc sigue en
+laboratorio y la configuración queda para el final.
+
+El comprador consulta el intento desde su sesión. La pasarela sintética
+usa el POST voluntario de Server. El flujo Fintoc simulado sólo observa
+el resultado del consumidor local. Ninguno toma el estado de la URL.
+El canje de ensayo usa `/pedido/acceso#token=…`. La página elimina el
+fragmento y espera una acción explícita antes de canjearlo por una cookie
+de consulta del pedido. F1-17 queda a cargo del envío del enlace.
+
+[EC-F1-14](../../../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md) amplió la lectura privada con el estado
+de preparación, entrega o retiro y el seguimiento del transportista.
+Los permisos se editan en Market. El panel de operaciones corresponde
+a F1-18.
+
+[EC-F1-15](../../../evidence/ecommerce-f1-15-aftercare-local-20261212.md) añadió los permisos de posventa a Market y el estado de devolución
+al pedido del invitado. El historial separa la recepción del producto
+y el resultado del reembolso. El resumen mantiene el precio original.
+[EC-F1-16](../../../evidence/ecommerce-f1-16-settlements-local-20261212.md) incorporó permisos separados en Market para consultar finanzas,
+importar, resolver incidencias y exportar. La operación se verificó por API.
+Las pantallas de liquidaciones y reportes corresponden a F1-18.
+[EC-F1-17](../../../evidence/ecommerce-f1-17-communications-local-20261212.md) incorporó en Market permisos distintos para leer y reenviar avisos,
+consultar y registrar documentos. En el checkout se muestran vendedor,
+soporte y condiciones descargables antes de aceptar. Si cambia su texto,
+se requiere una nueva aceptación. El comprador puede canjear el enlace
+de la confirmación una vez durante diez minutos.
+Sigue [EC-F1-18](#ec-f1-18--panel-de-pedidos-y-operación).
 
 ## EC-F1-18 — Panel de pedidos y operación
 
@@ -403,3 +439,35 @@ cancelación, devolución básica, reembolso, documento y liquidación
 por tienda. La vista informa errores, concurrencia y recuperación
 sin perder operaciones ni contexto. Acreditar las transiciones por
 estado, permisos, recibos y datos contrastados de Server.
+
+### Resultado de laboratorio del 2026-12-12
+
+[Verificación](../../../evidence/ecommerce-f1-18-market-operations-local-20261212.md). Market carga los módulos
+de Pedidos, Conciliación, Informes y Privacidad al seleccionarlos.
+La vista de pedidos conserva sus filtros y cursor al entrar al detalle
+y devuelve el foco a la fila al salir. En móvil usa tarjetas y selector
+de sección. Las fechas se consultan como días civiles de la tienda y los
+montos CLP conservan precisión entera.
+
+El detalle usa el mismo criterio de Server que autoriza las transiciones
+de preparación y las cancelaciones. Pagos, datos internos del comprador,
+avisos, documentos e historial respetan sus permisos. La pantalla conserva
+los campos cuando Server rechaza un comando, permite revisar la versión
+vigente y recupera el mismo recibo si se pierde la respuesta. Nunca asume
+que un reembolso, aviso, liquidación o documento pendientes concluyeron.
+Con cargo confirmado, la cancelación queda pendiente hasta constatar el
+reembolso total y la disposición final de las unidades debitadas.
+
+Conciliación consulta las cuentas de ensayo acreditadas por Server,
+incorpora el extracto y mantiene separada la observación de la constancia
+del operador. Informes usa los ejes de pedido, movimiento y extracto, y
+descarga el CSV autorizado. Privacidad registra recepción, verificación,
+revisión y decisión con `privacy:manage` y referencias de ensayo. La
+decisión de ejecutar un derecho conserva su estado pendiente y constancia.
+El tratamiento sobre datos, los artefactos temporales, retención y
+restauración se prueban en [EC-F1-22](verification-and-rollout.md#ec-f1-22--operar-y-recuperar-por-tienda).
+
+[EC-F1-19 comercial](../../../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md) verificó el candidato F1.2/F1.3 en laboratorio.
+Sigue [EC-F1-20 comercial](verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+Las compras permanecen deshabilitadas, Fintoc se configura al final
+y el corte estable sigue en pausa.

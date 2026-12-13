@@ -5,7 +5,7 @@ import { appendFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const checks = Object.freeze(['client', 'server', 'ecommerce', 'nodia_db', 'python', 'native', 'contracts', 'docs', 'ci']);
+export const checks = Object.freeze(['client', 'server', 'ecommerce', 'ecommerce_commercial', 'nodia_db', 'python', 'native', 'contracts', 'docs', 'ci']);
 const registryPath = 'nodia-server/config/nodia-ai-knowledge.registry.json';
 const policyInputs = new Set([
   'docs/mvp/nodia-ai-v1-runtime-policy.json',
@@ -47,6 +47,33 @@ const ecommerceBackendInputs = new Set([
   'nodia-server/test/fixtures/business-cash-http.fixture.mjs',
 ]);
 const ecommerceMigration = /^nodia-server\/src\/migrations\/\d+-[^/]*Ecommerce[^/]*\.ts$/;
+const ecommerceCommercialRoots = [
+  'nodia-ecommerce/',
+  'nodia-client/src/modules/business/',
+  'nodia-client/src/test/modules/business/',
+  'nodia-server/src/business/',
+  'nodia-server/src/business-cash/',
+  'nodia-server/src/sale/',
+  'nodia-server/src/invoice/',
+  'ops/lab/ecommerce/',
+];
+const ecommerceCommercialInputs = new Set([
+  'nodia-client/package.json',
+  'nodia-client/package-lock.json',
+  'nodia-client/vite.config.ts',
+  'nodia-client/src/config/api.ts',
+  'nodia-server/package.json',
+  'nodia-server/package-lock.json',
+  'nodia-client/src/config/apiPath.ts',
+  'nodia-client/src/config/authSession.ts',
+  'nodia-client/src/store/authStore.tsx',
+  'nodia-client/src/routes/GuardStrict.tsx',
+  'nodia-client/src/translate/en/business.json',
+  'nodia-client/src/translate/es/business.json',
+  'nodia-server/src/auth/auth.guard.ts',
+  'nodia-server/src/common/utils/stock-quantity.ts',
+  'nodia-server/test/database-setup.integration.mjs',
+]);
 const sharedPreferences = 'packages/nodia-ui-preferences/';
 const roots = ['docs/', 'nodia-client/', 'nodia-server/', 'nodia-ecommerce/', 'nodia-db/', sharedPreferences, 'nodia-gemini-microservice/'];
 const dependencyReference = new RegExp('(?:' + roots.join('|') + ')[A-Za-z0-9_./-]+', 'g');
@@ -219,6 +246,16 @@ export function classifyPaths(changes, dependencyMaps = []) {
     }
     if (name.startsWith('nodia-server/native/')) {
       select(['native', 'python', 'server', 'contracts'], 'native_source'); continue;
+    }
+    if (ecommerceCommercialInputs.has(name) || ecommerceBackendInputs.has(name) || ecommerceMigration.test(name) ||
+        ecommerceCommercialRoots.some(root => name.startsWith(root)) ||
+        ecommerceBackendRoots.some(root => name.startsWith(root))) {
+      select(['ecommerce_commercial'], 'ecommerce_commercial_contract');
+    }
+    // Lab changes need the candidate check without requesting production packages.
+    if (name.startsWith('ops/lab/ecommerce/')) continue;
+    if (name.startsWith('shared/ecommerce/')) {
+      select(['client', 'ecommerce'], 'ecommerce_demo_contract'); continue;
     }
     if (name.startsWith('nodia-client/')) { select(['client'], 'client_source'); continue; }
     if (name.startsWith('nodia-db/')) { select(['nodia_db'], 'nodia_db_source'); continue; }

@@ -552,6 +552,18 @@ describe('API chat transport: exact stateless function calling', () => {
     },
   );
 
+  it('hands a name-based OCR request to the worker with its validated provider ID', async () => {
+    const req = ocrRequest();
+    const input = { action: 'request', analysis_id: ocrInput.analysis_id, provider_name: 'Comercial A.+' };
+    const call = { ...ocrCall(), arguments: JSON.stringify(input) };
+    req.onToolCall = vi.fn().mockResolvedValue(ocrResult());
+    const fetcher = vi.fn().mockResolvedValue(json({ status: 'completed', output: [call] }));
+    vi.stubGlobal('fetch', fetcher);
+    expect(await run('openai', req).result).toBe('');
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(req.onToolCall).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['analysis', { analysis_id: 'f87b3197-5968-473f-8e5e-c6b4935b6771' }],
     ['provider', { provider_id: '8' }],

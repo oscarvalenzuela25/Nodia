@@ -1,4 +1,4 @@
-import { Alert, Autocomplete, Box, Button, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Alert, Autocomplete, Box, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
 import { useMemo, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { DiagramDocument } from "../../../library/domain/document";
@@ -155,24 +155,6 @@ export function IssuesPanel({ issues, strictMode, close }: {
           </Box>)}
         </Stack>
       ) : <Alert severity="success">{t("issues_empty")}</Alert>}
-    </EditorDialog>
-  );
-}
-
-export function TourPanel({ initialStep, close }: { initialStep: number; close: () => void }) {
-  const { t } = useTranslation("editor");
-  const total = 3;
-  const [step, setStep] = useState(Math.min(total, Math.max(1, initialStep)));
-  return (
-    <EditorDialog title={t("tour")} onClose={close} submitLabel={t(step < total ? "next" : "done")} onSubmit={(event) => {
-      event.preventDefault();
-      if (step < total) setStep(step + 1);
-      else close();
-    }}>
-      <Typography variant="overline">{t("tour_step", { step, total })}</Typography>
-      <Typography component="h3" variant="h6">{t(`tour_steps.${step}.title`)}</Typography>
-      <Typography>{t(`tour_steps.${step}.content`)}</Typography>
-      {step > 1 && <Button onClick={() => setStep(step - 1)} sx={{ minHeight: 44, alignSelf: "flex-start" }}>{t("previous")}</Button>}
     </EditorDialog>
   );
 }

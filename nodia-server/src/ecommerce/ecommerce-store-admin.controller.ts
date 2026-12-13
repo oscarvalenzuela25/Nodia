@@ -7,6 +7,7 @@ import { actorReference } from '../authorization/authority-transaction.js';
 import {
   EcommerceStaffParamsDto, ListEcommerceStoreStaffDto, ListEcommerceStoreStaffResponseDto,
   MutateEcommerceAdminStoreDto, MutateEcommerceStoreStaffResponseDto, ReadEcommerceAdminStoreDto,
+  SetEcommerceReferenceActivationDto, SetEcommerceReferenceActivationResponseDto,
   TransitionEcommerceStoreDto, UpdateEcommerceStoreSettingsDto, UpdateEcommerceStoreStaffDto,
 } from './dto/ecommerce-store-admin.dto.js';
 import { ReadEcommerceStoreQueryDto } from './dto/ecommerce-store.dto.js';
@@ -62,6 +63,19 @@ export class EcommerceStoreAdminController {
     @Req() request: AuthRequest,
   ) {
     return this.admin.transition(actorReference(request.auth), storeId, ecommerceRequestKey(requestKey), body);
+  }
+
+  @Put('stores/:storeId/reference-activation')
+  @Header('Cache-Control', 'private, no-store')
+  @Intent
+  @ApiOkResponse({ type: SetEcommerceReferenceActivationResponseDto })
+  setReferenceActivation(
+    @Body() body: SetEcommerceReferenceActivationDto,
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Headers('idempotency-key') requestKey: string | undefined,
+    @Req() request: AuthRequest,
+  ) {
+    return this.admin.setReferenceActivation(actorReference(request.auth), storeId, ecommerceRequestKey(requestKey), body);
   }
 
   @Get('stores/:storeId/staff')

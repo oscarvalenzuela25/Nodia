@@ -1,0 +1,145 @@
+# Errores y prevención en Nodia
+
+Registrar cada fallo antes de corregirlo. Incluir el mensaje exacto o
+el resultado observable, ramas o versión, causa verificada y alcance.
+Anotar después la corrección, la prueba que demuestra el resultado y
+la regla que evita repetirlo. Enlazar recibos o ejecuciones concretas.
+Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
+
+## REL-001 · Historiales divergentes al promover a producción
+
+- **Detectado el 2026-12-13.** `development` en `5deecdaa4` y
+  `master` en `b81eddaf2`. La simulación `git merge-tree --write-tree`
+  devolvió código `1` y 188 archivos en conflicto.
+- **Causa confirmada.** Las ramas tenían 81 y 132 commits exclusivos,
+  respectivamente. Su ancestro común era `4ff848bfb`. La línea de
+  producción había recibido promociones directas con historial propio.
+- **Corrección.** Reconciliar el `master` exacto en una rama desde
+  `development`, validar los contratos de ambos lados e integrar por
+  PR a `development`. Añadir a CI la validación de origen para los
+  PR dirigidos a `master`. La prueba de la condición aceptó
+  `development` del repositorio y rechazó una rama de trabajo y un fork.
+- **Regla preventiva.** Simular el merge antes de abrir la promoción.
+  Resolver divergencias en `development` y conservar el historial con
+  un merge commit. La CI debe acreditar la revisión que se va a fusionar.
+
+## REL-002 · Configuración de npm dentro de un artefacto publicable
+
+- **Diagnóstico previo.** `development` seguía versionando
+  `nodia-client/.npmrc` y `nodia-db/.npmrc` para instalar preferencias
+  compartidas. El control del archivo de fuentes rechaza esos archivos
+  con `source_credentials_file_denied`. El commit `8158e6eca` corrigió
+  el caso en la línea de producción.
+- **Corrección.** Usar `npm ci --install-links` en los consumidores
+  y conservar la prueba que busca archivos `.npmrc` versionados.
+- **Regla preventiva.** Pasar las opciones públicas del instalador como
+  argumentos. Verificar el árbol de fuentes y el paquete sellado en CI.
+
+## REL-003 · Inventario de systemd al reconciliar verificadores
+
+- **Diagnóstico previo.** El verificador de `development` incorporó
+  el pin exacto de Ecommerce. El de `master` ya validaba las extensiones
+  de Nodia CV instaladas. Elegir íntegro cualquiera de los dos lados
+  deja fuera una extensión registrada. El rechazo observado para
+  Ecommerce fue `installed_service_changed_or_overridden`.
+  [Primer intento de CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/1).
+- **Corrección.** Conservar ambos contratos de inventario, sus huellas y
+  las pruebas sobre permisos, bytes e identidad del servicio.
+- **Regla preventiva.** Probar las extensiones por separado y juntas al
+  modificar la admisión del VPS. El operador histórico tiene huellas
+  propias. Una reconciliación de código conserva la evidencia de la
+  intervención original. La suite Linux verificó 277 casos, incluido
+  el inventario con Ecommerce y Nodia CV simultáneamente.
+
+## REL-004 · Promoción con un runtime de Gemini sin acreditación
+
+- **Diagnóstico previo.** El árbol Git de `nodia-gemini-microservice`
+  de la promoción es `2997d06be8c116be445daa831875e5c8728fd5cc`.
+  En `master` y en el origen de la adopción productiva de Nodia CV es
+  `39aee4bccd178dbf1403460763eec5a1b2024ab8`.
+- **Causa confirmada.** `development` integra el candidato de chat por
+  SDK. CD exige que la atestación de Gemini corresponda al árbol
+  exacto y que su prueba SDK corresponda a la imagen activa. Un árbol
+  distinto produce `unmanaged_runtime_change_requires_coordinated_rollout`.
+  Ejecutar localmente el selector de CD sobre la reconciliación
+  `7c17446e2` con la atestación del último CD exitoso reprodujo ese
+  rechazo. Con `master` como control, el selector aceptó la línea
+  base. [Último CD confirmado](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49056748640).
+  El [Plan 119](docs/mvp/119-gemini-agentic-tool-calling-plan.md#4-entregas-y-primer-pendiente)
+  conserva la calificación y adopción pendientes.
+- **Resolución pendiente.** Acreditar el runtime exacto y su
+  compatibilidad en el flujo coordinado, o acordar una promoción que
+  preserve el árbol ya acreditado. CI de aplicación por sí sola
+  no autoriza esa adopción.
+- **Regla preventiva.** Antes de fusionar una promoción, comparar sus
+  árboles de runtime con los recibos de producción. Exigir la
+  atestación exacta para todo runtime que cambia.
+
+## REL-005 · Pruebas de Server sin políticas generadas
+
+- **Detectado antes de corregir.** En un worktree limpio, Vitest
+  devolvió `Cannot find module '../nodia-ai-runtime/config/runtime-policy.json'`
+  y `ENOENT` para `nodia-ai-tools/config/common-schema.json`.
+- **Causa y solución.** Las pruebas se ejecutaron antes de generar los
+  assets que consume Server. Usar el build normal o `npm run prepare:chat`
+  para preparar el entorno de esas pruebas. Tras el build aprobaron 834
+  pruebas unitarias en el ensayo focalizado, con una omitida.
+- **Regla preventiva.** Ejecutar la preparación en worktrees limpios
+  antes de correr suites que lean esos assets. Mantener los archivos
+  generados fuera de Git.
+
+## REL-006 · Plazo agotado en OCR conversacional de Gemini
+
+- **Diagnóstico.** El flujo de facturas mostró `nodia_ai:outcome_unknown`
+  en dos etapas distintas. En planificación, el plazo venció después
+  de consultar proveedores y antes de registrar la solicitud de
+  extracción. En PDF, el planificador llegó a cerrar con ACK y la
+  extracción venció después de que el proveedor abriera la respuesta
+  HTTP 200 y enviara datos parciales. Un control sin streaming hacia
+  el proveedor agotó el mismo plazo antes de recibir cabeceras.
+- **Corrección verificada.** El [PR #226](https://github.com/oscarvalenzuela25/Nodia/pull/226)
+  resuelve en Server el nombre explícito dentro del negocio y fija la
+  identidad para la extracción. El ensayo real completó la planificación
+  y el OCR de PNG en Carbon, Agentic y Medio. La extracción de PDF
+  sigue pendiente. [Recibos de laboratorio](docs/evidence/gemini-runtime-pr225-validation-20261213.md).
+- **Regla preventiva.** Registrar por separado los permisos, los
+  terminales y los ACK de planificación y extracción. Validar cada
+  formato original con un borrador y valores cotejados. Después de
+  un timeout posterior al despacho, conciliar el intento y conservar
+  el resultado remoto desconocido sin reenviar.
+
+## REL-007 · Notificación de React Query después de finalizar la prueba
+
+- **Diagnóstico previo.** La CI del PR #227 reportó
+  `ReferenceError: window is not defined` en
+  `AgenticLoginModal.test.tsx`. Las 4.001 pruebas de Client
+  pasaron. Vitest rechazó la ejecución por una excepción no capturada
+  en el temporizador de `notifyManager` que llamó a React sin DOM.
+  [Log del primer intento](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49160630699/job/151228645404).
+- **Corrección.** La suite usa un `QueryClient` por caso y limita
+  sus notificaciones a microtareas mientras está montada. Desmonta
+  la interfaz, cancela las lecturas, limpia sus cachés y restaura el
+  planificador. Los dos cambios de estado controlados por la prueba
+  esperan a React mediante `act`.
+- **Regla preventiva.** Cerrar consultas, suscripciones y cachés de
+  prueba dentro del ciclo de vida del DOM. Mantener activada la
+  detección de excepciones no capturadas.
+
+## REL-008 · Renovación del recibo SDK de Gemini
+
+- **Diagnóstico previo.** El recibo CV del árbol `39aee4bc` quedó
+  desactualizado tras reiniciar el mismo contenedor. El verificador
+  devolvió `gemini_cv_attestation_generation_changed`. La imagen,
+  la época OAuth, el ID del contenedor y las cuatro huellas de
+  material coincidían con el recibo. El comando de primera instalación
+  rechazaba reutilizar un perfil, helper o recibo existente.
+- **Corrección.** El operador incorpora `renew-cv` para comprobar el
+  recibo previo por SHA-256 y renovar la imagen con el perfil existente.
+  La validación del candidato ocurre antes de restaurar el tráfico.
+  Si falla el cambio y ambas identidades siguen verificables, se
+  conserva el candidato y se acredita la generación restaurada.
+- **Regla preventiva.** Antes de promover un árbol Gemini, cotejar
+  sus recibos con la generación actual. Una renovación exige volver
+  a observar esa generación y preservar el perfil y la evidencia
+  previa. Validar el estado otra vez con el bloqueo de despliegue
+  antes de cambiar la imagen.

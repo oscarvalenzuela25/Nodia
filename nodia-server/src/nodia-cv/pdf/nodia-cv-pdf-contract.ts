@@ -21,6 +21,8 @@ export const CV_GENERAL_PDF_CAPACITY = {
   pages: 12,
 } as const;
 
+export const CV_MARKDOWN_MAX_LENGTH = 36_000;
+
 export function cvPdfCapacity(profileOnly = false) {
   return profileOnly ? CV_GENERAL_PDF_CAPACITY : CV_PDF_LIMITS;
 }

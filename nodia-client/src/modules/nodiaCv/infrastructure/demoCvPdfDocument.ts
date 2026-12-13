@@ -15,7 +15,7 @@ export type CvPdfBlock = {
 export type CvPdfDocument = { language: CvPdfLanguage; blocks: CvPdfBlock[]; missing_contact: boolean };
 
 export class DemoCvPdfError extends Error {
-  readonly code: "pdf_limits" | "pdf_render_failed" | "pdf_read_failed" | "pdf_no_text" | "pdf_text_mismatch";
+  readonly code: "invalid_cv_markdown" | "pdf_limits" | "pdf_render_failed" | "pdf_read_failed" | "pdf_no_text" | "pdf_text_mismatch";
 
   constructor(code: DemoCvPdfError["code"]) {
     super(code);

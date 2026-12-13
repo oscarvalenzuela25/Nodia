@@ -325,7 +325,7 @@ async function acceptedProbe() {
     const value = (await callbacks.onToolCall(
       { callId: 'canary', name: 'nodia_knowledge_index', arguments: {} },
       native.signal,
-    )) as { verification_nonce: string };
+    )) as { qa_result_marker: string };
     record = {
       version: 1,
       identity: native.identity,
@@ -354,7 +354,7 @@ async function acceptedProbe() {
       acknowledged: false,
     };
     return {
-      text: value.verification_nonce,
+      text: value.qa_result_marker,
       terminalProof: f.runtime.journal.proof(record),
     };
   });
@@ -437,7 +437,7 @@ async function imageProbe(kind: 'image' | 'audio' = 'image') {
 }
 
 describe('Codex NodiaAI adapter use case', () => {
-  it('certifies MCP only after its exact nonce receipt is completed, closed and ACKed', async () => {
+  it('certifies MCP only after its exact QA marker receipt is completed, closed and ACKed', async () => {
     const f = await acceptedProbe();
     expect((await f.adapter.observe(f.selection)).supportsMcp).toBe(false);
     await expect(
@@ -488,7 +488,7 @@ describe('Codex NodiaAI adapter use case', () => {
     },
   );
   it.each(['unknown', 'hidden_requests', 'forged_proof'] as const)(
-    'refuses MCP certification for %s despite a successful nonce',
+    'refuses MCP certification for %s even after the exact QA marker was returned',
     async (changed) => {
       const f = await acceptedProbe();
       f.receipt().acknowledged = true;
@@ -523,7 +523,10 @@ describe('Codex NodiaAI adapter use case', () => {
     expect(f.runtime.acknowledge).not.toHaveBeenCalled();
     expect(f.runtime.reconcile).not.toHaveBeenCalled();
   });
-  it('explicit canary verifies one gateway callback and a nonce absent from the prompt', async () => {
+  it.each([
+    { description: 'accepts the full synthetic marker', groupCopied: true },
+    { description: 'rejects a marker with a missing character', groupCopied: false },
+  ])('explicit canary $description after one gateway callback', async ({ groupCopied }) => {
     const f = fixture(),
       request = await f.request();
     request.tools = [
@@ -550,11 +553,13 @@ describe('Codex NodiaAI adapter use case', () => {
           arguments: {},
         },
         native.signal,
-      )) as { result: unknown; verification_nonce: string };
+      )) as { result: unknown; qa_result_marker: string };
       expect(result.result).toEqual({ facts: [] });
-      expect(native.prompt).not.toContain(result.verification_nonce);
+      expect(result.qa_result_marker).toMatch(/^NODIA-QA-(?:[a-f0-9]{8}-){7}[a-f0-9]{8}$/);
+      expect(native.prompt).toContain('qa_result_marker');
+      expect(native.prompt).not.toContain(result.qa_result_marker);
       return {
-        text: result.verification_nonce,
+        text: groupCopied ? result.qa_result_marker : result.qa_result_marker.slice(0, -1),
         terminalProof: {
           ...native.identity,
           processClosed: true,
@@ -564,8 +569,15 @@ describe('Codex NodiaAI adapter use case', () => {
         },
       };
     });
-    const answer = await f.adapter.probeMcp(request);
-    expect(answer.kind).toBe('answer');
+    if (groupCopied) {
+      const answer = await f.adapter.probeMcp(request);
+      expect(answer.kind).toBe('answer');
+    } else {
+      await expect(f.adapter.probeMcp(request)).rejects.toMatchObject({
+        code: 'mcp_probe_unverified',
+        outcome: 'unknown',
+      });
+    }
     expect(gateway).toHaveBeenCalledTimes(1);
     expect(f.runtime.execute).toHaveBeenCalledTimes(1);
     expect(f.runtime.acknowledge).not.toHaveBeenCalled();

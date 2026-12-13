@@ -272,13 +272,23 @@ export function removeField(document: DiagramDocument, tableId: DiagramEntityId,
   return withContent(document, { tables, relationships, views });
 }
 
+function reorderAt<T>(items: readonly T[], current: number, toIndex: number): readonly T[] {
+  if (!Number.isInteger(toIndex) || toIndex < 0 || toIndex >= items.length) editorError("invalid-value");
+  if (current === toIndex) return items;
+  return items.toSpliced(current, 1).toSpliced(toIndex, 0, items[current]);
+}
+
+export function reorderTable(document: DiagramDocument, id: DiagramEntityId, toIndex: number): DiagramDocument {
+  const tables = document.content.tables;
+  const next = reorderAt(tables, tableIndex(document, id), toIndex);
+  return next === tables ? document : withContent(document, { tables: next });
+}
+
 export function reorderField(document: DiagramDocument, tableId: DiagramEntityId, id: DiagramEntityId, toIndex: number): DiagramDocument {
   const old = document.content.tables;
   const index = tableIndex(document, tableId);
   const table = old[index];
   const current = fieldIndex(table, id);
-  if (!Number.isInteger(toIndex) || toIndex < 0 || toIndex >= table.fields.length) editorError("invalid-value");
-  if (current === toIndex) return document;
-  const fields = table.fields.toSpliced(current, 1).toSpliced(toIndex, 0, table.fields[current]);
-  return withContent(document, { tables: replaceAt(old, index, { ...table, fields }) });
+  const fields = reorderAt(table.fields, current, toIndex);
+  return fields === table.fields ? document : withContent(document, { tables: replaceAt(old, index, { ...table, fields }) });
 }

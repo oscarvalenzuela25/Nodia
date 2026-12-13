@@ -4,11 +4,11 @@
   "document_id": "nodia-cv.profiles",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 4,
+  "revision": 5,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "Alta, edición, copia y borrado comprobados con Server en el corte inicial y en IndexedDB para el candidato DEMO-03 de Client."
+    "notes": "Perfiles ES/EN implementados con Server e IndexedDB. Al eliminar un idioma el perfil conserva la variante vigente."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -31,9 +31,9 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-02",
-    "evidence_paths": ["docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-ui-readiness-20261124.md", "docs/mvp/117-browser-demo-mode-plan.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
-    "notes": "Integración Nest y PostgreSQL aislado comprobó guardar, editar y proyectar referencias laborales autorizadas. Plan117 documenta la verificación local de CRUD, recarga y bloqueo de funciones privadas sin sesión."
+    "checked_on": "2026-12-10",
+    "evidence_paths": ["docs/evidence/nodia-cv-multilingual-local-20261210.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-ui-readiness-20261124.md", "docs/mvp/117-browser-demo-mode-plan.md", "nodia-server/test/nodia-cv-profiles.integration.mjs"],
+    "notes": "El navegador verificó copia inicial, edición y eliminación de variantes. Nest y PostgreSQL comprobaron revisiones, estabilidad de IDs y compatibilidad de escrituras históricas."
   },
   "approval": null
 }
@@ -60,6 +60,12 @@ al preparar CV. Puede guardar varios perfiles y duplicar uno para conservar
 una base al cambiar el cargo objetivo. La copia adquiere identidad
 independiente al guardarla. El **Resumen profesional** describe la trayectoria
 en el perfil y se incluye en el CV cuando corresponda.
+
+Cada perfil admite Español e Inglés. Al agregar el segundo idioma, la
+interfaz copia el contenido editable para traducirlo o ajustarlo. Se puede
+quitar cualquiera mientras quede al menos uno. En demo, las variantes
+residen en el navegador. **Sincronizar perfil** aplica los idiomas
+actuales a un CV general guardado. [Plan113 §33](../../../../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
 
 **Referencias laborales** guarda nombres y teléfonos de contactos, con
 un cargo o relación opcional. La casilla **Incluir en el CV general**

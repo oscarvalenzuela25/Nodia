@@ -60,6 +60,7 @@ class PrivateRequestGuard:
                 await rejection(scope, receive, traced_send)
                 return
             restricted_text = scope["path"].startswith(RESTRICTED_TEXT_PREFIXES)
+            sdk_chat = scope["path"].startswith("/nodia-ai/agentic/sdk/")
             if (restricted_text or scope["path"].startswith(("/agentic/auth/login/", "/nodia-ai/"))) and scope["method"] == "POST":
                 # Login inputs are tiny private commands, never unbounded JSON.
                 payload = bytearray()
@@ -70,6 +71,9 @@ class PrivateRequestGuard:
                 if restricted_text:
                     # ASCII JSON escaping can expand each prompt byte sixfold.
                     maximum_body = 800000 if scope["path"].endswith("/start") else 8192
+                if sdk_chat:
+                    # Includes Base64 expansion of the SDK's 24 MiB aggregate originals.
+                    maximum_body = 33 * 1024 * 1024 if scope["path"].endswith("/start") else 67600 if scope["path"].endswith("/reply") else 8192
                 if invoice_turn:
                     from native_invoice_analysis import MAX_REQUEST_BYTES
                     maximum_body = MAX_REQUEST_BYTES
@@ -93,7 +97,7 @@ class PrivateRequestGuard:
                     await reject("upload_timeout", "Tiempo de carga del login agotado.", 408)
                     return
 
-                if restricted_text:
+                if restricted_text or sdk_chat:
                     # Reject ambiguous JSON before Starlette/Pydantic can collapse keys.
                     def unique_text_fields(pairs):
                         value = {}

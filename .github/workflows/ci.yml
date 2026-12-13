@@ -47,6 +47,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
+          VITE_ECOMMERCE_DEMO_ORIGIN: ${{ vars.VITE_ECOMMERCE_DEMO_ORIGIN }}
         run: node ops/ci/cd-pages.mjs baseline
       - name: Read verified running backend source through restricted SSH
         id: server
@@ -68,6 +69,7 @@ jobs:
       client: ${{ steps.changes.outputs.client }}
       server: ${{ steps.changes.outputs.server }}
       ecommerce: ${{ steps.changes.outputs.ecommerce }}
+      ecommerce_commercial: ${{ steps.changes.outputs.ecommerce_commercial }}
       nodia_db: ${{ steps.changes.outputs.nodia_db }}
       nodia_db_candidate: ${{ steps.changes.outputs.nodia_db_candidate }}
       python: ${{ steps.changes.outputs.python }}
@@ -78,6 +80,17 @@ jobs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
       migration_rehearsal: ${{ steps.changes.outputs.migration_rehearsal }}
     steps:
+      - name: Require development as the source of production promotions
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        env:
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        shell: bash
+        run: |
+          if [[ "$PR_HEAD_REF" != development || "$PR_HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
+            echo 'Production promotions must originate from development in this repository.' >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -179,6 +192,7 @@ jobs:
       api_url: ${{ steps.public.outputs.api_url }}
       google_client_id: ${{ steps.public.outputs.google_client_id }}
       demo_mode: ${{ steps.public.outputs.demo_mode }}
+      ecommerce_demo_origin: ${{ steps.public.outputs.ecommerce_demo_origin }}
     steps:
       - name: Export validated public build variables
         id: public
@@ -186,24 +200,34 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
+          VITE_ECOMMERCE_DEMO_ORIGIN: ${{ vars.VITE_ECOMMERCE_DEMO_ORIGIN }}
         run: |
           python3 - <<'PY'
           import os,re
           api=os.environ['VITE_API_URL']; client=os.environ['VITE_GOOGLE_CLIENT_ID']
           demo=os.environ['VITE_DEMO_MODE'] or 'false'
+          ecommerce_demo_origin=os.environ['VITE_ECOMMERCE_DEMO_ORIGIN']
           assert api=='https://166.0.112.187/api/v1'
           assert re.fullmatch(r'[A-Za-z0-9_-]+\.apps\.googleusercontent\.com',client)
           assert demo in ('false', 'true'), 'Invalid VITE_DEMO_MODE'
+          assert ecommerce_demo_origin in (
+              '', 'https://ec-f1-21e-reference.nodia-ecommerce-pilot.pages.dev'
+          ), 'Invalid VITE_ECOMMERCE_DEMO_ORIGIN'
+          assert not ecommerce_demo_origin or demo=='true', 'VITE_ECOMMERCE_DEMO_ORIGIN requires demo mode'
           with open(os.environ['GITHUB_OUTPUT'],'a',encoding='utf-8') as f:
               f.write('api_url='+api+'\ngoogle_client_id='+client+'\ndemo_mode='+demo+'\n')
+              f.write('ecommerce_demo_origin='+ecommerce_demo_origin+'\n')
           PY
 
   client:
     name: Client - lint, build and unit tests
     needs: [changes, production-client-config]
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.client == 'true' && (needs.production-client-config.result == 'success' || needs.production-client-config.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.client == 'true' || needs.changes.outputs.ecommerce_commercial == 'true') && (needs.production-client-config.result == 'success' || needs.production-client-config.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      commercial_artifact_id: ${{ steps.commercial_market.outputs.artifact-id }}
+      commercial_build_attempt: ${{ github.run_attempt }}
     defaults:
       run:
         working-directory: nodia-client
@@ -211,6 +235,7 @@ jobs:
       VITE_API_URL: ${{ needs.production-client-config.outputs.api_url }}
       VITE_GOOGLE_CLIENT_ID: ${{ needs.production-client-config.outputs.google_client_id }}
       VITE_DEMO_MODE: ${{ needs.production-client-config.outputs.demo_mode || 'false' }}
+      VITE_ECOMMERCE_DEMO_ORIGIN: ${{ needs.production-client-config.outputs.ecommerce_demo_origin }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -221,7 +246,7 @@ jobs:
           cache: npm
           cache-dependency-path: nodia-client/package-lock.json
       - name: Capture committed source identity before installation and build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.client == 'true'
         run: node ../ops/ci/artifact-release.mjs capture --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-client-artifact" --component client
       - name: Install locked dependencies
         run: npm ci --install-links --no-audit --no-fund
@@ -233,14 +258,24 @@ jobs:
         run: npm run build
       - name: Run unit tests without TypeScript checking
         run: npm test -- --maxWorkers=2
+      - name: Share the Market build for commercial QA
+        if: needs.changes.outputs.ecommerce_commercial == 'true'
+        id: commercial_market
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ecommerce-market-ci-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: nodia-client/dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
       - name: Package the already validated frontend without rebuilding
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.client == 'true'
         run: node ../ops/ci/artifact-release.mjs package --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-client-artifact" --component client
       - name: Verify archive contents and run identity without extracting or building
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.client == 'true'
         run: node ../ops/ci/artifact-release.mjs verify --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-client-artifact" --component client
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.client == 'true'
         with:
           name: client-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -258,13 +293,18 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.changes.result == 'success' &&
           (needs.production-baselines.result == 'success' || needs.production-baselines.result == 'skipped') &&
-          (needs.ecommerce.result == 'success' || (needs.ecommerce.result == 'skipped' && needs.changes.outputs.ecommerce == 'false')) &&
-          (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true') }}
+          (needs.ecommerce.result == 'success' || (needs.ecommerce.result == 'skipped' &&
+            needs.changes.outputs.ecommerce == 'false' && needs.changes.outputs.ecommerce_commercial == 'false')) &&
+          (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true' ||
+           needs.changes.outputs.ecommerce_commercial == 'true') }}
     permissions:
       contents: read
       actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      commercial_artifact_id: ${{ steps.commercial_server.outputs.artifact-id }}
+      commercial_build_attempt: ${{ github.run_attempt }}
     defaults:
       run:
         working-directory: nodia-server
@@ -280,7 +320,7 @@ jobs:
             nodia-server/package-lock.json
             nodia-ecommerce/package-lock.json
       - name: Capture committed source identity before installation and build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true')
         run: node ../ops/ci/artifact-release.mjs capture --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-server-artifact" --component server
       - name: Install locked dependencies
         run: npm ci --include=optional --no-audit --no-fund
@@ -312,13 +352,29 @@ jobs:
           node test/business-ecommerce-draft.integration.mjs
           node test/business-ecommerce-storefront.integration.mjs
           node test/business-ecommerce-store-admin.integration.mjs
+          node test/business-ecommerce-inventory.integration.mjs
+          node test/business-ecommerce-cart.integration.mjs
+          node test/business-ecommerce-attempts.integration.mjs
+          node --test ../ops/lab/ecommerce/fintoc.test.mjs
+          node test/business-ecommerce-fintoc.integration.mjs
+          node test/business-ecommerce-fintoc-settlement.integration.mjs
+          node test/business-ecommerce-recovery.integration.mjs
+          node test/business-ecommerce-orders.integration.mjs
+          node test/business-ecommerce-aftercare.integration.mjs
+          node test/business-ecommerce-settlements.integration.mjs
+          node test/business-ecommerce-communications.integration.mjs
+          node test/business-ecommerce-privacy.integration.mjs
           node test/business-ecommerce-domains.integration.mjs
+          node test/business-ecommerce-reference.integration.mjs
       - name: Verify public catalog and CSV transfer on disposable PostgreSQL
         if: needs.changes.outputs.ecommerce == 'true'
         env:
           DOTENV_CONFIG_PATH: /dev/null
         run: |
           node test/business-ecommerce-public-catalog.integration.mjs
+          node test/business-ecommerce-reference-preview.integration.mjs
+          node test/business-ecommerce-organization.integration.mjs
+          node test/business-ecommerce-discovery.integration.mjs
           node test/business-ecommerce-catalog-transfer.integration.mjs
       - name: Download the storefront build from this CI run
         if: needs.changes.outputs.ecommerce == 'true'
@@ -343,8 +399,18 @@ jobs:
         env:
           DOTENV_CONFIG_PATH: /dev/null
         run: node test/nodia-ai-business-reads.integration.mjs
+      - name: Share the compiled Server and worker for commercial QA
+        if: needs.changes.outputs.ecommerce_commercial == 'true'
+        id: commercial_server
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ecommerce-server-ci-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: nodia-server/dist/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
       - name: Package the validated backend and Linux production dependencies without another build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true')
         run: node ../ops/ci/artifact-release.mjs package --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-server-artifact" --component server
       - name: Download and verify the exact deployed backend package
         if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.migration_rehearsal == 'true'
@@ -372,10 +438,10 @@ jobs:
           cat "$receipt"
           node ops/ci/migration-gate.mjs record "$RUNNER_TEMP/nodia-server-artifact" "$receipt"
       - name: Verify archive contents and run identity without extracting or building
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true')
         run: node ../ops/ci/artifact-release.mjs verify --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-server-artifact" --component server
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true')
         with:
           name: server-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
@@ -390,9 +456,12 @@ jobs:
   ecommerce:
     name: Ecommerce - typecheck, lint, tests and build
     needs: changes
-    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.ecommerce == 'true' }}
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.ecommerce == 'true' || needs.changes.outputs.ecommerce_commercial == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    outputs:
+      commercial_artifact_id: ${{ steps.commercial_storefront.outputs.artifact-id }}
+      commercial_build_attempt: ${{ github.run_attempt }}
     defaults:
       run:
         working-directory: nodia-ecommerce
@@ -419,9 +488,23 @@ jobs:
         run: npm run build
       - name: Verify HTML from the compiled storefront
         run: npm run test:build
+      - name: Package the verified SSR build for commercial staging
+        if: needs.changes.outputs.ecommerce_commercial == 'true'
+        working-directory: .
+        run: node ops/ci/ecommerce-commercial-artifact.mjs pack "$RUNNER_TEMP/nodia-ecommerce-commercial"
+      - name: Share the immutable commercial SSR package
+        if: needs.changes.outputs.ecommerce_commercial == 'true'
+        id: commercial_storefront
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ecommerce-commercial-ssr-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/nodia-ecommerce-commercial/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
       # The name stays stable within this run so a Server-only retry can use the same build.
       - name: Share the storefront build for integration checks
-        if: needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true'
+        if: needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true' || needs.changes.outputs.ecommerce_commercial == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ecommerce-ci-${{ github.sha }}-${{ github.run_id }}
@@ -431,11 +514,11 @@ jobs:
           overwrite: true
           retention-days: 1
       - name: Install locked backend dependencies for storefront-only changes
-        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false'
+        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false' && needs.changes.outputs.ecommerce_commercial == 'false'
         working-directory: nodia-server
         run: npm ci --include=optional --no-audit --no-fund
       - name: Compile the backend used by the storefront fixtures
-        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false'
+        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false' && needs.changes.outputs.ecommerce_commercial == 'false'
         working-directory: nodia-server
         env:
           NODE_OPTIONS: --max-old-space-size=4096
@@ -443,15 +526,117 @@ jobs:
           npm run context:prepare
           npm run build
       - name: Verify publishing and cache with compiled Server and storefront
-        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false'
+        if: needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false' && needs.changes.outputs.ecommerce_commercial == 'false'
         working-directory: nodia-server
         run: bash ../ops/ci/run-ecommerce-storefront-checks.sh
       - name: Package Ecommerce Pages preview
         if: >-
-          needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false' &&
+          needs.changes.outputs.server == 'false' && needs.changes.outputs.contracts == 'false' && needs.changes.outputs.ecommerce_commercial == 'false' &&
           (github.event_name == 'workflow_dispatch' ||
            (github.event_name == 'push' && github.ref == 'refs/heads/development'))
         uses: ./.github/actions/package-ecommerce-preview
+
+  ecommerce-commercial:
+    name: Ecommerce commercial - verify the packaged storefront in isolated staging
+    needs: [changes, production-client-config, client, server, ecommerce]
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' &&
+          needs.changes.outputs.ecommerce_commercial == 'true' &&
+          (needs.production-client-config.result == 'success' || needs.production-client-config.result == 'skipped') &&
+          needs.client.result == 'success' && needs.server.result == 'success' && needs.ecommerce.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      STOREFRONT_BUILD_ATTEMPT: ${{ needs.ecommerce.outputs.commercial_build_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            nodia-client/package-lock.json
+            nodia-server/package-lock.json
+            nodia-ecommerce/package-lock.json
+            ops/lab/ecommerce/package-lock.json
+      - name: Require a single build attempt for commercial staging
+        env:
+          MARKET_BUILD_ATTEMPT: ${{ needs.client.outputs.commercial_build_attempt }}
+          SERVER_BUILD_ATTEMPT: ${{ needs.server.outputs.commercial_build_attempt }}
+          MARKET_ARTIFACT_ID: ${{ needs.client.outputs.commercial_artifact_id }}
+          SERVER_ARTIFACT_ID: ${{ needs.server.outputs.commercial_artifact_id }}
+          STOREFRONT_ARTIFACT_ID: ${{ needs.ecommerce.outputs.commercial_artifact_id }}
+        run: |
+          if [[ ! "$STOREFRONT_BUILD_ATTEMPT" =~ ^[1-9][0-9]*$ ||
+                "$MARKET_BUILD_ATTEMPT" != "$STOREFRONT_BUILD_ATTEMPT" ||
+                "$SERVER_BUILD_ATTEMPT" != "$STOREFRONT_BUILD_ATTEMPT" ]]; then
+            echo 'Commercial staging requires Market, Server and storefront builds from one attempt. Re-run all jobs.' >&2
+            exit 1
+          fi
+          for artifact_id in "$MARKET_ARTIFACT_ID" "$SERVER_ARTIFACT_ID" "$STOREFRONT_ARTIFACT_ID"; do
+            if [[ ! "$artifact_id" =~ ^[1-9][0-9]*$ ]]; then
+              echo 'A commercial build did not publish its artifact ID.' >&2
+              exit 1
+            fi
+          done
+          printf 'COMMERCIAL_STOREFRONT_ARTIFACT=%s/nodia-ecommerce-commercial\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - name: Download the exact Market build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.client.outputs.commercial_artifact_id }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: nodia-client/dist
+      - name: Download the exact Server and worker build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.server.outputs.commercial_artifact_id }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: nodia-server/dist
+      - name: Download the sealed storefront package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.ecommerce.outputs.commercial_artifact_id }}
+          digest-mismatch: error
+          merge-multiple: true
+          path: ${{ env.COMMERCIAL_STOREFRONT_ARTIFACT }}
+      - name: Verify the commercial package before staging dependencies
+        run: |
+          node ops/ci/ecommerce-commercial-artifact.mjs verify \
+            "$COMMERCIAL_STOREFRONT_ARTIFACT" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$STOREFRONT_BUILD_ATTEMPT"
+      - name: Install locked dependencies for isolated staging
+        run: |
+          npm ci --prefix nodia-client --install-links --no-audit --no-fund
+          npm ci --prefix nodia-server --include=optional --no-audit --no-fund
+          npm ci --prefix "$COMMERCIAL_STOREFRONT_ARTIFACT/app" --omit=dev --ignore-scripts --no-audit --no-fund
+          npm ci --prefix ops/lab/ecommerce --ignore-scripts --no-audit --no-fund
+          npm exec --prefix ops/lab/ecommerce -- playwright install --with-deps chromium
+      - name: Rehearse the commercial migration from the F1.1 schema
+        working-directory: nodia-server
+        env:
+          DOTENV_CONFIG_PATH: /dev/null
+        run: node test/business-ecommerce-release-migration.integration.mjs
+      - name: Adopt the SSR package with two stores, disposable PostgreSQL and simulated payments
+        env:
+          DOTENV_CONFIG_PATH: /dev/null
+          PW_CHANNEL: chromium
+          EC19_MARKET_API_BASE: ${{ needs.production-client-config.outputs.api_url }}
+          EC20_STOREFRONT_DIR: ${{ env.COMMERCIAL_STOREFRONT_ARTIFACT }}/app
+        run: |
+          node --test ops/lab/ecommerce/market-operations-routing.test.mjs
+          node ops/lab/ecommerce/commercial-candidate.browser.mjs
+          node ops/ci/ecommerce-commercial-artifact.mjs verify \
+            "$COMMERCIAL_STOREFRONT_ARTIFACT" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$STOREFRONT_BUILD_ATTEMPT" --installed
+      - name: Save the commercial staging receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ecommerce-commercial-staging-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: output/playwright/ec-f1-20/candidate.json
+          if-no-files-found: error
+          retention-days: 14
 
   nodia_db:
     name: Nodia DB - typecheck, lint, tests and build
@@ -563,7 +748,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [changes, client, server, ecommerce, nodia_db, python, native]
+    needs: [changes, client, server, ecommerce, ecommerce-commercial, nodia_db, python, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:

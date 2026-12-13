@@ -150,3 +150,71 @@ export const ListingCopy = styled("div")(({ theme }) => ({
 export const ListingPrice = styled("p")({
   fontWeight: 600,
 });
+
+export const FiltersBar = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: theme.spacing(1),
+  "& + &": { marginBlockStart: theme.spacing(1) },
+  "& > button": { minHeight: 44 },
+}));
+
+export const SelectedFilter = styled(CategoryLink)(({ theme }) => ({
+  gap: theme.spacing(0.5),
+  maxWidth: "100%",
+}));
+
+export const FilterDialog = styled("dialog")(({ theme }) => ({
+  boxSizing: "border-box",
+  width: "min(100% - 32px, 33rem)",
+  maxHeight: "min(88dvh, 46rem)",
+  padding: theme.spacing(2.5),
+  color: theme.palette.text.primary,
+  background: theme.palette.background.paper,
+  border: "1px solid " + theme.palette.divider,
+  borderRadius: theme.shape.borderRadius,
+  scrollbarWidth: "thin",
+  scrollbarColor: alpha(theme.palette.text.primary, 0.25) + " transparent",
+  "&:modal": { overscrollBehavior: "contain" },
+  "&::backdrop": {
+    background: alpha("#000", 0.46),
+    overflow: "hidden",
+    overscrollBehavior: "contain",
+  },
+  "&::-webkit-scrollbar": { width: 6, height: 6 },
+  "&::-webkit-scrollbar-track": { background: "transparent !important" },
+  "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
+  "&::-webkit-scrollbar-thumb": { borderRadius: 9999, backgroundColor: alpha(theme.palette.text.primary, 0.2) },
+  "&::-webkit-scrollbar-thumb:hover": { backgroundColor: alpha(theme.palette.text.primary, 0.35) },
+  "& h1": { margin: 0, fontSize: theme.typography.h5.fontSize },
+  "& p": { marginBlock: theme.spacing(1, 2), color: theme.palette.text.secondary },
+}));
+
+export const FilterGroup = styled("fieldset")(({ theme }) => ({
+  border: 0,
+  padding: 0,
+  minWidth: 0,
+  margin: theme.spacing(0, 0, 2),
+  "& legend": { padding: 0, marginBlockEnd: theme.spacing(0.5), fontWeight: 650 },
+  "& label": {
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr) auto",
+    alignItems: "center",
+    gap: theme.spacing(1),
+    minHeight: 44,
+    paddingInline: theme.spacing(0.5),
+  },
+  "& input": { margin: 0, width: 20, height: 20, accentColor: theme.palette.primary.main },
+  "& label:has(input:disabled)": { color: theme.palette.text.secondary },
+  "& .count": { fontVariantNumeric: "tabular-nums", color: theme.palette.text.secondary },
+}));
+
+export const FilterActions = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  justifyContent: "flex-end",
+  gap: theme.spacing(1),
+  "& button": { minHeight: 44 },
+  [theme.breakpoints.down("sm")]: { "& > button": { flex: "1 1 auto" } },
+}));

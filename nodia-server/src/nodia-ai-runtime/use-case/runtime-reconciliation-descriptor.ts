@@ -62,7 +62,13 @@ export function readRuntimeProofRequest(
       },
     };
   }
-  if (descriptor?.schema_version === 2) {
+  if (descriptor?.schema_version === 2 || descriptor?.schema_version === 4) {
+    const expected = descriptor.schema_version === 4
+      ? { providerKey: 'gemini', contractVersion: 'nodia-ai-gemini-sdk-chat/1' } as const
+      : { providerKey: 'openai', contractVersion: 'nodia-ai-codex-chat/1' } as const;
+    const resourcePattern = descriptor.schema_version === 4
+      ? /^gemini-profile:[a-f0-9]{64}$/
+      : /^codex-profile:[a-f0-9]{64}$/;
     if (
       !runtime ||
       Object.keys(runtime).length !== 8 ||
@@ -76,15 +82,15 @@ export function readRuntimeProofRequest(
         'resource_key',
         'session_generation',
       ].every((key) => Object.hasOwn(runtime, key)) ||
-      runtime.provider_key !== 'openai' ||
-      runtime.adapter_contract_version !== 'nodia-ai-codex-chat/1' ||
+      runtime.provider_key !== expected.providerKey ||
+      runtime.adapter_contract_version !== expected.contractVersion ||
       runtime.engine !== 'agentic' ||
       !canonicalConnectionId(runtime.connection_id) ||
       typeof runtime.attempt_id !== 'string' ||
       !uuid.test(runtime.attempt_id) ||
       runtime.operation_ref !== runtime.attempt_id ||
       typeof runtime.resource_key !== 'string' ||
-      !/^codex-profile:[a-f0-9]{64}$/.test(runtime.resource_key) ||
+      !resourcePattern.test(runtime.resource_key) ||
       typeof runtime.session_generation !== 'string' ||
       !/^[a-f0-9]{32}$/.test(runtime.session_generation)
     )
@@ -96,8 +102,7 @@ export function readRuntimeProofRequest(
       sessionGeneration: runtime.session_generation,
       operationRef: runtime.operation_ref,
       adapterIdentity: {
-        providerKey: 'openai',
-        contractVersion: 'nodia-ai-codex-chat/1',
+        ...expected,
         connectionId: runtime.connection_id,
       },
     };
@@ -161,13 +166,14 @@ export function runtimeProofDescriptor(
       !['providerKey', 'contractVersion', 'connectionId'].every((key) =>
         Object.hasOwn(identity, key),
       ) ||
-      identity.providerKey !== 'openai' ||
-      identity.contractVersion !== 'nodia-ai-codex-chat/1' ||
+      (identity.contractVersion !== 'nodia-ai-codex-chat/1' &&
+        identity.contractVersion !== 'nodia-ai-gemini-sdk-chat/1') ||
+      typeof identity.providerKey !== 'string' ||
       !canonicalConnectionId(identity.connectionId)
     )
       throw Error('nodia_ai:reconciliation_identity_missing');
     const descriptor: NodiaAiJsonObject = {
-      schema_version: 2,
+      schema_version: identity.contractVersion === 'nodia-ai-gemini-sdk-chat/1' ? 4 : 2,
       runtime: {
         provider_key: identity.providerKey,
         adapter_contract_version: identity.contractVersion,
@@ -291,7 +297,11 @@ export function assertRuntimeTerminalProof(
 export function terminalRuntimeProofDescriptor(
   proof: NodiaAiRuntimeTerminalProof,
 ): NodiaAiJsonObject {
-  if (proof.engine === 'api_key') assertRuntimeTerminalProof(proof, proof);
+  if (
+    proof.engine === 'api_key' ||
+    proof.adapterIdentity?.contractVersion === 'nodia-ai-gemini-sdk-chat/1'
+  )
+    assertRuntimeTerminalProof(proof, proof);
   return {
     ...runtimeProofDescriptor(proof),
     terminal_proof: {

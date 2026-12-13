@@ -79,8 +79,14 @@ export function ciIdentity(environment, sourceSha) {
 export function publicConfiguration(environment, ci) {
   const demoMode = environment.VITE_DEMO_MODE ?? '';
   ensure(['', 'false', 'true'].includes(demoMode), 'client_demo_mode_configuration_invalid');
+  const ecommerceDemoOrigin = environment.VITE_ECOMMERCE_DEMO_ORIGIN ?? '';
+  ensure(ecommerceDemoOrigin === '' ||
+    ecommerceDemoOrigin === 'https://ec-f1-21e-reference.nodia-ecommerce-pilot.pages.dev',
+  'client_ecommerce_demo_origin_invalid');
+  ensure(ecommerceDemoOrigin === '' || demoMode === 'true', 'client_ecommerce_demo_requires_demo_mode');
   const values = { VITE_API_URL: environment.VITE_API_URL ?? '', VITE_GOOGLE_CLIENT_ID: environment.VITE_GOOGLE_CLIENT_ID ?? '',
-    VITE_DEMO_MODE: demoMode === 'true' };
+    VITE_DEMO_MODE: demoMode === 'true',
+    ...(ecommerceDemoOrigin ? { VITE_ECOMMERCE_DEMO_ORIGIN: ecommerceDemoOrigin } : {}) };
   const valid = values.VITE_API_URL === 'https://166.0.112.187/api/v1' &&
     matches(values.VITE_GOOGLE_CLIENT_ID, /^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/);
   ensure(!(ci.event === 'push' && ci.ref === 'refs/heads/master') || valid, 'production_public_configuration_required');

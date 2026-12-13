@@ -9,6 +9,7 @@ import { NodiaAiToolCall } from '../../nodia-ai-run/entities/nodia-ai-tool-call.
 import type { NodiaAiInvoiceOcrExecution } from '../types/invoice-ocr-port.js';
 import { ProcessNodiaAiInvoiceOcrStageUseCase } from './process-nodia-ai-invoice-ocr-stage.use-case.js';
 import { ocrHash } from '../types/invoice-ocr-state.js';
+import { GEMINI_SDK_CHAT_CONTRACT } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 
 function fixture() {
   const f = runtimeFixture(), claim = f.leased(), buffer = Buffer.from('fixture bytes');
@@ -78,6 +79,29 @@ describe('ProcessNodiaAiInvoiceOcrStageUseCase', () => {
   it('rejects unsupported provider before reserve or arm', async () => {
     const f = fixture(); f.port.assertSupported.mockImplementation(() => { throw new Error('unsupported'); });
     await expect(f.uc.execute(f.claim, f.context)).rejects.toThrow('unsupported'); expect(f.reserve.execute).not.toHaveBeenCalled(); expect(f.context.armDispatch).not.toHaveBeenCalled();
+  });
+  it('blocks a previously requested PDF before fetching bytes or spending a Gemini SDK dispatch', async () => {
+    const f = fixture();
+    Object.assign(f.snapshot.source, { kind: 'pdf', media_type: 'application/pdf', file_name: 'fixture.pdf' });
+    const connectionId = f.snapshot.selection.connection_id;
+    const resourceKey = `gemini-profile:${'a'.repeat(64)}`;
+    f.snapshot.resource_key = resourceKey;
+    Object.assign(f.observation, {
+      source: 'gemini_sdk_live_session_and_catalog',
+      adapterContractVersion: GEMINI_SDK_CHAT_CONTRACT,
+      adapterIdentity: { providerKey: 'gemini', contractVersion: GEMINI_SDK_CHAT_CONTRACT, connectionId },
+      resourceKey,
+      supportsMcp: false,
+      supportsTools: true,
+      verifiedAttachmentMediaTypes: ['application/pdf', 'image/png'],
+    });
+    f.claim.run.context_manifest.adapter_identity = {
+      provider_key: 'gemini', contract_version: GEMINI_SDK_CHAT_CONTRACT, connection_id: connectionId,
+    };
+    await expect(f.uc.execute(f.claim, f.context)).rejects.toThrow('invoice_ocr_mode_unavailable');
+    expect(f.attachments.content).not.toHaveBeenCalled();
+    expect(f.reserve.execute).not.toHaveBeenCalled();
+    expect(f.context.armDispatch).not.toHaveBeenCalled();
   });
   it.each(['configurationGeneration', 'sessionGeneration', 'resourceKey'])('rejects changed observation %s', async key => {
     const f = fixture(); Reflect.set(f.observation, key, 'changed'); await expect(f.uc.execute(f.claim, f.context)).rejects.toThrow('eligibility_changed'); expect(f.reserve.execute).not.toHaveBeenCalled();

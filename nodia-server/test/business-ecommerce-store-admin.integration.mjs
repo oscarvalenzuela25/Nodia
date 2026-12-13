@@ -36,7 +36,7 @@ const { seedCatalogProducts, verifyEcommerceCatalog } = await import('./fixtures
 const businessId = randomUUID();
 const otherBusiness = randomUUID();
 const storeEndpoint = '/ecommerce/stores';
-const ownerCapabilities = ['store:read', 'store:manage', 'catalog:write', 'catalog:publish', 'domain:manage', 'staff:manage', 'content:publish'];
+const ownerCapabilities = ['store:read', 'store:manage', 'catalog:write', 'catalog:publish', 'inventory:read', 'orders:read', 'orders:read_private', 'orders:fulfill', 'orders:cancel', 'payments:read', 'returns:manage', 'inventory:restock', 'refunds:manage', 'refunds:reconcile', 'finance:read', 'settlements:import', 'settlements:resolve', 'finance:export', 'notifications:read', 'notifications:resend', 'fiscal:read', 'fiscal:register', 'privacy:manage', 'domain:manage', 'staff:manage', 'content:publish'];
 
 function expectResponse(response, status, code) {
   assert.equal(response.status, status, JSON.stringify(response.body));

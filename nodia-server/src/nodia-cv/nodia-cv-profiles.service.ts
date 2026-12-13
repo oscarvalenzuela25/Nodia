@@ -4,6 +4,7 @@ import { NodiaCvProfileCreateReceiptEntity } from './entities/nodia-cv-profile-c
 import { NodiaCvProfileEntity } from './entities/nodia-cv-profile.entity.js';
 import type {
   NodiaCvProfileData,
+  NodiaCvProfileDetail,
   NodiaCvProfileSummary,
 } from './types/nodia-cv-profile.types.js';
 
@@ -33,6 +34,10 @@ export function profileSummary(
       ? { professional_title: row.professional_title }
       : {}),
   };
+}
+
+export function profileDetail(row: NodiaCvProfileEntity): NodiaCvProfileDetail {
+  return { ...profileSummary(row), ...row.data };
 }
 
 @Injectable()

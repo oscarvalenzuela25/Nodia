@@ -1,14 +1,15 @@
+import StorageOutlined from "@mui/icons-material/StorageOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import FileCopyOutlined from "@mui/icons-material/FileCopyOutlined";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
-import { Button, Chip, IconButton, ListItemIcon, Menu, MenuItem, Stack, Typography } from "@mui/material";
+import { Chip, IconButton, ListItemIcon, Menu, MenuItem, Stack, Typography } from "@mui/material";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pathForDocument, type DocumentLocation } from "../../application/documents";
 import type { DocumentSummary } from "../../domain/storage";
-import { RecordActions, RecordBody, RecordItem, RecordList } from "./styles";
+import { RecordItem, RecordList, RecordOpen } from "./styles";
 
 export type LibraryRow = {
   location: DocumentLocation;
@@ -47,34 +48,38 @@ export default function LibraryRows({ rows, currentPath, busy, onOpen, onAction 
           const selected = pathname === currentPath;
           const date = summary.lastModified ? new Date(summary.lastModified) : null;
           return (
-            <RecordItem key={pathname}>
-              <RecordBody>
-                <Stack spacing={0.5} sx={{ minWidth: 0 }}>
-                  <Typography sx={{ fontWeight: 700 }}><bdi>{summary.name}</bdi></Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {summary.kind === "template" ? t("template") : t(`dialects.${summary.database}`, { defaultValue: summary.database })}
-                    {date && Number.isFinite(date.getTime()) && (
-                      <> · <time dateTime={date.toISOString()}>{formatter.format(date)}</time></>
-                    )}
-                  </Typography>
+            <RecordItem key={pathname} data-library-record="" data-current={selected ? "" : undefined}>
+              <RecordOpen disabled={busy} onClick={() => onOpen(location)}
+                aria-label={t("open_named", { name: summary.name })} aria-current={selected ? "page" : undefined}>
+                <span className="record-icon"><StorageOutlined fontSize="small" aria-hidden /></span>
+                <Stack component="span" spacing={0.25} sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                  <Stack component="span" direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+                    <Typography component="span" variant="body2" sx={{ fontWeight: 750 }}><bdi>{summary.name}</bdi></Typography>
+                    {selected && <Chip component="span" size="small" label={t("active")} />}
+                  </Stack>
                   {location.source === "folder" && (
                     <Typography variant="caption" color="text.secondary"><bdi>{location.filename}</bdi></Typography>
                   )}
+                  <Stack component="span" direction="row" useFlexGap sx={{ flexWrap: "wrap", columnGap: 1 }}>
+                    <Typography variant="caption" color="text.secondary">
+                      {summary.kind === "template" ? t("template") : t(`dialects.${summary.database}`, { defaultValue: summary.database })}
+                      {typeof summary.tableCount === "number" && <> · {t("tables", { count: summary.tableCount })}</>}
+                    </Typography>
+                    {date && Number.isFinite(date.getTime()) && (
+                      <Typography component="time" variant="caption" color="text.secondary" dateTime={date.toISOString()}>
+                        {formatter.format(date)}
+                      </Typography>
+                    )}
+                  </Stack>
                 </Stack>
-                <RecordActions>
-                  {selected && <Chip size="small" label={t("active")} />}
-                  <Button variant="text" disabled={busy} onClick={() => onOpen(location)} aria-label={t("open_named", { name: summary.name })}>
-                    {t("open")}
-                  </Button>
-                  <IconButton
-                    disabled={busy} aria-label={t("actions_named", { name: summary.name })}
-                    aria-haspopup="menu" aria-expanded={menu?.row === row} aria-controls={menu?.row === row ? menuId : undefined}
-                    onClick={(event) => setMenu({ anchor: event.currentTarget, row })}
-                  >
-                    <MoreHoriz aria-hidden />
-                  </IconButton>
-                </RecordActions>
-              </RecordBody>
+              </RecordOpen>
+              <IconButton
+                disabled={busy} aria-label={t("actions_named", { name: summary.name })}
+                aria-haspopup="menu" aria-expanded={menu?.row === row} aria-controls={menu?.row === row ? menuId : undefined}
+                onClick={(event) => setMenu({ anchor: event.currentTarget, row })}
+              >
+                <MoreHoriz aria-hidden />
+              </IconButton>
             </RecordItem>
           );
         })}

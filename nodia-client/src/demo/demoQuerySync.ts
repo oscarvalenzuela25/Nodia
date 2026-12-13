@@ -2,6 +2,9 @@ import type { QueryClient } from "@tanstack/react-query";
 import { isDemoPreviewEnabled } from "../routes/demoPolicy";
 import useAuthStore from "../store/authStore";
 import { DemoStorageError } from "./demoStorage";
+import { canUseDemoMarketData } from "./demoMarketAccess";
+
+export { canUseDemoMarketData };
 
 const demoDataKey = ["demo"] as const;
 const changeEvent = "workspace-changed";
@@ -23,10 +26,10 @@ export function demoStorageErrorKey(error: unknown): string | undefined {
 }
 
 export async function refreshDemoQueries(client: QueryClient): Promise<void> {
-  if (!canUseDemoData()) return;
+  if (!canUseDemoMarketData()) return;
   // A read already in flight may predate the commit, including the initial read.
   await client.cancelQueries({ queryKey: demoDataKey });
-  if (canUseDemoData()) await client.invalidateQueries({ queryKey: demoDataKey });
+  if (canUseDemoMarketData()) await client.invalidateQueries({ queryKey: demoDataKey });
 }
 
 export async function notifyDemoChange(client: QueryClient): Promise<void> {

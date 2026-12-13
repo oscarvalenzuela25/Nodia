@@ -6,6 +6,8 @@
   "invalid_availability": "Product availability is invalid.",
   "invalid_stock": "Enter a valid stock quantity between 0 and 2,147,483,647 with up to three decimal places.",
   "invalid_stock_tracking": "The Track stock setting is invalid.",
+  "stock_reserved": "This change would affect units reserved for online orders. Check available stock.",
+  "inventory_unit_mismatch": "You cannot change the unit of a product linked to store inventory.",
   "stock_tracking_disabled": "Enable Track stock to change the balance.",
   "stock_quantity_required": "Enter the balance in the new measurement unit.",
   "invalid_activity": "Product activity status is invalid.",

@@ -1,9 +1,13 @@
 {
   "offline": {
-    "preparing": "Preparing offline tools…",
-    "ready": "Ready to work offline in this tab",
-    "failed": "Some offline tools are missing.",
-    "unsupported": "Some tools require a connection in this browser."
+    "failed": "Some offline tools are missing."
+  },
+  "welcome": {
+    "title": "Design your databases",
+    "description": "Model tables and relationships on the canvas. Save your diagrams in the browser or in a local folder.",
+    "projects": "Projects",
+    "tasks": "Tasks",
+    "members": "Members"
   },
   "share": {
     "error": "Could not open link",
@@ -23,6 +27,8 @@
   "app_name": "Nodia DB",
   "skip_to_workspace": "Skip to workspace",
   "workspace_title": "Diagram workspace",
+  "document_details": "Diagram details",
+  "last_saved": "Last saved {{date}}",
   "workspace_empty": "Tables and relationships from the active diagram appear here.",
   "workspace_panels": "Workspace panels",
   "library": "Library",
@@ -32,6 +38,7 @@
   "resource_id": "Identifier",
   "close_panel": "Close panel",
   "view_options": "View",
+  "view_help": "Control panels and presentation mode.",
   "view_header": "Header",
   "view_sidebar": "Side panels",
   "view_toolbar": "Toolbar",

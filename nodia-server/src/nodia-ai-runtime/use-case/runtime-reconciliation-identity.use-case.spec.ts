@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type {
   NodiaAiCodexRuntimeProofRequest,
   NodiaAiGeminiRuntimeProofRequest,
-  NodiaAiRuntimeProofRequest,
-  NodiaAiRuntimeTerminalProof,
+  NodiaAiGeminiSdkRuntimeProofRequest,
+  NodiaAiNativeRuntimeProofRequest,
+  NodiaAiNativeRuntimeTerminalProof,
 } from '../types/reconciliation.types.js';
 import {
   assertRuntimeTerminalProof,
@@ -38,14 +39,41 @@ function codex(): NodiaAiCodexRuntimeProofRequest {
   };
 }
 function proof(
-  request: NodiaAiRuntimeProofRequest = codex(),
-): NodiaAiRuntimeTerminalProof {
+  request: NodiaAiNativeRuntimeProofRequest = codex(),
+): NodiaAiNativeRuntimeTerminalProof {
   return {
     ...request,
     terminalProofId: '9196c349-9333-456c-99ea-3fd2a1c58325',
     processClosed: true,
     outcome: 'completed',
     observedAt: new Date('2026-10-22T20:00:00Z'),
+  };
+}
+function geminiSdk(): NodiaAiGeminiSdkRuntimeProofRequest {
+  return {
+    ...gemini(),
+    engine: 'agentic',
+    adapterIdentity: {
+      providerKey: 'gemini',
+      contractVersion: 'nodia-ai-gemini-sdk-chat/1',
+      connectionId: '9007199254740993',
+    },
+  };
+}
+function sdkWire() {
+  const request = geminiSdk();
+  return {
+    schema_version: 4,
+    runtime: {
+      engine: 'agentic',
+      attempt_id: request.attemptId,
+      operation_ref: request.operationRef,
+      resource_key: request.resourceKey,
+      session_generation: request.sessionGeneration,
+      provider_key: request.adapterIdentity.providerKey,
+      adapter_contract_version: request.adapterIdentity.contractVersion,
+      connection_id: request.adapterIdentity.connectionId,
+    },
   };
 }
 function wire() {
@@ -65,6 +93,51 @@ function wire() {
 }
 
 describe('NodiaAI recovery identity contracts', () => {
+  it.each(['completed', 'abandoned_unknown'] as const)(
+    'persists and restores a Gemini SDK %s proof with its versioned identity',
+    (outcome) => {
+      const request = geminiSdk();
+      const terminal = { ...proof(request), outcome };
+      expect(runtimeProofDescriptor(request)).toStrictEqual(sdkWire());
+      const restored = readTerminalProof(
+        JSON.parse(JSON.stringify(terminalRuntimeProofDescriptor(terminal))),
+      );
+      expect(restored).toStrictEqual(terminal);
+      expect(() => assertRuntimeTerminalProof(request, restored)).not.toThrow();
+    },
+  );
+
+  it.each([
+    { provider_key: 'openai' },
+    { adapter_contract_version: 'nodia-ai-gemini-chat/1' },
+    { resource_key: 'codex-profile:' + 'a'.repeat(64) },
+    { session_generation: 'b'.repeat(31) },
+    { connection_id: '09007199254740993' },
+    { operation_ref: '9196c349-9333-456c-99ea-3fd2a1c58325' },
+  ])('rejects an inconsistent Gemini SDK runtime identity %j', (change) => {
+    const descriptor = sdkWire();
+    expect(() =>
+      readRuntimeProofRequest({
+        ...descriptor,
+        runtime: { ...descriptor.runtime, ...change },
+      }),
+    ).toThrow('reconciliation_identity_missing');
+  });
+
+  it('requires the versioned SDK receipt even when all legacy native fields match', () => {
+    const request = geminiSdk();
+    const sdkReceipt = proof(request);
+    expect(() =>
+      readRuntimeProofRequest({ ...sdkWire(), schema_version: 1 }),
+    ).toThrow('reconciliation_identity_missing');
+    expect(() => assertRuntimeTerminalProof(request, proof(gemini()))).toThrow(
+      'invalid_terminal_proof',
+    );
+    expect(() => assertRuntimeTerminalProof(gemini(), sdkReceipt)).toThrow(
+      'invalid_terminal_proof',
+    );
+  });
+
   it('rejects a forged Codex resource presented as two matching legacy requests', () => {
     const request = { ...gemini(), resourceKey: codex().resourceKey };
     expect(() => assertRuntimeTerminalProof(request, proof(request))).toThrow(

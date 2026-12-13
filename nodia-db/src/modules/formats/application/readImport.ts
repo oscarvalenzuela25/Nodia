@@ -48,7 +48,7 @@ async function parseDbml(text: string, name: string, database: string, signal: A
     const result = await work.result;
     signal.throwIfAborted();
     if (!result) return { ok: false, problem: { code: "worker" } };
-    const base = createEmptyDiagram({ id: crypto.randomUUID(), name, database });
+    const base = createEmptyDiagram({ id: crypto.randomUUID(), name, database, fitOnOpen: true });
     const reconciled = result.ok ? reconcileDbml(base, result.projection, { useImportedIds: true }) : result;
     if (reconciled.ok) return { ok: true, document: reconciled.document, warnings: [] };
     const first = reconciled.problems[0];

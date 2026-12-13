@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Paper, Stack, Tab, Tabs, Tooltip, Typography } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
@@ -7,12 +7,13 @@ import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
 import HelpOutlineOutlined from "@mui/icons-material/HelpOutlineOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
 import { useTranslation } from "react-i18next";
-import { Controller, useFieldArray, useForm, type Control, type FieldPath } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch, type Control, type FieldErrors, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import BaseModal from "../../../../components/BaseModal";
 import TextInput from "../../../../components/inputs/TextInput";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import { profileEditorSchema, profileEditorValues, profileRowLimit, type ProfileForm, type ProfileInput, type ProfileRecord } from "../../infrastructure/profileSchema";
+import { cvAddProfileLanguage, cvProfileLanguages, cvRemoveProfileLanguage, type CvContentLanguage } from "../../infrastructure/profileLocales";
 import { describeHttpProfileFailure, type ProfileWriteFailure } from "../../infrastructure/profileWriteFeedback";
 import { collections, contactFields, personalFields, type ProfileCollection, type ProfileField } from "./profileFields";
 
@@ -26,6 +27,9 @@ type ProfileHelp = {
   setActive: Dispatch<SetStateAction<ActiveProfileHelp | null>>;
 };
 type ProfileFieldGroup = "personal" | "contact" | ProfileCollection;
+type LocaleFieldPrefix = "" | `translations.${CvContentLanguage}.`;
+const sharedFields = personalFields.filter(item => item.name === "profile_name" || item.name === "full_name");
+const localizedFields = personalFields.filter(item => !sharedFields.includes(item));
 
 function ProfileInputField({ item, name, group, help, control, disabled, autoFocus }: {
   item: ProfileField; name: FieldPath<ProfileForm>; control: FormControl; disabled: boolean; autoFocus?: boolean;
@@ -110,15 +114,15 @@ function ProfileInputField({ item, name, group, help, control, disabled, autoFoc
   );
 }
 
-function ProfileCollectionEditor({ definition, help, control, disabled }: {
-  definition: (typeof collections)[number]; help: ProfileHelp; control: FormControl; disabled: boolean;
+function ProfileCollectionEditor({ definition, prefix, help, control, disabled }: {
+  definition: (typeof collections)[number]; prefix: LocaleFieldPrefix; help: ProfileHelp; control: FormControl; disabled: boolean;
 }) {
   const { t } = useTranslation("nodiaCv");
   const id = useId();
   const addButton = useRef<HTMLButtonElement>(null);
   const rowsRoot = useRef<HTMLDivElement>(null);
   const { fields, append, remove, move } = useFieldArray({
-    control, name: definition.name, keyName: "editorKey",
+    control, name: `${prefix}${definition.name}`, keyName: "editorKey",
   });
   const focusRow = (index: number) => {
     requestAnimationFrame(() => {
@@ -161,7 +165,7 @@ function ProfileCollectionEditor({ definition, help, control, disabled }: {
             </Stack>
             <Box sx={fieldGrid}>
               {definition.fields.map(item => (
-                <ProfileInputField key={item.name} item={item} name={`${definition.name}.${index}.${item.name}` as FieldPath<ProfileForm>}
+                <ProfileInputField key={item.name} item={item} name={`${prefix}${definition.name}.${index}.${item.name}` as FieldPath<ProfileForm>}
                   group={definition.name} help={help} control={control} disabled={disabled} />
               ))}
             </Box>
@@ -195,9 +199,14 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
   const [reloading, setReloading] = useState(false);
   const [uncertain, setUncertain] = useState<{ input: ProfileInput; key: string }>();
   const [activeHelp, setActiveHelp] = useState<ActiveProfileHelp | null>(null);
-  const { handleSubmit, control, reset, setError, formState: { isDirty, isSubmitting, errors } } = useForm<ProfileForm, unknown, ProfileInput>({
+  const { handleSubmit, control, getValues, reset, setError, formState: { isDirty, isSubmitting, errors } } = useForm<ProfileForm, unknown, ProfileInput>({
     resolver: zodResolver(profileEditorSchema), defaultValues: values, mode: "onTouched",
   });
+  const languages = useWatch({ control, compute: cvProfileLanguages });
+  const [activeLanguage, setActiveLanguage] = useState<CvContentLanguage>(() => cvProfileLanguages(values)[0]);
+  const primaryLanguage = languages[0];
+  const otherLanguage = activeLanguage === "es" ? "en" : "es";
+  const localeTabId = (language: CvContentLanguage) => `${id}-language-${language}`;
   const busy = isSubmitting || reloading;
   const disabled = busy || Boolean(uncertain);
   const help: ProfileHelp = { active: activeHelp, setActive: setActiveHelp };
@@ -249,6 +258,9 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
       else setUncertain(undefined);
       if (baseline && failure.conflict) setConflict(true);
       if (failure.invalidDateField) {
+        const language = failure.invalidDateField.startsWith("translations.")
+          ? languages[1] : primaryLanguage;
+        if (language) setActiveLanguage(language);
         setError(failure.invalidDateField, { type: "server", message: "nodiaCv:invalid_profile_dates" });
       }
       setServerError(failure.message);
@@ -265,6 +277,7 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
     try {
       const current = await onReload();
       reset(profileEditorValues(current));
+      setActiveLanguage(cvProfileLanguages(current)[0]);
       setBaseline({ id: current.id, revision: current.revision });
       setServerError("");
       setConflict(false);
@@ -277,6 +290,36 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
     }
   };
 
+  const selectLanguage = (language: CvContentLanguage) => {
+    setActiveHelp(null);
+    setActiveLanguage(language);
+  };
+
+  const changeLanguages = (next: ProfileForm, language: CvContentLanguage) => {
+    reset(next, { keepDefaultValues: true });
+    selectLanguage(language);
+    requestAnimationFrame(() => editor.current?.ownerDocument.getElementById(localeTabId(language))?.focus());
+  };
+
+  const focusInvalid = (invalidFields: FieldErrors<ProfileForm>) => {
+    requestAnimationFrame(() => {
+      const invalid = editor.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      if (invalid) {
+        invalid.focus();
+        return;
+      }
+      const otherHasError = otherLanguage === primaryLanguage
+        ? Object.keys(invalidFields).some(field => field !== "root" && field !== "translations")
+        : invalidFields.translations?.[otherLanguage];
+      if (languages.includes(otherLanguage) && otherHasError) {
+        selectLanguage(otherLanguage);
+        requestAnimationFrame(() => editor.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
+      } else {
+        errorRef.current?.focus();
+      }
+    });
+  };
+
   return (
     <BaseModal open title={title} size="lg" onClose={close} disableEscapeKeyDown={busy} showCloseButton={!busy}
       actions={<>
@@ -285,12 +328,7 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
           disabled={discard || conflict || reloading} sx={target}>{t(uncertain ? "retry_save" : "save_profile")}</Button>
       </>}>
       <Stack ref={editor} component="form" id={id} noValidate spacing={3}
-        onSubmit={event => {
-          void handleSubmit(save, () => requestAnimationFrame(() => {
-            const firstInvalid = editor.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
-            (firstInvalid ?? errorRef.current)?.focus();
-          }))(event);
-        }}>
+        onSubmit={event => { void handleSubmit(save, focusInvalid)(event); }}>
         {discard && (
           <Alert severity="warning">
             <Stack spacing={1}>
@@ -317,18 +355,56 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
         </Stack>}
         {uncertain && <Alert severity="warning">{t("uncertain_create")}</Alert>}
         <Box sx={fieldGrid}>
-          {personalFields.map(item => <ProfileInputField key={item.name} item={item} name={item.name as FieldPath<ProfileForm>}
+          {sharedFields.map(item => <ProfileInputField key={item.name} item={item} name={item.name as FieldPath<ProfileForm>}
             group="personal" help={help} control={control} disabled={disabled} autoFocus={!editing && item.name === "profile_name"} />)}
         </Box>
-        <Stack component="section" spacing={1.5}>
-          <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>{t("sections.contact")}</Typography>
-          <Box sx={fieldGrid}>
-            {contactFields.map(item => <ProfileInputField key={item.name} item={item} name={`contact.${item.name}` as FieldPath<ProfileForm>}
-              group="contact" help={help} control={control} disabled={disabled} />)}
-          </Box>
+        <Stack direction={{ xs: "column", sm: "row" }} sx={{
+          borderBottom: 1, borderColor: "divider", alignItems: { xs: "stretch", sm: "center" },
+          justifyContent: "space-between", gap: 1, pb: { xs: 1.5, sm: 0 },
+        }}>
+          <Tabs value={activeLanguage} selectionFollowsFocus aria-label={t("profile_language_tabs")}
+            onChange={(_, language: CvContentLanguage) => selectLanguage(language)}>
+            {languages.map(language => <Tab key={language} value={language} id={localeTabId(language)} type="button"
+              disabled={disabled} label={t(`document_language.${language}`)} />)}
+          </Tabs>
+          {languages.length === 1 ? (
+            <Button type="button" variant="outlined" disabled={disabled} startIcon={<AddOutlined />} sx={target}
+              onClick={() => changeLanguages(cvAddProfileLanguage(getValues(), otherLanguage), otherLanguage)}>
+              {t("profile_add_language", { language: t(`document_language.${otherLanguage}`) })}
+            </Button>
+          ) : (
+            <Button type="button" variant="outlined" color="error" disabled={disabled} startIcon={<DeleteOutlined />} sx={target}
+              onClick={() => changeLanguages(cvRemoveProfileLanguage(getValues(), activeLanguage), otherLanguage)}>
+              {t("profile_remove_language", { language: t(`document_language.${activeLanguage}`) })}
+            </Button>
+          )}
         </Stack>
-        {collections.map(definition => <ProfileCollectionEditor key={definition.name} definition={definition}
-          help={help} control={control} disabled={disabled} />)}
+        {languages.map(language => {
+          const prefix: LocaleFieldPrefix = language === primaryLanguage ? "" : `translations.${language}.`;
+          return (
+            <Box key={language} role="tabpanel" aria-labelledby={localeTabId(language)} hidden={activeLanguage !== language}>
+              {activeLanguage === language && (
+                <Stack key={prefix} spacing={3}>
+                  <Box sx={fieldGrid}>
+                    {localizedFields.map(item => <ProfileInputField key={item.name} item={item}
+                      name={`${prefix}${item.name}` as FieldPath<ProfileForm>}
+                      group="personal" help={help} control={control} disabled={disabled} />)}
+                  </Box>
+                  <Stack component="section" spacing={1.5}>
+                    <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>{t("sections.contact")}</Typography>
+                    <Box sx={fieldGrid}>
+                      {contactFields.map(item => <ProfileInputField key={item.name} item={item}
+                        name={`${prefix}contact.${item.name}` as FieldPath<ProfileForm>}
+                        group="contact" help={help} control={control} disabled={disabled} />)}
+                    </Box>
+                  </Stack>
+                  {collections.map(definition => <ProfileCollectionEditor key={definition.name} definition={definition}
+                    prefix={prefix} help={help} control={control} disabled={disabled} />)}
+                </Stack>
+              )}
+            </Box>
+          );
+        })}
       </Stack>
     </BaseModal>
   );

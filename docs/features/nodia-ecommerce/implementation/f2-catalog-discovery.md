@@ -294,15 +294,52 @@ comercial operativa.
 | Dos tiendas | Compartir slugs de muestra con Casa Bruma, con sus atributos Material y Color. Verificar identidad, facetas, precio, autorización, cursor y caché independientes. |
 | Recuperar un fallo | Ejercitar conflicto de revisión, rechazo de publicación, consulta `503`, cursor vencido y purga retrasada. Revisar estado visible, reintento y ausencia de datos de una revisión retirada. |
 
+## Implementación del primer corte
+
+- **Edición**. Organización carga Colecciones y Atributos por intención
+  en Market. Las colecciones guardan hasta 200 miembros ordenados. La
+  publicación revalida elegibilidad, dispara `catalog.collection_changed`
+  y conserva el borrador. Las fichas guardan asignaciones y vínculos a
+  opciones por identidad. Publicar los atributos de la tienda congela
+  una versión de las definiciones, los términos y sus valores.
+- **Cantidades**. Se admiten cantidades positivas de hasta tres
+  decimales en `g`, `kg`, `mL` y `L`, con máximo de
+  1.000.000.000 en unidades base. `un` requiere un entero. El
+  identificador distingue masa, volumen y conteo y equipara cantidades
+  equivalentes de la misma dimensión.
+- **Transporte**. El bootstrap anuncia `catalogDiscovery` si el
+  renderer lo solicita y está aplicada la migración `1794400000000`.
+  `GET /api/v1/ecommerce/storefront/listings` admite colección,
+  categoría y filtros `f.<clave>`. La respuesta de descubrimiento
+  incluye totales, facetas, revisión y, al usar cursores, el siguiente
+  lote. El máximo de selección es de 12 definiciones, 12 valores por
+  definición y 32 valores en total. Lecturas F1 conservan su contrato.
+- **Vitrina**. Productos enlaza las colecciones publicadas con fichas
+  visibles. La colección vacía conserva su página y queda fuera del
+  descubrimiento y sitemap. El diálogo de filtros aplica la selección
+  en una lectura. La URL compartible conserva los filtros. El recurso
+  de lotes usa el cursor del historial y descarta una revisión obsoleta.
+  Las combinaciones filtradas requieren la revisión vigente y llevan
+  `noindex` con `private, no-store`.
+
+El primer corte se verificó en laboratorio. El despliegue estable
+queda en pausa. El bloque comercial conserva su secuencia y las
+compras siguen deshabilitadas.
+
+[ADR-133 propuesto](../../../architecture/decisions/ADR-133-ecommerce-published-catalog-discovery.md) ·
+[Suite F2](../../../QA/nodiaEcommerce.md#descubrimiento-de-catálogo--ec-f2-04-y-ec-f2-06) ·
+[Evidencia F2](../../../evidence/ecommerce-f2-first-catalog-20261212.md) ·
+[Secuencia de entrega](f1-scope.md#secuencia-confirmada).
+
 ## Continuidad
 
-La revisión de discovery cubre pantalla, recorrido, vocabulario y
-ejemplos. Queda confirmar la edición de atributos de nivel ficha y
-variante con un surtido del piloto y las cotas de la consulta con
-datos representativos. Calificar el contrato HTTP propuesto
-durante la prueba de render. Al iniciar desarrollo, ejecutar
-EC-F2-04 antes de EC-F2-06 y adjuntar evidencia de los casos
-afectados al cierre de cada ticket. La validación de tienda y el
-modelo de compra siguen la secuencia de F1.
-[Expansión y dependencias](parity-expansion.md) ·
-[Criterios de la vitrina](f1-scope.md#criterio-de-cierre-de-la-vitrina).
+La ronda del 2026-12-13 confirmó en el candidato integrado la publicación de
+Para la once y las combinaciones de Marca y Presentación con el surtido
+sintético de Almacén Naranjo.
+[Recibo de QA](../../../evidence/ecommerce-f2-pilot-assortment-20261213.md).
+
+La verificación con el surtido comercial depende de EC-00.2. Al confirmarse
+los SKUs autorizados, repetir el orden editorial, los conteos y la oferta
+resuelta por cada combinación. Las compras siguen deshabilitadas y el corte
+estable sigue en pausa.
+[Plan del piloto](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso).

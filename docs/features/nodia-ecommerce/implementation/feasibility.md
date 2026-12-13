@@ -247,6 +247,13 @@ datos recuperables por intención. [Descuento POS](../../../../nodia-server/src/
 [Escritura OCR](../../../../nodia-server/src/invoice/use-case/save-cash-invoice.use-case.ts) ·
 [Locks PostgreSQL 16](https://www.postgresql.org/docs/16/explicit-locking.html).
 
+El ensayo se ejecutó el 2026-12-12. El candidato usa locks de Product
+en orden ascendente y vuelve a leer las reservas vigentes en una
+sentencia posterior. Las rutas nativas aún operan con el saldo
+persistido. EC-F1-09 debe integrar la barrera común y recalificar
+las carreras con el esquema y los escritores del release.
+[Matriz y resultados](../../../evidence/ecommerce-f0-04-shared-inventory-20261212.md).
+
 ## EC-F0-05 — Calificar carriles de pago
 
 **Entrada.** [Integraciones en Chile](../integrations-and-chile.md) y
@@ -291,6 +298,14 @@ vencida, forma de recuperar estado y contrato del adaptador seleccionado.
 Los resultados del simulador, sandbox y comercio productivo tienen
 identidades distintas. La pasarela real se activa en F1-21.
 
+El ensayo del 2026-12-12 deja Webpay Plus estándar REST v1.2 como
+carril inicial candidato de EC-F1-12. La prueba de integración usó
+credenciales oficiales sintéticas. Las dos modalidades de Mercado
+Pago tienen evaluación documental y sandbox pendiente por cuenta. La política de
+incertidumbre, reserva y reembolso queda en el
+[ADR-134 propuesto](../../../architecture/decisions/ADR-134-ecommerce-first-payment-lane.md).
+[Resultados del ensayo y límites por entorno](../../../evidence/ecommerce-f0-05-payment-qualification-20261212.md).
+
 ## EC-F0-06 — Preparar perfil y operación del comercio
 
 Para vitrina, completar identidad, marca, contenidos, dominio y
@@ -334,7 +349,21 @@ sintéticos. [Pagos, logística, tributación y migración](../integrations-and-
 de [datos sintéticos para F1.1](storefront-pilot-profile.md). La confirmación
 del comercio, dominio y fuentes reales precede su alta pública.
 
+**Preparación comercial de laboratorio, 2026-12-12.**
+El [perfil EC-F0-06-lab-1](commerce-pilot-profile.md) define dos orígenes
+independientes, surtido, despacho, retiro, importes, condiciones, datos,
+modelos de emisión y responsables. Se comprobó la muestra con el parser
+de Server y precios de Product. La [evidencia](../../../evidence/ecommerce-f0-06-commerce-profile-20261212.md)
+distingue las simulaciones de los datos pendientes del vendedor.
+El [traspaso comercial EC-F0-07](f0-commerce-handoff.md) reúne sus condiciones. Compras deshabilitadas.
+
 ## EC-F0-07 — Cerrar decisiones por carril
+
+**Cierre comercial de laboratorio, 2026-12-12.**
+La [matriz de decisiones](f0-commerce-handoff.md) reúne los ensayos y
+dio paso al [inventario compartido de EC-F1-09](../../../evidence/ecommerce-f1-09-shared-inventory-20261212.md). El [recibo de control](../../../evidence/ecommerce-f0-07-commerce-handoff-20261212.md)
+separa las pruebas repetidas de las integraciones pendientes. Conservar
+el bloqueo de compras y la pausa del corte estable.
 
 **Cierre de administración y vitrina, 2026-12-10.** El
 [traspaso a F1.1](f0-handoff.md) registra las decisiones, recibos,

@@ -54,10 +54,61 @@ describe("legacy document codec", () => {
     expect(folder).not.toHaveProperty("relationships");
     expect(exchange.title).toBe(document.name);
     expect(exchange.relationships).toEqual(input.references);
-    expect(exchange.subjectAreas).toEqual(input.areas);
+    expect(exchange.subjectAreas).toMatchObject([{ id: 0 }]);
     expect(exchange).not.toHaveProperty("references");
     expect(decodeLegacyDocument(folder)).toEqual(document);
     expect(decodeLegacyDocument(exchange)).toEqual(document);
+  });
+
+  it("writes legacy-compatible exchange fields and restores the original IDs, colors and extensions", () => {
+    const source = decodeLegacyDocument(parseFixture(legacyFolder));
+    const previous = { version: 7, userValue: "preserve this extra field" };
+    const document = {
+      ...source,
+      content: {
+        ...source.content,
+        tables: source.content.tables.map((item) => ({ ...item, color: "", nodiaDbExchangeProjection: previous })),
+        notes: source.content.notes.map((item) => ({ ...item, id: "qa-note", color: "" })),
+        areas: source.content.areas.map((item) => ({ ...item, id: "qa-area", color: "#abc" })),
+        views: source.content.views.map((item) => ({
+          ...item, color: "", conditions: [
+            { ...item.conditions[0], id: "qa-in", operator: "IN", value: ["a", "O'Hara", 7] },
+            { ...item.conditions[0], id: "qa-bool", operator: "=", value: false },
+          ],
+        })),
+        types: [{ id: 13, name: "qa_type", fields: [{ id: 4, name: "x", type: "INTEGER" }] }],
+      },
+    };
+    const output = encodeLegacyDocument(document);
+
+    expect(output.tables).toMatchObject([{ color: "#4f46e5" }, { color: "#4f46e5" }]);
+    expect(output.notes).toMatchObject([{ id: 0, color: "#fcf7ac" }]);
+    expect(output.subjectAreas).toMatchObject([{ id: 0, color: "#aabbcc" }]);
+    expect(output.views).toMatchObject([{ color: "#4f46e5", conditions: [
+      { value: "('a', 'O''Hara', 7)" }, { value: "FALSE" },
+    ] }]);
+    expect(output.types).toMatchObject([{ id: "13", comment: "", fields: [{ id: "4" }] }]);
+    const reopened = decodeLegacyDocument(output);
+    expect(reopened.content).toEqual({
+      ...document.content, types: [{ ...document.content.types[0], comment: "" }],
+    });
+    expect(encodeLegacyDocument(reopened)).toEqual(output);
+    const folder = encodeLegacyDocument(document, "folder");
+    expect(folder.tables).toEqual(document.content.tables);
+    expect(folder.areas).toEqual(document.content.areas);
+    expect(encodeLegacyDocument(document, "zip").notes).toEqual(document.content.notes);
+  });
+
+  it("preserves legacy edits over projected values when reopening exchange JSON", () => {
+    const source = decodeLegacyDocument(parseFixture(legacyFolder));
+    const notes = source.content.notes.map((item) => ({ ...item, id: "qa-note", color: "" }));
+    const exported = encodeLegacyDocument({ ...source, content: { ...source.content, notes } });
+    const edited: unknown = JSON.parse(JSON.stringify(exported, (key: string, value: unknown) => {
+      if (key === "notes" && Array.isArray(value)) return value.map((item) => ({ ...item, id: 1, color: "#331177" }));
+      return value;
+    }));
+    const reopened = decodeLegacyDocument(edited);
+    expect(reopened.content.notes).toEqual(notes.map((note) => ({ ...note, id: 1, color: "#331177" })));
   });
 
   it("keeps Oracle and mixed-script text in supported historical files", () => {
@@ -73,6 +124,40 @@ describe("legacy document codec", () => {
     const recovered = decodeLegacyDocument(encodeLegacyDocument(rtl, "folder"));
     expect(recovered.name).toBe(rtl.name);
     expect(recovered.content).toEqual(rtl.content);
+  });
+
+  it("preserves fractional and negative layout from a legacy exchange without a saved camera", () => {
+    const input = parseFixture(legacyNumeric);
+    if (!Array.isArray(input.tables)) throw new Error("Expected fixture tables");
+    const tables = input.tables.map((table, index) => ({
+      ...table, x: -621.875 + 389.5 * index, y: 211.125 - 533.25 * index,
+    }));
+    const source = { ...input, tables };
+    const document = decodeLegacyDocument(source);
+    expect(document.viewport).toEqual({ pan: { x: 0, y: 0 }, zoom: 1, fitOnOpen: true });
+    expect(document.content.tables.map(({ x, y }) => [x, y])).toEqual([
+      [-621.875, 211.125], [-232.375, -322.125],
+    ]);
+    const saved = decodeLegacyDocument({ ...source, pan: { x: 0, y: 0 }, zoom: 1 });
+    expect(saved.id).toBe(document.id);
+    expect(saved.viewport).toEqual({ pan: { x: 0, y: 0 }, zoom: 1 });
+    for (const format of ["folder", "exchange", "zip"] as const) {
+      const exported = encodeLegacyDocument(document, format);
+      expect(exported).toMatchObject({ pan: { x: 0, y: 0 }, zoom: 1, fitOnOpen: true });
+      expect(decodeLegacyDocument(exported)).toEqual(document);
+    }
+    expect(() => decodeLegacyDocument({ ...source, fitOnOpen: "true" }))
+      .toThrow(new LegacyDocumentError("invalid-value", "$.fitOnOpen"));
+  });
+
+  it("keeps the center and zoom of a legacy transform without adding initial framing", () => {
+    const input = parseFixture(legacyNumeric);
+    const transform = { pan: { x: -438.5, y: 23.125 }, zoom: 0.625, scrollAnchor: 2 };
+    const recovered = decodeLegacyDocument({ ...input, transform });
+    expect(recovered.viewport).toEqual({ pan: transform.pan, zoom: transform.zoom });
+    const output = encodeLegacyDocument(recovered);
+    expect(output.transform).toEqual(transform);
+    expect(output).not.toHaveProperty("fitOnOpen");
   });
 
   it("resolves numeric and string IDs exactly, including field IDs scoped by table", () => {

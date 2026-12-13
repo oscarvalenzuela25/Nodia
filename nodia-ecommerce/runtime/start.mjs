@@ -10,6 +10,8 @@ const { createRequestListener, writeReadableStreamToWritable } = await import("@
 const handleDocument = createRequestListener({ build: storefrontBuild, mode: "production" });
 const port = Number(process.env.PORT || "3100");
 if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Invalid preview port.");
+const referenceOrigin = process.env.NODIA_ECOMMERCE_REFERENCE_ORIGIN;
+const referenceHost = URL.canParse(referenceOrigin ?? "") ? new URL(referenceOrigin).host : undefined;
 
 const cacheDirectory = process.env.NODIA_STOREFRONT_CACHE_DIR?.trim();
 const documentCache = cacheDirectory ? new CatalogDocumentCache({
@@ -61,7 +63,12 @@ async function serveWithCatalogCache(request, response, host, target) {
 }
 
 const server = createServer((request, response) => {
+  const referenceHostRequested = request.headers.host?.toLowerCase() === referenceHost && referenceHost !== undefined;
   if (request.method !== "GET" && request.method !== "HEAD") {
+    if (referenceHostRequested) {
+      response.writeHead(404, { "Cache-Control": privateCache, "X-Robots-Tag": "noindex, nofollow" }).end();
+      return;
+    }
     response.writeHead(405, { Allow: "GET, HEAD", "Cache-Control": "private, no-store" }).end();
     return;
   }
@@ -83,7 +90,7 @@ const server = createServer((request, response) => {
     void serveAsset(request, response, asset[1], asset[2]);
     return;
   }
-  if (documentCache && !request.headers.cookie && !request.headers.authorization) {
+  if (documentCache && !referenceHostRequested && !request.headers.cookie && !request.headers.authorization) {
     void serveWithCatalogCache(request, response, hosts[0], target).catch(() => response.destroy());
   } else {
     handleDocument(request, response);

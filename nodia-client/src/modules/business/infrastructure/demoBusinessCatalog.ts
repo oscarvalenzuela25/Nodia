@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { canUseDemoData } from "../../../demo/demoQuerySync";
+import { canUseDemoMarketData } from "../../../demo/demoQuerySync";
 import { DemoStorageError } from "../../../demo/demoStorage";
 import useAuthStore from "../../../store/authStore";
 import { roundSalePrice, SALE_PRICE_MAX } from "../../../utils/salePrice";
@@ -349,7 +349,7 @@ function applyDemoProductImage(state: BusinessDemoState, product: ProductEntity,
 }
 
 function assertPhotoContext(sessionVersion: number): void {
-  if (!canUseDemoData() || useAuthStore.getState().sessionVersion !== sessionVersion) {
+  if (!canUseDemoMarketData() || useAuthStore.getState().sessionVersion !== sessionVersion) {
     throw new DOMException("Visitor context ended", "AbortError");
   }
 }

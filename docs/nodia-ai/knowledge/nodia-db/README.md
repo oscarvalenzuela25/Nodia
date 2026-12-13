@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 12,
+  "revision": 10,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. Hay diferencias de plantillas, reversión JSON y enlaces con el sitio anterior."
+    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. La rama de interfaz incorpora drawer, recorrido interactivo y preparación silenciosa. Hay diferencias de plantillas, reversión JSON y enlaces con el sitio anterior."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -23,7 +23,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-12",
+    "checked_on": "2026-12-13",
     "evidence_paths": [
       "docs/evidence/nodia-db-legacy-baseline-20261212.md",
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
@@ -31,11 +31,11 @@
       "docs/evidence/nodia-db-editor-dbml-20261212.md",
       "docs/evidence/nodia-db-formats-20261212.md",
       "docs/evidence/nodia-db-compatibility-20261212.md",
-      "docs/evidence/nodia-db-preview-20261212.md",
       "docs/evidence/nodia-db-parity-live-20261212.md",
-      "docs/evidence/nodia-db-navigation-20261212.md"
+      "docs/evidence/nodia-db-navigation-20261212.md",
+      "docs/evidence/nodia-db-workspace-20261213.md"
     ],
-    "notes": "Chrome, Firefox y WebKit restauraron cuatro diagramas y una plantilla entre previews sin duplicados. El ensayo se limitó a datos sintéticos."
+    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. Los resultados del lector se obtuvieron con respuestas sintéticas."
   },
   "approval": null
 }
@@ -46,8 +46,10 @@
 ## Propósito y alcance
 
 Nodia DB ofrece un frontend estático con rutas y preferencias de tema,
-modo e idioma. Mis diagramas permite crear, abrir, buscar y guardar en
-IndexedDB o en carpeta desde el navegador. La revisión de respaldo
+modo e idioma. Mis diagramas abre un panel lateral de altura completa
+con los documentos de IndexedDB y de la carpeta autorizada. La búsqueda
+abarca ambas fuentes. El recorrido guiado destaca controles del inicio
+y del editor. La revisión de respaldo
 permite trasladar documentos entre orígenes. El editor de esquemas ER
 dispone de lienzo, inspector y DBML con historial de sesión. El menú
 Archivo revisa y aplica importaciones y prepara exportaciones del
@@ -73,8 +75,9 @@ los documentos locales ni una herramienta NodiaAI para ellos. Las
 dependencias opcionales del legado tienen su alcance local registrado.
 Para recuperar un enlace antiguo, pedir una copia JSON o DDB e importarla.
 El lector remoto queda desactivado por falta de un servicio acreditado.
-Tras el aviso de disponibilidad se puede trabajar sin red en la pestaña
-abierta. La carga inicial y la recarga requieren conexión.
+La pestaña abierta puede trabajar sin red cuando termina la preparación
+en segundo plano. Ante un fallo de preparación muestra el reintento.
+La carga inicial y la recarga requieren conexión.
 Las demás extensiones remotas quedan en el inventario del legado.
 
 ## Índice de funcionalidades
@@ -105,7 +108,5 @@ importar o reemplazar.
 | 6 | Lienzo, inspector, historial y DBML | [Recibo DB-03](../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición verificada desde la interfaz local |
 | 7 | Importación, exportación y datos sintéticos | [Recibo DB-04](../../../evidence/nodia-db-formats-20261212.md) | Formatos verificados en el editor y consumidores de laboratorio |
 | 8 | Uso local sin red y enlaces históricos | [Recibo DB-05](../../../evidence/nodia-db-compatibility-20261212.md) | Copia portable disponible, lectura remota condicionada |
-| 9 | Portabilidad entre orígenes | [Ensayo en preview](../../../evidence/nodia-db-preview-20261212.md) | Traslado ZIP sintético verificado sin acceder a perfiles reales |
-| 10 | Permisos y restauración | [Ensayo en preview](../../../evidence/nodia-db-preview-20261212.md) | Carpeta física en Chrome y ZIP en memoria en Safari. Selección manual en Safari pendiente |
-| 11 | Diálogos nativos | [Ensayo en preview](../../../evidence/nodia-db-preview-20261212.md) | Permiso de escritura en Chrome y selección de ZIP desde disco en Safari verificados con datos sintéticos |
-| 12 | Navegación y apariencia compartida | [QA del candidato](../../../evidence/nodia-db-navigation-20261212.md) | Acceso en demo y con sesión, paleta y modo compartidos y selector español/inglés verificados localmente. |
+| 9 | Navegación y apariencia compartida | [QA del candidato](../../../evidence/nodia-db-navigation-20261212.md) | Acceso en demo y con sesión, paleta y modo compartidos y selector español/inglés verificados localmente. |
+| 10 | Inicio, biblioteca lateral y recorrido | [Plan 120](../../../mvp/120-nodia-db-migration-plan.md#inicio-biblioteca-y-recorrido-guiado--2026-12-13) · [QA local](../../../evidence/nodia-db-workspace-20261213.md) | Experiencia de entrada y acciones locales del editor. |

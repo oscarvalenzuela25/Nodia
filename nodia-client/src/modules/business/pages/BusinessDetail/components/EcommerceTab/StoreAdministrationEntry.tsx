@@ -5,15 +5,24 @@ import { StoreLoading } from "./StoreReadFeedback";
 import type { StoreScope, StoreView } from "./types";
 
 type AdminView = Exclude<StoreView, "overview" | "content" | "categories">;
+type AdminViewProps = { scope: StoreScope; busy: boolean; privateReference: boolean;
+  capabilities: readonly string[]; timeZone?: string | null;
+};
 const viewLoaders = {
+  orders: () => import("./Operations").then(module => module.OrdersView),
+  reconciliation: () => import("./Finance").then(module => module.FinanceReconciliationView),
+  reports: () => import("./Finance").then(module => module.FinanceReportsView),
+  privacy: () => import("./Privacy").then(module => module.PrivacyView),
   settings: () => import("./StoreSettingsView").then(module => module.StoreSettingsView),
   domains: () => import("./StoreDomainsView").then(module => module.StoreDomainsView),
   permissions: () => import("./StorePermissionsView").then(module => module.StorePermissionsView),
   publications: () => import("./PublicationsView").then(module => module.PublicationsView),
+  inventory: () => import("./InventoryView").then(module => module.InventoryView),
   transfers: () => import("./CatalogTransferView").then(module => module.CatalogTransferView),
-} satisfies Record<AdminView, () => Promise<(props: { scope: StoreScope; busy: boolean }) => ReactNode>>;
+  organization: () => import("./OrganizationView").then(module => module.OrganizationView),
+} satisfies Record<AdminView, () => Promise<(props: AdminViewProps) => ReactNode>>;
 
-export function StoreAdministrationEntry({ view, scope, busy }: { view: AdminView; scope: StoreScope; busy: boolean }) {
+export function StoreAdministrationEntry({ view, ...props }: AdminViewProps & { view: AdminView }) {
   const entry = useQuery({
     queryKey: ["business-ecommerce-view-code", view],
     queryFn: async ({ signal }) => {
@@ -21,15 +30,15 @@ export function StoreAdministrationEntry({ view, scope, busy }: { view: AdminVie
       signal.throwIfAborted();
       return component;
     },
-    enabled: !busy,
+    enabled: !props.busy,
     staleTime: Infinity,
     gcTime: Infinity,
     networkMode: "always",
     retry: false,
   });
   if (entry.isError && !entry.data) {
-    return <QueryErrorAlert isError isFetching={busy || entry.isFetching} onRetry={entry.refetch} />;
+    return <QueryErrorAlert isError isFetching={props.busy || entry.isFetching} onRetry={entry.refetch} />;
   }
   const AdminViewPanel = entry.data;
-  return AdminViewPanel ? <AdminViewPanel scope={scope} busy={busy} /> : <StoreLoading />;
+  return AdminViewPanel ? <AdminViewPanel {...props} /> : <StoreLoading />;
 }

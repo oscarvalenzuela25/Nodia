@@ -157,10 +157,25 @@
   "title": "Title",
   "tool_link": "Connect fields",
   "tool_pan": "Pan the canvas",
+  "tool_pan_shortcut": "Hold Space and drag to pan the canvas",
+  "document_commands": "Document commands",
+  "sidebar_collapse": "Collapse structure panel",
+  "sidebar_show": "Show structure panel",
+  "command_table_hint": "Create a table to define its columns and keys.",
+  "command_file_hint": "Save your diagram, import schemas, or export files.",
+  "command_add_hint": "Add relationships, views, notes, and other schema elements.",
+  "command_more_hint": "Open diagnostics, layout, and selection commands.",
+  "command_download_hint": "Download a copy you can reopen in Nodia DB.",
+  "command_details_hint": "Edit the name and configure autosave.",
+  "command_import_hint": "Append or replace the schema from a file or text.",
+  "command_export_hint": "Choose a code, documentation, or image format.",
+  "command_modifier_shortcut": "Ctrl/⌘ + {{key}}",
+  "command_delete_key": "Delete",
   "tool_select": "Select on canvas",
   "tools": "Editor tools",
   "tour": "Editor tour",
   "tour_step": "Step {{step}} of {{total}}",
+  "tour_load_error": "Could not load the tour. Try again.",
   "type_add": "Add type or domain",
   "type_composite": "Composite type",
   "type_domain": "Domain",
@@ -189,6 +204,30 @@
     "Cascade": "Cascade",
     "Set null": "Set null",
     "Set default": "Set default"
+  },
+  "structure": {
+    "title": "Structure",
+    "surface": "Schema view",
+    "categories": "Schema entities",
+    "reorder_named": "Reorder {{name}}",
+    "drag_hint": "Drag to move",
+    "field_drag_hint": "Drag to move {{name}}",
+    "reordered": "{{name}} moved to position {{position}}",
+    "reorder_cancelled": "Reordering canceled",
+    "category_count": "{{category}} ({{count}})",
+    "empty_group": "There are no items in this section yet.",
+    "field_name": "Name of {{name}}",
+    "field_type": "Type of {{name}}",
+    "field_actions": "Actions for {{name}}",
+    "locate": "Center on canvas",
+    "locate_named": "Center {{name}} on canvas",
+    "indexes": "Indexes",
+    "unique_constraints": "Unique constraints",
+    "show_named": "Show {{name}} on canvas",
+    "hide_named": "Hide {{name}} on canvas",
+    "nullable": "Allows NULL",
+    "no_indexes": "No indexes",
+    "unnamed": "Untitled"
   },
   "entity_groups": {
     "table": "Tables",
@@ -288,15 +327,27 @@
     "import": "Import schema"
   },
   "tour_steps": {
-    "1": {
+    "create": {
+      "title": "Start a diagram",
+      "content": "Use this button to choose a database engine and where to save the schema."
+    },
+    "library": {
+      "title": "Find your diagrams",
+      "content": "Open the library to find diagrams saved in your browser or connect a local folder."
+    },
+    "import": {
+      "title": "Start from an existing schema",
+      "content": "Review a JSON, DDB, DBML or SQL file before turning it into a diagram."
+    },
+    "table": {
       "title": "Create your first table",
-      "content": "Choose Add table to create an entity. Select it and add fields from the Inspector."
+      "content": "Choose Add table to create an entity. Select it and add fields in Structure."
     },
-    "2": {
+    "link": {
       "title": "Connect your tables",
-      "content": "Use Connect fields on the canvas or Add relationship to choose field pairs in the form."
+      "content": "Turn on Connect fields and choose the two fields on the canvas. You can also define the relationship from Add."
     },
-    "3": {
+    "dbml": {
       "title": "Edit with DBML",
       "content": "Open DBML to edit the schema as text. Review any issues before applying changes."
     }

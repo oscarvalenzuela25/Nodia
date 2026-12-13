@@ -29,7 +29,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from agentic_cli import prepare_cli_home
 from native_attempts import NativeTerminalReply, ReconcileAttempt
-from native_mcp_stdio import bounded_json
+from native_wire import bounded_json
 from native_cli_diagnostics import result_error_diagnostic
 from service_errors import ServiceError
 

@@ -1,5 +1,9 @@
 # Contexto funcional de productos para NodiaAI
 
+La [ficha candidata de llamadas a herramientas con Gemini Agentic](nodia-ai/features/gemini-agentic-tool-calling.md)
+enlaza la propuesta de migración al SDK, con el catálogo y la autoridad
+comunes de NodiaAI.
+
 La [ficha candidata de revisión OCR](businesses/features/product-price-calculator-and-invoice-binding.md#conflictos-de-código-de-barras-y-recuperación-del-borrador-ocr--2026-12-05)
 describe el conflicto de código de barras, la búsqueda del proveedor
 y la recuperación de una confirmación desde la pestaña original.
@@ -27,6 +31,13 @@ publicación y vitrina con dos marcas.
 La integración conversacional sigue sin registrar.
 [Operación por tienda](nodia-ecommerce/features/multi-store-operations.md) ·
 [Catálogo y publicación](nodia-ecommerce/features/storefront-and-publication.md).
+La [propuesta del 2026-12-12](../../features/nodia-ecommerce/implementation/reference-template-and-demo.md)
+plantea usar el host de Nodia para demo y prueba privada. Los candidatos C
+y D verificaron en laboratorio la publicación local, la vitrina privada
+del dueño y los escenarios de Ajustes. EC-F1-21E comprobó ambas vitrinas
+en Pages preview. La compra real queda para la calificación de cada
+instalación comercial.
+[QA de referencia en Pages](../../evidence/ecommerce-f1-21e-reference-pages-preview-20261212.md).
 La [revisión del 2026-12-07](../../features/nodia-ecommerce/implementation/market-f0.md)
 sitúa el borrador interno de secciones y la gestión de categorías en
 Negocios → Market → Ecommerce. El catálogo comercial y la asignación
@@ -971,7 +982,7 @@ Todos los productos/módulos actuales pertenecen al alcance funcional confirmado
 | Producto | Carpeta documental elegida | Fuentes de partida | Fichas de contexto |
 |---|---|---|---|
 | Nodia CV (propuesto) | `nodia-cv/` | [Plan113](../../mvp/113-nodia-cv-implementation-plan.md), [guía UI](../../features/nodia-cv/ui-design.md) y [ADR119 propuesto](../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) | [Producto](nodia-cv/README.md), [perfiles](nodia-cv/features/profiles.md), [preparación y versiones](nodia-cv/features/tailoring-and-verified-versions.md) y [CV general en demo](nodia-cv/features/tailoring-and-verified-versions.md#cv-general-en-modo-demo). Integración conversacional sin registrar. |
-| Nodia DB | `nodia-db/` | [Plan 120](../../mvp/120-nodia-db-migration-plan.md) | [Producto](nodia-db/README.md) y [editor y portabilidad](nodia-db/features/browser-editor.md). Permisos de Chrome y ZIP desde disco en Safari verificados en preview. Fichas en borrador, sin integración NodiaAI. |
+| Nodia DB | `nodia-db/` | [Plan 120](../../mvp/120-nodia-db-migration-plan.md) | [Producto](nodia-db/README.md) y [editor y portabilidad](nodia-db/features/browser-editor.md). La revisión 10 registra biblioteca lateral, recorrido y preparación en segundo plano. Fichas en borrador, sin integración NodiaAI. |
 | Nodia Ecommerce (propuesto) | `nodia-ecommerce/` | [Plan118](../../mvp/118-nodia-ecommerce-research-plan.md) y [ADR-128 propuesto](../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md) | [Producto](nodia-ecommerce/README.md), [alta y operación](nodia-ecommerce/features/multi-store-operations.md), [catálogo público](nodia-ecommerce/features/storefront-and-publication.md), [compra y pedidos](nodia-ecommerce/features/checkout-orders-and-fulfillment.md) y [evolución](nodia-ecommerce/features/growth-and-extensibility.md). Administración inicial comprobada en el candidato local, integración sin registrar. |
 | Noticias, retirado | `news/` | [Plan105 §20](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12) | [Producto](news/README.md), [lectura pública](news/features/on-demand-reading.md) y [conexiones personales](news/features/personal-connections.md) como historial |
 | Nodia Teacher en Estudios | `studies/` | [Especificación95](../../mvp/95-studies-adaptive-learning.md), [plan96](../../mvp/96-nodia-teacher-implementation-plan.md), [upgrade101 en revisión](../../mvp/101-nodia-teacher-adaptive-upgrade-plan.md) y [ADR098 propuesto](../../architecture/decisions/ADR-098-teacher-learning-evidence-and-adaptive-progression.md) | [Producto](studies/README.md), cuatro funciones base parciales y seis nuevas planned; fichas draft/unregistered, sin publicación. Evidencia/gates de V1 no acreditan el upgrade |

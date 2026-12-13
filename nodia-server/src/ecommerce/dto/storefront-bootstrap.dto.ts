@@ -119,6 +119,9 @@ export class StorefrontBootstrapDto extends StorefrontPublicationDto {
   @ApiProperty({ pattern: positiveVersionPattern.source })
   revision: string;
 
+  @ApiPropertyOptional({ type: Boolean, enum: [true] })
+  catalogDiscovery?: true;
+
   @ApiProperty({ type: Boolean, example: false, description: 'Always false for the storefront bootstrap' })
   acceptsNewOrders: false;
 }

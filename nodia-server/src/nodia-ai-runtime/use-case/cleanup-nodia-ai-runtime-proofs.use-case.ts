@@ -8,7 +8,10 @@ import {
   type NodiaAiRuntimePolicy,
 } from '../config/runtime-policy.js';
 import { lockNodiaAiQueue } from '../queue-lock.js';
-import { readTerminalProof } from './runtime-reconciliation-descriptor.js';
+import {
+  readTerminalProof,
+  terminalRuntimeProofDescriptor,
+} from './runtime-reconciliation-descriptor.js';
 import { NodiaAiJobAttempt } from '../entities/nodia-ai-job-attempt.entity.js';
 
 /** Only idempotent deletion of an already verified native proof; never invokes generation. */
@@ -117,6 +120,15 @@ export class CleanupNodiaAiRuntimeProofsUseCase {
       )
         return false;
       if (acknowledged) {
+        const { proof } = delivery;
+        if (proof.adapterIdentity?.contractVersion === 'nodia-ai-gemini-sdk-chat/1') {
+          await manager.query(
+            `UPDATE ai_generation_operations
+             SET acknowledged_at=COALESCE(acknowledged_at,clock_timestamp())
+             WHERE id=$1 AND owner_kind='chat' AND phase='closed' AND terminal_proof=$2::jsonb`,
+            [proof.attemptId, JSON.stringify(terminalRuntimeProofDescriptor(proof))],
+          );
+        }
         await manager.query('DELETE FROM nodia_ai_jobs WHERE id=$1', [job.id]);
         return true;
       }

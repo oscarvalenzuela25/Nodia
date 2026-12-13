@@ -29,6 +29,29 @@ export interface PublicCatalogListing {
   cover: PublicCatalogImage | null;
   priceFrom: PublicCatalogMoney | null;
   hasPriceRange?: boolean;
+  variantId?: string;
+}
+
+export interface PublicCatalogCollection {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  hasListings: boolean;
+}
+
+export interface PublicCatalogAttribute {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export type CatalogAttributeKind = 'term' | 'quantity';
+
+export interface PublicCatalogFacet {
+  key: string;
+  label: string;
+  options: { value: string; label: string; count: number }[];
 }
 
 export interface PublicCatalogCategory {

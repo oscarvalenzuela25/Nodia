@@ -13,8 +13,15 @@ import { Action } from '../action/entities/action.entity.js';
 import { Module } from '../module/entities/module.entity.js';
 import { ModuleGroup } from '../module-group/entities/module-group.entity.js';
 import { RedisService } from '../common/redis/redis.service.js';
+import { ecommerceReferenceSettingsRoute } from '../ecommerce/reference/reference-settings.constants.js';
 import { compareCatalogOrder } from '../module-order/compare-catalog-order.js';
 import { canonicalModuleRoute } from './canonical-module-route.js';
+
+function isEcommerceReferenceSettingsLink(link: string | null | undefined): boolean {
+  if (!link) return false;
+  const pathname = link.split(/[?#]/u, 1)[0].trim().replace(/^\/+|\/+$/gu, '');
+  return '/' + pathname.toLowerCase() === ecommerceReferenceSettingsRoute;
+}
 
 @Injectable()
 export class AuthorizationService {
@@ -34,9 +41,16 @@ export class AuthorizationService {
     const cached =
       await this.redisService.get<AuthorizationContextResponse>(cacheKey);
     if (cached) {
-      return { ...cached, modules: cached.modules.map(group => ({ ...group,
-        modules: group.modules.map(module => ({ ...module, link: typeof module.link === 'string' ? canonicalModuleRoute(module.link) : module.link })),
-      })) };
+      const isSuperAdmin = cached.roles.includes('super_admin');
+      return {
+        ...cached,
+        modules: cached.modules.map(group => ({
+          ...group,
+          modules: group.modules
+            .filter(module => isSuperAdmin || !isEcommerceReferenceSettingsLink(module.link))
+            .map(module => ({ ...module, link: typeof module.link === 'string' ? canonicalModuleRoute(module.link) : module.link })),
+        })),
+      };
     }
 
     const user = await this.userRepository
@@ -105,7 +119,8 @@ export class AuthorizationService {
           where: { is_active: true },
           relations: { module_group: true },
         })
-      : activeUserModules.map((assignment) => assignment.module);
+      : activeUserModules.map((assignment) => assignment.module)
+        .filter((module) => !isEcommerceReferenceSettingsLink(module.link));
     for (const module of visibleModules) {
       activeModulesMap.set(String(module.id), module);
     }

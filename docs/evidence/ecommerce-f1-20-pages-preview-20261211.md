@@ -70,9 +70,15 @@ autorizada local.
 El 2026-12-11 se creó `nodia-ecommerce-pages-preview-github` con sólo
 `Pages Write` en la cuenta del proyecto. GitHub confirmó
 `CLOUDFLARE_API_TOKEN` en `ecommerce-pages-preview`. El entorno
-`production` conserva su política de `master`. La primera prueba
-automática usa el CI del merge a `development` y conserva su recibo
-como artefacto del workflow.
+`production` conserva su política de `master`.
+
+El CD automático del merge `6fc55a99` consumió el CI
+`48714493089` y publicó el preview `62de7a69` en el mismo proyecto.
+El recibo confirmó el mismo despliegue `e158ff6d` y el mismo SHA-256
+de Inicio en el dominio estable antes y después.
+[CD automático](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48716737227) ·
+[Preview del merge](https://62de7a69.nodia-ecommerce-pilot.pages.dev) ·
+[Recibo](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48716737227/artifacts/16488018056).
 
 El preview de F1.1 ofrece navegación estática por documentos. Búsqueda,
 variantes por query y paginación corresponden a la entrega con origen.

@@ -144,7 +144,9 @@ export function planImport(target: DiagramDocument, source: DiagramDocument, mod
   const unchanged = { document: target, renamed: [], conversions: [], limitations: [] };
   if (!fitsDiagram(source.content)) return { ...unchanged, conflict: { code: "complexity" } };
   if (mode === "replace" || !hasContent(target.content)) {
-    return { ...unchanged, document: { ...target, database: source.database, content: source.content } };
+    return { ...unchanged, document: {
+      ...target, database: source.database, content: source.content, viewport: source.viewport,
+    } };
   }
 
   let incoming = source.content;

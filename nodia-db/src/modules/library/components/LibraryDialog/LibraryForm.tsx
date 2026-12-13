@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, DialogActions, DialogContent, MenuItem, Stack, TextField } from "@mui/material";
+import { Alert, Button, MenuItem, Stack, TextField } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { dialects, documentName } from "../../application/documents";
 import type { StorageErrorCode } from "../../domain/storage";
+import { DrawerActions, DrawerContent, DrawerForm } from "./styles";
 
 const formSchema = z.object({
   name: documentName,
@@ -42,8 +43,8 @@ export default function LibraryForm({
   const destination = useWatch({ control, name: "destination" });
 
   return (
-    <form noValidate onSubmit={(event) => { void handleSubmit(onSave)(event); }}>
-      <DialogContent dividers>
+    <DrawerForm noValidate onSubmit={(event) => { void handleSubmit(onSave)(event); }}>
+      <DrawerContent dividers>
         <Stack spacing={2} sx={{ pt: 0.5 }}>
           {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
           {warning && <Alert severity="warning">{warning}</Alert>}
@@ -82,11 +83,11 @@ export default function LibraryForm({
             )} />
           )}
         </Stack>
-      </DialogContent>
-      <DialogActions sx={{ flexWrap: "wrap", gap: 1, p: 2, "& .MuiButton-root": { minHeight: 44, flex: { xs: "1 1 auto", sm: "0 0 auto" } } }}>
+      </DrawerContent>
+      <DrawerActions disableSpacing sx={{ "& .MuiButton-root": { flex: { xs: "1 1 auto", sm: "0 0 auto" } } }}>
         <Button disabled={busy} onClick={onCancel}>{t("cancel")}</Button>
         <Button type="submit" variant="contained" loading={busy}>{t(mode === "create" || mode === "create_import" ? "create" : "save")}</Button>
-      </DialogActions>
-    </form>
+      </DrawerActions>
+    </DrawerForm>
   );
 }

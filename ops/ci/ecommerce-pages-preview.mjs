@@ -57,7 +57,8 @@ async function readProject({ account, token }, request) {
   return deployment(canonical.id, canonical.url);
 }
 
-function wranglerProvider(workspace, environment, request = fetch) {
+function wranglerProvider(workspace, environment, request = fetch, branch = previewBranch) {
+  requireCd(branch !== productionBranch, 'ecommerce_pages_preview_branch_required');
   const credentials = cloudflareCredentials(environment);
   const outFile = path.join(workspace, 'wrangler-output.ndjson');
   const systemKeys = ['PATH', 'SystemRoot', 'HOME', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'XDG_CONFIG_HOME', 'TMP', 'TEMP', 'TMPDIR'];
@@ -95,15 +96,15 @@ function wranglerProvider(workspace, environment, request = fetch) {
     },
     async previews(sourceSha) {
       return (await list('preview'))
-        .filter(row => row?.Environment === 'Preview' && row?.Branch === previewBranch && row?.Source === sourceSha.slice(0, 7))
+        .filter(row => row?.Environment === 'Preview' && row?.Branch === branch && row?.Source === sourceSha.slice(0, 7))
         .map(row => deployment(row.Id, row.Deployment));
     },
-    async submit(directory, metadata) {
-      const message = ['nodia-ecommerce-preview', metadata.source_sha, metadata.tree_sha256,
+    async submit(directory, metadata, commitMessage) {
+      const message = commitMessage ?? ['nodia-ecommerce-preview', metadata.source_sha, metadata.tree_sha256,
         metadata.ci.run_id, metadata.ci.run_attempt].join(':');
       try {
         await invoke([
-          'pages', 'deploy', path.resolve(directory), '--project-name', project, '--branch', previewBranch,
+          'pages', 'deploy', path.resolve(directory), '--project-name', project, '--branch', branch,
           '--commit-hash', metadata.source_sha, '--commit-message', message, '--commit-dirty=false', '--force',
         ]);
       } catch {
@@ -161,10 +162,10 @@ function matches(observation, file) {
   return observation.bytes === file.bytes && observation.sha256 === file.sha256;
 }
 
-async function stableSnapshot(provider, request) {
+async function stableSnapshot(provider, request, origin = stableOrigin) {
   const current = await provider.production();
   const [stable, canonical] = await Promise.all([
-    observe(stableOrigin, '/', request, 2 * 1024 * 1024),
+    observe(origin, '/', request, 2 * 1024 * 1024),
     observe(current.url, '/', request, 2 * 1024 * 1024),
   ]);
   requireCd(stable.status === 200 && canonical.status === 200 && stable.sha256 === canonical.sha256,
@@ -298,19 +299,26 @@ async function main() {
   const receiptRelativePath = path.relative(root, receiptFile);
   requireCd(receiptRelativePath.startsWith('..' + path.sep) || path.isAbsolute(receiptRelativePath),
     'ecommerce_pages_receipt_must_be_outside_artifact');
+  const receipt = await withPagesWorkspace(workspace => deliverPreview({ ...artifact, receiptFile,
+    requireReconciliation: process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_RUN_ATTEMPT !== '1' },
+  { provider: wranglerProvider(workspace, process.env) }));
+  outputs({ preview_url: receipt.preview.url, deployment_id: receipt.preview.id });
+  console.log(JSON.stringify(receipt));
+}
+
+async function withPagesWorkspace(work) {
   const tmpRoot = fs.realpathSync(os.tmpdir());
   const workspace = fs.mkdtempSync(path.join(tmpRoot, 'nodia-ecommerce-pages-'));
   try {
-    const provider = wranglerProvider(workspace, process.env);
-    const receipt = await deliverPreview({ ...artifact, receiptFile,
-      requireReconciliation: process.env.GITHUB_ACTIONS === 'true' && process.env.GITHUB_RUN_ATTEMPT !== '1' }, { provider });
-    outputs({ preview_url: receipt.preview.url, deployment_id: receipt.preview.id });
-    console.log(JSON.stringify(receipt));
+    return await work(workspace);
   } finally {
     requireCd(path.dirname(fs.realpathSync(workspace)) === tmpRoot, 'ecommerce_pages_temp_workspace_invalid');
     fs.rmSync(workspace, { recursive: true, force: true });
   }
 }
+
+export { cloudflareCredentials, deployment, observe as observePagesRoute, readProject, stableSnapshot,
+  withPagesWorkspace, wranglerProvider };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { await main(); }

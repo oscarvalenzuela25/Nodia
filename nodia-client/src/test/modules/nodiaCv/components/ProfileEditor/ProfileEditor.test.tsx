@@ -128,3 +128,36 @@ describe("ProfileEditor field help", () => {
     await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
   });
 });
+
+it("copies the visible language into a new tab and keeps independent unsaved edits", async () => {
+  await i18n.changeLanguage("es");
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(<ProfileEditor title="Perfil de prueba" values={{
+    ...values, experiences: [{ company: "Ejemplo", position: "Ingeniería", highlights: [], technologies: [] }],
+  }} onClose={vi.fn()} onSave={onSave} />);
+
+  const spanish = screen.getByRole("tab", { name: "Español" });
+  await user.click(screen.getByRole("button", { name: "Agregar Inglés" }));
+  const english = screen.getByRole("tab", { name: "Inglés" });
+  expect(english).toHaveAttribute("aria-selected", "true");
+  const job = () => within(screen.getByRole("region", { name: "Experiencia laboral" })).getByRole("textbox", { name: /^Cargo/ });
+  expect(job()).toHaveValue("Ingeniería");
+  await user.clear(job());
+  await user.type(job(), "Engineer");
+
+  await user.click(spanish);
+  expect(job()).toHaveValue("Ingeniería");
+  await user.click(english);
+  expect(job()).toHaveValue("Engineer");
+  await user.click(spanish);
+  await user.click(screen.getByRole("button", { name: "Quitar Español" }));
+  expect(screen.queryByRole("tab", { name: "Español" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Quitar Inglés" })).not.toBeInTheDocument();
+  expect(job()).toHaveValue("Engineer");
+
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+    content_language: "en", translations: {}, experiences: [expect.objectContaining({ position: "Engineer" })],
+  }), expect.any(Object));
+});

@@ -93,16 +93,16 @@ export async function restoreCvGeneration(requestKey: string, version: number, s
   return parseCvRecovery(data, requestKey);
 }
 
-export async function copySavedCvDraft(saved: CvVersionSummary, requestKey: string, version: number) {
+export async function copySavedCvDraft(saved: CvVersionSummary, requestKey: string, version: number, language = saved.language) {
   const { data } = await mainInstance.post<unknown>(
     `${root}/versions/${saved.id}/draft-copy`,
-    { request_key: requestKey },
+    { request_key: requestKey, language },
     scopeHeaders(version),
   );
   const { input: intent, profile, receipt } = parseCvRecovery(data, requestKey);
   if (receipt.selection !== null || receipt.source_version?.id !== saved.id ||
       (receipt.kind === "profile") !== (saved.kind === "profile") ||
-      receipt.source_version.template !== saved.template || receipt.language !== saved.language ||
+      receipt.source_version.template !== saved.template || receipt.language !== language ||
       receipt.vacancy_title !== saved.vacancy_title || receipt.vacancy_company !== saved.vacancy_company) {
     throw new Error("Unexpected archived Nodia CV source");
   }

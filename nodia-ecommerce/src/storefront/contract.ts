@@ -60,6 +60,7 @@ export const storefrontSchema = z.strictObject({
     faq: faq.nullable().optional(),
   }),
   acceptsNewOrders: z.literal(false),
+  catalogDiscovery: z.literal(true).optional(),
 });
 
 export type StorefrontSnapshot = z.infer<typeof storefrontSchema>;

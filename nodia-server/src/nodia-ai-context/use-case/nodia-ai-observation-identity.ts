@@ -1,4 +1,5 @@
 import type { NodiaAiAdapterObservation } from '../../nodia-ai-adapter/types/nodia-ai-adapter.types.js';
+import { GEMINI_SDK_CHAT_CONTRACT } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 import type {
   NodiaAiSelection,
   NodiaAiJsonObject,
@@ -7,12 +8,30 @@ import type { NodiaAiRuntimeReservation } from '../../nodia-ai-runtime/types/wor
 import { NodiaAiKnownPreDispatchError } from '../../nodia-ai-runtime/types/worker.types.js';
 import { runtimeProofDescriptor } from '../../nodia-ai-runtime/use-case/runtime-reconciliation-descriptor.js';
 
-/** Legacy Gemini observations omit identity; Codex must supply its explicit private contract. */
+/** Legacy Gemini observations omit identity; newer runtimes pin the exact private contract. */
 export function observationIdentity(
   selection: NodiaAiSelection,
   observation: NodiaAiAdapterObservation,
 ): NodiaAiRuntimeReservation['adapterIdentity'] {
   const identity = observation.adapterIdentity;
+  if (observation.source === 'gemini_sdk_live_session_and_catalog') {
+    if (
+      selection.mode !== 'agentic' ||
+      observation.adapterContractVersion !== GEMINI_SDK_CHAT_CONTRACT ||
+      identity?.providerKey !== 'gemini' ||
+      identity.contractVersion !== GEMINI_SDK_CHAT_CONTRACT ||
+      identity.connectionId !== selection.connection_id ||
+      !/^[1-9][0-9]{0,18}$/.test(identity.connectionId) ||
+      BigInt(identity.connectionId) > 9223372036854775807n ||
+      Object.keys(identity).length !== 3 ||
+      observation.supportsMcp !== false || observation.supportsTools !== true ||
+      typeof observation.resourceKey !== 'string' ||
+      !/^gemini-profile:[a-f0-9]{64}$/.test(observation.resourceKey) ||
+      !/^[a-f0-9]{32}$/.test(observation.sessionGeneration)
+    )
+      throw new NodiaAiKnownPreDispatchError('nodia_ai:eligibility_changed');
+    return { ...identity };
+  }
   if (
     selection.mode === 'api_key' ||
     observation.source === 'api_configuration_and_catalog'

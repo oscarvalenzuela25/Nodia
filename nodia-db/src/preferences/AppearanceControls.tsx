@@ -1,5 +1,6 @@
 import { Stack } from "@mui/material";
 import { LanguageSelector, ThemeModeToggle, ThemePresetSelector } from "@nodia/ui-preferences/controls";
+import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
@@ -9,7 +10,7 @@ import { readModeOverride, useAppearance } from "./appearance";
 
 const feedbackStyles = { title: "nodia-theme-feedback-title" };
 
-export default function AppearanceControls() {
+export default function AppearanceControls({ children }: { children?: ReactNode }) {
   const { t, i18n } = useTranslation("layout");
   const { themeId, themeType, changeTheme, changeMode } = useAppearance();
   const { language, changeLanguage } = useLanguage();
@@ -68,6 +69,7 @@ export default function AppearanceControls() {
         onThemeSaveError={() => sileo.error({ title: t("theme_save_error"), styles: feedbackStyles })}
       />
       <ThemeModeToggle themeType={effectiveMode} onToggle={onToggle} label={t("toggle_theme")} />
+      {children}
     </Stack>
   );
 }

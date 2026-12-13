@@ -9,9 +9,10 @@
 > el trabajo local tras perder la red y el contrato de enlaces con
 > respuestas sintéticas. La lectura remota queda desactivada.
 > [DB-06](#db-06--encender-ci-y-ensayar-cloudflare) verificó la entrega
-> automática en Pages. [DB-07](#db-07--traslado-piloto-promoción-y-cierre)
-> cubre el [ensayo sintético en preview](../evidence/nodia-db-preview-20261212.md)
-> y el [PR aislado a master](https://github.com/oscarvalenzuela25/Nodia/pull/214) en borrador.
+> automática en Pages y ensayó la reversión. [DB-07](#db-07--traslado-piloto-promoción-y-cierre)
+> cubre el [ensayo sintético en preview](../evidence/nodia-db-preview-20261212.md),
+> la publicación del [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
+> y el [comparativo en el dominio canónico](../evidence/nodia-db-parity-live-20261212.md).
 > [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
@@ -157,9 +158,7 @@ debe instalar desde cero ambos consumidores en Linux y Windows, sin
 workspace raíz, y revisar resolución de peers con **npm ls**,
 declaraciones, CSS, assets y un único runtime React en cada bundle.
 Una instalación **file:../packages/nodia-ui-preferences** empaquetada con
-**npm ci --install-links** conserva la resolución del lockfile. El flag
-va en la invocación de cada consumidor porque la captura de fuentes de
-master rechaza los archivos de configuración `.npmrc`. Evitar imports relativos a
+**install-links=true** es la primera prueba. Evitar imports relativos a
 archivos privados de `nodia-client/src` desde la app DB. La revisión
 incluye los dos builds, la CI que detecta cambios del paquete y la
 regresión de las preferencias de Nodia Client.
@@ -398,6 +397,110 @@ shell MUI del editor. Conservar decisiones y enlaces en el ticket. Guardar captu
 | Mover entidades, enlazar y reordenar campos | Dar un asa identificable y limitar a ella el bloqueo de gestos nativos. Limpiar estado del arrastre al perder captura o cancelar. Exponer las mismas operaciones con teclado y botones de clic/toque. Comprobar que seleccionar texto y tocar controles dentro de los nodos conserva su comportamiento. | [Arrastre](../../nodia-client/skills/modern-web-guidance/guides/ui-behaviors/drag.md) · [WCAG 2.2, arrastre](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) |
 | Respuesta del editor | Medir apertura del inspector y acciones del lienzo. Separar espera de entrada, procesamiento y presentación para decidir dónde optimizar. Si se difiere el render de listados fuera de pantalla, reservar su tamaño y verificar alcance secuencial por teclado. Mantener reintento local para chunks. | [Diagnóstico de INP](../../nodia-client/skills/modern-web-guidance/guides/performance/identify-inp-causes.md) · [Renderizado diferido](../../nodia-client/skills/modern-web-guidance/guides/performance/defer-rendering-heavy-content.md) |
 
+### Revisión del lienzo y de la apertura JSON — 2026-12-13
+
+- Abrir o reemplazar con un JSON conserva las coordenadas con signo y
+  decimales. Si incluye una cámara válida, el editor la usa. Si falta,
+  encuadra el contenido inicial con el tamaño medido del lienzo. Las
+  ediciones del modelo mantienen ese encuadre hasta el primer ajuste de
+  vista, que se guarda según el modo de guardado. Anexar a un esquema
+  existente conserva la vista de destino. Ordenar las tablas requiere
+  ejecutar el comando de disposición.
+- El dibujo y la exportación visual usan las mismas dimensiones y los
+  mismos puertos de columna. El conector ortogonal con esquinas
+  redondeadas es el inicial. Se respetan las preferencias guardadas.
+  El enrutamiento busca bordes enfrentados y carriles libres. Seleccionar
+  una tabla resalta sus relaciones y atenúa las demás. Plegar conserva
+  las columnas relacionadas.
+- Estructura ocupa el lado izquierdo desde 600 px y se abre a demanda
+  en móvil. La selección en el lienzo deja la estructura disponible.
+  La edición explícita abre la entidad en su categoría. El acordeón
+  permite modificar campos y relaciones en contexto. Los controles
+  de zoom, búsqueda y conexión siguen disponibles desde el lienzo.
+  El arrastre de tablas en Estructura cambia el orden de la lista y
+  conserva sus coordenadas. Tablas y columnas ofrecen un menú para
+  mover un elemento y guardan el orden elegido.
+- JSON de intercambio proyecta los valores que requiere el lector
+  histórico. Una extensión versionada recupera los originales cuando
+  el campo proyectado se conserva. Los formatos de carpeta y respaldo
+  preservan su contrato de almacenamiento.
+
+[Regresión P04, P05, P07, P09 y P10](../QA/nodiaDB.md) ·
+[Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md).
+
+### Inicio, biblioteca y recorrido guiado — 2026-12-13
+
+El área bajo la cabecera muestra la cuadrícula de puntos hasta los
+bordes. El inicio pone las acciones Crear diagrama, Importar esquema y
+Recorrido del editor junto a una ilustración de un esquema relacional.
+La cuadrícula del documento abierto sigue la opción propia del lienzo.
+
+**Mis diagramas** abre un drawer derecho de altura completa, situado
+después del selector de modo. El acceso compacto conserva su nombre
+accesible. La biblioteca reúne Carpeta local y Almacenamiento del
+navegador en secciones plegables, con búsqueda común por nombre, archivo
+o motor. Los permisos, la apertura y las acciones de cada fila siguen su
+origen. Las filas muestran la cantidad de tablas cuando está disponible
+en su metadato. La búsqueda conserva su valor al cambiar de ancho.
+Importar archivo y Descargar respaldo ZIP quedan al pie del drawer.
+
+El recorrido a demanda usa Driver.js y destaca controles que se pueden
+accionar. En el inicio muestra creación, biblioteca e importación. En el
+editor muestra Añadir tabla, Conectar campos y DBML. La persona puede
+avanzar, retroceder, cerrar y reiniciar. Escape restaura el foco.
+Los scripts diferidos se preparan en segundo plano. Si la preparación
+falla, el editor muestra el reintento. La cuadrícula y el drawer
+respetan el tema efectivo y el diseño del espacio disponible.
+[QA](../QA/nodiaDB.md) · [Resultados del candidato](../evidence/nodia-db-workspace-20261213.md) ·
+[Configuración de Driver.js](https://driverjs.com/docs/configuration).
+
+### Cabecera y controles flotantes — 2026-12-13
+
+La cabecera común reúne la marca, el título del diagrama, el motor,
+los conteos y el estado de guardado. Cuando existe un guardado
+confirmado se muestra su fecha y hora localizadas. El resumen está
+siempre visible en la cabecera del editor. Los selectores de idioma,
+paleta y modo mantienen su orden antes de Mis diagramas.
+
+Archivo, Añadir, Vista y las herramientas de edición flotan al pie del
+lienzo. Archivo da acceso a guardar, descargar y abrir los detalles
+del diagrama. Los menús identifican sus acciones con iconos, atajos
+activos y descripciones cuando el nombre requiere contexto. Los
+tooltips de la barra explican para qué sirve cada acceso. La
+navegación y el zoom tienen sus propios grupos.
+Los grupos se acomodan al ancho del lienzo y el encuadre reserva el
+espacio que ocupan. Las flechas desplazan la vista como los botones
+de navegación. Mantener Espacio mientras se arrastra activa el
+desplazamiento temporal. Los controles muestran los atajos y los
+campos y diálogos conservan sus propias teclas.
+
+Abrir un archivo de carpeta requiere permiso de lectura. Guardarlo
+requiere permiso de escritura. Si falla el guardado, el editor
+conserva el borrador y el estado de cambios pendientes. La X oculta
+el aviso, que también ofrece descargar el borrador. La acción
+Autorizar y guardar solicita escritura mediante un gesto explícito.
+El aviso reaparece si falla un nuevo intento. Las notificaciones
+largas ajustan su texto al ancho y conservan el acceso a las acciones.
+[Regresión P03 y P07](../QA/nodiaDB.md) ·
+[Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md#cabecera-atajos-y-permisos).
+
+### Estructura y reordenamiento — 2026-12-13
+
+El botón superior izquierdo del lienzo muestra u oculta Estructura
+con un tooltip adaptado al estado. El panel presenta entidades en
+filas continuas. El chevrón derecho abre y cierra el detalle de cada
+entidad. El detalle de tabla agrupa nombre, campos, claves, nulabilidad,
+índices y acciones. Las filas de campos se adaptan al espacio disponible.
+
+Al arrastrar un asa, la fila sigue al puntero y las vecinas muestran
+el espacio de destino. Soltar dentro de la lista confirma un solo
+cambio de orden. Escape, perder la captura o soltar fuera cancela el
+movimiento. El foco vuelve al control y el menú permite mover con
+clic, toque o teclado. Reordenar tablas modifica la lista, mantiene
+sus coordenadas y conserva la selección y el detalle abierto.
+[Regresión P04 y P07](../QA/nodiaDB.md) ·
+[Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md#estructura-y-reordenamiento).
+
 ## 6. CI/CD a Cloudflare
 
 ### 6.1. Contrato de CI y CD
@@ -425,7 +528,7 @@ Node vigente (24.22.2 en el SHA base). Fijar CLI y Actions siguiendo los
 pins existentes.
 
 ~~~bash
-npm --prefix nodia-db ci --install-links
+npm --prefix nodia-db ci
 npm --prefix nodia-db run typecheck
 npm --prefix nodia-db run lint
 npm --prefix nodia-db test
@@ -638,9 +741,9 @@ cargar la página. [Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md
   digest y workflows según §6. Probar PR de código compartido,
   sólo DB, docs, origen no confiable y candidato alterado.
 - [x] Aprovisionar Pages y los dos ambientes GitHub restringidos por rama.
-- [x] Configurar los secretos separados de Pages y verificar la primera
+- [ ] Configurar los secretos separados de Pages y verificar la primera
   preview automática con el artefacto exacto de development.
-- [x] Calificar SSL, links directos, assets 404, caché y cabeceras.
+- [ ] Calificar SSL, links directos, assets 404, caché y cabeceras.
   Permitir el service worker local `/offline.js` y la lectura de módulos
   del mismo origen. Verificar MIME, integridad de recursos sin reescritura,
   actualización del worker y operación sin red desde la preview.
@@ -650,16 +753,15 @@ cargar la página. [Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md
   promoción y reversión practicada.
 
 [Operación y recuperación](../../ops/ci/nodia-db/README.md) ·
-[Evidencia DB-06](../evidence/nodia-db-pages-20261212.md) ·
-[Entrega automática y DNS](../evidence/nodia-db-preview-20261212.md).
-La preview confirmó el worker activo y la consulta de actualización.
-El relevo efectivo entre versiones se probó en el laboratorio local.
+[Evidencia DB-06](../evidence/nodia-db-pages-20261212.md). Antes del
+piloto, verificar los registros DNS con permisos de lectura de la zona.
 
 ### DB-07 — Traslado piloto, promoción y cierre
 
-El 2026-12-12 se ensayó el traslado sintético y luego se autorizó un
-piloto sobre una copia, la protección de master, la fusión del PR
-aislado y la publicación. Una autorización posterior conectó el dominio.
+El 2026-12-12, después del ensayo sintético, el usuario autorizó un
+piloto con copia, la protección de master, la fusión del PR aislado y la
+publicación en Pages tras los controles. La asociación del dominio
+canónico se comprobó en el recorrido posterior.
 
 - [x] Ensayar el traslado ZIP sintético entre orígenes de preview con
   restauración repetida, reapertura y recuperación ante errores.
@@ -675,16 +777,23 @@ aislado y la publicación. Una autorización posterior conectó el dominio.
   desde disco dos veces. En Chrome se canceló y volvió a solicitar el
   permiso desde Guardar, verificando el archivo antes y después.
   [Evidencia de ambas pruebas](../evidence/nodia-db-preview-20261212.md).
-- [x] Ensayar §4.2 en un entorno local sobre una copia de carpeta.
-  El ensayo comprobó la integridad del original, la restauración y
-  la exportación inversa de esa copia. El traslado de un perfil
-  completo al dominio definitivo sigue pendiente.
-- [x] Proteger master, fusionar el PR 214 y publicar `198b69466`.
-  Se asoció [db.nodia-tools.cv](https://db.nodia-tools.cv) y se
-  comprobó HTTPS, el artefacto y la reapertura de un diagrama sintético.
-  [Entrega de Pages](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49040491165).
-- [ ] Verificar la reversión para diagramas creados en el editor nuevo.
-  Mantener el acceso al origen previo durante la convivencia.
+- [x] Piloto local de §4.2 sobre una copia de carpeta. Se comprobó la
+  integridad del original, la restauración doble, la exportación inversa
+  y la recuperación ante cuota agotada y ediciones concurrentes. Mantener
+  una vía por documento sin ID. Importar directamente y luego transferir
+  una exportación de carpeta del mismo original puede crear dos identidades.
+  Conservar la evidencia privada fuera de Git. Este piloto no cubre el
+  traslado de un perfil completo ni el dominio definitivo.
+- [x] Proteger master y fusionar el PR 214 en `198b69466`. El
+  [registro de la configuración de Ecommerce en el VPS](../../ops/production/README.md#configuración-de-ecommerce-y-validación-del-vps--2026-12-12)
+  permitió que la consulta inicial pasara en el
+  [segundo intento de CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/2).
+- [x] Comprobar la publicación de `198b69466` y su marcador de build
+  desde **db.nodia-tools.cv**. La prueba de importación inversa sigue
+  pendiente de una salida compatible. Mantener acceso al origen anterior
+  durante la convivencia.
+  [Publicación en Pages](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49040491165) ·
+  [Resultados del dominio canónico](../evidence/nodia-db-parity-live-20261212.md).
 - [ ] Actualizar progreso, QA y notas de operación junto con las
   fichas de contexto. Anotar navegadores/dependencias pendientes,
   errores recuperados y limpieza de entorno de prueba. Revisar

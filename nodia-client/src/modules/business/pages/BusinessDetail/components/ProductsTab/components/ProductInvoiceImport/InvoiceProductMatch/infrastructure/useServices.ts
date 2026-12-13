@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import useAuth from "../../../../../../../../../../hooks/useAuth";
 import useAuthStore from "../../../../../../../../../../store/authStore";
 import { notifyHttpError } from "../../../../../../../../../../config/httpFeedback";
-import { canUseDemoData } from "../../../../../../../../../../demo/demoQuerySync";
+import { canUseDemoMarketData } from "../../../../../../../../../../demo/demoQuerySync";
 import { BusinessDemoCatalogContext } from "../../../../../../../../infrastructure/demoBusinessCatalogContext";
 import { findMatchProducts, readMatchProduct } from "./services";
 
@@ -11,7 +11,7 @@ export function useInvoiceMatchProduct(businessId: string, productId: string | n
   const { user, isSessionActive } = useAuth();
   const sessionVersion = useAuthStore(state => state.sessionVersion);
   const local = useContext(BusinessDemoCatalogContext);
-  const canInteract = local ? local.businessId === businessId && canUseDemoData() : isSessionActive && !!user?.id && !!businessId;
+  const canInteract = local ? local.businessId === businessId && canUseDemoMarketData() : isSessionActive && !!user?.id && !!businessId;
   const scopeKey = JSON.stringify([local ? "demo" : user?.id, sessionVersion, businessId]);
   const selected = useQuery({
     queryKey: local ? ["demo", "business-products", businessId, "price-target", productId]

@@ -15,12 +15,22 @@ import {
   DiscoverNodiaAiToolsUseCase,
   NODIA_AI_COMMON_TOOL_NAMES,
 } from '../../nodia-ai-tools/use-case/discover-nodia-ai-tools.use-case.js';
-import type { SelectNodiaAiTurnToolsUseCase } from '../../nodia-ai-tools/use-case/select-nodia-ai-turn-tools.use-case.js';
-import type { NodiaAiSelectTurnToolsInput } from '../../nodia-ai-tools/types/tool-selection.types.js';
+import {
+  loadNodiaAiToolSelectionProfiles,
+  SelectNodiaAiTurnToolsUseCase,
+} from '../../nodia-ai-tools/use-case/select-nodia-ai-turn-tools.use-case.js';
+import type {
+  NodiaAiSelectTurnToolsInput,
+  NodiaAiSelectedTurnTools,
+} from '../../nodia-ai-tools/types/tool-selection.types.js';
 import { isNodiaAiMcpExecutableRegistration } from '../../nodia-ai-tools/types/tool-registry.types.js';
 import type { NodiaAiRegisteredTool } from '../../nodia-ai-tools/types/tool-registry.types.js';
 import type { NodiaAiToolSelectionFlowUseCase } from '../../nodia-ai-tools/use-case/nodia-ai-tool-selection-flow.use-case.js';
 import { NodiaAiKnownPreDispatchError } from '../../nodia-ai-runtime/types/worker.types.js';
+import {
+  GEMINI_SDK_PRODUCT_UPDATE_PROFILE,
+  GEMINI_SDK_PRODUCT_UPDATE_TOOL,
+} from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 
 const now = new Date('2026-10-15T15:00:00Z');
 const identity = {
@@ -60,7 +70,7 @@ function fixture() {
     manifest: {
       release_id: 'release',
       catalog_release: 'catalog',
-      capability_contracts: [],
+      capability_contracts: [] as { capability_id: string }[],
     },
     execute: vi.fn().mockReturnValue({
       releaseId: 'release',
@@ -84,7 +94,7 @@ function fixture() {
   // These tests focus on admission identity/eligibility. Explicit deployment
   // profiles and catalog byte limits are exercised by the real selector suite.
   const selector = {
-    execute: vi.fn((input: NodiaAiSelectTurnToolsInput) => {
+    execute: vi.fn((input: NodiaAiSelectTurnToolsInput): NodiaAiSelectedTurnTools => {
       const selected = input.registeredTools.filter(
         (tool) =>
           input.authorizedToolNames.includes(tool.toolName) &&
@@ -156,7 +166,185 @@ function fixture() {
   };
 }
 
+function publishedFixture() {
+  const f = fixture();
+  const selector = new SelectNodiaAiTurnToolsUseCase();
+  const inputSchema = { type: 'object', additionalProperties: false, properties: {} };
+  const technicalTools = loadNodiaAiToolSelectionProfiles().technical_tool_names.map(
+    (name) => ({
+      descriptor: { name, description: 'Synthetic technical tool.', inputSchema },
+      contractHash: '4'.repeat(64),
+    }),
+  );
+  f.selector.execute.mockImplementation((input) =>
+    selector.execute({ ...input, technicalTools }),
+  );
+  const tools = [
+    ['nodia_businesses_list', 'read'],
+    ['nodia_products_list', 'read'],
+    ['nodia_products_get', 'read'],
+    ['nodia_providers_list', 'read'],
+    [GEMINI_SDK_PRODUCT_UPDATE_TOOL, 'prepare_change'],
+    ['nodia_products_prepare_create', 'prepare_change'],
+  ].map(([name, kind]) => ({
+    capabilityId: name,
+    toolName: name,
+    kind,
+    publication: 'published',
+    description: 'Synthetic registered tool.',
+    inputSchema,
+    contractHash: 'd'.repeat(64),
+  }));
+  f.knowledge.manifest.capability_contracts = tools.map((tool) => ({
+    capability_id: tool.capabilityId,
+  }));
+  f.tools.visible.mockResolvedValue(tools);
+  f.tools.registeredCatalog.mockReturnValue(tools as unknown as NodiaAiRegisteredTool[]);
+  return { ...f, publishedTools: tools };
+}
+
+function sdkProposalFixture() {
+  const f = publishedFixture();
+  Object.assign(f.eligibility, {
+    source: 'gemini_sdk_live_session_and_catalog',
+    supportsTools: true,
+    adapterContractVersion: 'nodia-ai-gemini-sdk-chat/1',
+    adapterIdentity: {
+      providerKey: 'gemini',
+      contractVersion: 'nodia-ai-gemini-sdk-chat/1',
+      connectionId: '2',
+    },
+  });
+  return f;
+}
+
 describe('Prepare NodiaAI admission', () => {
+  it('freezes only the two business reads for the qualified Gemini MCP count', async () => {
+    const f = publishedFixture();
+    f.eligibility.supportsMcp = true;
+    const observation = await f.subject.observe(identity, f.summary, {
+      productCatalogText: '¿Cuántos productos tiene GTC-01 QA Negocio B?',
+    });
+    const prepared = await f.subject.prepare(f.manager, f.actor, f.chat, now, observation);
+    expect(prepared.contextManifest.tool_selection_profile).toMatchObject({
+      profile_id: 'product_catalog_reads',
+    });
+    expect(prepared.contextManifest.tool_contracts).toEqual({
+      nodia_businesses_list: 'd'.repeat(64),
+      nodia_products_list: 'd'.repeat(64),
+    });
+    expect(prepared.allowedOperations).toEqual([
+      'chat:respond',
+      'nodia_businesses_list',
+      'nodia_products_list',
+    ]);
+  });
+
+  it('freezes the published Product update preparer and its authorized lookup tools for explicit SDK intent', async () => {
+    const f = sdkProposalFixture();
+    f.tools.visible.mockResolvedValue(
+      f.publishedTools.filter((tool) => tool.capabilityId !== 'nodia_products_get'),
+    );
+    const observation = await f.subject.observe(identity, f.summary, {
+      productCatalogText: 'Prepara una propuesta para desactivar el producto Almendras del Negocio A.',
+    });
+    const prepared = await f.subject.prepare(f.manager, f.actor, f.chat, now, observation);
+    expect(prepared.contextManifest.tool_selection_profile).toMatchObject({
+      profile_id: GEMINI_SDK_PRODUCT_UPDATE_PROFILE,
+    });
+    expect(prepared.contextManifest.tool_contracts).toEqual({
+      nodia_businesses_list: 'd'.repeat(64),
+      nodia_products_list: 'd'.repeat(64),
+      [GEMINI_SDK_PRODUCT_UPDATE_TOOL]: 'd'.repeat(64),
+    });
+    expect(prepared.allowedOperations).toEqual([
+      'chat:respond',
+      'nodia_businesses_list',
+      'nodia_products_list',
+      GEMINI_SDK_PRODUCT_UPDATE_TOOL,
+    ]);
+  });
+
+  it('selects only additionally published and authorized Business artifacts in SDK turns', async () => {
+    const f = sdkProposalFixture();
+    const artifacts = [
+      'nodia_products_export_csv',
+      'nodia_providers_export_csv',
+      'nodia_invoices_file',
+    ];
+    const profile = loadNodiaAiToolSelectionProfiles().profiles.find(
+      (entry) => entry.profile_id === 'business_reads',
+    );
+    const registered = profile!.capability_ids.map((id) => ({
+      ...f.publishedTools[0], capabilityId: id, toolName: id,
+      kind: artifacts.includes(id) ? 'read_artifact' : id === 'nodia_invoices_ocr' ? 'analyze_attachment' : 'read',
+      ...(id === 'nodia_invoices_ocr' ? { external: { prepare: vi.fn() } } : {}),
+    }));
+    const [authorized, denied, independent] = artifacts;
+    f.tools.registeredCatalog.mockReturnValue(registered as unknown as NodiaAiRegisteredTool[]);
+    f.tools.visible.mockResolvedValue(registered.filter((tool) => tool.capabilityId !== denied));
+    f.knowledge.manifest.capability_contracts = registered.map((tool) => ({ capability_id: tool.capabilityId }));
+    const observation = await f.subject.observe(identity, f.summary, {
+      productCatalogText: 'Exporta un CSV de Productos de mi negocio.',
+    });
+    const result = await f.subject.prepare(f.manager, f.actor, f.chat, now, observation);
+    expect(result.contextManifest.tool_selection_profile).toMatchObject({
+      profile_id: 'business_reads', revision: 2,
+    });
+    expect(result.contextManifest.tool_contracts).toHaveProperty(authorized, 'd'.repeat(64));
+    expect(result.allowedOperations).toEqual(expect.arrayContaining([authorized, independent]));
+    expect(result.allowedOperations).not.toContain(denied);
+    expect(result.allowedOperations).not.toContain('nodia_invoices_ocr');
+    f.knowledge.manifest.capability_contracts = f.knowledge.manifest.capability_contracts.filter(
+      (tool) => tool.capability_id !== independent,
+    );
+    await expect(f.subject.prepare(f.manager, f.actor, f.chat, now, observation))
+      .rejects.toThrow('tool_selection_unpublished');
+  });
+
+  it.each(['unpublished', 'unauthorized'] as const)(
+    'refuses an explicit SDK Product update when the preparer is %s',
+    async (reason) => {
+      const f = sdkProposalFixture();
+      if (reason === 'unpublished')
+        f.knowledge.manifest.capability_contracts = f.knowledge.manifest.capability_contracts.filter(
+          (tool) => tool.capability_id !== GEMINI_SDK_PRODUCT_UPDATE_TOOL,
+        );
+      if (reason === 'unauthorized')
+        f.tools.visible.mockResolvedValue(
+          f.publishedTools.filter((tool) => tool.capabilityId !== GEMINI_SDK_PRODUCT_UPDATE_TOOL),
+        );
+      const observation = await f.subject.observe(identity, f.summary, {
+        productCatalogText: 'Desactiva el producto Almendras.',
+      });
+      await expect(f.subject.prepare(f.manager, f.actor, f.chat, now, observation))
+        .rejects.toThrow('capability_denied');
+      expect(f.selector.execute).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects an unverified SDK observation before selecting a Product proposal profile', async () => {
+    const f = sdkProposalFixture();
+    Object.assign(f.eligibility, { supportsTools: false });
+    await expect(f.subject.observe(identity, f.summary, {
+      productCatalogText: 'Desactiva el producto Almendras.',
+    })).rejects.toThrow('eligibility_changed');
+    expect(f.selector.execute).not.toHaveBeenCalled();
+  });
+
+  it.each(['without update intent', 'without SDK'] as const)(
+    'refuses the trusted explicit Product proposal profile %s',
+    async (missing) => {
+      const f = missing === 'without SDK' ? publishedFixture() : sdkProposalFixture();
+      const observation = await f.subject.observe(identity, f.summary, {
+        toolProfileId: GEMINI_SDK_PRODUCT_UPDATE_PROFILE,
+        productCatalogText: missing === 'without SDK' ? 'Desactiva el producto Almendras.' : 'Muestra los productos de mi negocio.',
+      });
+      await expect(f.subject.prepare(f.manager, f.actor, f.chat, now, observation))
+        .rejects.toThrow('sdk_pilot_scope_unsupported');
+    },
+  );
+
   it.each([
     { label: 'authorized Gemini MCP', supportsMcp: true, hasBothReads: true, expected: 'product_catalog_reads' },
     { label: 'unverified Gemini MCP', supportsMcp: false, hasBothReads: true, expected: undefined },
@@ -250,7 +438,7 @@ describe('Prepare NodiaAI admission', () => {
       now,
       observation,
     );
-    expect(prepared.contextManifest.adapter_identity).toEqual({
+    expect(prepared.contextManifest).toHaveProperty('adapter_identity', {
       provider_key: 'openai',
       contract_version: 'nodia-ai-codex-chat/1',
       connection_id: '2',
@@ -266,6 +454,71 @@ describe('Prepare NodiaAI admission', () => {
     expect(prepared.allowedOperations).toEqual(
       expect.arrayContaining(['chat:respond']),
     );
+  });
+  it('freezes only the two published read grants for the SDK catalog pilot', async () => {
+    const f = fixture();
+    const tools = ['nodia_businesses_list', 'nodia_products_list'].map((name) => ({
+      capabilityId: name, toolName: name, kind: 'read', publication: 'published',
+      contractHash: 'd'.repeat(64),
+    }));
+    Object.assign(f.eligibility, {
+      source: 'gemini_sdk_live_session_and_catalog',
+      supportsTools: true,
+      adapterContractVersion: 'nodia-ai-gemini-sdk-chat/1',
+      adapterIdentity: {
+        providerKey: 'gemini', contractVersion: 'nodia-ai-gemini-sdk-chat/1', connectionId: '2',
+      },
+    });
+    f.tools.visible.mockResolvedValue(tools);
+    f.tools.registeredCatalog.mockReturnValue(tools as unknown as NodiaAiRegisteredTool[]);
+    const observed = await f.subject.observe(identity, f.summary, {
+      productCatalogText: 'Muéstrame los productos activos de GTC-01 QA Negocio A. Muestra los primeros 5 productos ordenados por nombre con sus precios vigentes en CLP y dime cuántos productos activos hay en total.',
+    });
+    const admitted = await f.subject.prepare(f.manager, f.actor, f.chat, now, observed);
+    expect(admitted.allowedOperations).toEqual(['chat:respond', 'nodia_businesses_list', 'nodia_products_list']);
+    expect(admitted.contextManifest.tool_contracts).toEqual({
+      nodia_businesses_list: 'd'.repeat(64), nodia_products_list: 'd'.repeat(64),
+    });
+    expect(admitted.contextManifest.tool_selection).toMatchObject({ phase: 'execution' });
+    expect(admitted.contextManifest).toMatchObject({
+      adapter_identity: { contract_version: 'nodia-ai-gemini-sdk-chat/1' },
+    });
+    f.tools.visible.mockResolvedValue([tools[0]]);
+    await expect(f.subject.prepare(f.manager, f.actor, f.chat, now, observed)).rejects.toThrow('capability_denied');
+  });
+  it('admits text and freezes only authorized business reads for the SDK', async () => {
+    const f = fixture();
+    const tools = [
+      ['nodia_providers_list', 'read'],
+      ['nodia_products_prepare_update', 'prepare_change'],
+      ['nodia_sales_list', 'read'],
+    ].map(([name, kind]) => ({
+      capabilityId: name, toolName: name, kind, publication: 'published',
+      contractHash: 'd'.repeat(64),
+    }));
+    Object.assign(f.eligibility, {
+      source: 'gemini_sdk_live_session_and_catalog',
+      supportsTools: true,
+      adapterContractVersion: 'nodia-ai-gemini-sdk-chat/1',
+      adapterIdentity: {
+        providerKey: 'gemini', contractVersion: 'nodia-ai-gemini-sdk-chat/1', connectionId: '2',
+      },
+    });
+    f.tools.visible.mockResolvedValue(tools.slice(0, 2));
+    f.tools.registeredCatalog.mockReturnValue(tools as unknown as NodiaAiRegisteredTool[]);
+    const observation = await f.subject.observe(identity, f.summary, {
+      productCatalogText: 'Quiero ver los proveedores de mi negocio.',
+    });
+    const admitted = await f.subject.prepare(f.manager, f.actor, f.chat, now, observation);
+    expect(admitted.contextManifest.tool_selection_profile).toMatchObject({ profile_id: 'business_reads' });
+    expect(admitted.allowedOperations).toEqual(['chat:respond', 'nodia_providers_list']);
+    expect(admitted.contextManifest.tool_contracts).toEqual({ nodia_providers_list: 'd'.repeat(64) });
+    expect(admitted.contextManifest.tool_selection).toMatchObject({ phase: 'execution' });
+
+    f.tools.visible.mockResolvedValue([]);
+    const text = await f.subject.prepare(f.manager, f.actor, f.chat, now, observation);
+    expect(text.allowedOperations).toEqual(['chat:respond']);
+    expect(text.contextManifest.tool_contracts).toEqual({});
   });
   it('never carries Codex PDF, unsupported audio or category-only claims into admission', async () => {
     const f = fixture();
@@ -715,7 +968,7 @@ describe('API admission binding', () => {
       observed,
     );
     expect(prepared.selection.mode).toBe('api_key');
-    expect(prepared.contextManifest.adapter_identity).toEqual({
+    expect(prepared.contextManifest).toHaveProperty('adapter_identity', {
       provider_key: 'openai',
       contract_version: 'nodia-ai-api-chat/1',
       connection_id: '2',

@@ -35,8 +35,9 @@ import type { EntityManager } from 'typeorm';
 import type { NodiaAiConversation } from '../entities/nodia-ai-conversation.entity.js';
 import { appendNodiaAiEvent } from '../../nodia-ai-run/event-journal.js';
 import { ManageNodiaAiAttachmentUseCase } from '../../nodia-ai-attachment/use-case/manage-nodia-ai-attachment.use-case.js';
-import { isInvoiceOcrReference } from '../../nodia-ai-invoice-ocr/invoice-ocr-delivery.js';
+import { explicitlyRequestsInvoiceOcr, isInvoiceOcrReference } from '../../nodia-ai-invoice-ocr/invoice-ocr-delivery.js';
 import { isNodiaAiNativeFormatVerified } from '../../nodia-ai-adapter/types/nodia-ai-adapter.types.js';
+import { GEMINI_SDK_ATTACHMENT_TOTAL_BYTES, GEMINI_SDK_CHAT_CONTRACT } from '../../nodia-ai-adapter/gemini-sdk-chat-policy.js';
 
 @Injectable()
 export class AdmitNodiaAiMessageUseCase {
@@ -230,10 +231,24 @@ export class AdmitNodiaAiMessageUseCase {
         observation,
       );
       const formats = prepared.contextManifest.verified_attachment_media_types;
+      const adapterIdentity = prepared.contextManifest.adapter_identity;
+      const geminiSdk = adapterIdentity && typeof adapterIdentity === 'object' &&
+        !Array.isArray(adapterIdentity) && adapterIdentity.contract_version === GEMINI_SDK_CHAT_CONTRACT;
+      if (geminiSdk &&
+          attachments.reduce((bytes, file) => bytes + (file.metadata.byte_count ?? 0), 0) > GEMINI_SDK_ATTACHMENT_TOTAL_BYTES)
+        throw new BadRequestException('nodia_ai:invalid_input');
       const verifiedFormats = Array.isArray(formats)
         ? formats.filter((value): value is string => typeof value === 'string') : [];
+      const requestsInvoiceOcr = dto.parts.some(
+        (part) => part.kind === 'text' && explicitlyRequestsInvoiceOcr(part.text),
+      );
+      const prefersInvoiceOcr =
+        prepared.contextManifest.invoice_ocr_media_types !== undefined && requestsInvoiceOcr;
+      if ((geminiSdk && requestsInvoiceOcr || prefersInvoiceOcr) &&
+          attachments.some((file) => file.kind === 'pdf'))
+        throw new ConflictException('nodia_ai:invoice_ocr_image_required');
       const ocrReferences = attachments.filter(file =>
-        !isNodiaAiNativeFormatVerified(verifiedFormats, file.kind, file.metadata.media_type) &&
+        (prefersInvoiceOcr || !isNodiaAiNativeFormatVerified(verifiedFormats, file.kind, file.metadata.media_type)) &&
         isInvoiceOcrReference(file, prepared.contextManifest));
       if (
         attachments.some(

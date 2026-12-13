@@ -119,6 +119,7 @@ export class FolderDiagramRepository {
             name: document.name,
             database: document.database,
             lastModified: new Date(snapshot.lastModified).toISOString(),
+            tableCount: document.content.tables.length,
             revision: snapshot.revision,
           });
         } catch (error) {

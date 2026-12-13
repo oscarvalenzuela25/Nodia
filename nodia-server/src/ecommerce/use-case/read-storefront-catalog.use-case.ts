@@ -4,14 +4,15 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { envs } from '../../config/envs.config.js';
 import { storefrontCompositionVersion } from '../dto/storefront-bootstrap.dto.js';
 import { ecommerceError } from '../ecommerce-errors.js';
+import { catalogAttributeLabel } from '../storefront/catalog-attribute-label.js';
 import {
   catalogPageSize, catalogRevision, catalogSlug, decodeCatalogCursor, encodeCatalogCursor,
-  invalidCatalogFilter, readCatalogQuery, record,
+  invalidCatalogFilter, readCatalogQuery, readDiscoveryQuery, record, variantValues, type CatalogPosition,
 } from '../storefront/catalog-query.js';
 import { CatalogScopeRepository } from '../storefront/catalog-scope.repository.js';
 import { StorefrontCatalogRepository } from '../storefront/storefront-catalog.repository.js';
 import type {
-  CatalogAlias, CatalogScope, CatalogSlugAlias, PublicCatalogCategory, PublicCatalogMoney,
+  CatalogAlias, CatalogScope, CatalogSlugAlias, PublicCatalogAttribute, PublicCatalogCategory, PublicCatalogMoney,
 } from '../storefront/storefront-catalog.types.js';
 import { normalizeStorefrontHost } from '../storefront/storefront-host.js';
 
@@ -35,15 +36,6 @@ function money(amount: string | null): PublicCatalogMoney | null {
 function categoryProjection(row: { id: string; slug: string; title: string; hasListings: boolean }): PublicCatalogCategory {
   return { id: row.id, slug: row.slug, title: row.title, hasListings: row.hasListings,
     description: null, seo: { title: null, description: null } };
-}
-
-function variantValues(value: unknown): { optionId: string; valueId: string }[] {
-  if (!Array.isArray(value)) throw unavailable();
-  return value.map(item => {
-    if (!record(item) || typeof item.optionId !== 'string' || !isUUID(item.optionId) ||
-        typeof item.valueId !== 'string' || !isUUID(item.valueId)) throw unavailable();
-    return { optionId: item.optionId, valueId: item.valueId };
-  });
 }
 
 function publicOptions(value: unknown, visible: Set<string>) {
@@ -82,27 +74,49 @@ export class ReadStorefrontCatalog {
         categoryId = category.id;
       }
       const limit = 'page' in query ? catalogPageSize : query.limit;
-      const rows = await this.catalog.list(manager, scope, query, categoryId, after);
+      let collectionId: string | null = null;
+      if (query.collection) {
+        const collection = await this.collectionInScope(manager, scope, query.collection);
+        if (collection.slug !== query.collection) return { redirectSlug: collection.slug } satisfies CatalogSlugAlias;
+        collectionId = collection.id;
+      }
+      const discovery = query.discovery
+        ? await this.catalog.discover(manager, scope, query, categoryId, collectionId, after)
+        : undefined;
+      if (discovery && !discovery.accepted) throw invalidCatalogFilter();
+      const rows = discovery ? discovery.items : await this.catalog.list(manager, scope, query, categoryId, after);
       const hasNext = rows.length > limit;
       const slice = rows.slice(0, limit);
-      const items = slice.map(({ id, slug, title, summary, cover, price, hasPriceRange }) => ({
+      const items = slice.map(({ id, slug, title, summary, cover, price, hasPriceRange, variantId }) => ({
         id, slug, title, summary, cover, priceFrom: money(price),
         ...(composition === String(storefrontCompositionVersion) && { hasPriceRange }),
+        ...(variantId && { variantId }),
       }));
       const { catalogRevision } = scope;
+      const formatLabel = catalogAttributeLabel(scope.locale);
+      const facets = discovery ? {
+        facets: discovery.facets.map(({ key, label, options, kind }) => ({
+          key, label, options: options.map(option => ({ ...option, label: formatLabel(kind, option.label) })),
+        })),
+        total: discovery.total,
+      } : {};
       if ('page' in query) {
         if (query.page > 1 && !slice.length) throw ecommerceError(404, 'CATALOG_PAGE_NOT_FOUND', 'catalog_page_not_found');
-        return { items, page: query.page, hasNext, catalogRevision };
+        return { items, page: query.page, hasNext, catalogRevision, ...facets };
       }
       const last = slice.at(-1);
-      const nextCursor = hasNext && last
-        ? encodeCatalogCursor(scope, query, [last.rank, last.titleSort, last.publishedAt, last.id], secret)
-        : null;
-      return { items, nextCursor, catalogRevision };
+      if (!hasNext || !last) return { items, nextCursor: null, catalogRevision, ...facets };
+      const position: CatalogPosition = [last.rank, last.titleSort, last.publishedAt, last.id];
+      if (collectionId) {
+        if (!last.collectionPosition) throw unavailable();
+        position[4] = last.collectionPosition;
+      }
+      return { items, nextCursor: encodeCatalogCursor(scope, query, position, secret), catalogRevision, ...facets };
     });
   }
 
-  listing(rawHost: unknown, slug: string) {
+  listing(rawHost: unknown, slug: string, rawDiscovery?: unknown) {
+    const discovery = readDiscoveryQuery({ discovery: rawDiscovery });
     return this.consistentRead(rawHost, async (manager, scope) => {
       const row = catalogSlug(slug, 96) ? await this.catalog.find(manager, scope, slug) : undefined;
       if (!row) throw ecommerceError(404, 'LISTING_NOT_FOUND', 'catalog_listing_not_found');
@@ -116,9 +130,23 @@ export class ReadStorefrontCatalog {
       if (!variants.length) throw unavailable();
       const visible = new Set(variants.flatMap(variant => variant.values.map(value => value.valueId)));
       const { id, title, summary, description, seoTitle, seoDescription } = row;
-      return { id, slug, title, summary, description, images, variants,
+      const detail = { id, slug, title, summary, description, images, variants,
         seo: { title: seoTitle, description: seoDescription },
         options: publicOptions(row.options, visible), catalogRevision: scope.catalogRevision };
+      if (!discovery) return detail;
+
+      const attributes = await this.catalog.attributes(manager, scope, id, variants.map(variant => variant.variantId));
+      const groups = new Map<string | null, PublicCatalogAttribute[]>();
+      const formatLabel = catalogAttributeLabel(scope.locale);
+      for (const { variantId, kind, key, label, value } of attributes) {
+        const group = groups.get(variantId) ?? [];
+        group.push({ key, label, value: formatLabel(kind, value) });
+        groups.set(variantId, group);
+      }
+      return {
+        ...detail, attributes: groups.get(null) ?? [],
+        variants: variants.map(variant => ({ ...variant, attributes: groups.get(variant.variantId) ?? [] })),
+      };
     });
   }
 
@@ -137,14 +165,33 @@ export class ReadStorefrontCatalog {
     });
   }
 
-  urls(rawHost: unknown) {
+  collections(rawHost: unknown) {
+    return this.consistentRead(rawHost, async (manager, scope) => ({
+      items: (await this.catalog.collections(manager, scope)).filter(collection => collection.hasListings),
+      catalogRevision: scope.catalogRevision,
+    }));
+  }
+
+  collection(rawHost: unknown, slug: string) {
+    return this.consistentRead(rawHost, async (manager, scope) => {
+      const row = await this.collectionInScope(manager, scope, slug);
+      if (row.slug !== slug) return { redirectSlug: row.slug } satisfies CatalogSlugAlias;
+      return { ...row, catalogRevision: scope.catalogRevision };
+    });
+  }
+
+  urls(rawHost: unknown, rawDiscovery?: unknown) {
+    const discovery = readDiscoveryQuery({ discovery: rawDiscovery });
     return this.consistentRead(rawHost, async (manager, scope) => {
       const products = (await this.catalog.listingUrls(manager, scope))
         .map(({ slug, lastModified }) => ({ path: '/productos/' + slug, lastModified }));
       const categories = (await this.catalog.categories(manager, scope))
         .filter(category => category.hasListings)
         .map(category => ({ path: '/categorias/' + category.slug }));
-      return { items: [...products, ...categories], catalogRevision: scope.catalogRevision };
+      const collections = discovery ? (await this.catalog.collections(manager, scope))
+        .filter(collection => collection.hasListings)
+        .map(collection => ({ path: '/colecciones/' + collection.slug })) : [];
+      return { items: [...products, ...categories, ...collections], catalogRevision: scope.catalogRevision };
     });
   }
 
@@ -177,6 +224,12 @@ export class ReadStorefrontCatalog {
     const host = normalizeStorefrontHost(raw);
     if (!host) throw missingStore();
     return host;
+  }
+
+  private async collectionInScope(manager: EntityManager, scope: CatalogScope, slug: string) {
+    const [collection] = catalogSlug(slug) ? await this.catalog.collections(manager, scope, slug) : [];
+    if (!collection) throw ecommerceError(404, 'COLLECTION_NOT_FOUND', 'catalog_collection_not_found');
+    return collection;
   }
 
   private consistentRead<T>(

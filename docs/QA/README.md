@@ -7,7 +7,7 @@ esperado.
 
 | Producto o módulo | Suite |
 | --- | --- |
-| NodiaAI | [Chat y herramientas](nodiaAI.md) · [Consultas entre productos con super_admin](nodiaAI-lecturas.md) |
+| NodiaAI | [Chat y herramientas](nodiaAI.md) · [Consultas entre productos con super_admin](nodiaAI-lecturas.md) · [Migración de Gemini Agentic a llamadas directas](gemini-agentic-tool-calling.md) |
 | Nodia Teacher | [Estudios, práctica y tarjetas](nodiaTeacher.md) |
 | Nodia CV | [Perfil, borradores, revisiones y PDF](nodiaCV.md) |
 | Negocios | [Catálogo, POS, caja, proveedores, facturas y reportes](Negocios.md) |

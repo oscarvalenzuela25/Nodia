@@ -10,6 +10,7 @@ export const ADMIN_ROUTES = {
   actions: "/actions",
   modules: "/modules",
   aiProviders: "/ai-providers",
+  ecommerce: "/ecommerce-settings",
 } as const;
 
 /** Explicit compatibility map: never strip an arbitrary group/path prefix. */

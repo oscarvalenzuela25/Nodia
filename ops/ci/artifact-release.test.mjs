@@ -133,6 +133,26 @@ test('demo mode defaults to OFF, has a distinct public fingerprint when ON and r
   }
 });
 
+test('the exact Ecommerce preview origin is optional and bound to the Client artifact', () => {
+  const production = { event: 'push', ref: 'refs/heads/master' };
+  const environment = { VITE_API_URL: 'https://166.0.112.187/api/v1', VITE_GOOGLE_CLIENT_ID: 'fixture.apps.googleusercontent.com',
+    VITE_DEMO_MODE: 'true' };
+  const baseline = publicConfiguration(environment, production);
+  assert.deepEqual(publicConfiguration({ ...environment, VITE_ECOMMERCE_DEMO_ORIGIN: '' }, production), baseline);
+  const origin = 'https://ec-f1-21e-reference.nodia-ecommerce-pilot.pages.dev';
+  const configured = publicConfiguration({ ...environment, VITE_ECOMMERCE_DEMO_ORIGIN: origin }, production);
+  assert.notEqual(configured.public_configuration_sha256, baseline.public_configuration_sha256);
+  assert.equal(configured.required_public_configuration_valid, true);
+  assert.equal(configured.demo_mode_enabled, true);
+  assert.equal(JSON.stringify(configured).includes(origin), false);
+  for (const value of ['https://ecommerce.nodia-tools.cv', 'https://example.com', origin + '/preview', origin + '/']) {
+    assert.throws(() => publicConfiguration({ ...environment, VITE_ECOMMERCE_DEMO_ORIGIN: value }, production),
+      /client_ecommerce_demo_origin_invalid/);
+  }
+  assert.throws(() => publicConfiguration({ ...environment, VITE_DEMO_MODE: 'false', VITE_ECOMMERCE_DEMO_ORIGIN: origin }, production),
+    /client_ecommerce_demo_requires_demo_mode/);
+});
+
 test('capture binds all committed source bytes/archive to a GitHub run without exposing configuration values', t => {
   const f = fixture(t);
   const result = captureSource(f.options);

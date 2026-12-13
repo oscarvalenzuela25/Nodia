@@ -94,6 +94,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
+          VITE_ECOMMERCE_DEMO_ORIGIN: ${{ vars.VITE_ECOMMERCE_DEMO_ORIGIN }}
           CD_STATE_FILE: ${{ runner.temp }}/nodia-production-delivery/client-baseline.json
         run: node ops/ci/cd-pages.mjs baseline
       - name: Read actual deployed backend version through restricted SSH
@@ -112,6 +113,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
+          VITE_ECOMMERCE_DEMO_ORIGIN: ${{ vars.VITE_ECOMMERCE_DEMO_ORIGIN }}
         run: node ops/ci/cd-release.mjs prepare
       - name: Install locked content-hash and MIME tools only
         if: steps.plan.outputs.client_required == 'true'
@@ -125,6 +127,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
+          VITE_ECOMMERCE_DEMO_ORIGIN: ${{ vars.VITE_ECOMMERCE_DEMO_ORIGIN }}
         run: node ops/ci/cd-release.mjs preflight-client
       - name: Apply or verify backend before frontend publication
         env:
@@ -154,6 +157,7 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
           VITE_DEMO_MODE: ${{ vars.VITE_DEMO_MODE }}
+          VITE_ECOMMERCE_DEMO_ORIGIN: ${{ vars.VITE_ECOMMERCE_DEMO_ORIGIN }}
         run: node ops/ci/cd-release.mjs client
       - name: Record last confirmed state per component
         if: always()

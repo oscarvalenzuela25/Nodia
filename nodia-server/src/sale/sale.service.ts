@@ -6,6 +6,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import type { EntityManager } from 'typeorm';
 import { stockQuantityTransformer } from '../common/utils/stock-quantity.js';
+import { applyBusinessBalanceChanges } from '../ecommerce/inventory/business-balance.js';
 import type {
   ProductSaleRow,
   SaleItemSnapshot,
@@ -162,8 +163,14 @@ export class SaleService {
     manager: EntityManager,
     businessId: string,
     deductions: readonly SaleStockDeduction[],
+    origin: { saleId: string; requestId: string; actorId: string },
   ): Promise<void> {
     if (!deductions.length) return;
+    await applyBusinessBalanceChanges(manager, { kind: 'pos_sale', ...origin },
+      deductions.map((d) => ({
+        businessId, productId: d.product_id, before: d.stock_before, after: d.stock_after,
+      })),
+    );
     const rows: { id: string }[] = await manager.query(
       `WITH changed AS (
          UPDATE products p SET stock=d.stock_after,version=p.version+1,updated_at=clock_timestamp()

@@ -109,3 +109,10 @@ del catálogo del workspace y texto sintético. Las lecturas por function callin
 Teacher y OCR requieren sus comprobaciones aplicables. El descuento del
 AI General-purpose Savings Plan se evalúa sobre el consumo medido.
 [Facturación de Model Studio](https://www.alibabacloud.com/help/en/model-studio/bill-query-and-cost-management).
+
+## Evidencia histórica de lecturas y Teacher — 2026-11-27
+
+La ronda de producción registró el estado del catálogo y las lecturas
+por selección en NodiaAI, el control funcional tras la reparación de
+Productos y el primer recorrido Agentic por selección de Teacher.
+[Registro de QA](../evidence/nodia-ai-production-qa-20261127.md).

@@ -1,5 +1,6 @@
-"""Exact reviewed AI runtime extensions; no account, inference or updater effects."""
+"""Reviewed application extensions; no account, inference or updater effects."""
 import ast
+from contextlib import contextmanager
 import importlib.util
 import hashlib
 import json
@@ -108,6 +109,27 @@ class RuntimeDropinGuardTests(unittest.TestCase):
                 child.write_bytes(data)
                 child.chmod(0o644)
 
+    @contextmanager
+    def symlink(self, link, target):
+        try:
+            link.symlink_to(target)
+        except OSError as error:
+            if os.name != 'nt' or getattr(error, 'winerror', None) != 1314:
+                raise
+            # An unprivileged Windows account can lack SeCreateSymbolicLinkPrivilege.
+            # Model only this path at the existing Windows metadata boundary.
+            link.touch(exist_ok=False)
+            try:
+                with patch.object(Path, 'is_symlink', lambda path: path == link):
+                    yield
+            finally:
+                link.unlink()
+        else:
+            try:
+                yield
+            finally:
+                link.unlink()
+
     def test_absent_registry_preserves_no_dropin_legacy(self):
         for unit in adapter.SERVICES:
             self.host.service_overrides(unit, {'DropInPaths': ''})
@@ -121,6 +143,103 @@ class RuntimeDropinGuardTests(unittest.TestCase):
             for unit in adapter.SERVICES:
                 self.host.service_overrides(unit, self.state(unit))
         self.assertEqual(before, {p: p.read_bytes() for p in self.units.rglob('*') if p.is_file()})
+
+    def storefront(self):
+        environment = self.units.parent / 'ecommerce-storefront.env'
+        environment.write_bytes(b'SYNTHETIC=fixture\n')
+        environment.chmod(0o600)
+        patch.object(adapter, 'ECOMMERCE_STOREFRONT_ENVIRONMENT', environment).start()
+        target = self.units / 'nodia-api.service.d' / '60-ecommerce-storefront.conf'
+        target.parent.mkdir(exist_ok=True)
+        target.write_bytes(b'[Service]\nEnvironmentFile=/etc/nodia/ecommerce-storefront.env\n')
+        target.chmod(0o644)
+        self.host.settings['ecommerce_storefront_dropin_sha256'] = adapter.sha_file(target)
+        return target, environment
+
+    def test_storefront_requires_explicit_exact_pin_even_without_ai_registry(self):
+        target, _ = self.storefront()
+        state = {'DropInPaths': str(target)}
+        self.host.service_overrides('nodia-api.service', state)
+        self.host.service_overrides('nodia-ai-worker.service', {'DropInPaths': ''})
+        for pin in (None, False, '1' * 64):
+            self.host.settings['ecommerce_storefront_dropin_sha256'] = pin
+            with self.subTest(pin=pin), self.assertRaisesRegex(policy.Rejected, 'ecommerce_storefront_pin_invalid'):
+                self.host.service_overrides('nodia-api.service', state)
+        del self.host.settings['ecommerce_storefront_dropin_sha256']
+        with self.assertRaisesRegex(policy.Rejected, 'installed_service_changed_or_overridden'):
+            self.host.service_overrides('nodia-api.service', state)
+
+    def test_storefront_is_api_only_and_preserves_exact_registered_runtime_inventory(self):
+        self.configure()
+        target, _ = self.storefront()
+        state = {'DropInPaths': str(target) + ' ' + self.state()['DropInPaths']}
+        worker = 'nodia-ai-worker.service'
+        self.host.service_overrides('nodia-api.service', state)
+        self.host.service_overrides(worker, self.state(worker))
+        self.assertEqual(json.loads(self.registry.read_bytes()), registry())
+        self.assertNotIn(target.name, adapter.AI_RUNTIME_HASHES)
+        with self.assertRaisesRegex(policy.Rejected, 'installed_service_changed_or_overridden'):
+            self.host.service_overrides('nodia-api.service', self.state())
+        worker_target = self.units / (worker + '.d') / target.name
+        worker_target.write_bytes(target.read_bytes())
+        worker_target.chmod(0o644)
+        with self.assertRaisesRegex(policy.Rejected, 'ai_runtime_dropin_inventory_changed'):
+            self.host.service_overrides(worker, self.state(worker))
+        with self.assertRaisesRegex(policy.Rejected, 'installed_service_changed_or_overridden'):
+            self.host.service_overrides(worker, {'DropInPaths': str(worker_target) + ' ' + self.state(worker)['DropInPaths']})
+        target.write_bytes(target.read_bytes().replace(b'storefront', b'storefr0nt'))
+        with self.assertRaisesRegex(policy.Rejected, 'ai_runtime_dropin_changed'):
+            self.host.service_overrides('nodia-api.service', state)
+        target.unlink()
+        with self.assertRaisesRegex(policy.Rejected, 'ai_runtime_dropin_inventory_changed'):
+            self.host.service_overrides('nodia-api.service', state)
+
+    def test_storefront_environment_must_be_private_regular_and_nonempty(self):
+        target, environment = self.storefront()
+        state = {'DropInPaths': str(target)}
+        if os.name == 'posix':
+            environment.chmod(0o644)
+            with self.assertRaisesRegex(ValueError, 'protected_mode_mismatch'):
+                self.host.service_overrides('nodia-api.service', state)
+            environment.chmod(0o600)
+        environment.write_bytes(b'')
+        with self.assertRaisesRegex(policy.Rejected, 'ecommerce_storefront_environment_invalid'):
+            self.host.service_overrides('nodia-api.service', state)
+        environment.unlink()
+        with self.assertRaises(FileNotFoundError):
+            self.host.service_overrides('nodia-api.service', state)
+        with self.symlink(environment, target), self.assertRaisesRegex(ValueError, 'unsafe_protected_path'):
+            self.host.service_overrides('nodia-api.service', state)
+
+    def test_storefront_and_registered_cv_runtime_share_the_api_inventory(self):
+        self.configure()
+        storefront, _ = self.storefront()
+        value = registry()
+        value['teacher_host'] = {'environment_sha256': 'a' * 64, 'binary_sha512': 'b' * 128}
+        value['codex_cv_runtime'] = {
+            'schema_version': 1, 'source_sha': '1' * 40, 'source_tree_sha': '2' * 40,
+            'binary_sha512': '3' * 128, 'catalog_sha512': '4' * 128, 'manifest_sha256': '5' * 64,
+        }
+        paths = {}
+        templates = {
+            adapter.TEACHER_RUNTIME_NAME: adapter.TEACHER_RUNTIME_TEMPLATE,
+            adapter.CODEX_CV_RUNTIME_NAME: adapter.CODEX_CV_RUNTIME_TEMPLATE,
+        }
+        for unit in adapter.SERVICES:
+            directory = self.units / (unit + '.d')
+            paths[unit] = [str(directory / name) for name in adapter.AI_RUNTIME_HASHES]
+            for name, template in templates.items():
+                dropin = directory / name
+                dropin.write_bytes(template)
+                dropin.chmod(0o644)
+                value['units'][unit][name] = adapter.sha_file(dropin)
+                paths[unit].append(str(dropin))
+        paths['nodia-api.service'].insert(0, str(storefront))
+        self.registry.write_text(json.dumps(value), encoding='utf-8')
+        with patch.object(adapter, 'teacher_runtime_descriptor', return_value=value['teacher_host']), \
+                patch.object(adapter, 'codex_cv_runtime_descriptor', return_value=value['codex_cv_runtime']):
+            for unit in adapter.SERVICES:
+                self.host.service_overrides(unit, {'DropInPaths': ' '.join(paths[unit])})
 
     def test_teacher_extension_pins_environment_and_binary_and_rejects_drift(self):
         self.configure()
@@ -210,10 +329,8 @@ class RuntimeDropinGuardTests(unittest.TestCase):
         target = self.units / 'nodia-api.service.d/70-codex-runtime.conf'
         original = target.read_bytes()
         target.unlink()
-        target.symlink_to(self.units / 'nodia-api.service')
-        with self.assertRaises(ValueError):
+        with self.symlink(target, self.units / 'nodia-api.service'), self.assertRaises(ValueError):
             self.host.service_overrides('nodia-api.service', self.state())
-        target.unlink()
         target.write_bytes(original)
         if os.name == 'posix':
             target.chmod(0o666)

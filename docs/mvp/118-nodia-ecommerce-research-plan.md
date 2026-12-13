@@ -3,6 +3,19 @@
 > Investigación del 2026-12-04. Plan de producto para revisión e implementación por etapas.
 > Repositorio examinado en `origin/development`, commit `a07c0e086`.
 
+La [revisión de EC-F1-21 del 2026-12-12](../features/nodia-ecommerce/implementation/reference-template-and-demo.md)
+registra la plantilla comercial reutilizable como objetivo confirmado.
+La base se configura por cliente y las personalizaciones se acuerdan a
+pedido. La propuesta dedica el dominio de Nodia a demo y prueba privada.
+El corte real en ese host queda en pausa. Completar catálogo antes del
+bloque comercial sigue siendo la secuencia.
+EC-F1-21C y D califican Market demo, los escenarios de Ajustes y la
+vitrina privada del dueño en laboratorio. EC-F1-21E comprobó ambas
+vitrinas en Cloudflare Pages preview y midió la CPU de la Function.
+[QA EC-F1-21C](../evidence/ecommerce-f1-21c-market-demo-20261212.md) ·
+[QA EC-F1-21D](../evidence/ecommerce-f1-21d-reference-settings-20261212.md) ·
+[Evidencia EC-F1-21E](../evidence/ecommerce-f1-21e-reference-pages-preview-20261212.md).
+
 La [especificación técnica del 2026-12-05](../features/nodia-ecommerce/implementation/README.md)
 detalla el orden, contratos, migraciones y pruebas de cada ticket.
 El ámbito A/B y la entrega estática están calificados en laboratorio.
@@ -11,6 +24,26 @@ La pestaña y la lectura privada de tienda están implementadas en
 EC-F0-09 verifica el alta, el borrador y las categorías.
 [QA de Market](../evidence/ecommerce-f0-09-market-draft-20261210.md).
 EC-F0-07 cierra la administración y la preparación técnica de la vitrina.
+El [cierre comercial del 2026-12-12](../features/nodia-ecommerce/implementation/f0-commerce-handoff.md)
+dio paso a [EC-F1-09](../evidence/ecommerce-f1-09-shared-inventory-20261212.md) en laboratorio.
+[EC-F1-10](../evidence/ecommerce-f1-10-cart-quotes-20261212.md) verificó el carrito y las
+cotizaciones sin efectos de compra. [EC-F1-11](../evidence/ecommerce-f1-11-guest-attempts-20261212.md)
+verificó la reserva ligada al pedido y la apertura sintética. [EC-F1-12A](../evidence/ecommerce-f1-12a-fintoc-local-20261212.md)
+implementó las sesiones de Fintoc tras un ensayo HTTP local.
+[EC-F1-12B](../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md) verificó los pagos simulados.
+[EC-F1-12C](../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md) verificó señales firmadas y recuperación.
+[EC-F1-12D y E](../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md) verificaron reembolsos, pedidos y reservas.
+[EC-F1-13](../evidence/ecommerce-f1-13-storefront-purchase-local-20261212.md) verificó el recorrido invitado en dos tiendas.
+[EC-F1-14](../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md) verificó pedidos, entrega y cancelación en local.
+[EC-F1-15](../evidence/ecommerce-f1-15-aftercare-local-20261212.md) verificó devoluciones, reintegros y reembolsos simulados.
+[EC-F1-16](../evidence/ecommerce-f1-16-settlements-local-20261212.md) verificó diferencias, liquidaciones y reportes con el perfil sintético.
+[EC-F1-17](../evidence/ecommerce-f1-17-communications-local-20261212.md) verificó avisos, contrato y registro fiscal sintéticos.
+[EC-F1-18](../evidence/ecommerce-f1-18-market-operations-local-20261212.md) incorporó el panel de pedidos, posventa, finanzas y privacidad de ensayo.
+[EC-F1-19 comercial](../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md) verificó la vitrina y Market con dos negocios y Fintoc simulado.
+[EC-F1-20 comercial](../evidence/ecommerce-f1-20-commercial-staging-20261212.md) verificó el paquete, la migración y el staging en CI.
+[EC-F1-21 preactivación](../evidence/ecommerce-f1-21-catalog-preflight-20261213.md) verificó la publicación y recuperación del catálogo en laboratorio.
+[EC-F1-22 recuperación](../evidence/ecommerce-f1-22-recovery-lab-20261213.md) restauró dos tiendas y reconcilió efectos pendientes con proveedores simulados. La configuración de Fintoc queda para el final.
+La compra y el corte estable siguen en pausa.
 EC-F1-01 verificó el build de vitrina con dos comercios y Server aislado.
 EC-F1-02 comprobó configuración, permisos, TXT, HTTPS y dominio principal.
 EC-F1-03 verifica el catálogo privado con fichas, SKUs y variantes de
@@ -186,7 +219,7 @@ aislamiento con dos comercios y actores distintos en entorno aislado.
 | --- | --- | --- |
 | Negocio y canales | Negocio, tienda, dominio, configuración versionada, perfiles y canal | Negocios conserva identidad/propiedad. Ecommerce posee configuración de tienda y publicación por canal. |
 | Catálogo y precio | Ficha comercial, opciones, variantes, vínculo con SKU, oferta y colección | El SKU reutiliza identidad comercial de `Product` donde corresponda. La oferta pública posee atributos de venta web, política de precio y medios aprobados. |
-| Stock | Ubicación, saldo, reservas y movimientos referenciados | Una autoridad de inventario por SKU/ubicación. F0 resuelve el uso de `Product.stock` como saldo inicial y la transición de escritores. |
+| Stock | Ubicación, saldo, reservas y movimientos referenciados | Una autoridad por SKU/ubicación. `Product.stock` sigue siendo el saldo operativo. EC-F1-09 integra a los escritores y descuenta compromisos vigentes al calcular el disponible. |
 | Compra | Carrito, cotización, pedido y líneas, comprador/invitado y dirección | Server recalcula. El pedido fija instantáneas de importes, descripciones, impuestos, despacho, políticas y moneda al aceptar la compra. |
 | Dinero | Intento, transacción, reembolso, evento y conciliación | El proveedor acredita el resultado remoto. Server lo verifica y lo registra, incluidos autorizaciones, capturas y anulaciones según el medio. Los montos usan unidades menores y moneda, con redondeo explícito. |
 | Cumplimiento | Preparación, seguimiento, devolución, documento fiscal, aviso y auditoría | Cada efecto se registra por pedido y fuente. Se permite conciliación por ítem, monto, referencia y resultado. |
@@ -198,7 +231,7 @@ aislamiento con dos comercios y actores distintos en entorno aislado.
    existencia. Si cambió el total o la entrega, mostrar el nuevo cálculo para
    que el comprador lo acepte. Reservar
    stock al iniciar un intento de pago y fijar el pedido pendiente en una
-   transacción. La vigencia de la reserva y la de la pasarela se califican juntas.
+   transacción. La vigencia local de la reserva y el cierre remoto del pago se verifican por separado.
 2. Persistir intento y referencia antes de contactar la pasarela. Como contrato
    interno, usar una clave de intención por tienda y operación ligada a los
    datos confirmados. Una repetición idéntica recupera el recibo y un payload
@@ -221,6 +254,12 @@ aislamiento con dos comercios y actores distintos en entorno aislado.
    puede preceder o seguir a la recepción. Reponer únicamente tras decisión
    sobre la unidad y un único movimiento. Conciliar bruto, reembolsos, comisiones
    y liquidación según los datos efectivos del PSP.
+
+El [ADR-134 propuesto](../architecture/decisions/ADR-134-ecommerce-first-payment-lane.md)
+propuso originalmente Webpay Plus estándar de integración. Dos altas
+idénticas produjeron tokens distintos. La apertura voluntaria y el
+retorno se rigen por el [contrato de recuperación](../features/nodia-ecommerce/implementation/f0-commerce-handoff.md#retorno-y-recuperación).
+Un pago incierto impide otra apertura aunque se libere el inventario.
 
 Desde el inicio, el operador debe poder encontrar por referencia un pago
 pendiente, una diferencia de conciliación o un reembolso inconcluso, con el
@@ -320,6 +359,11 @@ autorización aisladas para roles específicos.
   [Pages](../features/nodia-ecommerce/implementation/f1-scope.md#dominio-estable-en-pages).
   El desarrollo usa los perfiles editoriales sintéticos de
   [EC-F0-06](../features/nodia-ecommerce/implementation/storefront-pilot-profile.md).
+  Para ensayar con Server, el usuario eligió una instalación dedicada
+  con el negocio semilla del `super_admin` dueño y el resto de accesos
+  de Ecommerce en Market demo.
+  [Contrato de referencia](../features/nodia-ecommerce/implementation/reference-template-and-demo.md#market-para-pruebas-con-server) ·
+  [Instancia local verificada](../evidence/ecommerce-reference-pilot-market-20261213.md).
 - [ ] **EC-00.3** Después de validar la vitrina, cerrar el modelo de
   checkout y calificar inventario compartido, despacho, PSP y operación
   del comercio. Confirmar
@@ -327,6 +371,22 @@ autorización aisladas para roles específicos.
   devolución parcial y conciliación. Documentar integraciones y dependencias
   que requieran consentimiento, contrato o credenciales.
   [Ensayos previos a la compra](../features/nodia-ecommerce/implementation/feasibility.md#orden-de-los-ensayos).
+  - [x] **EC-F0-04.** Contrastar escritores nativos y probar el candidato
+    de stock compartido y reservas en PostgreSQL descartable.
+    [Evidencia y entrada de EC-F1-09](../evidence/ecommerce-f0-04-shared-inventory-20261212.md).
+  - [x] **EC-F0-05.** Calificar Webpay Plus REST de integración y
+    el simulador de transporte. Checkout Pro Preferencias y Orders
+    quedan con evaluación documental y sandbox por cuenta pendiente.
+    [Evidencia y selección candidata](../evidence/ecommerce-f0-05-payment-qualification-20261212.md).
+  - [x] **EC-F0-06 comercial · laboratorio.** Preparar dos perfiles
+    sintéticos con saldos, entrega, IVA, devolución, conciliación y
+    copia de contrato. [Ensayo y límites](../evidence/ecommerce-f0-06-commerce-profile-20261212.md).
+  - [x] **EC-F0-07 comercial · laboratorio.** Consolidar stock, PSP
+    y perfil con límites por entorno. [Decisiones y costos](../features/nodia-ecommerce/implementation/f0-commerce-handoff.md) ·
+    [Ensayos y limpieza](../evidence/ecommerce-f0-07-commerce-handoff-20261212.md).
+  - [ ] **Comercio real.** Acreditar vendedor, fuentes y condiciones
+    operativas de compra, entrega, emisión, postventa y tratamiento
+    de datos. [Responsables y documentos](../features/nodia-ecommerce/implementation/commerce-pilot-profile.md#valores-y-responsables).
 - [ ] **EC-01** Construir y validar F1.1, F1.2 y F1.3 por alcance con evidencia.
   [Orden y dependencias de F1](../features/nodia-ecommerce/implementation/README.md#2-orden-de-ejecución).
   - [x] **EC-F1-01.** Comprobar Almacén Naranjo y Casa Bruma con un build,
@@ -347,6 +407,57 @@ autorización aisladas para roles específicos.
   - [x] **EC-F1-08.** Vitrina responsiva A/B con navegación, identidad,
     contenido publicado y SEO verificados en laboratorio.
     [Evidencia EC-F1-07/08](../evidence/ecommerce-f1-07-08-editorial-storefront-20261210.md).
+  - [x] **EC-F1-09 · laboratorio.** Integrar la reserva y la barrera de
+    inventario de POS, Productos y OCR en laboratorio. Migración
+    aditiva, apertura en `shadow`, lectura de disponible, carreras,
+    regresiones y rollback con compras cerradas.
+    [Contrato](../features/nodia-ecommerce/implementation/platform-catalog-inventory.md#ec-f1-09--inventario-transaccional-compartido).
+    [Pruebas y restauración](../evidence/ecommerce-f1-09-shared-inventory-20261212.md).
+  - [x] **EC-F1-10 · laboratorio.** Implementar [carrito, entrega y cotización](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-10--carrito-y-cotización-reproducible)
+    sobre la lectura dinámica y los perfiles de ensayo. Conservar las compras cerradas.
+    [QA de sesiones, entrega y cotización](../evidence/ecommerce-f1-10-cart-quotes-20261212.md).
+  - [x] **EC-F1-11 · laboratorio.** [Confirmar como invitado](../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-11--confirmación-invitada-pedido-y-reserva).
+    Revalidar el resumen y crear en una transacción pedido, intento y reserva
+    con los perfiles sintéticos. [Resultados](../evidence/ecommerce-f1-11-guest-attempts-20261212.md).
+  - [x] **EC-F1-12A · laboratorio local.** Priorizar Fintoc y verificar
+    alta, consulta, recuperación y expiración con dos tiendas. [Ensayo](../evidence/ecommerce-f1-12a-fintoc-local-20261212.md).
+  - [x] **EC-F1-12B · laboratorio local.** [Tarjeta y transferencia simuladas](../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md).
+    Se verificaron aprobación, rechazo, espera, fallo, abandono y expiración.
+  - [x] **EC-F1-12C · laboratorio local.** [Webhooks y conciliación](../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md).
+    Se verificaron firma, deduplicación, plazos, recuperación tras reinicio
+    y señales contradictorias.
+  - [x] **EC-F1-12D · laboratorio local.** [Reembolsos simulados](../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md#ec-f1-12d).
+    Verificados devolución parcial y total, comisión, saldo e idempotencia.
+  - [x] **EC-F1-12E · laboratorio local.** [Consumidor y pedido](../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md#ec-f1-12e).
+    Verificados confirmación y stock en un commit, pagos tardíos, rechazo,
+    recuperación e incidencias sin exponer enlaces ni activar cobros.
+  - [x] **EC-F1-13 · laboratorio local.** [Carrito, pago y seguimiento](../evidence/ecommerce-f1-13-storefront-purchase-local-20261212.md).
+    Probados dos comercios, navegador móvil y escritorio, pago simulado,
+    detalle privado mínimo de F1-14 y canje local. Envío del enlace en F1-17.
+  - [x] **EC-F1-14 · laboratorio local.** [Pedidos y cumplimiento](../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md).
+    Verificados permisos, filtros, seguimiento, despacho, retiro manual y
+    cancelación. Los avisos quedan en cola y el panel corresponde a F1-18.
+  - [x] **EC-F1-15 · laboratorio local.** [Devoluciones y reembolsos](../evidence/ecommerce-f1-15-aftercare-local-20261212.md).
+  - [x] **EC-F1-16 · laboratorio local.** [Conciliación y reportes](../evidence/ecommerce-f1-16-settlements-local-20261212.md).
+  - [x] **EC-F1-17 · laboratorio local.** [Avisos y documentos fiscales](../evidence/ecommerce-f1-17-communications-local-20261212.md).
+    Quedan la validación por comercio del remitente y del circuito fiscal, la entrega y los plazos reales.
+  - [x] **EC-F1-18 · laboratorio local.** [Panel de operaciones en Market](../evidence/ecommerce-f1-18-market-operations-local-20261212.md).
+    La decisión de privacidad queda registrada. Su ejecución,
+    retención y artefactos temporales corresponden a EC-F1-22.
+  - [x] **EC-F1-19 comercial · candidato F1.2/F1.3 en laboratorio.**
+    Pasaron compra invitada, recuperación de un intento, despacho, retiro,
+    posventa y exportación separada por tienda. La cancelación pagada
+    exigió disposición de stock y confirmación del reembolso acordado.
+    [Matriz y resultados](../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md).
+  - [x] **EC-F1-20 comercial.** Paquete SSR, instalación limpia, migración
+    desde F1.1 y staging comercial verificados en CI con las compras
+    pausadas al cerrar el ensayo.
+    [Evidencia](../evidence/ecommerce-f1-20-commercial-staging-20261212.md) ·
+    [CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49062638993) ·
+    [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
+  - [ ] **Configuración de Fintoc al final.** Conectar cuentas autorizadas,
+    probar el sandbox oficial y calificar por comercio antes de habilitar.
+    Mantener las compras deshabilitadas y el corte estable en pausa.
   - [x] **Dominio de prueba F1.1.** Publicar una vitrina sintética en
     Pages y verificar DNS, TLS y entrega de sus recursos.
     [Evidencia del piloto](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
@@ -357,19 +468,34 @@ autorización aisladas para roles específicos.
     sintético por revisión y verificar el artefacto de CI en el
     proyecto Pages. Ensayar el vínculo administrado en PostgreSQL.
     [Recibo de preview](../evidence/ecommerce-f1-20-pages-preview-20261211.md).
-  - [ ] **EC-F1-20 · CD automático de preview.** La credencial
-    dedicada está configurada. Verificar la entrega del artefacto de
-    `development` en Pages y el recibo del dominio estable.
+  - [x] **EC-F1-20 · CD automático de preview.** La credencial
+    dedicada entregó el artefacto de `development` en Pages. El dominio
+    estable conservó su despliegue. [CD verificado](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48716737227).
     [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
-  - [ ] **EC-F1-21.** Publicar el catálogo autorizado en el dominio de
+  - [x] **EC-F1-21 · preactivación en laboratorio.** Publicación, precio,
+    retiro y recuperación verificados desde Market con dos tiendas.
+    [Recibo](../evidence/ecommerce-f1-21-catalog-preflight-20261213.md).
+  - [ ] **EC-F1-21 · corte estable en pausa.** Publicar el catálogo autorizado en el dominio de
     Pages y comprobar publicación, cambio y retiro con caché caliente.
+    Publicación, precio y retiro pasaron desde Market hasta dos
+    previews separados, con compras deshabilitadas y revisión de
+    las URL retiradas. [Evidencia en Pages](../evidence/ecommerce-f1-21-market-pages-preview-20261211.md) ·
     [Cierre F1.1](../features/nodia-ecommerce/implementation/verification-and-rollout.md#cierre-de-f11-en-pages).
+  - [x] **EC-F1-22 · recuperación en laboratorio.** Restauración,
+    conciliación de operaciones pendientes y aislamiento verificados.
+    La operación comercial, las alertas de tienda y la entrega de
+    artefactos de privacidad mantienen sus condiciones en el plan.
+    [Resultados](../evidence/ecommerce-f1-22-recovery-lab-20261213.md).
 - [ ] **EC-02** Refinar el [primer corte de F2](../features/nodia-ecommerce/implementation/parity-expansion.md#primer-corte-de-f2).
-  Revisar Marca y Presentación, la secuencia editorial y las reglas
-  de filtros con un surtido del comercio piloto. Verificar sus casos
-  al desarrollar EC-F2-04/06. Priorizar el resto de F2, F3 y E con
-  los resultados del piloto y las solicitudes de clientes.
-  [Criterios y pendientes](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md#continuidad).
+  - [x] Verificar EC-F2-04/06 con el surtido sintético documentado.
+    Pasaron la publicación de Para la once y las combinaciones de Marca
+    y Presentación en el candidato integrado.
+    [Evidencia](../evidence/ecommerce-f2-pilot-assortment-20261213.md).
+  - [ ] Repetir la secuencia editorial y las reglas de filtro con el
+    surtido autorizado del comercio una vez confirmado en EC-00.2.
+    Priorizar el resto de F2, F3 y E con los resultados del piloto
+    y las solicitudes de clientes.
+    [Continuidad](../features/nodia-ecommerce/implementation/f2-catalog-discovery.md#continuidad).
 
 El laboratorio de EC-F0-01 y EC-F0-02 usa datos sintéticos. Los valores del piloto
 y el alojamiento final del render permanecen como hipótesis. La sección

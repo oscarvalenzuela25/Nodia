@@ -58,6 +58,7 @@ describe("IndexedDB diagram repository", () => {
         name: newer.name,
         database: newer.database,
         lastModified: newer.metadata.lastModified,
+        tableCount: 0,
         revision: savedTemplate.revision,
       },
       {
@@ -66,6 +67,7 @@ describe("IndexedDB diagram repository", () => {
         name: offset.name,
         database: offset.database,
         lastModified: offset.metadata.lastModified,
+        tableCount: 0,
         revision: savedOffset.revision,
       },
       {
@@ -74,6 +76,7 @@ describe("IndexedDB diagram repository", () => {
         name: older.name,
         database: older.database,
         lastModified: null,
+        tableCount: 0,
         revision: savedDiagram.revision,
       },
     ]);

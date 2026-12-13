@@ -21,7 +21,9 @@ const actionsByState = {
 
 type Edit = { kind: "edit"; store: StoreDetail } | { kind: "transition"; store: StoreDetail; action: StoreTransition };
 
-export function StoreSettingsView({ scope, busy }: { scope: StoreScope; busy: boolean }) {
+export function StoreSettingsView({ scope, busy, privateReference }: {
+  scope: StoreScope; busy: boolean; privateReference: boolean;
+}) {
   const { t } = useTranslation("business");
   const client = useQueryClient();
   const query = useStoreDetail(scope);
@@ -30,7 +32,7 @@ export function StoreSettingsView({ scope, busy }: { scope: StoreScope; busy: bo
   const disabled = busy || query.isFetching || Boolean(query.error);
   const canEdit = store?.state !== "retired" && Boolean(store?.capabilities.includes("store:manage"))
     && Boolean(store?.defaultLocale && store.timeZone);
-  const canTransition = Boolean(store?.capabilities.includes("staff:manage"));
+  const canTransition = !privateReference && Boolean(store?.capabilities.includes("staff:manage"));
   const saved = (result: StoreDetail) => {
     updateStoreDetailCache(client, scope, result);
     setEdit(undefined);
@@ -55,11 +57,11 @@ export function StoreSettingsView({ scope, busy }: { scope: StoreScope; busy: bo
             <Setting label={t("business:ecommerce.time_zone")} value={store.timeZone} />
             {store.templateVersion && <Setting label={t("business:ecommerce.standard_template")}
               value={t("business:ecommerce.version_label", { version: store.templateVersion })} />}
-            <Setting label={t("business:ecommerce.primary_domain")} value={store.canonicalHostname}
-              empty={t("business:ecommerce.no_primary_domain")} />
+            {!privateReference && <Setting label={t("business:ecommerce.primary_domain")} value={store.canonicalHostname}
+              empty={t("business:ecommerce.no_primary_domain")} />}
           </FieldGrid>
           <Alert severity="info">
-            {t(store.hasPublication ? "business:ecommerce.publication_available" : "business:ecommerce.publication_missing")}
+            {t(store.hasPublication ? "business:ecommerce.publication_available" : "business:ecommerce.store_publication_missing")}
           </Alert>
           {canTransition && (store.state === "draft" || store.state === "paused") && !store.canonicalHostname && (
             <Alert severity="info">{t("business:ecommerce.canonical_domain_required")}</Alert>
@@ -92,7 +94,7 @@ export function StoreSettingsView({ scope, busy }: { scope: StoreScope; busy: bo
           const result = await query.refetch();
           return result.isSuccess ? result.data : undefined;
         }} />}
-      {edit?.kind === "transition" && <StoreActionDialog scope={scope}
+      {!privateReference && edit?.kind === "transition" && <StoreActionDialog scope={scope}
         title={t(`business:ecommerce.store_actions.${edit.action}`)}
         message={t(`business:ecommerce.store_action_messages.${edit.action}`)}
         confirmText={t(`business:ecommerce.store_actions.${edit.action}`)}

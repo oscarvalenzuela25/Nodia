@@ -1,8 +1,8 @@
-import { Alert, Button, Chip, DialogActions, DialogContent, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { ConflictChoice, TransferPreview } from "../../application/transfer";
 import type { RestoreReceipt, StorageErrorCode } from "../../domain/storage";
-import { RecordBody, RecordItem, RecordList } from "./styles";
+import { DrawerActions, DrawerContent, RecordBody, RecordItem, RecordList } from "./styles";
 
 interface TransferReviewProps {
   preview: TransferPreview;
@@ -28,7 +28,7 @@ export default function TransferReview({
 
   return (
     <>
-      <DialogContent dividers>
+      <DrawerContent dividers>
         <Stack spacing={2}>
           <Typography variant="body2" color="text.secondary">{t(receipt ? "restore_completed" : "review_description")}</Typography>
           {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
@@ -97,12 +97,12 @@ export default function TransferReview({
             </RecordList>
           )}
         </Stack>
-      </DialogContent>
-      <DialogActions sx={{ flexWrap: "wrap", gap: 1, p: 2, "& .MuiButton-root": { minHeight: 44 } }}>
+      </DrawerContent>
+      <DrawerActions disableSpacing>
         <Button onClick={onBack} disabled={busy}>{t("back_to_library")}</Button>
         {error === "conflict" && !receipt && <Button onClick={onRefresh} disabled={busy}>{t("refresh_preview")}</Button>}
         {!receipt && <Button onClick={onApply} variant="contained" disabled={!actionable} loading={busy}>{t("apply_restore")}</Button>}
-      </DialogActions>
+      </DrawerActions>
     </>
   );
 }

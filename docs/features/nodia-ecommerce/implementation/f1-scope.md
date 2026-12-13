@@ -6,6 +6,11 @@
 [Plan118](../../../mvp/118-nodia-ecommerce-research-plan.md) ·
 [F0 de Market](market-f0.md) · [Orden de tickets](README.md#2-orden-de-ejecución).
 
+La [revisión de EC-F1-21 del 2026-12-12](reference-template-and-demo.md)
+propone destinar el host estable de Nodia a demo y tienda privada de prueba.
+La salida pública del comercio prevista en este discovery queda en pausa
+para ese host. La calificación comercial sigue aplicando a cada cliente.
+
 ## Punto de partida desde F0
 
 La administración de EC-F0-08 y EC-F0-09 está implementada y
@@ -16,8 +21,25 @@ administra categorías. La ficha de Producto guarda sus asignaciones.
 El [cierre técnico EC-F0-07](f0-handoff.md) reúne las pruebas de
 ámbito y render, los límites del entorno y las entradas de F1.1.
 Los [perfiles sintéticos](storefront-pilot-profile.md) permiten arrancar
-con Almacén Naranjo y Casa Bruma. Los ensayos de reserva, pago y entrega
-se retoman tras validar la vitrina.
+con Almacén Naranjo y Casa Bruma. El [traspaso comercial](f0-commerce-handoff.md)
+reúne reserva, pago y entrega. [EC-F1-09](../../../evidence/ecommerce-f1-09-shared-inventory-20261212.md)
+verificó el inventario compartido en laboratorio. [EC-F1-10](../../../evidence/ecommerce-f1-10-cart-quotes-20261212.md)
+verificó sesiones de carrito, métodos de entrega y cotización en el mismo entorno.
+[EC-F1-11](../../../evidence/ecommerce-f1-11-guest-attempts-20261212.md) vinculó el pedido invitado,
+el intento sintético y la reserva. [EC-F1-12A](../../../evidence/ecommerce-f1-12a-fintoc-local-20261212.md)
+probó el adaptador de Fintoc en local. La configuración queda para el final.
+[EC-F1-12B](../../../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md) verificó tarjeta y transferencia simuladas.
+[EC-F1-12C](../../../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md) verificó señales firmadas y recuperación local.
+[EC-F1-12D y E](../../../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md) verificaron reembolsos simulados,
+aplicación del pago al pedido y conversión de reservas.
+[EC-F1-13](../../../evidence/ecommerce-f1-13-storefront-purchase-local-20261212.md) verificó carrito, pago simulado y consulta privada.
+[EC-F1-14](../../../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md) verificó permisos, pedidos, entregas y cancelación.
+[EC-F1-15](../../../evidence/ecommerce-f1-15-aftercare-local-20261212.md) verificó devoluciones, reintegros y reembolsos en laboratorio.
+[EC-F1-16](../../../evidence/ecommerce-f1-16-settlements-local-20261212.md) verificó liquidaciones, diferencias y reportes con extractos sintéticos.
+[EC-F1-17](../../../evidence/ecommerce-f1-17-communications-local-20261212.md) verificó la copia del contrato, los avisos y el registro fiscal con dos tiendas sintéticas.
+[EC-F1-18](../../../evidence/ecommerce-f1-18-market-operations-local-20261212.md) incorporó el panel operativo de Market.
+[EC-F1-19 comercial](../../../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md) verificó el candidato F1.2/F1.3 en laboratorio.
+Sigue [EC-F1-20 comercial](verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
 [Ensayos y dependencias de F0](feasibility.md) ·
 [Evidencia de despliegue](deployment-feasibility.md).
 
@@ -123,26 +145,32 @@ de edición, fallo y retiro. [Recorrido editorial paso a paso](market-editorial-
 | --- | --- | --- |
 | Primera salida pública | Catálogo público primero y checkout en una entrega posterior. | F1.1 prueba publicación y navegación. F1.2 valida la compra en sandbox. La primera venta real se habilita por comercio cuando cumple los requisitos del piloto. |
 | Productos de la primera entrega | Productos simples y variantes básicas ligadas a SKUs de Market. | La ficha simple enlaza un SKU. La multivariante elige un SKU por combinación válida. Altas, edición comercial y asignación de categorías siguen en Productos. |
-| Dominio de la tienda inicial | Inicialmente se planteó reutilizar un dominio del comercio. El 2026-12-10 el usuario fijó el dominio de Pages de la sección siguiente. | Los dominios de ensayo A/B conservan su alcance. |
+| Dominio de la tienda inicial | El usuario eligió un subdominio de Nodia sobre el proyecto existente de Pages. | Los dominios de ensayo A/B conservan su alcance. |
 | Navegación del catálogo | Categorías planas de F0 como agrupaciones públicas. Colecciones manuales en una ampliación posterior. | F1.1 proyecta categorías y su pertenencia. Las colecciones se retoman en el [primer corte de F2](parity-expansion.md#primer-corte-de-f2). |
 
 ### Dominio estable en Pages
 
-El 2026-12-10 el usuario confirmó que `nodia-ecommerce-pilot.pages.dev`
-será la dirección estable de la tienda. El piloto y la primera
-publicación usan el proyecto existente `nodia-ecommerce-pilot`.
-La incorporación de un dominio propio queda para una decisión
-posterior. Mientras tanto, las URLs públicas y canónicas se
-mantienen en el mismo hostname.
+El 2026-12-11 el usuario eligió `ecommerce.nodia-tools.cv` como
+dirección pública del piloto. Cloudflare Pages tiene vinculado el
+subdominio al proyecto `nodia-ecommerce-pilot`. El CNAME con proxy
+apunta a `nodia-ecommerce-pilot.pages.dev`, el hostname original
+del proyecto.
 
-Hoy ese dominio sirve una captura sintética de Almacén Naranjo con
-`noindex`. Se verificaron DNS, TLS, canónicos, sitemap, recursos
-versionados y revalidación de archivos. El cierre de F1.1 requiere
-asociar el proyecto a la tienda en Nodia Server y demostrar que las
-publicaciones de Market llegan al dominio.
-[Vitrina actual](https://nodia-ecommerce-pilot.pages.dev) ·
-[Evidencia](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md) ·
+Ambas direcciones entregan la captura sintética `e158ff6d` de
+Almacén Naranjo. Se verificaron DNS y HTTPS. En el navegador de GPT
+pasó el recorrido de Inicio a Productos y a la ficha de Leche
+entera. Inicio, Productos y sitemap responden `200` con `noindex`.
+`/carrito` y `/checkout` responden `404`. Los canónicos y el sitemap de
+la captura apuntan al hostname original de Pages.
+
+Para cerrar F1.1, acreditar el subdominio en Nodia Server para el
+negocio y la tienda autorizados. Preparar la entrega y verificar
+los canónicos y el sitemap en el subdominio antes de activar la
+indexación. La publicación real espera el negocio y sus SKUs.
+[Vitrina actual](https://ecommerce.nodia-tools.cv/) ·
+[Evidencia del host de Pages](../../../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md) ·
 [Preview de CI](../../../evidence/ecommerce-f1-20-pages-preview-20261211.md) ·
+[Preview para el subdominio](../../../evidence/ecommerce-f1-21-custom-domain-preview-20261211.md) ·
 [Pasos pendientes](verification-and-rollout.md#cierre-de-f11-en-pages).
 
 ### Datos para completar el ejemplo del piloto
@@ -162,8 +190,10 @@ publicaciones de Market llegan al dominio.
 
 ## Modelo final de compra y operación
 
-Definir en conjunto el recorrido carrito → cotización y entrega →
-reserva → pago verificado → pedido → despacho o retiro → postventa.
+La confirmación del carrito y de la entrega cotizada crea en una
+transacción el pedido pendiente, el intento de pago y la reserva. Un pago
+verificado y una asignación de stock confirmada permiten preparar el pedido
+para despacho o retiro. [Estados y recuperación](f0-commerce-handoff.md#retorno-y-recuperación).
 El comercio elige métodos de pago, modalidades de entrega, políticas
 y operación a partir de ese recorrido y del perfil real del piloto.
 Fijar los montos y datos que confirma Server, los estados visibles
@@ -172,7 +202,7 @@ expiración, cancelación, devolución o respuesta incierta del PSP.
 Calificar en sandbox importe, cuenta, moneda y estado antes de
 activar el checkout público. [Especificación de compra](purchase-payments-fulfillment.md).
 
-| Fase | Decisiones concretas antes del desarrollo |
+| Fase | Confirmaciones para el comercio real tras el desarrollo con datos sintéticos |
 | --- | --- |
 | **F1.2** | Confirmar si el comercio piloto opera en Chile, en qué moneda, en qué ubicación controla sus SKUs y si ofrece retiro y despacho. Definir zonas con tarifa y plazo, contacto y términos visibles, devolución, emisión fiscal cuando corresponda y una cuenta de pago alojada en modo explícito. El experimento de F0 fija capacidades y estados de la integración. |
 | **F1.3** | Identificar quién prepara, despacha, cancela, devuelve y concilia. Acordar qué avances debe ver el comprador, qué avisos reciben las personas autorizadas, qué comprobante y exportación hacen falta y quién responde ante una venta incierta o una entrega fallida. |

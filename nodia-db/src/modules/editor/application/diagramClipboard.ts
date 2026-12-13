@@ -6,6 +6,7 @@ import { decodeLegacyDocument } from "../../library/legacy/documentCodec";
 import type { CanvasEntity } from "../components/DiagramCanvas/types";
 import type { EditorCommand } from "../domain/commands";
 import { placeDiagramEntity } from "../domain/geometry";
+import { defaultTableWidth, linkedFieldsByTable, positiveSize, tableHeight, viewHeight, visibleTableFields } from "../domain/nodeDimensions";
 import { isEntityId, isJsonObject, nameKey } from "../domain/schemaUtils";
 
 export type DiagramClipboard = Pick<DiagramContent, "tables" | "relationships" | "notes" | "areas" | "views">;
@@ -131,13 +132,14 @@ function inheritanceOrder(tables: readonly DiagramTable[]) {
 }
 
 function clipboardPlacement(document: DiagramDocument, data: DiagramClipboard) {
-  const size = (value: unknown, fallback: number) => typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
+  const linked = linkedFieldsByTable(data.relationships);
   const bounds = [
-    ...data.tables.map(({ x, y, fields, width, collapsed }) => ({
-      x, y, width: size(width, 220), height: collapsed === true ? 44 : 44 + Math.max(1, fields.length) * 44,
+    ...data.tables.map((table) => ({
+      x: table.x, y: table.y, width: positiveSize(table.width, defaultTableWidth),
+      height: tableHeight(visibleTableFields(table, linked.get(table.id)).length, table.collapsed === true),
     })),
-    ...data.views.map(({ x, y, width }) => ({ x, y, width: size(width, 220), height: 104 })),
-    ...data.notes.map(({ x, y, width, height }) => ({ x, y, width: size(width, 240), height })),
+    ...data.views.map(({ x, y, width }) => ({ x, y, width: positiveSize(width, defaultTableWidth), height: viewHeight })),
+    ...data.notes.map(({ x, y, width, height }) => ({ x, y, width: positiveSize(width, 240), height })),
     ...data.areas,
   ];
   let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;

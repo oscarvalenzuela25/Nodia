@@ -19,11 +19,11 @@ function notFound() {
 export class ReadStorefrontBootstrapUseCase {
   constructor(private readonly storefront: StorefrontRepository) {}
 
-  async execute(rawHost: unknown, composition?: unknown): Promise<StorefrontBootstrapDto | StorefrontAliasDto> {
+  async execute(rawHost: unknown, composition?: unknown, discovery?: unknown): Promise<StorefrontBootstrapDto | StorefrontAliasDto> {
     const hostname = normalizeStorefrontHost(rawHost);
     if (!hostname) throw notFound();
 
-    const published = await this.storefront.findPublication(hostname).catch(() => {
+    const published = await this.storefront.findPublication(hostname, discovery === '1').catch(() => {
       throw unavailable();
     });
     if (!published) throw notFound();
@@ -33,6 +33,7 @@ export class ReadStorefrontBootstrapUseCase {
 
     const { host, storeId, revision } = published;
     if (host !== hostname) return { canonicalHost: host };
-    return { host, storeId, revision, ...projection, acceptsNewOrders: false };
+    return { host, storeId, revision, ...projection, acceptsNewOrders: false,
+      ...(published.catalogDiscovery === true && { catalogDiscovery: true }) };
   }
 }

@@ -6,6 +6,7 @@ export interface DocumentSummary extends DocumentAddress {
   name: string;
   database: string;
   lastModified: string | null;
+  tableCount?: number;
   revision: string;
 }
 

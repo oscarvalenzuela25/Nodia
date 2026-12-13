@@ -7,6 +7,7 @@ import {
 import { CheckModuleAccessUseCase } from '../authorization/use-case/check-module-access.use-case.js';
 import { resolveBusinessAccess } from '../business-access/business-access.js';
 import { ecommerceError } from './ecommerce-errors.js';
+import { assertEcommerceMarketAccess, readEcommerceReference, type EcommerceReference } from './ecommerce-reference.js';
 import { readEcommerceStoreGrants } from './ecommerce-store-grants.js';
 import {
   ecommerceOwnerCapabilities, type EcommerceStaffCapability, type EcommerceStoreCapability,
@@ -18,11 +19,13 @@ export interface EcommerceTransaction {
   manager: EntityManager;
   businessId: string;
   actorId: string;
+  reference?: EcommerceReference;
 }
 
 export interface EcommerceStoreTransaction extends EcommerceTransaction {
   store: EcommerceStore;
   capabilities: EcommerceStoreCapability[];
+  role?: 'owner' | 'super_admin' | 'collaborator';
 }
 
 type EcommerceWork<T> = (scope: EcommerceTransaction) => Promise<T>;
@@ -69,6 +72,30 @@ export class EcommerceAuthority {
     return this.runStore(actor, businessId, storeId, 'store:manage', true, work);
   }
 
+  writeOrder<T>(actor: ActorReference, businessId: string, storeId: string,
+    capability: 'orders:fulfill' | 'orders:cancel', work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, capability, true, work);
+  }
+
+  writeAftercare<T>(actor: ActorReference, businessId: string, storeId: string,
+    capability: 'returns:manage' | 'refunds:manage' | 'refunds:reconcile', work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, capability, true, work);
+  }
+
+  writeSettlement<T>(actor: ActorReference, businessId: string, storeId: string,
+    capability: 'settlements:import' | 'settlements:resolve', work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, capability, true, work);
+  }
+
+  writeCommunication<T>(actor: ActorReference, businessId: string, storeId: string,
+    capability: 'notifications:resend' | 'fiscal:register', work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, capability, true, work);
+  }
+
+  writePrivacy<T>(actor: ActorReference, businessId: string, storeId: string, work: EcommerceStoreWork<T>): Promise<T> {
+    return this.runStore(actor, businessId, storeId, 'privacy:manage', true, work);
+  }
+
   writeCatalog<T>(
     actor: ActorReference,
     businessId: string,
@@ -113,7 +140,7 @@ export class EcommerceAuthority {
     work: EcommerceStoreWork<T>,
     allowCollaborator = true,
   ): Promise<T> {
-    return this.run(actor, businessId, write, allowCollaborator, async (scope, isManager) => {
+    return this.run(actor, businessId, write, allowCollaborator, async (scope, isManager, isSuperAdmin) => {
       const store = await requireEcommerceStore(scope, storeId, write);
       const capabilities: EcommerceStoreCapability[] = isManager
         ? [...ecommerceOwnerCapabilities]
@@ -125,7 +152,8 @@ export class EcommerceAuthority {
       if (!allowed) {
         throw ecommerceError(403, 'STORE_CAPABILITY_REQUIRED', 'store_capability_required');
       }
-      return work({ ...scope, store, capabilities });
+      return work({ ...scope, store, capabilities,
+        role: isSuperAdmin ? 'super_admin' : isManager ? 'owner' : 'collaborator' });
     });
   }
 
@@ -152,7 +180,13 @@ export class EcommerceAuthority {
           [businessId, scope.userId, scope.isSuperAdmin, allowCollaborator],
         );
         if (!business) throw new NotFoundException('business:resource_not_found');
-        return work({ manager, businessId: business.id, actorId: scope.userId }, business.isManager, scope.isSuperAdmin);
+        const reference = await readEcommerceReference(manager, business.id);
+        assertEcommerceMarketAccess(reference, scope.userId, scope.isSuperAdmin);
+        return work(
+          { manager, businessId: business.id, actorId: scope.userId, ...(reference && { reference }) },
+          business.isManager,
+          scope.isSuperAdmin,
+        );
       });
     } catch (error) {
       if (error && typeof error === 'object' && 'code' in error &&

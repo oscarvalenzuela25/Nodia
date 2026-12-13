@@ -137,6 +137,78 @@ test("a compiled media resource uses the host and rechecks delivery on every req
   assert.equal(calls.length, 3);
 });
 
+test("the compiled reference serves a local demo shell and never resolves a commercial catalog", async (t) => {
+  const shop = "http://shop.ecommerce-lab.localhost:43232";
+  const market = "http://market.ecommerce-lab.localhost:43231";
+  const configured = {
+    NODIA_ECOMMERCE_REFERENCE_ORIGIN: shop,
+    NODIA_ECOMMERCE_DEMO_CLIENT_ORIGIN: market,
+  };
+  const saved = Object.fromEntries(Object.keys(configured).map(name => [name, process.env[name]]));
+  Object.assign(process.env, configured);
+  t.after(() => {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  });
+
+  const home = await renderStorefront(new Request(shop));
+  assert.equal(home.status, 302);
+  assert.equal(home.headers.get("location"), "/demo");
+  assert.equal(home.headers.get("cache-control"), "private, no-store");
+  assert.match(home.headers.get("x-robots-tag"), /noindex/);
+
+  const shell = await renderStorefront(new Request(shop + "/demo", {
+    headers: { Authorization: "Bearer browser-only", Cookie: "session=browser-only" },
+  }));
+  assert.equal(shell.status, 200);
+  assert.equal(shell.headers.get("cache-control"), "private, no-store");
+  assert.match(shell.headers.get("x-robots-tag"), /noindex/);
+  assert.equal(shell.headers.get("set-cookie"), null);
+  const policy = shell.headers.get("content-security-policy");
+  assert.equal(policy.split("; ").find(rule => rule.startsWith("frame-ancestors")), "frame-ancestors " + market);
+  assert.ok(policy.includes("connect-src 'none'"));
+  const nonce = policy.match(/'nonce-([a-f0-9-]+)'/)[1];
+  const html = await shell.text();
+  assert.ok(html.includes("Vitrina en mantenimiento"));
+  assert.ok(html.includes('href="' + market + '/demo/market"'));
+  assert.ok(html.includes(`nonce="${nonce}"`));
+  assert.ok(!html.includes("browser-only"));
+
+  for (const [path, title] of [["/preview", "Vitrina de prueba"], ["/demo/scenario", "Escenario de demo"]]) {
+    const response = await renderStorefront(new Request(shop + path, {
+      headers: { Authorization: "Bearer private-view-credential", Cookie: "session=private-view-credential" },
+    }));
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get("cache-control"), "private, no-store", path);
+    assert.match(response.headers.get("x-robots-tag"), /noindex/, path);
+    assert.equal(response.headers.get("set-cookie"), null, path);
+    const policy = response.headers.get("content-security-policy");
+    assert.equal(policy.split("; ").find(rule => rule.startsWith("frame-ancestors")), "frame-ancestors " + market, path);
+    assert.ok(policy.includes("connect-src 'none'"), path);
+    const previewNonce = policy.match(/'nonce-([a-f0-9-]+)'/)[1];
+    const html = await response.text();
+    assert.ok(html.includes(title), path);
+    assert.ok(html.includes('href="' + market + '/ecommerce-settings"'), path);
+    assert.ok(html.includes(`nonce="${previewNonce}"`), path);
+    assert.ok(!html.includes("private-view-credential"), path);
+    assert.equal((await renderStorefront(new Request("http://other.localhost:43232" + path))).status, 404, path);
+  }
+
+  for (const path of ["/productos", "/productos/leche", "/categorias/abarrotes", "/buscar?q=pan", "/sitemap.xml",
+    "/media/b1569d73-18ec-432e-8761-0ba83e4212ab/" + "f".repeat(64), "/carrito", "/checkout",
+    "/preview/carrito", "/demo/scenario/checkout"]) {
+    const response = await renderStorefront(new Request(shop + path));
+    assert.equal(response.status, 404, path);
+    assert.equal(response.headers.get("cache-control"), "private, no-store", path);
+    assert.match(response.headers.get("x-robots-tag"), /noindex/, path);
+  }
+  const robots = await renderStorefront(new Request(shop + "/robots.txt"));
+  assert.equal(await robots.text(), "User-agent: *\nAllow: /\n");
+  assert.equal((await renderStorefront(new Request("http://other.localhost:43232/demo"))).status, 404);
+});
+
 test("the compiled origin checks revision on prepared documents without rendering again", { timeout: 15_000 }, async (t) => {
   const cacheDirectory = await mkdtemp(join(tmpdir(), "nodia-catalog-origin-"));
   const profiles = new Map([[first.host, first], [second.host, second]]);

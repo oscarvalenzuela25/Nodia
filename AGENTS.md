@@ -1,5 +1,16 @@
 # Instrucciones del proyecto: Nodia
 
+## Errores, regresiones y promoción
+
+- Consultar [ERRORES.md](ERRORES.md) antes de tocar un flujo con fallos registrados. Aplicar las reglas de prevención del área.
+- Ante un fallo nuevo, registrar el resultado exacto y la causa verificada antes de editar. Después, registrar la corrección y la prueba que la acredita. Cuando exista una regresión comprobable, cubrirla con un control automatizado y concreto.
+- Promover a `master` mediante PR desde `development`. Simular primero el merge con el `master` vigente. Reconciliar las divergencias en `development` y validar los contratos de producción y de integración. Esperar CI verde del PR y verificar CI, CD y el recibo del commit fusionado. [Plan de despliegue](docs/mvp/99-production-deployment-and-cicd-plan.md#3-ramas-y-promoción-de-versiones).
+- En paquetes publicables, pasar las opciones públicas de npm en el comando y conservar el control de archivos de configuración versionados. Para el verificador del VPS, probar conjuntamente las extensiones registradas y mantener sus huellas y ámbitos exactos.
+- Comparar los árboles de los runtimes con sus atestaciones antes de fusionar una promoción. Una CI de aplicación aprobada no certifica un runtime distinto al instalado. En Server, preparar los assets del build antes de probar suites que los consuman.
+- En OCR conversacional, verificar por separado el cierre de la planificación y la extracción de cada formato original. Identificar la etapa agotada mediante su recibo y acreditar la extracción con un borrador cotejado. Conservar el resultado remoto desconocido sin reenviar. [REL-006](ERRORES.md#rel-006--plazo-agotado-en-ocr-conversacional-de-gemini).
+- En pruebas de Client con consultas activas, desmontar la interfaz, cancelar lecturas pendientes y cerrar el `QueryClient` de prueba antes de liberar jsdom. Restaurar cualquier planificador de notificaciones que la prueba configure. [REL-007](ERRORES.md#rel-007--notificación-de-react-query-después-de-finalizar-la-prueba).
+- Renovar la acreditación de Gemini contra la generación viva con el perfil y la evidencia previa protegidos. Volver a comprobar la identidad bajo los bloqueos de despliegue antes de cambiar la imagen. [REL-008](ERRORES.md#rel-008--renovación-del-recibo-sdk-de-gemini).
+
 ## Regla principal de IA — Codex como referencia (2026-11-26)
 
 - Al diseñar, cambiar o verificar cualquier flujo de IA en Nodia, comparar primero cómo se completa una tarea equivalente en Codex. Usar su harness como referencia principal para la experiencia, especialmente para los modelos GPT, y registrar en la especificación las diferencias que afecten al usuario.

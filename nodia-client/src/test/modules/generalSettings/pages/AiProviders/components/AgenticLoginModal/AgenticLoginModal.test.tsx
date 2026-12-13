@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defaultScheduler, notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { sileo } from "sileo";
 import useAuthStore from "../../../../../../../store/authStore";
 import AgenticLoginModal from "../../../../../../../modules/generalSettings/pages/AiProviders/components/AgenticLoginModal";
@@ -25,15 +25,18 @@ const succeeded = { id, state: "succeeded" as const, authorization_url: null, re
 const cancelled = { id, state: "cancelled" as const, authorization_url: null, reason: null };
 const failed = { id, state: "failed" as const, authorization_url: null, reason: "agentic_login_timeout" as const };
 
-const renderModal = () => {
-  const onClose = vi.fn();
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}><AgenticLoginModal onClose={onClose} /></QueryClientProvider>);
-  return { onClose, client, user: userEvent.setup() };
-};
-
 describe("AgenticLoginModal", () => {
+  let client: QueryClient;
+
+  const renderModal = () => {
+    const onClose = vi.fn();
+    render(<QueryClientProvider client={client}><AgenticLoginModal onClose={onClose} /></QueryClientProvider>);
+    return { onClose, client, user: userEvent.setup() };
+  };
+
   beforeEach(() => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    notifyManager.setScheduler(queueMicrotask);
     useAuthStore.setState({ token: "synthetic-test-token", user: { id: "42", name: "Fixture" },
       expiresAt: Date.now() + 3_600_000, sessionStatus: "authenticated", isRefreshing: false });
     vi.clearAllMocks();
@@ -42,6 +45,16 @@ describe("AgenticLoginModal", () => {
     vi.mocked(services.getGeminiAgenticLoginStatus).mockResolvedValue(waiting);
     vi.mocked(services.submitGeminiAgenticCode).mockResolvedValue(verifying);
     vi.mocked(services.cancelGeminiAgenticLogin).mockResolvedValue(cancelled);
+  });
+
+  afterEach(async () => {
+    try {
+      cleanup();
+      await client.cancelQueries();
+      client.clear();
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+    }
   });
 
   it("offers a remote production login link and submits a code without closing prematurely", async () => {
@@ -56,7 +69,9 @@ describe("AgenticLoginModal", () => {
     expect(services.submitGeminiAgenticCode).toHaveBeenCalledWith({ id, code: "4/synthetic-code" }, expect.anything());
     expect(onClose).not.toHaveBeenCalled();
     expect(sileo.success).toHaveBeenCalledWith(expect.objectContaining({ title: "Código enviado para verificar la sesión" }));
-    client.setQueryData(["gemini-agentic-login", id], succeeded);
+    await act(async () => {
+      client.setQueryData(["gemini-agentic-login", id], succeeded);
+    });
     await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(sileo.success).toHaveBeenCalledWith(expect.objectContaining({ title: "Sesión Gemini Agentic verificada" }));
   });
@@ -136,7 +151,9 @@ describe("AgenticLoginModal", () => {
     await user.click(screen.getByRole("button", { name: "Conectar cuenta Google" }));
     expect(screen.getByRole("button", { name: "Conectar cuenta Google" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Cerrar" })).toBeDisabled();
-    resolve(waiting);
+    await act(async () => {
+      resolve(waiting);
+    });
     await screen.findByRole("link", { name: "Abrir inicio de sesión Google" });
   });
 

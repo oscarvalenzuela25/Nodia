@@ -1,12 +1,15 @@
+import { webcrypto } from "node:crypto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mainInstance } from "../../../../../config/api";
 import CvGeneration from "../../../../../modules/nodiaCv/components/CvGeneration/CvGeneration";
-import { emptyProfile } from "../../../../../modules/nodiaCv/infrastructure/profileSchema";
+import type { CvGenerationInput } from "../../../../../modules/nodiaCv/infrastructure/generationSchema";
+import { cvAddProfileLanguage, cvProfileForLanguage } from "../../../../../modules/nodiaCv/infrastructure/profileLocales";
+import { emptyProfile, profileRecordSchema } from "../../../../../modules/nodiaCv/infrastructure/profileSchema";
 import useAuthStore from "../../../../../store/authStore";
 import i18n from "../../../../../translate";
 
@@ -31,6 +34,8 @@ const t = (key: string) => i18n.t(`nodiaCv:${key}`);
 let client: QueryClient;
 
 beforeEach(() => {
+  vi.stubGlobal("crypto", webcrypto);
+  window.sessionStorage.clear();
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   useAuthStore.setState({
     user: { id: "42", name: "Synthetic owner" }, token: "synthetic", sessionVersion: 1,
@@ -39,6 +44,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   mainInstance.defaults.adapter = defaultAdapter;
   client.clear();
   useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
@@ -72,11 +78,15 @@ function openGeneration(firstError?: "server" | "outdated") {
     if (url?.endsWith("/ai-selection/catalog")) return ok({ items: [], next_cursor: null });
     throw new Error(`Unexpected CV request: ${url}`);
   };
+  return { user: mountGeneration(adapter), requests };
+}
+
+function mountGeneration(adapter: AxiosAdapter) {
   mainInstance.defaults.adapter = adapter;
-  const router = createMemoryRouter([{ path: "/", element: <CvGeneration active initialCopy={null}
-    onCreateProfile={vi.fn()} onDenial={vi.fn()} onClearCopy={vi.fn()} onOpenVersions={vi.fn()} /> }]);
+  const router = createMemoryRouter([{ path: "/", element: <CvGeneration active
+    onCreateProfile={vi.fn()} onDenial={vi.fn()} onOpenVersions={vi.fn()} /> }]);
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
-  return { user: userEvent.setup(), requests };
+  return userEvent.setup();
 }
 
 describe("CV from a saved profile", () => {
@@ -139,5 +149,121 @@ describe("CV from a saved profile", () => {
       expect.objectContaining({ profile_revision: profile.revision }),
       expect.objectContaining({ profile_revision: profile.revision + 1 }),
     ]);
+  });
+});
+
+describe("Bilingual offer admission", () => {
+  it("recovers a late Spanish receipt from the English preview and sends only the remaining language", async () => {
+    const bilingual = profileRecordSchema.parse({ ...profile, ...cvAddProfileLanguage(profile, "en") });
+    const selection = { connection_id: "53", mode: "api_key", model_id: "fixture-model", effort_id: "medium" } as const;
+    const receiptIds = { es: "79c98259-dc85-4e88-b60d-16e858957a09", en: "0eb97453-0027-44fa-bb0b-a48564869fc8" };
+    const attempts: CvGenerationInput[] = [];
+    const lookups: string[] = [];
+    let spanishCommitted = false;
+    const receipt = (input: CvGenerationInput) => ({
+      ...draft,
+      kind: "offer",
+      id: receiptIds[input.language],
+      language: input.language,
+      selection: input.selection,
+      vacancy_title: input.vacancy_title || null,
+      vacancy_company: input.vacancy_company || null,
+      expires_at: new Date(Date.now() + 120_000).toISOString(),
+      draft: { ...draft.draft, locale: input.language },
+    });
+
+    const adapter: AxiosAdapter = async config => {
+      const url = config.url;
+      const ok = (data: unknown) => ({ config, data, headers: new AxiosHeaders(), status: 200, statusText: "OK" });
+      if (url?.endsWith("/profiles")) return ok({ items: [bilingual], page: 1, page_size: 10, total: 1 });
+      if (url?.endsWith(`/profiles/${profile.id}`)) return ok(bilingual);
+      if (url?.endsWith("/ai-selection/catalog")) return ok({
+        items: [{
+          connection_id: selection.connection_id, label: "Fixture connection", provider_key: "synthetic", is_active: true,
+          default_mode: selection.mode,
+          modes: [{
+            mode: selection.mode, configuration: "configured", authentication: "unknown", inference: "unknown",
+            tools: "unknown", observed_at: null, block_reason: null, configured_selection: selection,
+            cv_transport: "available",
+            models: [{ model_id: selection.model_id, label: "Fixture model", efforts: [{ effort_id: "medium", label: "Medium" }] }],
+          }],
+        }],
+        next_cursor: null,
+      });
+      if (url?.endsWith("/ai-selection/eligibility")) return ok({
+        selection, eligible: true, configured: true, qualified: false, reason_code: "available", checked_at: null,
+      });
+      if (config.method === "post" && url?.endsWith("/generations")) {
+        const input = JSON.parse(config.data) as CvGenerationInput;
+        attempts.push(input);
+        if (attempts.length === 1) throw new AxiosError("Fixture timeout", "ECONNABORTED", config);
+        return ok(receipt(input));
+      }
+      if (url?.includes("/generations/requests/")) {
+        const key = url.split("/").at(-1) ?? "";
+        lookups.push(key);
+        const attempt = attempts.find(input => input.request_key === key);
+        if (!attempt || (attempt.language === "es" && !spanishCommitted)) {
+          throw new AxiosError("Fixture missing receipt", undefined, config, undefined, {
+            config, status: 404, statusText: "Not found", headers: {},
+            data: { message: "nodiaCv:generation_not_found" },
+          });
+        }
+        return ok({
+          ...receipt(attempt),
+          recovery: { offer_text: attempt.offer_text, profile: cvProfileForLanguage(bilingual, attempt.language) },
+        });
+      }
+      const status = attempts.find(input => url?.endsWith(`/generations/${receiptIds[input.language]}`));
+      if (status) return ok(receipt(status));
+      throw new Error(`Unexpected CV request: ${url}`);
+    };
+
+    const user = mountGeneration(adapter);
+    await user.click(screen.getByRole("button", { name: t("generation_mode_offer") }));
+    const profileTrigger = screen.getByRole("button", { name: t("generation_profile") });
+    await waitFor(() => expect(profileTrigger).toHaveAttribute("aria-disabled", "false"));
+    await user.click(profileTrigger);
+    await user.click(await screen.findByRole("option", { name: profile.profile_name }));
+    await user.click(await screen.findByRole("button", { name: t("generation_language") }));
+    await user.click(await screen.findByRole("option", { name: t("generation_both_languages") }));
+    await user.type(screen.getByRole("textbox", { name: new RegExp(t("generation_offer")) }), "Synthetic job posting");
+
+    const selector = screen.getByRole("button", { name: t("model_selector.title") });
+    await waitFor(() => expect(selector).toBeEnabled());
+    await user.click(selector);
+    await user.click(screen.getByRole("button", { name: i18n.t("nodiaAi:configuration.connection") }));
+    await user.click(await screen.findByRole("option", { name: "Fixture connection" }));
+    const apply = screen.getByRole("button", { name: i18n.t("nodiaAi:configuration.apply") });
+    await waitFor(() => expect(apply).toBeEnabled());
+    await user.click(apply);
+
+    const generate = screen.getByRole("button", { name: t("generation_start") });
+    await waitFor(() => expect(generate).toBeEnabled());
+    await user.click(generate);
+    expect(await screen.findByText(t("generation_admission_uncertain"))).toBeVisible();
+    const languages = screen.getByRole("group", { name: t("generation_preview_language") });
+    await user.click(within(languages).getByRole("button", { name: t("document_language.en") }));
+    expect(lookups).toEqual([]);
+    expect(attempts.map(input => input.language)).toEqual(["es"]);
+    expect(generate).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: t("generation_recover") }));
+    expect(await screen.findByText(t("generation_receipt_missing"))).toBeVisible();
+    expect(lookups).toEqual([attempts[0].request_key]);
+    spanishCommitted = true;
+    await user.click(screen.getByRole("button", { name: t("generation_recover") }));
+    await waitFor(() => expect(generate).toBeEnabled());
+    expect(attempts.map(input => input.language)).toEqual(["es"]);
+
+    await user.click(generate);
+    const preview = screen.getByRole("region", { name: t("generation_preview") });
+    await waitFor(() => expect(preview).toHaveAttribute("data-cv-preview-draft", receiptIds.en));
+    expect(screen.queryByText(t("generation_waiting_for_languages"))).not.toBeInTheDocument();
+    expect(attempts).toEqual([
+      expect.objectContaining({ language: "es", selection }),
+      expect.objectContaining({ language: "en", selection }),
+    ]);
+    expect(attempts[0].request_key).not.toBe(attempts[1].request_key);
   });
 });
