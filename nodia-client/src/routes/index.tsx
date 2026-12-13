@@ -20,12 +20,10 @@ import { NODIA_TEACHER_ROUTE, TEACHER_NEW_ROUTE, TEACHER_SESSION_ROUTE } from ".
 import { ADMIN_ROUTES, LEGACY_MODULE_DESTINATIONS } from "./moduleDestinations";
 import LegacyModuleRedirect from "./LegacyModuleRedirect";
 import SessionRouteLayout from "./SessionRouteLayout";
-import { NEWS_ROUTE } from "../modules/news/constants/routes";
 import { NOTIFICATIONS_ROUTE } from "../modules/notifications/constants/routes";
 
 // Lazy-loaded route pages (Code Splitting per route)
 const Home = lazyWithRetry(() => import("../modules/home/pages/Home"));
-const News = lazyWithRetry(() => import("../modules/news/pages/News"));
 const NotificationSettings = lazyWithRetry(
   () => import("../modules/notifications/pages/NotificationSettings/NotificationSettings"),
 );
@@ -100,10 +98,6 @@ const router = createBrowserRouter([
       {
         path: NOTIFICATIONS_ROUTE,
         element: renderSessionPage(NOTIFICATIONS_ROUTE, <NotificationSettings />),
-      },
-      {
-        path: NEWS_ROUTE,
-        element: renderSessionPage(NEWS_ROUTE, <News />),
       },
       ...Object.entries(LEGACY_MODULE_DESTINATIONS).map(([path, destination]) => ({
         path,

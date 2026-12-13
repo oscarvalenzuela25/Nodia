@@ -2,10 +2,10 @@
 
 **Nodia Ecommerce — EC-F1-22 recuperación, 2026-12-13.**
 Se restauraron dos tiendas ficticias en PostgreSQL desechable.
-La reconciliación recuperó un pago y un reembolso sin duplicarlos.
+La reconciliación recuperó un pago y un reembolso simulados sin duplicarlos.
 Pasaron los ensayos complementarios de posventa, avisos, conciliación,
-privacidad de solicitudes y reversión de esquema. Compras reales y
-corte estable en pausa.
+privacidad de solicitudes y reversión de esquema. Fintoc se configura
+al final. Las compras siguen deshabilitadas y el corte estable en pausa.
 [Recibo de laboratorio](../evidence/ecommerce-f1-22-recovery-lab-20261213.md).
 
 **Nodia Ecommerce — EC-F1-21 preactivación, 2026-12-13.**
@@ -207,6 +207,66 @@ tras confirmar el alcance. Las compras siguen deshabilitadas.
 [Propuesta](../features/nodia-ecommerce/implementation/reference-template-and-demo.md) ·
 [Preview verificado](https://2409ecda.nodia-ecommerce-pilot.pages.dev/) ·
 [PR #212](https://github.com/oscarvalenzuela25/Nodia/pull/212).
+
+**Nodia DB y Noticias — 2026-12-12.** El candidato desde development
+incorpora Nodia DB debajo de Inicio y comparte paleta y modo entre
+Client y DB. Chrome verificó demo, sesión sintética, enlace al editor
+y recuperación de la preferencia. Server y Client retiran Noticias.
+El comparativo funcional encontró diferencias de plantillas, importación
+inversa y servicios históricos. [QA del candidato](../evidence/nodia-db-navigation-20261212.md) ·
+[Paridad entre sitios publicados](../evidence/nodia-db-parity-live-20261212.md) ·
+[Retiro de Noticias](105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
+
+**Nodia DB — DB-06, 2026-12-12.** La CI prepara un candidato estático
+con manifiesto y digest. Cloudflare tiene un proyecto Direct Upload
+independiente del legado. Se ensayó el rollback de dos versiones en
+un destino aislado. Queda confirmar la automatización con los secretos
+de cada ambiente. El dominio canónico se reserva para DB-07.
+[Plan 120](120-nodia-db-migration-plan.md) · [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
+
+**Nodia DB — DB-05, 2026-12-12.** El editor permite importar, editar,
+guardar y exportar sin red después de preparar la pestaña. El contrato
+de enlaces se verificó con respuestas sintéticas. Sin un servicio HTTPS
+acreditado, la aplicación ofrece importar una copia portable. Sigue DB-06
+con CI y preview de Cloudflare.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-05](../evidence/nodia-db-compatibility-20261212.md).
+
+**Nodia DB — DB-04, 2026-12-12.** El frontend valida y revisa JSON, DDB,
+DBML y SQL de seis motores antes de crear, anexar o reemplazar. Se
+verificaron exportaciones de esquema, documentación, código e imagen,
+y generación de datos de prueba. DB-05 continúa con el enlace histórico
+y la operación después de perder la red.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-04](../evidence/nodia-db-formats-20261212.md).
+
+**Nodia DB — DB-03, 2026-12-12.** El frontend estático ya edita esquemas
+en el lienzo, inspector y DBML. Se verificaron cambios de esquema,
+claves compuestas, historial, guardado con revisión y reapertura.
+DB-04 continúa con los formatos de importación, exportación y datos de prueba.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-03](../evidence/nodia-db-editor-dbml-20261212.md).
+
+**Nodia DB — DB-02, 2026-12-12.** Mis diagramas abre, guarda y traslada
+registros locales. Se comprobó IndexedDB entre pestañas y orígenes,
+escritura en carpeta, restauración ZIP y reapertura inversa en el legado.
+DB-03 continúa con editor, operaciones de esquema y DBML.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-02](../evidence/nodia-db-local-storage-transfer-20261212.md).
+
+**Nodia DB — DB-01, 2026-12-12.** El shell web estático incluye rutas
+independientes y comparte con Client 44 presets, modo claro/oscuro y
+selector de idioma. Chrome verificó preferencias y recuperación de carga.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md).
+
+**Nodia DB — DB-00, 2026-12-12.** Se fijó la línea base del legado
+`92882d5` con lint y build, casos de navegador, fixtures por dialecto y tres
+pasadas por volumen de 100/500 tablas. El recibo distingue defectos
+observados y validaciones condicionadas por carpeta o servicio remoto.
+[Plan 120](120-nodia-db-migration-plan.md) ·
+[QA](../QA/nodiaDB.md) ·
+[Recibo DB-00](../evidence/nodia-db-legacy-baseline-20261212.md).
 
 **Nodia Ecommerce — conexión y búsqueda de EC-F1-21, 2026-12-11.**
 Pages tiene configurado el origen HTTPS productivo

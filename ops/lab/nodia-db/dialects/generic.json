@@ -1,0 +1,210 @@
+{
+  "title": "Levantamiento de campo",
+  "database": "generic",
+  "tables": [
+    {
+      "id": "relay",
+      "name": "relay_point",
+      "x": 40,
+      "y": 60,
+      "fields": [
+        {
+          "id": "relay-sector",
+          "name": "sector_id",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": ""
+        },
+        {
+          "id": "relay-id",
+          "name": "relay_id",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": ""
+        },
+        {
+          "id": "relay-code",
+          "name": "code",
+          "type": "VARCHAR",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": true,
+          "increment": false,
+          "comment": "",
+          "size": 24
+        }
+      ],
+      "comment": "Punto de repetición",
+      "indices": [],
+      "color": "#276579",
+      "uniqueConstraints": [
+        {
+          "name": "uq_relay_sector_code",
+          "fields": [
+            "sector_id",
+            "code"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sample",
+      "name": "field_sample",
+      "x": 300,
+      "y": 190,
+      "fields": [
+        {
+          "id": "sample-id",
+          "name": "id",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": true,
+          "unique": false,
+          "notNull": true,
+          "increment": true,
+          "comment": ""
+        },
+        {
+          "id": "sample-sector",
+          "name": "sector_id",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": ""
+        },
+        {
+          "id": "sample-relay",
+          "name": "relay_id",
+          "type": "INT",
+          "default": "",
+          "check": "",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": ""
+        },
+        {
+          "id": "sample-value",
+          "name": "value",
+          "type": "DECIMAL",
+          "default": 0,
+          "check": "value >= 0",
+          "primary": false,
+          "unique": false,
+          "notNull": false,
+          "increment": false,
+          "comment": "",
+          "size": "8,2"
+        }
+      ],
+      "comment": "",
+      "indices": [
+        {
+          "name": "ix_sample_relay",
+          "fields": [
+            "sector_id",
+            "relay_id"
+          ],
+          "unique": false
+        }
+      ],
+      "color": "#276579"
+    }
+  ],
+  "relationships": [
+    {
+      "id": "fk-sample-relay",
+      "name": "fk_sample_relay",
+      "startTableId": "sample",
+      "startFieldId": "sample-sector",
+      "endTableId": "relay",
+      "endFieldId": "relay-sector",
+      "cardinality": "many_to_one",
+      "updateConstraint": "Cascade",
+      "deleteConstraint": "Set null",
+      "fields": [
+        {
+          "startFieldId": "sample-sector",
+          "endFieldId": "relay-sector"
+        },
+        {
+          "startFieldId": "sample-relay",
+          "endFieldId": "relay-id"
+        }
+      ],
+      "color": "#4a6c6f"
+    }
+  ],
+  "notes": [
+    {
+      "id": 5,
+      "title": "Control",
+      "content": "Comprobar el orden de las columnas.\nConservar ambos extremos.",
+      "x": 80,
+      "y": 260,
+      "width": 180,
+      "height": 82,
+      "color": "#f6e496"
+    }
+  ],
+  "subjectAreas": [
+    {
+      "id": 13,
+      "name": "Terreno",
+      "x": 20,
+      "y": 26,
+      "width": 565,
+      "height": 335,
+      "color": "#d3e6f4"
+    }
+  ],
+  "views": [
+    {
+      "id": "sample-view",
+      "name": "sample_readings",
+      "x": 630,
+      "y": 190,
+      "baseTableId": "sample",
+      "joins": [],
+      "columns": [
+        {
+          "id": "reading",
+          "tableId": "sample",
+          "fieldId": "sample-value",
+          "alias": "reading"
+        }
+      ],
+      "conditions": [
+        {
+          "id": "nonnegative",
+          "connector": "AND",
+          "tableId": "sample",
+          "fieldId": "sample-value",
+          "operator": ">=",
+          "value": 0
+        }
+      ],
+      "comment": "Valor observable",
+      "materialized": false,
+      "color": "#276579"
+    }
+  ]
+}

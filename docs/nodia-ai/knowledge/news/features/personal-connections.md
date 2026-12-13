@@ -4,11 +4,11 @@
   "document_id": "news.personal-connections",
   "product_id": "news",
   "kind": "feature",
-  "revision": 5,
-  "document_status": "draft",
+  "revision": 6,
+  "document_status": "retired",
   "implementation": {
-    "status": "implemented",
-    "notes": "Client requiere sesión validada para Noticias. DEV y el piloto de daily.dev conservan la propiedad de cada conexión y sus comprobaciones por alcance."
+    "status": "retired",
+    "notes": "Noticias se retiró de Client, Server y del catálogo de conocimiento. Los resultados siguientes corresponden a versiones anteriores."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",

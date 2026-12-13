@@ -198,19 +198,6 @@ describe('HTTP module policy', () => {
     expect(resolveHttpModulePolicy(['nodia-cv/profiles'], [''], 'GET')).toBeUndefined();
   });
 
-  it('admits only the exact Personal News operations for an authenticated owner', () => {
-    const controller = ['news/personal'];
-    for (const [method, handler] of [
-      ['GET', 'connections'], ['GET', 'articles'], ['POST', 'connections/:provider'],
-      ['POST', 'connections/:provider/test'], ['POST', 'connections/:provider/refresh'],
-      ['DELETE', 'connections/:provider'],
-    ]) {
-      expect(resolveHttpModulePolicy(controller, [handler], method)).toEqual({ routes: [], match: 'all' });
-    }
-    expect(resolveHttpModulePolicy(controller, ['articles'], 'POST')).toBeUndefined();
-    expect(resolveHttpModulePolicy(controller, ['connections/:provider/export'], 'GET')).toBeUndefined();
-    expect(resolveHttpModulePolicy(controller, ['connections', 'articles'], 'GET')).toBeUndefined();
-  });
   it.each([
     [['user', 'users'], '/users'],
     [['role', 'roles'], '/roles'],
@@ -369,24 +356,17 @@ describe('HTTP module policy', () => {
     ).toBeUndefined();
   });
 
-  it('opens no News family: only exact refresh crosses to its current-super-admin use case', () => {
-    expect(resolveHttpModulePolicy(['news'], ['refresh'], 'POST')).toEqual({
-      routes: [],
-      match: 'all',
-    });
-    for (const [handler, method] of [
-      ['refresh', 'GET'],
-      ['other', 'POST'],
-      ['', 'POST'],
-      ['refresh/:id', 'POST'],
-    ]) {
-      expect(
-        resolveHttpModulePolicy(['news'], [handler], method),
-      ).toBeUndefined();
-    }
-    expect(
-      resolveHttpModulePolicy(['news'], ['refresh', 'other'], 'POST'),
-    ).toBeUndefined();
+  it.each([
+    ['news', '', 'GET'],
+    ['news', 'refresh', 'POST'],
+    ['news/personal', 'connections', 'GET'],
+    ['news/personal', 'articles', 'GET'],
+    ['news/personal', 'connections/:provider', 'POST'],
+    ['news/personal', 'connections/:provider/test', 'POST'],
+    ['news/personal', 'connections/:provider/refresh', 'POST'],
+    ['news/personal', 'connections/:provider', 'DELETE'],
+  ])('denies retired News operation %s/%s (%s)', (controller, handler, method) => {
+    expect(resolveHttpModulePolicy([controller], [handler], method)).toBeUndefined();
   });
 
   it('classifies every current nonpublic HTTP handler, including aliases', () => {

@@ -1,5 +1,7 @@
 # Noticias — contratos de conexiones y lectura
 
+> Contrato histórico. [Retiro de los endpoints](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
+
 ## Corte de Noticias personales
 
 Alcance de implementación aprobado en [Plan105 §18](../../mvp/105-on-demand-tech-news.md#18-plan-de-noticias-personales).
@@ -62,7 +64,7 @@ de tema sobre los resultados cargados, además del filtro de fuente.
 
 ### Límites del piloto DEV
 
-El [adaptador DEV](../../../nodia-server/src/news/personal/dev-community-news.client.ts)
+El [adaptador DEV de la versión anterior](https://github.com/oscarvalenzuela25/Nodia/blob/7362d328db0fe348ee0d7ce0aa1477044dfa1bae/nodia-server/src/news/personal/dev-community-news.client.ts)
 verifica identidad con `/api/users/me`. Para actualizar, usa `/api/follows/tags`
 para seleccionar hasta cuatro etiquetas y solicita una página de hasta 24
 artículos a `/api/articles` con `tags`. El PAT acompaña las consultas de cuenta.

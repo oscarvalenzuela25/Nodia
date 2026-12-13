@@ -14,10 +14,9 @@ import {
   Tooltip,
 } from "@mui/material";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
-import NewspaperOutlinedIcon from "@mui/icons-material/NewspaperOutlined";
+import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import useAuth from "../../../hooks/useAuth";
-import { NEWS_ROUTE } from "../../../modules/news/constants/routes";
 
 import {
   useVisibleModules,
@@ -94,7 +93,16 @@ const homeItem: SidenavItem = {
   icon: <HomeOutlinedIcon />,
 };
 
-const demoMenuItems: SidenavItem[] = [homeItem, ...demoNavigationGroups.map(group => ({
+const dbItem: SidenavItem = {
+  id: "nodia-db",
+  nameKey: "menu_nodia_db",
+  href: "https://db.nodia-tools.cv/",
+  icon: <StorageOutlinedIcon />,
+};
+
+const fixedItems = [homeItem, dbItem];
+
+const demoMenuItems: SidenavItem[] = [...fixedItems, ...demoNavigationGroups.map(group => ({
   id: group.id,
   nameKey: group.labelKey,
   icon: getGroupIcon(group.id),
@@ -107,24 +115,17 @@ const demoMenuItems: SidenavItem[] = [homeItem, ...demoNavigationGroups.map(grou
 }))];
 
 function Sidenav(props: Props) {
-  const { isDemo, isSessionValid, user } = useAuth();
+  const { isDemo } = useAuth();
   if (isDemoPreviewEnabled(isDemo)) return <NavigationDrawer {...props} menuItems={demoMenuItems} demo />;
-  return <SessionSidenav {...props} canOpenNews={isSessionValid && Boolean(user?.id)} />;
+  return <SessionSidenav {...props} />;
 }
 
-const SessionSidenav: FC<Props & { canOpenNews: boolean }> = ({ canOpenNews, ...props }) => {
+const SessionSidenav: FC<Props> = (props) => {
   const { t, i18n } = useTranslation("layout");
   const userModules = useVisibleModules();
   const lang = i18n.language || "es";
 
   const menuItems = useMemo<SidenavItem[]>(() => {
-    const fixedItems = [homeItem];
-    if (canOpenNews) {
-      fixedItems.push({
-        id: "news", nameKey: "menu_news", path: NEWS_ROUTE, icon: <NewspaperOutlinedIcon />,
-      });
-    }
-
     if (!userModules || userModules.length === 0) {
       return fixedItems;
     }
@@ -161,7 +162,7 @@ const SessionSidenav: FC<Props & { canOpenNews: boolean }> = ({ canOpenNews, ...
     });
 
     return [...fixedItems, ...dynamicGroups];
-  }, [canOpenNews, userModules, lang, t]);
+  }, [userModules, lang, t]);
 
   return <NavigationDrawer {...props} menuItems={menuItems} />;
 };
@@ -178,7 +179,9 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
   const [preview, setPreview] = useState<{ location: Location; groupId: string }>();
 
-  function destinationProps(path?: string) {
+  function destinationProps({ href, path }: SidenavItem) {
+    if (href) return { component: "a" as const, href };
+
     if (demo && path) {
       return {
         component: Link, to: path,
@@ -221,16 +224,18 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
   function renderDestination(item: SidenavItem, layout: "main" | "nested" | "rail" | "panel") {
     const iconOnly = isCollapsed || layout === "rail";
     const displayName = label(item);
+    const isFixed = fixedItems.includes(item);
     const Button = layout === "rail" ? RailButton : layout === "panel" ? PanelItemButton : NavItemButton;
     return (
       <ListItem key={item.id} disablePadding sx={{ display: "block", mb: layout === "main" ? 1 : undefined }}>
-        <Tooltip title={iconOnly ? displayName : ""} placement="right" arrow>
+        <Tooltip title={iconOnly || isFixed ? displayName : ""} placement="right" arrow>
           <Button
             aria-label={displayName}
             selected={activeItem === item}
             aria-current={activeItem === item ? "page" : undefined}
-            {...destinationProps(item.path)}
+            {...destinationProps(item)}
             sx={{
+              ...(isFixed && { minHeight: 44 }),
               ...(iconOnly && { justifyContent: "center" }),
               ...(layout === "nested" && !iconOnly && { pl: "24px" }),
             }}

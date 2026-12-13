@@ -44,11 +44,13 @@ function isRevision(value: unknown): value is string {
 function parseWorkspace(value: unknown): DemoWorkspace {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new DemoStorageError("invalid");
   const stored = value as Record<string, unknown>;
+  // A saved shortcut to the retired News module falls back to the initial destination.
+  const shortcutKey = stored.shortcutKey === "news" ? seedShortcutKey : stored.shortcutKey;
   if (stored.schemaVersion !== workspaceSchemaVersion || stored.seedVersion !== seedVersion ||
-      !isShortcutKey(stored.shortcutKey) || !isRevision(stored.revision)) {
+      !isShortcutKey(shortcutKey) || !isRevision(stored.revision)) {
     throw new DemoStorageError("invalid");
   }
-  return { shortcutKey: stored.shortcutKey, revision: stored.revision };
+  return { shortcutKey, revision: stored.revision };
 }
 
 function makeWorkspace(shortcutKey: string): DemoWorkspace {

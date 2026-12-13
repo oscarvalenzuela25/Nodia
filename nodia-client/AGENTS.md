@@ -47,8 +47,8 @@ Al especificar o ampliar funciones de producto, aplicar el [estándar de context
 - Query client:
   - `src/config/reactQuery.ts`
 - Tema MUI:
-  - `src/providers/MUIProvider.tsx` crea el theme con `createTheme(...)`
-  - tokens en `src/theme/*`
+  - `src/providers/MUIProvider.tsx` usa la [fábrica MUI compartida](../packages/nodia-ui-preferences/src/theme/index.ts)
+  - presets y tokens comunes en `packages/nodia-ui-preferences`
   - modo via `src/hooks/useThemeType.tsx` (`configStore`)
 - Rutas:
   - `src/routes/index.tsx`

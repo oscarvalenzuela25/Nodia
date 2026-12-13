@@ -132,15 +132,6 @@ const ecommerceReferenceOperations = new Set([
   'GET storefront/media/:id/:digest',
 ]);
 
-const personalNewsOperations = new Set([
-  'GET connections',
-  'GET articles',
-  'POST connections/:provider',
-  'POST connections/:provider/test',
-  'POST connections/:provider/refresh',
-  'DELETE connections/:provider',
-]);
-
 const nodiaCvOperations = new Set([
   'GET profiles',
   'GET profiles/:id',
@@ -230,10 +221,6 @@ function policyForPath(
 ): HttpModulePolicy | undefined {
   const path = normalize(controllerPath);
   if (path === 'auth') return { routes: [], match: 'all' };
-  if (path === 'news/personal' && handlerPaths.length === 1 &&
-      personalNewsOperations.has(`${method} ${normalize(handlerPaths[0])}`)) {
-    return { routes: [], match: 'all' };
-  }
   if (path === 'notifications/web-push') {
     return handlerPaths.length === 1 &&
       ownWebPushOperations.has(`${method} ${normalize(handlerPaths[0])}`)
@@ -246,15 +233,6 @@ function policyForPath(
       (method === 'GET' || method === 'PUT')
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
-  }
-  // Only this exact operation is session-only here; its use case checks current super_admin.
-  if (
-    path === 'news' &&
-    method === 'POST' &&
-    handlerPaths.length === 1 &&
-    normalize(handlerPaths[0]) === 'refresh'
-  ) {
-    return { routes: [], match: 'all' };
   }
   if (path === NODIA_CV_CONTROLLER) {
     return handlerPaths.length === 1 &&

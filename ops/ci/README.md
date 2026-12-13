@@ -308,12 +308,14 @@ mover el dominio estable.
 ## Cómo decide qué comprobar
 
 El detector calcula el cambio y sus dependencias. Sus salidas son booleanos
-explícitos: `client`, `server`, `python`, `native`, `contracts`, `docs`, `ci` y
-`docs_only`. No basta con mirar si apareció una carpeta en el diff.
+explícitos (`client`, `server`, `ecommerce`, `ecommerce_commercial`, `nodia_db`,
+`python`, `native`, `contracts`, `docs`, `ci` y `docs_only`). El detector de
+entrega añade `nodia_db_candidate` para empaquetar cambios publicables.
 
 | Cambio | Criterio de validación |
 | --- | --- |
 | Client | Lint, build con TypeScript y pruebas del frontend |
+| Nodia DB | Tipos, lint, pruebas, build y manifiesto offline. El paquete de preferencias activa también Client. [Entrega de Pages](nodia-db/README.md) |
 | Server/API/Worker | Lint, build completo, pruebas y contratos compilados pertinentes |
 | Python | Pruebas offline del microservicio y sus dependencias compartidas |
 | Host nativo | Checks de Rust cuando cambien sus fuentes o contratos |
@@ -332,9 +334,9 @@ en verde un error del detector ni una prueba omitida indebidamente.
 
 ## Qué instala y ejecuta el workflow
 
-Los diez jobs de la tabla usan **Ubuntu 24.04 estándar hospedado por GitHub**.
-La salida `contracts` selecciona Server. Un cambio sólo documental pasa por
-los checks ligeros y el agregador final.
+Los once jobs de la tabla usan **Ubuntu 24.04 estándar hospedado por GitHub**.
+La salida `contracts` selecciona Server. Un cambio exclusivamente documental
+pasa por los checks ligeros y el agregador final.
 Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks.
 
 | Job | Instalación | Comandos efectivos de validación |
@@ -346,6 +348,7 @@ Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks
 | `server` | Node 24.22.2; `npm ci --include=optional --no-audit --no-fund` | `context:prepare`, lint, build, lectores offline, Vitest con dos workers y fixture PostgreSQL desechable |
 | `ecommerce` | Node 24.22.2, dependencias bloqueadas de la vitrina | TypeScript, lint, pruebas del paquete, build y pruebas del runtime |
 | `ecommerce-commercial` | Node 24.22.2, dependencias bloqueadas, Chromium y builds del mismo run | Pruebas de enrutamiento local y recorrido comercial con PostgreSQL, dos tiendas y Fintoc simulado |
+| `nodia_db` | Node 24.22.2, dependencias bloqueadas de Nodia DB | TypeScript, lint, pruebas, build, verificación offline y paquete estático cuando corresponde |
 | `python` | Python 3.12; `python -m pip install -r requirements.txt` | `python -m pip check` y `python run_tests.py` |
 | `native` | Prerrequisitos Linux y Rust 1.95.0 | `cargo fetch --locked` y `cargo test --locked --offline`, con feature SDK predeterminada |
 | `ci` | Node 24.22.2 | `node ops/ci/check-results.mjs` sobre resultados y selección de los jobs |

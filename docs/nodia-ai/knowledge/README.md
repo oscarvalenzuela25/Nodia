@@ -177,16 +177,9 @@ y [Caja de Negocios](businesses/features/cash-ledger-and-invoice-expenses.md#con
 La [verificación](../../evidence/nodia-ai-business-reads-20261119.md) cubre las
 seis herramientas de solo lectura y la autorización vigente por negocio.
 
-La [ficha de Noticias personales](news/features/personal-connections.md)
-documenta el piloto DEV por usuario, implementado y verificado en laboratorio.
-El piloto daily.dev tiene alcance local para un único dueño. El PAT real y el
-uso distribuido se evalúan por proveedor y entorno.
-El [acceso con sesión validada](news/README.md#acceso-con-sesión--2026-11-19)
-se registra en las fichas candidatas de Noticias. Retirar el aviso informativo
-de Inicio es un ajuste de presentación sin efecto sobre el contexto funcional.
-La [renovación de Noticias dev](news/README.md#renovación-de-fuentes--2026-11-18)
-conserva el ensayo de fuentes RSS y el historial de
-[lectura bajo demanda](news/features/on-demand-reading.md).
+El [retiro de Noticias](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12)
+saca sus fichas del catálogo. Se conserva el historial de [Noticias personales](news/features/personal-connections.md)
+y la [lectura bajo demanda](news/features/on-demand-reading.md).
 
 Los comentarios sobre Market y Caja actualizan el índice de
 [Negocios](businesses/README.md), la ficha de
@@ -989,9 +982,9 @@ Todos los productos/módulos actuales pertenecen al alcance funcional confirmado
 | Producto | Carpeta documental elegida | Fuentes de partida | Fichas de contexto |
 |---|---|---|---|
 | Nodia CV (propuesto) | `nodia-cv/` | [Plan113](../../mvp/113-nodia-cv-implementation-plan.md), [guía UI](../../features/nodia-cv/ui-design.md) y [ADR119 propuesto](../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md) | [Producto](nodia-cv/README.md), [perfiles](nodia-cv/features/profiles.md), [preparación y versiones](nodia-cv/features/tailoring-and-verified-versions.md) y [CV general en demo](nodia-cv/features/tailoring-and-verified-versions.md#cv-general-en-modo-demo). Integración conversacional sin registrar. |
-| Nodia DB (propuesto) | `nodia-db/` | [Plan 120](../../mvp/120-nodia-db-migration-plan.md) | [Producto](nodia-db/README.md) y [editor y portabilidad](nodia-db/features/browser-editor.md). Planificado, con fichas draft y sin integración NodiaAI. |
+| Nodia DB | `nodia-db/` | [Plan 120](../../mvp/120-nodia-db-migration-plan.md) | [Producto](nodia-db/README.md) y [editor y portabilidad](nodia-db/features/browser-editor.md). DB-05 verificó trabajo local sin red y recuperación por archivo. Fichas en borrador, sin integración NodiaAI. |
 | Nodia Ecommerce (propuesto) | `nodia-ecommerce/` | [Plan118](../../mvp/118-nodia-ecommerce-research-plan.md) y [ADR-128 propuesto](../../architecture/decisions/ADR-128-ecommerce-store-scope-and-inventory.md) | [Producto](nodia-ecommerce/README.md), [alta y operación](nodia-ecommerce/features/multi-store-operations.md), [catálogo público](nodia-ecommerce/features/storefront-and-publication.md), [compra y pedidos](nodia-ecommerce/features/checkout-orders-and-fulfillment.md) y [evolución](nodia-ecommerce/features/growth-and-extensibility.md). Administración inicial comprobada en el candidato local, integración sin registrar. |
-| Noticias | `news/` | [Plan105 §18](../../mvp/105-on-demand-tech-news.md#18-plan-de-noticias-personales) | [Producto](news/README.md), [lectura pública histórica](news/features/on-demand-reading.md) y [conexiones personales](news/features/personal-connections.md). Fichas draft/unregistered para documentación |
+| Noticias, retirado | `news/` | [Plan105 §20](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12) | [Producto](news/README.md), [lectura pública](news/features/on-demand-reading.md) y [conexiones personales](news/features/personal-connections.md) como historial |
 | Nodia Teacher en Estudios | `studies/` | [Especificación95](../../mvp/95-studies-adaptive-learning.md), [plan96](../../mvp/96-nodia-teacher-implementation-plan.md), [upgrade101 en revisión](../../mvp/101-nodia-teacher-adaptive-upgrade-plan.md) y [ADR098 propuesto](../../architecture/decisions/ADR-098-teacher-learning-evidence-and-adaptive-progression.md) | [Producto](studies/README.md), cuatro funciones base parciales y seis nuevas planned; fichas draft/unregistered, sin publicación. Evidencia/gates de V1 no acreditan el upgrade |
 | Negocios | `businesses/` | [PRD](../../features/businesses/01-prd.md), [inventario de endpoints](../../mvp/39-nodia-ai-current-capabilities-inventory.md), [Caja109](../../mvp/109-business-cash-ledger-plan.md), [Listas110](../../mvp/110-market-shopping-lists-plan.md) | [Producto](businesses/README.md) draft excluido. Secciones de consulta publicadas para [Caja](businesses/features/cash-ledger-and-invoice-expenses.md) y [Listas de Market](businesses/features/market-shopping-lists.md). Las demás lecturas, [preparadores de efectos](businesses/features/confirmed-business-effects.md) y [análisis C03](businesses/features/active-invoice-analysis.md) conservan sus alcances. |
 | Finanzas personales | `personal-finance/` | [Contratos](../../mvp/22-personal-finance-contracts.md) | [Producto](personal-finance/README.md) excluido;4 funciones con secciones de lectura y [efecto confirmado](personal-finance/features/confirmed-movement-effect.md) publicados |

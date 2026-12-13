@@ -23,9 +23,9 @@ describe("Guard", () => {
 
   it("redirects visitors to login before mounting a session-only page", async () => {
     const router = createMemoryRouter([
-      { path: "/news", element: <Guard requireSession><Page /></Guard> },
+      { path: "/notifications", element: <Guard requireSession><Page /></Guard> },
       { path: "/login", element: <h1>Iniciar sesión</h1> },
-    ], { initialEntries: ["/news"] });
+    ], { initialEntries: ["/notifications"] });
     render(<RouterProvider router={router} />);
 
     expect(await screen.findByRole("heading", { name: "Iniciar sesión" })).toBeVisible();

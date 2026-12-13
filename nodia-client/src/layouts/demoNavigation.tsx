@@ -1,4 +1,3 @@
-import NewspaperOutlinedIcon from "@mui/icons-material/NewspaperOutlined";
 import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
 import { DEMO_DESTINATIONS } from "../routes/demoPolicy";
@@ -19,7 +18,6 @@ const iconKeys: Readonly<Record<string, string>> = {
 };
 
 export const getDemoDestinationIcon = ({ key }: DemoDestination) => {
-  if (key === "news") return <NewspaperOutlinedIcon />;
   if (key === "nodia_teacher") return <SchoolOutlinedIcon />;
   if (key === "rental_reservations") return <CalendarMonthOutlinedIcon />;
   return getModuleIcon(key, iconKeys[key]);

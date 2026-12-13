@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 
-const FLAGS = ['client', 'server', 'ecommerce', 'ecommerce_commercial', 'python', 'native', 'contracts', 'docs', 'ci', 'docs_only'];
-const JOBS = ['changes', 'client', 'server', 'ecommerce', 'ecommerce-commercial', 'python', 'native'];
+const FLAGS = ['client', 'server', 'ecommerce', 'ecommerce_commercial', 'nodia_db', 'python', 'native', 'contracts', 'docs', 'ci', 'docs_only'];
+const JOBS = ['changes', 'client', 'server', 'ecommerce', 'ecommerce-commercial', 'nodia_db', 'python', 'native'];
 
 /** A skipped or failed dependency must never turn into a successful required CI check. */
 export function checkResults(needs) {
@@ -20,6 +20,7 @@ export function checkResults(needs) {
     server: outputs.server === 'true' || outputs.contracts === 'true' || commercial,
     ecommerce: outputs.ecommerce === 'true' || commercial,
     'ecommerce-commercial': commercial,
+    nodia_db: outputs.nodia_db === 'true',
     python: outputs.python === 'true',
     native: outputs.native === 'true',
   };
