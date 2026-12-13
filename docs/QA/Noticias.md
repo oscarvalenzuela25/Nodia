@@ -1,12 +1,24 @@
 # QA de Noticias
 
+## Retiro del módulo
+
+Probar el candidato desde Inicio en modo demo y con una sesión de QA.
+
+| Caso | Preparación y pasos | Resultado |
+| --- | --- | --- |
+| NEWS-R01 · Client | Revisar Inicio y el menú en escritorio y móvil. Abrir `/news` y `/news/` directamente. | Noticias desaparece del catálogo y los enlaces históricos llevan a 404. |
+| NEWS-R02 · Demo | Abrir un perfil temporal con un acceso rápido anterior a Noticias. Elegir y guardar un destino válido. | Teacher aparece como acceso inicial. El nuevo destino queda guardado y se conserva el resto de IndexedDB. |
+| NEWS-R03 · Server | Consultar `GET /api/v1/news`, `POST /api/v1/news/refresh` y `GET /api/v1/news/personal/connections` en el candidato compilado. | Cada solicitud devuelve 404. |
+
+[Decisión y alcance](../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
+
+## Casos históricos de lectura y conexiones
+
 Usar [la cuenta de la ronda](README.md#ejecución). Preparar una fuente
 habilitada y resultados sintéticos con y sin etiquetas o portada.
 Probar el proveedor externo sólo con una conexión de QA y la acción
 explícita indicada. Aunque la fuente tenga un tema IA, esta suite no
 invoca un modelo de Nodia.
-
-## Casos
 
 | Caso | Preparación y pasos | Resultado y evidencia |
 | --- | --- | --- |

@@ -133,7 +133,6 @@
     "dotenv": "^17.4.2",
     "fontkit": "3.0.0",
     "google-auth-library": "^11.0.2",
-    "htmlparser2": "12.0.0",
     "image-size": "2.0.4",
     "ioredis": "^5.11.1",
     "ipaddr.js": "2.2.0",

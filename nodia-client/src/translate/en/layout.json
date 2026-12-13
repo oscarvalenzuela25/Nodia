@@ -1,5 +1,4 @@
 {
-  "menu_news": "News",
   "demo_mode": "Demo mode",
   "main_navigation": "Main navigation",
   "mobile_nav": {
@@ -40,6 +39,7 @@
     "actions": "Actions for {{name}}"
   },
   "menu_home": "Home",
+  "menu_nodia_db": "Nodia DB",
   "menu_general_settings": "General Settings",
   "menu_users": "Users",
   "menu_roles": "Roles",

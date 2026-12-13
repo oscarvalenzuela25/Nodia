@@ -2,7 +2,6 @@ import { Suspense, useId, useState, type ReactNode } from "react";
 import { Button, Stack, Tab, Typography } from "@mui/material";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import AutoStoriesOutlined from "@mui/icons-material/AutoStoriesOutlined";
-import FeedOutlined from "@mui/icons-material/FeedOutlined";
 import ForumOutlined from "@mui/icons-material/ForumOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import LoginOutlined from "@mui/icons-material/LoginOutlined";
@@ -14,7 +13,7 @@ import { lazyWithRetry } from "../../routes/lazyRoute";
 import RouteLoader from "../RouteLoader";
 import {
   AccessCard, Backdrop, ChatCanvas, ChatComposerFrame, ChatHistoryFrame, ChatWorkspace,
-  DocumentFrame, NewsGrid, NewsMasthead, NewsWorkspace, NoticeMark, PlainStage,
+  DocumentFrame, NoticeMark, PlainStage,
   PreviewHeading, PreviewPage, PreviewStage, PreviewSurface, StudyTabs,
 } from "./styles";
 
@@ -50,29 +49,6 @@ function ChatBackdrop() {
         </ChatComposerFrame>
       </ChatCanvas>
     </ChatWorkspace>
-  );
-}
-
-function NewsBackdrop() {
-  const { t } = useTranslation();
-  return (
-    <NewsWorkspace>
-      <NewsMasthead>
-        <Typography variant="h5">{t("news:personal_title")}</Typography>
-        <Typography color="text.secondary">{t("news:personal_subtitle")}</Typography>
-      </NewsMasthead>
-      <PreviewSurface>
-        <Typography variant="subtitle1">{t("news:personal_sources")}</Typography>
-        <NewsGrid>
-          <DocumentFrame><FeedOutlined color="primary" /></DocumentFrame>
-          <DocumentFrame><FeedOutlined color="primary" /></DocumentFrame>
-        </NewsGrid>
-      </PreviewSurface>
-      <PreviewSurface>
-        <Typography variant="subtitle1">{t("news:personal_reading")}</Typography>
-        <DocumentFrame />
-      </PreviewSurface>
-    </NewsWorkspace>
   );
 }
 
@@ -154,7 +130,7 @@ export default function DemoRoutePreview({ destination, loginState }: {
   const { t } = useTranslation();
   const heading = useId();
   const { preview, labelKey, localPreview } = destination;
-  const backdrop = preview === "chat" ? <ChatBackdrop /> : preview === "news" ? <NewsBackdrop /> : undefined;
+  const backdrop = preview === "chat" ? <ChatBackdrop /> : undefined;
 
   return (
     <PreviewPage aria-labelledby={heading}>

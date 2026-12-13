@@ -14,6 +14,9 @@ acceso del resto de destinos y los contratos históricos conservan su alcance.
 
 ## Noticias pública — alcance confirmado2026-11-16
 
+El [retiro de Noticias](105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12)
+cierra esta excepción. Los contratos siguientes describen versiones anteriores.
+
 [Plan105§8](105-on-demand-tech-news.md#8-news-01-acceso-público-y-catálogo-inicial--2026-11-16)
 registra la excepción nueva: `/news` pública y enlace fijo bajo Home, sin sesión,
 rol o asignación. Fuentes con cuota sólo para cualquier sesión Nodia válida,

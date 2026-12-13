@@ -37,36 +37,24 @@ describe("Sidenav", () => {
   });
 
   it.each([
-    { viewport: "mobile", desktop: false },
-    { viewport: "desktop", desktop: true },
-  ])("hides News from a visitor in the $viewport sidebar", ({ desktop }) => {
-    useAuthStore.getState().logout();
-    const mediaQuery = matchDesktop(desktop);
-    try {
-      const router = createMemoryRouter([{
-        path: "*", element: <Sidenav mobileOpen={!desktop} onDrawerToggle={vi.fn()} />,
-      }]);
-      render(<RouterProvider router={router} />);
-      expect(screen.getByRole("button", { name: "Inicio" })).toBeVisible();
-      expect(screen.queryByRole("button", { name: "Noticias" })).not.toBeInTheDocument();
-    } finally {
-      mediaQuery.mockRestore();
+    { mode: "demo", demo: true, desktop: false },
+    { mode: "authenticated", demo: false, desktop: true },
+  ])("links to Nodia DB directly below Home in $mode", ({ demo, desktop }) => {
+    if (demo) {
+      vi.stubEnv("VITE_DEMO_MODE", "true");
+      useAuthStore.getState().logout();
     }
-  });
-
-  it("places News directly after Home for a validated account and closes the drawer on entry", async () => {
-    const toggle = vi.fn();
-    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={toggle} /> }]);
+    matchDesktop(desktop);
+    const router = createMemoryRouter([{
+      path: "*", element: <Sidenav mobileOpen={!desktop} desktopCollapsed={desktop} onDrawerToggle={vi.fn()} />,
+    }]);
     render(<RouterProvider router={router} />);
-    const buttons = screen.getAllByRole("button");
-    expect(buttons[0]).toHaveAccessibleName("Inicio");
-    expect(buttons[1]).toHaveAccessibleName("Noticias");
-    await userEvent.click(buttons[1]);
-    expect(router.state.location.pathname).toBe("/news");
-    expect(toggle).toHaveBeenCalledOnce();
-    expect(buttons[1]).toHaveAttribute("aria-current", "page");
-    act(() => useAuthStore.getState().logout());
-    expect(screen.queryByRole("button", { name: "Noticias" })).not.toBeInTheDocument();
+    const home = screen.getByRole(demo ? "link" : "button", { name: "Inicio" });
+    const db = screen.getByRole("link", { name: "Nodia DB" });
+    expect(db).toHaveAttribute("href", "https://db.nodia-tools.cv/");
+    expect(home.closest("li")?.nextElementSibling).toBe(db.closest("li"));
+    expect(home).toHaveAttribute("aria-current", "page");
+    expect(db).not.toHaveAttribute("aria-current");
   });
 
   it("exposes visitor routes as links and closes the demo drawer on entry", async () => {
@@ -75,7 +63,6 @@ describe("Sidenav", () => {
     const toggle = vi.fn();
     const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={toggle} /> }]);
     render(<RouterProvider router={router} />);
-    expect(screen.getByRole("link", { name: "Noticias" })).toHaveAttribute("href", "/news");
     expect(screen.getByRole("link", { name: "Proveedores de IA" })).toHaveAttribute("href", "/ai-providers");
     const teacher = screen.getByRole("link", { name: "Nodia Teacher" });
     await userEvent.click(teacher);
@@ -152,6 +139,7 @@ describe("Sidenav", () => {
     const router = createMemoryRouter([{ path: "*", element: renderNavigation(true) }]);
     const view = render(<RouterProvider router={router} />);
     const homeIcon = screen.getByRole("button", { name: home });
+    const dbIcon = screen.getByRole("link", { name: "Nodia DB" });
     const sectionIcon = screen.getByRole("button", { name: section });
 
     await user.hover(sectionIcon);
@@ -166,7 +154,11 @@ describe("Sidenav", () => {
     await user.click(homeIcon);
     await user.unhover(homeIcon);
     await user.tab();
-    expect(screen.getByRole("button", { name: language === "es" ? "Noticias" : "News" })).toHaveFocus();
+    expect(dbIcon).toHaveFocus();
+    await user.hover(dbIcon);
+    expect(await screen.findByRole("tooltip", { name: "Nodia DB" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await user.unhover(dbIcon);
     await user.tab();
     expect(sectionIcon).toHaveFocus();
     // Native :focus-visible tooltip opening is verified in the browser QA.

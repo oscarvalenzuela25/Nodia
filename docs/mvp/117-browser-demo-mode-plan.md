@@ -21,7 +21,7 @@ quedan bloqueadas en demo.
    visible: «Los cambios se guardan en este navegador». Los datos iniciales
    están identificados como ejemplos. Se propone conservarlos tras cerrar el
    navegador y ofrecer «Restablecer demo» con confirmación.
-3. NodiaAI y Noticias muestran un fondo que reproduce la estructura visual de la
+3. NodiaAI muestra un fondo que reproduce la estructura visual de la
    sección con un mensaje centrado: «Esta sección solo está disponible para
    usuarios con sesión iniciada». CTA «Iniciar sesión». Para una función dentro
    de una vista local, usar «Esta función solo está disponible para usuarios con
@@ -58,12 +58,9 @@ compone con destinos y labels públicos declarados en Client. Sus entradas son
 de presentación y las asignaciones reales siguen siendo responsabilidad de
 Server. Conservar aliases explícitos y el destino canónico de [ADR092](../architecture/decisions/ADR-092-stable-module-navigation-routes.md).
 
-**Noticias.** El comportamiento registrado en [Autenticación](14-authentication.md#guards-de-navegación-y-modo-demo)
-y [Plan105 §19](105-on-demand-tech-news.md#19-noticias-con-sesión-y-ajuste-de-inicio--2026-11-19)
-oculta el enlace a visitantes y redirige `/news` a Login con el interruptor
-apagado. DEMO-01 muestra el enlace y abre la presentación bloqueada en `/news`
-en el build candidato. La lectura personal y la configuración de fuentes
-requieren sesión. El GET histórico de compatibilidad conserva su contrato.
+**Noticias.** El [retiro del módulo](105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12)
+elimina el destino del catálogo demo. Los accesos rápidos guardados que
+apuntaban a Noticias muestran Teacher y admiten una nueva selección.
 
 **Referencia Codex.** El equivalente para IA es iniciar una tarea con un modelo
 OpenAI. En Codex CLI y escritorio el flujo documentado pasa por la
@@ -89,7 +86,6 @@ lector PWA de Teacher.
 | --- | --- | --- |
 | `/` y navegación | Inicio, tarjetas de producto, idioma y tema, accesos rápidos y restablecimiento demo. | Identidad, información de cuenta y funciones del avatar que dependen de sesión. |
 | `/nodia-ai` | Vista bloqueada con el diseño del chat. | Chat, historial, composer y voz, adjuntos, memoria, herramientas MCP, todas las selecciones y ejecuciones Agentic/API key. |
-| `/news` | Vista bloqueada de Noticias. | Feed personal, consultas, configuración de fuentes y claves/PAT. |
 | `/nodia-teacher` · Mis planes, `/nodia-teacher/new`, `/nodia-teacher/:sessionId` | Vista bloqueada del generador, con acceso a las pestañas locales desde Teacher. | Diagnóstico, planes, material y sesiones privadas, tutor, práctica adaptativa, evaluación y fuentes privadas. |
 | `/nodia-teacher` · Calendario | Calendarios propios de demo por fechas o días numerados, jornadas, categorías, actividades y avance, filtros, duplicado e importación por pegado con vista previa. | Cualquier acción que abriese material o fuentes de una cuenta. |
 | `/nodia-teacher` · Tarjetas | Sets, mazos con y sin set, tarjetas manuales, imagen local, importación JSON, orden y repaso de biblioteca. | Texto e imagen por IA, regeneración, creación desde una cita de un plan privado y sus propuestas. |

@@ -16,7 +16,7 @@ vi.mock("../../demo/demoStorage", async (importOriginal) => ({
 vi.mock("sileo", () => ({ sileo: { success: vi.fn(), error: vi.fn() } }));
 
 const initial = { shortcutKey: "nodia_teacher", revision: "a".repeat(32) };
-const changed = { shortcutKey: "news", revision: "b".repeat(32) };
+const changed = { shortcutKey: "notifications", revision: "b".repeat(32) };
 const read = vi.mocked(readDemoWorkspace);
 const save = vi.mocked(saveDemoShortcut);
 let client: QueryClient;
@@ -58,7 +58,7 @@ it("saves locally while offline and ignores a second submit until commit", async
   await waitFor(() => expect(result.current.workspace).toEqual(initial));
 
   let first: Promise<boolean> | undefined;
-  act(() => { first = result.current.saveShortcut("news", initial.revision); });
+  act(() => { first = result.current.saveShortcut(changed.shortcutKey, initial.revision); });
   await waitFor(() => expect(commit).toBeDefined());
   await act(async () => expect(await result.current.saveShortcut("business", initial.revision)).toBe(false));
   expect(save).toHaveBeenCalledOnce();
@@ -86,7 +86,7 @@ it("cancels a pending visitor write and suppresses its feedback when an account 
   await waitFor(() => expect(result.current.workspace).toEqual(initial));
 
   let first: Promise<boolean> | undefined;
-  act(() => { first = result.current.saveShortcut("news", initial.revision); });
+  act(() => { first = result.current.saveShortcut(changed.shortcutKey, initial.revision); });
   await waitFor(() => expect(save).toHaveBeenCalledOnce());
   await act(async () => {
     useAuthStore.getState().login({ token: "synthetic", expiresAt: Date.now() + 900_000, user: { id: "demo-storage-test", name: "Fixture" } });

@@ -4,11 +4,11 @@
   "document_id": "nodia-db",
   "product_id": "nodia-db",
   "kind": "product",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-05 verifica el trabajo sin red en la pestaña preparada y la recuperación de enlaces por archivo. Lectura remota desactivada y publicación pendiente."
+    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. Hay diferencias de plantillas, reversión JSON y enlaces con el sitio anterior."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -30,7 +30,9 @@
       "docs/evidence/nodia-db-local-storage-transfer-20261212.md",
       "docs/evidence/nodia-db-editor-dbml-20261212.md",
       "docs/evidence/nodia-db-formats-20261212.md",
-      "docs/evidence/nodia-db-compatibility-20261212.md"
+      "docs/evidence/nodia-db-compatibility-20261212.md",
+      "docs/evidence/nodia-db-parity-live-20261212.md",
+      "docs/evidence/nodia-db-navigation-20261212.md"
     ],
     "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. Los resultados del lector se obtuvieron con respuestas sintéticas."
   },
@@ -48,8 +50,9 @@ IndexedDB o en carpeta desde el navegador. La revisión de respaldo
 permite trasladar documentos entre orígenes. El editor de esquemas ER
 dispone de lienzo, inspector y DBML con historial de sesión. El menú
 Archivo revisa y aplica importaciones y prepara exportaciones del
-documento activo. La publicación en db.nodia-tools.cv sigue el
-[Plan 120](../../../mvp/120-nodia-db-migration-plan.md).
+documento activo. El editor se encuentra en [db.nodia-tools.cv](https://db.nodia-tools.cv).
+El alcance del acceso desde Client y de las preferencias compartidas
+se mantiene en el [Plan 120](../../../mvp/120-nodia-db-migration-plan.md#5-apariencia-idioma-y-modern-web-guidance).
 
 ## Conceptos y relaciones
 
@@ -101,3 +104,4 @@ importar o reemplazar.
 | 6 | Lienzo, inspector, historial y DBML | [Recibo DB-03](../../../evidence/nodia-db-editor-dbml-20261212.md) | Edición verificada desde la interfaz local |
 | 7 | Importación, exportación y datos sintéticos | [Recibo DB-04](../../../evidence/nodia-db-formats-20261212.md) | Formatos verificados en el editor y consumidores de laboratorio |
 | 8 | Uso local sin red y enlaces históricos | [Recibo DB-05](../../../evidence/nodia-db-compatibility-20261212.md) | Copia portable disponible, lectura remota condicionada |
+| 9 | Navegación y apariencia compartida | [QA del candidato](../../../evidence/nodia-db-navigation-20261212.md) | Acceso en demo y con sesión, paleta y modo compartidos y selector español/inglés verificados localmente. |

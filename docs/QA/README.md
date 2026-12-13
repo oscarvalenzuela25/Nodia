@@ -18,7 +18,7 @@ esperado.
 | Proveedores de IA | [Configuración, modelos y estado](ProveedoresIA.md) |
 | Core | [Inicio, sesión, administración y preferencias](Core.md) |
 | Notificaciones | [Web Push y recordatorios de visitas](Notificaciones.md) |
-| Noticias | [Lectura y conexiones personales](Noticias.md) |
+| Retiro de Noticias | [Rutas, menú y almacenamiento demo](Noticias.md) |
 
 ## Ejecución
 
