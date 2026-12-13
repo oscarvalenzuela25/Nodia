@@ -1,5 +1,11 @@
 # Instrucciones del proyecto: Nodia
 
+## Errores, regresiones y promoción
+
+- Consultar [ERRORES.md](ERRORES.md) antes de tocar un flujo con fallos registrados. Aplicar las reglas de prevención del área.
+- Ante un fallo nuevo, registrar el resultado exacto y la causa verificada antes de editar. Después, registrar la corrección y la prueba que la acredita. Cuando exista una regresión comprobable, cubrirla con un control automatizado y concreto.
+- Promover a `master` mediante PR desde `development`. Simular primero el merge con el `master` vigente. Reconciliar las divergencias en `development` y validar los contratos de producción y de integración. Esperar CI verde del PR y verificar CI, CD y el recibo del commit fusionado. [Plan de despliegue](docs/mvp/99-production-deployment-and-cicd-plan.md#3-ramas-y-promoción-de-versiones).
+
 ## Regla principal de IA — Codex como referencia (2026-11-26)
 
 - Al diseñar, cambiar o verificar cualquier flujo de IA en Nodia, comparar primero cómo se completa una tarea equivalente en Codex. Usar su harness como referencia principal para la experiencia, especialmente para los modelos GPT, y registrar en la especificación las diferencias que afecten al usuario.
