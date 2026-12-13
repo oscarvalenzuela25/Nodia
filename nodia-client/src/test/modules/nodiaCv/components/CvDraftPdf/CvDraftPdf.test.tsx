@@ -24,13 +24,17 @@ const artifact: CvPdfArtifact = {
 };
 const t = (name: string, options?: Record<string, string | number>) => i18n.t(`nodiaCv:${name}`, options);
 
-function openDraft({ disabled = false, initialTemplate }: { disabled?: boolean; initialTemplate?: CvPdfTemplate } = {}) {
+function openDraft({ disabled = false, initialTemplate, alternate }: {
+  disabled?: boolean;
+  initialTemplate?: CvPdfTemplate;
+  alternate?: { generationId: string; revision: number; language: CvPdfArtifact["language"] };
+} = {}) {
   const ref = createRef<CvDraftPdfHandle>();
   const onSaved = vi.fn();
   render(
     <QueryClientProvider client={new QueryClient()}>
       <CvDraftPdf ref={ref} active generationId={artifact.generation_id} revision={artifact.revision} language="es" nameTitle="CV general"
-        disabled={disabled} initialTemplate={initialTemplate} onDenial={vi.fn()} onRefresh={vi.fn()}
+        disabled={disabled} initialTemplate={initialTemplate} alternate={alternate} onDenial={vi.fn()} onRefresh={vi.fn()}
         onOpenVersions={vi.fn()} onSaved={onSaved} />
     </QueryClientProvider>,
   );
@@ -66,6 +70,29 @@ async function submitName(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("prepare and save CV", () => {
+  it("does not write a bilingual CV until both artifacts are verified", async () => {
+    const user = userEvent.setup();
+    const other: CvPdfArtifact = { ...artifact, id: "4da87eb2-2540-4333-ad4e-e4a3955b01ae",
+      generation_id: "9387f9ee-659c-478b-a785-903166a6693a", language: "en" };
+    vi.mocked(prepareCvPdf).mockResolvedValueOnce(artifact).mockResolvedValue(other);
+    vi.mocked(fetchCvDraftPdf).mockResolvedValueOnce(verifiedBytes)
+      .mockRejectedValueOnce(new Error("English PDF unavailable")).mockResolvedValueOnce(verifiedBytes);
+    vi.mocked(saveCvVersion).mockResolvedValue({ ...savedVersion, available_languages: ["es", "en"] });
+    openDraft({ alternate: { generationId: other.generation_id, revision: other.revision, language: "en" } });
+    await user.click(screen.getByRole("button", { name: t("pdf_prepare") }));
+    const save = screen.getByRole("button", { name: t("version_save") });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    const dialog = await submitName(user);
+    await waitFor(() => expect(prepareCvPdf).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(dialogSave(dialog)).toBeEnabled());
+    expect(saveCvVersion).not.toHaveBeenCalled();
+    await user.click(dialogSave(dialog));
+    await screen.findByRole("button", { name: t("versions_open_history") });
+    expect(saveCvVersion).toHaveBeenCalledExactlyOnceWith(artifact, expect.any(String), expect.anything(),
+      t("version_named", { number: 4, title: "CV general" }), other);
+  });
+
   it("requires explicit save and reuses the same key and artifact after an uncertain write", async () => {
     const user = userEvent.setup();
     vi.mocked(prepareCvPdf).mockResolvedValue(artifact);

@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV — integración bilingüe, 2026-12-13.**
+El candidato incorpora el alcance de edición y publicación del PR #207.
+El ensayo de esquema pasó con la migración al final del historial.
+Se añadieron regresiones de recuperación por idioma, retiro de acceso
+público, borradores concurrentes y huellas PDF. La IA de este corte usó
+transporte controlado.
+[Evidencia](../evidence/nodia-cv-multilingual-local-20261210.md#integración-sobre-development--2026-12-13).
+
 **Nodia Ecommerce — Market de referencia, 2026-12-13.**
 Se preparó un único negocio de prueba con Server y PostgreSQL locales.
 El `super_admin` dueño gestionó el catálogo privado. El resto de accesos
@@ -376,6 +384,14 @@ revisión, ámbito, combinación y recibo. Precio y oferta provienen
 de Productos. El corte conserva la revisión pública de las dos
 tiendas. EC-F1-04 continúa con medios, revisiones y publicación.
 [QA y evidencia](../evidence/ecommerce-f1-03-catalog-drafts-20261210.md).
+
+**Nodia CV — candidato local del 2026-12-10.** Perfiles y CV
+bilingües, edición en el mismo CV, duplicado, sincronización desde
+el perfil y publicación por enlace. El navegador de GPT comprobó
+la cara pública, la URL estable y las variantes en escritorio y móvil.
+La IA se verificó en el laboratorio con un proveedor controlado.
+[Plan113 §33](113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10) ·
+[Registro](../evidence/nodia-cv-multilingual-local-20261210.md).
 
 **Nodia Ecommerce — EC-F1-02, 2026-12-10.** Market administra ajustes,
 dominios y permisos por tienda. Server comprueba TXT y HTTPS, mantiene

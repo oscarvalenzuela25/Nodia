@@ -13,7 +13,10 @@ import type {
 export const NODIA_CV_ROUTE = '/nodia-cv';
 export const NODIA_CV_CONTROLLER = 'nodia-cv';
 
-export interface NodiaCvProfileData {
+export const CV_CONTENT_LANGUAGES = ['es', 'en'] as const;
+export type CvContentLanguage = (typeof CV_CONTENT_LANGUAGES)[number];
+
+interface NodiaCvProfileContent {
   second_title?: string;
   summary?: string;
   main_stack: string[];
@@ -37,6 +40,15 @@ export interface NodiaCvProfileData {
     lines: string[];
   })[];
   work_references?: (CvWorkReferenceDto & { id: string })[];
+}
+
+export type NodiaCvProfileLocale = NodiaCvProfileContent & {
+  professional_title?: string;
+};
+
+export interface NodiaCvProfileData extends NodiaCvProfileContent {
+  content_language?: CvContentLanguage;
+  translations?: Partial<Record<CvContentLanguage, NodiaCvProfileLocale>>;
 }
 
 export interface NodiaCvProfileSummary {

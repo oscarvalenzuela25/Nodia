@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { DemoStorageError, readDemoRecord, writeDemoAggregate } from "../../../demo/demoStorage";
-import { profileEditorSchema, profileRecordSchema, type ProfileInput, type ProfileRecord } from "./profileSchema";
+import {
+  profileEditorSchema, profileRecordSchema,
+  type CvContentLanguage, type ProfileInput, type ProfileLocaleInput, type ProfileLocaleRecord, type ProfileRecord,
+} from "./profileSchema";
 import type { ProfileWrite } from "./profiles";
 
 export const demoCvProfilesKey = ["demo", "cv-profiles"] as const;
@@ -47,15 +50,9 @@ function assignEntryIds<T extends { id?: string }>(rows: T[], previous: readonly
   });
 }
 
-function nextRecord(input: ProfileInput, previous?: ProfileRecord): ProfileRecord {
-  const now = new Date().toISOString();
+function withLocaleEntryIds(input: ProfileLocaleInput, previous?: ProfileLocaleRecord): ProfileLocaleRecord {
   return {
     ...input,
-    id: previous?.id ?? crypto.randomUUID(),
-    schema_version: 1,
-    revision: previous ? previous.revision + 1 : 1,
-    created_at: previous?.created_at ?? now,
-    updated_at: now,
     experiences: assignEntryIds(input.experiences, previous?.experiences ?? []),
     projects: assignEntryIds(input.projects, previous?.projects ?? []),
     skill_areas: assignEntryIds(input.skill_areas, previous?.skill_areas ?? []),
@@ -67,9 +64,39 @@ function nextRecord(input: ProfileInput, previous?: ProfileRecord): ProfileRecor
   };
 }
 
+
+function nextRecord(input: ProfileInput, previous?: ProfileRecord): ProfileRecord {
+  const { content_language, translations, profile_name, full_name, ...primary } = input;
+  const legacy = content_language === undefined && translations === undefined;
+  const previousLanguage = previous?.content_language ?? "es";
+  const language = legacy ? previousLanguage : content_language ?? "es";
+  const secondary = language === "es" ? "en" : "es";
+  const previousLocale = (locale: CvContentLanguage) =>
+    locale === previousLanguage ? previous : previous?.translations?.[locale];
+  const translation = legacy ? previous?.translations?.[secondary] : translations?.[secondary];
+
+  const now = new Date().toISOString();
+  return {
+    profile_name, full_name,
+    ...withLocaleEntryIds(primary, previousLocale(language)),
+    ...(language === "en" ? { content_language: language } : {}),
+    ...(translation ? { translations: { [secondary]: withLocaleEntryIds(translation, previousLocale(secondary)) } } : {}),
+    id: previous?.id ?? crypto.randomUUID(),
+    schema_version: 1,
+    revision: previous ? previous.revision + 1 : 1,
+    created_at: previous?.created_at ?? now,
+    updated_at: now,
+  };
+}
+
 async function fingerprint(input: ProfileInput): Promise<string> {
-  // The editor schema normalizes each input to the same field order.
-  const bytes = new TextEncoder().encode(JSON.stringify(input));
+  // Retain the canonical field order and default Spanish used by historical receipts.
+  const { content_language, translations, ...primary } = input;
+  const bytes = new TextEncoder().encode(JSON.stringify({
+    ...primary,
+    ...(content_language === "en" ? { content_language } : {}),
+    ...(translations?.es || translations?.en ? { translations } : {}),
+  }));
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
 }

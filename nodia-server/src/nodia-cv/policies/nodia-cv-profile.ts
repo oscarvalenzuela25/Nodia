@@ -3,7 +3,11 @@ import {
   CV_PROFILE_MAX_BYTES,
   type NodiaCvProfileInputDto,
 } from '../dto/nodia-cv-profile.dto.js';
-import type { NodiaCvProfileData } from '../types/nodia-cv-profile.types.js';
+import type {
+  CvContentLanguage,
+  NodiaCvProfileData,
+  NodiaCvProfileLocale,
+} from '../types/nodia-cv-profile.types.js';
 import { nodiaCvProfileError } from './nodia-cv-profile-errors.js';
 
 function checkDates(
@@ -25,11 +29,12 @@ function normalizedFields<T extends object>(value: T): T {
   ) as T;
 }
 
-/** Called after DTO validation. Only arrays are ordered as entered by the user. */
-export function readNodiaCvProfile(input: NodiaCvProfileInputDto) {
+type LocaleInput = Omit<NodiaCvProfileInputDto, 'profile_name' | 'full_name' | 'content_language' | 'translations'>;
+
+function readLocale(input: LocaleInput, path = '') {
   for (const [index, job] of (input.experiences ?? []).entries()) {
     checkDates(
-      `experiences.${index}.end_month`,
+      `${path}experiences.${index}.end_month`,
       job.start_month,
       job.end_month,
       job.status === 'current',
@@ -37,18 +42,16 @@ export function readNodiaCvProfile(input: NodiaCvProfileInputDto) {
   }
   for (const [index, project] of (input.projects ?? []).entries()) {
     checkDates(
-      `projects.${index}.end_month`,
+      `${path}projects.${index}.end_month`,
       project.start_month,
       project.end_month,
     );
   }
   for (const [index, study] of (input.education ?? []).entries()) {
-    checkDates(`education.${index}.end_year`, study.start_year, study.end_year);
+    checkDates(`${path}education.${index}.end_year`, study.start_year, study.end_year);
   }
 
   const {
-    profile_name,
-    full_name,
     professional_title,
     second_title,
     summary,
@@ -63,10 +66,8 @@ export function readNodiaCvProfile(input: NodiaCvProfileInputDto) {
     additional_sections,
     work_references,
   } = input;
-  const profile = {
-    profile_name,
-    full_name,
-    professional_title: professional_title || null,
+  return {
+    professional_title: professional_title || undefined,
     data: normalizedFields({
       second_title,
       summary,
@@ -107,8 +108,16 @@ export function readNodiaCvProfile(input: NodiaCvProfileInputDto) {
         : {}),
     }),
   };
+}
 
-  const canonical = JSON.stringify(profile, (_key, value: unknown) =>
+type NormalizedLocale = ReturnType<typeof readLocale>['data'] & { professional_title?: string };
+type NormalizedProfileData = ReturnType<typeof readLocale>['data'] & {
+  content_language?: CvContentLanguage;
+  translations?: Partial<Record<CvContentLanguage, NormalizedLocale>>;
+};
+
+function canonicalize(profile: object) {
+  return JSON.stringify(profile, (_key, value: unknown) =>
     value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(
           Object.entries(value).sort(([a], [b]) =>
@@ -117,12 +126,50 @@ export function readNodiaCvProfile(input: NodiaCvProfileInputDto) {
         )
       : value,
   );
-  if (Buffer.byteLength(canonical, 'utf8') > CV_PROFILE_MAX_BYTES) {
+}
+
+function checkLocaleSize(locale: object) {
+  if (Buffer.byteLength(canonicalize(locale), 'utf8') > CV_PROFILE_MAX_BYTES) {
     nodiaCvProfileError('profile_too_large');
   }
+}
+
+/** Called after DTO validation. Only arrays are ordered as entered by the user. */
+export function readNodiaCvProfile(input: NodiaCvProfileInputDto) {
+  const { profile_name, full_name, content_language = 'es', translations } = input;
+  const secondaryLanguage = content_language === 'es' ? 'en' : 'es';
+  if (translations?.[content_language]) {
+    nodiaCvProfileError('invalid_profile_language');
+  }
+
+  const primary = readLocale(input);
+  const data: NormalizedProfileData = primary.data;
+  const profile = {
+    profile_name,
+    full_name,
+    professional_title: primary.professional_title ?? null,
+    data,
+  };
+  checkLocaleSize(profile);
+  if (content_language === 'en') profile.data.content_language = content_language;
+
+  const secondaryInput = translations?.[secondaryLanguage];
+  if (secondaryInput) {
+    const secondary = readLocale(secondaryInput, `translations.${secondaryLanguage}.`);
+    checkLocaleSize({
+      profile_name,
+      full_name,
+      professional_title: secondary.professional_title ?? null,
+      data: secondary.data,
+    });
+    profile.data.translations = {
+      [secondaryLanguage]: { ...secondary.data, ...(secondary.professional_title ? { professional_title: secondary.professional_title } : {}) },
+    };
+  }
+
   return {
     profile,
-    requestHash: createHash('sha256').update(canonical).digest('hex'),
+    requestHash: createHash('sha256').update(canonicalize(profile)).digest('hex'),
   };
 }
 
@@ -146,54 +193,55 @@ function assignIds<T extends { id?: string }>(
   });
 }
 
-export function withNodiaCvEntryIds(
-  data: NormalizedNodiaCvProfile['data'],
-  previous?: NodiaCvProfileData,
-  newId = randomUUID,
-): NodiaCvProfileData {
+function withLocaleEntryIds(
+  data: NormalizedLocale,
+  previous: NodiaCvProfileLocale | undefined,
+  newId: () => string,
+  path = '',
+): NodiaCvProfileLocale {
   const { work_references, ...profile } = data;
   return {
     ...profile,
     experiences: assignIds(
       data.experiences,
       previous?.experiences ?? [],
-      'experiences',
+      `${path}experiences`,
       newId,
     ),
     projects: assignIds(
       data.projects,
       previous?.projects ?? [],
-      'projects',
+      `${path}projects`,
       newId,
     ),
     skill_areas: assignIds(
       data.skill_areas,
       previous?.skill_areas ?? [],
-      'skill_areas',
+      `${path}skill_areas`,
       newId,
     ),
     education: assignIds(
       data.education,
       previous?.education ?? [],
-      'education',
+      `${path}education`,
       newId,
     ),
     certifications: assignIds(
       data.certifications,
       previous?.certifications ?? [],
-      'certifications',
+      `${path}certifications`,
       newId,
     ),
     languages: assignIds(
       data.languages,
       previous?.languages ?? [],
-      'languages',
+      `${path}languages`,
       newId,
     ),
     additional_sections: assignIds(
       data.additional_sections,
       previous?.additional_sections ?? [],
-      'additional_sections',
+      `${path}additional_sections`,
       newId,
     ),
     ...(work_references
@@ -201,10 +249,32 @@ export function withNodiaCvEntryIds(
           work_references: assignIds(
             work_references,
             previous?.work_references ?? [],
-            'work_references',
+            `${path}work_references`,
             newId,
           ),
         }
       : {}),
+  };
+}
+
+export function withNodiaCvEntryIds(
+  data: NormalizedProfileData,
+  previous?: NodiaCvProfileData,
+  newId = randomUUID,
+): NodiaCvProfileData {
+  const { content_language, translations, ...primary } = data;
+  const language = content_language ?? 'es';
+  const secondary = language === 'es' ? 'en' : 'es';
+  const previousLanguage = previous?.content_language ?? 'es';
+  const previousLocale = (locale: CvContentLanguage) =>
+    locale === previousLanguage ? previous : previous?.translations?.[locale];
+  const translation = translations?.[secondary];
+
+  return {
+    ...withLocaleEntryIds(primary, previousLocale(language), newId),
+    ...(language === 'en' ? { content_language: language } : {}),
+    ...(translation ? { translations: {
+      [secondary]: withLocaleEntryIds(translation, previousLocale(secondary), newId, `translations.${secondary}.`),
+    } } : {}),
   };
 }

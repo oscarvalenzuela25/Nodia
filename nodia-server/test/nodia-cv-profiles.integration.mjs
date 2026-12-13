@@ -320,7 +320,7 @@ try {
   assert.equal(malformed.headers.get('cache-control'), 'private, no-store');
   const oversized = await request('POST', '', role.owner, {
     request_key: randomUUID(),
-    profile: { ...profile, summary: 'x'.repeat(128 * 1024) },
+    profile: { ...profile, summary: 'x'.repeat(256 * 1024) },
   });
   expectStatus(oversized, 413);
   assert.equal(oversized.headers.get('cache-control'), 'private, no-store');
@@ -391,6 +391,41 @@ try {
   );
   assert.notEqual(clone.id, created.id);
   assert.notEqual(clone.experiences[0].id, created.experiences[0].id);
+
+  const clonePath = `/${clone.id}`;
+  const clonePrimary = { ...profile, profile_name: clone.profile_name, experiences: clone.experiences };
+  const bilingual = expectStatus(await request('PUT', clonePath, role.owner, {
+    revision: clone.revision,
+    profile: {
+      ...clonePrimary,
+      content_language: 'es',
+      translations: { en: { professional_title: 'Software engineer', experiences: [{
+        ...profile.experiences[0], company: 'Example team', position: 'Engineering',
+      }] } },
+    },
+  }), 200);
+  const englishJob = bilingual.translations.en.experiences[0];
+  assert.notEqual(englishJob.id, clone.experiences[0].id);
+  assert.equal(bilingual.experiences[0].position, clone.experiences[0].position);
+  assert.deepEqual(expectStatus(await request('GET', clonePath, role.owner), 200), bilingual);
+  const legacyEdit = expectStatus(await request('PUT', clonePath, role.owner, {
+    revision: bilingual.revision, profile: { ...clonePrimary, summary: 'Resumen independiente' },
+  }), 200);
+  assert.deepEqual(legacyEdit.translations, bilingual.translations);
+  const englishOnly = expectStatus(await request('PUT', clonePath, role.owner, {
+    revision: legacyEdit.revision,
+    profile: {
+      profile_name: clone.profile_name,
+      full_name: clone.full_name,
+      ...bilingual.translations.en,
+      content_language: 'en',
+      translations: {},
+    },
+  }), 200);
+  assert.equal(englishOnly.content_language, 'en');
+  assert.equal(englishOnly.experiences[0].id, englishJob.id);
+  assert.ok(!('translations' in englishOnly) && !('summary' in englishOnly));
+  assert.deepEqual(expectStatus(await request('GET', clonePath, role.owner), 200), englishOnly);
 
   const page = expectStatus(
     await request('GET', '?page=1&page_size=1', role.owner),

@@ -21,6 +21,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import {
+  CV_CONTENT_LANGUAGES,
+  type CvContentLanguage,
+} from '../types/nodia-cv-profile.types.js';
+
 export const CV_PROFILE_MAX_BYTES = 96 * 1024;
 const MAX_ROWS = 25;
 const MAX_LINES = 30;
@@ -226,9 +231,7 @@ export class CvWorkReferenceDto extends CvProfileEntryDto {
   include_in_general_cv?: boolean;
 }
 
-export class NodiaCvProfileInputDto {
-  @requiredText(120) profile_name!: string;
-  @requiredText() full_name!: string;
+class NodiaCvProfileLocaleDto {
   @optionalText() professional_title?: string;
   @optionalText() second_title?: string;
   @optionalText(4000) summary?: string;
@@ -251,6 +254,39 @@ export class NodiaCvProfileInputDto {
   additional_sections?: CvAdditionalSectionDto[];
   @collection(() => CvWorkReferenceDto)
   work_references?: CvWorkReferenceDto[];
+}
+
+class NodiaCvProfileTranslationsDto {
+  @ApiPropertyOptional({ type: NodiaCvProfileLocaleDto })
+  @present
+  @IsObject()
+  @ValidateNested()
+  @Type(() => NodiaCvProfileLocaleDto)
+  es?: NodiaCvProfileLocaleDto;
+
+  @ApiPropertyOptional({ type: NodiaCvProfileLocaleDto })
+  @present
+  @IsObject()
+  @ValidateNested()
+  @Type(() => NodiaCvProfileLocaleDto)
+  en?: NodiaCvProfileLocaleDto;
+}
+
+export class NodiaCvProfileInputDto extends NodiaCvProfileLocaleDto {
+  @requiredText(120) profile_name!: string;
+  @requiredText() full_name!: string;
+
+  @ApiPropertyOptional({ enum: CV_CONTENT_LANGUAGES, default: 'es' })
+  @present
+  @IsIn(CV_CONTENT_LANGUAGES)
+  content_language?: CvContentLanguage;
+
+  @ApiPropertyOptional({ type: NodiaCvProfileTranslationsDto })
+  @present
+  @IsObject()
+  @ValidateNested()
+  @Type(() => NodiaCvProfileTranslationsDto)
+  translations?: NodiaCvProfileTranslationsDto;
 }
 
 export class CreateNodiaCvProfileDto {

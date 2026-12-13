@@ -185,6 +185,12 @@ describe('HTTP module policy', () => {
       ['POST', 'drafts/from-profile'],
       ['GET', 'versions/:id/pdf'],
       ['GET', 'versions/:id/preview'],
+      ['GET', 'versions/:id/content'],
+      ['PATCH', 'versions/:id/content'],
+      ['POST', 'versions/:id/replace'],
+      ['POST', 'versions/:id/duplicate'],
+      ['POST', 'versions/:id/sync'],
+      ['PATCH', 'versions/:id/publication'],
     ]) {
       expect(resolveHttpModulePolicy(controller, [path], method)).toEqual({
         routes: ['/nodia-cv'],
@@ -196,6 +202,7 @@ describe('HTTP module policy', () => {
     expect(resolveHttpModulePolicy(controller, ['versions/:id/pdf'], 'DELETE')).toBeUndefined();
     expect(resolveHttpModulePolicy(controller, ['profiles', 'generations'], 'GET')).toBeUndefined();
     expect(resolveHttpModulePolicy(['nodia-cv/profiles'], [''], 'GET')).toBeUndefined();
+    expect(resolveHttpModulePolicy(['nodia-cv/public'], [':slug'], 'PATCH')).toBeUndefined();
   });
 
   it.each([

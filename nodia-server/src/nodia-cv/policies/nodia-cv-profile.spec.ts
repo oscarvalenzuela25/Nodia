@@ -6,6 +6,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { CreateNodiaCvProfileDto } from '../dto/nodia-cv-profile.dto.js';
 import { readNodiaCvProfile, withNodiaCvEntryIds } from './nodia-cv-profile.js';
+import { cvProfileForLanguage, cvProfileLanguages } from './nodia-cv-profile-locales.js';
 
 const key = 'bbdc205f-8c03-49fb-9739-a4dbe61e0645';
 const experience = '7841784a-42a4-4462-91cc-258ec32d79d4';
@@ -216,4 +217,44 @@ describe('Nodia CV profile normalization and identity', () => {
       .toEqual([{ ...first.data.work_references![0], id: other, include_in_general_cv: true }]);
     expect(() => withNodiaCvEntryIds(edited.profile.data)).toThrow('invalid_profile_entry');
   });
+});
+
+it('validates and keeps both language variants by locale when the primary locale changes', async () => {
+  const valid = await parse({
+    ...sample,
+    summary: 'Resumen original',
+    translations: { en: { experiences: [{ company: 'North Workshop', position: 'Developer' }] } },
+  });
+  const ids = [experience, other];
+  const data = withNodiaCvEntryIds(readNodiaCvProfile(valid.profile).profile.data, undefined, () => ids.shift()!);
+  const detail = {
+    ...data, id: key, revision: 1, schema_version: 1, created_at: new Date(0), updated_at: new Date(0),
+    profile_name: 'Ingeniería', full_name: 'Elena Muñoz',
+  };
+  expect(cvProfileLanguages(detail)).toEqual(['es', 'en']);
+  expect(cvProfileForLanguage(detail, 'es')?.experiences[0].id).toBe(experience);
+  const english = cvProfileForLanguage(detail, 'en');
+  expect(english?.experiences[0]).toMatchObject({ id: other, position: 'Developer' });
+  expect(english).not.toHaveProperty('translations');
+  expect(english).not.toHaveProperty('summary');
+
+  const update = await parse({
+    profile_name: detail.profile_name,
+    full_name: detail.full_name,
+    content_language: 'en',
+    translations: {},
+    experiences: english?.experiences,
+  });
+  const promoted = withNodiaCvEntryIds(readNodiaCvProfile(update.profile).profile.data, data);
+  expect(promoted.experiences[0].id).toBe(other);
+  expect(cvProfileLanguages(promoted)).toEqual(['en']);
+  expect(cvProfileForLanguage({ ...detail, ...promoted, translations: promoted.translations }, 'es')).toBeUndefined();
+});
+
+it('rejects unsupported, duplicated and invalid nested profile language variants', async () => {
+  await expect(parse({ ...sample, content_language: 'fr' })).rejects.toBeInstanceOf(BadRequestException);
+  await expect(parse({ ...sample, translations: { fr: {} } })).rejects.toBeInstanceOf(BadRequestException);
+  await expect(parse({ ...sample, translations: { en: { full_name: 'Changed identity' } } })).rejects.toBeInstanceOf(BadRequestException);
+  const invalid = await parse({ ...sample, content_language: 'es', translations: { es: {} } });
+  expect(() => readNodiaCvProfile(invalid.profile)).toThrow('invalid_profile_language');
 });

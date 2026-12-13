@@ -18,7 +18,10 @@ import { demoCvProfilesKey, DemoProfileError, readDemoProfile, readDemoProfiles,
 import { emptyProfile, profileEditorValues, profilesPageSize, type ProfileInput, type ProfileRecord, type ProfileSummary } from "../../infrastructure/profileSchema";
 import { DemoPage, DemoTabs, ProfileNotice, ProfilesHeader, profileAction } from "./styles";
 import DemoCvGeneration from "./DemoCvGeneration";
+import DemoCvEditor from "./DemoCvEditor";
 import DemoCvSavedVersions from "./DemoCvSavedVersions";
+import type { CvGenerationHandle } from "../../components/CvGeneration/CvGeneration";
+import type { CvVersionLanguage } from "../../infrastructure/pdfVersions";
 
 const tabs = [
   { value: "profiles", icon: PersonOutline },
@@ -157,12 +160,18 @@ export default function DemoCvProfiles({ loginState }: { loginState: LoginState 
   const narrow = useMediaQuery(theme.breakpoints.down("sm"));
   const id = useId();
   const [tab, setTab] = useState<Panel>("profiles");
-  const changeTab = (next: string | null) => {
-    if (next === "profiles" || next === "generate" || next === "saved") setTab(next);
-  };
+  const [editing, setEditing] = useState<{ id: string; language: CvVersionLanguage }>();
+  const generation = useRef<CvGenerationHandle>(null);
   const openPanel = (next: Panel) => {
+    if (next !== "generate") setEditing(undefined);
     setTab(next);
     requestAnimationFrame(() => document.getElementById(`${id}-panel-${next}`)?.focus());
+  };
+  const changeTab = (next: string | null) => {
+    if (next !== "profiles" && next !== "generate" && next !== "saved") return;
+    if (next === tab) return;
+    if (editing && generation.current) generation.current.leave(() => openPanel(next));
+    else openPanel(next);
   };
   return (
     <DemoPage aria-labelledby={`${id}-title`}>
@@ -179,9 +188,14 @@ export default function DemoCvProfiles({ loginState }: { loginState: LoginState 
         <Box key={value} hidden={value !== tab} id={`${id}-panel-${value}`} tabIndex={-1} role={narrow ? "region" : "tabpanel"}
           aria-label={narrow ? t(`tabs.${value}`) : undefined} aria-labelledby={narrow ? undefined : `${id}-tab-${value}`}>
           {value === tab && value === "profiles" && <Stack spacing={2.5}><DemoProfileList /></Stack>}
-          {value === tab && value === "generate" &&
-            <DemoCvGeneration loginState={loginState} onOpenProfiles={() => openPanel("profiles")} onOpenVersions={() => openPanel("saved")} />}
-          {value === tab && value === "saved" && <DemoCvSavedVersions onGoToGeneration={() => openPanel("generate")} />}
+          {value === tab && value === "generate" && (editing ? (
+            <DemoCvEditor key={editing.id} ref={generation} id={editing.id} language={editing.language}
+              onLanguage={language => setEditing({ id: editing.id, language })} onBack={() => openPanel("saved")} />
+          ) : (
+            <DemoCvGeneration loginState={loginState} onOpenProfiles={() => openPanel("profiles")} onOpenVersions={() => openPanel("saved")} />
+          ))}
+          {value === tab && value === "saved" && <DemoCvSavedVersions onGoToGeneration={() => openPanel("generate")}
+            onEdit={(versionId, language) => { setEditing({ id: versionId, language }); openPanel("generate"); }} />}
         </Box>
       ))}
     </DemoPage>

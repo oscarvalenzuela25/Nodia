@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, LinearProgress, Paper, Stack, ToggleButton, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import { Skeleton } from "boneyard-js/react";
@@ -13,9 +13,9 @@ import CvPdfReview from "../../components/CvPdfReview";
 import CvVersionNameDialog from "../../components/CvVersionNameDialog";
 import { DemoCvPdfError } from "../../infrastructure/demoCvPdfDocument";
 import { demoCvProfilesKey, DemoProfileError, readDemoProfiles } from "../../infrastructure/demoProfiles";
-import { DemoCvVersionError, nextDemoCvVersionNumber, saveDemoCvVersion } from "../../infrastructure/demoCvVersions";
+import { DemoCvVersionError, nextDemoCvVersionNumber, renderDemoCvLocales, saveDemoCvVersion } from "../../infrastructure/demoCvVersions";
 import { cvDefaultPdfTemplate, cvPdfTemplateSchema } from "../../infrastructure/generationSchema";
-import { CvPdfIntegrityError, type CvPdfTemplate } from "../../infrastructure/pdfVersions";
+import { CvPdfIntegrityError, type CvPdfTemplate, type CvVersionLanguage } from "../../infrastructure/pdfVersions";
 import type { ProfileRecord } from "../../infrastructure/profileSchema";
 import { cvVersionDefaultName } from "../../infrastructure/versionNames";
 import { ProfilesHeader, ProfileNotice, profileAction } from "./styles";
@@ -40,10 +40,10 @@ function errorKey(error: unknown) {
 }
 
 export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVersions }: Props) {
-  const { t, i18n } = useTranslation("nodiaCv");
+  const { t } = useTranslation("nodiaCv");
   const client = useQueryClient();
   const [profileId, setProfileId] = useState<string | null>(null);
-  const [language, setLanguage] = useState<"es" | "en">(() => i18n.language.startsWith("en") ? "en" : "es");
+  const [previewLanguage, setPreviewLanguage] = useState<CvVersionLanguage | null>(null);
   const [template, setTemplate] = useState<CvPdfTemplate>(cvDefaultPdfTemplate);
   const [aiHintOpen, setAiHintOpen] = useState(false);
   const [naming, setNaming] = useState(false);
@@ -63,13 +63,16 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
     networkMode: "always",
     retry: false,
     gcTime: 0,
-    mutationFn: async (input: { profile: ProfileRecord; template: CvPdfTemplate; language: "es" | "en"; signal: AbortSignal }) => {
-      const generator = await import("../../infrastructure/demoCvPdf");
+    mutationFn: async (input: { profile: ProfileRecord; template: CvPdfTemplate; signal: AbortSignal }) => {
       input.signal.throwIfAborted();
-      const result = await generator.generateDemoCvPdf(input.profile, input);
+      const result = await renderDemoCvLocales(input.profile, input.template, input.signal);
+      const alternateBytes = result.alternate && {
+        buffer: await result.alternate.pdf.arrayBuffer(), sha256: result.alternate.description.sha256,
+      };
       input.signal.throwIfAborted();
       return {
         ...result,
+        alternateBytes,
         profileId: input.profile.id,
         profileRevision: input.profile.revision,
         requestKey: crypto.randomUUID(),
@@ -88,6 +91,7 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
   const prepared = prepare.data;
   const draft = prepared && selected && selected.id === prepared.profileId &&
     selected.revision === prepared.profileRevision ? prepared : undefined;
+  const showingAlternate = draft?.alternate && draft.alternate.language === previewLanguage;
   const nextNumber = useQuery({
     queryKey: ["demo", "cv-version-next-number", naming ? draft?.requestKey : null],
     queryFn: ({ signal }) => nextDemoCvVersionNumber(signal),
@@ -112,6 +116,7 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
     prepare.reset();
     save.reset();
     setNaming(false);
+    setPreviewLanguage(null);
     saveKeys.current.clear();
   }
 
@@ -126,7 +131,7 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
     busyOperation.current = true;
     clearPrepared();
     try {
-      await prepare.mutateAsync({ profile: selected, template, language, signal });
+      await prepare.mutateAsync({ profile: selected, template, signal });
       if (!signal.aborted && canUseDemoData()) sileo.success({ title: t("pdf_prepared") });
     } catch (error) {
       if (!signal.aborted && canUseDemoData()) {
@@ -150,9 +155,10 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
         name,
         profile: { id: selected.id, revision: selected.revision },
         template,
-        language,
+        language: draft.language,
         pdf: new Blob([draft.bytes.buffer], { type: "application/pdf" }),
         description: draft.description,
+        alternate: draft.alternate,
       }, signal });
       if (!signal.aborted && canUseDemoData()) {
         setNaming(false);
@@ -213,12 +219,6 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
               disabled={busy || profiles.isError}
               options={(profiles.data ?? []).map(profile => ({ value: profile.id, label: profile.profile_name }))}
               onChange={next => { setProfileId(next); clearPrepared(); }} fullWidth />
-            <SelectSingleInput label={t("generation_language")} value={language} disabled={busy} clearable={false}
-              options={[
-                { value: "es", label: t("generation_spanish") },
-                { value: "en", label: t("generation_english") },
-              ]}
-              onChange={next => { if (next === "es" || next === "en") { setLanguage(next); clearPrepared(); } }} fullWidth />
             <SelectSingleInput label={t("pdf_template")} value={template} disabled={busy} clearable={false}
               options={cvPdfTemplateSchema.options.map(value => ({ value, label: t(`pdf_templates.${value}`) }))}
               onChange={next => {
@@ -239,8 +239,19 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
       {draft && (
         <Stack component={Paper} variant="outlined" spacing={2} sx={paper}>
           <Typography component="h3" variant="h6">{t("pdf_panel_title")}</Typography>
-          <CvPdfReview key={draft.requestKey} description={draft.description} bytes={draft.bytes}
-            filename="cv-general.pdf" showTextOnOpen />
+          {draft.alternate && (
+            <ToggleButtonGroup exclusive value={showingAlternate ? draft.alternate.language : draft.language}
+              aria-label={t("generation_preview_language")} disabled={busy}
+              onChange={(_event, next: CvVersionLanguage | null) => { if (next) setPreviewLanguage(next); }}>
+              {[draft.language, draft.alternate.language].map(locale => (
+                <ToggleButton key={locale} value={locale} sx={modeButton}>{t(`document_language.${locale}`)}</ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          )}
+          <CvPdfReview key={draft.requestKey + (showingAlternate ? draft.alternate?.language : draft.language)}
+            description={showingAlternate ? draft.alternate!.description : draft.description}
+            bytes={showingAlternate ? draft.alternateBytes ?? null : draft.bytes}
+            filename={`cv-general-${showingAlternate ? draft.alternate?.language : draft.language}.pdf`} showTextOnOpen />
           {save.data ? (
             <ProfilesHeader>
               <Typography role="status" color="text.secondary">{t("version_saved", { number: save.data.version_number })}</Typography>
