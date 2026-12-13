@@ -444,8 +444,10 @@ autorización aisladas para roles específicos.
     [Matriz y resultados](../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md).
   - [ ] **EC-F1-20 comercial · siguiente.** Preparar el artefacto, staging
     y la migración del candidato con compras deshabilitadas.
-    Paquete y ensayo aislado verificados. La CI remota del candidato
-    será la puerta para continuar.
+    Paquete y ensayo aislado verificados. La prueba de instalación
+    limpia incluye `ecommerce_settings` y pasó 47 comprobaciones en
+    PostgreSQL desechable. EC-F1-21 queda sujeto a una CI exitosa
+    del candidato corregido.
     [Recibo local](../evidence/ecommerce-f1-20-commercial-staging-20261212.md) ·
     [Paquete y staging](../features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-20--paquete-staging-y-migración).
   - [ ] **Configuración de Fintoc al final.** Conectar cuentas autorizadas,

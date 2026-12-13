@@ -3,8 +3,9 @@
 **Nodia Ecommerce — EC-F1-20 comercial, 2026-12-12.**
 El candidato SSR sellado sirvió ambas vitrinas en staging aislado.
 Pasaron el ensayo de migración y los recorridos con Fintoc simulado.
-El resultado de CI del candidato publicado determinará el avance a
-EC-F1-21. Compras deshabilitadas y corte estable en pausa.
+La prueba de instalación limpia ya incorpora `ecommerce_settings`
+y pasó sus 47 comprobaciones en PostgreSQL desechable. Sigue la CI
+del candidato corregido. Compras deshabilitadas y corte estable en pausa.
 [Evidencia de staging](../evidence/ecommerce-f1-20-commercial-staging-20261212.md).
 
 **Nodia Ecommerce — EC-F1-19 comercial, 2026-12-12.**

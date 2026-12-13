@@ -164,12 +164,13 @@ try {
       JOIN module_groups g ON g.id=m.module_group_id ORDER BY m.key`),
     [
       { key: 'actions', group_key: 'general_settings' },
+      { key: 'ecommerce_settings', group_key: 'general_settings' },
       { key: 'modules', group_key: 'general_settings' },
       { key: 'nodia_ai', group_key: 'tools' },
       { key: 'roles', group_key: 'general_settings' },
       { key: 'users', group_key: 'general_settings' },
     ],
-    'Migrations register the four Core identities and NodiaAI without granting access',
+    'Migrations register the four Core identities, Ecommerce Settings and NodiaAI',
   );
   checks++;
   const catalog = await db.query(
@@ -239,7 +240,7 @@ try {
       WHERE um.is_active AND m.is_active AND g.is_active AND g.key='general_settings'
       ORDER BY m.key`),
     [{ key: 'actions' }, { key: 'modules' }, { key: 'roles' }, { key: 'users' }],
-    'Bootstrap assigns exactly the four active Core identities, without granting NodiaAI access',
+    'Bootstrap assigns exactly the four active Core identities',
   );
   checks++;
   envs.BOOTSTRAP_SUPER_ADMIN_EMAIL = 'another-owner@example.com';

@@ -111,7 +111,38 @@ en `.tmp/ec-f1-20-commercial/`.
 
 ## Puerta de continuidad
 
-La ejecución local aporta evidencia de staging sintético. La
-ejecución de CI del commit autorizado y su recibo de adopción
-determinan el paso a EC-F1-21. La puesta en servicio del dominio
-estable y las compras reales permanecen en pausa.
+La ejecución local aporta evidencia de staging sintético. El
+candidato publicado es `a8ccf6a9bb3689fdb96b08dc4e25e985e4418244`.
+GitHub generó el paquete SSR en el run `49058362787`, intento 1.
+El ZIP del artefacto `16653160076` coincidió con el SHA-256 oficial
+`fcbda98e43d807137cafa9d15a49bd9ee2268122aedc5fb889422e287eefd2f8`.
+El verificador leyó los 45 archivos sellados y la identidad exacta.
+[Paquete SSR de GitHub](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49058362787/artifacts/16653160076).
+
+Server terminó en `failure` en la comprobación de instalación
+limpia. La aserción de `database-setup.integration.mjs:162`
+comparaba el catálogo inicial con cinco módulos. La migración
+`1794390000000` registra también `ecommerce_settings` en Ajustes.
+La colisión de tabla que figura antes en el log fue inducida por
+el fixture de reversión de Market Lists. El fallo que detiene el
+job es el desajuste del catálogo esperado.
+[Log de Server](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49058362787/job/150904200391).
+
+El 13 de diciembre, hora de Santiago, el run cerró en `failure`.
+Client, la vitrina y los controles de cambios terminaron con éxito.
+El job comercial de staging quedó `skipped` por su dependencia
+de Server. EC-F1-20 queda abierto y EC-F1-21 espera el `success`
+acordado.
+El próximo ajuste es actualizar la prueba de instalación limpia
+para registrar el módulo y comprobar sus permisos. La puesta en
+servicio del dominio estable y las compras reales permanecen en pausa.
+[Nodia CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49058362787).
+
+### Corrección de la instalación limpia, 2026-12-13
+
+El catálogo esperado incluye `ecommerce_settings` bajo
+`general_settings`. El bootstrap conserva sus cuatro asignaciones
+de Core. Node 24.22.2 y PostgreSQL 16 desechable confirmaron las
+47 comprobaciones de la prueba completa, incluyendo Market Lists,
+preservación de datos anteriores, reversión y concurrencia.
+La puerta sigue siendo el resultado de CI del candidato corregido.
