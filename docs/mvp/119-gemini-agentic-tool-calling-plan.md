@@ -387,6 +387,12 @@ El [PR #226](https://github.com/oscarvalenzuela25/Nodia/pull/226)
 quedó en `development` con CI aprobada. En NodiaAI, Carbon en Medio
 cerró la planificación por nombre de proveedor y completó el borrador
 OCR de un PNG. El PDF original agotó el plazo en la etapa independiente
-de extracción. La promoción [PR #225](https://github.com/oscarvalenzuela25/Nodia/pull/225)
-requiere un PDF cotejado y la acreditación productiva del árbol Gemini
-y del SDK activos. [Evidencia del candidato](../evidence/gemini-runtime-pr225-validation-20261213.md).
+de extracción. El usuario acotó el OCR conversacional de Gemini Agentic
+a imágenes para la promoción [PR #225](https://github.com/oscarvalenzuela25/Nodia/pull/225).
+La restricción se aplica al CLI activo y al SDK. Server anuncia PNG,
+JPEG y WebP dentro de los formatos admitidos por cada adaptador. El PDF
+queda disponible para el chat general según su comprobación de formato.
+Una solicitud explícita de OCR con PDF se rechaza antes de la admisión
+y los intentos antiguos se revalidan antes del despacho. La promoción
+requiere CI y acreditación productiva exacta del árbol Gemini y el SDK activos.
+[Evidencia del candidato](../evidence/gemini-runtime-pr225-validation-20261213.md).

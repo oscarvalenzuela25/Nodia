@@ -158,6 +158,12 @@ corregida. Registrar OCR como pendiente de resultado. `/imagen` queda
 bloqueada hasta acreditar un destino de generación en la conexión SDK.
 [Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md).
 
+Para la promoción del 13 de diciembre, cotejar una factura en imagen
+por el CLI y el SDK cuando su sesión esté disponible. Confirmar que el
+OCR anuncia imágenes según el adaptador. Un PDF de factura con solicitud explícita de OCR
+debe recibir un rechazo antes del primer permiso. Un PDF de consulta
+general conserva su acceso por formato verificado.
+
 Para GTC-QA-02, repetir AI-13 con historial sintético cuyo marcador figure
 sólo en un mensaje previo. Comprobar la cita literal y el texto recuperado,
 dos permisos totales y el ACK de compactación anterior al despacho de

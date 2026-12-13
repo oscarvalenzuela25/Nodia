@@ -291,11 +291,14 @@ function useNodiaAiWrite<I, O>(
     onError: (error, variables) => {
       if (!isCurrentScope(variables.scope)) return;
       rememberNodiaAiRateLimit(client, variables.scope, error);
-      if (isAxiosError<{ error?: { code?: unknown } }>(error)
-        && error.response?.status === 409
-        && error.response.data?.error?.code === "nodia_ai:reconciliation_pending") {
+      const conflict = isAxiosError<{ error?: { code?: unknown } }>(error)
+        && error.response?.status === 409 ? error.response.data?.error?.code : undefined;
+      const feedbackKey = conflict === "nodia_ai:reconciliation_pending"
+        ? "nodiaAi:admission_reconciliation_pending"
+        : conflict === "nodia_ai:invoice_ocr_image_required" ? conflict : undefined;
+      if (feedbackKey) {
         if (claimHttpErrorNotification(error)) {
-          sileo.error({ title: i18n.t("nodiaAi:admission_reconciliation_pending") });
+          sileo.error({ title: i18n.t(feedbackKey) });
         }
         return;
       }

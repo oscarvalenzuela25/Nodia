@@ -55,6 +55,71 @@ de Gemini acreditan la instalación. La prueba de generación de CV
 se califica por separado para la conexión, el modelo, el esfuerzo y
 la sesión de cada entorno.
 
+### Renovar una instalación de Gemini CV ya operativa
+
+Usar `renew-cv` cuando el perfil y el helper acreditado ya existen y
+el árbol Gemini cambia. Un reinicio puede dejar el recibo anterior
+fuera de `status` aunque la imagen y el perfil sigan válidos. El
+operador admite cambios de PID y hora de arranque del mismo contenedor.
+Exige que la imagen, la época OAuth y el material probado coincidan.
+
+Comprobar la versión actual por `status` y obtener el SHA-256 del
+recibo protegido sin leerlo en terminal. Preparar un bundle de esquema
+2 desde el commit revisado. Elegir el modelo y esfuerzo de CV desde
+el catálogo confirmado y obtener la ventana de mantenimiento.
+
+```bash
+sudo -n sha256sum /var/lib/nodia-ai-runtime-setup/gemini-cv-sdk-current.json
+sudo -n python3 -I -B /ruta/revisada/rollout-gemini.py renew-cv --execute \
+  --bundle "$bundle" --manifest-sha256 "$manifest_sha256" \
+  --expected-backend-release "$release" --expected-cv-receipt-sha256 "$cv_receipt_sha256" \
+  --model-id "$model_id" --effort-id "$effort_id"
+```
+
+Contrastar los hashes del helper y del receptor instalados con el
+bundle antes de la ventana. La renovación los reutiliza intactos.
+Construye y comprueba la imagen con el SDK fijado antes de entrar en
+mantenimiento. Con los locks de receptor e instalación, vuelve a
+comprobar el recibo anterior, observa el catálogo, drena y cambia la
+imagen con el perfil conservado. Verifica el recibo de la generación
+nueva antes de restaurar el tráfico. La confirmación exige que `status`
+devuelva `gemini_runtime` y `gemini_cv_sdk` con el árbol y la imagen
+del candidato. El login separado de chat SDK conserva su propio flujo.
+
+El diario privado `gemini-rollout-<árbol>` bajo
+`/var/lib/nodia-ai-runtime-setup` incluye `intent.json`, `timers-before.json`
+y los archivos `before-*`. `complete.json` acredita que la entrega
+terminó. Si la validación del candidato falla y ambos contenedores
+siguen identificados, el operador restablece el anterior y vuelve
+a acreditar su PID y hora de arranque con el mismo perfil. Conserva
+el contenedor candidato bajo `nodia-gemini-failed-<árbol12>` y registra
+`recovered.json`. Confirmar por `status` la imagen anterior y su recibo
+vigente. Una falla antes de detener los consumidores restaura los
+timers y el tráfico si el release anterior sigue sano.
+
+Si `failure.json` no indica recuperación, conciliar la fase antes de
+ejecutar otra operación. Bajo los mismos locks, cotejar release,
+mantenimiento, timers, configuración de imagen y los dos contenedores
+contra `intent.json` y los originales.
+
+- En `recover_validation_failure`, confirmar el resultado del rename
+  por el ID del contenedor, la imagen y su estado. Si no se verifica
+  la identidad de ambos lados, conservar el estado y el bloqueo. Si
+  corresponde recuperar la anterior, con consumidores drenados y
+  detenidos, retener el candidato, restablecer el nombre y la
+  configuración anteriores e iniciar Gemini. Capturar el recibo con el
+  helper fijado `capture_attestation` sobre el runtime anterior y la
+  selección del diario. Validar el recibo contra el proceso vivo antes
+  de reabrir los consumidores. Cada reinicio requiere una observación
+  nueva. El archivo anterior permite cotejar material y época.
+- En `restore_consumers`, cotejar ambos recibos con la imagen nueva y
+  verificar la salud local y la identidad de API y Worker. Si el fallo
+  corresponde a timers, recuperar los estados registrados en
+  `timers-before.json` y verificar que coincidan antes de retirar el flag
+  de mantenimiento de esa operación. Después, comprobar la salud
+  pública y los recibos por `status`. Si los recibos o la imagen difieren,
+  conservar el bloqueo y conciliar como una validación fallida.
+
 ### Calificar una selección en el release activo
 
 1. En **Nodia CV → Perfiles**, un superadministrador con sesión vigente

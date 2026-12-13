@@ -1,5 +1,6 @@
 {
   "rate_limited": "Demasiadas solicitudes. Espera un momento antes de volver a intentarlo.",
+  "invoice_ocr_image_required": "Adjunta una imagen PNG, JPEG o WebP para extraer los datos de la factura con Gemini.",
   "invalid_image_generation_request": "Escribe /imagen seguido de una descripción de entre 1 y 8000 bytes UTF-8, sin adjuntar archivos.",
   "invalid_generated_image": "No pudimos validar la imagen recibida del proveedor.",
   "generated_image_storage_unavailable": "No pudimos guardar la imagen generada. Consulta el estado de la conversación antes de solicitar otra."
