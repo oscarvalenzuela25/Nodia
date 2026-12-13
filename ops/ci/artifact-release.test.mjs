@@ -9,6 +9,15 @@ import { captureSource, ciIdentity, confirmCapture, digestFile, forbiddenPackage
 import { pwaFixture } from './fixtures/pwa-assets.mjs';
 
 const rootDirectory = fileURLToPath(new URL('../../', import.meta.url));
+
+test('the source tree shared by DB, Client and Server contains no tracked npm credentials file', () => {
+  // The release jobs inspect the full tree, including sibling applications, only after merge.
+  const paths = execFileSync('git', ['ls-files', '-z', '--', ':(glob)**/.npmrc'], {
+    cwd: rootDirectory, encoding: 'utf8',
+  });
+  assert.equal(paths, '', 'Use npm ci --install-links for local packages instead of tracking .npmrc');
+});
+
 const temporaryRoot = process.env.NODIA_ARTIFACT_TEST_TEMP_ROOT
   ? path.resolve(process.env.NODIA_ARTIFACT_TEST_TEMP_ROOT) : path.join(rootDirectory, '.tmp/ci/artifact-tests');
 fs.mkdirSync(temporaryRoot, { recursive: true });

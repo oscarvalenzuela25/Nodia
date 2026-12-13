@@ -80,6 +80,17 @@ jobs:
       docs_only: ${{ steps.changes.outputs.docs_only }}
       migration_rehearsal: ${{ steps.changes.outputs.migration_rehearsal }}
     steps:
+      - name: Require development as the source of production promotions
+        if: github.event_name == 'pull_request' && github.base_ref == 'master'
+        env:
+          PR_HEAD_REF: ${{ github.head_ref }}
+          PR_HEAD_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+        shell: bash
+        run: |
+          if [[ "$PR_HEAD_REF" != development || "$PR_HEAD_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
+            echo 'Production promotions must originate from development in this repository.' >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -238,7 +249,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.client == 'true'
         run: node ../ops/ci/artifact-release.mjs capture --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-client-artifact" --component client
       - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
+        run: npm ci --install-links --no-audit --no-fund
       - name: Lint without a second typecheck
         run: npm run lint
       - name: Build including the single TypeScript check
@@ -598,7 +609,7 @@ jobs:
             "$COMMERCIAL_STOREFRONT_ARTIFACT" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$STOREFRONT_BUILD_ATTEMPT"
       - name: Install locked dependencies for isolated staging
         run: |
-          npm ci --prefix nodia-client --no-audit --no-fund
+          npm ci --prefix nodia-client --install-links --no-audit --no-fund
           npm ci --prefix nodia-server --include=optional --no-audit --no-fund
           npm ci --prefix "$COMMERCIAL_STOREFRONT_ARTIFACT/app" --omit=dev --ignore-scripts --no-audit --no-fund
           npm ci --prefix ops/lab/ecommerce --ignore-scripts --no-audit --no-fund
@@ -643,7 +654,7 @@ jobs:
           cache: npm
           cache-dependency-path: nodia-db/package-lock.json
       - name: Install locked dependencies
-        run: npm --prefix nodia-db ci --no-audit --no-fund
+        run: npm --prefix nodia-db ci --install-links --no-audit --no-fund
       - name: Check TypeScript
         run: npm --prefix nodia-db run typecheck
       - name: Lint Nodia DB

@@ -211,6 +211,36 @@ class RuntimeDropinGuardTests(unittest.TestCase):
         with self.symlink(environment, target), self.assertRaisesRegex(ValueError, 'unsafe_protected_path'):
             self.host.service_overrides('nodia-api.service', state)
 
+    def test_storefront_and_registered_cv_runtime_share_the_api_inventory(self):
+        self.configure()
+        storefront, _ = self.storefront()
+        value = registry()
+        value['teacher_host'] = {'environment_sha256': 'a' * 64, 'binary_sha512': 'b' * 128}
+        value['codex_cv_runtime'] = {
+            'schema_version': 1, 'source_sha': '1' * 40, 'source_tree_sha': '2' * 40,
+            'binary_sha512': '3' * 128, 'catalog_sha512': '4' * 128, 'manifest_sha256': '5' * 64,
+        }
+        paths = {}
+        templates = {
+            adapter.TEACHER_RUNTIME_NAME: adapter.TEACHER_RUNTIME_TEMPLATE,
+            adapter.CODEX_CV_RUNTIME_NAME: adapter.CODEX_CV_RUNTIME_TEMPLATE,
+        }
+        for unit in adapter.SERVICES:
+            directory = self.units / (unit + '.d')
+            paths[unit] = [str(directory / name) for name in adapter.AI_RUNTIME_HASHES]
+            for name, template in templates.items():
+                dropin = directory / name
+                dropin.write_bytes(template)
+                dropin.chmod(0o644)
+                value['units'][unit][name] = adapter.sha_file(dropin)
+                paths[unit].append(str(dropin))
+        paths['nodia-api.service'].insert(0, str(storefront))
+        self.registry.write_text(json.dumps(value), encoding='utf-8')
+        with patch.object(adapter, 'teacher_runtime_descriptor', return_value=value['teacher_host']), \
+                patch.object(adapter, 'codex_cv_runtime_descriptor', return_value=value['codex_cv_runtime']):
+            for unit in adapter.SERVICES:
+                self.host.service_overrides(unit, {'DropInPaths': ' '.join(paths[unit])})
+
     def test_teacher_extension_pins_environment_and_binary_and_rejects_drift(self):
         self.configure()
         root = self.units.parent
