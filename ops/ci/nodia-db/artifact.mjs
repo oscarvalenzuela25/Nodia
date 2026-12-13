@@ -12,6 +12,8 @@ const markerName = 'nodia-db-build.json';
 const publicRoot = fileURLToPath(new URL('../../../nodia-db/public/', import.meta.url));
 const required = ['index.html', '_headers', 'offline.js', 'favicon-32x32.png', 'assets/404.html',
   'licenses/tweakcn.txt', 'licenses/dbml-parse.txt', 'licenses/lodash-es.txt', 'licenses/luxon.txt', 'licenses/pathe.txt'];
+const tourLicense = 'licenses/driver-js.txt';
+const tourScript = /^assets\/driver\.js-[\w-]{8}\.js$/;
 const asset = /^assets\/[\w-][\w.-]*-[\w-]{8}\.(?:js|css|woff2?)$/;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const encode = value => JSON.stringify(value) + '\n';
@@ -38,7 +40,7 @@ function regularFile(filename, limit) {
 }
 
 // Copy only the inspected bytes. Neither packaging nor deployment executes the candidate.
-function inventory(directory, copyTo) {
+function inventory(directory, { copyTo, packaged = false } = {}) {
   regularDirectory(directory);
   const files = [];
   const paths = new Set();
@@ -53,7 +55,7 @@ function inventory(directory, copyTo) {
         visit(file + '/');
         continue;
       }
-      requireCd(required.includes(file) || (!copyTo && file === markerName) || asset.test(file),
+      requireCd(required.includes(file) || file === tourLicense || (packaged && file === markerName) || asset.test(file),
         'nodia_db_unexpected_static_file');
       const key = file.toLowerCase();
       requireCd(!paths.has(key), 'nodia_db_duplicate_file');
@@ -70,19 +72,24 @@ function inventory(directory, copyTo) {
     }
   }
   visit('');
-  requireCd(required.every(file => paths.has(file)) && (copyTo || paths.has(markerName)) &&
+  requireCd(required.every(file => paths.has(file)) && (!packaged || paths.has(markerName)) &&
     files.some(file => file.path.endsWith('.css')), 'nodia_db_required_file_missing');
+  requireCd(!files.some(file => tourScript.test(file.path)) || paths.has(tourLicense), 'nodia_db_required_file_missing');
   const html = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
   const entry = html.match(/<script[^>]+type="module"[^>]+src="\/(assets\/[^"\s]+\.js)"/)?.[1];
   requireCd(files.some(file => file.path === entry), 'nodia_db_spa_entry_invalid');
   return files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
 }
 
+export function verifyStaticBuild(dist) {
+  inventory(path.resolve(dist));
+}
+
 function manifest(directory, identity, versions) {
   const expected = marker(identity);
   requireCd(fs.readFileSync(path.join(directory, markerName), 'utf8') === encode(expected),
     'nodia_db_marker_invalid');
-  const files = inventory(directory);
+  const files = inventory(directory, { packaged: true });
   const { node, npm, vite } = versions ?? {};
   requireCd([node, npm, vite].every(version => typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version)),
     'nodia_db_build_versions_invalid');
@@ -131,7 +138,7 @@ export function packageArtifact({ dist, out, ...identity }) {
   return stage(out, identity, root => {
     const site = path.join(root, 'site');
     fs.mkdirSync(site);
-    inventory(path.resolve(dist), site);
+    inventory(path.resolve(dist), { copyTo: site });
     fs.writeFileSync(path.join(site, markerName), encode(build), { flag: 'wx' });
     fs.writeFileSync(path.join(root, 'manifest.json'), encode(manifest(site, identity, versions)), { flag: 'wx' });
   });

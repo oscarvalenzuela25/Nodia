@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, readdir, stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { verifyStaticBuild } from "../../ops/ci/nodia-db/artifact.mjs";
 
 const require = createRequire(import.meta.url);
 const output = new URL("../dist/", import.meta.url);
+verifyStaticBuild(fileURLToPath(output));
 const html = await readFile(new URL("index.html", output), "utf8");
 assert.match(html, /<meta name="color-scheme" content="dark light"/);
 const entry = html.match(/<script[^>]+type="module"[^>]+src="\/(assets\/[^"\s]+\.js)"/)?.[1];
@@ -34,12 +37,6 @@ for (const tool of ["driver.js", "FormatDialogs", "visual", "DbmlPanel", "backup
 assert.deepEqual(await readFile(new URL("offline.js", output)), await readFile(new URL("../public/offline.js", import.meta.url)));
 console.log(`Verified offline tools: ${paths.size} files, ${size} bytes.`);
 
-const files = await readdir(output, { recursive: true });
-const runtimeFile = files.find((file) => {
-  const parts = file.split(/[\\/]/);
-  return parts.includes("_worker.js") || parts[0] === "functions";
-});
-assert(!runtimeFile, "The deployment contains only static assets");
 const attribution = await readFile(new URL("licenses/tweakcn.txt", output));
 assert.deepEqual(attribution, await readFile(require.resolve("@nodia/ui-preferences/licenses/tweakcn.txt")));
 for (const [name, path] of Object.entries({

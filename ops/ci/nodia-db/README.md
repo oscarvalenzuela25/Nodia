@@ -66,7 +66,11 @@ Desde la raíz, con Node 24, npm y Python 3, ejecutar
 `node --test ops/ci/nodia-db/*.test.mjs`. Seguir §6.1 para compilar.
 En desarrollo, usar Wrangler del lockfile compartido de
 `ops/ci/ecommerce-pages-tools` con `npm ci --ignore-scripts`.
-Verificar el build con `npm --prefix nodia-db run test:build`.
+Verificar el build con `npm --prefix nodia-db run test:build`. El comando
+inspecciona los mismos archivos estáticos que acepta el empaquetador,
+también en CI de PR. Los builds con recorrido guiado incluyen
+`licenses/driver-js.txt`. Los candidatos anteriores sin el recorrido
+conservan la compatibilidad para conciliación y rollback.
 Para un ensayo sin secretos, generar en un directorio nuevo de laboratorio
 el paquete sintético con el comando del job nodia_db. Servir `site/`
 con `wrangler pages dev`. El ZIP de CI sólo se extrae tras verificar su
