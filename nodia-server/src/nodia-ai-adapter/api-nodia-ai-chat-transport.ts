@@ -434,20 +434,25 @@ function invoiceOcrHandoff(
   const args = apiObject(call.arguments),
     selection = apiObject(result.selection),
     source = apiObject(result.source);
+  const selector = args && Object.keys(args).sort().join(',');
   if (
     call.name !== 'nodia_invoices_ocr' ||
     !args ||
     args.action !== 'request' ||
-    Object.keys(args).sort().join(',') !== 'action,analysis_id,provider_id' ||
     !uuid(args.analysis_id) ||
-    typeof args.provider_id !== 'string' ||
-    !/^[1-9][0-9]{0,18}$/.test(args.provider_id) ||
-    BigInt(args.provider_id) > 9223372036854775807n ||
+    typeof result.provider_id !== 'string' ||
+    !/^[1-9][0-9]{0,18}$/.test(result.provider_id) ||
+    BigInt(result.provider_id) > 9223372036854775807n ||
+    !(selector === 'action,analysis_id,provider_id'
+      ? result.provider_id === args.provider_id
+      : selector === 'action,analysis_id,provider_name' &&
+        typeof args.provider_name === 'string' &&
+        args.provider_name.trim() !== '' &&
+        Array.from(args.provider_name).length <= 255) ||
     Object.keys(result).sort().join(',') !==
       'analysis_id,attachment_id,business_id,compare_prices,comparison_observed_at,provider_id,request_id,review_required,selection,source,status' ||
     result.status !== 'requested' ||
     result.analysis_id !== args.analysis_id ||
-    result.provider_id !== args.provider_id ||
     !uuid(result.request_id) ||
     !uuid(result.business_id) ||
     !uuid(result.attachment_id) ||

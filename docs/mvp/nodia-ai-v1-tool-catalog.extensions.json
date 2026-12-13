@@ -40,11 +40,11 @@
         "schemaPath": "nodia-server/src/nodia-ai-invoice-ocr/contracts/invoice-ocr.json",
         "inputSchema": {
           "definition": "InvoiceOcrInput",
-          "sha256": "daf9d297054173c2c3c794bfc8a1cb5338256c879d8ada2058ab3b1c0065c7c5"
+          "sha256": "9dfe8789ba27c272a352a6c3a71d4460189a51cb56c60d1e65777ab5cff4cffb"
         },
         "outputSchema": {
           "definition": "InvoiceOcrResult",
-          "sha256": "daf9d297054173c2c3c794bfc8a1cb5338256c879d8ada2058ab3b1c0065c7c5"
+          "sha256": "9dfe8789ba27c272a352a6c3a71d4460189a51cb56c60d1e65777ab5cff4cffb"
         },
         "handlerSources": [
           "nodia-server/src/nodia-ai-invoice-ocr/use-case/build-nodia-ai-invoice-ocr-tool.use-case.ts",

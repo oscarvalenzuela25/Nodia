@@ -25,7 +25,7 @@ function fixture() {
   f.attempt.phase = 'dispatch_armed'; f.attempt.ended_at = null; f.attempt.stage_key = 'inference';
   f.attempt.selection_snapshot = f.run.selection_snapshot; f.attempt.runtime_resource_key = 'fixture-profile';
   const business = { id: 'e42c1020-9d88-4b46-9517-c73727a50c05', owner_id: '1' };
-  const provider = { id: '7', business_id: business.id, tax: 0, fields: { code: { value: 'SKU' }, private_key: 'must not cross' } };
+  const provider = { id: '7', business_id: business.id, is_active: true, tax: 0, fields: { code: { value: 'SKU' }, private_key: 'must not cross' } };
   const attachment = { id: '326a38de-e042-4b40-8305-b10239dde721', conversation_id: f.conversation.id, kind: 'image', state: 'ready', retention_epoch: '1', expires_at: expires, generation: '1', media_type: 'image/png', content_hash: 'c'.repeat(64), byte_count: '12', file_name: 'fixture.png', page_count: null };
   const message = { id: f.run.user_message_id, role: 'user', author_id: '1', status: 'sealed', seq: '1', source_scope_manifest: { schema_version: 1, module_routes: ['/business'] } };
   const part = { kind: 'image', text: null, attachment_id: attachment.id };
@@ -47,7 +47,14 @@ function fixture() {
     throw new Error('unexpected repository');
   });
   const query = vi.fn(async () => [] as { id: string }[]);
-  const manager = { query, queryRunner: { isTransactionActive: true }, getRepository: (entity: unknown) => ({ findOneBy: (where: unknown) => find(entity, where), findOne: (options: unknown) => find(entity, options) }) } as unknown as EntityManager;
+  const explicitParts = vi.fn(async (_where: unknown) => [{ text: 'Usa a Comercial A.+ para la factura.' }]);
+  const matchingProviders = vi.fn(async (_options: unknown) => [provider]);
+  const manager = { query, queryRunner: { isTransactionActive: true }, getRepository: (entity: unknown) => ({
+    findOneBy: (where: unknown) => find(entity, where),
+    findOne: (options: unknown) => find(entity, options),
+    ...(entity === NodiaAiMessagePart ? { findBy: explicitParts } : {}),
+    ...(entity === Provider ? { find: matchingProviders } : {}),
+  }) } as unknown as EntityManager;
   const context = { manager, actor: { actorId: '1', isSuperAdmin: false, modules: [{ route: '/business' }] }, moduleRoutes: ['/business'], runId: f.run.id, conversationId: f.conversation.id, attemptId: f.attempt.id, toolCallId: 'a1990d09-5770-41bf-8c31-213596729fda' } as unknown as NodiaAiToolHandlerContext;
   const adapter = { verifyConfiguration: vi.fn(async () => {}) };
   const uc = new SnapshotNodiaAiInvoiceOcrUseCase(f.policy, adapter as never);
@@ -58,7 +65,7 @@ function fixture() {
     const receipt = Object.assign(new NodiaAiToolCall(), { id: context.toolCallId, run_id: f.run.id, conversation_id: f.conversation.id, tool_name: 'nodia_invoices_ocr', state: 'completed', arguments: input, public_result: publicResult, scope_manifest: { invoice_ocr_snapshot: snapshot, invoice_ocr_request_hash: ocrHash(publicResult) } });
     receipts.set(receipt.id, receipt); return receipt;
   }
-  return { ...f, claim, uc, context, input, business, provider, attachment, message, part, find, query, adapter, receipts, prepare, setCollaborator: () => { collaborator = true; } };
+  return { ...f, claim, uc, context, input, business, provider, attachment, message, part, find, query, adapter, receipts, prepare, explicitParts, matchingProviders, setCollaborator: () => { collaborator = true; } };
 }
 describe('SnapshotNodiaAiInvoiceOcrUseCase', () => {
   it('keeps a ready original usable under the live chat after its upload-intent deadline', async () => {
@@ -122,6 +129,42 @@ describe('SnapshotNodiaAiInvoiceOcrUseCase', () => {
     expect(snapshot.preparation_id).toBe(prep.id); expect(snapshot.tax).toBe(0);
     expect(snapshot.provider_fields).toEqual({ code: { value: 'SKU' } });
     expect(f.find.mock.calls.some(([entity, options]) => entity === NodiaAiToolCall && (options as { lock?: { mode: string } }).lock?.mode === 'pessimistic_write')).toBe(true);
+  });
+  it('resolves a supplier named in the current user message and revalidates the pinned ID', async () => {
+    const f = fixture(), prep = await f.prepare(), requestId = '4b49e52d-7013-4df6-b872-26c891b2fa98';
+    f.run.user_message_id = 'new-current-user-message';
+    f.run.input_through_seq = '3';
+    const input = { action: 'request', analysis_id: prep.id, provider_name: 'comercial A.+' };
+    const context = { ...f.context, toolCallId: requestId };
+    const snapshot = await f.uc.capture(input, context);
+    expect(snapshot.provider_id).toBe(f.provider.id);
+    expect(f.explicitParts).toHaveBeenCalledWith({
+      message_id: f.run.user_message_id, conversation_id: f.conversation.id, kind: 'text',
+    });
+    expect(f.matchingProviders).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ business_id: f.business.id, is_active: true }), take: 2,
+    }));
+    f.matchingProviders.mockResolvedValue([{ ...f.provider, id: '15' }]);
+    const receipt = Object.assign(new NodiaAiToolCall(), {
+      id: requestId, run_id: f.run.id, arguments: input, scope_manifest: { invoice_ocr_snapshot: snapshot },
+    });
+    await expect(f.uc.current(receipt, context)).resolves.toEqual(snapshot);
+    expect(f.matchingProviders).toHaveBeenCalledOnce();
+  });
+  it('does not resolve a supplier absent from the current user message, including partial matches', async () => {
+    const f = fixture(), prep = await f.prepare();
+    f.explicitParts.mockResolvedValue([{ text: 'Usa a Comercial Almendras.' }]);
+    await expect(f.uc.capture({
+      action: 'request', analysis_id: prep.id, provider_name: 'Comercial Almendra',
+    }, { ...f.context, toolCallId: 'new-request-id' })).rejects.toThrow('invoice_ocr_provider_not_explicit');
+    expect(f.matchingProviders).not.toHaveBeenCalled();
+  });
+  it.each([0, 2])('requires one active exact match within the business (%s rows)', async count => {
+    const f = fixture(), prep = await f.prepare();
+    f.matchingProviders.mockResolvedValue(Array.from({ length: count }, (_, index) => ({ ...f.provider, id: String(index + 1) })));
+    await expect(f.uc.capture({
+      action: 'request', analysis_id: prep.id, provider_name: 'Comercial A.+',
+    }, { ...f.context, toolCallId: 'new-request-id' })).rejects.toThrow('invoice_ocr_provider_not_unique');
   });
   it('rejects an old original without a preparation reference', async () => {
     const f = fixture(); f.run.input_through_seq = '3'; f.run.user_message_id = 'new-current-user-message';

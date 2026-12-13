@@ -62,9 +62,10 @@ try {
   check('Nest resolves OCR module, Processing, OCR stage and Snapshot without a DI cycle',
     Boolean(snapshots && compiled.get(Processing) && compiled.get(OcrStage) && compiled.get(Port) === ocrPort));
   if (requirePublication) {
-    const [Registry, Knowledge] = await Promise.all([
+    const [Registry, Knowledge, canonicalModuleRoutes] = await Promise.all([
       loadAi('nodia-ai-tools/use-case/nodia-ai-tool-registry.use-case', 'NodiaAiToolRegistryUseCase'),
       loadAi('nodia-ai-context/use-case/load-nodia-ai-knowledge.use-case', 'LoadNodiaAiKnowledgeUseCase'),
+      loadAi('authorization/canonical-module-route', 'canonicalModuleRoutes'),
     ]);
     const registry = compiled.get(Registry), knowledge = compiled.get(Knowledge);
     const registered = registry.get('nodia_invoices_ocr');
@@ -76,10 +77,13 @@ try {
     const routes = ['/nodia-ai', '/business'];
     const selected = knowledge.index(routes).filter(fragment => fragment.id.startsWith(documentId + ':'));
     check('published manifest contains the approved OCR document and business-scoped capability fragment',
-      knowledge.manifest.documents.some(document => document.document_id === documentId && document.revision === 1) && selected.length > 0 &&
+      selected.length > 0 && knowledge.manifest.documents.some(document =>
+        document.document_id === documentId && selected.every(fragment => fragment.document_revision === document.revision)) &&
       knowledge.manifest.fragments.filter(fragment => fragment.document_id === documentId).every(fragment =>
-        fragment.required_module_routes.includes('/business') && fragment.requires.some(requirement =>
-          requirement.capability_id === 'nodia_invoices_ocr' && requirement.revision === 1)));
+        canonicalModuleRoutes(fragment.required_module_routes).includes('/business') && fragment.requires.some(requirement =>
+          requirement.capability_id === 'nodia_invoices_ocr' && requirement.revision === registered.revision &&
+          requirement.input_schema_sha256 === registered.requirement.input_schema_sha256 &&
+          requirement.output_schema_sha256 === registered.requirement.output_schema_sha256)));
     // Feature explanations are loaded by explicit ID; execute(routes) alone loads product_summary fragments.
     const fragmentIds = selected.map(fragment => fragment.id);
     const loaded = knowledge.execute(routes, fragmentIds);
@@ -105,7 +109,7 @@ try {
   await db.query('INSERT INTO business_collaborators(business_id,user_id,is_active) VALUES($1,1,true)', [business]);
   const fields = { code: { value: 'SKU', instructions: 'Synthetic column' }, cost_price: { value: 'NET', instructions: 'Preserve zero' } };
   const [provider] = await db.query("INSERT INTO providers(business_id,name,tax,fields) VALUES($1,'Synthetic chosen supplier',0,$2) RETURNING id::text", [business, fields]);
-  const [foreignProvider] = await db.query("INSERT INTO providers(business_id,name,tax,fields) VALUES($1,'Synthetic foreign supplier',0,'{}') RETURNING id::text", [foreignBusiness]);
+  const [foreignProvider] = await db.query("INSERT INTO providers(business_id,name,tax,fields) VALUES($1,'Synthetic chosen supplier',0,'{}') RETURNING id::text", [foreignBusiness]);
   const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO/a4WQAAAAASUVORK5CYII=', 'base64');
   const contentHash = createHash('sha256').update(bytes).digest('hex'), scope = { schema_version: 1, module_routes: ['/business', '/nodia-ai'] };
   const budget = { schema_version: 1, tool_calls: policy.budget.tool_calls_per_run,
@@ -117,7 +121,7 @@ try {
     const messageId = uuid(), runId = uuid(), jobId = uuid(), attemptId = uuid(), workerId = uuid(), resource = `synthetic-ai42:${chat}:${seq}`;
     await db.query("INSERT INTO nodia_ai_messages(id,conversation_id,seq,role,author_id,client_message_id,status,source_scope_manifest,sealed_at,input_hash) VALUES($1,$2,$3,'user',1,$4,'sealed',$5,now(),$6)", [messageId, chat, seq, uuid(), scope, 'c'.repeat(64)]);
     if (attachmentId) await db.query("INSERT INTO nodia_ai_message_parts(message_id,conversation_id,part_index,kind,text,attachment_id) VALUES($1,$2,0,'image',NULL,$3)", [messageId, chat, attachmentId]);
-    else await db.query("INSERT INTO nodia_ai_message_parts(message_id,conversation_id,part_index,kind,text) VALUES($1,$2,0,'text','Elijo el proveedor comercial indicado.')", [messageId, chat]);
+    else await db.query("INSERT INTO nodia_ai_message_parts(message_id,conversation_id,part_index,kind,text) VALUES($1,$2,0,'text','Elijo a Synthetic Chosen Supplier para el OCR.')", [messageId, chat]);
     await db.query(`INSERT INTO nodia_ai_runs(id,conversation_id,actor_id,user_message_id,selection_snapshot,catalog_version,policy_version,policy_hash,routing_snapshot,budget_snapshot,input_through_seq,state,phase,deadline_at,retention_epoch,context_manifest)
       VALUES($1,$2,1,$3,$4,'synthetic-ai42',$5,$6,$7,$8,$9,'running','inference',now()+interval '10 minutes',1,$10)`,
     [runId, chat, messageId, selection, policy.policyVersion, policy.policyHash,
@@ -175,10 +179,12 @@ try {
   check('pending analysis is recovered privately before the supplier turn', pendingRefs.references.length === 1 && pendingRefs.references[0].analysis_id === first.prep.id && pendingRefs.references[0].provider_id === null);
   await assert.rejects(() => prepareOperation(first.second, { action: 'request', analysis_id: first.prep.id, provider_id: foreignProvider.id }), /invoice_ocr_invalid/);
   check('foreign commercial supplier cannot consume the preparation', (await db.query("SELECT scope_manifest->>'invoice_ocr_consumed_by' AS consumer FROM nodia_ai_tool_calls WHERE id=$1", [first.prep.id]))[0].consumer === null);
-  const request = await prepareOperation(first.second, { action: 'request', analysis_id: first.prep.id, provider_id: provider.id });
+  const request = await prepareOperation(first.second, { action: 'request', analysis_id: first.prep.id, provider_name: 'Synthetic Chosen Supplier' });
   await db.transaction(manager => finishOperation(manager, request));
   const stored = (await db.query('SELECT scope_manifest FROM nodia_ai_tool_calls WHERE id=$1', [request.id]))[0].scope_manifest.invoice_ocr_snapshot;
   assert.deepEqual(stored.provider_fields, fields);
+  check('explicit name resolves the provider within the prepared business despite a foreign namesake',
+    stored.provider_id === provider.id && request.result.provider_id === provider.id);
   check('new turn requests the same original without reattachment and freezes commercial zero/config',
     request.result.analysis_id === first.prep.id && request.result.request_id === request.id && stored.source_user_message_id === first.first.messageId &&
     stored.user_message_id === first.second.messageId && stored.source.attachment_id === first.attachmentId && stored.source.content_hash === contentHash && stored.tax === 0);
