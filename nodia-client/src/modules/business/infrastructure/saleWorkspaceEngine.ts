@@ -241,7 +241,8 @@ export class SaleWorkspaceEngine {
       const localError = this.demo?.errorKey(error);
       const messages = this.demo ? [localError] : axios.isAxiosError<{ message?: unknown }>(error) ? [getServerErrorCode(error), error.response?.data?.message].flat() : [];
       const conflict = messages.includes("business:sale_request_conflict") || messages.includes("business:sale_request_pending");
-      if (messages.includes("business:sale_product_changed") || messages.includes("business:sale_stock_insufficient")) this.catalogConflicts.add(id);
+      if (messages.includes("business:sale_product_changed") || messages.includes("business:sale_stock_insufficient")
+        || messages.includes("business:sale_stock_reserved")) this.catalogConflicts.add(id);
       const wasRejected = this.demo ? !committed : axios.isAxiosError(error) && error.response && error.response.status >= 400 && error.response.status < 500 && error.response.status !== 408;
       if (wasRejected && !conflict) {
         this.replace(id, (entry) => ({ ...entry, pending: null }));

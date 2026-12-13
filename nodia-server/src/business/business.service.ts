@@ -7,6 +7,8 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository, type EntityManager } from 'typeorm';
 import { lockAuthority } from '../authorization/authority-transaction.js';
+import { ecommerceError } from '../ecommerce/ecommerce-errors.js';
+import { readEcommerceReference } from '../ecommerce/ecommerce-reference.js';
 import { Business } from './entities/business.entity.js';
 import { BusinessCollaborator } from './entities/business-collaborator.entity.js';
 import { BusinessAction } from '../business-action/entities/business-action.entity.js';
@@ -331,6 +333,9 @@ export class BusinessService {
     if (String(business.owner_id) !== String(userId) && !(await this.isSuperAdmin(userId, manager)))
       throw new ForbiddenException('Only the business owner can update business details');
     const { translates, ...rest } = updateBusinessDto;
+    if (rest.is_active === false && await readEcommerceReference(manager, id)) {
+      throw ecommerceError(409, 'ECOMMERCE_REFERENCE_BUSINESS_PROTECTED', 'reference_business_protected');
+    }
     Object.assign(business, rest);
     if (translates !== undefined) {
       business.has_description = translates.some(({ key, es, en }) =>

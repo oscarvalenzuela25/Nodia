@@ -1,0 +1,60 @@
+{
+  "revision": "EC-F0-06-lab-1",
+  "acceptsNewOrders": false,
+  "currency": "CLP",
+  "timeZone": "America/Santiago",
+  "taxBpsIncluded": 1900,
+  "termsText": "La compra de ensayo incluye los productos, descuentos, impuestos, entrega y total que figuran en el resumen. Puedes corregirlos antes de aceptar. El pago se realiza en la página del proveedor. Te enviaremos por correo la confirmación del contrato y una copia que puedes guardar. Si el pago queda en revisión, te avisaremos por separado. Puedes solicitar ayuda, retracto, garantía o devolución desde el canal de compra o por el contacto de la tienda. Para productos cubiertos puedes retractarte dentro de diez días desde la recepción, o noventa si omitimos enviar la confirmación escrita. Si el producto falla, puedes solicitar reparación gratuita, cambio o devolución según la garantía legal aplicable. La devolución voluntaria de prueba admite una funda sin uso dentro de siete días de la entrega. Conservas tus derechos legales.",
+  "stores": {
+    "naranjo": {
+      "location": "A-01",
+      "support": "soporte@naranjo.invalid",
+      "fiscalModel": "always_receipt",
+      "zones": [
+        { "destination": "CL/R1/C1", "fee": "1990", "days": [1, 2] },
+        { "destination": "CL/R1/C2", "fee": "2990", "days": [2, 3] }
+      ],
+      "pickup": { "point": "A-01", "fee": "0", "days": [1, 1] },
+      "skus": [
+        { "code": "pan-500g", "units": 5, "grams": 500, "base": 2290, "zones": ["CL/R1/C1"] },
+        { "code": "leche-500ml", "units": 0, "ml": 500, "base": 890 },
+        { "code": "leche-1l", "units": 8, "ml": 1000, "base": 1490, "offer": 1290 }
+      ]
+    },
+    "bruma": {
+      "location": "B-01",
+      "support": "soporte@bruma.invalid",
+      "fiscalModel": "verified_voucher",
+      "zones": [
+        { "destination": "CL/R1/C1", "fee": "2990", "days": [2, 4] }
+      ],
+      "pickup": null,
+      "skus": [
+        { "code": "bandeja", "units": 1, "base": 24990 },
+        { "code": "cojin-arena", "units": 3, "base": 14990 },
+        { "code": "cojin-oliva", "units": 4, "base": 16990 }
+      ]
+    }
+  },
+  "settlement": {
+    "store": "bruma", "currency": "CLP", "captured": "47960", "refunded": "14990",
+    "fee": "400", "withheld": "0", "adjustment": "0", "net": "32570"
+  },
+  "quotes": [
+    {
+      "store": "naranjo", "items": { "pan-500g": 1, "leche-1l": 3 },
+      "method": "CL/R1/C1", "dates": ["2026-12-14", "2026-12-15"],
+      "totals": { "subtotal": "6760", "discount": "600", "shipping": "1990", "net": "6848", "tax": "1302", "total": "8150" }
+    },
+    {
+      "store": "naranjo", "items": { "pan-500g": 1, "leche-1l": 3 },
+      "method": "A-01", "dates": ["2026-12-14", "2026-12-14"],
+      "totals": { "subtotal": "6760", "discount": "600", "shipping": "0", "net": "5176", "tax": "984", "total": "6160" }
+    },
+    {
+      "store": "bruma", "items": { "cojin-arena": 3 },
+      "method": "CL/R1/C1", "dates": ["2026-12-15", "2026-12-17"],
+      "totals": { "subtotal": "44970", "discount": "0", "shipping": "2990", "net": "40303", "tax": "7657", "total": "47960" }
+    }
+  ]
+}

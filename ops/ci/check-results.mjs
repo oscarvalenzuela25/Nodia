@@ -1,7 +1,7 @@
 import { pathToFileURL } from 'node:url';
 
-const FLAGS = ['client', 'server', 'ecommerce', 'nodia_db', 'python', 'native', 'contracts', 'docs', 'ci', 'docs_only'];
-const JOBS = ['changes', 'client', 'server', 'ecommerce', 'nodia_db', 'python', 'native'];
+const FLAGS = ['client', 'server', 'ecommerce', 'ecommerce_commercial', 'nodia_db', 'python', 'native', 'contracts', 'docs', 'ci', 'docs_only'];
+const JOBS = ['changes', 'client', 'server', 'ecommerce', 'ecommerce-commercial', 'nodia_db', 'python', 'native'];
 
 /** A skipped or failed dependency must never turn into a successful required CI check. */
 export function checkResults(needs) {
@@ -14,10 +14,12 @@ export function checkResults(needs) {
   if (!outputs || FLAGS.some((flag) => !['true', 'false'].includes(outputs[flag]))) {
     throw new Error('Change selection outputs are invalid');
   }
+  const commercial = outputs.ecommerce_commercial === 'true';
   const selected = {
-    client: outputs.client === 'true',
-    server: outputs.server === 'true' || outputs.contracts === 'true',
-    ecommerce: outputs.ecommerce === 'true',
+    client: outputs.client === 'true' || commercial,
+    server: outputs.server === 'true' || outputs.contracts === 'true' || commercial,
+    ecommerce: outputs.ecommerce === 'true' || commercial,
+    'ecommerce-commercial': commercial,
     nodia_db: outputs.nodia_db === 'true',
     python: outputs.python === 'true',
     native: outputs.native === 'true',

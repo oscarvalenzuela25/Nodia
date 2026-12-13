@@ -188,7 +188,7 @@ const BusinessDetail: FC = () => {
   const ecommerceScope: EcommerceScope | undefined =
     isSessionValid && user?.id && business && business.id === routeBusinessId && !isError &&
     (ecommerceOwnerControls || business.user_role === "collaborator")
-      ? { businessId: business.id, actorId: user.id, sessionVersion }
+      ? { businessId: business.id, actorId: user.id, sessionVersion, canOpenProduct: business.user_role === "owner" }
       : undefined;
   const canOpenEcommerce = Boolean(ecommerceScope);
   const visibleMarketSections = canOpenEcommerce ? marketSections : marketSections.filter(({ value }) => value !== "ecommerce");

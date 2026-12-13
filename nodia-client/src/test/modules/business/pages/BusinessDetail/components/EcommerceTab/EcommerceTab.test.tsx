@@ -82,6 +82,128 @@ it("opens the overview first, persists subviews in the URL and preserves a brand
   expect(await screen.findByText(/Revisión 2 · Guardado/)).toBeVisible();
 });
 
+it("activates the reference draft and retains its selection and editor through a failed deactivate and retry", async () => {
+  const user = userEvent.setup();
+  useAuthStore.getState().login({ token: "synthetic-token", expiresAt: Date.now() + 60_000, user: { id: actorId, name: "QA" } });
+  const scope = { businessId, actorId, sessionVersion: useAuthStore.getState().sessionVersion };
+  const referenceDetails = { ...store, capabilities: [...store.capabilities, "store:manage"] };
+  let reference = { active: false, version: "1" };
+  const get = vi.spyOn(mainInstance, "get").mockImplementation(async url => {
+    if (url.endsWith("/stores")) return { data: { store: reference.version === "1" ? null : store, reference } };
+    if (url.endsWith(storeId)) return { data: { store: referenceDetails } };
+    if (url.endsWith("/content")) return { data: { draft } };
+    throw new Error("Unexpected Ecommerce read");
+  });
+  const write = vi.spyOn(mainInstance, "request")
+    .mockImplementationOnce(async config => {
+      reference = { active: true, version: "2" };
+      return { data: { requestKey: config.headers?.["Idempotency-Key"], store, draft, reference } };
+    })
+    .mockRejectedValueOnce(new Error("No response"))
+    .mockImplementationOnce(async config => {
+      reference = { active: false, version: "3" };
+      return { data: { requestKey: config.headers?.["Idempotency-Key"], reference } };
+    })
+    .mockImplementationOnce(async config => {
+      reference = { active: true, version: "4" };
+      return { data: { requestKey: config.headers?.["Idempotency-Key"], reference } };
+    });
+  const router = createMemoryRouter([{
+    path: "/business/:id", element: <EcommerceTab {...scope} businessName={store.displayName} ownerControls />,
+  }], { initialEntries: ["/business/" + businessId + "?section=ecommerce&ecommerceView=domains"] });
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+
+  await user.click(await screen.findByRole("button", { name: "Activar Ecommerce" }));
+  const setup = within(await screen.findByRole("dialog", { name: "Activar Ecommerce" }));
+  await user.type(setup.getByRole("textbox", { name: /idioma de la tienda/i }), "es-CL");
+  await user.type(setup.getByRole("textbox", { name: /moneda/i }), "CLP");
+  await user.type(setup.getByRole("textbox", { name: /zona horaria/i }), "America/Santiago");
+  await user.click(setup.getByRole("button", { name: "Activar Ecommerce" }));
+
+  expect(await screen.findByText("Ecommerce activado")).toBeVisible();
+  expect(screen.getByText("Compras deshabilitadas")).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Inicio" })).toHaveAttribute("aria-selected", "true");
+  expect(screen.queryByRole("tab", { name: "Dominios" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Activar tienda" })).not.toBeInTheDocument();
+  expect(get).not.toHaveBeenCalledWith(expect.stringMatching(/\/domains$/), expect.anything());
+  expect(write).toHaveBeenNthCalledWith(1, expect.objectContaining({
+    method: "POST", url: expect.stringMatching(/\/ecommerce\/stores$/),
+    data: { businessId, displayName: store.displayName, defaultLocale: "es-CL", baseCurrency: "CLP",
+      timeZone: "America/Santiago", templateKey: "standard" },
+  }));
+
+  await user.click(await screen.findByRole("button", { name: "Editar contenido" }));
+  const background = await screen.findByRole("textbox", { name: "Color de fondo" });
+  await waitFor(() => expect(background).toBeEnabled());
+  await user.clear(background);
+  await user.type(background, "#fff5dd");
+
+  await user.click(screen.getByRole("button", { name: "Desactivar Ecommerce" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "Desactivar Ecommerce" }));
+  await user.click(dialog.getByRole("button", { name: "Desactivar Ecommerce" }));
+  const retry = await dialog.findByRole("button", { name: /recuperar/i });
+  expect(screen.getByText("Ecommerce activado")).toBeInTheDocument();
+  await user.click(retry);
+
+  expect(await screen.findByText("Ecommerce desactivado")).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Color de fondo" })).toHaveValue("#fff5dd");
+  expect(write.mock.calls[2]?.[0]).toEqual(write.mock.calls[1]?.[0]);
+  expect(write).toHaveBeenNthCalledWith(2, expect.objectContaining({
+    method: "PUT",
+    data: { businessId, active: false, expectedVersion: "2" },
+    headers: { "Idempotency-Key": expect.any(String) },
+  }));
+
+  const reactivate = screen.getByRole("button", { name: "Activar Ecommerce" });
+  await waitFor(() => expect(reactivate).toBeEnabled());
+  await user.click(reactivate);
+  const activate = within(await screen.findByRole("dialog", { name: "Activar Ecommerce" }));
+  await user.click(activate.getByRole("button", { name: "Activar Ecommerce" }));
+  expect(await screen.findByText("Ecommerce activado")).toBeVisible();
+  expect(screen.getByRole("textbox", { name: "Color de fondo" })).toHaveValue("#fff5dd");
+  expect(write).toHaveBeenNthCalledWith(4, expect.objectContaining({
+    method: "PUT", data: { businessId, active: true, expectedVersion: "3" },
+  }));
+});
+
+it("reads the current reference before showing a creation receipt that predates deactivation", async () => {
+  const user = userEvent.setup();
+  useAuthStore.getState().login({ token: "synthetic-token", expiresAt: Date.now() + 60_000, user: { id: actorId, name: "QA" } });
+  const scope = { businessId, actorId, sessionVersion: useAuthStore.getState().sessionVersion };
+  let finishRead: (() => void) | undefined;
+  const get = vi.spyOn(mainInstance, "get")
+    .mockResolvedValueOnce({ data: { store: null, reference: { active: false, version: "1" } } })
+    .mockImplementation(async url => {
+      if (url.endsWith("/stores")) return new Promise(resolve => {
+        finishRead = () => resolve({ data: { store, reference: { active: false, version: "3" } } });
+      });
+      if (url.endsWith(storeId)) return { data: { store } };
+      throw new Error("Unexpected Ecommerce read");
+    });
+  vi.spyOn(mainInstance, "request").mockImplementationOnce(async config => ({
+    data: { requestKey: config.headers?.["Idempotency-Key"], store, draft, reference: { active: true, version: "2" } },
+  }));
+  const router = createMemoryRouter([{
+    path: "/business/:id", element: <EcommerceTab {...scope} businessName={store.displayName} ownerControls />,
+  }], { initialEntries: ["/business/" + businessId + "?section=ecommerce"] });
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+
+  await user.click(await screen.findByRole("button", { name: "Activar Ecommerce" }));
+  const setup = within(await screen.findByRole("dialog", { name: "Activar Ecommerce" }));
+  await user.type(setup.getByRole("textbox", { name: /idioma de la tienda/i }), "es-CL");
+  await user.type(setup.getByRole("textbox", { name: /moneda/i }), "CLP");
+  await user.type(setup.getByRole("textbox", { name: /zona horaria/i }), "America/Santiago");
+  await user.click(setup.getByRole("button", { name: "Activar Ecommerce" }));
+
+  await waitFor(() => expect(finishRead).toBeDefined());
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText("Ecommerce activado")).not.toBeInTheDocument();
+  finishRead?.();
+  expect(await screen.findByRole("button", { name: "Editar contenido" })).toBeEnabled();
+  expect(screen.getByText("Ecommerce desactivado")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Activar Ecommerce" })).toBeEnabled();
+});
+
 it.each([true, false])("opens catalog imports only for a delegated writer (%s)", async canWrite => {
   // Resolve the real chunk before timing the authorization and activation interactions.
   if (canWrite) await import("../../../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/CatalogTransferView");
@@ -100,6 +222,7 @@ it.each([true, false])("opens catalog imports only for a delegated writer (%s)",
   }], { initialEntries: [`/business/${businessId}?section=ecommerce${canWrite ? "" : "&ecommerceView=transfers"}`] });
   render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
   await screen.findByRole("tab", { name: "Publicaciones" });
+  expect(screen.queryByRole("tab", { name: "Inventario" })).not.toBeInTheDocument();
   expect(read).not.toHaveBeenCalledWith(expect.stringContaining("/imports"), expect.anything());
 
   if (canWrite) {
@@ -111,4 +234,38 @@ it.each([true, false])("opens catalog imports only for a delegated writer (%s)",
     expect(screen.queryByRole("tab", { name: "Transferencia de catálogo" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Configuración" })).toHaveAttribute("aria-selected", "true");
   }
+});
+
+it("guards a direct inventory link and drops private balances on grant revocation", async () => {
+  await import("../../../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/InventoryView");
+  const user = userEvent.setup();
+  useAuthStore.getState().login({ token: "synthetic-token", expiresAt: Date.now() + 60_000, user: { id: actorId, name: "QA" } });
+  const scope = { businessId, actorId, sessionVersion: useAuthStore.getState().sessionVersion };
+  let granted = true;
+  vi.spyOn(mainInstance, "get").mockImplementation(async url => {
+    if (url.endsWith("/stores") || url.endsWith(storeId)) return { data: { store: {
+      ...store, capabilities: ["store:read", "inventory:read"],
+    } } };
+    if (!url.endsWith("/inventory")) throw new Error("Unexpected Ecommerce read");
+    if (!granted) throw { isAxiosError: true, response: { status: 403 } };
+    return { data: {
+      businessId, storeId, observedAt: "2026-12-12T18:21:00.000Z", nextCursor: null,
+      items: [{
+        productId: "7", variantId: "caebd265-1a6f-4c7b-bc48-a9505b6ae04d", name: "Lentejas", code: null,
+        measurementUnit: "kg", locationId: "86e32c07-ec83-4265-ada8-d45cc782e14c",
+        recordedBalanceMillis: "1250", heldMillis: "1000", availableMillis: "250",
+        isSellable: false, reasonCode: "INSUFFICIENT",
+      }],
+    } };
+  });
+  const router = createMemoryRouter([{
+    path: "/business/:id", element: <EcommerceTab {...scope} businessName={store.displayName} ownerControls={false} />,
+  }], { initialEntries: [`/business/${businessId}?section=ecommerce&ecommerceView=inventory`] });
+  render(<QueryClientProvider client={new QueryClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  expect(await screen.findByText("Lentejas")).toBeVisible();
+  expect(screen.queryByRole("link", { name: /Abrir producto/ })).not.toBeInTheDocument();
+  granted = false;
+  await user.click(screen.getByRole("button", { name: "Actualizar" }));
+  await waitFor(() => expect(screen.queryByText("Lentejas")).not.toBeInTheDocument());
+  expect(screen.getByRole("alert")).toBeVisible();
 });

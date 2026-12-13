@@ -1,8 +1,10 @@
 import type { StorefrontSnapshot } from "./contract";
-import { categorySlug, listingSlug, searchCursor, searchSort, variantId } from "./catalog-contract";
+import { categorySlug, collectionSlug, listingSlug, searchCursor, searchSort, variantId } from "./catalog-contract";
 import type {
-  CatalogCategory, CatalogPageData, CatalogProduct, CatalogSearchData, CatalogSort,
+  CatalogCategory, CatalogCollection, CatalogDiscoveryCursor, CatalogDiscoveryPage,
+  CatalogPageData, CatalogProduct, CatalogSearchData, CatalogSort,
 } from "./catalog-contract";
+import { readCatalogFilters, writeCatalogFilters, type CatalogFilter } from "./catalog-filters";
 
 export const storefrontPaths = {
   home: "/",
@@ -16,6 +18,7 @@ export type StorefrontPageKey = keyof typeof storefrontPaths;
 type OptionalPage = "about" | "contact" | "faq";
 const optionalPages: OptionalPage[] = ["about", "contact", "faq"];
 export const storefrontSearchPath = "/buscar";
+export const catalogBatchPath = "/catalogo/lote";
 
 export function visibleStorefrontPages(content: StorefrontSnapshot["content"]): StorefrontPageKey[] {
   return ["home", "products", ...optionalPages.filter(page => content[page] != null)];
@@ -35,10 +38,14 @@ export interface SearchFilters {
   cursor?: string;
 }
 
+export type CatalogListingRoute = {
+  number: number | null;
+  filters?: NonNullable<ReturnType<typeof readCatalogFilters>>;
+} & ({ page: "products" } | { page: "category" | "collection"; slug: string });
+
 export type StorefrontRoute =
   | { page: "home" | OptionalPage }
-  | { page: "products"; number: number | null }
-  | { page: "category"; slug: string; number: number | null }
+  | CatalogListingRoute
   | { page: "product"; slug: string; variant: string | null | undefined }
   | { page: "search"; filters: SearchFilters; invalid: boolean };
 
@@ -48,6 +55,13 @@ function numberFrom(params: URLSearchParams): number | null {
   if (duplicate !== undefined || !/^[1-9]\d{0,15}$/.test(page)) return null;
   const number = Number(page);
   return Number.isSafeInteger(number) ? number : null;
+}
+
+function catalogRoute(params: URLSearchParams) {
+  const filters = readCatalogFilters(params);
+  return filters ? {
+    number: 1, filters: { ...filters, invalid: filters.invalid || params.has("page") },
+  } : { number: numberFrom(params) };
 }
 
 function searchRoute(params: URLSearchParams): Extract<StorefrontRoute, { page: "search" }> {
@@ -74,7 +88,7 @@ function searchRoute(params: URLSearchParams): Extract<StorefrontRoute, { page: 
 
 export function storefrontRoute(url: URL): StorefrontRoute | undefined {
   const page = storefrontPage(url.pathname);
-  if (page === "products") return { page, number: numberFrom(url.searchParams) };
+  if (page === "products") return { page, ...catalogRoute(url.searchParams) };
   if (page) return { page };
   const pathname = url.pathname.replace(/\/$/, "");
   if (pathname === storefrontSearchPath) return searchRoute(url.searchParams);
@@ -88,9 +102,15 @@ export function storefrontRoute(url: URL): StorefrontRoute | undefined {
       : duplicate === undefined ? variantId.safeParse(requested).data?.toLowerCase() ?? null : null;
     return { page: "product", slug: listing.data, variant };
   }
-  const [prefix, slug] = pathname.slice(1).split("/");
-  if (prefix === "categorias" && pathname === "/categorias/" + slug && categorySlug.safeParse(slug).success) {
-    return { page: "category", slug, number: numberFrom(url.searchParams) };
+  const grouping = /^\/(categorias|colecciones)\/([^/]+)$/.exec(pathname);
+  if (grouping) {
+    const [, prefix, slug] = grouping;
+    if (prefix === "categorias" && categorySlug.safeParse(slug).success) {
+      return { page: "category", slug, ...catalogRoute(url.searchParams) };
+    }
+    if (prefix === "colecciones" && collectionSlug.safeParse(slug).success) {
+      return { page: "collection", slug, ...catalogRoute(url.searchParams) };
+    }
   }
 }
 
@@ -101,6 +121,16 @@ export function productPath(slug: string, variant?: string) {
 export function catalogPath(page: number, category?: string) {
   const path = category ? "/categorias/" + category : storefrontPaths.products;
   return page > 1 ? path + "?page=" + page : path;
+}
+
+export function collectionPath(slug: string, page = 1) {
+  const path = "/colecciones/" + slug;
+  return page > 1 ? path + "?page=" + page : path;
+}
+
+export function catalogSelectionPath(path: string, filters: readonly CatalogFilter[]) {
+  const params = writeCatalogFilters(new URLSearchParams(), filters).toString();
+  return params ? path + "?" + params : path;
 }
 
 export function searchParams(filters: SearchFilters, cursor?: string) {
@@ -119,8 +149,9 @@ export function searchPath(filters: SearchFilters, cursor?: string) {
 
 export function storefrontPath(route: StorefrontRoute) {
   switch (route.page) {
-    case "products": return catalogPath(route.number ?? 1);
-    case "category": return catalogPath(route.number ?? 1, route.slug);
+    case "products": return catalogSelectionPath(catalogPath(route.number ?? 1), route.filters?.values ?? []);
+    case "category": return catalogSelectionPath(catalogPath(route.number ?? 1, route.slug), route.filters?.values ?? []);
+    case "collection": return catalogSelectionPath(collectionPath(route.slug, route.number ?? 1), route.filters?.values ?? []);
     case "product": return productPath(route.slug, route.variant ?? undefined);
     case "search": return searchPath(route.filters, route.filters.cursor);
     default: return storefrontPaths[route.page];
@@ -128,6 +159,7 @@ export function storefrontPath(route: StorefrontRoute) {
 }
 
 export interface StorefrontFrame {
+  lab?: boolean;
   host: string;
   storeId: string;
   revision: string;
@@ -139,12 +171,23 @@ export interface StorefrontFrame {
 
 type Section = StorefrontSnapshot["content"]["home"];
 
+export type CatalogListView = StorefrontFrame & {
+  page: "products" | "category" | "collection";
+  section: Section;
+  category?: CatalogCategory;
+  collection?: CatalogCollection;
+  collections?: CatalogCollection[];
+  categories: CatalogCategory[];
+  catalog?: CatalogPageData | CatalogDiscoveryPage | CatalogDiscoveryCursor;
+  filters?: readonly CatalogFilter[];
+  filterProblem?: "invalid" | "unavailable";
+};
+
 export type StorefrontView = StorefrontFrame & (
   | { page: "home"; section: Section; categories: CatalogCategory[] }
   | { page: "about"; section: NonNullable<StorefrontSnapshot["content"]["about"]> }
   | { page: "contact"; section: NonNullable<StorefrontSnapshot["content"]["contact"]> }
   | { page: "faq"; section: NonNullable<StorefrontSnapshot["content"]["faq"]> }
-  | { page: "products" | "category"; section: Section; category?: CatalogCategory; categories: CatalogCategory[]; catalog: CatalogPageData }
   | { page: "product"; product: CatalogProduct; selectedVariant: string }
   | { page: "search"; filters: SearchFilters; results?: CatalogSearchData; problem?: "invalid" | "expired" }
-);
+) | CatalogListView;

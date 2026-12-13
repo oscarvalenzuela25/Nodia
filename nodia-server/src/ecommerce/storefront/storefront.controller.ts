@@ -37,6 +37,7 @@ export class StorefrontController {
     schema: { type: 'string', pattern: storefrontKeyPattern.source },
   })
   @ApiHeader({ name: STOREFRONT_COMPOSITION_HEADER, required: false, schema: { enum: [String(storefrontCompositionVersion)] } })
+  @ApiHeader({ name: 'X-Nodia-Storefront-Discovery', required: false, schema: { enum: ['1'] } })
   @ApiOkResponse({
     description: 'Published snapshot or canonical destination for an active alias',
     schema: {
@@ -52,7 +53,8 @@ export class StorefrontController {
   read(
     @Headers(STOREFRONT_HOST_HEADER) host: unknown,
     @Headers(STOREFRONT_COMPOSITION_HEADER) composition: unknown,
+    @Headers('X-Nodia-Storefront-Discovery') discovery: unknown,
   ): Promise<StorefrontBootstrapDto | StorefrontAliasDto> {
-    return this.bootstrap.execute(host, composition);
+    return this.bootstrap.execute(host, composition, discovery);
   }
 }

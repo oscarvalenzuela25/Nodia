@@ -13,6 +13,7 @@ import { writeEcommerceAudit } from '../ecommerce-audit.js';
 import { EcommerceAuthority } from '../ecommerce-authority.service.js';
 import { runEcommerceCommand } from '../ecommerce-command.js';
 import { ecommerceError } from '../ecommerce-errors.js';
+import { setEcommerceReferenceActivation } from '../ecommerce-reference.js';
 import { hasEcommerceStoreAdministration } from '../ecommerce-store-grants.js';
 import {
   assertEcommerceStoreConfigured, assertEcommerceVersion, requireEcommerceStore,
@@ -68,9 +69,15 @@ export class EcommerceStoreDraftUseCase {
           });
         }
         const draft = projectEcommerceDraft(await loadEcommerceDraft(scope, store.id));
+        const reference = scope.reference
+          ? await setEcommerceReferenceActivation(scope, scope.reference, store.id, true)
+          : undefined;
         return {
           storeId: store.id,
-          result: { requestKey, store: { ...store, businessId, state: 'draft' as const, version: '1' as const }, draft },
+          result: {
+            requestKey, store: { ...store, businessId, state: 'draft' as const, version: '1' as const }, draft,
+            ...(reference && { reference }),
+          },
         };
       }),
     );

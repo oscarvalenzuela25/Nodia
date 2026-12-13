@@ -160,7 +160,7 @@ export function ContentReviewDialog({
               <Typography component="h3" variant="h6">{t("business:ecommerce.publication_history")}</Typography>
               <Typography variant="body2">
                 {current ? t("business:ecommerce.content_current_revision", { revision: current.revision })
-                  : t("business:ecommerce.publication_missing")}
+                  : t("business:ecommerce.store_publication_missing")}
               </Typography>
               {publicUrl && <Button component="a" href={publicUrl} target="_blank" rel="noopener noreferrer" variant="outlined"
                 sx={{ alignSelf: { sm: "start" } }}>{t("business:ecommerce.open_storefront")}</Button>}

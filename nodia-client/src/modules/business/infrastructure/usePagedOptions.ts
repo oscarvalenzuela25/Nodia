@@ -4,7 +4,7 @@ import useAuth from "../../../hooks/useAuth";
 import { getProviders, getInvoices } from "./services";
 import { getDemoInvoices } from "./demoBusinessAccountingReads";
 import { listDemoSuppliers } from "./demoSuppliers";
-import { isDemoPreviewEnabled } from "../../../routes/demoPolicy";
+import { canUseDemoMarketData } from "../../../demo/demoQuerySync";
 import type { GetProvidersResponse } from "./types";
 
 const useSearch = () => {
@@ -19,7 +19,7 @@ const useSearch = () => {
 };
 
 export const usePagedProviderOptions = (businessId: string, enabled = true, options: { useOcrOnly?: boolean; actorScope?: readonly [string, number]; demo?: boolean } = {}) => {
-  const { isDemo, isSessionActive, sessionVersion } = useAuth();
+  const { isSessionActive, sessionVersion } = useAuth();
   const { search, setSearch } = useSearch();
   const useOcrOnly = options.useOcrOnly === true;
   const query = useInfiniteQuery({
@@ -30,7 +30,7 @@ export const usePagedProviderOptions = (businessId: string, enabled = true, opti
       ? listDemoSuppliers(businessId, { page: pageParam, limit: 50, search }, signal)
       : getProviders({ page: pageParam, limit: 50, q: { business_id_eq: businessId, name_cont: search || undefined, ...(useOcrOnly ? { use_ocr_eq: true } : {}), s: "name asc" } }),
     getNextPageParam: (page) => page.meta.page < page.meta.total_pages ? page.meta.page + 1 : undefined,
-    enabled: (options.demo ? isDemoPreviewEnabled(isDemo) && !useOcrOnly : isSessionActive) && enabled && !!businessId,
+    enabled: (options.demo ? canUseDemoMarketData() && !useOcrOnly : isSessionActive) && enabled && !!businessId,
     ...(options.demo ? { networkMode: "always" as const, retry: false, meta: { errorNotification: "handled-locally" } } : {}),
   });
   const providers = (query.data?.pages.flatMap((page) => page.data) ?? []).filter(provider => !useOcrOnly || provider.use_ocr === true);
@@ -38,7 +38,7 @@ export const usePagedProviderOptions = (businessId: string, enabled = true, opti
 };
 
 export const usePagedInvoiceCodeOptions = (businessId: string, enabled = true, demo = false) => {
-  const { isDemo, isSessionActive, sessionVersion } = useAuth();
+  const { isSessionActive, sessionVersion } = useAuth();
   const { search, setSearch } = useSearch();
   const query = useInfiniteQuery({
     queryKey: demo ? ["demo", "invoices", "options", sessionVersion, businessId, search] : ["invoices", "options", businessId, search],
@@ -48,7 +48,7 @@ export const usePagedInvoiceCodeOptions = (businessId: string, enabled = true, d
       return demo ? getDemoInvoices(businessId, params, signal) : getInvoices(params);
     },
     getNextPageParam: (page) => page.meta.page < page.meta.total_pages ? page.meta.page + 1 : undefined,
-    enabled: (demo ? isDemoPreviewEnabled(isDemo) : isSessionActive) && enabled && !!businessId,
+    enabled: (demo ? canUseDemoMarketData() : isSessionActive) && enabled && !!businessId,
     ...(demo ? { networkMode: "always" as const, retry: false, meta: { errorNotification: "handled-locally" } } : {}),
   });
   return { isFetching: query.isFetching, isLoading: query.isLoading, isError: query.isError, refetch: query.refetch, fetchNextPage: query.fetchNextPage, hasNextPage: query.hasNextPage, setSearch, options: Array.from(new Set(query.data?.pages.flatMap((page) => page.data.map((invoice) => invoice.code).filter((code): code is string => typeof code === "string" && code.trim().length > 0)) ?? [])) };

@@ -80,6 +80,12 @@ export const SearchJump = styled(NavLink)(({ theme }) => ({
   paddingInline: theme.spacing(1.5),
 }));
 
+export const CartLink = styled(NavLink)(({ theme }) => ({
+  marginLeft: "auto",
+  borderRadius: 8, paddingInline: theme.spacing(1.5),
+  background: theme.palette.primary.main, color: theme.palette.primary.contrastText,
+}));
+
 export const PageBody = styled("main")(({ theme }) => ({
   boxSizing: "border-box",
   maxWidth: "78rem",

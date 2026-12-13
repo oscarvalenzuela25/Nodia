@@ -328,7 +328,10 @@ describe("BusinessDetail Page", () => {
     expect(ecommerce).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: "Ecommerce" })).toBeVisible();
     expect(getEcommerceStore).toHaveBeenCalledExactlyOnceWith({
-      businessId: mockBusiness.id, actorId: "42", sessionVersion: useAuthStore.getState().sessionVersion,
+      businessId: mockBusiness.id,
+      actorId: "42",
+      sessionVersion: useAuthStore.getState().sessionVersion,
+      canOpenProduct: false,
     }, expect.any(AbortSignal));
 
     const collaboratorsTab = screen.getByRole("tab", { name: /Colaboradores/i });

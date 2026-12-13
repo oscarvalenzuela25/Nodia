@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mainInstance } from "../../../../../../../../config/api";
 import { apiPath } from "../../../../../../../../config/apiPath";
-import { getEcommerceStore } from "../../../../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/services";
+import { activateReferenceStoreCommand, getEcommerceStore, sendEcommerceCommand } from "../../../../../../../../modules/business/pages/BusinessDetail/components/EcommerceTab/infrastructure/services";
 
 const scope = {
   actorId: "test-actor",
@@ -36,4 +36,33 @@ describe("getEcommerceStore", () => {
     get.mockResolvedValueOnce({ data: { store: { ...store, businessId: "f1fc18d5-23fa-4c10-a327-73932e9a518d" } } });
     await expect(getEcommerceStore(scope, signal)).rejects.toThrow("does not match the requested business");
   });
+
+  it("reads the inactive reference selection and rejects an impossible active selection before setup", async () => {
+    const get = vi.spyOn(mainInstance, "get");
+    const { signal } = new AbortController();
+    const reference = { active: false, version: "1" };
+    get.mockResolvedValueOnce({ data: { store: null, reference } });
+    await expect(getEcommerceStore(scope, signal)).resolves.toEqual({ store: null, reference });
+    get.mockResolvedValueOnce({ data: { store: null, reference: { ...reference, active: true } } });
+    await expect(getEcommerceStore(scope, signal)).rejects.toThrow();
+  });
+});
+
+it("sends the exact scoped reference intent and validates the returned selection", async () => {
+  const command = activateReferenceStoreCommand({ ...scope, storeId: store.id }, { active: true, version: "2" });
+  const requestKey = "9ff0ee13-ac7a-4bde-bc01-342a18fe7829";
+  const reference = { active: false, version: "3" };
+  const request = vi.spyOn(mainInstance, "request").mockResolvedValue({ data: { requestKey, reference } });
+  await expect(sendEcommerceCommand(scope, command, requestKey)).resolves.toEqual(reference);
+  expect(command.recoverByReplay).toBe(true);
+  expect(request).toHaveBeenCalledExactlyOnceWith({
+    method: "PUT",
+    url: apiPath("/ecommerce/stores/" + store.id + "/reference-activation"),
+    data: { businessId: scope.businessId, active: false, expectedVersion: "2" },
+    headers: { "Idempotency-Key": requestKey },
+    expectedAuthSessionVersion: scope.sessionVersion,
+  });
+  expect(() => command.parse({ requestKey, reference: { active: true, version: "3" } }, requestKey)).toThrow();
+  expect(() => command.parse({ requestKey, reference: { active: false, version: "2" } }, requestKey)).toThrow();
+  expect(() => command.parse({ requestKey, reference }, "1407f76e-7c09-4e03-8ae7-89ed96b2b093")).toThrow();
 });

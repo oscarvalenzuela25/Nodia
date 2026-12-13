@@ -1,10 +1,10 @@
 import { sameEpoch } from "./catalog-cache-policy.mjs";
 import { pagesProjectHost } from "./pages-hosts.mjs";
 
-export const stableFunctionRoutes = ["/buscar", "/productos", "/productos/*", "/categorias/*"];
-const catalogPath = /^\/(?:productos|categorias)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const stableFunctionRoutes = ["/buscar", "/productos", "/productos/*", "/categorias/*", "/colecciones/*", "/catalogo/lote"];
+const catalogPath = /^\/(?:productos|categorias|colecciones)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const reservedPath = /^\/(?:(?:carrito|checkout)(?:[./]|$)|__ecommerce-withdrawn\/|_worker\.js(?:\/|$)|_routes\.json(?:\/|$))/;
-const queryParameter = new Map([["productos", "variante"], ["categorias", "page"]]);
+const queryParameter = new Map([["productos", "variante"], ["categorias", "page"], ["colecciones", "page"]]);
 
 function statusResponse(status, headers = {}) {
   return new Response(null, {
@@ -15,8 +15,11 @@ function statusResponse(status, headers = {}) {
 
 const unavailable = () => statusResponse(503, { "Retry-After": "5" });
 
-function queryDocument(path, url) {
-  if (path === "/buscar") return true;
+function queryDocument(path, url, staticPaths) {
+  if (path === "/buscar" || path === "/catalogo/lote") return true;
+  if (path.startsWith("/colecciones/") && !staticPaths.has(path)) return true;
+  if ((path === "/productos" || /^\/(?:categorias|colecciones)\//.test(path)) &&
+      [...url.searchParams.keys()].some(key => key.startsWith("f."))) return true;
   const parameter = path === "/productos" ? "page" : queryParameter.get(path.split("/", 2)[1]);
   return parameter !== undefined && url.searchParams.has(parameter);
 }
@@ -62,12 +65,12 @@ export function createStablePagesWorker({ scope, routes, withdrawnRoutes, create
       if (withdrawn.has(document)) return statusResponse(404);
       const isCatalog = document === "/productos" || catalogPath.test(document);
       const isSearch = document === "/buscar";
-      if (isCatalog && !publicPaths.has(document)) return statusResponse(404);
-      const catalogArea = /^\/(?:productos|categorias|buscar)(?:\/|\.|$)/.test(path);
+      if (isCatalog && !document.startsWith("/colecciones/") && !publicPaths.has(document)) return statusResponse(404);
+      const catalogArea = /^\/(?:productos|categorias|colecciones|buscar)(?:\/|\.|$)/.test(path);
       if (catalogArea && !isCatalog && !isSearch) return statusResponse(404);
 
       try {
-        if (!queryDocument(document, target)) {
+        if (!queryDocument(document, target, publicPaths)) {
           const response = await env.ASSETS.fetch(new Request(target, { method: request.method, signal: request.signal }));
           return await respond(response, request, { noindex: !canonicalHost || response.status >= 400 });
         }

@@ -98,3 +98,11 @@ export const VariantLinks = styled("ul")(({ theme }) => ({
     },
   },
 }));
+
+export const AddItem = styled("button")(({ theme }) => ({
+  background: theme.palette.primary.main, color: theme.palette.primary.contrastText,
+  font: "inherit", fontWeight: 700, border: 0, borderRadius: 8, padding: theme.spacing(1.5, 3),
+  minHeight: 48, cursor: "pointer",
+  "&:disabled": { opacity: 0.65, cursor: "progress" },
+  [theme.breakpoints.down("sm")]: { width: "100%" },
+}));

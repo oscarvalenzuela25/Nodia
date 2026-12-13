@@ -28,6 +28,94 @@ Solicitar oferta o contrato por fecha, entidad y modalidad para contrastar comis
 
 El concepto de F1 es un comercio por compra con liquidación en su propia cuenta. Pagos repartidos entre vendedores, retención o movimiento de fondos, suscripciones, tarjetas guardadas y captura diferida requieren sus propios análisis de contrato, riesgo, alcance y ciclo de vida.
 
+### Fintoc en Chile
+
+EC-F1-12A prioriza Fintoc por solicitud del usuario. El [laboratorio](../../evidence/ecommerce-f1-12a-fintoc-local-20261212.md)
+usa un servidor local con datos inventados y reproduce las formas de
+tarjeta y transferencia en la solicitud. Se aplaza la configuración
+de cuentas hasta el cierre del desarrollo. No hay coste, abono, límite
+ni método habilitado acreditado para un cliente de Nodia.
+
+- La [versión de API](https://docs.fintoc.com/api/fintoc-api/authentication)
+  se envía por solicitud. Las [claves de prueba](https://docs.fintoc.com/guides/resources/test-mode)
+  determinan el entorno. El adaptador no admite modo real.
+- El [alta](https://docs.fintoc.com/api/payments-api/checkout-sessions/checkout-sessions-create)
+  fija vencimiento explícito. Fintoc admite [idempotencia de POST](https://docs.fintoc.com/api/fintoc-api/idempotent-requests)
+  y puede retirar la clave después de 24 h. Evitar recreaciones tardías.
+- La [lectura actual](https://docs.fintoc.com/api/payments-api/checkout-sessions/checkout-sessions-get)
+  comprueba identidad e importe antes de [expirar](https://docs.fintoc.com/api/payments-api/checkout-sessions/checkout-sessions-expire).
+  El [estado del pago](https://docs.fintoc.com/guides/payments/accept-a-payment)
+  puede seguir pendiente tras terminar el checkout. Los [reembolsos](https://docs.fintoc.com/guides/payments/fintoc-collect-payments/payment-initiation-refunds)
+  requieren verificación independiente.
+- [EC-F1-12B](../../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md) consulta el
+  [intento de pago](https://docs.fintoc.com/api/payments-api/payment-intents/payment-intents-get)
+  que indica la sesión. Conserva el estado de origen junto con el resultado
+  normalizado. Se limita a `card` y `bank_transfer` en CLP de prueba.
+  Entre los [motivos de error](https://docs.fintoc.com/api/payments-api/payment-intents/payment-intent-error-reason),
+  `unresolved_final_status` exige conciliación. El abandono del navegador
+  sin respuesta del proveedor deja el resultado pendiente de verificación.
+
+En [EC-F1-12C](../../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md), la
+[firma](https://docs.fintoc.com/guides/resources/webhooks-walkthrough/webhooks-validating)
+se calcula con HMAC-SHA256 sobre el tiempo Unix, un punto y el cuerpo
+original. El laboratorio admite cinco minutos de desfase en ambos sentidos.
+Se filtran los [eventos](https://docs.fintoc.com/api/main-resources/events-reference/types-of-events)
+de sesión finalizada o expirada y de intento pendiente, aprobado,
+rechazado, fallido o expirado. El [contrato de entrega](https://docs.fintoc.com/guides/resources/webhooks-walkthrough/webhooks-creating-guide)
+exige una respuesta 2xx. En modo de prueba contempla hasta tres intentos
+en tres horas. El ensayo controla el momento de las reentregas y verifica
+[deduplicación](https://docs.fintoc.com/guides/resources/webhooks-walkthrough/webhooks-good-practices)
+sin suscribir cuentas.
+
+El [ensayo de D y E](../../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md) utiliza
+[alta de reembolsos](https://docs.fintoc.com/api/payments-api/refunds/refunds-create)
+y [consulta por ID](https://docs.fintoc.com/api/payments-api/refunds/refunds-get)
+bajo `/v1/refunds`, manteniendo sesiones e intentos en v2. La
+[guía de reembolsos](https://docs.fintoc.com/guides/payments/fintoc-collect-payments/payment-initiation-refunds)
+describe saldos separados para tarjeta y transferencia. El laboratorio
+trata `created`, `pending` e `in_progress` como no definitivos.
+El límite de recuperación de 23 horas y los importes de las comisiones
+son parámetros de prueba. Quedan pendientes los costos, el calendario
+de abonos y la reconciliación con datos reales por cuenta.
+
+### Calificación EC-F0-05
+
+Webpay Plus estándar REST v1.2 pasó alta, retorno alojado,
+confirmación, consulta, rechazo, reversa y anulación parcial en el
+sandbox de Transbank. Repetir el alta produjo otro token. Se eligió
+como candidato de EC-F1-12. La caducidad local conserva la
+observación hasta resolver el intento. El sandbox conservó el estado
+`INITIALIZED` a los 680 s.
+[Resultados](../../evidence/ecommerce-f0-05-payment-qualification-20261212.md) ·
+[Decisión propuesta](../../architecture/decisions/ADR-134-ecommerce-first-payment-lane.md).
+
+| Etapa | Checkout Pro Preferencias | Checkout Pro Orders |
+| --- | --- | --- |
+| Alta y lanzamiento | `POST /checkout/preferences` con `external_reference` e ítems CLP. La referencia indica `init_point` también en prueba. La creación carece de una clave de idempotencia documentada. | `POST /v1/orders` con `X-Idempotency-Key`, referencia externa, modo `manual` y `type=online`. Guardar `Order.id` y `checkout_url`. El contrato de alta describe un conflicto de clave ya usada; recuperar con la misma intención. |
+| Vigencia y medios | `expires` y `expiration_date_from/to` definen el intervalo de la preferencia. Calificar medios, cuotas e intentos pendientes por cuenta. | `expiration_time` admite una duración ISO 8601. Si falta, la referencia documenta 1 h en sandbox y 24 h en producción para `created`. Calificar la duración de cobro y los medios que permita la cuenta. |
+| Señales y estado | El retorno GET y el webhook `payment` permiten iniciar lectura por `GET /v1/payments/{id}`. Buscar por referencia y confirmar con GET. La guía indica usar el simulador del panel para notificaciones de pago de prueba. | El retorno GET y el webhook de órdenes permiten iniciar lectura por `GET /v1/orders/{id}`. La búsqueda acota por fechas y referencia. Obtener orden, transacciones, cuenta, moneda, estado e importe. |
+| Cierre y devolución | Cancelar el pago elegible con `PUT /v1/payments/{id}`. `POST /v1/payments/{id}/refunds` con clave y monto oportuno, y consulta del efecto por ID. | Cancelar con `POST /v1/orders/{id}/cancel` en estado admitido. `POST /v1/orders/{id}/refund` total o parcial con clave por efecto. Las referencias ES y EN difieren en el código HTTP del reembolso. |
+
+[Alta de Preferencias](https://www.mercadopago.cl/developers/es/reference/online-payments/checkout-pro-preferences/create-preference/post) ·
+[Notificaciones de Preferencias](https://www.mercadopago.cl/developers/en/docs/checkout-pro-preferences/payment-notifications?scope=prod) ·
+[Alta de Orders](https://www.mercadopago.cl/developers/es/reference/online-payments/checkout-pro/create-order/post) ·
+[Guía de Orders](https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/create-order?scope=prod) ·
+[Consulta de Orders](https://www.mercadopago.cl/developers/es/reference/online-payments/checkout-pro/get-order/get) ·
+[Reembolsos de Orders](https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/refunds-cancellations?scope=prod).
+
+La cuenta de Mercado Pago requiere credencial de prueba ligada a su
+aplicación y modo de prueba comprobable. Las guías de Orders difieren
+en credenciales, obligatoriedad de referencia, captura y reembolso.
+Los dos carriles conservan la calificación por cuenta pendiente.
+Confirmar firma por aplicación y el tópico emitido antes de
+acreditar un webhook. Correlacionar el recurso autoritativo con
+cuenta, entorno, moneda, importe y referencia. Comisiones, abonos,
+liquidación y contracargos requieren el contrato y los reportes del
+comercio.
+[Pruebas Orders](https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/integration-test-introduction?scope=prod) ·
+[Firma y notificaciones](https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/resources/notifications/webhooks?scope=prod) ·
+[Reportes](https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/additional-content/reports/introduction?scope=prod).
+
 ## Despacho, retiro y devoluciones
 
 F1 puede operar con un origen de stock por tienda, tarifas configuradas por comuna o zona y opción de retiro propia si el comercio dispone de un punto operativo. Antes de confirmar, mostrar método, costo desglosado, rango de entrega con unidad de días y fecha de disponibilidad para retiro cuando corresponda. Guardar dirección, origen, tarifa, promesa y versión de la política en el pedido. Una comuna sin cobertura debe quedar claramente identificada antes del pago. Si cambia el carrito, domicilio o método, recalcular la cotización y presentar el total para confirmación. [Decreto 6, arts. 9 a 13](https://www.bcn.cl/leychile/navegar?idNorma=1165504).
@@ -47,18 +135,32 @@ F2 puede añadir cotización, etiquetas, estados y devoluciones mediante conecto
 - El SII identifica 19 % como tasa general de IVA. Validar afectación o exención de los productos y del despacho, redondeo, descuentos y devoluciones con el responsable tributario del comercio. La cotización y el pedido fijan moneda, base, tasa, impuesto y total por componente para poder reconciliar el documento. [Tasa general](https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_0572.htm).
 - El SII contempla dos modelos declarados de boleta y comprobante de pago electrónico. El documento que corresponde depende del modelo, la modalidad de pago y la validez del comprobante. Verificar con el comercio qué se emite, quién reporta, cómo se entrega el documento y cómo aparece en el Registro de Compras y Ventas. Un comprobante de confirmación de Nodia queda identificado como tal. [Modelo de emisión](https://www.sii.cl/destacados/boleta_electronica_voucher/index.html) · [Res. Ex. SII 176](https://www.sii.cl/normativa_legislacion/resoluciones/2020/reso176.pdf) · [Duplicaciones en el Registro de Compras y Ventas](https://www.sii.cl/preguntas_frecuentes/bol_electr_vtas_serv/001_380_7865.htm).
 - Para F1, aceptar el circuito tributario que ya opera el comercio si se comprueba emisión o documentación en plazo, entrega, conciliación, anulaciones y corrección. Automatizar con la solución del comercio o un emisor habilitado cuando el volumen lo justifique. El SII distingue sus sistemas gratuitos y los de mercado o propios. En estos últimos se certifican los DTE que se pretende emitir. Evaluar por separado boletas, facturas, notas de crédito o débito y guías de despacho según la operación piloto. [Facturación electrónica](https://www.sii.cl/servicios_online/1039-como_fact_elect-1182.html) · [Certificación de DTE](https://www.sii.cl/portales/facturaelectronica_inf/inscripcion_fe016.html).
-- Referenciar en Nodia el documento efectivo y su estado con RUT emisor, tipo, folio, total, identificador externo, entregado al comprador y vínculo a ajustes. Probar pedido con documento válido, rechazo, duplicado, timeout tras emisión y devolución total o parcial. Usar idempotencia según proveedor y conciliar antes de volver a emitir. Para el alcance omnicanal, validar también las reglas de representación en ventas presenciales y el caso de pedido online pagado al retirar si se incorpora. [Res. Ex. SII 12 de 2025](https://www.sii.cl/normativa_legislacion/resoluciones/2025/reso12.pdf).
+- Referenciar en Nodia el documento efectivo y su estado con RUT emisor, tipo, folio, total, identificador externo, entregado al comprador y vínculo a ajustes. Probar pedido con documento válido, rechazo, duplicado, timeout tras emisión y devolución total o parcial. Usar idempotencia según proveedor y conciliar antes de volver a emitir. Para el alcance omnicanal, validar también las reglas de representación en ventas presenciales y el caso de pedido online pagado al retirar si se incorpora. La [Res. Ex. SII 53 de 2025](https://www.sii.cl/normativa_legislacion/resoluciones/2025/reso53.pdf) dejó sin efecto la 12 de 2025.
+
+### Contrastes para el perfil comercial del 2026-12-12
+
+- Registrar el modelo vigente a la fecha de cada venta con constancia del comercio. La [nómina del SII](https://www.sii.cl/servicios_online/3532-administradores_operadores.html) identifica al operador. Para compras a distancia verificar la representación efectiva del comprobante, emisor, fecha y total, considerando las menciones que se pueden omitir. Un estado de autorización del PSP no acredita entrega ni validez fiscal. [Res. 76 de 2021, apartado 1 e)](https://www.sii.cl/normativa_legislacion/resoluciones/2021/reso76.pdf#page=3).
+- Comprobar tipo de comprador y operación para resolver procedencia de factura antes de aceptar el pago. [Criterio del SII sobre el artículo 53](https://www.sii.cl/normativa_legislacion/jurisprudencia_administrativa/ley_impuesto_ventas/2017/ja1788.htm). Distinguir traslado posterior a boleta, documento emitido junto a la entrega y retiro directo. Verificar guía sin venta vinculada en el primer caso y revisar transporte propio o de terceros. [Circular 19 de 2022, II.2](https://www.sii.cl/normativa_legislacion/circulares/2022/circu19.pdf#page=2) · [Res. 144 de 2026, apartados 14 a 19](https://www.sii.cl/normativa_legislacion/resoluciones/2026/reso144.pdf#page=6).
+- Documentar la anulación del voucher o la nota de crédito aplicable y comprobar el RCV. Separar el ajuste por devolución de la corrección por duplicidad boleta/voucher. Para rebaja de débito por bienes devueltos con restitución, validar el plazo general de seis meses desde entrega acreditada y las excepciones. [Res. 176 de 2020, 1 B](https://www.sii.cl/normativa_legislacion/resoluciones/2020/reso176.pdf#page=3) · [Res. 76 de 2021, 1 b](https://www.sii.cl/normativa_legislacion/resoluciones/2021/reso76.pdf#page=2) · [Circular 19 de 2022](https://www.sii.cl/normativa_legislacion/circulares/2022/circu19.pdf).
 
 ## Consumo, privacidad y comunicaciones
 
 | Comprobación | Implicación para F1 |
 | --- | --- |
 | Información precontractual en ecommerce | Publicar la identidad y contacto del vendedor, consignar el rol del operador cuando proceda, presentar características esenciales, precio total, costos y plazo de entrega o retiro, disponibilidad, garantía, retracto y soporte. Permitir revisar y corregir el resumen antes de aceptar, y acceder a los términos en formato almacenable o imprimible. Conservar la versión aceptada y remitir confirmación escrita con copia íntegra y legible del contrato según el art. 12 A. [Decreto 6](https://www.bcn.cl/leychile/navegar?idNorma=1165504) · [DFL 3, texto de la Ley 19.496](https://www.bcn.cl/leychile/navegar?idNorma=1160403). |
-| Retracto en compras a distancia | En la regla general de venta de productos, contabilizar desde la recepción y permitir ejercerlo por el mismo medio empleado para contratar. El plazo general es de 10 días y se extiende a 90 cuando falta la confirmación escrita del art. 12 A. Las excepciones se revisan por categoría y se comunican antes del contrato y el pago según corresponda. Registrar solicitud, fecha de entrega, resolución y devolución dentro de las condiciones aplicables. [Art. 3 bis](https://www.bcn.cl/leychile/navegar?idNorma=1160403) · [Decreto 52 sobre exclusiones](https://www.bcn.cl/leychile/navegar?idNorma=1206144). |
-| Garantía legal | Para bienes y causales cubiertas, el consumidor puede optar por reparación, cambio o devolución dentro del plazo legal de seis meses desde la recepción, con las reglas específicas del art. 21. Un reclamo registra la opción solicitada, la evidencia, el responsable y el seguimiento. Usar motivos y plazos diferenciados para garantía, retracto y política comercial. [Arts. 19 a 21](https://www.bcn.cl/leychile/navegar?idNorma=1160403) · [Fiscalización de SERNAC](https://www.sernac.cl/portal/604/w3-article-89178.html). |
+| Precio por unidad de medida | Validar tamaño del vendedor, presentación y excepciones por producto. El reglamento exceptúa a vendedores microempresa. Cuando aplica, usar la misma unidad comparable por tipo, con las reglas especiales de categoría. Mostrar el precio por medida junto al de venta en el mismo campo visual y en plataformas con caracteres de al menos la mitad de su altura. Comprobar cada oferta vigente sin alterar la unidad de stock. [Decreto 38, arts. 2 a 11](https://www.bcn.cl/leychile/navegar?idNorma=1209198). |
+| Retracto en compras a distancia | En la regla general de venta de productos, contabilizar desde la recepción y permitir ejercerlo por el mismo medio empleado para contratar. El plazo general es de 10 días y se extiende a 90 cuando falta la confirmación escrita del art. 12 A. Las excepciones se revisan por categoría y se comunican antes del contrato y el pago según corresponda. Registrar solicitud, fecha de entrega y resolución. Restituir sin retenciones cuanto antes y antes de 45 días desde la comunicación cuando proceda. [Art. 3 bis](https://www.bcn.cl/leychile/navegar?idNorma=1160403) · [Decreto 52 sobre exclusiones](https://www.bcn.cl/leychile/navegar?idNorma=1206144). |
+| Garantía legal | Para bienes y causales cubiertas, el consumidor puede optar por reparación, cambio o devolución dentro del plazo legal de seis meses desde la recepción, con las reglas específicas del art. 21. Revisar en particular los plazos para perecibles y la regla de cómputo para devolución del precio. Un reclamo registra la opción solicitada, la evidencia, el responsable y el seguimiento. Usar motivos y plazos diferenciados para garantía, retracto y política comercial. [Arts. 19 a 21](https://www.bcn.cl/leychile/navegar?idNorma=1160403) · [Fiscalización de SERNAC](https://www.sernac.cl/portal/604/w3-article-89178.html). |
 | Protección de datos y transición legal | Aplicar el régimen vigente de la Ley 19.628 y sus derechos. La reforma de la Ley 21.719 fue diferida al **15 de octubre de 2027** por la Ley 21.855, publicada el 23 de noviembre de 2026. Preparar desde F1 un inventario de tratamientos y proveedores, roles, finalidades, bases, plazos de retención, responsables de solicitudes, transferencias internacionales y respuesta a incidentes. Definir y acordar los encargos, acceso, subencargos y eliminación. Evaluar el impacto cuando el perfil de riesgo lo requiera. [Régimen previo de la Ley 19.628](https://www.bcn.cl/leychile/navegar?idNorma=141599&idVersion=2023-05-09) · [Ley 21.719 consolidada](https://www.bcn.cl/leychile/navegar?f=2026-12-01&i=1209272) · [Ley 21.855](https://www.bcn.cl/leychile/navegar?idNorma=1230520&idParte=10619184&idVersion=2026-11-23). |
 | Correo transaccional | Plantillas y remitente por tienda, dominio verificado, DKIM, SPF y alineación DMARC, envíos duraderos desde Server y trazabilidad del documento o estado comunicado. Validar entrega, rebote, reenvío autorizado y supresión operativa. Amazon SES documenta identidades verificadas, eventos y salida del sandbox. La selección se hace tras evaluar el servicio que ya usa Nodia y la necesidad de identidad por marca. [Identidad, autenticación y acceso productivo en SES](https://docs.aws.amazon.com/ses/latest/dg/getting-started-sending.html). |
 | Marketing, SMS y mensajería | Diferenciar mensajes imprescindibles para cumplir la compra de campañas y recuperación comercial. Guardar evidencia de la habilitación del canal, identificar al remitente y aplicar solicitudes de suspensión antes del siguiente envío promocional. F2 califica SMS o mensajería con un remitente autorizado y las condiciones de la red y del prestador en Chile. [Art. 28 B y suspensión](https://www.sernac.cl/portal/609/w3-article-52798.html) · [SUBTEL sobre comunicaciones masivas](https://www.subtel.gob.cl/prefijos-unicos/). |
+
+El [perfil EC-F0-06](implementation/commerce-pilot-profile.md#datos-y-avisos)
+separa acceso, destino y conservación por finalidad. Acreditar habilitación
+legal o autorización expresa e informada por escrito cuando corresponda y
+documentar el mandato de tratamiento. Escalar antes de dos días hábiles
+sin pronunciamiento, supuesto que habilita el recurso del artículo 16.
+[Ley 19.628, arts. 4, 8 y 12 a 16](https://www.bcn.cl/leychile/navegar?idNorma=141599).
 
 Resolver con el comercio y sus responsables qué datos hacen falta para entregar, cobrar, emitir documentos, atender devoluciones y responder derechos. La compra invitada puede tener seguimiento con acceso limitado al pedido y caducidad. Las solicitudes de acceso, rectificación y eliminación requieren autenticación del solicitante y trazabilidad. Cuando un dato deba conservarse por una obligación aplicable, restringir el acceso y registrar su plazo. Al salir un cliente, exportar con autorización por negocio y aplicar el calendario pactado a copias de trabajo y respaldos.
 

@@ -99,7 +99,7 @@ test('storefront code and lockfile select Ecommerce and storefront prose selects
   f.write('nodia-ecommerce/app/root.tsx');
   const head = f.commit();
   const result = classifyChanges({ repo: f.repo, base, head });
-  assert.deepEqual(checks.filter(check => result[check]), ['ecommerce']);
+  assert.deepEqual(checks.filter(check => result[check]), ['ecommerce', 'ecommerce_commercial']);
   f.write('nodia-ecommerce/AGENTS.md');
   assert.equal(classifyChanges({ repo: f.repo, base: head, head: f.commit() }).docs_only, true);
 });
@@ -153,11 +153,34 @@ test('Ecommerce backend contracts select storefront integration without selectin
     'nodia-server/test/fixtures/business-cash-http.fixture.mjs',
   ]) {
     const result = classifyPaths([{ status: 'M', paths: [name] }]);
-    assert.deepEqual(checks.filter(check => result[check]), ['server', 'ecommerce', 'contracts'], name);
+    assert.deepEqual(checks.filter(check => result[check]), ['server', 'ecommerce', 'ecommerce_commercial', 'contracts'], name);
     assert.deepEqual(result.reasons.ecommerce, ['ecommerce_backend_contract'], name);
   }
   const unrelated = classifyPaths([{ status: 'M', paths: ['nodia-server/src/user/user.service.ts'] }]);
   assert.deepEqual(checks.filter(check => unrelated[check]), ['server', 'contracts']);
+});
+
+test('the commercial gate follows Market, auth, clean installation and the lab', () => {
+  for (const [name, selected] of [
+    ['nodia-client/src/modules/business/pages/BusinessDetail/BusinessDetail.tsx', ['client', 'ecommerce_commercial']],
+    ['nodia-client/src/store/authStore.tsx', ['client', 'ecommerce_commercial']],
+    ['nodia-client/src/translate/es/business.json', ['client', 'ecommerce_commercial']],
+    ['nodia-client/src/modules/teacher/Teacher.tsx', ['client']],
+    ['nodia-server/src/auth/auth.guard.ts', ['server', 'ecommerce_commercial', 'contracts']],
+    ['nodia-server/test/database-setup.integration.mjs', ['server', 'ecommerce_commercial', 'contracts']],
+    ['ops/lab/ecommerce/commercial-candidate.browser.mjs', ['ecommerce_commercial']],
+    ['ops/lab/ecommerce/package-lock.json', ['ecommerce_commercial']],
+    ['ops/lab/ecommerce/README.md', ['docs']],
+  ]) {
+    const result = classifyPaths([{ status: 'M', paths: [name] }]);
+    assert.deepEqual(checks.filter(check => result[check]), selected, name);
+    assert.equal(result.docs_only, selected[0] === 'docs', name);
+  }
+});
+
+test('the shared demo channel selects both browser consumers', () => {
+  const result = classifyPaths([{ status: 'M', paths: ['shared/ecommerce/demo-channel.ts'] }]);
+  assert.deepEqual(checks.filter(check => result[check]), ['client', 'ecommerce']);
 });
 
 test('requirements and text fixtures inside components activate their owning checks', t => {

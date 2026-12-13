@@ -16,7 +16,7 @@ const stableOrigin = 'https://' + stableHost;
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const productId = /^[1-9][0-9]{0,19}$/;
 const listingPath = /^\/productos\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const documentRoute = /^\/(?:productos|categorias|paginas)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const documentRoute = /^\/(?:productos|categorias|colecciones|paginas)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const mediaRoute = /(?:src|href|content)="(?:https:\/\/[^/"\s]+)?(\/media\/[a-f0-9-]{36}\/[a-f0-9]{64})"/g;
 const previousMediaRoute = /^\/media\/[a-f0-9-]{36}\/[a-f0-9]{64}$/;
 const withdrawalTarget = /^\/__ecommerce-withdrawn\/[a-f0-9]{16}$/;
@@ -190,11 +190,11 @@ function publicFileRoute(filename) {
 }
 
 async function dynamicProbes(site, files) {
-  const queryLinks = /href="(\/(?:productos(?:\/[a-z0-9-]+)?|categorias\/[a-z0-9-]+)\?(?:page=[0-9]+|variante=[a-f0-9-]+))"/g;
+  const queryLinks = /href="(\/(?:productos(?:\/[a-z0-9-]+)?|(?:categorias|colecciones)\/[a-z0-9-]+)\?(?:page=[0-9]+|variante=[a-f0-9-]+))"/g;
   const found = new Map();
   for (const file of files) {
     const route = publicFileRoute(file.path);
-    if (route !== '/productos' && !/\/(?:productos|categorias)\/[a-z0-9-]+$/.test(route ?? '')) continue;
+    if (route !== '/productos' && !/\/(?:productos|categorias|colecciones)\/[a-z0-9-]+$/.test(route ?? '')) continue;
     const html = await fs.readFile(path.join(site, file.path), 'utf8');
     for (const [, target] of html.matchAll(queryLinks)) {
       const kind = target.includes('?page=') ? 'page' : 'variant';

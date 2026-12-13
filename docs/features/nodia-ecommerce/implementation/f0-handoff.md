@@ -1,5 +1,8 @@
 # EC-F0-07 — Cierre de administración y vitrina
 
+El [cierre comercial del 2026-12-12](f0-commerce-handoff.md) continúa
+desde este hito y fija la entrada a EC-F1-09.
+
 Cierre técnico del 2026-12-10 en `codex/nodia-ecommerce-f0-implementation`,
 sobre el candidato `9a960d6c3` y la base `origin/development`
 `4ff848bfb`. El alcance reúne la administración privada y los

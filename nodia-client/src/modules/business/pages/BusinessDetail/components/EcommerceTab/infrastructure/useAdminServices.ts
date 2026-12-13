@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { StoreDetail } from "../adminSchemas";
 import type { StoreScope } from "../types";
 import { listDomains, listStaff, readStoreDetail } from "./adminServices";
+import type { EcommerceStoreResponse } from "./services";
 import { assertEcommerceSession, ecommerceKeys, useActiveEcommerce } from "./useServices";
 import type { QueryClient } from "@tanstack/react-query";
 
@@ -61,9 +62,10 @@ export function updateStoreDetailCache(client: QueryClient, scope: StoreScope, s
   const source = client.setQueryData<StoreDetail>(ecommerceKeys.detail(scope), previous =>
     previous && BigInt(previous.version) > BigInt(store.version) ? previous : store);
   if (source) {
-    client.setQueryData<{ store: { id: string; businessId: string; displayName: string } | null }>(
-      ecommerceKeys.store(scope), { store: { id: source.id, businessId: source.businessId, displayName: source.displayName } },
-    );
+    client.setQueryData<EcommerceStoreResponse>(ecommerceKeys.store(scope), previous => ({
+      ...previous,
+      store: { id: source.id, businessId: source.businessId, displayName: source.displayName },
+    }));
   }
   void client.invalidateQueries({ queryKey: ecommerceKeys.detail(scope), exact: true });
 }

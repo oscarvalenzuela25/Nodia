@@ -41,7 +41,7 @@ export async function withBusinessCashHttpLab(configuration, run) {
 }
 
 export async function withBusinessHttpLab(
-  { database, port, marker, migrations, business, otherBusiness, modules },
+  { database, port, marker, migrations, business, otherBusiness, modules, seedAuthority: installAuthority = true },
   run,
 ) {
   const container =
@@ -172,7 +172,7 @@ export async function withBusinessHttpLab(
 
   async function startHttp(
     settings,
-    { imports = [], controllers = [], providers = [], overrides = [], configureApp } = {},
+    { imports = [], controllers = [], providers = [], overrides = [], configureApp, onReady } = {},
   ) {
     const builder = Test.createTestingModule({
       imports: [
@@ -221,6 +221,7 @@ export async function withBusinessHttpLab(
     await app.listen(0, '127.0.0.1');
 
     const authorization = new Map();
+    const sessions = new Map();
     for (const id of ['1', '2', '3', '4']) {
       const { response } = await tokens.issue(
         {
@@ -233,8 +234,10 @@ export async function withBusinessHttpLab(
         new Date(Date.now() + 3600000),
       );
       authorization.set(id, 'Bearer ' + response.token);
+      sessions.set(id, response);
     }
     const base = (await app.getUrl()) + '/api/v1';
+    onReady?.({ base, session: id => sessions.get(id) });
     return async function send(method, path, actor = '1', body, extraHeaders = {}) {
       const headers = {
         ...extraHeaders,
@@ -257,7 +260,9 @@ export async function withBusinessHttpLab(
         status: response.status,
         body: response.headers.get('content-type')?.startsWith('image/jpeg')
           ? Buffer.from(await response.arrayBuffer())
-          : await response.json(),
+          : response.headers.get('content-type')?.startsWith('text/csv')
+            ? await response.text()
+            : await response.json(),
         headers: response.headers,
       };
     };
@@ -265,8 +270,12 @@ export async function withBusinessHttpLab(
 
   try {
     const settings = await openLabDatabase(port);
-    await seedAuthority();
-    await run({ source, startHttp: (options) => startHttp(settings, options) });
+    if (installAuthority) await seedAuthority();
+    await run({
+      source,
+      container: started ? container : null,
+      startHttp: (options) => startHttp(settings, options),
+    });
   } finally {
     if (app) await app.close();
     if (source?.isInitialized) await source.destroy();

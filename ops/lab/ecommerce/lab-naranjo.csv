@@ -1,0 +1,5 @@
+URL handle,Title,Variant ID,SKU,Option1 name,Option1 value,Price,Inventory quantity,Currency,Available (A-01),Product image URL
+pan,Pan de molde,101,pan-500g,Title,Default Title,2290,5,CLP,5,
+leche,Leche entera,102,leche-500ml,Presentación,500 mL,890,0,CLP,0,
+leche,,103,leche-1l,Presentación,1 L,1490,8,CLP,8,
+leche,,,,,,,,,,https://lab-naranjo.invalid/cover.jpg

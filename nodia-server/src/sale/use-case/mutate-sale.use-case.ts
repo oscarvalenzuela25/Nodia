@@ -196,7 +196,9 @@ export class MutateSaleUseCase {
           deductions = saleStockDeductions(previous.items, products);
         }
         if (deductions.length)
-          await this.store.applyStockDeductions(tx, businessId, deductions);
+          await this.store.applyStockDeductions(tx, businessId, deductions, {
+            saleId: id, requestId, actorId: actor.userId,
+          });
         if (operation !== 'checkout' && command.payment_method !== undefined)
           await tx.query(
             'UPDATE sales SET payment_method=$3 WHERE business_id=$1 AND id=$2',

@@ -1,5 +1,6 @@
 import { DEMO_DESTINATIONS, isDemoPreviewEnabled } from "../routes/demoPolicy";
-import useAuthStore from "../store/authStore";
+import useAuthStore, { hasActiveSession } from "../store/authStore";
+import { explicitDemoMarketSignal } from "./demoMarketAccess";
 
 const databaseName = "nodia-demo";
 const databaseVersion = 4;
@@ -259,9 +260,12 @@ export function resetDemoWorkspace(signal?: AbortSignal): Promise<DemoWorkspace>
   }, signal);
 }
 
-export async function withVisitorAccess<T>(signal: AbortSignal | undefined, run: (scope: AbortSignal) => Promise<T>): Promise<T> {
+async function withDemoAccess<T>(
+  signal: AbortSignal | undefined,
+  eligible: () => boolean,
+  run: (scope: AbortSignal) => Promise<T>,
+): Promise<T> {
   signal?.throwIfAborted();
-  const eligible = () => isDemoPreviewEnabled(useAuthStore.getState().sessionStatus === "anonymous");
   if (!eligible()) throw new DOMException("Visitor context ended", "AbortError");
 
   const controller = new AbortController();
@@ -274,6 +278,15 @@ export async function withVisitorAccess<T>(signal: AbortSignal | undefined, run:
     unsubscribe();
     signal?.removeEventListener("abort", cancel);
   }
+}
+
+export function withVisitorAccess<T>(signal: AbortSignal | undefined, run: (scope: AbortSignal) => Promise<T>): Promise<T> {
+  return withDemoAccess(signal, () => isDemoPreviewEnabled(useAuthStore.getState().sessionStatus === "anonymous"), run);
+}
+
+function withProductAccess<T>(store: ProductStore, signal: AbortSignal | undefined, run: (scope: AbortSignal) => Promise<T>) {
+  const market = store === businessStore ? explicitDemoMarketSignal() : undefined;
+  return market ? run(signal ? AbortSignal.any([signal, market]) : market) : withVisitorAccess(signal, run);
 }
 
 // Separate keys in the existing CV store keep profiles readable on older builds.
@@ -295,7 +308,7 @@ export function writeDemoCvVersionIndex<T>(
 }
 
 export function readDemoRecord(store: ProductStore, key: IDBValidKey, signal?: AbortSignal): Promise<unknown> {
-  return withVisitorAccess(signal, scope => transact([store], "readonly", (transaction, finish, fail) => {
+  return withProductAccess(store, signal, scope => transact([store], "readonly", (transaction, finish, fail) => {
     withRecord(transaction.objectStore(store), key, finish, fail);
   }, scope));
 }
@@ -307,12 +320,59 @@ export function writeDemoAggregate<T>(
   signal?: AbortSignal,
 ): Promise<T> {
   const stores = store === "teacherFlashcards" ? [store, "teacherFlashcardImages"] : [store];
-  return withVisitorAccess(signal, scope => transact<T>(stores, "readwrite", (transaction, finish, fail) => {
+  return withProductAccess(store, signal, scope => transact<T>(stores, "readwrite", (transaction, finish, fail) => {
     const aggregate = transaction.objectStore(store);
     withRecord(aggregate, "current", current => {
       const next = update(current, transaction);
       aggregate.put(next.data, "current");
       finish(next.result);
+    }, fail);
+  }, scope));
+}
+
+// A separate record in the same store keeps Market readable on builds before Ecommerce.
+const businessEcommerceKey = "ecommerce:v1";
+type BusinessEcommerceRecords = { business: unknown; ecommerce: unknown };
+
+function withBusinessEcommerce(
+  store: IDBObjectStore,
+  inspect: (records: BusinessEcommerceRecords) => void,
+  fail: Fail,
+): void {
+  withRecord(store, "current", business => {
+    withRecord(store, businessEcommerceKey, ecommerce => inspect({ business, ecommerce }), fail);
+  }, fail);
+}
+
+function readBusinessEcommerceRecords(signal: AbortSignal): Promise<BusinessEcommerceRecords> {
+  return transact([businessStore], "readonly", (transaction, finish, fail) => {
+    withBusinessEcommerce(transaction.objectStore(businessStore), finish, fail);
+  }, signal);
+}
+
+export function readDemoBusinessEcommerce(signal?: AbortSignal): Promise<BusinessEcommerceRecords> {
+  return withProductAccess(businessStore, signal, readBusinessEcommerceRecords);
+}
+
+// The authorized Settings preview only reads the local publication for its iframe.
+export function readDemoBusinessEcommerceForScenario(signal?: AbortSignal): Promise<BusinessEcommerceRecords> {
+  const { sessionVersion } = useAuthStore.getState();
+  return withDemoAccess(signal, () => {
+    const session = useAuthStore.getState();
+    return isDemoPreviewEnabled(true) && session.sessionVersion === sessionVersion && hasActiveSession(session);
+  }, readBusinessEcommerceRecords);
+}
+
+export function writeDemoBusinessEcommerce(
+  update: (records: BusinessEcommerceRecords) => unknown,
+  signal?: AbortSignal,
+): Promise<void> {
+  return withProductAccess(businessStore, signal, scope => transact([businessStore], "readwrite", (transaction, finish, fail) => {
+    const store = transaction.objectStore(businessStore);
+    withBusinessEcommerce(store, records => {
+      const next = update(records);
+      if (next !== undefined) store.put(next, businessEcommerceKey);
+      finish(undefined);
     }, fail);
   }, scope));
 }

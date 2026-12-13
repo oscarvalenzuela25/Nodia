@@ -1,6 +1,7 @@
-import { Tab, Tabs } from "@mui/material";
+import { Tab, Tabs, useMediaQuery, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 
+import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
 import type { StoreView } from "./types";
 
 export function StoreViews({ id, selected, views, onSelect, disabled = false }: {
@@ -11,6 +12,18 @@ export function StoreViews({ id, selected, views, onSelect, disabled = false }: 
   disabled?: boolean;
 }) {
   const { t } = useTranslation("business");
+  const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+  if (mobile && views.length > 5) {
+    return (
+      <SelectSingleInput id={id + "-view"} label={t("business:ecommerce.operations_choose_view")} clearable={false}
+        searchable={false} disabled={disabled} value={selected} options={views.map(view => ({
+          value: view, label: t(`business:ecommerce.${view}`),
+        }))} onChange={value => {
+          const view = views.find(candidate => candidate === value);
+          if (view) onSelect(view);
+        }} />
+    );
+  }
   return (
     <Tabs value={selected} onChange={(_event, view: StoreView) => onSelect(view)}
       variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile

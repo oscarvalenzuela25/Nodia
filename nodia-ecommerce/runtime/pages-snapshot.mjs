@@ -8,7 +8,7 @@ export const pagesRevisionFile = "ecommerce-market-revision.json";
 export const maxPagesFiles = 20_000;
 
 const sourcePattern = /^[a-f0-9]{40}$/;
-const documentRoute = /^\/(?:productos|categorias|paginas)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const documentRoute = /^\/(?:productos|categorias|colecciones|paginas)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const mediaRoute = /^\/media\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\/[0-9a-f]{64}$/;
 const maxStaticRedirects = 2000;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");

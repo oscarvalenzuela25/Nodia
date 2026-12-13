@@ -45,6 +45,48 @@ check estable **CI**, en vez de dejarlo esperando por un workflow omitido.
 Una ejecución CI antigua de la misma PR/ref puede cancelarse al sustituirse;
 esta política no autoriza cancelar una futura migración o entrega productiva.
 
+## QA del candidato comercial de Ecommerce
+
+El job `ecommerce-commercial` exige las compilaciones de Market, Server y
+la vitrina del mismo SHA y ejecución. Descarga esas tres salidas y usa
+las dependencias bloqueadas de cada paquete. El recorrido usa Chromium,
+PostgreSQL descartable y el simulador de Fintoc para ambas tiendas.
+El check requerido **CI** falla si se omite ese job cuando está seleccionado.
+
+Los cambios del panel de Negocios, los contratos comerciales, la vitrina
+y el laboratorio seleccionan esta comprobación. La selección adicional
+construye las dependencias de QA. Los paquetes de despliegue siguen la
+selección de Client y Server y la vista previa de catálogo conserva
+su condición de publicación. El laboratorio mantiene sus peticiones
+dentro de loopback, incluso cuando la compilación de Market configura
+una API pública.
+
+CI sella el SSR en `ecommerce-commercial-ssr-<sha>-<run>-<intento>`
+al terminar el build de la vitrina. Staging descarga por ID los
+tres artefactos de un solo intento y verifica su digest. Un reintento
+de staging puede usar el mismo trío de productores. Si se mezclan
+intentos, la comprobación falla y se deben volver a ejecutar los tres
+builds juntos. El job ensaya primero el avance de esquema desde F1.1
+en PostgreSQL desechable.
+
+Verificar el paquete con `ecommerce-commercial-artifact.mjs verify`
+antes de instalar las dependencias del lockfile. El recorrido toma
+el directorio `app` del paquete mediante `EC20_STOREFRONT_DIR`. Tras la
+ejecución, el verificador usa `--installed` para comprobar el árbol
+sellado y el job guarda el recibo de staging. La modalidad local usa
+`pack-lab` y `verify-lab`, y sus manifiestos quedan identificados
+como candidatos de worktree.
+[Recibo y comandos de EC-F1-20](../../docs/evidence/ecommerce-f1-20-commercial-staging-20261212.md).
+
+Para repetir el recorrido base, compilar los tres paquetes, instalar
+Playwright y ejecutar desde la raíz con Docker y OpenSSL disponibles.
+
+```sh
+npm ci --prefix ops/lab/ecommerce --ignore-scripts --no-audit --no-fund
+npm exec --prefix ops/lab/ecommerce -- playwright install --with-deps chromium
+PW_CHANNEL=chromium node ops/lab/ecommerce/commercial-candidate.browser.mjs
+```
+
 ## Preview de Nodia Ecommerce en Cloudflare Pages
 
 [CI](../../.github/workflows/ci.yml) prepara el catálogo sintético con
@@ -84,6 +126,52 @@ los despliegues existentes y compara el marcador exacto antes de una
 escritura. Si un envío anterior puede haberse aplicado, reconcilia con
 el mismo recibo sin volver a enviar. El catálogo real se habilita en
 [EC-F1-21](../../docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#ec-f1-21--habilitar-las-tiendas-del-piloto).
+
+### Vitrinas de referencia en Pages preview
+
+EC-F1-21E entrega un paquete SSR de referencia al alias
+`ec-f1-21e-reference.nodia-ecommerce-pilot.pages.dev`. Este carril usa el
+mismo build de Ecommerce y prueba demo, vitrina privada y escenarios.
+`npm run test:build` valida su Worker en el job Ecommerce de CI.
+
+Compilar Ecommerce y generar el paquete en un directorio nuevo dentro
+de `.tmp/`. Pasar el origen exacto de Client de ensayo. Configurar el
+Client de esa misma ronda con
+`VITE_ECOMMERCE_DEMO_ORIGIN=https://ec-f1-21e-reference.nodia-ecommerce-pilot.pages.dev`.
+Client y Server pueden usar loopback con datos sintéticos.
+
+```sh
+npm --prefix nodia-ecommerce run build
+node nodia-ecommerce/runtime/reference-pages-snapshot.mjs .tmp/reference-pages-preview http://market.ecommerce-lab.localhost:43241
+```
+
+El paquete sólo incluye assets versionados, el Worker y su configuración
+de rutas, cabeceras y marcador de build. El Worker recibe el origen de
+Client en compilación. No requiere bindings privados de Server.
+Las solicitudes de catálogo o medios se autentican en Client y los
+datos visibles llegan al iframe por el canal entre orígenes.
+
+Verificar con Wrangler el proyecto Direct Upload `nodia-ecommerce-pilot`
+y la rama productiva `piloto` antes de publicar. Registrar su ID y
+el hash de Inicio de `ecommerce.nodia-tools.cv`. Subir el paquete
+autocontenido con `--no-bundle` sólo a `ec-f1-21e-reference`. Conservar
+el recibo y verificar el marcador exacto tanto en el alias como por
+hash. El despliegue por hash atestigua la entrega. Los visores abren
+desde el alias exacto. Ante un recibo incierto, comparar primero el
+marcador y los despliegues de esa rama antes de otro envío.
+[Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/#deploying-prebuilt-assets) ·
+[Modo avanzado](https://developers.cloudflare.com/pages/functions/advanced-mode/) ·
+[Alias de preview](https://developers.cloudflare.com/pages/configuration/preview-deployments/#preview-aliases).
+
+Ejecutar la suite de referencia. Para la CPU, tomar telemetría de
+Cloudflare e identificar el despliegue o el script de preview y la
+ventana. Guardar muestra, cuantiles, errores y alcance de la medición.
+Registrar por separado duración e intervalo HTTP. Comparar el ID
+productivo y el hash de Inicio al cerrar. Conservar las compras
+bloqueadas y el corte estable en pausa.
+[Suite EC-F1-21E](../../docs/QA/nodiaEcommerce.md#las-dos-vitrinas-en-pages-preview--ec-f1-21e) ·
+[Métricas de Pages Functions](https://developers.cloudflare.com/pages/functions/metrics/) ·
+[Tail de un despliegue](https://developers.cloudflare.com/pages/functions/debugging-and-logging/).
 
 ### Revisiones de Market en preview
 
@@ -220,8 +308,9 @@ mover el dominio estable.
 ## Cómo decide qué comprobar
 
 El detector calcula el cambio y sus dependencias. Sus salidas son booleanos
-explícitos: `client`, `server`, `ecommerce`, `nodia_db`, `python`, `native`, `contracts`, `docs`, `ci` y
-`docs_only`. No basta con mirar si apareció una carpeta en el diff.
+explícitos (`client`, `server`, `ecommerce`, `ecommerce_commercial`, `nodia_db`,
+`python`, `native`, `contracts`, `docs`, `ci` y `docs_only`). El detector de
+entrega añade `nodia_db_candidate` para empaquetar cambios publicables.
 
 | Cambio | Criterio de validación |
 | --- | --- |
@@ -245,10 +334,9 @@ en verde un error del detector ni una prueba omitida indebidamente.
 
 ## Qué instala y ejecuta el workflow
 
-Todos los jobs utilizan **Ubuntu 24.04 estándar hospedado por GitHub**. Hay diez
-jobs: `production-baselines`, `changes`, `production-client-config`, `client`, `server`, `ecommerce`, `nodia_db`, `python`, `native` y `ci`. `contracts` es una
-salida del detector que selecciona Server, no otro job. Tampoco hay un job `docs`:
-un cambio realmente docs-only pasa por los checks ligeros y el agregador final.
+Los once jobs de la tabla usan **Ubuntu 24.04 estándar hospedado por GitHub**.
+La salida `contracts` selecciona Server. Un cambio exclusivamente documental
+pasa por los checks ligeros y el agregador final.
 Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks.
 
 | Job | Instalación | Comandos efectivos de validación |
@@ -258,6 +346,9 @@ Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks
 | `production-client-config` | Sin checkout ni dependencias de la app | Sólo push master con Client seleccionado: valida/exporta VITE_API_URL y VITE_GOOGLE_CLIENT_ID públicos |
 | `client` | Node 24.22.2; `npm ci --no-audit --no-fund` | `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` |
 | `server` | Node 24.22.2; `npm ci --include=optional --no-audit --no-fund` | `context:prepare`, lint, build, lectores offline, Vitest con dos workers y fixture PostgreSQL desechable |
+| `ecommerce` | Node 24.22.2, dependencias bloqueadas de la vitrina | TypeScript, lint, pruebas del paquete, build y pruebas del runtime |
+| `ecommerce-commercial` | Node 24.22.2, dependencias bloqueadas, Chromium y builds del mismo run | Pruebas de enrutamiento local y recorrido comercial con PostgreSQL, dos tiendas y Fintoc simulado |
+| `nodia_db` | Node 24.22.2, dependencias bloqueadas de Nodia DB | TypeScript, lint, pruebas, build, verificación offline y paquete estático cuando corresponde |
 | `python` | Python 3.12; `python -m pip install -r requirements.txt` | `python -m pip check` y `python run_tests.py` |
 | `native` | Prerrequisitos Linux y Rust 1.95.0 | `cargo fetch --locked` y `cargo test --locked --offline`, con feature SDK predeterminada |
 | `ci` | Node 24.22.2 | `node ops/ci/check-results.mjs` sobre resultados y selección de los jobs |

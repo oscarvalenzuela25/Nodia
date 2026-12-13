@@ -761,6 +761,27 @@ reinicio, verificar el HTTP efectivo durante la ventana de
 arranque. En esta ronda se observaron 29 segundos.
 [Recibo del origen](../../docs/evidence/ecommerce-f1-21-custom-domain-preview-20261211.md#origen-https-de-producción-después-de-reautenticar).
 
+### Seed de Ecommerce de referencia
+
+EC-F1-21B incorpora la migración aditiva `1794380000000`. Una vez
+aplicada y verificado Core, ejecutar el seed únicamente en la instalación
+de referencia. Usar el release compilado, las variables de conexión
+explícitas de ese ambiente y `BOOTSTRAP_SUPER_ADMIN_EMAIL` de la cuenta
+`super_admin` activa.
+
+```sh
+node dist/ecommerce/seed-ecommerce-reference.cli.js
+```
+
+La primera ejecución devuelve `created` y las siguientes `verified`
+con el mismo negocio. Confirmar que el dueño abre Market con Ecommerce
+inactivo. La acción de Market crea y selecciona el borrador.
+La repetición del seed conserva el estado configurado. Una identidad
+distinta se reporta como conflicto de propietario y requiere revisar
+la configuración de Core. La reversión de código conserva la tabla
+aditiva cuando ya existe el negocio protegido.
+[Contrato de referencia](../../docs/features/nodia-ecommerce/implementation/reference-template-and-demo.md#contrato-de-activación-de-referencia).
+
 ## Sesión administrativa compartida
 
 El usuario pide operación autónoma con paso a paso en Obsidian. sudo-rs0.2.13

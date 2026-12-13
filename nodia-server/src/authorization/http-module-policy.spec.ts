@@ -42,6 +42,44 @@ describe('HTTP module policy', () => {
       [controller, 'GET', 'stores/:storeId'],
       [controller, 'PATCH', 'stores/:storeId'],
       [controller, 'POST', 'stores/:storeId/transitions'],
+      [controller, 'PUT', 'stores/:storeId/reference-activation'],
+      [controller, 'GET', 'stores/:storeId/inventory'],
+      [controller, 'GET', 'stores/:storeId/orders'],
+      [controller, 'GET', 'stores/:storeId/orders/:orderId'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/fulfillment/start'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/fulfillment/dispatch'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/fulfillment/deliver'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/fulfillment/ready-for-pickup'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/fulfillment/collect'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/cancellation'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/returns'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/returns/:returnId/receive'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/returns/:returnId/resolve'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/refunds/quotes'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/refunds'],
+      [controller, 'POST', 'stores/:storeId/refunds/:refundId/reconcile'],
+      [controller, 'GET', 'stores/:storeId/orders/:orderId/notifications'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/notifications/:notificationId/resend'],
+      [controller, 'GET', 'stores/:storeId/orders/:orderId/fiscal-documents'],
+      [controller, 'POST', 'stores/:storeId/orders/:orderId/fiscal-documents'],
+      [controller, 'GET', 'stores/:storeId/privacy-requests'],
+      [controller, 'POST', 'stores/:storeId/privacy-requests'],
+      [controller, 'GET', 'stores/:storeId/privacy-requests/:requestId'],
+      [controller, 'POST', 'stores/:storeId/privacy-requests/:requestId/transitions'],
+      [controller, 'GET', 'stores/:storeId/settlement-accounts'],
+      [controller, 'POST', 'stores/:storeId/settlement-imports'],
+      [controller, 'GET', 'stores/:storeId/settlement-imports'],
+      [controller, 'GET', 'stores/:storeId/settlement-imports/:importId'],
+      [controller, 'GET', 'stores/:storeId/reconciliation/cases'],
+      [controller, 'POST', 'stores/:storeId/reconciliation/cases/:caseId/resolve'],
+      [controller, 'GET', 'stores/:storeId/reports/financial-summary'],
+      [controller, 'GET', 'stores/:storeId/reports/financial-export'],
+      [controller, 'GET', 'stores/:storeId/delivery-config'],
+      [controller, 'PUT', 'stores/:storeId/delivery-config'],
+      [controller, 'POST', 'stores/:storeId/delivery-config/publications'],
+      [controller, 'GET', 'stores/:storeId/tax-config'],
+      [controller, 'PUT', 'stores/:storeId/tax-config'],
+      [controller, 'POST', 'stores/:storeId/tax-config/publications'],
       [controller, 'GET', 'stores/:storeId/staff'],
       [controller, 'PUT', 'stores/:storeId/staff/:userId'],
       [controller, 'GET', 'stores/:storeId/sku-candidates'],
@@ -69,6 +107,17 @@ describe('HTTP module policy', () => {
       [controller, 'GET', 'stores/:storeId/content'],
       [controller, 'PUT', 'stores/:storeId/content/draft'],
       [controller, 'GET', 'stores/:storeId/categories'],
+      [controller, 'GET', 'stores/:storeId/collections'],
+      [controller, 'GET', 'stores/:storeId/collections/:collectionId'],
+      [controller, 'GET', 'stores/:storeId/collections/:collectionId/preview'],
+      [controller, 'POST', 'stores/:storeId/collections'],
+      [controller, 'PUT', 'stores/:storeId/collections/:collectionId'],
+      [controller, 'POST', 'stores/:storeId/collections/:collectionId/publications'],
+      [controller, 'GET', 'stores/:storeId/attributes'],
+      [controller, 'PUT', 'stores/:storeId/attributes'],
+      [controller, 'POST', 'stores/:storeId/attributes/publications'],
+      [controller, 'GET', 'stores/:storeId/listings/:listingId/attributes'],
+      [controller, 'PUT', 'stores/:storeId/listings/:listingId/attributes'],
       [controller, 'POST', 'stores/:storeId/categories'],
       [controller, 'GET', 'stores/:storeId/categories/:categoryId'],
       [controller, 'PATCH', 'stores/:storeId/categories/:categoryId'],
@@ -84,8 +133,28 @@ describe('HTTP module policy', () => {
     }
     expect(resolveHttpModulePolicy([controller], ['stores/:storeId'], 'DELETE')).toBeUndefined();
     expect(resolveHttpModulePolicy([controller], ['stores/:storeId/content/draft'], 'POST')).toBeUndefined();
+    expect(resolveHttpModulePolicy([controller], ['stores/:storeId/collections/:collectionId/preview'], 'PUT')).toBeUndefined();
     expect(resolveHttpModulePolicy([assignment], [''], 'POST')).toBeUndefined();
     expect(resolveHttpModulePolicy([assignment], ['other'], 'GET')).toBeUndefined();
+  });
+
+  it('uses the Ecommerce Settings destination only for the registered reference operations', () => {
+    const controller = ['ecommerce/reference'];
+    for (const [method, handler] of [
+      ['GET', 'settings'],
+      ['PUT', 'settings/scenario'],
+      ['GET', 'storefront'],
+      ['GET', 'storefront/media/:id/:digest'],
+    ]) {
+      expect(resolveHttpModulePolicy(controller, [handler], method)).toEqual({
+        routes: ['/ecommerce-settings'],
+        match: 'all',
+      });
+    }
+    expect(resolveHttpModulePolicy(controller, ['settings/scenario'], 'GET')).toBeUndefined();
+    expect(resolveHttpModulePolicy(controller, ['storefront'], 'POST')).toBeUndefined();
+    expect(resolveHttpModulePolicy(controller, ['storefront/media/:id'], 'GET')).toBeUndefined();
+    expect(resolveHttpModulePolicy(controller, ['settings', 'storefront'], 'GET')).toBeUndefined();
   });
 
   it('requires the CV module for exact profile, generation, PDF and version operations', () => {

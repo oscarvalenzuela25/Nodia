@@ -27,6 +27,8 @@ export class StorefrontCatalogController {
   @ApiOperation({ summary: 'Read a public catalog page or search cursor page' })
   @ApiQuery({ name: 'page', required: false, type: String })
   @ApiQuery({ name: 'category', required: false, type: String })
+  @ApiQuery({ name: 'collection', required: false, type: String })
+  @ApiQuery({ name: 'discovery', required: false, enum: ['1'], description: 'Include total and public facets. Use repeated f.<key> for selections.' })
   @ApiQuery({ name: 'q', required: false, type: String })
   @ApiQuery({ name: 'limit', required: false, type: String })
   @ApiQuery({ name: 'sort', required: false, enum: ['title', 'newest', 'relevance'] })
@@ -43,12 +45,14 @@ export class StorefrontCatalogController {
   @Get('listings/:slug')
   @Public()
   @Header('Cache-Control', 'private, no-store')
+  @ApiQuery({ name: 'discovery', required: false, enum: ['1'] })
   async listing(
     @Headers(STOREFRONT_HOST_HEADER) host: unknown,
     @Param('slug') slug: string,
+    @Query('discovery') discovery: unknown,
     @Res({ passthrough: true }) response: Response,
   ) {
-    return redirectStatus(response, await this.catalog.listing(host, slug));
+    return redirectStatus(response, await this.catalog.listing(host, slug, discovery));
   }
 
   @Get('categories')
@@ -69,11 +73,34 @@ export class StorefrontCatalogController {
     return redirectStatus(response, await this.catalog.category(host, slug));
   }
 
+  @Get('collections')
+  @Public()
+  @Header('Cache-Control', 'private, no-store')
+  async collections(@Headers(STOREFRONT_HOST_HEADER) host: unknown, @Res({ passthrough: true }) response: Response) {
+    return redirectStatus(response, await this.catalog.collections(host));
+  }
+
+  @Get('collections/:slug')
+  @Public()
+  @Header('Cache-Control', 'private, no-store')
+  async collection(
+    @Headers(STOREFRONT_HOST_HEADER) host: unknown,
+    @Param('slug') slug: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return redirectStatus(response, await this.catalog.collection(host, slug));
+  }
+
   @Get('catalog/urls')
   @Public()
   @Header('Cache-Control', 'private, no-store')
-  async urls(@Headers(STOREFRONT_HOST_HEADER) host: unknown, @Res({ passthrough: true }) response: Response) {
-    return redirectStatus(response, await this.catalog.urls(host));
+  @ApiQuery({ name: 'discovery', required: false, enum: ['1'] })
+  async urls(
+    @Headers(STOREFRONT_HOST_HEADER) host: unknown,
+    @Query('discovery') discovery: unknown,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    return redirectStatus(response, await this.catalog.urls(host, discovery));
   }
 
   @Get('catalog/cache')

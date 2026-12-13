@@ -4,6 +4,38 @@
 [QA por producto](../../../QA/README.md) ·
 [Proceso CI/CD vigente](../../../mvp/99-production-deployment-and-cicd-plan.md).
 
+## Inventario de F1.2 en laboratorio
+
+[EC-F1-09](../../../evidence/ecommerce-f1-09-shared-inventory-20261212.md) cubre la migración, consulta y
+concurrencia de los escritores nativos. Ante un corte, drenar versiones
+antiguas, inscribir en sombra y ejecutar `auditInventory` por negocio y
+tienda. Verificar usuarios, ubicaciones, historial, saldos y unidades.
+Detener la activación si se detecta cualquier divergencia. Con actividad
+previa, conservar esquema y trazabilidad. Si se pausa la entrada de nuevos
+pedidos, seguir atendiendo expiración, captura y conciliación de los
+pendientes. Suspender la posición tras drenar reservas. Probar pedidos,
+pagos y decisiones de devolución con sus futuros consumidores antes de
+habilitar la compra.
+
+## Cotización de F1.2 en laboratorio
+
+[EC-F1-10](../../../evidence/ecommerce-f1-10-cart-quotes-20261212.md) se ejecuta con datos sintéticos,
+política de simulación inyectada y calendario controlado. Antes de F1-11
+repetir las pruebas de inventario y carrito contra el mismo build.
+Comprobar que desactivar nuevas cotizaciones conserva el proceso de
+retención y limpieza. Mantener URL, checkout y DNS estables sin cambios.
+
+## Pedido invitado de F1.2 en laboratorio
+
+Ejecutar [EC-F1-11](../../../evidence/ecommerce-f1-11-guest-attempts-20261212.md) con la cadena de migraciones
+completa y los dos pilotos inyectados exclusivamente en la prueba.
+Comprobar la correspondencia de reservas e intentos antes de migrar
+una base con actividad de ensayo anterior. No fabricar pedidos para
+resolver referencias ajenas. Ante un fallo, detener nuevas admisiones,
+conservar la observación y resolver cada efecto por su identidad.
+La reversión con pedidos se rechaza. F1-12 requiere el ensayo separado
+de señales y conciliación antes de considerar la integración comercial.
+
 ## Cierre de F1.1 en Pages
 
 El usuario confirmó `ecommerce.nodia-tools.cv` como dirección
@@ -77,7 +109,7 @@ host, navegador, alcance y estado inicial del simulador o PSP.
    Verificar rutas normales y entrada directa con datos válidos,
    ausencia, errores de API y configuración anterior. Asegurar que un
    build SSR hospeda el mismo commit y datos de configuración recibidos.
-5. Crear la suite `docs/QA/NodiaEcommerce.md` al construir los recorridos
+5. Crear la suite `docs/QA/nodiaEcommerce.md` al construir los recorridos
    y enlazarla desde [QA](../../../QA/README.md). Incorporar los casos
    siguientes, mantener IDs y estado por etapa. Usar una sola cuenta
    activa `super_admin` en QA funcional y un perfil visitante bajo otros
@@ -105,11 +137,12 @@ host, navegador, alcance y estado inicial del simulador o PSP.
 | EC-QA-10 | F1.2 · UI/SQL | Cotizar despacho admitido y dirección fuera de cobertura, elegir retiro, cambiar cantidad y cambiar costo o precio entre resumen y envío. | Desglose y costos del servidor, sólo método elegible, revisión de importe obligatoria. Aceptación guarda revisión exacta. |
 | EC-QA-11 | F1.2 · PostgreSQL | Ejecutar dos webs sobre una unidad y repetir web contra POS en ambos órdenes. Intercalar un ajuste OCR y un producto legado fraccionado. | Un efecto ganador por unidad, stock y recibos coherentes. Las regresiones legadas pasan bajo sus condiciones. |
 | EC-QA-12 | F1.2 · simulador/PSP | Probar compra aprobada, rechazo, formulario abandonado y caso sin retorno. Confirmar desde el estado en tienda tras recargar. | Comparar intento, PSP/consulta, pedido, reserva y dato mostrado. Si queda incierto, mostrar su próximo paso permitido. |
+| EC-QA-12a | F1.2 · apertura y reloj | Probar precarga GET, dos formularios simultáneos, sesión ajena, CSRF inválido, corte después de admitir la entrega y contradicción previa. Vencer sólo el plazo local con PSP aún incierto. | Única apertura voluntaria autorizada. Consultar el mismo intento ante pérdida. Distinguir expiración del proveedor de la reserva y mantener bloqueo si aún puede cobrar. |
 | EC-QA-13 | F1.2 · HTTP/worker | Interrumpir el transporte en creación, antes de guardar la respuesta y al recuperar. Repetir la intención, el callback y el arranque de worker. | Una creación/confirmación por efecto conforme al contrato. Referencia original o excepción por resultado incierto. |
 | EC-QA-14 | F1.2 · PostgreSQL/PSP | Forzar expiración y llegada de un cobro válido tardío con stock disponible y luego sin stock. | Reasignación explícita y única cuando aplica. Sin stock, conciliación visible y despacho bloqueado. |
 | EC-QA-15 | F1.2 · sesión invitada | Abrir pedido propio, recargar desde su sesión e intentar consultarlo desde otra sesión o tienda. Pausar mientras un intento está abierto. | Proyección mínima y alcance correctos. Compra nueva bloqueada y seguimiento previo disponible según estado. |
 | EC-QA-16 | F1.3 · UI/worker | Preparar, registrar guía, despachar y entregar. Preparar retiro en otro pedido, avisar y marcar recogido. Probar paso inválido y reenvío con misma intención. | Estados cronológicos, una operación válida por intención y aviso esperado en cada transición. |
-| EC-QA-17 | F1.3 · UI/PSP/SQL | Cancelar pendiente, y en otro pedido crear devolución con una y varias líneas. Registrar recepción y restitución parcial. Solicitar reembolso, simular corte y observar. | Reembolso conciliable, reposición trazable por línea, saldo y guardas de despacho correctos. |
+| EC-QA-17 | F1.3 · UI/PSP/SQL | Cancelar pendiente, y en otro pedido crear devolución con una y varias líneas. Registrar recepción y restitución parcial. Solicitar reembolso, simular corte y observar. | Reembolso conciliable, dos recepciones parciales y una reposición por decisión, bloqueo de otra anulación Webpay con resultado incierto, saldo y guardas de despacho correctos. |
 | EC-QA-18 | F1.3 · finanzas | Importar liquidación y repetir importación. Añadir diferencia de comisión o monto, dos monedas de muestra si se ejercita reporte multi, y registros de reembolso. | Casos por procedencia, totales del período y moneda exactos. La exportación excluye otra tienda y conserva huellas de origen. |
 | EC-QA-19 | F1.3 · fiscal/avisos | Probar confirmación con su revisión aceptada, canje del enlace y variantes vencida, repetida y de otra tienda. Cubrir emisor disponible/pendiente, rechazo de documento, reenvío y rebote. | Referencia, autorización y vigencia observadas. Documento único, error operable y nueva evidencia de entrega. |
 | EC-QA-20 | F1.1–F1.3 · UI | Usar 320/390/768/1440 px, zoom, teclado y lector en formularios, confirmaciones y compra. Revisar Error, Vacío, Carga y dato ausente, ES/EN en las superficies de UI. | Sin pérdida de foco o formulario, errores anunciados, acciones alcanzables y feedback traducido. Medir también en móvil físico antes del piloto cuando aplique al PSP. |
@@ -132,6 +165,17 @@ transferencia, publicación e invalidación con Server compilado y el
 build de vitrina de la misma ejecución de CI. El flujo de Market y
 los dos dominios se contrastan en el laboratorio de navegador.
 [Resultados y alcance de la ronda](../../../evidence/ecommerce-f1-19-integrated-f11-20261210.md).
+
+### Candidato comercial F1.2/F1.3 en laboratorio
+
+Market, Server y la vitrina del mismo candidato verificaron los pedidos
+invitados de Naranjo y Bruma y su seguimiento tras operar en Market.
+La restauración de PostgreSQL mantuvo un único cobro observado y un
+único débito de stock tras recuperar un intento abierto. Se probó Fintoc
+con transporte sintético. Se agregó el job que exige las tres builds del
+mismo SHA y ejecución. La CI remota, la compatibilidad de releases y el
+paquete de staging quedan por comprobar en el siguiente corte comercial.
+[Matriz EC-QA-09 a EC-QA-24](../../../evidence/ecommerce-f1-19-commercial-candidate-local-20261212.md).
 
 ## EC-F1-20 — Paquete, staging y migración
 
@@ -193,6 +237,24 @@ y [operación Server](../../../../ops/production/README.md) en la base efectiva.
 esquema, recursos y versiones. El mismo proceso puede dar de alta dos
 tiendas sin rebuild de aplicación. La reversión se califica por
 configuración, storefront y Server/worker compatible.
+
+### Adopción en staging comercial
+
+CI sella el storefront SSR después de la compilación y la
+verificación del runtime. El job comercial exige Server, Market
+y el SSR del mismo intento. Verifica el paquete, instala el
+lockfile y ejecuta el ensayo de migración y el recorrido en
+staging aislado. El SSR y sus assets se sirven desde el paquete
+descargado. El recibo deja identificados origen, archivos y
+resultado de las dos tiendas.
+
+La prueba funcional usa Fintoc simulado y mantiene las compras
+reales deshabilitadas. La CI remota con resultado satisfactorio
+es la puerta para avanzar a EC-F1-21. El corte estable conserva
+su pausa.
+[QA de staging](../../../QA/nodiaEcommerce.md#ec-f1-20--staging-comercial) ·
+[Evidencia del candidato](../../../evidence/ecommerce-f1-20-commercial-staging-20261212.md) ·
+[Recibo de CI del 2026-12-13](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49062638993/artifacts/16654759561).
 
 ### Preparación de F1.1 en Pages
 
@@ -256,7 +318,11 @@ la activación comercial de F1.3 en su propio recibo.
    Verificar redirects de migración previstos. La conciliación de
    stock y la responsabilidad por pedidos previos se verifican al
    preparar la activación comercial.
-3. Activar la publicación conectada en `ecommerce.nodia-tools.cv`.
+3. Validar la publicación conectada en el dominio autorizado del comercio.
+   Para `ecommerce.nodia-tools.cv` este paso queda en pausa según la
+   [revisión de referencia](reference-template-and-demo.md). El recorrido
+   de F1.2 usa un host aislado de laboratorio. Mantener las compras
+   bloqueadas en estable, demo y tienda privada.
    Verificar DNS, HTTPS, canónicos, sitemap, rutas de tienda, medios
    y caché. Acreditar apertura de la tienda en ese hostname y
    conservar una referencia del último build compatible.
@@ -329,6 +395,11 @@ revisiones anteriores accesibles.
 [Alias de preview de Pages](https://developers.cloudflare.com/pages/configuration/preview-deployments/#preview-aliases).
 
 ### Preparación del corte estable del catálogo
+
+El procedimiento siguiente conserva la evidencia del corte público anterior.
+Su ejecución queda en pausa para `ecommerce.nodia-tools.cv` mientras se
+revisa la [propuesta de plantilla y vitrina de referencia](reference-template-and-demo.md).
+El primer trabajo propuesto es EC-F1-21A en laboratorio.
 
 Preflight de lectura del 2026-12-11 a las 02:41, hora de Santiago.
 Pages confirmó la rama `piloto` y el despliegue productivo
@@ -408,6 +479,11 @@ siguen pendientes. El dominio estable conserva el despliegue
 [CD productivo](https://github.com/oscarvalenzuela25/Nodia/actions/runs/48729664998) ·
 [Recibo y comprobaciones públicas](../../../evidence/ecommerce-f1-21-stable-delivery-preparation-20261211.md#release-productivo-verificado).
 
+La preactivación del 13 de diciembre pasó en dos tiendas de prueba.
+El dominio estable conservó la captura sintética. Ese resultado
+habilitó la recuperación de EC-F1-22 en laboratorio por decisión
+del usuario. [Recibo de preactivación](../../../evidence/ecommerce-f1-21-catalog-preflight-20261213.md).
+
 ## EC-F1-22 — Operar y recuperar por tienda
 
 **Entrada.** Roles, efectos y eventos de F1-16, F1-17 y F1-20. Definir
@@ -461,3 +537,9 @@ responsables por alerta, disponibilidad y respuesta antes de operar.
 y sin repetir efectos. Se comprobó observabilidad, export, retirada y
 restore en ambiente aislado. Un resultado real se registra con titular,
 entorno y autorización aplicable.
+
+El ensayo del 13 de diciembre acreditó la restauración por tienda,
+la reconciliación de efectos pendientes y las lecturas con compras
+pausadas. El recibo incluye tiempos observados, comandos y casos
+complementarios del laboratorio.
+[Resultados de recuperación](../../../evidence/ecommerce-f1-22-recovery-lab-20261213.md).

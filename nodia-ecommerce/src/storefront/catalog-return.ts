@@ -1,30 +1,44 @@
 import { z } from "zod";
 import type { MouseEvent } from "react";
-import { listingSlug } from "./catalog-contract";
+import { listingSlug, searchCursor } from "./catalog-contract";
 import { storefrontPath, storefrontRoute } from "./pages";
 
 const returnKey = "nodia-ecommerce-catalog-return";
+const historyKey = "nodiaEcommerceCatalogEntry";
+const batchRecord = z.strictObject({
+  cursor: searchCursor,
+  revision: z.string().regex(/^(0|[1-9]\d{0,18})$/),
+});
 const returnRecord = z.strictObject({
   storeId: z.uuid(),
   listingId: z.uuid(),
   slug: listingSlug,
-  path: z.string().max(3200),
+  path: z.string().max(7600),
   scroll: z.number().finite().nonnegative(),
   restore: z.boolean(),
+  batch: batchRecord.optional(),
 });
 
 type CatalogReturn = z.infer<typeof returnRecord>;
+export type CatalogBatchReturn = z.infer<typeof batchRecord>;
+const historyRecord = z.strictObject({
+  path: returnRecord.shape.path,
+  storeId: returnRecord.shape.storeId,
+  batch: batchRecord,
+});
 
 function asCatalogPath(path: string): string | undefined {
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return undefined;
   const route = storefrontRoute(new URL(path, "https://catalog.test"));
   if (!route) return undefined;
   if (route.page === "search") return route.invalid ? undefined : storefrontPath(route);
-  if (route.page === "products" || route.page === "category") return route.number === null ? undefined : storefrontPath(route);
+  if (route.page === "products" || route.page === "category" || route.page === "collection") {
+    return route.number === null || route.filters?.invalid ? undefined : storefrontPath(route);
+  }
 }
 
 export function parseCatalogReturn(stored: string | null) {
-  if (!stored || stored.length > 4000) return undefined;
+  if (!stored || stored.length > 12000) return undefined;
   try {
     const parsed = returnRecord.safeParse(JSON.parse(stored));
     if (parsed.success && asCatalogPath(parsed.data.path) === parsed.data.path) return parsed.data;
@@ -69,7 +83,7 @@ export function isPlainLinkClick(event: MouseEvent<HTMLAnchorElement>) {
 }
 
 export function rememberCatalogListing(
-  event: MouseEvent<HTMLAnchorElement>, storeId: string, listing: Pick<CatalogReturn, "listingId" | "slug">,
+  event: MouseEvent<HTMLAnchorElement>, storeId: string, listing: Pick<CatalogReturn, "listingId" | "slug" | "batch">,
 ) {
   if (!isPlainLinkClick(event)) return;
   const { pathname, search } = window.location;
@@ -87,11 +101,39 @@ export function returnToCatalog(event: MouseEvent<HTMLAnchorElement>, storeId: s
   window.location.assign(record.path);
 }
 
-export function restoreCatalogListing(storeId: string, backForward: boolean) {
+function pendingReturn(storeId: string, backForward: boolean) {
   const record = readReturn();
   if (record?.storeId !== storeId || (!record.restore && !backForward)) return;
   const { pathname, search } = window.location;
   if (asCatalogPath(pathname + search) !== record.path) return;
+  return record;
+}
+
+export function catalogReturnBatch(storeId: string, path: string, backForward: boolean): CatalogBatchReturn | undefined {
+  if (backForward) {
+    const parsed = historyRecord.safeParse(window.history.state?.[historyKey]);
+    if (parsed.success && parsed.data.path === path && parsed.data.storeId === storeId) return parsed.data.batch;
+  }
+  return pendingReturn(storeId, backForward)?.batch;
+}
+
+export function rememberCatalogBatch(storeId: string, path: string, batch?: CatalogBatchReturn) {
+  try {
+    window.history.replaceState({ ...window.history.state, [historyKey]: batch && { path, storeId, batch } }, "");
+  } catch {
+    // The listing return record can still restore a batch when History is unavailable.
+  }
+}
+
+export function invalidateCatalogReturnBatch(storeId: string, path: string) {
+  const record = readReturn();
+  if (record?.storeId === storeId && record.path === path && record.batch) writeReturn({ ...record, batch: undefined });
+  rememberCatalogBatch(storeId, path);
+}
+
+export function restoreCatalogListing(storeId: string, backForward: boolean) {
+  const record = pendingReturn(storeId, backForward);
+  if (!record) return;
   writeReturn({ ...record, restore: false });
   const link = document.getElementById(listingAnchor(record.listingId));
   if (!link) return;

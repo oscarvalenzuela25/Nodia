@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { sileo } from "sileo";
-import { canUseDemoData, notifyDemoChange } from "../../../../../../../demo/demoQuerySync";
+import { canUseDemoMarketData, notifyDemoChange } from "../../../../../../../demo/demoQuerySync";
 import i18n from "../../../../../../../translate";
 import { demoSupplierErrorKey, listDemoSuppliers, saveDemoSupplier } from "../../../../../infrastructure/demoSuppliers";
 
@@ -15,7 +15,7 @@ export default function useDemoSuppliers(
   const query = useQuery({
     queryKey: ["demo", "business", businessId, "suppliers", options],
     queryFn: ({ signal }) => listDemoSuppliers(businessId, options, signal),
-    enabled: demo && canUseDemoData(),
+    enabled: demo && canUseDemoMarketData(),
     networkMode: "always",
     placeholderData: keepPreviousData,
     retry: false,
@@ -27,13 +27,13 @@ export default function useDemoSuppliers(
     networkMode: "always",
     retry: false,
     onSuccess: async (_record, { previous }) => {
-      if (!canUseDemoData()) return;
+      if (!canUseDemoMarketData()) return;
       sileo.success({ title: i18n.t(previous ? "business:provider_updated_success" : "business:provider_created_success") });
       await notifyDemoChange(client);
     },
     onError: error => {
       const key = demoSupplierErrorKey(error);
-      if (key && canUseDemoData()) sileo.error({ title: i18n.t("core:server_error_toast"), description: i18n.t(key) });
+      if (key && canUseDemoMarketData()) sileo.error({ title: i18n.t("core:server_error_toast"), description: i18n.t(key) });
     },
   });
   return { query, write };

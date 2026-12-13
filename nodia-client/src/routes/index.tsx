@@ -6,12 +6,13 @@ import NoGuard from "./NoGuard";
 import Guard from "./Guard";
 import GuardStrict from "./GuardStrict";
 import DemoRoute from "./DemoRoute";
+import DemoMarketRoute from "./DemoMarketRoute";
 import RouteError from "../modules/core/pages/RouteError";
 import RouteContent from "./RouteContent";
 import { lazyWithRetry } from "./lazyRoute";
 import { PERSONAL_FINANCE_ROUTE } from "../modules/finances/constants/routes";
 import { RENTAL_RESERVATIONS_ROUTE } from "../modules/rentals/constants/routes";
-import { BUSINESS_ROUTE, PRODUCT_DETAIL_ROUTE } from "../modules/business/constants/routes";
+import { BUSINESS_ROUTE, DEMO_MARKET_ROUTE, PRODUCT_DETAIL_ROUTE } from "../modules/business/constants/routes";
 import ProductDetailRoute from "../modules/business/pages/ProductDetail/ProductDetailRoute";
 import { NODIA_AI_ROUTE } from "../modules/nodiaAi/constants/routes";
 import { NODIA_CV_ROUTE } from "../modules/nodiaCv/constants/routes";
@@ -57,6 +58,7 @@ const Modules = lazyWithRetry(
 const AiProviders = lazyWithRetry(
   () => import("../modules/generalSettings/pages/AiProviders"),
 );
+const EcommerceSettings = lazyWithRetry(() => import("../modules/generalSettings/pages/EcommerceSettings"));
 const Login = lazyWithRetry(() => import("../modules/auth/pages/Login"));
 const Maintenance = lazyWithRetry(
   () => import("../modules/core/pages/Maintenance"),
@@ -142,6 +144,10 @@ const router = createBrowserRouter([
         element: renderModule(BUSINESS_ROUTE, <Business />),
       },
       {
+        path: `${DEMO_MARKET_ROUTE}/:id?`,
+        element: <DemoMarketRoute />,
+      },
+      {
         path: `${BUSINESS_ROUTE}/:id`,
         element: renderModule(BUSINESS_ROUTE, <BusinessDetail />),
       },
@@ -168,6 +174,10 @@ const router = createBrowserRouter([
       {
         path: ADMIN_ROUTES.aiProviders,
         element: renderModule(ADMIN_ROUTES.aiProviders, <AiProviders />),
+      },
+      {
+        path: ADMIN_ROUTES.ecommerce,
+        element: renderModule(ADMIN_ROUTES.ecommerce, <EcommerceSettings />),
       },
       {
         path: "login",

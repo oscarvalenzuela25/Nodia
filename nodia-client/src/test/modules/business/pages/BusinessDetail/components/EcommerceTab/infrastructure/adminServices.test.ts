@@ -72,6 +72,21 @@ describe("Ecommerce admin contracts", () => {
     });
   });
 
+  it("preserves the order and payment grants returned with existing staff permissions", async () => {
+    const capabilities = ["store:read", "store:manage", "catalog:write", "catalog:publish", "inventory:read",
+      "orders:read", "orders:read_private", "orders:fulfill", "orders:cancel", "payments:read",
+      "returns:manage", "inventory:restock", "refunds:manage", "refunds:reconcile",
+      "finance:read", "settlements:import", "settlements:resolve", "finance:export",
+      "notifications:read", "notifications:resend", "fiscal:read", "fiscal:register"];
+    const userId = "17";
+    vi.spyOn(mainInstance, "get").mockResolvedValueOnce({ data: {
+      storeId: scope.storeId, businessId: scope.businessId, items: [{ userId, name: null, capabilities }], nextCursor: null,
+    } });
+    const page = await listStaff(scope, undefined, new AbortController().signal);
+    const command = updateStaffCommand(scope, store.version, userId, page.items[0].capabilities);
+    expect(command.body.capabilities).toEqual(capabilities);
+  });
+
   it("rejects a permission receipt that targets an unrelated collaborator", () => {
     const command = updateStaffCommand(scope, store.version, "9223372036854775804", ["store:read"]);
     expect(() => command.parse({ requestKey, store, staff: { userId: "63", name: null, capabilities: [] } },

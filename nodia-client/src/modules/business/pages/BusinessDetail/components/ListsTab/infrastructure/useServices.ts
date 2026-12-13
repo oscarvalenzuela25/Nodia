@@ -4,8 +4,7 @@ import { CanceledError } from "axios";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { sileo } from "sileo";
 import { notifyHttpError } from "../../../../../../../config/httpFeedback";
-import { demoStorageErrorKey, notifyDemoChange } from "../../../../../../../demo/demoQuerySync";
-import { isDemoPreviewEnabled } from "../../../../../../../routes/demoPolicy";
+import { canUseDemoMarketData, demoStorageErrorKey, notifyDemoChange } from "../../../../../../../demo/demoQuerySync";
 import useAuthStore, { hasActiveSession } from "../../../../../../../store/authStore";
 import i18n from "../../../../../../../translate";
 import type { CashScope } from "../../../../../infrastructure/cashTypes";
@@ -29,7 +28,7 @@ export const shoppingListKeys = {
 
 const ownsCurrentScope = (scope: ShoppingListScope, auth = useAuthStore.getState()) =>
   auth.sessionVersion === scope.sessionVersion && (scope.demo
-    ? isDemoPreviewEnabled(auth.sessionStatus === "anonymous")
+    ? canUseDemoMarketData()
     : auth.user?.id === scope.actorId && auth.sessionStatus === "authenticated");
 
 export const useOwnsListScope = (scope: ShoppingListScope) => useAuthStore(auth => ownsCurrentScope(scope, auth));

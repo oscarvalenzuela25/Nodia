@@ -11,7 +11,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { sileo } from "sileo";
 import { getServerErrorCode } from "../../../config/axiosInstance";
 import { getHttpErrorMessage, notifyHttpError } from "../../../config/httpFeedback";
-import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
+import { canUseDemoMarketData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
 import useAuthStore, { browserSessionIdentity, hasActiveSession } from "../../../store/authStore";
 import i18n from "../../../translate";
 import { cashUuidSchema } from "./cashSchemas";
@@ -55,7 +55,7 @@ export const cashKeys = {
 const hasCashScope = (scope: CashScope, auth = useAuthStore.getState()) =>
   cashUuidSchema.safeParse(scope.businessId).success &&
   auth.sessionVersion === scope.sessionVersion && (scope.local
-    ? auth.sessionStatus === "anonymous" && canUseDemoData()
+    ? canUseDemoMarketData()
     : Boolean(scope.actorId) && auth.user?.id === scope.actorId);
 
 const canRequest = (scope: CashScope, auth = useAuthStore.getState()) =>

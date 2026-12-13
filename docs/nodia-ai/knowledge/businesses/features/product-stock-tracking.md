@@ -4,7 +4,7 @@
   "document_id": "businesses.product-stock-tracking",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 9,
+  "revision": 10,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -13,6 +13,14 @@
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento de Negocios y NodiaAI conforme AGENTS",
   "sources": [
+    {
+      "path": "docs/evidence/ecommerce-f1-09-shared-inventory-20261212.md",
+      "kind": "evidence"
+    },
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/platform-catalog-inventory.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/94-business-point-of-sale-and-product-refactor.md",
       "kind": "specification"
@@ -31,8 +39,9 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-29",
+    "checked_on": "2026-12-12",
     "evidence_paths": [
+      "docs/evidence/ecommerce-f1-09-shared-inventory-20261212.md",
       "docs/evidence/product-price-rules-and-zero-stock-20261129.md"
     ],
     "notes": "Integraciones de ventas y confirmación nativa OCR sobre PostgreSQL 16 aislado. Se verificaron saldos decimales, recuperación y rollback. La evidencia de activación operativa está pendiente. Verificación local de 2026-11-29 según evidencia enlazada. Adopción en el entorno de uso pendiente."
@@ -142,6 +151,17 @@ rigen la escritura en Negocios.
 [Plan94 §56](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05) ·
 [Caso NEG-26](../../../../QA/Negocios.md#casos).
 
+## Inventario compartido en laboratorio
+
+En [EC-F1-09](../../../../evidence/ecommerce-f1-09-shared-inventory-20261212.md), los productos inscritos
+reservan unidades sin modificar el saldo. La confirmación de una venta
+y los ajustes manuales o de OCR deben dejar saldo suficiente para las
+reservas vigentes. Si se rechaza el cambio, revisar las cantidades y
+volver a intentar cuando haya disponibilidad. Mantener la unidad y el
+negocio de un producto inscrito. La baja sin reservas suspende su posición.
+Anular una venta POS conserva la regla vigente de stock. Las ventas por
+NodiaAI siguen limitadas a lectura. La compra pública sigue deshabilitada.
+
 ## Integración y evidencia
 
 - [x] Plan, fuentes y estado documental enlazados.
@@ -160,3 +180,4 @@ rigen la escritura en Negocios.
 | 5 | Control activo en altas y permiso de venta con stock cero | Los productos existentes conservan su control y saldo. El nuevo permiso nace apagado. [Plan94 §51](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29). |
 | 7 | Multiplicador de cantidad de compra por producto | El catálogo histórico parte sin preferencia y la factura conserva su cantidad original. [Plan94 §56](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#56-multiplicador-de-cantidad-para-stock-desde-ocr--2026-12-05). |
 | 9 | Cantidad extraída como stock inicial de productos nuevos en OCR | La revisión editable conserva los valores manuales. Las confirmaciones pendientes conservan su comando original. [Plan94 §61](../../../../mvp/94-business-point-of-sale-and-product-refactor.md#61-stock-inicial-desde-la-factura-ocr--2026-12-07). |
+| 10 | Protección de reservas en el piloto EC-F1-09 | Los productos fuera del piloto mantienen su contrato de stock opcional. |

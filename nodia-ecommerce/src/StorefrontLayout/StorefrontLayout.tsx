@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { isRouteErrorResponse, useLocation } from "react-router";
 import { storefrontPaths, storefrontSearchPath } from "../storefront/pages";
-import type { StorefrontView } from "../storefront/pages";
+import type { StorefrontFrame } from "../storefront/pages";
 import {
-  Brand, BrandLogo, Footer, FooterBrand, Header, Nav, NavLink, PageBody, SearchJump, Shell, SkipLink, StatusActions,
+  Brand, BrandLogo, CartLink, Footer, FooterBrand, Header, Nav, NavLink, PageBody, SearchJump, Shell, SkipLink, StatusActions,
 } from "./styles";
 
 interface StorefrontLayoutProps {
-  storefront?: StorefrontView;
+  storefront?: StorefrontFrame & { page: string };
   children: ReactNode;
 }
 
@@ -25,6 +25,7 @@ export function StorefrontLayout({ storefront, children }: StorefrontLayoutProps
               <BrandLogo image={storefront.theme.logo} priority="visible" decorative fallback={null} />
               <span>{storefront.displayName}</span>
             </Brand>
+            {storefront.lab && <CartLink href="/carrito">{t("cart")}</CartLink>}
             <Nav aria-label={t("navigation")}>
               {storefront.pages.map((page) => (
                 <NavLink

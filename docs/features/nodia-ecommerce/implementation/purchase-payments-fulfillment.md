@@ -4,6 +4,21 @@ Especificación de implementación propuesta del 2026-12-05. Depende del [Plan11
 
 F1 abarca productos físicos con unidades enteras en tienda web, invitado, una ubicación operativa por tienda, tarifa por zona o retiro, un PSP alojado y un cumplimiento por pedido. Chile y CLP son la hipótesis de calificación. Los tickets conservan moneda y precisión explícitas y ejecutan sólo los métodos, políticas y flujos fiscales aprobados para el comercio. Los recursos nuevos pertenecen al módulo vertical `nodia-server/src/ecommerce`. El pedido, pago y devoluciones web tienen identidad propia. Inventario usa el contrato de Product del EC-F1-09. Guardar pasarela, condiciones comerciales y fiscales del piloto en EC-F0-05 y EC-F0-06 antes de habilitar compras reales.
 
+El [cierre comercial EC-F0-07](f0-commerce-handoff.md) fija el alcance de laboratorio.
+El [perfil EC-F0-06-lab-1](commerce-pilot-profile.md) aporta entradas y
+resultados esperados para despacho, retiro, oferta, IVA, devoluciones,
+avisos y conciliación. Confirmar antes de publicar precios si aplica el
+precio por unidad de medida. Las pruebas de compra real requieren
+acreditar las condiciones del vendedor y su emisor.
+
+**Entrada de EC-F1-10 en laboratorio.** El [resultado de EC-F1-09](../../../evidence/ecommerce-f1-09-shared-inventory-20261212.md)
+permite consultar `readAvailability` por lote de SKU dentro del ámbito
+autorizado. Una lectura con saldo insuficiente o desconocido impide
+ofrecer esa cantidad como disponible. La consulta no retiene unidades.
+En F1-11, revalidar cotización y líneas e invocar `reserve` dentro de la
+misma transacción READ COMMITTED de pedido e intento. Mantener pedidos
+reales deshabilitados.
+
 ## Contratos comunes
 
 | Tema | Requisito aplicable a los tickets de este documento |
@@ -31,7 +46,7 @@ Usar IDs UUID en agregados nuevos y tipos explícitos en estados y monedas. Mant
 | Corte | Registros mínimos y garantías |
 | --- | --- |
 | EC-F1-10 y 11 | `ecommerce_guest_sessions`, `ecommerce_carts`, `ecommerce_cart_lines` y `ecommerce_checkout_quotes`. Sesión lógica, hash y expiración. Carrito actual por sesión con versión, último intento y recibo en curso. Cotización con `cartId,cartVersion,policyRevisionIds,expiresAt,snapshot,fingerprint`, estado de uso y UNIQUE sobre el vínculo consumido. |
-| EC-F1-11 y 12 | `ecommerce_orders`, `ecommerce_order_lines`, `ecommerce_payment_attempts`, `ecommerce_payment_signals`, `ecommerce_payment_effects`, `ecommerce_order_access_grants`. Número por tienda, revisión de orden y ejes de estado, FK de intento a orden y reserva, snapshots y referencias remotas. UNIQUE por intento/acción, referencia remota de conexión y entorno, más índice parcial de intento activo por carrito. Conservar `nextObservationAt` e índice de vencimientos. Los tokens trazables se guardan con digest o cifrado según se necesite presentarlos al PSP. |
+| EC-F1-11 y 12 | `ecommerce_orders`, `ecommerce_order_lines`, `ecommerce_payment_attempts`, `ecommerce_payment_signals`, `ecommerce_payment_effects`, `ecommerce_order_access_grants`. Número por tienda, revisión de orden y ejes de estado, FK del intento a la orden, snapshots y referencias remotas. Incluir `UNIQUE(business_id,store_id,id,order_id)` en el intento como destino de la FK de la reserva. La consulta inversa usa propósito e intento. UNIQUE por intento/acción, referencia remota de conexión y entorno, más índice parcial de intento activo por carrito. Conservar `nextObservationAt` e índice de vencimientos. Los tokens trazables se guardan con digest o cifrado según se necesite presentarlos al PSP. |
 | EC-F1-14 y 15 | `ecommerce_fulfillments`, `ecommerce_order_events`, `ecommerce_returns`, `ecommerce_return_lines`, recepciones, `ecommerce_refund_quotes` y `ecommerce_refunds`. Cumplimiento único por pedido. Devoluciones y recepción parcial por línea con cantidades exactas y referencia a decisión de inventario. Asociar el reintegro y el reembolso a sus propias fuentes. Restringir unicidad de efecto contable por operación, y de reembolso por cuenta, entorno y referencia del PSP. |
 | EC-F1-16 y 17 | Importaciones, filas, casos, `ecommerce_settlement_entries`, `ecommerce_notifications` y `ecommerce_fiscal_documents`. Registrar hash, cuenta, entorno y referencia de fuente, tipo, moneda y estado. Guardar UNIQUE sobre hecho importado, aviso causal y documento tributario. Tablas de trabajo durable y recibos por intención comunes a los cortes. |
 
@@ -67,6 +82,70 @@ define cómo Server y el operador fijan esas revisiones antes de cotizar.
 
 **Verificación.** Pruebas atómicas de redondeo y restos, precio incluido/exento, flete cero y zona ausente, límites, opción inválida, cambio de tarifa/política y oferta vencida. Integración aislada de dos sesiones y dos tiendas, revisión concurrente, ocultación de SKU, TTL y carrito recuperado. Conservar resumen exacto de compra y prueba de cada método en evidencias con datos sintéticos.
 
+### Implementación de EC-F1-10 en laboratorio · 2026-12-12
+
+[Resultados por caso](../../../evidence/ecommerce-f1-10-cart-quotes-20261212.md) ·
+[API de visitante](../../../../nodia-server/src/ecommerce/checkout/guest-cart.controller.ts) ·
+[Administración](../../../../nodia-server/src/ecommerce/checkout/config.controller.ts) ·
+[Reglas](../../../../nodia-server/src/ecommerce/checkout/quote-rules.ts).
+
+El Server normal conserva `CartPilot.enabled=false`. La lectura inicial de
+un host autorizado devuelve `cart:null` sin crear sesión y las escrituras
+válidas responden `409 CHECKOUT_UNAVAILABLE`. Sólo el módulo de ensayo
+sustituye el proveedor para cotizar. `acceptsNewOrders` sigue en falso en
+ambos casos. No se añadió un puente de compra al renderer. La entrada de
+comprador en navegador corresponde a EC-F1-13.
+
+- El renderer de confianza identifica el host canónico. En ensayo, GET
+  establece `__Host-nodia-cart` con Path=/, Secure, HttpOnly y SameSite=Lax
+  y entrega `X-CSRF-Token` en cabecera. Toda escritura exige origen HTTPS
+  exacto y esa cabecera. Un identificador de carrito no autentica al visitante.
+  Los dos POST de alta y cotización exigen `Idempotency-Key` UUID v4. El
+  primero responde 201 al crear y 200 al recuperar. Cotización repite el
+  201 con el resumen original aún vigente. Una cotización vencida devuelve
+  `QUOTE_EXPIRED` y exige intención nueva. Las opciones se consultan sin
+  clave de intención. `If-Match` utiliza el contador entre comillas dobles.
+  La siguiente alta en una sesión arranca por encima de la versión previa.
+- Límites de ensayo elegidos para acotar trabajo y datos efímeros. Sesión
+  de 24 h, carrito de 12 h como máximo y cotización de 5 min, sin extender
+  la vigencia del padre. Hasta 50 líneas, 99 unidades por variante y 500 en
+  total. Ventana fija de un minuto con 1200 solicitudes por host y 120
+  operaciones admitidas por sesión. El origen autorizado coincide con el
+  host. Revisar estos parámetros y las protecciones de ingreso antes del piloto.
+- Se recalculan título, opciones, precio y disponibilidad desde la publicación
+  vigente y Product. Una línea retirada conserva la referencia y cantidad.
+  El precio ausente queda en null y suspende el total estimado. La oferta se
+  comprueba por `is_offer_enabled` y revisión de Product. No existe fecha de
+  vencimiento de oferta en el contrato nativo. El catálogo y el inventario
+  se leen por lote con bloqueo compartido de SKU en orden numérico.
+- La opción de entrega identifica una revisión, tarifa, destino o punto y
+  promesa civil. Cotizar con otra zona, hora de corte o tarifa exige elegir
+  de nuevo. La entrega guarda inicio y fin UTC, fechas locales, zona y días
+  hábiles. El importe incluye impuestos con redondeo por línea y flete.
+  `unitTaxMinor` asigna los pesos restantes por ordinal. Se rechaza un
+  total sin cargo en el carril de prueba. Los adaptadores posteriores deben
+  validar también el rango de importe que admita cada conexión.
+- El resumen guarda los IDs de entrega, fiscalidad y términos, fuentes de
+  precio, cantidad en milésimas, publicación, ubicación y huella canónica.
+  Sólo se acepta el cambio de estado de abierta a aceptada con referencia
+  única de pedido. La dirección se guarda aparte, cifrada con AES-256-GCM
+  bajo clave derivada del secreto de sesión y vinculada a la huella.
+  El servidor conserva el hash del secreto. Los recibos de cotización
+  guardan la referencia y un digest autenticado del comando. El worker
+  retira por lotes las abiertas vencidas y limpia sesiones sin trabajo
+  pendiente. Preserva aceptadas, carritos bloqueados e intentos previos.
+
+[ADR-135 propuesto sobre sesión y dirección](../../../architecture/decisions/ADR-135-ecommerce-guest-quote-custody.md).
+
+**Entrada a F1-11.** Tras autenticar a la misma sesión y bloquear el
+carrito, comprobar reloj, versión y revisiones vigentes. Recuperar y
+validar la dirección contra la huella con el secreto de esa sesión.
+Conservar los datos necesarios en la instantánea protegida del pedido
+antes de perder el secreto. Incorporar relaciones compuestas de pedido
+e intento, enlazar la aceptación y reservar en la misma transacción.
+Las revisiones de términos del ensayo son sintéticas. Exigir la política
+real y permisos correspondientes antes de admitir pedidos comerciales.
+
 ## EC-F1-11 · Confirmación invitada, pedido y reserva
 
 **Cobertura** CHK-01, CHK-02, CHK-03, INV-01, CUS-01, CUS-02. Requiere EC-F1-09 y EC-F1-10, autoridad vigente de Product, cotizaciones inmutables, términos publicados y conexión PSP por tienda y entorno. EC-F0-05 fija tiempos de transacción y calificadores de medio. Usar el adaptador sintético con su propia etiqueta en pruebas deterministas.
@@ -74,35 +153,224 @@ define cómo Server y el operador fijan esas revisiones antes de cotizar.
 | Entrada pública | Comando y respuesta |
 | --- | --- |
 | `POST /checkout/attempts` | `{quoteId,cartVersion,contact:{name,email,phone?},acceptedPolicyRevisionIds}` con `Idempotency-Key`. La cotización referencia la revisión de política de cobro, entrega y total. Devuelve `202` con `{attemptId,orderId,status,reservationExpiresAt}`. |
-| `GET /checkout/attempts/:attemptId` | Sesión original o acceso de pedido con permiso de observación. Devuelve `{attemptId,orderId,status,reservationExpiresAt,continueUrl?,nextCheckAfterSeconds?}`. `continueUrl` sólo existe con `status=payment_ready` y sesión original vigente. |
-| `GET /checkout/attempts/:attemptId/launch` | Navegación de nivel superior bajo sesión original, sin precarga. Revalida intento, reserva, tienda y URL admitida. Entrega `303` para hosted GET o formulario mínimo de Server para el POST documentado por PSP. Responde sin caché y con CSP restrictiva. Sólo entrega la sesión PSP ya preparada. |
+| `GET /checkout/attempts/:attemptId` | Sesión original o acceso de pedido con permiso de observación. Devuelve `{attemptId,orderId,status,reservationExpiresAt,continueUrl?,nextCheckAfterSeconds?}`. `continueUrl` es la ruta relativa propia de lanzamiento. Sólo existe con `status=payment_ready`, sesión original vigente y sin conflicto previo. |
+| `POST /checkout/attempts/:attemptId/launch` | Formulario de navegación superior al mismo origen tras acción voluntaria. Exigir sesión original, Origin y CSRF. La propia identidad del intento y la sesión deduplican esta entrega no recuperable, sin clave adicional en el formulario. Revalidar las condiciones bajo lock. Entregar el formulario mínimo de Server para POST con `token_ws` al destino verificado. Responde sin caché y con CSP restrictiva. Sólo entrega la sesión PSP ya preparada. |
 | `POST /order-access/redeem` | `{token}` opaco de un aviso de pedido, bajo mismo host. Canje de una vez, con hash y vencimiento. Devuelve `{orderId}` y cookie de sesión corta limitada al pedido. Verificar consumo, rate limit y respuesta indistinguible ante token ajeno. |
 
 1. Derivar tienda y sesión. Verificar intención duplicada, `acceptsNewOrders`, carrito vigente, revisión, pertenencia y TTL de la cotización y versiones de políticas que requieren aceptación. Un recibo previamente admitido se puede recuperar durante una pausa bajo la misma autorización. Canonicalizar contacto y dirección con validadores por país. Reservar número operativo dentro del ámbito de forma concurrente y permitir huecos. Capturar aceptación de contrato como hecho separado del registro de marketing y aplicar [tratamiento y retención de EC-F1-22](shared-runtime.md#privacidad-retención-y-salida-de-f1-17-a-f1-22).
 2. Bajo transacción, serializar el carrito y fijar la versión de configuración. Resolver oferta, SKU, precio, regla fiscal/entrega, términos y disponibilidad vigentes de cada línea con barreras comunes. Si algún dato que requiera nueva aceptación difiere, deshacer y responder `409 QUOTE_CHANGED` con nueva cotización cuando sea calculable. Una cotización vencida nunca aprueba el cargo. Si falta stock, devolver `409 INVENTORY_UNAVAILABLE` con variantes afectadas. Si la sesión ya tiene ese carrito bloqueado por un intento distinto, devolver `409 CART_LOCKED` con su referencia propia.
-3. Construir IDs de pedido, intento, reserva inicial y línea. Insertar pedido `pending_payment` y snapshots de vendedor, contacto, catálogo, precio, impuestos, políticas, entrega, ubicación y moneda. Insertar intento local `queued` con `connectionId,credentialGeneration,mode,environment`, referencia externa estable por intento y presupuesto/fecha de apertura. Ejecutar `reserve(tx,scope,{checkoutAttemptId,reservationId,expiresAt,lines})` con `lines={variantId,productId,quantityMillis}[]`, `Product` y todas las cantidades exactas del snapshot. Inventario mantiene sus restricciones y toma los locks de todos los Product en orden.
+3. Construir IDs de pedido, intento, reserva inicial y línea. Insertar pedido `pending_payment` y snapshots de vendedor, contacto, catálogo, precio, impuestos, políticas, entrega, ubicación y moneda. Insertar intento local `queued` con `connectionId,credentialGeneration,mode,environment`, referencia externa estable por intento y presupuesto/fecha de apertura. Ejecutar `reserve(tx,scope,{orderId,checkoutAttemptId,reservationId,expiresAt,lines})` con `lines={variantId,productId,quantityMillis}[]`, `Product` y todas las cantidades exactas del snapshot. Inventario mantiene sus restricciones y toma los locks de todos los Product en orden.
 4. Marcar carrito `checkout_locked`, guardar recibo de creación y tarea de crear sesión PSP, todo en el mismo commit. Un fallo de validación o reserva revierte pedido, intento y tarea. Proteger con constraints una sola cotización consumida y un intento activo por carrito. El resto de intentos quedan trazables. Un nuevo intento tras rechazo requiere una cotización nueva y confirmación explícita del comprador.
-5. Mantener vigencias independientes para carrito, cotización, reserva, lanzamiento PSP, plazo de observación y acceso de invitado. F0 fija cada valor y comprueba que la reserva cubre el medio habilitado. Configurar vencimiento de credencial guest y cómo volver a un intento en curso. Los vencimientos se registran en UTC junto con modo, valores efectivos y versión de política.
+5. Mantener vigencias independientes para carrito, cotización, reserva, lanzamiento PSP, plazo de observación y acceso de invitado. Para el laboratorio usar cotización de cinco minutos y los tiempos locales del [ADR-134](../../../architecture/decisions/ADR-134-ecommerce-first-payment-lane.md#decisión-propuesta). F0 no acreditó expiración terminal del PSP. F1-10 a 12 deben fijar y probar las demás vigencias y el presupuesto de observación por ambiente antes de su uso. Configurar vencimiento de credencial guest y cómo volver a un intento en curso. Los vencimientos se registran en UTC junto con modo, valores efectivos y versión de política.
 6. El acceso por invitado pertenece al ID estable de la sesión, con permisos y expiración del intento/pedido propios. Una rotación del secreto de carrito mantiene el ID lógico y revoca el secreto anterior. Ni el reemplazo del carrito convertido ni su expiración acortan un acceso al pedido vigente bajo sesión válida. Si se pierde o vence la sesión, el enlace del aviso puede otorgar un acceso corto al pedido de forma independiente, sin recuperar facultad de pagar.
-7. Bajo lock de intento registrar `launchIssuedAt` antes de entregar por primera vez un lanzamiento al navegador. El registro prueba entrega posible y se conserva si se pierde la respuesta. Con `acceptsNewOrders` vigente, un reintento de entrega puede mostrar la misma sesión PSP si su modalidad, plazo y estado lo permiten. La pausa impide nuevas entregas y mantiene observación de sesiones previamente expuestas. Los estados inciertos y vencidos continúan en el verificador con la referencia original. `launch` sólo entrega la sesión ya preparada.
+7. Serializar la apertura por carrito, pedido e intento. Revalidar habilitación, ausencia de contradicciones en intentos anteriores, ventana, reserva y destino. Guardar `launchIssuedAt` antes de exponer el formulario. La clave de esta transición es el intento autenticado. Una repetición o una respuesta perdida conduce a observar ese intento sin volver a exponer el formulario. La apertura no crea una sesión de pago. Tras exponerla o perder su respuesta, retirar `continueUrl` y proyectar verificación o revisión según la evidencia. Un GET de la ruta de apertura no admite la transición. La pausa impide nuevas entregas y mantiene observación de sesiones previamente expuestas. Los estados inciertos y vencidos continúan en el verificador con la referencia original. `launch` sólo entrega la sesión ya preparada.
 
 | Proyección pública del intento | Resultados persistidos que la justifican |
 | --- | --- |
 | `preparing_payment` | Tarea admitida, creación pendiente. |
-| `payment_ready` | Identificador remoto, destino verificado y ventana de lanzamiento presentable. |
+| `payment_ready` | Sesión verificada, sin lanzamiento previo ni conflicto, reserva y ventana aptas para la primera apertura. |
 | `verifying_payment` | Redirección abierta, estado remoto pendiente o resultado incierto dentro de la ventana de observación. Una reserva liberada puede seguir en observación. |
 | `confirmed` | Cobro verificado, stock convertido y pedido confirmado. |
 | `payment_failed` | Rechazo o cancelación verificados conforme a la pasarela y cierre local consistente. |
-| `expired` | Intento local expirado sin envío comprobado, o expiración remota confirmada. Liberar la reserva una sola vez. |
+| `expired` | Expiración local con prueba de que no se envió la creación, o expiración remota confirmada. Liberar la reserva una sola vez. |
 | `attention_required` | Excepción que exige seguimiento, por ejemplo cobro sin stock, evidencia en conflicto o resultado incierto que agotó la observación automática. |
+
+En Webpay, un alta de resultado desconocido (`creation_unknown` en
+el simulador) se registra como `uncertain` con fase de creación.
+Mostrar `verifying_payment` mientras existe una vía de observación
+automática y `attention_required` cuando falte o se agote. Sin token
+recuperable, remitir a conciliación. Bloquear un segundo enlace mientras
+el primero pueda cobrar. Una contradicción posterior al rechazo detiene
+cualquier apertura sustituta pendiente y la preparación. Si la apertura
+ya ocurrió, observar los dos intentos y conservar cada hecho financiero.
 
 **Recuperación.** Una pérdida tras commit devuelve el mismo recibo por clave y permite observar por el ID original. Crear worker de expiración que busca IDs candidatos con índice por estado/vencimiento y reabre cada operación en orden de locks. `release(tx,scope,{reservationId,reason,effectId})` usa efecto determinista. Si vence mientras el resultado remoto es incierto se libera stock y se bloquea un nuevo intento de ese carrito hasta resolución suficiente. Registrar dominio canónico autorizado del pedido para retornos. Cambio de dominio requiere resolver desde la configuración vigente del mismo store y preservar acceso propio. El backfill de pedidos queda vacío en F1.
 
 **Verificación.** Integración con el EntityManager real en PostgreSQL de rollback antes/después de reserva, último SKU web/web y web/POS, dos vistas de misma tienda, error al confirmar precio concurrente, expiración en competencia con cobro, sesión ajena y pérdida de respuesta entre commit y navegador. Comprobar pedido/recibo/outbox únicos y que un return URL con datos de otro comercio no establece acceso a éste. Evidencia con queries de estados y movimientos por SKU, ocultando PII.
 
+### Implementación de EC-F1-11 en laboratorio · 2026-12-12
+
+La [prueba HTTP y SQL](../../../evidence/ecommerce-f1-11-guest-attempts-20261212.md) recorre las cuatro rutas
+con dos tiendas. La migración `1794440000000` incorpora pedido, líneas,
+numeración por tienda, recibo de intención por sesión, intento, acceso de
+observación y tareas. Se usa `ecommerce_order_access` para almacenar sólo
+hashes del enlace y la cookie con caducidades independientes. El canje
+requiere el host canónico vigente de la misma tienda. El dominio original
+queda en el pedido. Tras cambiar de dominio, emitir un enlace nuevo por
+el canal autorizado sin transferir cookies entre dominios.
+
+La política sintética `lab-1` da 720 s de reserva, 30 s de apertura y
+exige 690 s restantes. El presupuesto de ensayo fija 12 observaciones
+en 24 h y una primera revisión a los 5 s. El plazo de consulta del
+invitado es de 24 h con sesión vigente. El enlace dura 10 min y permite
+un canje por 15 min de lectura. La aceptación conserva fecha, huella
+y revisiones. El [ADR-136](../../../architecture/decisions/ADR-136-ecommerce-guest-order-and-payment-outbox.md)
+explica el retiro del domicilio efímero y la custodia del pedido.
+
+La preparación sintética sólo existe por inyección en el laboratorio.
+El vencimiento sin envío confirmado reabre un carrito vigente. Si
+hubo posible envío, libera al vencer la reserva y mantiene el bloqueo.
+Desde [la regresión de EC-F1-12C](../../../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md),
+checkout decide el cierre tras bloquear los SKU. Comparte con Inventario
+el efecto de expiración por reserva si ya venció y usa liberación para
+una cancelación anticipada.
+La proyección remite a revisión cuando falta token recuperable o se
+agota la ventana. EC-F1-12 debe implementar la observación remota,
+consumir el presupuesto y documentar los tiempos del entorno real.
+El bootstrap sigue cerrado y el formulario usa un destino reservado.
+
 ## EC-F1-12 · PSP, señales y conciliación técnica
 
 **Cobertura** PAY-01, PAY-02, CHK-03, INV-01. Requiere EC-F1-11, configuración de cuenta y contrato versionados, habilitación de pruebas por cuenta y dueño del diagnóstico. EC-F0-05 elige una modalidad y mantiene evidencia de las demás estudiadas. Esta entrega pone en funcionamiento sólo la modalidad elegida.
+
+### EC-F1-12A · Fintoc en laboratorio local
+
+**Prioridad del 2026-12-12.** El usuario pidió implementar Fintoc primero
+tras un laboratorio local. Reservar la configuración del proveedor para
+el final del desarrollo. Mantener sin credenciales, sin sandbox externo,
+sin entrega de enlaces al comprador y sin compras en estable, demo o
+vitrina privada. [Evidencia de EC-F1-12A](../../../evidence/ecommerce-f1-12a-fintoc-local-20261212.md).
+
+El adaptador de sesiones de Server usa el contrato v2 de Fintoc con
+`Fintoc-Version: 2026-02-01`, `flow=payment` y CLP entero. Por cada
+intención de prueba exige negocio, tienda, conexión y generación exactos.
+Calcula una referencia opaca y una clave distinta por efecto. El alta
+toma la hora absoluta de la reserva menos 60 s, comprueba que restan
+más de diez minutos para la sesión y respeta la ventana local de
+apertura. Son parámetros de ensayo. La ventana limita la creación y
+la entrega, sin bloquear la consulta posterior.
+
+Se ensayan `POST /v2/checkout_sessions`, consulta por ID y expiración
+explícita de una sesión comprobada como propia en estado `created`.
+La respuesta de alta puede ser histórica. Leer el estado actual antes
+de entregar una referencia y volver a verificarlo al abrir el checkout
+en una etapa posterior. El fin de sesión con `requires_action` sigue
+pendiente. La consulta del intento financiero aporta evidencia para
+la conciliación y no produce efectos de inventario desde el adaptador.
+[Contratos oficiales de Fintoc](../integrations-and-chile.md#fintoc-en-chile).
+
+| Etapa | Alcance y estado |
+| --- | --- |
+| EC-F1-12A | Adaptador interno e integración HTTP simulada con pedidos de dos tiendas. Completado en local. |
+| EC-F1-12B | [Tarjeta y transferencia simuladas](../../../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md). Completado en local. |
+| EC-F1-12C | [Webhooks y conciliación](../../../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md). Completado en local. |
+| EC-F1-12D | [Reembolsos, comisión y saldo](../../../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md). Verificado en local. La operación de postventa y las liquidaciones se completan en F1-15 y F1-16. |
+| EC-F1-12E | [Consumidor, observaciones y reserva](../../../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md). Verificado en local con compras deshabilitadas. |
+
+Al final configurar las cuentas, probar el sandbox oficial y validar
+medios, costos, abono, devolución y condiciones del comercio. Registrar
+esa evidencia aparte antes de cualquier activación autorizada.
+
+### EC-F1-12B · Tarjeta y transferencia simuladas
+
+Server comprueba el vínculo del pedido con la sesión antes de consultar
+`GET /v2/payment_intents/{id}`. Toma el identificador del intento financiero
+desde la sesión verificada. Si ya se conoce un intento, exigir el mismo
+identificador y medio. Releer la sesión tras consultar el pago para detectar
+cambios de intento, estado o medio durante la lectura. Ante divergencias
+conservar la incertidumbre hasta una nueva consulta. Las lecturas son
+evidencia puntual y carecen de autoridad para liquidar un pedido.
+
+Separar el estado de la sesión del resultado financiero. El cierre del
+navegador por sí solo deja la evidencia intacta. En transferencia,
+`widget_closed` o `user_left` con fallo o expiración permiten identificar
+abandono del intento. Si el proveedor informa `unresolved_final_status`,
+mantener el resultado incierto incluso ante un fallo declarado.
+[Pruebas locales en dos tiendas](../../../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md).
+
+EC-F1-12C cubre recepción de webhooks simulados, firma, deduplicación,
+plazos, recuperación y conciliación. La aplicación del resultado al pedido
+y la reserva corresponde a EC-F1-12E. Configurar las cuentas al final.
+
+### EC-F1-12C · Webhooks y conciliación local
+
+El laboratorio monta `POST /api/v1/ecommerce/payment-callbacks/fintoc/:connectionRef/webhooks`
+únicamente en loopback. El receptor verifica los bytes originales y el
+secreto de la generación del endpoint. Acepta eventos de prueba de
+sesión y de intento financiero. La identidad surge de la referencia
+registrada y del recurso ya vinculado por Server. Una notificación
+temprana sin vínculo recibe 503 para permitir su reentrega.
+
+La migración `1794450000000` añade observaciones, señales y un historial
+por intento de laboratorio. La sesión queda cifrada y se busca por huella.
+Cada evento se guarda una vez por conexión y entorno, con tipo y huella de
+recurso. Se responde 204 tras el commit o ante una repetición idéntica
+en esos campos. Reutilizar el ID con otro recurso o tipo abre revisión.
+La firma y el cuerpo quedan fuera del historial.
+
+El observador toma una tarea con exclusión en PostgreSQL, registra la
+generación y consume presupuesto antes de consultar. La ventana y el
+presupuesto parten de la política sintética de EC-F1-11. Los GET de B
+ocurren fuera de la transacción. Una generación vencida impide aplicar
+un resultado tardío. Se recuperan tareas sin aviso y consultas interrumpidas.
+Una señal nueva durante la consulta exige otra lectura respetando
+`Retry-After`. Una contradicción entre resultados terminales se conserva
+para revisión. No se liquida el pedido ni se convierte su reserva en C.
+
+[Evidencia](../../../evidence/ecommerce-f1-12c-fintoc-webhooks-local-20261212.md) ·
+[Contrato de avisos](../integrations-and-chile.md#fintoc-en-chile).
+
+### EC-F1-12D · Reembolsos simulados
+
+El adaptador interno verifica el pago e identifica cada reembolso en CLP
+por cuenta, intento, operación y parámetros. Bajo bloqueo del intento,
+descuenta del importe reembolsable lo ya devuelto y lo pendiente, incluido
+un resultado incierto. Tras guardar el compromiso, ejecuta la petición
+fuera de la transacción. Sólo una consulta actual del reembolso permite
+cerrarlo. La recuperación explícita sin ID conserva la clave y los
+parámetros durante la ventana de laboratorio. La comisión y el saldo
+se calculan con entradas sintéticas por medio de pago. Sin entradas se
+conserva el valor desconocido. El flujo de postventa, la reposición física
+y las liquidaciones siguen en EC-F1-15 y EC-F1-16.
+[Ensayo y límites](../../../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md#ec-f1-12d).
+
+### EC-F1-12E · Aplicación del pago al pedido
+
+El consumidor de la cola de checkout comprueba el proveedor del pedido
+contra la conexión de ensayo. Persiste la intención, su clave y huella
+antes de salir de la transacción. El laboratorio obtiene la sesión con
+transporte local y la registra cifrada para la consulta de C. El comprador
+no recibe un enlace. Una creación perdida sin referencia verificable abre
+revisión sin reenvío automático.
+
+Un consumidor transaccional toma la observación vigente con exclusión
+en PostgreSQL. Conserva el pago verificado una vez por intento y por
+transacción del proveedor. Confirma sólo al convertir la reserva,
+descontar las líneas de stock y cerrar el carrito en el mismo commit.
+Registra tareas internas de aviso y revisión fiscal sin emitir documentos
+ni mensajes. El rechazo de un pago con sesión abierta conserva la reserva
+hasta resolver la sesión. Un cierre negativo definitivo permite reabrir
+el carrito vigente. Un fallo SQL conserva la observación para reintentar
+la aplicación sin otra solicitud de pago.
+
+Si la reserva venció se prueba una única reasignación con las líneas
+congeladas. Una diferencia de inventario o falta de stock conserva el
+pago y abre revisión. Un cobro tras cancelación registra revisión de
+reembolso. El flujo de cancelación se ensayó con un estado inyectado en
+la base descartable. La operación de cancelación corresponde a EC-F1-14.
+[Resultados](../../../evidence/ecommerce-f1-12de-fintoc-refunds-settlement-local-20261212.md#ec-f1-12e).
+
+[EC-F1-13](../../../evidence/ecommerce-f1-13-storefront-purchase-local-20261212.md) verificó carrito, pago simulado y consulta privada.
+[EC-F1-14](../../../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md) verificó permisos, pedidos, entregas y cancelación.
+[EC-F1-15](../../../evidence/ecommerce-f1-15-aftercare-local-20261212.md) verificó devoluciones, reintegros y reembolsos en laboratorio.
+[EC-F1-16](../../../evidence/ecommerce-f1-16-settlements-local-20261212.md) verificó liquidaciones, diferencias y reportes con extractos sintéticos.
+[EC-F1-17](../../../evidence/ecommerce-f1-17-communications-local-20261212.md) verificó la copia del contrato, los avisos y el registro fiscal con dos tiendas sintéticas.
+Sigue [EC-F1-18](client-and-storefront.md#ec-f1-18--panel-de-pedidos-y-operación).
+Mantener el corte estable en pausa y las compras deshabilitadas. Reservar
+para el final las cuentas, la suscripción y la calificación externa.
+
+### Alternativa calificada en EC-F0-05
+
+La calificación EC-F0-05 propuso Webpay Plus estándar, Chile, CLP y
+REST v1.2 como primer carril. Confirmar el retorno normal y recuperar
+por el token original. Sólo el retorno normal con `token_ws` correlacionado habilita el
+`commit` automático. Ante abandono, campos mezclados o falta de retorno,
+observar si hay identidad comprobable. `INITIALIZED` por sí solo no
+autoriza el `commit`. La creación repetida en sandbox devolvió tokens
+distintos. Conservar la intención y consultar evidencia ante un alta
+incierta. Pasar a F1-12 con la política y límites del
+[ADR-134 propuesto](../../../architecture/decisions/ADR-134-ecommerce-first-payment-lane.md) y la
+[evidencia de integración](../../../evidence/ecommerce-f0-05-payment-qualification-20261212.md).
 
 | Entrada | Contrato |
 | --- | --- |
@@ -114,6 +382,7 @@ El puerto de Server recibe scope y versión de cuenta persistidos. `createHosted
 
 | Carril | Creación, observación y devolución que se deben calificar |
 | --- | --- |
+| Fintoc Checkout Sessions v2 | Validar la sesión y el pago asociado por separado. Conservar el intento ante resultado incierto. Registrar la referencia original y comprobar cada efecto. [Alcance actual](#ec-f1-12a--fintoc-en-laboratorio-local). |
 | Webpay Plus REST | Crear con `buy_order`, `session_id`, monto, return URL y código de comercio persistidos. Validar URL/token y método de envío por versión. Clasificar retorno normal, anulación, vencimiento y formulario con resultado ambiguo. Confirmar `token_ws` de flujo normal mediante `commit` desde Server según el contrato, y consultar `status` cuando corresponda. Validar referencia, monto, moneda por soporte/credencial exacta cuando la respuesta carece de campo, código y estado aceptados. Llamar `refund` desde el código de comercio original y distinguir reversa y anulación. Calificar qué recuperación permite el producto si se perdió el retorno o el token de alta. Conservar desconocido si agotó vías verificables. [Flujo](https://github.com/TransbankDevelopers/transbank-developers-docs/blob/master/documentacion/webpay-plus/README.md) · [Referencia](https://github.com/TransbankDevelopers/transbank-developers-docs/blob/master/referencia/webpay/README.md). |
 | Checkout Pro Preferencias | Crear preferencia con referencia externa y redirigir a la URL del checkout del ambiente calificado. El retorno es señal para consultar. Configurar webhook de pagos y verificar la firma según integración. Consultar el pago por ID y credencial del comercio, o buscar por referencia acotada según contrato, comprobando el recurso exacto. Crear devolución sobre la referencia del pago con el contrato de idempotencia del endpoint. Para alta usar replay remoto sólo si la versión lo documenta y la prueba lo demuestra. [Creación y consulta](https://www.mercadopago.cl/developers/en/reference/online-payments/checkout-pro-preferences/overview) · [Notificaciones](https://www.mercadopago.cl/developers/en/docs/checkout-pro-preferences/payment-notifications?scope=prod) · [Reembolsos](https://www.mercadopago.cl/developers/en/reference/online-payments/checkout-pro-preferences/create-refund/post). |
 | Checkout Pro Orders | Crear recurso `online` de procesamiento `manual` de Checkout Pro y devolver su `checkout_url` verificada. Usar la misma clave remota documentada por operación y UUID interno. Validar la firma del tópico de órdenes y consultar por el recurso `Order`, sus transacciones, importes, cuenta y ambiente. El `Order` de Mercado Pago se registra como referencia remota, y el agregado Nodia conserva su propia identidad. Calificar credenciales de prueba y entorno aplicado, incluido el caso en que las páginas oficiales difieran. Seguir API Orders en cancelación y devolución. [Creación](https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/create-order?scope=prod) · [Contrato HTTP](https://www.mercadopago.cl/developers/es/reference/online-payments/checkout-pro/create-order/post) · [Notificaciones](https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/notifications?scope=prod) · [Reembolsos](https://www.mercadopago.cl/developers/es/docs/checkout-pro-orders/refunds-cancellations?scope=prod). |
@@ -121,7 +390,7 @@ El puerto de Server recibe scope y versión de cuenta persistidos. `createHosted
 1. Registrar paso de salida durable antes del transporte con ID de operación, referencia, huella del payload, revisión de integración y deadline. Reclamar presupuesto de red por cuenta/entorno, con límites de conexión y lectura/escritura. Persistir token y URL de lanzamiento cifrados y con caducidad. Un cierre de transporte tras envío con respuesta perdida queda como `uncertain`. Obtener referencia existente mediante vía autorizada o poner en revisión. Una colisión de idempotencia en PSP activa conciliación con el mismo intento.
 2. Aceptar señales sobre el intento de identidad exacta. Verificar firmas con comparación adecuada y secreto de la generación habilitada cuando la modalidad lo exige. Combinar referencia/token o ID de evento con `connectionId,environment,eventKind` para persistir una sola recepción lógica. Resultados verificados se deduplican además por transacción y efecto. Mantener request/response crudos fuera de logs y almacenar sólo campos necesarios del evento. Preservar carriles separados para retorno, webhook y lectura programada.
 3. Procesar trabajos con tabla de próximas observaciones y ventanas por carril. Webpay normal prioriza su `commit` dentro del contrato. El worker usa consultas read-only con backoff y jitter, `Retry-After` validado y límite total. Cada escritura se reintenta sólo con la evidencia y garantía del contrato exacto. Una señal puede repetirse, aparecer fuera de orden o faltar. Aplicar la transición al agregado tras verificar el recurso remoto actual y correlacionar con ID, semántica del estado, monto, moneda, cuenta y entorno. Cobro validado significa cobro utilizable bajo el contrato del medio y la política aprobada.
-4. En una transacción de observación, bloquear carrito, pedido e intento en ese orden. Con el cobro verificado y el pedido elegible, llamar `convert(tx,scope,{reservationId,orderId,effectId})`. Convierte la reserva a descuento único en Product. Si la reserva expiró, liberar la original si procede y probar una nueva reserva con `purpose:'late_payment'`, ID estable de reasignación y las mismas líneas. Convertir la nueva reserva en la misma transacción si existe disponibilidad. Ante falta de stock conservar el cobro verificado, dejar `attention_required`, abrir incidente `PAID_WITHOUT_STOCK` y mantener fulfillment bloqueado. Un fallo esperado de inventario usa resultado de dominio que permita persistir la evidencia financiera de este caso. Si una escritura DB aborta la transacción, recuperar mediante observación y el mismo efecto.
+4. En una transacción de observación, bloquear carrito, pedido e intento en ese orden. Con el cobro verificado y el pedido elegible, llamar `convert(tx,scope,{reservationId,orderId,effectId})`. Convierte la reserva a descuento único en Product. Si la reserva expiró, liberar la original si procede y probar una nueva reserva con `purpose:'late_payment'`, ID estable de reasignación y las líneas e importes congelados del pedido. No consumir otra cotización, recalcular la venta ni emitir otro cargo. Si falla la correspondencia de SKU, unidad o elegibilidad, conservar el cobro y abrir revisión sin despacho. Convertir la nueva reserva en la misma transacción si existe disponibilidad. Ante falta de stock conservar el cobro verificado, dejar `attention_required`, abrir incidente `PAID_WITHOUT_STOCK` y mantener fulfillment bloqueado. Un fallo esperado de inventario usa resultado de dominio que permita persistir la evidencia financiera de este caso. Si una escritura DB aborta la transacción, recuperar mediante observación y el mismo efecto.
 5. Cuando corresponda, persistir cobro, pedido confirmado, movimiento de stock, carrito convertido y efectos de aviso/fiscal en un commit. Ante rechazo/cancelación/expiración verificados registrar evidencia y liberar una sola vez. Actualizar el carrito sólo cuando se sabe que no se cargó. Un pago verificado se conserva en el ledger aunque la orden haya entrado en cancelación. Si compite con cancelación admitida, la orden queda no despachable y entra al circuito de devolución.
 6. Guardar cada operación del adaptador en torno a estados `queued → creating → ready → checking`, con salidas `paid|declined|cancelled|expired|uncertain`. Permitir `uncertain → checking` y posterior resolución por evidencia. Si una observación contradice el registro previo, conservar ambos hechos y abrir diferencia. Una reversa o devolución se registra por su efecto financiero propio. Una versión de credencial nueva debe comprobarse apta para observar el intento previo o deja una excepción atendible. Para el cierre, distinguir "no se despachó una escritura", "medio rechazó", "reserva local vencida" y "resultado remoto desconocido".
 
@@ -130,6 +399,14 @@ El puerto de Server recibe scope y versión de cuenta persistidos. `createHosted
 **Verificación.** Unidad de parsing/mapeo con fixtures por modalidad y versión. Integraciones con red simulada al perder respuesta antes/después de alta y después de `commit`, reinicio de worker, carrera entre vencimiento y confirmación, referencia ajena, evento repetido/antiguo, monto o moneda incorrectos, `429`, retorno ausente y pago tardío con/sin stock. En sandbox verificar el recorrido desde el host de tienda y copiar evidencias saneadas de consulta, estados y eventos. Para producir piloto cobrable, adjuntar configuración efectiva, cargo real autorizado, cierre/abono, reversa o devolución real acordada y responsable de conciliación. Distinguir capacidad verificada, contractual y pendiente.
 
 ## EC-F1-14 · Órdenes, despacho, retiro y cancelación
+
+**Alcance adelantado en [EC-F1-13](../../../evidence/ecommerce-f1-13-storefront-purchase-local-20261212.md).**
+La lectura de pedido en storefront ya comprueba tienda y acceso original
+o canjeado, proyecta el resumen congelado y distingue dinero, pedido y
+entrega. El historial mínimo registra creación y captura acreditada.
+En esta fase el cumplimiento sólo representa pendiente o cancelado.
+Quedan la operación administrativa, las transiciones de cumplimiento y
+la ampliación de la proyección con esos eventos.
 
 **Cobertura** ORD-01, ORD-02, SHP-01, SHP-02, CUS-01. Requiere EC-F1-11 y EC-F1-12, origen y opciones de tienda habilitados, aceptación de política y operadores con permisos de lectura y operación. El estado financiero sólo cambia mediante el verificador de pago y el circuito de reembolsos.
 
@@ -163,6 +440,32 @@ Las rutas de escritura administrativa reciben `Idempotency-Key`, comprueban la t
 
 **Verificación.** Unidad de transiciones y permisos por estado. Integración entrega/retira dos pedidos pagados, impide entrega de cobro incierto, rechaza pickup en despacho y cancelación tras traspaso, recupera cancelación concurrente con dos comandos, verifica reintegro único y confirma que logs y vistas de otra tienda carecen de dato privado. QA desde administración y consulta invitada con evidencias de estados, evento de entrega, stock y aviso.
 
+### EC-F1-14 · Resultado de laboratorio del 2026-12-12
+
+[Verificación y límites](../../../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md) · [QA](../../../QA/nodiaEcommerce.md#ec-f1-14--pedidos-y-entregas).
+Migración `1794480000000`. Las rutas administrativas parten de
+`/ecommerce/stores/:storeId/orders` con `businessId` en query de lectura
+y cuerpo de comando. El ámbito se comprueba antes de consultar el recibo.
+Los permisos delegables requieren la base `store:read`. `orders:read`
+permite listar y ver el detalle. `orders:read_private` añade contacto,
+dirección, evidencias restringidas y filtro por correo a esa lectura.
+`payments:read` añade la referencia del intento. `orders:fulfill` y
+`orders:cancel` autorizan por separado las respectivas escrituras.
+Las dos primeras fechas de filtro definen el intervalo desde `from`
+inclusive hasta `to` exclusivo. Un índice HMAC por tienda permite
+buscar el correo exacto. Sin clave válida o con históricos no indexados,
+la búsqueda falla con 503 y el detalle conserva la parte no privada.
+
+La entrega habilitada en la prueba es manual, con una sola ubicación y
+método congelados por pedido. El retiro exige constancia manual. Falta
+un emisor de códigos para otros puntos. El enlace opcional de seguimiento
+se restringe a la plantilla de prueba y al mismo código del despacho.
+El cierre de la cancelación sin exposición libera la reserva. Una
+solicitud expuesta queda en observación y bloquea el traspaso.
+Un cobro anterior o tardío exige revisión de reembolso. F1-15 cubre en laboratorio
+la autorización del reembolso y el destino de las unidades debitadas.
+Los avisos se guardan con la transición para F1-17. F1-18 crea el panel.
+
 ## EC-F1-15 · Devoluciones, reembolsos y reintegro a stock
 
 **Cobertura** ORD-02, PAY-02, INV-01, TAX-01. Requiere EC-F1-12 y EC-F1-14, condiciones operativas y legales configuradas y devoluciones totales o parciales calificadas por medio. El administrador debe tener las acciones separadas de postventa, reintegro y reembolso según su rol. Los flujos de autoservicio y cambio de artículos corresponden a ORD-04.
@@ -176,15 +479,51 @@ Las rutas de escritura administrativa reciben `Idempotency-Key`, comprueban la t
 | `POST /orders/:orderId/refunds` | `{expectedVersion,refundQuoteId}`. Confirmar la cotización vigente con `Idempotency-Key`. Devuelve `202` con `refundId,amount,status`. Si cambió el saldo, revisión o elegibilidad, devolver conflicto y calcular otro resumen antes de admitir. |
 | `POST /refunds/:refundId/reconcile` | `{expectedVersion,reason}`. Devuelve `202` y referencia de nueva observación bajo el mismo medio y efecto. |
 
-1. Agregar cabecera y líneas de devolución con snapshots de titular, razón, pedido, política y unidades solicitadas, recibidas y resueltas. Para cada `orderLineId`, sumar compromisos de devolución vigentes y su ejecución para evitar exceso. La unidad ya resuelta mantiene efecto estable. Cada disposición de reintegro define una línea de recepción con identidad propia, incluso cuando se recibe parcialmente el mismo renglón de solicitud. Llamar `restock(tx,scope,{orderId,orderLineId,returnLineId,productId,quantityMillis,effectId})` con ese ID y guardar su único efecto. Al resolver una inspección releer línea, cantidad disponible para disponer y unidad comercial vigente.
+1. Agregar cabecera y líneas de devolución con snapshots de titular, razón, pedido, política y unidades solicitadas, recibidas y resueltas. Para cada `orderLineId`, sumar compromisos de devolución vigentes y su ejecución para evitar exceso. La unidad ya resuelta mantiene efecto estable. Cada disposición de reintegro define una línea de recepción con identidad propia, incluso cuando se recibe parcialmente el mismo renglón de solicitud. Llamar `restock(tx,scope,{orderId,orderLineId,receiptDispositionId,productId,quantityMillis,effectId})` con el ID de esa decisión física y guardar su único efecto. El `returnLineId` de la solicitud puede tener varias decisiones. Al resolver una inspección releer línea, cantidad disponible para disponer y unidad comercial vigente.
 2. Para reembolsar, usar snapshots de unidades y cálculo original. La previsualización congela revisión, actor, cálculo, moneda y vigencia. Al confirmar, recomputar consumo de cantidades, porciones de descuento, impuesto, flete autorizado y acumulado reembolsable bajo locks de pedido, intento y efectos financieros. La suma de confirmados más pendientes o inciertos consume capacidad. Rechazar importes y líneas fuera de la orden o de la unidad/total restante con `409 REFUND_LIMIT_EXCEEDED`. Si el cálculo vigente difiere del congelado, devolver `409 REFUND_QUOTE_CHANGED`. Registrar importe y moneda, desglose y razón para el circuito fiscal. Permitir devoluciones monetarias antes o después de recepción según la política y mantener estados independientes.
 3. Persistir `refund` en `requested` y su único job remoto antes de responder. Incluir `providerPaymentId`, tipo de efecto previsto, cuenta y generación, referencia, hash y clave remota si el medio la ofrece. Transiciones `requested → submitting → pending|confirmed|failed|uncertain`. `uncertain` vuelve a evaluación por observación. Verificar monto aplicado, moneda, recurso y evidencia de confirmación antes de afectar totals. Si el proveedor reporta un monto distinto, conservar valor observado y crear excepción para revisión sin duplicar devolución.
-4. Webpay transacciona con el token y código originales y guarda si respondió reversa o anulación. Frente a respuesta perdida, usar la evidencia permitida de estado, saldo o confirmación de operación del contrato. El saldo final identifica la devolución concreta cuando se ha demostrado una correspondencia inequívoca. Mercado Pago usa endpoint de refund de la modalidad seleccionada, identidad remota y garantía exacta de idempotencia. Cuando sólo exista flujo manual admisible, incorporar evidencia externa del comercio en un caso de conciliación, con cuenta, referencia, monto y observación comprobables. Registrar su origen y actualizar el libro de movimientos una vez.
+4. Mientras un reembolso de Webpay siga incierto, bloquear otro envío sobre el mismo token incluso si queda saldo. Webpay transacciona con el token y código originales y guarda si respondió reversa o anulación. Frente a respuesta perdida, usar la evidencia permitida de estado, saldo o confirmación de operación del contrato. El saldo final identifica la devolución concreta cuando se ha demostrado una correspondencia inequívoca. Mercado Pago usa endpoint de refund de la modalidad seleccionada, identidad remota y garantía exacta de idempotencia. Cuando sólo exista flujo manual admisible, incorporar evidencia externa del comercio en un caso de conciliación, con cuenta, referencia, monto y observación comprobables. Registrar su origen y actualizar el libro de movimientos una vez.
 5. Al confirmar el resultado terminal, persistir el delta, proyección financiera, evento de aviso y ajuste fiscal requerido. La reposición se activa con la decisión de inventario. Un fallo de notificación, emisión o índice tiene su propia recuperación. Si un SKU retirado ya no admite reintegro estable, conservar recepción y dejar caso para inventario autorizado, manteniendo la devolución financiera comprobada.
 
 **Recuperación.** Para timeout con resultado incierto, mantener fondos en estado pendiente del cupo y asignar siguiente observación. Reabrir intento seguro sólo con rechazo definitivo o garantía remota de reaplicar la misma intención. Incluir índices `scope,orderId`, `scope,nextObservationAt`, dedupe por `connectionId,environment,providerRefundId` y efecto contable por `refundId`. Reproyectar estados desde ledger sin reemitir trabajos de cobro, reposición, correo o fiscal. Guardar historial de resolución y referencias saneadas.
 
 **Verificación.** Pruebas de reparto de restos, reembolso sucesivo, descuento, flete, exención, máximo, rechazo, reversa vs devolución, lote parcial, reintegro único, refund aprobado sin reposición y recepción sin refund. PostgreSQL aísla dos operadores refund de la última cuota, devolución concurrente, pérdida de respuesta y restauración. Evidencia de monto solicitado y aplicado, contra PSP y registro fiscal, para devolución total y parcial si el medio contratado las ofrece. Si una modalidad no ofrece una capacidad requerida, registrar su bloqueo explícito antes de aprobar el piloto.
+
+### EC-F1-15 · Resultado de laboratorio del 2026-12-12
+
+[Pruebas de posventa](../../../evidence/ecommerce-f1-15-aftercare-local-20261212.md) con las migraciones
+`1794490000000` y `1794500000000`. Todas las escrituras requieren
+negocio, tienda, versión e `Idempotency-Key`. El detalle administrativo
+incorpora `orderLineId`. Con `orders:read` muestra las devoluciones al
+gestor de devoluciones y los reembolsos a quien puede solicitarlos o
+conciliarlos. La vista invitada sólo amplía estados e historial.
+
+- `returns:manage` permite abrir, recibir y resolver. `inventory:restock`
+  se exige adicionalmente para reponer. En `reject_remaining` se indica
+  `write_off` y se registra rechazo sin movimiento. Una unidad comprometida
+  en un reembolso vinculado impide ese rechazo mientras conserve efecto.
+  Para cerrar se envía `lines: []`. Un SKU suspendido al recibir queda en
+  inspección y puede resolverse después de recuperar su elegibilidad.
+- `refunds:manage` permite cotizar y confirmar. En el laboratorio, la
+  cotización dura cinco minutos. Admite pago acreditado de pedido cerrado
+  o en cancelación y captura tardía comprobada tras cancelar. Se permite
+  reembolsar antes o después de la recepción. El flete se devuelve completo
+  una vez. Para devolver sólo flete se usa `shipping_adjustment`.
+- `refunds:reconcile` usa la versión del reembolso. Programa la observación
+  del mismo efecto. Con identidad remota se consulta por GET. Sin ella,
+  recuperar un envío registrado requiere orden explícita y la misma clave
+  dentro de la ventana local de 23 horas. Una diferencia de importe suspende
+  nuevas cotizaciones hasta verificar el resultado. Los totales de estos
+  reembolsos salen del libro confirmado.
+- Para cancelar con cobro se comprueban reembolso total y resolución física
+  de todos los débitos, incluido el cierre de las devoluciones. La captura
+  tardía sin débito no crea un reintegro. El aviso y el ajuste fiscal quedan
+  registrados para F1-17, sin envío ni emisión.
+
+Sólo Fintoc simulado. Faltan las condiciones operativas, legales y fiscales
+por comercio, la calificación externa por modalidad y la activación de los
+consumidores. Webpay, Mercado Pago y conciliación manual externa quedan sin
+calificar para esta operación. El panel de posventa corresponde a F1-18.
 
 ## EC-F1-16 · Conciliación de liquidaciones, diferencias y reportes
 
@@ -209,6 +548,78 @@ Las rutas de escritura administrativa reciben `Idempotency-Key`, comprueban la t
 
 **Verificación.** Unidad de lectura por versión, signo, ceros y nulos, moneda, duplicados y límite de exportación. PostgreSQL con un abono para varios cobros, devolución en período distinto, lote repetido, fila inválida, caída intermedia, dos tiendas con IDs remotos similares, periodo con cambio de zona civil y verificación de ventas POS sin afectación. Para piloto, adjuntar control de caja contra reporte del PSP, saldo y documento de devolución. Las cifras exportadas conservan desgloses y fuente.
 
+### EC-F1-16 · Resultado de laboratorio del 2026-12-12
+
+[Migración 1794510000000](../../../../nodia-server/src/migrations/1794510000000-CreateEcommerceSettlements.ts)
+y [verificación en PostgreSQL](../../../evidence/ecommerce-f1-16-settlements-local-20261212.md). El único formato
+admitido por el lector actual es `lab-v1`, diseñado para el ensayo.
+Falta contrastarlo con el reporte autorizado de cada cuenta externa.
+Se conservan las compras cerradas y la configuración externa para el final.
+
+**Admisión y alcance.** Las siete rutas administrativas usan el prefijo
+`/ecommerce/stores/:storeId`. Las consultas llevan `businessId`.
+El POST multipart lo lleva en la consulta junto con `connectionId` para
+comprobar autoridad antes de recibir bytes. El campo de cuenta del cuerpo
+debe coincidir. Se revalida bajo bloqueo antes del alta. El POST de
+resolución lleva negocio y versión de caso en el cuerpo. Ambos comandos
+usan clave de idempotencia. Los permisos por tienda son `settlements:import`,
+`finance:read`, `settlements:resolve` y `finance:export`. La exportación
+queda auditada. Ninguna ruta entrega el archivo original o datos de contacto.
+
+**Extracto.** UTF-8, fila de cabecera exacta, delimitador coma, una línea por
+hecho y referencias sin texto libre. Contrato del [lector](../../../../nodia-server/src/ecommerce/settlements/statement.ts).
+
+```csv
+connectionId,environment,windowFrom,windowTo,batchId,entryKey,kind,providerId,currency,amount,fee,withholding,net,occurredAt,postedAt
+```
+
+- Entorno `lab`, una cuenta y una ventana de ocurrencia por archivo,
+  `[windowFrom,windowTo)` de hasta 93 días. Fechas con offset explícito.
+  `postedAt` puede pertenecer a otro período. Se aceptan fechas futuras
+  para los escenarios de cambio de hora del simulador.
+- Valores enteros en unidades menores. `capture`, `refund`, `reversal`
+  y `payout` declaran importe positivo. `adjustment` lleva signo propio.
+  Comisión y retención son deducciones. El neto por movimiento ya tiene
+  signo. Vacío significa desconocido en los componentes opcionales.
+- Clave de fila por cuenta. Para cobro y reembolso se exige el tipo y el
+  ID remoto exactos para vincular el asiento local. Las reversas sin
+  fuente local equivalente quedan pendientes. Un ajuste explícito
+  queda como hecho del extracto sujeto a revisión. El abono global se
+  compara con la suma de netos del lote sin sumarlo otra vez. Un movimiento
+  posterior que altera esa suma obliga a revisar la comparación anterior.
+- Dos cargas simultáneas por proceso, 1 MiB y 2.000 filas por archivo.
+  El consumidor aplica el lote en una transacción. Si más de 2.000 hechos
+  locales quedan sin fila en la ventana, exige acotarla. El archivo privado
+  se cifra por cuenta y generación. La purga quita hasta cien fuentes
+  vencidas por ejecución tras 24 horas. La huella, los resultados y el
+  historial se conservan. Un trabajo interrumpido vuelve a ser elegible a
+  los dos minutos. Un archivo fallido admite nueva intención. Los recibos
+  anteriores conservan el resultado original.
+- El detalle pagina por línea y permite `issuesOnly=true`. Las listas
+  aceptan `connectionId`. Casos admite además `importId` y los filtros
+  del contrato sobre su fecha de apertura. `reobserve` relee evidencia
+  local sin ejecutar operaciones remotas y deja el caso abierto.
+  Ambas decisiones finales requieren referencia de evidencia.
+  `verified_match` comprueba de nuevo el hecho y su identidad.
+  `external_resolution` registra el criterio humano sin cambiar importes,
+  confirmar cobros ni borrar la diferencia original.
+
+**Reportes.** Ambos usan la misma relación SQL y límites de fecha
+inclusivo y exclusivo, en CLP. `ordersCreated` sigue la cohorte de pedidos
+incluso para devoluciones posteriores. `paymentsOccurred` mide cada
+movimiento en su fecha de registro y los pendientes actuales por fecha
+de creación. En ambos ejes sólo se asocian filas verificadas.
+`settlementsPosted` incluye el extracto por fecha de contabilización
+con las diferencias aún abiertas y los abonos por separado. El resumen
+acepta 93 días y devuelve importes como cadenas o nulos. El CSV admite
+31 días y 5.000 hechos. El exceso devuelve `422 FINANCIAL_EXPORT_LIMIT`.
+La venta presencial queda fuera de estos reportes.
+
+El consumidor de ensayo se ejecuta explícitamente. Para un comercio real
+quedan la calificación del formato y calendario, la revisión del manifiesto
+de restauración, la retención autorizada y la comprobación contra banco,
+proveedor y documento fiscal. La interfaz administrativa sigue en F1-18.
+
 ## EC-F1-17 · Avisos y documentos fiscales
 
 **Cobertura** MKT-01, CUS-01, CUS-02, TAX-01, SHP-02, CHK-03. Requiere EC-F1-11, 12, 14 y 15 según el hecho. Configurar remitente y plantillas por tienda, proveedor de correo, condiciones de confirmación del contrato y circuito fiscal del comercio. EC-F0-06 acredita modelo de boleta/voucher, RUT emisor, documentos, responsables, entrega, plazos y conciliación.
@@ -229,3 +640,56 @@ Las rutas de escritura administrativa reciben `Idempotency-Key`, comprueban la t
 **Recuperación.** Verificar eventos de correo según el prestador. Si la identidad del remitente falla, conservar el efecto en revisión y validar de nuevo la misma tienda al corregir configuración. Usar retenciones distintas para tokens, cuerpos de mail, metadatos de entrega, pruebas fiscales y auditoría. Backfill importa sólo documentos y avisos efectivamente acreditados. En restauración comprobar qué efectos quedaron externos antes de activar consumidores. Limitar y auditar descargas de documentos y escrituras manuales.
 
 **Verificación.** Unidad de plantillas según tienda, selección de modelo, dedupe e importes. Integración con caída, duplicado, entrega desconocida, rebote, reenvío, corrección fiscal, emisión confirmada con respuesta perdida y documentos de otra tienda. Validación de correo con remitente y buzones autorizados, copia de contrato, aviso de despacho/retiro y acceso expirado. Piloto con documento válido por venta y ajuste si aplica, entrega al comprador y evidencia de conciliación del comercio. Mantener evidencias saneadas y registrar finalidad y retención.
+
+### EC-F1-17 · Resultado de laboratorio del 2026-12-12
+
+[Prueba integrada](../../../evidence/ecommerce-f1-17-communications-local-20261212.md) con migraciones
+[1794520000000](../../../../nodia-server/src/migrations/1794520000000-CreateEcommerceFiscalDocuments.ts)
+y [1794530000000](../../../../nodia-server/src/migrations/1794530000000-CreateEcommerceNotifications.ts).
+Las cuatro entradas usan el prefijo `/ecommerce/stores/:storeId`. Exigen
+`businessId` en la consulta GET o el cuerpo POST. Los permisos son
+`notifications:read`, `notifications:resend`, `fiscal:read` y `fiscal:register`.
+Cada POST valida `Idempotency-Key`, autoridad vigente y revisión.
+La lista de avisos usa `limit` y `cursor` por tienda y pedido.
+
+**Contrato y eventos.** La cotización incorpora `sellerName`, `supportEmail`,
+`termsLocale` y `termsText` en la huella. El pedido conserva la oferta y
+aceptación. Las copias se componen con esos datos. Si falta el texto
+histórico, la confirmación queda pendiente de revisión operativa.
+La cola nace dentro de la transacción que publica el hecho. Consume
+`order_notice` tras la asignación del inventario, la entrada en revisión
+de pago y los eventos de entrega, cancelación y reembolso confirmado.
+El retiro completado usa `delivered`. La preparación y la mera solicitud
+de reembolso no generan mensajes. No se encolan avisos históricos al migrar.
+
+**Correo.** El [consumidor](../../../../nodia-server/src/ecommerce/notifications/notification-worker.ts)
+se ejecuta explícitamente. El remitente verificado y los buzones de ensayo
+usan `.invalid`. La cuenta, el contacto original, la tienda y el dominio
+canónico se validan antes de enviar. El enlace lleva un token en el
+fragmento. La base conserva la huella y caducidad. El mensaje sólo existe
+en memoria. Cada trabajo conserva idioma, plantilla, marca, remitente y
+huellas al preparar el envío. El transporte queda fuera de la transacción.
+El arrendamiento de 60 segundos se protege por revisión. Al perder una
+respuesta sólo se consulta la referencia. La observación verifica firma,
+cuenta, trabajo y estado. Tras doce observaciones inconclusas,
+Operaciones revisa la referencia. No hay repetición automática del envío.
+Un rebote suprime futuros envíos a ese contacto en la tienda. Sólo se
+acepta reenvío explícito de un aviso entregado o fallido, con revisión
+del aviso, actor, motivo, identidad válida, trabajo y enlace nuevos.
+
+**Fiscal.** El [registro](../../../../nodia-server/src/ecommerce/fiscal/fiscal.ts)
+usa la revisión del pedido y mantiene intacto su estado comercial.
+Una vista obtiene las obligaciones de las capturas y los reembolsos
+efectivos, incluidos hechos anteriores. Contabilidad revisa fuente,
+modelo, emisor, plazo y documento original antes de asociar un ajuste.
+Naranjo usa boleta y nota de crédito. Bruma verifica voucher y reversa.
+Se conserva la referencia al comprobante verificado y la constancia de
+entrega. La ventana de emisión del perfil de prueba es de 24 horas.
+Es posible acreditar después una emisión oportuna. Una prueba rechazada
+no modifica la obligación. No se ofrece descarga ni emisión desde Server.
+
+**Límite.** Faltan validación del texto y emisor por el comercio, dominio,
+SPF, DKIM, DMARC, proveedor, entrega externa, evidencia y plazos fiscales
+reales, retención y restauración. Los puertos de ensayo permanecen cerrados
+fuera de los módulos de prueba. Compras deshabilitadas, configuración de
+Fintoc al final y corte estable en pausa.

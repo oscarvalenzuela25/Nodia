@@ -1,4 +1,5 @@
 export const BUSINESS_ROUTE = "/business";
+export const DEMO_MARKET_ROUTE = "/demo/market";
 export const PRODUCT_DETAIL_ROUTE = `${BUSINESS_ROUTE}/:businessId/products/:productId`;
 
 const demoPrefix = "demo-";
@@ -24,6 +25,6 @@ export function demoBusinessId(segment: string | undefined): string | undefined 
   return id && businessUuid.test(id) ? id.toLowerCase() : undefined;
 }
 
-export function demoBusinessHref(id: string): string {
-  return `${BUSINESS_ROUTE}/${demoPrefix}${id}`;
+export function demoBusinessHref(id: string, explicitMarket = false): string {
+  return `${explicitMarket ? DEMO_MARKET_ROUTE : BUSINESS_ROUTE}/${demoPrefix}${id}`;
 }

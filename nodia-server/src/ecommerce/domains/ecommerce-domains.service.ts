@@ -6,6 +6,7 @@ import { writeEcommerceAudit, writeEcommerceRoutingEvent } from '../ecommerce-au
 import { EcommerceAuthority, type EcommerceTransaction } from '../ecommerce-authority.service.js';
 import { ecommerceRequestKey, runEcommerceCommand } from '../ecommerce-command.js';
 import { ecommerceError } from '../ecommerce-errors.js';
+import { assertPublicEcommerceStoreAllowed } from '../ecommerce-reference.js';
 import {
   assertEcommerceStoreConfigured, assertEcommerceVersion, requireEcommerceStore,
 } from '../ecommerce-store-scope.js';
@@ -181,6 +182,7 @@ export class EcommerceDomainsService {
     try {
       return await this.authority.write(actor, dto.businessId, async scope => {
         const store = await requireEcommerceStore(scope, storeId);
+        assertPublicEcommerceStoreAllowed(scope);
         return runEcommerceCommand(scope, {
           storeId: store.id, operation: 'register_domain', requestKey, command: { hostname },
         }, async () => {
@@ -213,6 +215,7 @@ export class EcommerceDomainsService {
     try {
       return await this.authority.writeOperator(actor, businessId, async scope => {
         const store = await requireEcommerceStore(scope, storeId, true);
+        assertPublicEcommerceStoreAllowed(scope);
         return runEcommerceCommand(scope, {
           storeId, operation: 'bind_managed_pages_domain', requestKey, command: { hostname, projectId },
         }, async () => {

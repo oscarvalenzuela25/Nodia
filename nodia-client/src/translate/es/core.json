@@ -94,6 +94,8 @@
     "function_locked": "Esta función solo está disponible para usuarios con sesión iniciada.",
     "local_pending": "La demo local de esta sección aún no está disponible."
   },
+  "demo_market_local": "Market demo. Los cambios se guardan en este perfil del navegador.",
+  "demo_ecommerce_viewer_unavailable": "La vitrina demo no está disponible en este entorno.",
   "demo_storage_errors": {
     "unavailable": "El almacenamiento de la demo no está disponible en este navegador.",
     "blocked": "Una pestaña abierta bloquea la actualización. Ciérrala y vuelve a intentarlo.",

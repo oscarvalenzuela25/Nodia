@@ -1,3 +1,4 @@
+import { CheckoutConflict } from '../../ecommerce/ecommerce-errors.js';
 import {
   ExceptionFilter,
   Catch,
@@ -76,7 +77,9 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
-    if (request.path === '/api/v1/ecommerce' || request.path.startsWith('/api/v1/ecommerce/')) {
+    const privateReference = /^\/api\/v1\/ecommerce\/reference(?:\/|$)/iu.test(request.path);
+    if (privateReference || request.path === '/api/v1/ecommerce' || request.path.startsWith('/api/v1/ecommerce/')) {
+      if (privateReference) response.setHeader('X-Robots-Tag', 'noindex, nofollow');
       this.ecommerceError(exception, response);
       return;
     }
@@ -232,6 +235,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       error: code,
       message,
       ...(fields && Object.keys(fields).length > 0 ? { fields } : {}),
+      ...(exception instanceof CheckoutConflict ? exception.projection : {}),
       correlationId,
     });
   }

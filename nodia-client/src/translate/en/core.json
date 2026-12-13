@@ -94,6 +94,8 @@
     "function_locked": "This feature is only available to signed-in users.",
     "local_pending": "The local demo for this section is not available yet."
   },
+  "demo_market_local": "Market demo. Changes are saved in this browser profile.",
+  "demo_ecommerce_viewer_unavailable": "The demo storefront is unavailable in this environment.",
   "demo_storage_errors": {
     "unavailable": "Demo storage is unavailable in this browser.",
     "blocked": "An open tab is blocking the update. Close it and try again.",

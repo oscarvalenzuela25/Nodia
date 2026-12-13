@@ -2,7 +2,7 @@ import { isAxiosError } from "axios";
 import { z } from "zod";
 import { mainInstance } from "../../../../../../../config/api";
 import { apiPath } from "../../../../../../../config/apiPath";
-import { category, draft, storeSummary } from "../schemas";
+import { category, draft, storeReference, storeSummary } from "../schemas";
 import type { StoreAppearance } from "../contentSchemas";
 import type {
   CategoryFields, CategoryFilter, DraftSections, EcommerceCommand, EcommerceScope, StoreConfiguration, StoreScope,
@@ -11,7 +11,8 @@ import type {
 const storesPath = "/ecommerce/stores";
 export const storePath = (scope: StoreScope) => storesPath + "/" + scope.storeId;
 const categoryPath = (scope: StoreScope, id?: string) => storePath(scope) + "/categories" + (id ? "/" + id : "");
-const storeResponse = z.object({ store: storeSummary.nullable() });
+const storeResponse = z.object({ store: storeSummary.nullable(), reference: storeReference.optional() })
+  .refine(result => result.store !== null || result.reference?.active !== true);
 const draftResponse = z.object({ draft: draft.nullable() });
 const categoriesResponse = z.object({ items: z.array(category).max(50), nextCursor: z.string().nullable() });
 const categoryResponse = z.object({ category });
@@ -19,7 +20,9 @@ const createdStoreResponse = z.object({
   requestKey: z.uuid(),
   store: storeSummary.extend({ state: z.literal("draft"), version: z.literal("1") }),
   draft,
+  reference: storeReference.extend({ active: z.literal(true) }).optional(),
 });
+const referenceActivationResponse = z.object({ requestKey: z.uuid(), reference: storeReference });
 const savedDraftResponse = z.object({ requestKey: z.uuid(), draft });
 const savedCategoryResponse = z.object({ requestKey: z.uuid(), category });
 const receiptResponse = z.object({
@@ -27,6 +30,8 @@ const receiptResponse = z.object({
 });
 
 export type StoreSummary = z.infer<typeof storeSummary>;
+export type EcommerceStoreResponse = z.infer<typeof storeResponse>;
+export type StoreReference = z.infer<typeof storeReference>;
 export type EcommerceDraft = z.infer<typeof draft>;
 export type EcommerceCategory = z.infer<typeof category>;
 
@@ -87,7 +92,9 @@ export async function getEcommerceCategory(scope: StoreScope, id: string, signal
   return result;
 }
 
-export function createStoreCommand(scope: EcommerceScope, values: StoreConfiguration): EcommerceCommand<z.infer<typeof createdStoreResponse>> {
+export function createStoreCommand(
+  scope: EcommerceScope, values: StoreConfiguration, reference = false,
+): EcommerceCommand<z.infer<typeof createdStoreResponse>> {
   return {
     method: "POST", path: storesPath, operation: "create_store",
     body: { businessId: scope.businessId, ...values, templateKey: "standard" },
@@ -96,7 +103,28 @@ export function createStoreCommand(scope: EcommerceScope, values: StoreConfigura
       assertReceipt(key, result);
       assertBusiness(scope, result.store);
       assertStore({ ...scope, storeId: result.store.id }, result.draft);
+      if (reference && !result.reference) throw new Error("Ecommerce reference activation was not confirmed");
       return result;
+    },
+  };
+}
+
+export function activateReferenceStoreCommand(scope: StoreScope, current: StoreReference): EcommerceCommand<StoreReference> {
+  const active = !current.active;
+  return {
+    method: "PUT",
+    path: storePath(scope) + "/reference-activation",
+    storeId: scope.storeId,
+    operation: "activate_reference_store",
+    recoverByReplay: true,
+    body: { businessId: scope.businessId, active, expectedVersion: current.version },
+    parse: (data, key) => {
+      const result = referenceActivationResponse.parse(data);
+      assertReceipt(key, result);
+      if (result.reference.active !== active || BigInt(result.reference.version) <= BigInt(current.version)) {
+        throw new Error("Ecommerce reference response does not confirm the requested selection");
+      }
+      return result.reference;
     },
   };
 }

@@ -7,7 +7,16 @@ const maxWorkerBytes = 64 * 1024 * 1024;
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const entry = fileURLToPath(new URL("./stable-pages-entry.mjs", import.meta.url));
 
-export async function buildStablePagesWorker({ scope, routes, withdrawnRoutes, preview }) {
+export function buildStablePagesWorker({ scope, routes, withdrawnRoutes, preview }) {
+  return bundlePagesWorker(entry, {
+    NODIA_PAGES_SCOPE: JSON.stringify(scope),
+    NODIA_PAGES_PREVIEW: JSON.stringify(preview === true),
+    NODIA_PAGES_ROUTES: JSON.stringify([...routes].sort()),
+    NODIA_PAGES_WITHDRAWN: JSON.stringify([...withdrawnRoutes].sort()),
+  }, { include: stableFunctionRoutes, exclude: [] });
+}
+
+export async function bundlePagesWorker(entry, define, routes) {
   const result = await build({
     root: packageRoot,
     configFile: false,
@@ -17,10 +26,7 @@ export async function buildStablePagesWorker({ scope, routes, withdrawnRoutes, p
     environments: { client: { keepProcessEnv: true } },
     define: {
       "process.env.NODE_ENV": '"production"',
-      NODIA_PAGES_SCOPE: JSON.stringify(scope),
-      NODIA_PAGES_PREVIEW: JSON.stringify(preview === true),
-      NODIA_PAGES_ROUTES: JSON.stringify([...routes].sort()),
-      NODIA_PAGES_WITHDRAWN: JSON.stringify([...withdrawnRoutes].sort()),
+      ...define,
     },
     resolve: {
       conditions: ["workerd", "worker", "browser", "production"],
@@ -51,6 +57,6 @@ export async function buildStablePagesWorker({ scope, routes, withdrawnRoutes, p
   if (!script.length || script.length > maxWorkerBytes) {
     throw new Error("El Worker de Pages supera el límite de tamaño.");
   }
-  const routing = Buffer.from(JSON.stringify({ version: 1, include: stableFunctionRoutes, exclude: [] }) + "\n");
+  const routing = Buffer.from(JSON.stringify({ version: 1, ...routes }) + "\n");
   return { script, routing };
 }

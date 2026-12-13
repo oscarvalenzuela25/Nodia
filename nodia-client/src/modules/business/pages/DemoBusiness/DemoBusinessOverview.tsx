@@ -27,7 +27,7 @@ export default function DemoBusinessOverview({ businessId, onOpenInvoices }: { b
     { title: "cash.monthly_income", value: data && formatCashAmount(data.monthlyIncome, locale), month },
     { title: "cash.monthly_expense", value: data && formatCashAmount(data.monthlyExpense, locale), month },
   ] as const;
-  const error = demoStorageErrorKey(overview.error);
+  const error = overview.isError ? demoStorageErrorKey(overview.error) : undefined;
 
   return <Stack spacing={3} aria-busy={overview.isFetching}>
     {error && <Alert severity="error" action={<Button disabled={overview.isFetching} onClick={() => void overview.refetch()}>

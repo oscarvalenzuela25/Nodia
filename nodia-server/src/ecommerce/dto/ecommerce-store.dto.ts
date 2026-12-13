@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsUUID } from 'class-validator';
 
 export class ReadEcommerceStoreQueryDto {
@@ -18,7 +18,18 @@ export class EcommerceStoreSummaryDto {
   displayName: string;
 }
 
+export class EcommerceReferenceStateDto {
+  @ApiProperty({ type: Boolean })
+  active: boolean;
+
+  @ApiProperty({ type: String, example: '1' })
+  version: string;
+}
+
 export class ReadEcommerceStoreResponseDto {
   @ApiProperty({ type: EcommerceStoreSummaryDto, nullable: true })
   store: EcommerceStoreSummaryDto | null;
+
+  @ApiPropertyOptional({ type: EcommerceReferenceStateDto })
+  reference?: EcommerceReferenceStateDto;
 }

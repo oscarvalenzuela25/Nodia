@@ -1,4 +1,9 @@
 {
+  "cart": "Cart",
+  "addItem": "Add to cart",
+  "adding": "Adding…",
+  "labHint": "Test store. No real charges or deliveries.",
+  "addError": "We could not confirm the change. Check your cart before trying again.",
   "skip": "Skip to content",
   "navigation": "Main navigation",
   "footerNavigation": "Store links",
@@ -27,12 +32,43 @@
   "unavailableDescription": "Try loading this page again in a moment.",
   "goHome": "Back to home",
   "retry": "Try again",
+  "demo": {
+    "maintenance": "Storefront under maintenance",
+    "openFromMarket": "Open the storefront from Market demo to see the catalog published in this browser.",
+    "publishFromMarket": "Activate Ecommerce and publish a catalog from Market to show it here.",
+    "openMarket": "Open Market demo",
+    "purchasesDisabled": "Purchases are disabled in the demo.",
+    "unitPrice": "{{price}} per {{unit}}"
+  },
+  "reference": {
+    "privateTitle": "Test storefront",
+    "scenarioTitle": "Demo scenario",
+    "openFromSettings": "Open this preview from Ecommerce in Settings.",
+    "openSettings": "Open Ecommerce settings",
+    "publishToPreview": "Activate Ecommerce and publish the test store from Market to preview it here.",
+    "purchasesDisabled": "Purchases are disabled in the test storefront.",
+    "moreListings": "More publications are available in Market.",
+    "simulatedMaintenance": "This scenario shows how the storefront appears during maintenance.",
+    "systemError": "Simulated system error",
+    "systemErrorDescription": "Retry to return to the storefront during this preview.",
+    "paymentError": "Simulated payment error",
+    "paymentsDisabled": "Payments disabled",
+    "paymentSampleDescription": "Use this example to see the payment response for this demo scenario.",
+    "sampleReference": "Sample reference",
+    "paymentErrorResult": "The simulated payment failed. The sample reference remains available for retry.",
+    "retryPaymentResult": "The simulated retry failed. The sample reference remains available.",
+    "paymentsDisabledResult": "Payments are unavailable in this demo scenario.",
+    "simulatePayment": "Simulate payment",
+    "retryPayment": "Retry simulation"
+  },
   "catalog": {
     "back": "Back to products",
     "searchLabel": "Search products",
     "searchCategory": "Search this category",
     "searchAll": "Search the entire store",
     "categories": "Categories",
+    "collections": "Collections",
+    "emptyCollection": "This collection has no visible products yet.",
     "allProducts": "All products",
     "sortLabel": "Sort",
     "sortRelevance": "Relevance",
@@ -56,5 +92,24 @@
       "out_of_stock": "Out of stock",
       "unavailable": "Unavailable"
     }
+  },
+  "filters": {
+    "title": "Filters",
+    "applied": "Applied filters",
+    "remove": "Remove {{field}}: {{value}}",
+    "clear": "Clear filters",
+    "counts": "Counts for the applied filters.",
+    "refreshCounts": "Counts update when you apply filters.",
+    "results_one": "{{count}} product",
+    "results_other": "{{count}} products",
+    "cancel": "Cancel",
+    "apply": "Apply filters",
+    "invalid": "Some filters in this address are no longer available. Remove them or clear the selection.",
+    "unavailable": "Products could not be loaded with these filters.",
+    "changed": "The catalog changed. Showing the first batch with the current filters.",
+    "noMatches": "No products match these filters.",
+    "first": "First batch",
+    "next": "Next batch",
+    "checking": "Checking the current results."
   }
 }

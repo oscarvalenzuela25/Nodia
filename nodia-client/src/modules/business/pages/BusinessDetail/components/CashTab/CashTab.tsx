@@ -6,7 +6,7 @@ import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import useAuth from "../../../../../../hooks/useAuth";
-import { isDemoPreviewEnabled } from "../../../../../../routes/demoPolicy";
+import { canUseDemoMarketData } from "../../../../../../demo/demoQuerySync";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import BusinessPagination from "../../../../components/BusinessPagination";
@@ -36,7 +36,7 @@ const MAX_PAGE = 100_000;
 export default function CashTab(props: CashTabProps) {
   const auth = useAuth();
   const scope = { businessId: props.businessId, actorId: auth.user?.id ?? "", sessionVersion: auth.sessionVersion, ...(props.demo ? { local: true as const } : {}) };
-  const active = props.demo ? isDemoPreviewEnabled(auth.isDemo) : auth.isSessionActive;
+  const active = props.demo ? canUseDemoMarketData() : auth.isSessionActive;
   return <ScopedCashTab key={JSON.stringify(scope)} scope={scope} active={active} onEditInvoice={props.onEditInvoice} />;
 }
 

@@ -1,8 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { IsIn, IsNotEmpty, IsString, Matches, MaxLength } from 'class-validator';
 import { SaveEcommerceDraftResponseDto, templateKey } from './ecommerce-content.dto.js';
-import { EcommerceStoreSummaryDto, ReadEcommerceStoreQueryDto } from './ecommerce-store.dto.js';
+import { EcommerceReferenceStateDto, EcommerceStoreSummaryDto, ReadEcommerceStoreQueryDto } from './ecommerce-store.dto.js';
 
 const cleanText = Transform(({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.normalize('NFC').trim() : value,
@@ -53,4 +53,7 @@ class CreatedEcommerceStoreDto extends EcommerceStoreSummaryDto {
 export class CreateEcommerceStoreResponseDto extends SaveEcommerceDraftResponseDto {
   @ApiProperty({ type: CreatedEcommerceStoreDto })
   store: CreatedEcommerceStoreDto;
+
+  @ApiPropertyOptional({ type: EcommerceReferenceStateDto })
+  reference?: EcommerceReferenceStateDto;
 }

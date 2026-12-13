@@ -14,7 +14,7 @@ const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const packageName = /^release-[a-zA-Z0-9]{6}$/;
 const previewUrl = /^https:\/\/[a-f0-9]{8}\.nodia-ecommerce-pilot\.pages\.dev$/;
 const revision = /^(0|[1-9][0-9]{0,18})$/;
-const catalogPath = /^\/(?:productos|categorias|paginas)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const catalogPath = /^\/(?:productos|categorias|colecciones|paginas)\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const mediaPath = /^\/media\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\/[a-f0-9]{64}$/;
 const withdrawnTarget = /^\/__ecommerce-withdrawn\/[a-f0-9]{16}$/;
 const hash = data => createHash('sha256').update(data).digest('hex');

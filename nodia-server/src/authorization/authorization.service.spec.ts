@@ -30,6 +30,13 @@ const fixture = (superAdmin: boolean) => {
       is_active: true,
       module_group: { id: '2', key: 'inactive', is_active: false },
     },
+    {
+      id: '4',
+      key: 'ecommerce_settings',
+      link: '/ecommerce-settings',
+      is_active: true,
+      module_group: activeGroup,
+    },
   ];
   const user = {
     id: '12',
@@ -67,7 +74,7 @@ const fixture = (superAdmin: boolean) => {
       set: vi.fn(async () => undefined),
     } as unknown as RedisService,
   );
-  return { service, find, user };
+  return { service, find, user, catalog };
 };
 
 describe('AuthorizationService effective navigation', () => {
@@ -78,7 +85,7 @@ describe('AuthorizationService effective navigation', () => {
       result.modules.flatMap((group) =>
         group.modules.map((module) => module.link),
       ),
-    ).toEqual(['/users', '/roles']);
+    ).toEqual(['/users', '/roles', '/ecommerce-settings']);
     expect(f.user.user_modules).toHaveLength(1);
     expect(f.find).toHaveBeenCalledOnce();
   });
@@ -92,6 +99,15 @@ describe('AuthorizationService effective navigation', () => {
       ),
     ).toEqual(['/users']);
     expect(f.find).not.toHaveBeenCalled();
+  });
+
+  it('keeps Ecommerce Settings out of ordinary navigation even if assigned', async () => {
+    const f = fixture(false);
+    f.user.user_modules.push({ is_active: true, module: f.catalog[3] });
+    const result = await f.service.getContext('synthetic@example.invalid');
+    expect(result.modules.flatMap(group => group.modules.map(module => module.link)))
+      .toEqual(['/users']);
+    expect(f.user.user_modules).toHaveLength(2);
   });
 
   it('does not give the super_admin bypass through an inactive role assignment', async () => {

@@ -6,7 +6,7 @@ import { EcommerceStore } from './ecommerce-store.entity.js';
 
 @Entity('ecommerce_store_grants')
 @Index('idx_ecommerce_store_grants_scope', ['business_id', 'user_id', 'store_id'])
-@Check('ck_ecommerce_store_grants_capability', "capability IN ('store:read', 'store:manage', 'catalog:write', 'catalog:publish')")
+@Check('ck_ecommerce_store_grants_capability', "capability IN ('store:read', 'store:manage', 'catalog:write', 'catalog:publish', 'inventory:read', 'orders:read', 'orders:read_private', 'orders:fulfill', 'orders:cancel', 'payments:read', 'returns:manage', 'inventory:restock', 'refunds:manage', 'refunds:reconcile', 'finance:read', 'settlements:import', 'settlements:resolve', 'finance:export', 'notifications:read', 'notifications:resend', 'fiscal:read', 'fiscal:register', 'privacy:manage')")
 export class EcommerceStoreGrant {
   @Column('uuid')
   business_id: string;
