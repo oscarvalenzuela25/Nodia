@@ -145,4 +145,7 @@ El catálogo esperado incluye `ecommerce_settings` bajo
 de Core. Node 24.22.2 y PostgreSQL 16 desechable confirmaron las
 47 comprobaciones de la prueba completa, incluyendo Market Lists,
 preservación de datos anteriores, reversión y concurrencia.
+La selección de CI incluye ahora la instalación limpia como entrada
+del control comercial. Así, un cambio de esta prueba vuelve a comprobar
+los tres builds y la adopción del paquete en staging.
 La puerta sigue siendo el resultado de CI del candidato corregido.

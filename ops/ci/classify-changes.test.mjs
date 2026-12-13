@@ -116,13 +116,14 @@ test('Ecommerce backend contracts select storefront integration without selectin
   assert.deepEqual(checks.filter(check => unrelated[check]), ['server', 'contracts']);
 });
 
-test('the commercial gate follows Market, auth and the lab without requesting unrelated releases', () => {
+test('the commercial gate follows Market, auth, clean installation and the lab', () => {
   for (const [name, selected] of [
     ['nodia-client/src/modules/business/pages/BusinessDetail/BusinessDetail.tsx', ['client', 'ecommerce_commercial']],
     ['nodia-client/src/store/authStore.tsx', ['client', 'ecommerce_commercial']],
     ['nodia-client/src/translate/es/business.json', ['client', 'ecommerce_commercial']],
     ['nodia-client/src/modules/teacher/Teacher.tsx', ['client']],
     ['nodia-server/src/auth/auth.guard.ts', ['server', 'ecommerce_commercial', 'contracts']],
+    ['nodia-server/test/database-setup.integration.mjs', ['server', 'ecommerce_commercial', 'contracts']],
     ['ops/lab/ecommerce/commercial-candidate.browser.mjs', ['ecommerce_commercial']],
     ['ops/lab/ecommerce/package-lock.json', ['ecommerce_commercial']],
     ['ops/lab/ecommerce/README.md', ['docs']],

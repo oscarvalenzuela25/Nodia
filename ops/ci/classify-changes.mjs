@@ -72,6 +72,7 @@ const ecommerceCommercialInputs = new Set([
   'nodia-client/src/translate/es/business.json',
   'nodia-server/src/auth/auth.guard.ts',
   'nodia-server/src/common/utils/stock-quantity.ts',
+  'nodia-server/test/database-setup.integration.mjs',
 ]);
 const roots = ['docs/', 'nodia-client/', 'nodia-server/', 'nodia-ecommerce/', 'nodia-gemini-microservice/'];
 const ensure = (condition, code) => { if (!condition) throw new Error(code); };
