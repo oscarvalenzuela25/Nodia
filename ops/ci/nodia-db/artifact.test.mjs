@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { artifactName, extractArtifact, packageArtifact, verifyArtifact } from './artifact.mjs';
+import { artifactName, extractArtifact, packageArtifact, verifyArtifact, verifyStaticBuild } from './artifact.mjs';
 
 const identity = { sha: 'a'.repeat(40), branch: 'development', runId: '321', attempt: '2' };
 const entry = 'assets/index-Abcd_12-.js';
@@ -77,6 +77,24 @@ test('package and extract reproduce a static site, binding branch, exact attempt
   assert.throws(() => packageArtifact(built.options), /output_exists/);
 });
 
+test('validates the guided tour license before packaging and preserves earlier candidates', t => {
+  const built = fixture(t);
+  const { dist } = built.options;
+  verifyStaticBuild(dist);
+  const options = { ...built.options, out: path.join(built.root, 'guided-tour') };
+  fs.writeFileSync(path.join(dist, 'assets/driver.js-Abcd_12-.js'), 'guided tour fixture');
+  assert.throws(() => verifyStaticBuild(dist), /required_file_missing/);
+  assert.throws(() => packageArtifact(options), /required_file_missing/);
+
+  const license = 'licenses/driver-js.txt';
+  fs.writeFileSync(path.join(dist, license), 'license fixture');
+  verifyStaticBuild(dist);
+  const { metadata } = packageArtifact(options);
+  assert(metadata.files.some(file => file.path === license));
+  assert.deepEqual(extractArtifact(zip({ ...built, options })).metadata, metadata);
+  assert.deepEqual(verifyArtifact(built.options).metadata, built.metadata);
+});
+
 test('checks official ZIP size and digest before extraction, then validates tree and receipt independently', t => {
   const built = fixture(t);
   const original = zip(built);
@@ -93,7 +111,7 @@ test('checks official ZIP size and digest before extraction, then validates tree
 
 test('rejects server code, unversioned assets, changed Pages policy, hidden files and hard links', t => {
   const { directory, options, root } = fixture(t);
-  for (const file of ['_worker.js', 'functions', '404.html', '_redirects', '.env', 'assets/debug.js', 'assets/main.map']) {
+  for (const file of ['_worker.js', 'functions', '404.html', '_redirects', '.env', 'assets/debug.js', 'assets/main.map', 'licenses/extra.txt']) {
     const target = path.join(directory, file);
     fs.writeFileSync(target, 'not a static asset');
     assert.throws(() => verifyArtifact(options), /unexpected_static_file/);
