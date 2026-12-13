@@ -1,13 +1,18 @@
 import type {
-  DiagramArea, DiagramContent, DiagramEntityId, DiagramNote, DiagramRelationship, DiagramTable, DiagramView,
+  DiagramArea, DiagramContent, DiagramEntityId, DiagramField, DiagramNote, DiagramRelationship, DiagramTable, DiagramView,
   DiagramViewport, LegacyJsonObject,
 } from "../../../library/domain/document";
+import {
+  defaultTableWidth, fieldHeight, headerHeight, linkedFieldsByTable, positiveSize, tableHeight, viewHeight, visibleTableFields,
+} from "../../domain/nodeDimensions";
 import type { CanvasEntity, CanvasField, CanvasMove, CanvasNodeKind, CanvasOptions } from "./types";
+import {
+  clearRoute, connectorDrawing, reserveRoute, routeConnector,
+  type Endpoint, type PortSide, type RelationshipLabel, type RouteLanes,
+} from "./wireRouting";
 
 export const gridSize = 24;
-export const headerHeight = 44;
-export const fieldHeight = 44;
-export const defaultTableWidth = 220;
+export { fieldHeight, headerHeight, tableBottomInset } from "../../domain/nodeDimensions";
 export const directions = [
   { label: "left", shortcut: "ArrowLeft", x: -1, y: 0 },
   { label: "up", shortcut: "ArrowUp", x: 0, y: -1 },
@@ -28,6 +33,7 @@ type NodeBounds = Bounds & {
 type TableNode = NodeBounds & {
   kind: "table";
   record: DiagramTable;
+  visibleFields: readonly DiagramField[];
   fieldOrder: ReadonlyMap<DiagramEntityId, number>;
 };
 
@@ -61,10 +67,6 @@ function visible(record: LegacyJsonObject) {
   return record.hidden !== true;
 }
 
-function validSize(value: unknown, fallback: number) {
-  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : fallback;
-}
-
 function bounds<Kind extends CanvasNodeKind>(
   kind: Kind,
   record: { id: DiagramEntityId; x: number; y: number; color: string; readonly locked?: unknown },
@@ -78,26 +80,29 @@ function bounds<Kind extends CanvasNodeKind>(
 export function sceneFor(content: DiagramContent, tableWidth = defaultTableWidth): CanvasScene {
   const tables = new Map<DiagramEntityId, TableNode>();
   const nodes: CanvasNode[] = [];
+  const linkedFields = content.tables.some(({ collapsed }) => collapsed === true)
+    ? linkedFieldsByTable(content.relationships) : undefined;
   for (const record of content.areas) {
     if (!visible(record)) continue;
-    nodes.push({ ...bounds("area", record, validSize(record.width, 320), validSize(record.height, 220)), record });
+    nodes.push({ ...bounds("area", record, positiveSize(record.width, 320), positiveSize(record.height, 220)), record });
   }
   for (const record of content.tables) {
     if (!visible(record)) continue;
-    const height = headerHeight + (record.collapsed === true ? 0 : Math.max(1, record.fields.length) * fieldHeight);
-    const width = validSize(record.width, tableWidth);
-    const fieldOrder = new Map(record.fields.map(({ id }, index) => [id, index]));
-    const node = { ...bounds("table", record, width, height), record, fieldOrder };
+    const visibleFields = visibleTableFields(record, linkedFields?.get(record.id));
+    const height = tableHeight(visibleFields.length, record.collapsed === true);
+    const width = positiveSize(record.width, tableWidth);
+    const fieldOrder = new Map(visibleFields.map(({ id }, index) => [id, index]));
+    const node = { ...bounds("table", record, width, height), record, fieldOrder, visibleFields };
     tables.set(record.id, node);
     nodes.push(node);
   }
   for (const record of content.views) {
     if (!visible(record)) continue;
-    nodes.push({ ...bounds("view", record, validSize(record.width, tableWidth), headerHeight + 60), record });
+    nodes.push({ ...bounds("view", record, positiveSize(record.width, tableWidth), viewHeight), record });
   }
   for (const record of content.notes) {
     if (!visible(record)) continue;
-    nodes.push({ ...bounds("note", record, validSize(record.width, 240), validSize(record.height, 144)), record });
+    nodes.push({ ...bounds("note", record, positiveSize(record.width, 240), positiveSize(record.height, 144)), record });
   }
   return { nodes, tables, byKey: new Map(nodes.map((node) => [nodeKey(node), node])) };
 }
@@ -187,61 +192,149 @@ export function resizeNode(node: CanvasNode, delta: Point, snap: boolean): Size 
 export function fieldCenter(node: TableNode, id: DiagramEntityId) {
   const position = node.fieldOrder.get(id);
   if (position === undefined) return null;
-  return node.y + (node.record.collapsed === true ? headerHeight / 2 : headerHeight + (position + 0.5) * fieldHeight);
+  return node.y + headerHeight + position * fieldHeight + Math.floor(fieldHeight / 2);
 }
 
-type Endpoint = Point & { side: 1 | -1 };
+type Connector = NonNullable<CanvasOptions["connector"]>;
+type PortPair = { from: Endpoint; to: Endpoint };
 
-export type RelationshipSegment = { from: Endpoint; to: Endpoint; path: string; bounds: Bounds; label: Point };
+export type RelationshipSegment = PortPair & {
+  path: string;
+  bounds: Bounds;
+  label: RelationshipLabel;
+  markers: { start: Point; end: Point } | null;
+};
 
-export function relationshipSegments(
+export function cardinalityLabels({ cardinality, manyLabel }: DiagramRelationship) {
+  const many = typeof manyLabel === "string" && manyLabel.trim() ? manyLabel : "n";
+  return {
+    start: cardinality === "many_to_one" || cardinality === "many_to_many" ? many : "1",
+    end: cardinality === "one_to_many" || cardinality === "many_to_many" ? many : "1",
+  };
+}
+
+function routeBounds(points: readonly Point[]): Bounds {
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  const x = Math.min(...xs) - 12;
+  const y = Math.min(...ys) - 12;
+  return { x, y, width: Math.max(...xs) - x + 12, height: Math.max(...ys) - y + 12 };
+}
+
+function tableSides(start: Bounds, end: Bounds): readonly (readonly [PortSide, PortSide])[] {
+  if (start.x + start.width < end.x) return [[1, -1], [1, 1], [-1, -1], [-1, 1]];
+  if (end.x + end.width < start.x) return [[-1, 1], [1, 1], [-1, -1], [1, -1]];
+  return Math.abs(start.x + start.width - end.x - end.width) <= Math.abs(start.x - end.x)
+    ? [[1, 1], [-1, -1], [1, -1], [-1, 1]]
+    : [[-1, -1], [1, 1], [1, -1], [-1, 1]];
+}
+
+function port(box: Bounds, y: number, side: PortSide): Endpoint {
+  return { x: box.x + (side === 1 ? box.width : 0), y, side };
+}
+
+function drawRoutedPair(
+  name: string, pair: PortPair, points: readonly Point[], connector: Connector, obstacles: readonly Bounds[],
+): RelationshipSegment {
+  const drawing = connectorDrawing(points, connector === "curved", obstacles, name);
+  return { ...pair, ...drawing, bounds: routeBounds(points) };
+}
+
+function collector(ports: readonly Endpoint[], offset: number): Endpoint {
+  const { x, y, side } = ports[0];
+  let top = y;
+  let bottom = y;
+  for (const port of ports) {
+    top = Math.min(top, port.y);
+    bottom = Math.max(bottom, port.y);
+  }
+  return { x: x + side * offset, y: top + (bottom - top) / 2, side };
+}
+
+function compositeRoute(
+  name: string, pairs: readonly PortPair[], connector: Connector, obstacles: readonly Bounds[], lanes: RouteLanes,
+): RelationshipSegment[] | null {
+  const { from, to } = pairs[0];
+  const facing = from.side !== to.side && (to.x - from.x) * from.side > 0;
+  const offset = facing ? Math.min(26, Math.abs(to.x - from.x) / 4) : 26;
+  const start = collector(pairs.map((pair) => pair.from), offset);
+  const end = collector(pairs.map((pair) => pair.to), offset);
+  const branch = (endpoint: Endpoint, join: Endpoint) => [endpoint, { x: join.x, y: endpoint.y }, join];
+  const forks = pairs.map((pair) => [branch(pair.from, start), branch(pair.to, end)] as const);
+  if (!forks.every(([left, right]) => clearRoute(left, obstacles) && clearRoute(right, obstacles))) return null;
+  const trunk = routeConnector(start, end, obstacles, lanes);
+  if (!trunk) return null;
+  reserveRoute(trunk, lanes);
+  const drawing = connectorDrawing(trunk, connector === "curved", obstacles, name);
+  return forks.map(([left, right], index) => {
+    const paths = [left, right].map((points) => connectorDrawing(points, false, obstacles).path);
+    if (index === 0) paths.push(drawing.path);
+    return {
+      ...pairs[index],
+      path: paths.join(" "),
+      label: drawing.label,
+      markers: index === 0 ? { start, end } : null,
+      bounds: index === 0 ? routeBounds([...left, ...right, ...trunk]) : routeBounds([...left, ...right]),
+    };
+  });
+}
+
+function routeRelationship(
   relationship: DiagramRelationship,
   tables: CanvasScene["tables"],
-  connector: NonNullable<CanvasOptions["connector"]>,
-  positions?: ReadonlyMap<string, Bounds>,
+  connector: Connector,
+  positions: ReadonlyMap<string, Bounds> | undefined,
+  obstacles: readonly Bounds[],
+  lanes: RouteLanes,
 ): RelationshipSegment[] {
   const source = tables.get(relationship.startTableId);
   const target = tables.get(relationship.endTableId);
   if (!source || !target) return [];
   const start = positions?.get(nodeKey(source)) ?? source;
   const end = positions?.get(nodeKey(target)) ?? target;
-  const separate = start.x + start.width < end.x || end.x + end.width < start.x;
-  const startSide = separate && end.x < start.x ? -1 : 1;
-  const endSide = separate ? -startSide : 1;
-  const segments: RelationshipSegment[] = [];
-  for (const [index, pair] of relationship.fields.entries()) {
-    const sourceY = fieldCenter(source, pair.startFieldId);
-    const targetY = fieldCenter(target, pair.endFieldId);
-    if (sourceY === null || targetY === null) continue;
-    const from: Endpoint = {
-      x: start.x + (startSide === 1 ? start.width : 0),
-      y: start.y + sourceY - source.y,
-      side: startSide,
-    };
-    const to: Endpoint = {
-      x: end.x + (endSide === 1 ? end.width : 0),
-      y: end.y + targetY - target.y,
-      side: endSide as Endpoint["side"],
-    };
-    const bend = Math.max(36, Math.min(176, Math.abs(to.x - from.x) * 0.48)) + index * 7;
-    let first = from.x + from.side * bend;
-    let second = to.x + to.side * bend;
-    if (from.side === to.side) first = second = Math.max(from.x, to.x) + bend;
-    const midpoint = separate ? (first + second) / 2 : first;
-    const selfLoop = source.id === target.id && from.y === to.y;
-    const lift = selfLoop ? 22 : 0;
-    const path = connector === "orthogonal"
-      ? `M ${from.x} ${from.y} H ${midpoint} V ${to.y + lift} H ${to.x} V ${to.y}`
-      : `M ${from.x} ${from.y} C ${first} ${from.y - lift} ${second} ${to.y + lift} ${to.x} ${to.y}`;
-    const left = Math.min(from.x, to.x, first, second, midpoint);
-    const right = Math.max(from.x, to.x, first, second, midpoint);
-    const top = Math.min(from.y, to.y) - lift;
-    const bottom = Math.max(from.y, to.y) + lift;
-    const label = {
-      x: connector === "orthogonal" ? midpoint : (from.x + 3 * first + 3 * second + to.x) / 8,
-      y: (from.y + to.y) / 2,
-    };
-    segments.push({ from, to, path, label, bounds: { x: left - 12, y: top - 12, width: right - left + 24, height: bottom - top + 24 } });
+  const rows = relationship.fields.flatMap(({ startFieldId, endFieldId }) => {
+    const startY = fieldCenter(source, startFieldId);
+    const endY = fieldCenter(target, endFieldId);
+    return startY === null || endY === null ? [] : [{ start: start.y + startY - source.y, end: end.y + endY - target.y }];
+  });
+  if (!rows.length) return [];
+  const pairsBySide = tableSides(start, end).map(([startSide, endSide]) => rows.map((row) => ({
+    from: port(start, row.start, startSide), to: port(end, row.end, endSide),
+  })));
+  if (rows.length > 1) {
+    for (const pairs of pairsBySide) {
+      const result = compositeRoute(relationship.name, pairs, connector, obstacles, lanes);
+      if (result) return result;
+    }
   }
-  return segments;
+  return rows.flatMap((_, index) => {
+    for (const pairs of pairsBySide) {
+      const pair = pairs[index];
+      const points = routeConnector(pair.from, pair.to, obstacles, lanes);
+      if (!points) continue;
+      reserveRoute(points, lanes);
+      return [drawRoutedPair(index === 0 ? relationship.name : "", pair, points, connector, obstacles)];
+    }
+    // Overlapping cards may enclose every port. Keep the link visible outside the overlap.
+    const pair = pairsBySide[0][index];
+    const points = routeConnector(pair.from, pair.to, [], lanes);
+    return points ? [drawRoutedPair(index === 0 ? relationship.name : "", pair, points, connector, obstacles)] : [];
+  });
+}
+
+export function relationshipWires(
+  relationships: readonly DiagramRelationship[],
+  scene: CanvasScene,
+  connector: Connector,
+  positions?: ReadonlyMap<string, Bounds>,
+) {
+  const obstacles = scene.nodes.filter(({ kind }) => kind !== "area").map((node) => positions?.get(nodeKey(node)) ?? node);
+  const lanes: RouteLanes = new Map();
+  const wires: { relationship: DiagramRelationship; segments: RelationshipSegment[] }[] = [];
+  for (const relationship of relationships) {
+    if (relationship.hidden === true) continue;
+    const segments = routeRelationship(relationship, scene.tables, connector, positions, obstacles, lanes);
+    if (segments.length) wires.push({ relationship, segments });
+  }
+  return wires;
 }

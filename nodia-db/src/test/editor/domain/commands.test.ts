@@ -38,6 +38,17 @@ function baseTable(id: DiagramEntityId, name: string, fieldNames: readonly strin
 }
 
 describe("editor commands", () => {
+  it("saves a camera explicitly without moving model entities or fitting again", () => {
+    const opened = fixture();
+    const unframed: DiagramDocument = { ...opened, viewport: { ...opened.viewport, fitOnOpen: true } };
+    const next = apply(unframed, { type: "viewport.set", viewport: unframed.viewport });
+
+    expect(next.content).toBe(opened.content);
+    expect(next.viewport).toEqual(opened.viewport);
+    expect(decodeLegacyDocument(encodeLegacyDocument(next)).viewport).toEqual(opened.viewport);
+    expect(apply(next, { type: "viewport.set", viewport: next.viewport })).toBe(next);
+  });
+
   it("places new entities near the viewport without covering a wide, populated table", () => {
     const document = { ...fresh(), viewport: { zoom: 1, pan: { x: 40, y: 60 } } };
     const first = placeDiagramEntity(document, 320);
@@ -63,6 +74,17 @@ describe("editor commands", () => {
     expect(result.viewport).toBe(before.viewport);
     expect(before.content.tables[1].indices[0].fields).toEqual(["sector_id", "relay_id"]);
     expect(decodeLegacyDocument(encodeLegacyDocument(result, "folder")).content).toEqual(result.content);
+  });
+
+  it("reorders the structure while keeping table positions and relationships intact", () => {
+    const before = fixture();
+    const [first, second] = before.content.tables;
+    expect(apply(before, { type: "table.reorder", id: first.id, toIndex: 0 })).toBe(before);
+    const reordered = apply(before, { type: "table.reorder", id: first.id, toIndex: 1 });
+    expect(reordered.content.tables[0]).toBe(second);
+    expect(reordered.content.tables[1]).toBe(first);
+    expect(reordered.content.relationships).toBe(before.content.relationships);
+    expect(reordered.viewport).toBe(before.viewport);
   });
 
   it("removes dependent compound FK, indices and view entries as one change", () => {

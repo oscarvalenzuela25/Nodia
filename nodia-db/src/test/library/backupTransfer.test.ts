@@ -138,6 +138,7 @@ describe("backup transfer", () => {
     expect(template).toMatchObject({
       id: templateId, kind: "template", name: "Revisión de sitio",
       metadata: { legacyLocalId: 7, custom: 1 },
+      viewport: { pan: { x: 0, y: 0 }, zoom: 1, fitOnOpen: true },
     });
     expect(template.content.tables).toHaveLength(1);
 

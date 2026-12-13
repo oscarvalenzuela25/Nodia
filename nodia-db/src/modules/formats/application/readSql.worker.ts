@@ -7,7 +7,10 @@ self.onmessage = ({ data }: MessageEvent<SqlImportRequest>) => {
   const parsed = parseSql(data.text, data.database);
   const result: ImportResult = parsed.ok ? {
     ok: true,
-    document: { ...createEmptyDiagram({ id: crypto.randomUUID(), name: data.name, database: data.database }), content: parsed.content },
+    document: {
+      ...createEmptyDiagram({ id: crypto.randomUUID(), name: data.name, database: data.database, fitOnOpen: true }),
+      content: parsed.content,
+    },
     warnings: parsed.warnings,
   } : {
     ok: false,

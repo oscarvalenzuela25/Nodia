@@ -190,6 +190,28 @@
     "Set null": "Set null",
     "Set default": "Set default"
   },
+  "structure": {
+    "title": "Structure",
+    "surface": "Schema view",
+    "categories": "Schema entities",
+    "reorder_named": "Reorder {{name}}",
+    "drag_hint": "Drag to move",
+    "field_drag_hint": "Actions for {{name}}. Drag to move",
+    "reordered": "{{name}} moved to position {{position}}",
+    "reorder_cancelled": "Reordering canceled",
+    "category_count": "{{category}} ({{count}})",
+    "empty_group": "There are no items in this section yet.",
+    "field_name": "Name of {{name}}",
+    "field_type": "Type of {{name}}",
+    "field_actions": "Actions for {{name}}",
+    "locate": "Center on canvas",
+    "locate_named": "Center {{name}} on canvas",
+    "indexes": "Indexes",
+    "unique_constraints": "Unique constraints",
+    "show_named": "Show {{name}} on canvas",
+    "hide_named": "Hide {{name}} on canvas",
+    "unnamed": "Untitled"
+  },
   "entity_groups": {
     "table": "Tables",
     "relationship": "Relationships",
@@ -290,7 +312,7 @@
   "tour_steps": {
     "1": {
       "title": "Create your first table",
-      "content": "Choose Add table to create an entity. Select it and add fields from the Inspector."
+      "content": "Choose Add table to create an entity. Select it and add fields in Structure."
     },
     "2": {
       "title": "Connect your tables",

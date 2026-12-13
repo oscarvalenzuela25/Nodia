@@ -49,6 +49,33 @@ Repetir con un recurso alterado durante la preparación. Debe faltar el
 aviso de disponibilidad hasta reintentar con el recurso correcto.
 Comprobar que la caché contiene sólo módulos públicos con huella.
 
+### Regresión de paridad del lienzo
+
+1. Abrir un JSON histórico con coordenadas negativas, decimales y
+   relaciones que apunten a tablas de ambos lados. Verificar que el
+   encuadre inicial incluye el esquema cuando falta cámara. Comparar
+   coordenadas e IDs al exportar. Repetir con cámara explícita y
+   confirmar la vista tras recargar.
+2. Seleccionar una tabla con el puntero y con teclado. Comprobar
+   relaciones incidentes resaltadas, relaciones ajenas atenuadas y
+   edición disponible explícitamente desde la tabla o Estructura.
+   Plegar columnas sin relación, bloquear y desbloquear, arrastrar,
+   enlazar por columna y deshacer. Verificar las anclas en los dos
+   estilos de conector.
+3. Buscar una columna, alternar Estructura y DBML y confirmar la
+   edición de campos desde la fila expandida. Repetir en escritorio,
+   tablet y móvil. Arrastrar una tabla y una columna, cancelar otro
+   arrastre con Escape y mover con el menú del asa. Comparar el orden
+   guardado y las coordenadas al reabrir. Mantener la vista y selección
+   al cambiar de tema.
+4. Descargar JSON desde el documento. Validar con el lector histórico
+   y reimportar en el candidato. Incluir algún color abreviado, una
+   anotación con ID de texto y una relación compuesta. Verificar la
+   recuperación de extensiones y la conservación de una edición
+   realizada en el archivo proyectado.
+
+[Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md).
+
 | Caso | Recorrido por la interfaz | Resultado que debe comprobarse |
 | --- | --- | --- |
 | P01 · Inicio y rutas | Abrir `/` en perfil limpio. Cerrar, avanzar y reiniciar el tour. Crear un diagrama genérico y uno PostgreSQL. Abrir rutas de diagrama, plantilla, mantenimiento, 404 y un ID desconocido. Probar recarga, Atrás y Adelante. | Las rutas válidas conservan documento y estado. El tour se puede omitir y reiniciar. Un ID ausente o una ruta inválida tiene recuperación visible. Las opciones de motor coinciden con el alcance validado. |

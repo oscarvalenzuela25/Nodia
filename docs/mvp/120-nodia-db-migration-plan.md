@@ -394,6 +394,37 @@ shell MUI del editor. Conservar decisiones y enlaces en el ticket. Guardar captu
 | Mover entidades, enlazar y reordenar campos | Dar un asa identificable y limitar a ella el bloqueo de gestos nativos. Limpiar estado del arrastre al perder captura o cancelar. Exponer las mismas operaciones con teclado y botones de clic/toque. Comprobar que seleccionar texto y tocar controles dentro de los nodos conserva su comportamiento. | [Arrastre](../../nodia-client/skills/modern-web-guidance/guides/ui-behaviors/drag.md) · [WCAG 2.2, arrastre](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html) |
 | Respuesta del editor | Medir apertura del inspector y acciones del lienzo. Separar espera de entrada, procesamiento y presentación para decidir dónde optimizar. Si se difiere el render de listados fuera de pantalla, reservar su tamaño y verificar alcance secuencial por teclado. Mantener reintento local para chunks. | [Diagnóstico de INP](../../nodia-client/skills/modern-web-guidance/guides/performance/identify-inp-causes.md) · [Renderizado diferido](../../nodia-client/skills/modern-web-guidance/guides/performance/defer-rendering-heavy-content.md) |
 
+### Revisión del lienzo y de la apertura JSON — 2026-12-13
+
+- Abrir o reemplazar con un JSON conserva las coordenadas con signo y
+  decimales. Si incluye una cámara válida, el editor la usa. Si falta,
+  encuadra el contenido inicial con el tamaño medido del lienzo. Las
+  ediciones del modelo mantienen ese encuadre hasta el primer ajuste de
+  vista, que se guarda según el modo de guardado. Anexar a un esquema
+  existente conserva la vista de destino. Ordenar las tablas requiere
+  ejecutar el comando de disposición.
+- El dibujo y la exportación visual usan las mismas dimensiones y los
+  mismos puertos de columna. El conector ortogonal con esquinas
+  redondeadas es el inicial. Se respetan las preferencias guardadas.
+  El enrutamiento busca bordes enfrentados y carriles libres. Seleccionar
+  una tabla resalta sus relaciones y atenúa las demás. Plegar conserva
+  las columnas relacionadas.
+- Estructura ocupa el lado izquierdo desde 600 px y se abre a demanda
+  en móvil. La selección en el lienzo deja la estructura disponible.
+  La edición explícita abre la entidad en su categoría. El acordeón
+  permite modificar campos y relaciones en contexto. Los controles
+  de zoom, búsqueda y conexión siguen disponibles desde el lienzo.
+  El arrastre de tablas en Estructura cambia el orden de la lista y
+  conserva sus coordenadas. Tablas y columnas ofrecen un menú para
+  mover un elemento y guardan el orden elegido.
+- JSON de intercambio proyecta los valores que requiere el lector
+  histórico. Una extensión versionada recupera los originales cuando
+  el campo proyectado se conserva. Los formatos de carpeta y respaldo
+  preservan su contrato de almacenamiento.
+
+[Regresión P04, P05, P07, P09 y P10](../QA/nodiaDB.md) ·
+[Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md).
+
 ## 6. CI/CD a Cloudflare
 
 ### 6.1. Contrato de CI y CD

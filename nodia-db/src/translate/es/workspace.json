@@ -23,6 +23,7 @@
   "app_name": "Nodia DB",
   "skip_to_workspace": "Ir al espacio de trabajo",
   "workspace_title": "Espacio de diagramas",
+  "document_details": "Detalles del diagrama",
   "workspace_empty": "Aquí se muestran las tablas y relaciones del diagrama activo.",
   "workspace_panels": "Paneles del espacio de trabajo",
   "library": "Biblioteca",

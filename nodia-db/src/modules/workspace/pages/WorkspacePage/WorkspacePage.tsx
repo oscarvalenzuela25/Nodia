@@ -2,6 +2,8 @@ import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
+import SaveOutlined from "@mui/icons-material/SaveOutlined";
+import TuneOutlined from "@mui/icons-material/TuneOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -10,9 +12,11 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
+import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useId, useState } from "react";
@@ -30,7 +34,7 @@ import { getSurfaceVisibility, isPresenting } from "../../../../routes/workspace
 import PresentationMenu from "./PresentationMenu";
 import SharedDiagram from "../../../legacyShare/SharedDiagram";
 import OfflineTools from "../../offline/OfflineTools";
-import { Canvas, CanvasActions, CanvasContent, CanvasSymbol, PanelActions, WorkspaceFrame } from "./styles";
+import { Canvas, CanvasActions, CanvasContent, CanvasSymbol, DocumentBar, PanelActions, WorkspaceFrame } from "./styles";
 import { useWorkspaceDocument } from "./useWorkspaceDocument";
 
 const titles = {
@@ -52,15 +56,18 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const [library, setLibrary] = useState<LibraryIntent | null>(null);
   const storage = useWorkspaceDocument(kind, library?.kind === "save_copy");
   const [discard, setDiscard] = useState(false);
+  const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const [tour, setTour] = useState(false);
   const [importing, setImporting] = useState(false);
   const canvasTitleId = useId();
   const discardTitleId = useId();
+  const detailsTitleId = useId();
 
   useEffect(() => { void restoreFolderConnection(); }, []);
 
   const resource = storage.resource;
   const active = storage.opened;
+  const detailsOpen = detailsFor !== null && active?.session === detailsFor;
   const presenting = isPresenting(search);
   const showPanels = getSurfaceVisibility(search, "sidebar") === "visible";
   const showTools = getSurfaceVisibility(search, "toolbar") === "visible";
@@ -102,7 +109,10 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
 
   function openSaveAs() {
     const document = storage.draft();
-    if (document) setLibrary({ kind: "save_copy", document, destination: resource?.source ?? "browser" });
+    if (document) {
+      setDetailsFor(null);
+      setLibrary({ kind: "save_copy", document, destination: resource?.source ?? "browser" });
+    }
   }
 
   function exportActive() {
@@ -117,68 +127,90 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   }
 
   return (
-    <WorkspaceFrame>
-      <Stack direction="row" useFlexGap spacing={1.5} sx={{ display: showTools ? "flex" : "none",
-        flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-        {showPanels && showTools && <PanelActions role="group" aria-label={t("workspace_panels")}>
+    <WorkspaceFrame data-document={Boolean(active)}>
+      {!active && showTools && <Stack direction="row" useFlexGap spacing={1.5}
+        sx={{ flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
+        {showPanels && <PanelActions role="group" aria-label={t("workspace_panels")}>
           <Button variant="outlined" startIcon={<FolderOutlined aria-hidden />} aria-haspopup="dialog"
             disabled={storage.busy} onClick={() => openLibrary({ kind: "list", destination: resource?.source })}>
             {t("library:library_title")}
           </Button>
         </PanelActions>}
         {import.meta.env.PROD && <OfflineTools />}
-      </Stack>
+      </Stack>}
       {active ? (
         <>
-          {!presenting && <Box component="header" sx={{ minWidth: 0 }}>
-            <Typography component="h1" variant="h4" sx={{ fontWeight: 700, overflowWrap: "anywhere", mb: 0.5 }}>
-              <bdi>{active.saved.document.name}</bdi>
-            </Typography>
-            <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap", alignItems: "baseline" }}>
-              <Typography variant="body2" color="text.secondary">
-                {t(`library:dialects.${active.diagram.database}`, { defaultValue: active.diagram.database })} · {t("library:tables", { count: active.diagram.content.tables.length })} · {t("library:relationships", { count: active.diagram.content.relationships.length })}
+          {!presenting && <DocumentBar>
+            {showPanels && showTools && (
+              <Tooltip title={t("library:library_title")}>
+                <IconButton aria-label={t("library:library_title")} aria-haspopup="dialog" disabled={storage.busy}
+                  onClick={() => openLibrary({ kind: "list", destination: resource?.source })}>
+                  <FolderOutlined />
+                </IconButton>
+              </Tooltip>
+            )}
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <Typography component="h1" variant="h6" noWrap title={active.saved.document.name} sx={{ fontWeight: 700 }}>
+                <bdi>{active.saved.document.name}</bdi>
               </Typography>
-              {resource?.source === "folder" && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-                {t("file_name")} · <bdi>{resource.filename}</bdi>
-              </Typography>}
-              {showTools && <Typography role="status" variant="body2" color="text.secondary" aria-live="polite">
-                {t(storage.busy ? "library:saving" : storage.dirty ? "library:unsaved" : "library:saved")}
-              </Typography>}
-            </Stack>
-            {showTools && (
-              <Stack component="form" noValidate spacing={1} sx={{ mt: 1.5 }} onSubmit={(event) => {
-                event.preventDefault();
-                void storage.flush();
-              }}>
-                <Stack direction={{ xs: "column", sm: "row" }} spacing={1} useFlexGap sx={{ flexWrap: "wrap", alignItems: { sm: "center" } }}>
+              <Typography component="div" variant="body2" color="text.secondary">
+                {t(`library:dialects.${active.diagram.database}`, { defaultValue: active.diagram.database })} · {t("library:tables", { count: active.diagram.content.tables.length })} · {t("library:relationships", { count: active.diagram.content.relationships.length })}
+                {showTools && <> · <span role="status">{t(storage.busy ? "library:saving" : storage.dirty ? "library:unsaved" : "library:saved")}</span></>}
+              </Typography>
+            </Box>
+            {showTools && <>
+              {import.meta.env.PROD && <OfflineTools compact />}
+              <Tooltip title={t("library:save")}>
+                <span>
+                  <IconButton aria-label={t("library:save")} disabled={storage.busy || !storage.dirty}
+                    onClick={() => { void storage.flush(); }}><SaveOutlined /></IconButton>
+                </span>
+              </Tooltip>
+              <Tooltip title={t("document_details")}>
+                <IconButton aria-label={t("document_details")} aria-haspopup="dialog" onClick={() => setDetailsFor(active.session)}>
+                  <TuneOutlined />
+                </IconButton>
+              </Tooltip>
+            </>}
+          </DocumentBar>}
+          {showTools && active.writeError && active.writeError !== "name" && (
+            <Alert severity="error" action={active.writeError === "conflict" ? (
+              <Button onClick={() => setDiscard(true)} disabled={storage.busy}>{t("library:discard_reload")}</Button>
+            ) : undefined}>{t(`library:errors.${active.writeError}`)}</Alert>
+          )}
+          <EditorWorkbench key={active.session} document={active.diagram} exportName={active.name}
+            draftKey={JSON.stringify([location.pathname, active.diagram.id, resource?.source === "folder" ? folder?.folderName : null])}
+            showToolbar={showTools} showSidebar={showPanels} presenting={presenting} navigationModal={Boolean(library || discard || detailsOpen)}
+            initialTourStep={initialTourStep} presentation={<PresentationMenu canPresent />}
+            onChange={storage.replaceDiagram} onSave={() => { void storage.flush(); }} />
+          <Dialog open={detailsOpen} onClose={() => setDetailsFor(null)} aria-labelledby={detailsTitleId}
+            transitionDuration={reduceMotion ? 0 : undefined} fullWidth maxWidth="sm">
+            <Box component="form" noValidate onSubmit={(event) => { event.preventDefault(); void storage.flush(); }}>
+              <DialogTitle id={detailsTitleId}>{t("document_details")}</DialogTitle>
+              <DialogContent>
+                <Stack spacing={1.5} sx={{ pt: 0.5 }}>
                   <TextField label={t("library:name")} value={active.name} size="small" disabled={storage.busy} required
                     onChange={(event) => storage.changeName(event.target.value)} error={active.writeError === "name"}
                     helperText={active.writeError === "name" ? t("library:name_error") : undefined}
-                    slotProps={{ htmlInput: { maxLength: 120 } }} sx={{ width: { xs: "100%", sm: 232 } }} />
-                  <PanelActions>
-                    <Button type="submit" variant="contained" disabled={!storage.dirty} loading={storage.busy}>{t("library:save")}</Button>
-                    <Button variant="outlined" disabled={storage.busy} onClick={openSaveAs}>{t("library:save_copy_title")}</Button>
-                    <Button disabled={storage.busy} onClick={exportActive}>{t("library:download")}</Button>
-                  </PanelActions>
-                  <FormControlLabel sx={{ minHeight: 44, alignSelf: { xs: "flex-start", sm: "center" }, m: 0 }}
-                    label={t("library:autosave")}
+                    slotProps={{ htmlInput: { maxLength: 120 } }} />
+                  {resource?.source === "folder" && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+                    {t("file_name")} · <bdi>{resource.filename}</bdi>
+                  </Typography>}
+                  <FormControlLabel sx={{ minHeight: 44, alignSelf: "flex-start", m: 0 }} label={t("library:autosave")}
                     control={<Switch checked={storage.autosave} disabled={storage.busy} onChange={(_, checked) => storage.changeAutosave(checked)} />} />
+                  {active.writeError && active.writeError !== "name" && <Alert severity="error">{t(`library:errors.${active.writeError}`)}</Alert>}
                 </Stack>
-                {active.writeError && active.writeError !== "name" && (
-                  <Alert severity="error">{t(`library:errors.${active.writeError}`)}</Alert>
-                )}
-                {active.writeError === "conflict" && (
-                  <Button onClick={() => setDiscard(true)} disabled={storage.busy}
-                    sx={{ minHeight: 44, alignSelf: "flex-start" }}>{t("library:discard_reload")}</Button>
-                )}
-              </Stack>
-            )}
-          </Box>}
-          <EditorWorkbench key={active.session} document={active.diagram} exportName={active.name}
-            draftKey={JSON.stringify([location.pathname, active.diagram.id, resource?.source === "folder" ? folder?.folderName : null])}
-            showToolbar={showTools} showSidebar={showPanels} presenting={presenting} navigationModal={Boolean(library || discard)}
-            initialTourStep={initialTourStep} presentation={<PresentationMenu canPresent />}
-            onChange={storage.replaceDiagram} onSave={() => { void storage.flush(); }} />
+              </DialogContent>
+              <DialogActions sx={{ px: 3, pb: 2 }}>
+                <PanelActions>
+                  <Button type="submit" variant="contained" disabled={!storage.dirty} loading={storage.busy}>{t("library:save")}</Button>
+                  <Button disabled={storage.busy} onClick={openSaveAs}>{t("library:save_copy_title")}</Button>
+                  <Button disabled={storage.busy} onClick={exportActive}>{t("library:download")}</Button>
+                  <Button onClick={() => setDetailsFor(null)}>{t("editor:close")}</Button>
+                </PanelActions>
+              </DialogActions>
+            </Box>
+          </Dialog>
         </>
       ) : (
         <Canvas aria-labelledby={canvasTitleId}>

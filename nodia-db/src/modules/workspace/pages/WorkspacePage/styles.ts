@@ -6,6 +6,16 @@ export const WorkspaceFrame = styled("div")(({ theme }) => ({
   flex: 1,
   minInlineSize: 0,
   gap: theme.spacing(2),
+  "&[data-document=true]": { gap: theme.spacing(1) },
+}));
+
+export const DocumentBar = styled("header")(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  minInlineSize: 0,
+  gap: theme.spacing(0.75),
+  "& .MuiButton-root, & .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
+  [theme.breakpoints.up("sm")]: { gap: theme.spacing(1.25) },
 }));
 
 export const PanelActions = styled("div")(({ theme }) => ({

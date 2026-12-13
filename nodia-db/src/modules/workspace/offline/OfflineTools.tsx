@@ -1,10 +1,12 @@
+import CloudOffOutlined from "@mui/icons-material/CloudOffOutlined";
 import OfflinePinOutlined from "@mui/icons-material/OfflinePinOutlined";
-import { Button, Stack, Typography } from "@mui/material";
+import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
+import { Button, CircularProgress, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { prepareTools } from "./tools";
 
-export default function OfflineTools() {
+export default function OfflineTools({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation("workspace");
   const [status, setStatus] = useState<"preparing" | "ready" | "failed" | "unsupported">(() =>
     window.isSecureContext && "serviceWorker" in navigator && "caches" in window ? "preparing" : "unsupported");
@@ -18,6 +20,22 @@ export default function OfflineTools() {
     );
     return () => { active = false; };
   }, [status]);
+
+  if (compact) {
+    const label = t(`offline.${status}`);
+    const Icon = status === "ready" ? OfflinePinOutlined : CloudOffOutlined;
+    return (
+      <Tooltip title={label}>
+        {status === "failed" ? (
+          <IconButton aria-label={t("retry")} onClick={() => setStatus("preparing")}><RefreshOutlined /></IconButton>
+        ) : (
+          <Stack role="status" aria-label={label} sx={{ color: "text.secondary", alignItems: "center", justifyContent: "center", width: 24, height: 24 }}>
+            {status === "preparing" ? <CircularProgress size={16} aria-hidden /> : <Icon fontSize="small" aria-hidden />}
+          </Stack>
+        )}
+      </Tooltip>
+    );
+  }
 
   return (
     <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>

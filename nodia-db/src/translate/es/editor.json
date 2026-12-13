@@ -190,6 +190,28 @@
     "Set null": "Asignar NULL",
     "Set default": "Asignar valor predeterminado"
   },
+  "structure": {
+    "title": "Estructura",
+    "surface": "Vista del esquema",
+    "categories": "Entidades del esquema",
+    "reorder_named": "Reordenar {{name}}",
+    "drag_hint": "Arrastra para mover",
+    "field_drag_hint": "Acciones de {{name}}. Arrastra para mover",
+    "reordered": "{{name}} se movió a la posición {{position}}",
+    "reorder_cancelled": "Reordenamiento cancelado",
+    "category_count": "{{category}} ({{count}})",
+    "empty_group": "Todavía no hay elementos en esta sección.",
+    "field_name": "Nombre de {{name}}",
+    "field_type": "Tipo de {{name}}",
+    "field_actions": "Acciones de {{name}}",
+    "locate": "Centrar en el lienzo",
+    "locate_named": "Centrar {{name}} en el lienzo",
+    "indexes": "Índices",
+    "unique_constraints": "Restricciones únicas",
+    "show_named": "Mostrar {{name}} en el lienzo",
+    "hide_named": "Ocultar {{name}} en el lienzo",
+    "unnamed": "Sin nombre"
+  },
   "entity_groups": {
     "table": "Tablas",
     "relationship": "Relaciones",
@@ -290,7 +312,7 @@
   "tour_steps": {
     "1": {
       "title": "Crea la primera tabla",
-      "content": "Pulsa Añadir tabla para crear una entidad. Selecciónala y añade campos desde el Inspector."
+      "content": "Pulsa Añadir tabla para crear una entidad. Selecciónala y añade campos desde Estructura."
     },
     "2": {
       "title": "Conecta las tablas",

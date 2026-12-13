@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 9,
+  "revision": 10,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. Hay diferencias de plantillas, reversión JSON y enlaces con el sitio anterior."
+    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. Un candidato local corrige el encuadre de JSON históricos, la estructura de edición y el formato de intercambio. Persisten diferencias de plantillas y enlaces con el sitio anterior."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -23,7 +23,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-12",
+    "checked_on": "2026-12-13",
     "evidence_paths": [
       "docs/evidence/nodia-db-legacy-baseline-20261212.md",
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
@@ -32,9 +32,10 @@
       "docs/evidence/nodia-db-formats-20261212.md",
       "docs/evidence/nodia-db-compatibility-20261212.md",
       "docs/evidence/nodia-db-parity-live-20261212.md",
-      "docs/evidence/nodia-db-navigation-20261212.md"
+      "docs/evidence/nodia-db-navigation-20261212.md",
+      "docs/evidence/nodia-db-editor-parity-20261213.md"
     ],
-    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. Los resultados del lector se obtuvieron con respuestas sintéticas."
+    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado."
   },
   "approval": null
 }
@@ -88,6 +89,12 @@ Identificar documento y fuente, formato, motor y destino. Mis
 diagramas busca por título, archivo o motor. La búsqueda del lienzo
 localiza tablas visibles, campos y otras entidades del documento.
 
+El candidato local conserva las posiciones de un JSON histórico y
+encuadra el esquema cuando falta una vista guardada. Seleccionar una
+tabla resalta sus relaciones. En Estructura se puede abrir y editar
+la tabla. Son funciones de la SPA local, con los permisos y el
+alcance de ejecución descritos en esta ficha.
+
 Importar sólo tras validar la entrada y seleccionar el efecto.
 La restauración de biblioteca presenta colisiones antes de guardar.
 Anexar desde el editor reasigna IDs en colisión y conserva las referencias.
@@ -117,3 +124,4 @@ al formato anterior en los casos de traslado.
 | 7 | [Recibo DB-04](../../../../evidence/nodia-db-formats-20261212.md) | Importación, exportación y datos de prueba verificados, sin integración NodiaAI |
 | 8 | [Recibo DB-05](../../../../evidence/nodia-db-compatibility-20261212.md) | Operación local tras perder la red y enlace histórico con recuperación por archivo |
 | 9 | [QA del candidato](../../../../evidence/nodia-db-navigation-20261212.md) | Acceso en demo y con sesión, paleta y modo compartidos y selector español/inglés verificados localmente. |
+| 10 | [Paridad del lienzo](../../../../evidence/nodia-db-editor-parity-20261213.md) | Apertura, estructura y formato de intercambio verificados en el candidato local. |

@@ -107,6 +107,8 @@ export type DiagramContent = {
 export type DiagramViewport = {
   readonly pan: DiagramPosition;
   readonly zoom: number;
+  /** Let the canvas frame the content on open until the user establishes a saved view. */
+  readonly fitOnOpen?: true;
 };
 
 export type DiagramMetadata = {
@@ -135,6 +137,7 @@ type NewDiagram = {
   readonly database: string;
   readonly kind?: DocumentKind;
   readonly lastModified?: string | null;
+  readonly fitOnOpen?: true;
 };
 
 export function createEmptyDiagram({
@@ -143,6 +146,7 @@ export function createEmptyDiagram({
   database,
   kind = "diagram",
   lastModified = null,
+  fitOnOpen,
 }: NewDiagram): DiagramDocument {
   return {
     schemaVersion: 1,
@@ -156,7 +160,7 @@ export function createEmptyDiagram({
       extras: {},
     },
     content: { tables: [], relationships: [], notes: [], areas: [], views: [], types: [], enums: [] },
-    viewport: { pan: { x: 0, y: 0 }, zoom: 1 },
+    viewport: { pan: { x: 0, y: 0 }, zoom: 1, ...(fitOnOpen ? { fitOnOpen } : {}) },
   };
 }
 

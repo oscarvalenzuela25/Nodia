@@ -65,9 +65,23 @@ describe("editor interchange", () => {
     const { document } = planImport(target, source, "replace");
     expect(document).toMatchObject({ id: target.id, name: target.name, kind: target.kind, database: "oraclesql" });
     expect(document.content).toBe(source.content);
+    expect(document.viewport).toBe(source.viewport);
     const history = recordHistory(emptyHistory, target, document, "import", "2026-12-12T12:00:00Z");
     expect(history.entries).toHaveLength(1);
-    expect(moveHistory(history, document, -1)?.document).toEqual(target);
+    expect(moveHistory(history, document, -1)?.document).toEqual({ ...target, viewport: source.viewport });
+  });
+
+  it("keeps the layout and initial framing when a DDB is imported into an empty diagram", () => {
+    const imported = legacyFixture("drawdb-numeric.ddb");
+    const source = { ...imported, content: {
+      ...imported.content,
+      tables: imported.content.tables.map((table, index) => ({ ...table, x: -651.5 - index, y: 311.875 - index })),
+    } };
+    const target = createEmptyDiagram({ id: "target", database: "postgresql", name: "Active" });
+    const { document } = planImport(target, source, "append");
+    expect(document.id).toBe(target.id);
+    expect(document.viewport.fitOnOpen).toBe(true);
+    expect(document.content).toBe(source.content);
   });
 
   it("requires a decision when different definitions would share a type name", () => {

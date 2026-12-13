@@ -1,159 +1,242 @@
-import ArrowDownward from "@mui/icons-material/ArrowDownward";
-import ArrowUpward from "@mui/icons-material/ArrowUpward";
-import DeleteOutline from "@mui/icons-material/DeleteOutlined";
-import { Box, Button, Divider, IconButton, Stack, TextField, Typography } from "@mui/material";
-import { useState } from "react";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import ChevronRight from "@mui/icons-material/ChevronRight";
+import DragIndicatorOutlined from "@mui/icons-material/DragIndicatorOutlined";
+import SearchOutlined from "@mui/icons-material/SearchOutlined";
+import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
+import { Button, IconButton, InputAdornment, Menu, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography } from "@mui/material";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { DiagramDocument } from "../../../library/domain/document";
-import { entityKey, unusedName } from "../../application/entityKeys";
-import type { EditorOverlay } from "../../application/editorOverlay";
-import type { EditorCommand } from "../../domain/commands";
+import type { DiagramDocument, DiagramTable, DiagramType } from "../../../library/domain/document";
+import { entityKey } from "../../application/entityKeys";
+import { getDialect } from "../../domain/dialects";
 import type { CanvasEntity } from "../DiagramCanvas";
-import { FieldRow, InspectorBody } from "./styles";
+import { safeCanvasColor } from "../DiagramCanvas/geometry";
+import RelationshipStructure from "./RelationshipStructure";
+import TableStructure from "./TableStructure";
+import { EntityDetails, EntityList, EntityRow, EntitySummary, InspectorBody, PanelActions, ScreenReaderStatus, StructurePanel, TableDragHandle } from "./styles";
+import type { StructureActions, StructureKind, StructureState } from "./types";
+import { usePointerReorder } from "./usePointerReorder";
 
-interface EditorInspectorProps {
+interface EditorInspectorProps extends StructureActions {
   document: DiagramDocument;
+  customTypes: readonly string[];
   selection: readonly CanvasEntity[];
-  readOnly: boolean;
-  select(entity: CanvasEntity): void;
-  open(overlay: EditorOverlay): void;
-  commit(command: EditorCommand): boolean;
-  duplicate(): void;
-  confirmRemove(commands: readonly EditorCommand[], name: string): void;
+  state: StructureState;
+  onStateChange(state: StructureState): void;
+  add(kind: StructureKind): void;
+  toggleVisibility(entity: CanvasEntity): void;
 }
 
-export default function EditorInspector({ document, selection, readOnly, select, open, commit, duplicate, confirmRemove }: EditorInspectorProps) {
+type StructureEntry =
+  | { entity: CanvasEntity; name: string; terms?: readonly string[]; color?: unknown; hidden?: boolean }
+  | { kind: "enum" | "type"; name: string };
+
+type StructureGroup = { kind: StructureKind; items: readonly StructureEntry[]; canAdd?: boolean };
+const noMatches = { px: 2, py: 1.5 };
+
+function groupsFor(content: DiagramDocument["content"], database: string): StructureGroup[] {
+  const { tables, views, relationships, areas, notes, types, enums } = content;
+  const dialect = getDialect(database);
+  const groups: StructureGroup[] = [
+    { kind: "table", items: tables.map(({ id, name, fields, color, hidden }) => ({
+      entity: { kind: "table", id }, name, color, hidden: hidden === true, terms: fields.map((field) => field.name),
+    })) },
+    { kind: "view", canAdd: tables.length > 0, items: views.map(({ id, name, color, hidden }) => ({
+      entity: { kind: "view", id }, name, color, hidden: hidden === true,
+    })) },
+    { kind: "relationship", canAdd: tables.some(({ fields }) => fields.length > 0), items: relationships.map(({ id, name, color }) => ({
+      entity: { kind: "relationship", id }, name, color,
+    })) },
+    { kind: "area", items: areas.map(({ id, name, color }) => ({ entity: { kind: "area", id }, name, color })) },
+    { kind: "note", items: notes.map(({ id, title, color }) => ({ entity: { kind: "note", id }, name: title, color })) },
+  ];
+  if (dialect.hasTypes || types.length) {
+    groups.push({ kind: "type", canAdd: dialect.hasTypes, items: types.map(({ name }) => ({ kind: "type", name })) });
+  }
+  if (dialect.hasEnums || enums.length) {
+    groups.push({ kind: "enum", canAdd: dialect.hasEnums, items: enums.map(({ name }) => ({ kind: "enum", name })) });
+  }
+  return groups;
+}
+
+function typeMembers(type: DiagramType | undefined) {
+  if (!type) return [];
+  if (type.kind === "domain") return typeof type.baseType === "string" ? [type.baseType] : [];
+  return type.fields.flatMap(({ name, type: dataType }) => {
+    return typeof name === "string" && typeof dataType === "string" ? [`${name} · ${dataType}`] : [];
+  });
+}
+
+export default function EditorInspector(props: EditorInspectorProps) {
   const { t } = useTranslation("editor");
-  const content = document.content;
-  const active = selection.length === 1 ? selection[0] : undefined;
-  const table = active?.kind === "table" ? content.tables.find(({ id }) => id === active.id) : undefined;
-  const relation = active?.kind === "relationship" ? content.relationships.find(({ id }) => id === active.id) : undefined;
-  const note = active?.kind === "note" ? content.notes.find(({ id }) => id === active.id) : undefined;
-  const area = active?.kind === "area" ? content.areas.find(({ id }) => id === active.id) : undefined;
-  const view = active?.kind === "view" ? content.views.find(({ id }) => id === active.id) : undefined;
-  const [navigatorOpen, setNavigatorOpen] = useState(false);
-  const [filter, setFilter] = useState("");
-  const query = filter.trim().toLowerCase();
-  const groups = [
-    { kind: "table", items: content.tables.map(({ id, name }) => ({ id, name })) },
-    { kind: "relationship", items: content.relationships.map(({ id, name }) => ({ id, name })) },
-    { kind: "view", items: content.views.map(({ id, name }) => ({ id, name })) },
-    { kind: "area", items: content.areas.map(({ id, name }) => ({ id, name })) },
-    { kind: "note", items: content.notes.map(({ id, title }) => ({ id, name: title })) },
-  ] as const;
-  const tableNames = relation ? [relation.startTableId, relation.endTableId].map(
-    (id) => content.tables.find((item) => item.id === id)?.name ?? ""
-  ) : [];
-  const namedEntity = view ?? area ?? note;
+  const { document, customTypes, selection, state, onStateChange, add, toggleVisibility,
+    select, locate, duplicate, remove, readOnly, open, confirmRemove, commit } = props;
+  const panelId = useId();
+  const reorderMenuId = useId();
+  const [dragMenu, setDragMenu] = useState<{ item: Pick<DiagramTable, "id" | "name">; anchor: HTMLButtonElement }>();
+  const revealRow = useRef<HTMLElement>(null);
+  const { content, database } = document;
+  const groups = useMemo(() => groupsFor(content, database), [content, database]);
+  const group = groups.find(({ kind }) => kind === state.kind) ?? groups[0];
+  const query = state.filter.trim().toLocaleLowerCase();
+  const items = query ? group.items.filter((entry) => entry.name.toLocaleLowerCase().includes(query) ||
+    ("entity" in entry && entry.terms?.some((term) => term.toLocaleLowerCase().includes(query)))) : group.items;
+  const activeIds = new Set(selection.filter(({ kind }) => kind === group.kind).map(({ id }) => entityKey(id)));
+  const canDrag = group.kind === "table" && !readOnly && !query && content.tables.length > 1;
+  const { list, handle, row, move, announcement } = usePointerReorder(content.tables, canDrag,
+    (id, toIndex) => commit({ type: "table.reorder", id, toIndex }));
+  const menuIndex = dragMenu ? content.tables.findIndex(({ id }) => id === dragMenu.item.id) : -1;
+
+  function moveTable(direction: -1 | 1) {
+    if (!dragMenu || menuIndex < 0) return;
+    move(dragMenu.item, menuIndex + direction, dragMenu.anchor);
+    setDragMenu(undefined);
+  }
+
+  useEffect(() => {
+    if (state.reveal && revealRow.current) {
+      revealRow.current.scrollIntoView?.({ block: "nearest" });
+      revealRow.current.focus({ preventScroll: true });
+    }
+  }, [state]);
+
+  function details(item: StructureEntry) {
+    if (!("entity" in item)) {
+      const { kind, name } = item;
+      const members = kind === "enum" ? (content.enums.find((enumType) => enumType.name === name)?.values ?? []) :
+        typeMembers(content.types.find((type) => type.name === name));
+      const supported = kind === "enum" ? getDialect(database).hasEnums : getDialect(database).hasTypes;
+      return (
+        <EntityDetails>
+          {members.length > 0 && <Typography variant="body2"><bdi>{members.join(", ")}</bdi></Typography>}
+          <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
+            <Button size="small" disabled={readOnly || !supported} onClick={() => open({ kind, name })}>{t(`${kind}_edit`)}</Button>
+            <Button size="small" color="error" disabled={readOnly} onClick={() => confirmRemove([
+              kind === "enum" ? { type: "enum.remove", name } : { type: "type.remove", name },
+            ], name)}>{t("remove")}</Button>
+          </Stack>
+        </EntityDetails>
+      );
+    }
+    const { entity } = item;
+    const { kind, id } = entity;
+    if (kind === "table") {
+      const table = content.tables.find((table) => table.id === id);
+      return table && <TableStructure table={table} document={document} customTypes={customTypes} actions={props} />;
+    }
+    if (kind === "relationship") {
+      const relation = content.relationships.find((link) => link.id === id);
+      return relation && <RelationshipStructure relation={relation} document={document} actions={props} />;
+    }
+    const note = kind === "note" ? content.notes.find((note) => note.id === id) : undefined;
+    return (
+      <EntityDetails>
+        {note && <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note.content}</Typography>}
+        <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: "wrap" }}>
+          <Button size="small" disabled={item.hidden} onClick={() => locate(entity)}>{t("structure.locate")}</Button>
+          <Button size="small" disabled={readOnly} onClick={() => open({ kind, id })}>{t(`${kind}_edit`)}</Button>
+          <Button size="small" disabled={readOnly} onClick={() => duplicate(entity)}>{t("duplicate")}</Button>
+          <Button size="small" color="error" disabled={readOnly} onClick={() => remove(entity)}>{t("remove")}</Button>
+        </Stack>
+      </EntityDetails>
+    );
+  }
 
   return (
     <InspectorBody>
-      {table && (
-        <>
-          <Typography component="h3" variant="h6"><bdi>{table.name}</bdi></Typography>
-          {table.comment && <Typography variant="body2" color="text.secondary"><bdi>{table.comment}</bdi></Typography>}
-          <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
-            <Button disabled={readOnly} onClick={() => open({ kind: "table", id: table.id })}>{t("table_edit")}</Button>
-            <Button disabled={readOnly} onClick={() => open({ kind: "field", tableId: table.id })}>{t("field_add")}</Button>
-            <Button disabled={readOnly} onClick={() => open({ kind: "constraints", tableId: table.id })}>{t("constraints")}</Button>
-            <Button disabled={readOnly} onClick={() => commit({ type: "table.duplicate", id: table.id, newId: crypto.randomUUID(),
-              name: unusedName(table.name + "_copy", content.tables) })}>{t("duplicate")}</Button>
-          </Stack>
-          <Box component="ul" sx={{ listStyle: "none", p: 0, m: 0 }}>
-            {table.fields.map((field, index) => (
-              <FieldRow key={entityKey(field.id)}>
-                <Button color="inherit" disabled={readOnly} aria-label={t("edit_named", { name: field.name })}
-                  onClick={() => open({ kind: "field", tableId: table.id, id: field.id })}
-                  sx={{ justifyContent: "flex-start", minWidth: 0, textAlign: "start" }}>
-                  <Stack sx={{ minWidth: 0 }}>
-                    <Typography sx={{ fontWeight: 600 }} variant="body2"><bdi>{field.name}</bdi></Typography>
-                    <Typography variant="caption" color="text.secondary"><bdi>{field.type}{field.primary ? " · PK" : ""}</bdi></Typography>
-                  </Stack>
-                </Button>
-                <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
-                  <IconButton size="small" disabled={readOnly || index === 0} aria-label={t("move_named_up", { name: field.name })}
-                    onClick={() => commit({ type: "field.reorder", tableId: table.id, fieldId: field.id, toIndex: index - 1 })}>
-                    <ArrowUpward fontSize="small" />
-                  </IconButton>
-                  <IconButton size="small" disabled={readOnly || index === table.fields.length - 1} aria-label={t("move_named_down", { name: field.name })}
-                    onClick={() => commit({ type: "field.reorder", tableId: table.id, fieldId: field.id, toIndex: index + 1 })}>
-                    <ArrowDownward fontSize="small" />
-                  </IconButton>
-                  <IconButton size="small" color="error" disabled={readOnly} aria-label={t("remove_named", { name: field.name })}
-                    onClick={() => confirmRemove([{ type: "field.remove", tableId: table.id, fieldId: field.id }], field.name)}>
-                    <DeleteOutline fontSize="small" />
-                  </IconButton>
-                </Box>
-              </FieldRow>
-            ))}
-          </Box>
-          {table.fields.length === 0 && <Typography variant="body2" color="text.secondary">{t("fields_empty")}</Typography>}
-        </>
-      )}
-      {relation && (
-        <>
-          <Typography component="h3" variant="h6"><bdi>{relation.name}</bdi></Typography>
-          <Typography variant="body2"><bdi>{tableNames.join(" → ")}</bdi></Typography>
-          <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
-            <Button disabled={readOnly} onClick={() => open({ kind: "relationship", id: relation.id })}>{t("relationship_edit")}</Button>
-            <Button disabled={readOnly} onClick={() => commit({ type: "relationship.flip", id: relation.id })}>{t("flip")}</Button>
-            <Button disabled={readOnly} color="error" onClick={() => confirmRemove([{ type: "relationship.remove", id: relation.id }], relation.name)}>{t("remove")}</Button>
-          </Stack>
-        </>
-      )}
-      {namedEntity && active && (active.kind === "note" || active.kind === "area" || active.kind === "view") && (
-        <>
-          <Typography component="h3" variant="h6"><bdi>{note?.title ?? area?.name ?? view?.name}</bdi></Typography>
-          {note && <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note.content}</Typography>}
-          <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
-            <Button disabled={readOnly} onClick={() => open({ kind: active.kind, id: active.id })}>{t(`${active.kind}_edit`)}</Button>
-            <Button disabled={readOnly} onClick={duplicate}>{t("duplicate")}</Button>
-          </Stack>
-        </>
-      )}
-      {!active && <Typography variant="body2" color="text.secondary">{t(selection.length ? "multi_inspector" : "inspector_empty")}</Typography>}
-      <Divider />
-      <Box component="details" onToggle={(event) => setNavigatorOpen(event.currentTarget.open)}>
-        <summary>{t("entities")}</summary>
-        {navigatorOpen && (
-          <Stack spacing={1.25} sx={{ minWidth: 0, maxBlockSize: "min(45dvh, 25rem)", overflowY: "auto", pb: 1 }}>
-            <TextField label={t("filter_entities")} value={filter} onChange={(event) => setFilter(event.target.value)} size="small" />
-            {groups.map(({ kind, items }) => {
-              const results = items.filter(({ name }) => name.toLowerCase().includes(query));
-              return results.length > 0 && (
-                <Stack key={kind} component="section" spacing={0.25}>
-                  <Typography variant="overline">{t(`entity_groups.${kind}`)}</Typography>
-                  {results.map(({ id, name }) => (
-                    <Button key={entityKey(id)} aria-pressed={selection.some((item) => item.id === id && item.kind === kind)}
-                      onClick={() => select({ id, kind })} color="inherit"
-                      sx={{ justifyContent: "flex-start", textAlign: "start", px: 1, width: "100%" }}>
-                      <bdi>{name}</bdi>
-                    </Button>
-                  ))}
-                </Stack>
+      <Tabs value={group.kind} onChange={(_, kind: StructureKind) => onStateChange({ kind, filter: "" })}
+        variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile selectionFollowsFocus
+        aria-label={t("structure.categories")}>
+        {groups.map(({ kind, items }) => (
+          <Tab key={kind} id={`${panelId}-${kind}`} value={kind}
+            label={t("structure.category_count", { category: t(`entity_groups.${kind}`), count: items.length })} />
+        ))}
+      </Tabs>
+      <StructurePanel role="tabpanel" aria-labelledby={`${panelId}-${group.kind}`}>
+        <PanelActions>
+          <TextField size="small" type="search" fullWidth value={state.filter}
+            placeholder={t("filter_entities")} onChange={(event) =>
+              onStateChange({ ...state, filter: event.target.value, reveal: false })}
+            slotProps={{ htmlInput: { "aria-label": t("filter_entities") }, input: {
+              startAdornment: <InputAdornment position="start"><SearchOutlined aria-hidden fontSize="small" /></InputAdornment>,
+            } }} />
+          <Tooltip title={t(`${group.kind}_add`)}>
+            <span>
+              <IconButton color="primary" aria-label={t(`${group.kind}_add`)} disabled={readOnly || group.canAdd === false}
+                onClick={() => add(group.kind)}><AddOutlined /></IconButton>
+            </span>
+          </Tooltip>
+        </PanelActions>
+        {items.length ? (
+          <EntityList ref={list} data-reorder-scroll>
+            {items.map((item) => {
+              const entity = "entity" in item ? item.entity : undefined;
+              const key = entity ? entityKey(entity.id) : item.name;
+              const expanded = state.kind === group.kind && state.expanded === key;
+              const selected = entity && activeIds.has(key);
+              const showVisibility = entity?.kind === "table" || entity?.kind === "view";
+              const hidden = "entity" in item ? item.hidden === true : false;
+              const sortable = entity?.kind === "table" && content.tables.length > 1
+                ? { id: entity.id, name: item.name } : undefined;
+              const dragLabel = sortable ? t("structure.reorder_named", { name: sortable.name }) : "";
+              const color = "entity" in item && safeCanvasColor(item.color);
+              const visibilityLabel = t(hidden ? "structure.show_named" : "structure.hide_named", { name: item.name });
+              return (
+                <EntityRow key={key} data-selected={Boolean(selected)} data-visibility={showVisibility}
+                  data-sortable={Boolean(sortable)} {...(sortable ? row(sortable.id) : {})}
+                  sx={color ? { "--entity-color": color } : undefined}>
+                  <details open={expanded}>
+                    <EntitySummary ref={expanded ? revealRow : undefined} title={item.name}
+                      aria-current={selected ? "true" : undefined} onClick={(event) => {
+                        event.preventDefault();
+                        onStateChange({ ...state, kind: group.kind, expanded: expanded ? undefined : key, reveal: false });
+                        if (!expanded && entity) select(entity);
+                      }}>
+                      <ChevronRight aria-hidden fontSize="small" />
+                      <bdi>{item.name || t("structure.unnamed")}</bdi>
+                    </EntitySummary>
+                    {expanded && details(item)}
+                  </details>
+                  {sortable && (
+                    <Tooltip title={canDrag ? `${dragLabel} · ${t("structure.drag_hint")}` : dragLabel}>
+                      <TableDragHandle id={`${panelId}-drag-${encodeURIComponent(key)}`} size="small" disabled={readOnly} aria-label={dragLabel}
+                        aria-haspopup="menu" aria-expanded={dragMenu?.item.id === sortable.id}
+                        aria-controls={dragMenu?.item.id === sortable.id ? reorderMenuId : undefined}
+                        {...handle(sortable, (event) => setDragMenu({ item: sortable, anchor: event.currentTarget }))}>
+                        <DragIndicatorOutlined fontSize="small" />
+                      </TableDragHandle>
+                    </Tooltip>
+                  )}
+                  {showVisibility && (
+                    <Tooltip title={visibilityLabel}>
+                      <span style={{ display: "flex", position: "absolute", insetInlineEnd: 2, insetBlockStart: 3 }}>
+                        <IconButton size="small" disabled={readOnly} aria-label={visibilityLabel}
+                          onClick={() => toggleVisibility(entity)}
+                          sx={{ width: 40, height: 40, "@media (pointer: coarse)": { width: 44, height: 44, mt: -0.25 } }}>
+                          {hidden ? <VisibilityOffOutlined fontSize="small" /> : <VisibilityOutlined fontSize="small" />}
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  )}
+                </EntityRow>
               );
             })}
-          </Stack>
+          </EntityList>
+        ) : (
+          <Typography variant="body2" color="text.secondary" sx={noMatches}>
+            {t(query ? "no_results" : "structure.empty_group")}
+          </Typography>
         )}
-      </Box>
-      {(content.enums.length > 0 || content.types.length > 0) && (
-        <>
-          <Divider />
-          {(["enum", "type"] as const).map((kind) => (
-            <Stack key={kind} spacing={0.5}>
-              {(kind === "enum" ? content.enums : content.types).map((item) => (
-                <Stack key={item.name} direction="row" sx={{ justifyContent: "space-between", minWidth: 0 }}>
-                  <Button disabled={readOnly} sx={{ minWidth: 0 }} onClick={() => open({ kind, name: item.name })}><bdi>{item.name}</bdi></Button>
-                  <IconButton color="error" disabled={readOnly} aria-label={t("remove_named", { name: item.name })}
-                    onClick={() => confirmRemove([kind === "enum" ? { type: "enum.remove", name: item.name } : { type: "type.remove", name: item.name }], item.name)}>
-                    <DeleteOutline fontSize="small" />
-                  </IconButton>
-                </Stack>
-              ))}
-            </Stack>
-          ))}
-        </>
-      )}
+      </StructurePanel>
+      <Menu id={reorderMenuId} anchorEl={dragMenu?.anchor} open={Boolean(dragMenu)} onClose={() => setDragMenu(undefined)}
+        slotProps={{ list: { "aria-labelledby": dragMenu?.anchor.id } }}>
+        <MenuItem disabled={menuIndex < 1} onClick={() => moveTable(-1)}>{t("move_named_up", { name: dragMenu?.item.name ?? "" })}</MenuItem>
+        <MenuItem disabled={menuIndex < 0 || menuIndex >= content.tables.length - 1} onClick={() => moveTable(1)}>
+          {t("move_named_down", { name: dragMenu?.item.name ?? "" })}
+        </MenuItem>
+      </Menu>
+      <ScreenReaderStatus role="status" aria-live="polite">{announcement}</ScreenReaderStatus>
     </InspectorBody>
   );
 }
