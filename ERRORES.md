@@ -14,10 +14,71 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 - **Causa confirmada.** Las ramas tenían 81 y 132 commits exclusivos,
   respectivamente. Su ancestro común era `4ff848bfb`. La línea de
   producción había recibido promociones directas con historial propio.
-- **Corrección prevista.** Reconciliar el `master` exacto en una rama
-  desde `development` y validar los contratos de ambos lados. Integrar
-  esa rama por PR a `development`. Promover mediante un segundo PR de
-  `development` a `master`.
+- **Corrección.** Reconciliar el `master` exacto en una rama desde
+  `development`, validar los contratos de ambos lados e integrar por
+  PR a `development`. Añadir a CI la validación de origen para los
+  PR dirigidos a `master`. La prueba de la condición aceptó
+  `development` del repositorio y rechazó una rama de trabajo y un fork.
 - **Regla preventiva.** Simular el merge antes de abrir la promoción.
   Resolver divergencias en `development` y conservar el historial con
   un merge commit. La CI debe acreditar la revisión que se va a fusionar.
+
+## REL-002 · Configuración de npm dentro de un artefacto publicable
+
+- **Diagnóstico previo.** `development` seguía versionando
+  `nodia-client/.npmrc` y `nodia-db/.npmrc` para instalar preferencias
+  compartidas. El control del archivo de fuentes rechaza esos archivos
+  con `source_credentials_file_denied`. El commit `8158e6eca` corrigió
+  el caso en la línea de producción.
+- **Corrección.** Usar `npm ci --install-links` en los consumidores
+  y conservar la prueba que busca archivos `.npmrc` versionados.
+- **Regla preventiva.** Pasar las opciones públicas del instalador como
+  argumentos. Verificar el árbol de fuentes y el paquete sellado en CI.
+
+## REL-003 · Inventario de systemd al reconciliar verificadores
+
+- **Diagnóstico previo.** El verificador de `development` incorporó
+  el pin exacto de Ecommerce. El de `master` ya validaba las extensiones
+  de Nodia CV instaladas. Elegir íntegro cualquiera de los dos lados
+  deja fuera una extensión registrada. El rechazo observado para
+  Ecommerce fue `installed_service_changed_or_overridden`.
+  [Primer intento de CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/1).
+- **Corrección.** Conservar ambos contratos de inventario, sus huellas y
+  las pruebas sobre permisos, bytes e identidad del servicio.
+- **Regla preventiva.** Probar las extensiones por separado y juntas al
+  modificar la admisión del VPS. El operador histórico tiene huellas
+  propias. Una reconciliación de código conserva la evidencia de la
+  intervención original. La suite Linux verificó 277 casos, incluido
+  el inventario con Ecommerce y Nodia CV simultáneamente.
+
+## REL-004 · Promoción con un runtime de Gemini sin acreditación
+
+- **Diagnóstico previo.** El árbol Git de `nodia-gemini-microservice`
+  de la promoción es `2997d06be8c116be445daa831875e5c8728fd5cc`.
+  En `master` y en el origen de la adopción productiva de Nodia CV es
+  `39aee4bccd178dbf1403460763eec5a1b2024ab8`.
+- **Causa confirmada.** `development` integra el candidato de chat por
+  SDK. CD exige que la atestación de Gemini corresponda al árbol
+  exacto y que su prueba SDK corresponda a la imagen activa. Un árbol
+  distinto produce `unmanaged_runtime_change_requires_coordinated_rollout`.
+  El [Plan 119](docs/mvp/119-gemini-agentic-tool-calling-plan.md#4-entregas-y-primer-pendiente)
+  conserva la calificación y adopción pendientes.
+- **Resolución pendiente.** Acreditar el runtime exacto y su
+  compatibilidad en el flujo coordinado, o acordar una promoción que
+  preserve el árbol ya acreditado. CI de aplicación por sí sola
+  no autoriza esa adopción.
+- **Regla preventiva.** Antes de fusionar una promoción, comparar sus
+  árboles de runtime con los recibos de producción. Exigir la
+  atestación exacta para todo runtime que cambia.
+
+## REL-005 · Pruebas de Server sin políticas generadas
+
+- **Detectado antes de corregir.** En un worktree limpio, Vitest
+  devolvió `Cannot find module '../nodia-ai-runtime/config/runtime-policy.json'`
+  y `ENOENT` para `nodia-ai-tools/config/common-schema.json`.
+- **Causa y solución.** Las pruebas se ejecutaron antes de generar los
+  assets que consume Server. Usar el build normal o `npm run prepare:chat`
+  para preparar el entorno de esas pruebas.
+- **Regla preventiva.** Ejecutar la preparación en worktrees limpios
+  antes de correr suites que lean esos assets. Mantener los archivos
+  generados fuera de Git.

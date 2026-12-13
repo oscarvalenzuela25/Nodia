@@ -344,14 +344,18 @@ Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks
 | `production-baselines` | Solo push master, environment production | GET de Pages y SSH `status`; exporta SHA publicos y cambio de configuracion publica |
 | `changes` | Python 3.12 y Node 24.22.2; actionlint 1.7.12 descargado y comprobado por SHA-256 | `node --test ops/ci/*.test.mjs`, tests puros del updater Node/Python, actionlint, detector sobre el diff completo y `git diff --check` |
 | `production-client-config` | Sin checkout ni dependencias de la app | Sólo push master con Client seleccionado: valida/exporta VITE_API_URL y VITE_GOOGLE_CLIENT_ID públicos |
-| `client` | Node 24.22.2; `npm ci --no-audit --no-fund` | `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` |
+| `client` | Node 24.22.2; `npm ci --install-links --no-audit --no-fund` | `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` |
 | `server` | Node 24.22.2; `npm ci --include=optional --no-audit --no-fund` | `context:prepare`, lint, build, lectores offline, Vitest con dos workers y fixture PostgreSQL desechable |
 | `ecommerce` | Node 24.22.2, dependencias bloqueadas de la vitrina | TypeScript, lint, pruebas del paquete, build y pruebas del runtime |
 | `ecommerce-commercial` | Node 24.22.2, dependencias bloqueadas, Chromium y builds del mismo run | Pruebas de enrutamiento local y recorrido comercial con PostgreSQL, dos tiendas y Fintoc simulado |
-| `nodia_db` | Node 24.22.2, dependencias bloqueadas de Nodia DB | TypeScript, lint, pruebas, build, verificación offline y paquete estático cuando corresponde |
+| `nodia_db` | Node 24.22.2; `npm ci --install-links --no-audit --no-fund` en Nodia DB | TypeScript, lint, pruebas, build, verificación offline y paquete estático cuando corresponde |
 | `python` | Python 3.12; `python -m pip install -r requirements.txt` | `python -m pip check` y `python run_tests.py` |
 | `native` | Prerrequisitos Linux y Rust 1.95.0 | `cargo fetch --locked` y `cargo test --locked --offline`, con feature SDK predeterminada |
 | `ci` | Node 24.22.2 | `node ops/ci/check-results.mjs` sobre resultados y selección de los jobs |
+
+En PR a `master`, el job `changes` exige que la rama de origen sea
+`development` en el mismo repositorio. El check requerido `CI` refleja
+ese resultado.
 
 El job Server ejecuta [run-server-checks.sh](run-server-checks.sh) directamente
 sobre `dist`: verifica API/worker y assets compilados; ejecuta 13 archivos MJS de

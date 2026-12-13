@@ -13,6 +13,8 @@ locales de `modern-web-guidance`. Usar los presets, tokens y controles de
 El alcance de paleta y modo entre hosts se documenta en la
 [ADR-131](../docs/architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md).
 
-Validar tipos, lint, pruebas y build con los scripts de este paquete.
+Instalar con `npm ci --install-links` desde nodia-db para respetar el
+lockfile del paquete compartido. Validar tipos, lint, pruebas y build
+con los scripts de este paquete.
 La suite separa datos sintéticos, operaciones locales y evidencia del
 despliegue. Las capturas se conservan fuera de Git.
