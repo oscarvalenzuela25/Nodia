@@ -114,10 +114,10 @@ feature/* o codex/* → PR → development → PR de promoción → master → d
 ```
 
 - **development:** rama predeterminada, destino de integración; sus pushes pasan CI y no despliegan producción. No hace falta desplegar un segundo ambiente en esta primera entrega. Una preview futura usará datos/secrets propios, nunca producción por defecto.
-- **master:** promoción deliberada por PR; el merge solicitado por el operador dispara CD después de pasar las verificaciones del commit final. No añadir por defecto una segunda aprobación manual de despliegue que duplique esa decisión.
+- **master:** recibe promociones únicamente mediante PR cuyo origen es `development`. El merge solicitado por el operador dispara CD después de pasar las verificaciones del commit final. La decisión de fusionar autoriza ese despliegue.
 - Proteger ambas ramas mediante PR y check requerido `CI`, sin force-push ni borrado accidental. El primer circuito puede operarlo el único desarrollador: no imponer una aprobación de un segundo reviewer inexistente. Revisores/CODEOWNERS y cualquier excepción quedan explícitos según roles reales.
 - Para promociones entre ramas largas usar **merge commit**, conservando ancestros; después integrar master de vuelta a development para mantener historia común y devolver hotfixes. No squash/rebase de la promoción periódica sin rediseñar ese flujo. Las PR de features pueden tener otra política de merge documentada.
-- Hotfix: rama desde master, PR/CI a master y devolución a development. El pipeline no cambia permisos de negocio ni confirmaciones de NodiaAI.
+- **Hotfix:** integrar la corrección por PR y CI en `development`. La promoción del arreglo también se abre desde `development` hacia `master`. Regla confirmada el 2026-12-13. El pipeline conserva los permisos de negocio y las confirmaciones de NodiaAI.
 - Migración de ramas propuesta: fijar SHA de main, reconciliar trabajo no publicado/advances, crear development sin perder commits, activar CI y cambiar predeterminada/referencias. Conservar main temporalmente hasta inventariar consumidores. Crear master desde el primer corte validado, con CD aún sin activar hasta tener destino y configuración comprobados. No copiar ciegamente el estado local ni borrar advances.
 
 ## 4. CI del monorepo

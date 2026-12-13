@@ -40,6 +40,15 @@ visible en una vista embebida con canal validado por ambos orígenes.
 La entrada directa sin canal permanece en mantenimiento y permite abrir
 Market demo.
 
+En la instalación dedicada a pruebas de referencia, el modo optativo
+`ECOMMERCE_REFERENCE_MARKET_ONLY=true` reserva Market → Ecommerce en
+Server al `super_admin` activo que es dueño del negocio semilla. El
+detalle de los demás negocios señala el acceso a demo de Ecommerce.
+Elegir esa pestaña o abrir su enlace directo conduce al Market demo
+explícito, con el catálogo de prueba de ese navegador. Server aplica
+la misma regla a las lecturas y mutaciones de Market. El modo ordinario
+sigue disponible para instalaciones comerciales.
+
 Para el candidato D se eligió la lectura autenticada desde Settings.
 Server comprueba la sesión, el rol activo y el propietario persistido
 en cada lectura de catálogo o medio. Settings transfiere la proyección

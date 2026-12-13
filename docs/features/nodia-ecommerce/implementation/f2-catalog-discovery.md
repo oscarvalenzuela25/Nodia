@@ -330,3 +330,16 @@ compras siguen deshabilitadas.
 [Suite F2](../../../QA/nodiaEcommerce.md#descubrimiento-de-catálogo--ec-f2-04-y-ec-f2-06) ·
 [Evidencia F2](../../../evidence/ecommerce-f2-first-catalog-20261212.md) ·
 [Secuencia de entrega](f1-scope.md#secuencia-confirmada).
+
+## Continuidad
+
+La ronda del 2026-12-13 confirmó en el candidato integrado la publicación de
+Para la once y las combinaciones de Marca y Presentación con el surtido
+sintético de Almacén Naranjo.
+[Recibo de QA](../../../evidence/ecommerce-f2-pilot-assortment-20261213.md).
+
+La verificación con el surtido comercial depende de EC-00.2. Al confirmarse
+los SKUs autorizados, repetir el orden editorial, los conteos y la oferta
+resuelta por cada combinación. Las compras siguen deshabilitadas y el corte
+estable sigue en pausa.
+[Plan del piloto](../../../mvp/118-nodia-ecommerce-research-plan.md#7-decisiones-pendientes-y-primer-paso).

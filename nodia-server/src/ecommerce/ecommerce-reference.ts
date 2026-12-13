@@ -30,10 +30,20 @@ export async function readEcommerceReference(manager: EntityManager, businessId:
   return reference ?? null;
 }
 
-export function assertEcommerceReferenceOwner(
+export function isEcommerceReferenceMarketOnly(): boolean {
+  return process.env.ECOMMERCE_REFERENCE_MARKET_ONLY === 'true';
+}
+
+export function isEcommerceReferenceOwner(
+  reference: EcommerceReference | null, actorId: string, isSuperAdmin: boolean,
+): boolean {
+  return reference !== null && isSuperAdmin && actorId === reference.ownerId && actorId === reference.businessOwnerId;
+}
+
+export function assertEcommerceMarketAccess(
   reference: EcommerceReference | null, actorId: string, isSuperAdmin: boolean,
 ): void {
-  if (reference && (!isSuperAdmin || actorId !== reference.ownerId || actorId !== reference.businessOwnerId)) {
+  if ((reference || isEcommerceReferenceMarketOnly()) && !isEcommerceReferenceOwner(reference, actorId, isSuperAdmin)) {
     throw new NotFoundException('business:resource_not_found');
   }
 }
