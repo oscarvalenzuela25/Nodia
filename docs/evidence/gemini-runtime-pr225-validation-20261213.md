@@ -296,6 +296,14 @@ planificación y un permiso de extracción
 `9102dd8d-b48b-47a7-8803-eb23c7099c42`. Tras recargar, la interfaz
 mostró el folio 27158, total $4.284 CLP, fecha 2026-12-13 y dos partidas.
 
+Con Server/Worker `ocr-gemini-image-only-r2-780d9462` y Client
+`ocr-image-only-client-feedback-fa1a2238`, una solicitud explícita de
+OCR con el fixture PDF devolvió HTTP 409 con
+`nodia_ai:invoice_ocr_image_required`. Client mostró el aviso para
+adjuntar una imagen y conservó el borrador. La conversación
+`c46d8e7a-5235-4ec7-a6a9-85c61d60fc76` quedó con cero ejecuciones,
+permisos y slots reservados.
+
 El inventario protegido del VPS confirmó que el perfil OAuth de CV y
 los cuatro hashes de material seguían vinculados al recibo anterior.
 El mismo contenedor de Gemini había reiniciado y cambió su PID y hora

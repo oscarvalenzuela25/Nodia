@@ -124,3 +124,22 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 - **Regla preventiva.** Cerrar consultas, suscripciones y cachés de
   prueba dentro del ciclo de vida del DOM. Mantener activada la
   detección de excepciones no capturadas.
+
+## REL-008 · Renovación del recibo SDK de Gemini
+
+- **Diagnóstico previo.** El recibo CV del árbol `39aee4bc` quedó
+  desactualizado tras reiniciar el mismo contenedor. El verificador
+  devolvió `gemini_cv_attestation_generation_changed`. La imagen,
+  la época OAuth, el ID del contenedor y las cuatro huellas de
+  material coincidían con el recibo. El comando de primera instalación
+  rechazaba reutilizar un perfil, helper o recibo existente.
+- **Corrección.** El operador incorpora `renew-cv` para comprobar el
+  recibo previo por SHA-256 y renovar la imagen con el perfil existente.
+  La validación del candidato ocurre antes de restaurar el tráfico.
+  Si falla el cambio y ambas identidades siguen verificables, se
+  conserva el candidato y se acredita la generación restaurada.
+- **Regla preventiva.** Antes de promover un árbol Gemini, cotejar
+  sus recibos con la generación actual. Una renovación exige volver
+  a observar esa generación y preservar el perfil y la evidencia
+  previa. Validar el estado otra vez con el bloqueo de despliegue
+  antes de cambiar la imagen.

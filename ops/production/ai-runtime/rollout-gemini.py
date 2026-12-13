@@ -295,13 +295,79 @@ def drain(host):
         time.sleep(1)
 
 
-def activate(bundle, digest, expected_release, model_id=None, effort_id=None):
+def renewal_baseline(updater, proof, files, digest, runtime, model, effort):
+    require(HEX.fullmatch(digest or '') and runtime is not None, 'reviewed_gemini_cv_receipt_required')
+    helper = RUNTIME / SDK_PROOF
+    updater.protected(helper, mode=0o644)
+    require(read_input(helper, 128 * 1024) == files[SDK_PROOF], 'installed_gemini_cv_helper_changed')
+    raw = proof.protected_file(proof.RECORD, 8192)
+    require(sha(raw) == digest, 'reviewed_gemini_cv_receipt_required')
+    saved = proof.unique_json(raw)
+    live = proof.capture_attestation(runtime, model, effort)
+    require(type(saved) is dict and set(saved) == set(live)
+            and all(saved[key] == live[key] for key in live if key != 'container')
+            and type(saved['container']) is dict and set(saved['container']) == set(live['container'])
+            and all(saved['container'][key] == live['container'][key]
+                    for key in live['container'] if key not in ('pid', 'started_at')),
+            'gemini_cv_renewal_baseline_drift')
+    return raw, live
+
+
+def restore_cv_after_failed_validation(host, updater, activation, gemini, proof, record, retained, candidate_config,
+                                       attestation, before, model, effort, timers):
+    old = before['container']
+    # Stay in maintenance unless both sides of the swap can still be identified.
+    stopped = proof.docker_json(['inspect', '--type', 'container', '--format',
+                                '{"id":{{json .Id}},"image":{{json .Image}},'
+                                '"running":{{json .State.Running}},"pid":{{json .State.Pid}}}', retained])
+    previous_config = proof.protected_file(record / 'before-image.json', 8192)
+    current_config = gemini.private_file(gemini.CONFIG)
+    require(stopped == {'id': old['container_id'], 'image': old['image_id'], 'running': False, 'pid': 0}
+            and current_config in (previous_config, candidate_config)
+            and proof.profile_epoch() == before['epoch_sha256'],
+            'gemini_cv_recovery_identity_changed')
+    candidate = gemini.inspect()
+    if candidate is not None:
+        image = unique_json(candidate_config)['image_id']
+        gemini.validate_policy(candidate)
+        require(current_config == candidate_config and candidate['image'] == image
+                and candidate['label'].get('sh.nodia.runtime') == 'agentic',
+                'gemini_cv_recovery_identity_changed')
+        host.command(['/usr/bin/systemctl', 'stop', 'nodia-gemini.service'], 90)
+        stopped = gemini.inspect()
+        require(stopped is not None, 'gemini_cv_recovery_identity_changed')
+        gemini.validate_existing(stopped, image)
+        host.command(['/usr/bin/docker', 'rename', gemini.NAME, 'nodia-gemini-failed-' + host.request['operation_id'][:12]])
+    host.command(['/usr/bin/docker', 'rename', retained, gemini.NAME])
+    if current_config != previous_config:
+        updater.atomic_write(gemini.CONFIG, previous_config)
+    host.command(['/usr/bin/systemctl', 'start', 'nodia-gemini.service'], 150)
+    gemini.check()
+    verify_logout_contract(gemini)
+    restored = proof.capture_attestation(attestation, model, effort)
+    require(all(restored[key] == before[key] for key in before if key != 'container')
+            and restored['container']['container_id'] == old['container_id'], 'gemini_cv_recovery_material_changed')
+    updater.atomic_write(proof.RECORD, encoded(restored))
+    updater.atomic_write(ATTESTATION, proof.protected_file(record / 'before-gemini-receipt.json', 8192))
+    require(proof.cv_sdk_attestation(attestation) == restored['receipt'], 'gemini_cv_recovery_receipt_unverified')
+    host.command(['/usr/bin/systemctl', 'start', *updater.SERVICES], 220)
+    activation.http_smoke()
+    host.verify_writers(host.current)
+    host.restore_timers(timers)
+    host.maintenance(False)
+    updater.atomic_write(record / 'recovered.json', encoded({'status': 'gemini_cv_previous_image_restored',
+                                                             'gemini_cv_sdk': restored['receipt']}))
+
+
+def activate(bundle, digest, expected_release, model_id=None, effort_id=None, *, renew_receipt_sha256=None):
     import fcntl
     require(sys.platform == 'linux' and os.geteuid() == 0, 'linux_root_required')
     require(RELEASE.fullmatch(expected_release or ''), 'expected_backend_release_required')
     os.umask(0o077)
     manifest, files = verify_bundle(bundle, digest)
     cv_sdk = manifest.get('schema_version') == 2
+    renewing = renew_receipt_sha256 is not None
+    require(not renewing or cv_sdk, 'gemini_cv_sdk_bundle_required')
     if cv_sdk:
         require(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:/-]{0,255}', model_id or '')
                 and re.fullmatch(r'[a-z][a-z0-9_-]{0,31}', effort_id or ''), 'gemini_cv_exact_selection_required')
@@ -343,8 +409,14 @@ def activate(bundle, digest, expected_release, model_id=None, effort_id=None):
         require(initial.get('gemini_runtime') == unique_json(previous_attestation), 'previous_gemini_receipt_unverified')
     if cv_sdk:
         stager, proof, prepared_record, stage = sdk_staging(manifest, files, gemini)
-        stager.absent(proof.RECORD, 'gemini_cv_proof_already_exists')
-        stager.absent(RUNTIME / SDK_PROOF, 'gemini_cv_proof_helper_already_exists')
+        if renewing:
+            require(read_input(LIB / RECEIVER, 128 * 1024) == files[RECEIVER], 'installed_gemini_cv_receiver_changed')
+            # An incorrect receipt or revoked OAuth must fail before reserving a candidate build.
+            renewal_baseline(updater, proof, files, renew_receipt_sha256,
+                             initial.get('gemini_runtime'), model_id, effort_id)
+        else:
+            stager.absent(proof.RECORD, 'gemini_cv_proof_already_exists')
+            stager.absent(RUNTIME / SDK_PROOF, 'gemini_cv_proof_helper_already_exists')
     else:
         sdk_record = STATE / 'gemini-cv-sdk-current.json'
         require(not sdk_record.exists() and not sdk_record.is_symlink(), 'existing_gemini_cv_requires_sdk_rollout')
@@ -358,11 +430,13 @@ def activate(bundle, digest, expected_release, model_id=None, effort_id=None):
     host.request = {'operation_id': tree[:32]}
     phase = 'build'
     try:
-        if not cv_sdk:
+        if not cv_sdk or renewing:
             image = build_image(preparer, host, record, files[ARCHIVE], manifest['source_sha'])
+        if renewing:
+            image = stager.build_image(preparer, record, image, files[SDK_ARCHIVE], proof)
         phase = 'preflight'
         with ExitStack() as locks:
-            if cv_sdk:
+            if cv_sdk and not renewing:
                 locks.enter_context(stager.lock(prepared_record))
                 prepared = sdk_preparation(manifest, proof, prepared_record, digest)
                 require(prepared['current'] == initial['current'], 'backend_changed_since_gemini_cv_preparation')
@@ -384,25 +458,52 @@ def activate(bundle, digest, expected_release, model_id=None, effort_id=None):
             pinned_assets(updater, receiver_settings)
             old_image = gemini.image_id()
             require(image != old_image, 'gemini_candidate_already_active')
-            if cv_sdk:
+            if renewing:
+                require(read_input(LIB / RECEIVER, 128 * 1024) == files[RECEIVER], 'installed_gemini_cv_receiver_changed')
+                before_raw, before_cv = renewal_baseline(updater, proof, files, renew_receipt_sha256,
+                                                          initial['gemini_runtime'], model_id, effort_id)
+                updater.atomic_write(record / 'before-gemini-cv-receipt.json', before_raw)
+                updater.atomic_write(record / 'before-gemini-cv-observation.json', encoded(before_cv))
+                epoch = before_cv['epoch_sha256']
+            elif cv_sdk:
                 require(old_image == prepared['previous_image'], 'gemini_changed_since_cv_preparation')
                 stager.image_layers(preparer, image)
             verify_running_image(old_image)
             for unit in settings['service_hashes']:
                 host.service_overrides(unit, host.show(unit))
             host.groups = host.verify_writers(current)
+            intent = {'current': initial['current'], 'manifest_sha256': digest,
+                      'previous_image': old_image, 'candidate_image': image}
+            if renewing:
+                intent.update({'cv_receipt_sha256': renew_receipt_sha256, 'model_id': model_id, 'effort_id': effort_id})
             for name, content in [('before-image.json', gemini.private_file(gemini.CONFIG)),
                                   ('before-receiver.py', read_input(LIB / RECEIVER, 128 * 1024)),
                                   ('before-receiver-settings.json', receiver_raw),
-                                  ('intent.json', encoded({'current': initial['current'], 'manifest_sha256': digest,
-                                                           'previous_image': old_image, 'candidate_image': image}))]:
+                                  ('intent.json', encoded(intent))]:
                 updater.atomic_write(record / name, content)
             if previous_attestation is not None:
                 updater.atomic_write(record / 'before-gemini-receipt.json', previous_attestation)
             phase = 'maintenance'
             host.maintenance(True)
             timers = host.pause_timers()
-            drain(host)
+            try:
+                drain(host)
+                if renewing:
+                    require(proof.generation(old_image) == before_cv['container']
+                            and proof.profile_epoch() == epoch
+                            and proof.protected_file(proof.RECORD, 8192) == before_raw,
+                            'gemini_cv_renewal_generation_changed_before_stop')
+            except Exception:
+                if renewing:
+                    phase = 'recover_before_stop'
+                    require(CURRENT.resolve(strict=True) == current, 'backend_changed_during_gemini_rollout')
+                    verify_running_image(old_image)
+                    activation.http_smoke()
+                    host.verify_writers(current)
+                    host.restore_timers(timers)
+                    host.maintenance(False)
+                    phase = 'pre_stop_failure_recovered'
+                raise
             phase = 'stop_requested'
             host.stop_writers()
             activation.preflight()
@@ -411,39 +512,63 @@ def activate(bundle, digest, expected_release, model_id=None, effort_id=None):
             require(stopped is not None, 'gemini_container_missing_after_stop')
             gemini.validate_existing(stopped, old_image)
             retained = 'nodia-gemini-before-' + tree[:12]
-            if cv_sdk:
+            if cv_sdk and not renewing:
                 phase = 'publish_sdk_profile'
                 stager.publish_profile(stage, proof, epoch)
             phase = 'switch_image'
-            host.command(['/usr/bin/docker', 'rename', gemini.NAME, retained])
-            updater.atomic_write(gemini.CONFIG, encoded({'schema_version': 1, 'source_sha': manifest['source_sha'],
-                                                        'image_id': image}))
-            host.command(['/usr/bin/systemctl', 'start', 'nodia-gemini.service'], 150)
-            gemini.check()
-            verify_running_image(image)
-            verify_logout_contract(gemini)
-            require(CURRENT.resolve(strict=True) == current, 'backend_changed_during_gemini_rollout')
-            attestation = {'schema_version': 1, 'image_id': image, 'source_sha': manifest['source_sha'],
-                           'source_tree_sha': manifest['source_tree_sha']}
-            if cv_sdk:
-                phase = 'observe_sdk'
-                sdk_attestation = proof.capture_attestation(attestation, model_id, effort_id)
-                require(sdk_attestation['epoch_sha256'] == epoch, 'gemini_cv_published_session_changed')
-                updater.atomic_write(record / 'gemini-cv-sdk-observation.json', encoded(sdk_attestation))
+            candidate_config = encoded({'schema_version': 1, 'source_sha': manifest['source_sha'], 'image_id': image})
+            try:
+                host.command(['/usr/bin/docker', 'rename', gemini.NAME, retained])
+                updater.atomic_write(gemini.CONFIG, candidate_config)
+                host.command(['/usr/bin/systemctl', 'start', 'nodia-gemini.service'], 150)
+                gemini.check()
+                verify_running_image(image)
+                verify_logout_contract(gemini)
+                require(CURRENT.resolve(strict=True) == current, 'backend_changed_during_gemini_rollout')
+                attestation = {'schema_version': 1, 'image_id': image, 'source_sha': manifest['source_sha'],
+                               'source_tree_sha': manifest['source_tree_sha']}
+                if cv_sdk:
+                    phase = 'observe_sdk'
+                    sdk_attestation = proof.capture_attestation(attestation, model_id, effort_id)
+                    require(sdk_attestation['epoch_sha256'] == epoch, 'gemini_cv_published_session_changed')
+                    updater.atomic_write(record / 'gemini-cv-sdk-observation.json', encoded(sdk_attestation))
+                if renewing:
+                    phase = 'attest_before_restoration'
+                    require(proof.protected_file(proof.RECORD, 8192) == before_raw
+                            and read_input(RUNTIME / SDK_PROOF, 128 * 1024) == files[SDK_PROOF],
+                            'gemini_cv_renewal_authority_changed')
+                    updater.atomic_write(proof.RECORD, encoded(sdk_attestation))
+                    require(proof.cv_sdk_attestation(attestation) == sdk_attestation['receipt'],
+                            'active_gemini_cv_receipt_unverified')
+                    updater.atomic_write(ATTESTATION, encoded(attestation))
+            except Exception:
+                if renewing:
+                    phase = 'recover_validation_failure'
+                    require(CURRENT.resolve(strict=True) == current, 'backend_changed_during_gemini_rollout')
+                    restore_cv_after_failed_validation(host, updater, activation, gemini, proof, record,
+                                                       retained, candidate_config, initial['gemini_runtime'],
+                                                       before_cv, model_id, effort_id, timers)
+                    phase = 'validation_failure_recovered'
+                raise
             phase = 'restore_consumers'
             host.command(['/usr/bin/systemctl', 'start', *updater.SERVICES], 220)
             activation.http_smoke()
             host.verify_writers(current)
-            host.maintenance(False)
-            host.restore_timers(timers)
+            if renewing:
+                host.restore_timers(timers)
+                host.maintenance(False)
+            else:
+                host.maintenance(False)
+                host.restore_timers(timers)
             phase = 'attest'
-            if cv_sdk:
+            if cv_sdk and not renewing:
                 updater.atomic_write(RUNTIME / SDK_PROOF, files[SDK_PROOF], 0o644)
                 updater.atomic_write(proof.RECORD, encoded(sdk_attestation))
-            updater.atomic_write(ATTESTATION, encoded(attestation))
-            receiver_settings['assets'][RECEIVER] = sha(files[RECEIVER])
-            updater.atomic_write(LIB / RECEIVER, files[RECEIVER], 0o644)
-            updater.atomic_write(receiver_settings_path, encoded(receiver_settings))
+            if not renewing:
+                updater.atomic_write(ATTESTATION, encoded(attestation))
+                receiver_settings['assets'][RECEIVER] = sha(files[RECEIVER])
+                updater.atomic_write(LIB / RECEIVER, files[RECEIVER], 0o644)
+                updater.atomic_write(receiver_settings_path, encoded(receiver_settings))
             new_receiver = installed_module(LIB / RECEIVER)
             after = new_receiver.deployment_status()
             require(after.get('current') == initial['current'] and after.get('blocked') is False
@@ -471,20 +596,25 @@ def main():
     prepare = sub.add_parser('prepare-cv')
     login = sub.add_parser('login-cv')
     apply = sub.add_parser('activate')
-    for action in (prepare, login, apply):
+    renew = sub.add_parser('renew-cv')
+    for action in (prepare, login, apply, renew):
         action.add_argument('--execute', action='store_true')
         action.add_argument('--bundle', type=Path, required=True)
         action.add_argument('--manifest-sha256', required=True)
-    for action in (prepare, apply):
+    for action in (prepare, apply, renew):
         action.add_argument('--expected-backend-release', required=True)
     apply.add_argument('--model-id')
     apply.add_argument('--effort-id')
+    renew.add_argument('--model-id', required=True)
+    renew.add_argument('--effort-id', required=True)
+    renew.add_argument('--expected-cv-receipt-sha256', required=True)
     args = parser.parse_args()
     if args.action == 'package':
         print(json.dumps(package(args.output, args.cv_sdk_archive)))
     elif args.execute:
-        if args.action == 'activate':
-            result = activate(args.bundle, args.manifest_sha256, args.expected_backend_release, args.model_id, args.effort_id)
+        if args.action in ('activate', 'renew-cv'):
+            result = activate(args.bundle, args.manifest_sha256, args.expected_backend_release, args.model_id,
+                              args.effort_id, renew_receipt_sha256=getattr(args, 'expected_cv_receipt_sha256', None))
         else:
             result = stage_cv(args.bundle, args.manifest_sha256, getattr(args, 'expected_backend_release', None))
         print(json.dumps(result))
