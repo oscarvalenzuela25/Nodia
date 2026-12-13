@@ -26,7 +26,10 @@ import { NodiaCvPdfVersionsController } from './nodia-cv-pdf-versions.controller
 import { NodiaCvPublicVersionsController } from './nodia-cv-public-versions.controller.js';
 import { ReadNodiaCvPublicVersionUseCase } from './use-case/read-nodia-cv-public-version.use-case.js';
 import { NodiaCvPdfVersionsStore } from './nodia-cv-pdf-versions.store.js';
-import { NodiaCvPdfRenderer } from './pdf/nodia-cv-pdf-renderer.service.js';
+import {
+  NODIA_CV_PUBLIC_PDF_RENDERER,
+  NodiaCvPdfRenderer,
+} from './pdf/nodia-cv-pdf-renderer.service.js';
 import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-case.js';
 
 @Module({
@@ -69,6 +72,7 @@ import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-
     NodiaCvGenerationsUseCase,
     NodiaCvPdfVersionsStore,
     NodiaCvPdfRenderer,
+    { provide: NODIA_CV_PUBLIC_PDF_RENDERER, useClass: NodiaCvPdfRenderer },
     NodiaCvPdfVersionsUseCase,
     ReadNodiaCvPublicVersionUseCase,
   ],

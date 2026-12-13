@@ -459,7 +459,12 @@ PDF para el guardado corresponden a la plantilla elegida y cada idioma.
 cuál verificar y descargar. Duplicar y sincronizar tienen confirmación.
 Editar lleva a Generar CV. El modo edición muestra Markdown y una vista
 previa en dos columnas donde caben, y en una en móvil. Cambiar de idioma
-con modificaciones pendientes ofrece guardar o descartar. La edición con
+con modificaciones pendientes ofrece guardar o descartar. Si una
+sincronización concurrente retira el idioma abierto, se conserva el texto
+sin guardar y se ofrece cargar la revisión vigente. El PDF registrado
+conserva encabezados, listas, texto y enlaces de línea completa.
+La vista Markdown admite énfasis adicional. El PDF verificado es el
+archivo que se descarga. La edición con
 IA de una oferta conserva su diálogo de propuesta y confirmación. En demo,
 se presenta inhabilitada y se ocultan las acciones de publicación.
 

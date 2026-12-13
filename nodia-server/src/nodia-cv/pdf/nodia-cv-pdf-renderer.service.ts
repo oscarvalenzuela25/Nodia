@@ -82,6 +82,8 @@ export async function runCvPdfWorker(
   }
 }
 
+export const NODIA_CV_PUBLIC_PDF_RENDERER = Symbol('NODIA_CV_PUBLIC_PDF_RENDERER');
+
 @Injectable()
 export class NodiaCvPdfRenderer implements OnModuleDestroy {
   private worker: Worker | null = null;

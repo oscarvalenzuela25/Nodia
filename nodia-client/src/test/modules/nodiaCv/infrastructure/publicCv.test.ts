@@ -1,10 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
-  defaultPublicCvLanguage, publicCvFilename, publicCvHref, publicCvPresentation, publicCvText,
+  defaultPublicCvLanguage, publicCvFilename, publicCvHref, publicCvPresentation, publicCvSchema, publicCvText,
   type PublicCvBlock,
 } from "../../../../modules/nodiaCv/infrastructure/publicCv";
 
 describe("public CV presentation", () => {
+  it("accepts a short CV whose exported Markdown contains many long verification links", () => {
+    const links = Array.from({ length: 25 }, (_, index) => ({
+      kind: "body" as const,
+      text: `Certification ${index + 1}`,
+      url: "https://example.com/verify/" + "a".repeat(1960) + index,
+    }));
+    const blocks = [{ kind: "title", text: "Synthetic Candidate" }, ...links];
+    const markdown = "# Synthetic Candidate\n\n" +
+      links.map(({ text, url }) => `[${text}](${url})`).join("\n\n");
+    expect(markdown.length).toBeGreaterThan(48_000);
+
+    const payload = {
+      language: "en",
+      available_languages: ["en"],
+      template: "classic",
+      document: { language: "en", blocks, missing_contact: true },
+      markdown,
+    };
+    expect(publicCvSchema.parse(payload).markdown).toBe(markdown);
+    expect(publicCvSchema.safeParse({ ...payload, markdown: [] }).success).toBe(false);
+  });
+
   it("preserves the published order, entry boundaries, and text shown to readers", () => {
     const blocks: PublicCvBlock[] = [
       { kind: "title", text: "Mateo Salazar" },

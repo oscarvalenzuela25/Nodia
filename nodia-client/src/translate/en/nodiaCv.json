@@ -32,6 +32,7 @@
     "save": "Save changes",
     "saved": "CV updated",
     "load_current": "Load the current version",
+    "draft_language_removed": "The CV no longer includes {{language}}. Copy your draft before loading the current version.",
     "ai_ready": "CV ready for AI editing",
     "ai_continue": "Set editing instructions",
     "ai_scope": "The proposal uses the evidence saved for this language. Applying it replaces the content for this language.",

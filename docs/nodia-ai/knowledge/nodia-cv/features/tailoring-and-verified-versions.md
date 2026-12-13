@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 21,
+  "revision": 22,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -26,12 +26,16 @@
       "kind": "specification"
     },
     {
+      "path": "docs/architecture/decisions/ADR-131-localized-and-public-nodia-cv.md",
+      "kind": "specification"
+    },
+    {
       "path": "docs/mvp/89-module-access-and-user-data-scope.md",
       "kind": "specification"
     }
   ],
   "verification": {
-    "checked_on": "2026-12-10",
+    "checked_on": "2026-12-13",
     "evidence_paths": ["docs/evidence/nodia-cv-multilingual-local-20261210.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/evidence/nodia-cv-agentic-baseline-vm-20261125.md", "docs/evidence/nodia-cv-agentic-delivery-20261125.md", "docs/evidence/nodia-cv-first-use-production-20261126.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
     "notes": "La integración local probó PDF por idioma, edición, copia, sincronización, URL pública estable y baja. Dos modelos sintéticos con esfuerzo Medio verificaron la admisión bilingüe y la edición de oferta."
   },
@@ -299,10 +303,22 @@ también muestra los requisitos y la evidencia archivada de solo lectura
 cuando contiene ese análisis. **Eliminar CV**
 muestra el cargo, número de versión y perfil en su confirmación. Cancelar
 vuelve a la vista anterior. La UI conserva contexto y edición frente a
-errores recuperables.
+errores recuperables. Si la sincronización concurrente retira el idioma
+editado, el texto sin guardar queda disponible para copiarlo. Repetir un
+guardado verificado devuelve un conflicto si cambió el conjunto de
+idiomas o la huella de alguno de los PDF solicitados.
 
 Para timeout, pérdida de red o concurrencia, recuperar la intención y su
 estado conforme al [Plan113](../../../../mvp/113-nodia-cv-implementation-plan.md).
+En un intento bilingüe, cada idioma tiene su clave y recibo. La segunda
+admisión automática espera la aceptación de la primera. Si una respuesta
+se pierde, la consulta de recuperación conserva el idioma y la selección
+de la solicitud.
+
+La lectura por enlace depende de la publicación y del acceso vigente del
+titular al módulo. Durante el retiro del acceso, el documento público y
+sus descargas quedan indisponibles. Al recuperar el permiso vuelve la
+publicación vigente en la misma dirección. [ADR-131](../../../../architecture/decisions/ADR-131-localized-and-public-nodia-cv.md).
 El resultado incierto queda pendiente de conciliación según el
 [ADR119 propuesto](../../../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md).
 Revalidar o recargar conserva la relación con esa intención.

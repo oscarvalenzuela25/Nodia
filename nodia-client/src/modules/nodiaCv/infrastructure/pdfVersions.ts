@@ -47,6 +47,9 @@ const versionDetailSchema = versionSummarySchema.safeExtend({
   ...pdfDetails.shape,
   analysis: cvSavedAnalysisSchema.nullish().transform((analysis) => analysis ?? null),
 }).refine(version => version.kind !== "profile" || version.analysis === null);
+const savedVersionSchema = versionDetailSchema.safeExtend({
+  alternate_sha256: pdfDetails.shape.sha256.optional(),
+});
 const pageSchema = z.object({
   items: z.array(versionSummarySchema).max(10),
   page: z.int().positive(),
@@ -150,12 +153,17 @@ export async function saveCvVersion(artifact: CvPdfArtifact, requestKey: string,
     ...(name === undefined ? {} : { name }),
     ...(alternate === undefined ? {} : { alternate: artifactIdentity(alternate) }),
   }, auth(context));
-  const version = versionDetailSchema.parse(result.data);
+  const version = savedVersionSchema.parse(result.data);
+  const languages = cvVersionLanguages(version);
+  const alternateMatches = alternate === undefined
+    ? languages.length === 1 && version.alternate_sha256 === undefined
+    : languages.length === 2 && alternate.language !== artifact.language &&
+      languages.includes(alternate.language) && version.alternate_sha256 === alternate.sha256;
   if (
     version.sha256 !== artifact.sha256 || version.template !== artifact.template || version.language !== artifact.language ||
     version.format !== artifact.format || version.renderer !== artifact.renderer || version.page_count !== artifact.page_count ||
     version.extracted_text !== artifact.extracted_text || version.missing_contact !== artifact.missing_contact ||
-    (alternate !== undefined && !cvVersionLanguages(version).includes(alternate.language))
+    !languages.includes(artifact.language) || !alternateMatches
   ) throw new CvPdfIntegrityError();
   return version;
 }

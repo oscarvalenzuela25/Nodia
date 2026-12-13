@@ -4,11 +4,11 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 14,
+  "revision": 15,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El candidato local incorpora ES/EN, edición y sincronización de CV, y publicación por enlace. Las verificaciones productivas anteriores cubrieron generación para oferta y reapertura del PDF original."
+    "notes": "El candidato local incorpora ES/EN, edición y sincronización de CV, y publicación por enlace. La lectura por enlace requiere publicación vigente y acceso del titular al módulo. Las verificaciones productivas anteriores cubrieron generación para oferta y reapertura del PDF original."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -26,12 +26,16 @@
       "kind": "specification"
     },
     {
+      "path": "docs/architecture/decisions/ADR-131-localized-and-public-nodia-cv.md",
+      "kind": "specification"
+    },
+    {
       "path": "docs/mvp/89-module-access-and-user-data-scope.md",
       "kind": "specification"
     }
   ],
   "verification": {
-    "checked_on": "2026-12-10",
+    "checked_on": "2026-12-13",
     "evidence_paths": ["docs/evidence/nodia-cv-multilingual-local-20261210.md", "docs/evidence/nodia-cv-pdf-spike-20261124.md", "docs/evidence/nodia-cv-api-key-vm-20261124.md", "docs/evidence/nodia-cv-generation-ui-20261124.md", "docs/evidence/nodia-cv-pdf-versions-20261124.md", "docs/evidence/nodia-cv-pilot-vm-and-ats-20261124.md", "docs/mvp/113-nodia-cv-implementation-plan.md", "docs/evidence/nodia-cv-first-use-production-20261126.md", "nodia-server/test/nodia-cv-pdf-versions.integration.mjs"],
     "notes": "El laboratorio comprobó perfiles, CV guardados y enlace público bilingüe en el navegador de GPT. La generación y edición de oferta se probaron con transporte controlado."
   },

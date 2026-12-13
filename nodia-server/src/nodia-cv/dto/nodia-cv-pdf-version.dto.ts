@@ -306,6 +306,11 @@ export class NodiaCvVersionDetailDto extends IntersectionType(
   analysis!: NodiaCvVersionAnalysisDto | null;
 }
 
+export class NodiaCvSavedVersionDto extends NodiaCvVersionDetailDto {
+  @ApiPropertyOptional({ type: String, pattern: '^[0-9a-f]{64}$' })
+  alternate_sha256?: string;
+}
+
 export class NodiaCvVersionPageDto {
   @ApiProperty({ type: [NodiaCvVersionSummaryDto] })
   items!: NodiaCvVersionSummaryDto[];

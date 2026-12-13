@@ -82,31 +82,28 @@ export default function CvSavedEditor({ target, ref, onDenial, onBack }: Props) 
   }
 
   const failure = detail.error ?? content.error;
-  if (!version || content.data === undefined) {
-    return (
-      <Stack spacing={2}>
-        <Button variant="outlined" sx={action} onClick={onBack}>{t("versions_open_history")}</Button>
-        {failure && <Alert severity="error" action={<Button color="inherit" disabled={detail.isFetching || content.isFetching}
-          onClick={() => { if (detail.error) void detail.refetch(); else void content.refetch(); }}>
-          {t("core:retry")}
-        </Button>}>{cvPdfErrorMessage(failure)}</Alert>}
-        {!failure && <Skeleton loading name="cv-saved-markdown"><Paper variant="outlined" sx={{ height: 224 }} /></Skeleton>}
-      </Stack>
-    );
-  }
+  const pendingContent = (
+    <>
+      <Button variant="outlined" sx={action} onClick={onBack}>{t("versions_open_history")}</Button>
+      {!failure && <Skeleton loading name="cv-saved-markdown"><Paper variant="outlined" sx={{ height: 224 }} /></Skeleton>}
+    </>
+  );
 
   return (
     <Stack spacing={2}>
-      <CvMarkdownEditor key={language} ref={ref} title={cvVersionLabel(version, t)} languages={languages}
-        language={language} markdown={content.data} revision={version.content_revision ?? 1}
+      {version ? <CvMarkdownEditor ref={ref} title={cvVersionLabel(version, t)} languages={languages}
+        language={language} markdown={content.data} pendingContent={pendingContent} revision={version.content_revision ?? 1}
         busy={detail.isFetching || content.isFetching || editingWithAi}
         onSave={save} onLanguage={setChoice} onBack={onBack}
         aiAction={version.kind === "profile" ? undefined : disabled => (
           <Button variant="outlined" startIcon={<AutoAwesomeOutlined />} sx={action} disabled={disabled}
             onClick={() => setEditingWithAi(true)}>{t("ai_edit.open")}</Button>
-        )} />
-      {failure && <Alert severity="error">{cvPdfErrorMessage(failure)}</Alert>}
-      {editingWithAi && <CvSavedAiEdit version={version} language={language} sessionVersion={scope[2]}
+        )} /> : pendingContent}
+      {failure && <Alert severity="error" action={<Button color="inherit" disabled={detail.isFetching || content.isFetching}
+        onClick={() => { if (detail.error) void detail.refetch(); else void content.refetch(); }}>
+        {t("core:retry")}
+      </Button>}>{cvPdfErrorMessage(failure)}</Alert>}
+      {version && editingWithAi && <CvSavedAiEdit version={version} language={language} sessionVersion={scope[2]}
         onUpdated={updated} onClose={() => setEditingWithAi(false)} onDenial={onDenial} />}
     </Stack>
   );

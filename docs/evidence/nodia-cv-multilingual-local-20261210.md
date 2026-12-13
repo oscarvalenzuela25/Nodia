@@ -91,3 +91,40 @@ que consultan esas pruebas. La entrada raíz vuelve a ocupar la primera
 posición y el CV público se registra como otra ruta independiente.
 Pasaron las 142 pruebas de Nodia CV y las tres suites de rutas afectadas
 tras el ajuste. El navegador de GPT abrió el CV público como visitante.
+
+## Integración sobre development — 2026-12-13
+
+El corte de integración partió de `afdd4d9e3` y trasladó los cambios del
+PR #207. Conservó el progreso de las dos ramas. La migración de CV
+`1794550000000` quedó después de las 130 migraciones de la base. El
+validador aceptó el historial existente con una migración pendiente.
+La instalación limpia y el avance de Market Lists pasaron 47 comprobaciones
+en PostgreSQL 16 desechable.
+
+Pasaron los builds y lint de Client y Server, la validación del paquete
+de conocimiento, 262 pruebas de Client de CV y rutas y 252 pruebas de
+Server de CV y autorización HTTP. El ensayo comercial de Ecommerce
+restauró dos tiendas sintéticas desde el prefijo histórico del
+candidato y pasó el avance de 113 a 131 migraciones.
+Las integraciones de perfiles, generación API key, generación Agentic y
+PDF/versiones ejecutaron el código compilado contra PostgreSQL aislado.
+Los transportes de IA usaron fixtures. La matriz con conexiones reales
+mantiene el alcance registrado en cada ronda.
+
+- **CV-18.1.** La prueba de generación simuló un timeout español, un
+  404 temporal y la recuperación del recibo tardío. La siguiente admisión
+  envió inglés con su propia clave. El marcador histórico sin huella
+  conserva la opción de consulta.
+- **CV-19.2.** La integración recibió 404 en el documento, el PDF
+  archivado y la plantilla alternativa al retirar el acceso al titular.
+  Restaurar el acceso recuperó el mismo enlace. La composición de Nest
+  registró instancias distintas de render para el carril privado y público.
+  Una prueba de Client aceptó el Markdown generado extenso.
+- **CV-20.1.** Las pruebas enfocadas del editor conservaron el borrador
+  cuando se retiró el idioma. Guardar quedó bloqueado hasta cargar la
+  revisión vigente.
+- **CV-20.2.** Las pruebas de PDF y versiones cotejaron ambas huellas y
+  recibieron 409 al repetir un guardado tras editar la variante secundaria
+  o cambiar el conjunto de idiomas.
+
+Los contenedores PostgreSQL y sus bases de prueba se retiraron al terminar.

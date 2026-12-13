@@ -1346,8 +1346,10 @@ artefacto. Se inspeccionaron las diez páginas A4 rasterizadas.
 ## 33. Idiomas, edición y enlace público — 2026-12-10
 
 La ampliación confirmada por el usuario aplica al flujo registrado y al
-CV general de demo. El candidato parte de `origin/development` en
-`93ae44da8`. [ADR-131](../architecture/decisions/ADR-131-localized-and-public-nodia-cv.md).
+CV general de demo. El primer candidato partió de `origin/development`
+en `93ae44da8`. La rama de integración partió de `afdd4d9e3` el
+2026-12-13. La migración de CV se incorporó al final del historial con
+marca `1794550000000`. [ADR-131](../architecture/decisions/ADR-131-localized-and-public-nodia-cv.md).
 
 - **Perfil profesional.** Español e inglés cuentan con pestañas
   independientes. Agregar otra variante copia literalmente el contenido
@@ -1361,15 +1363,21 @@ CV general de demo. El candidato parte de `origin/development` en
   Inglés o Ambos idiomas. Si tiene uno, se usa ese idioma. Al elegir
   ambos, cada idioma usa la variante exacta del perfil y su propio
   trabajo, presupuesto y recibo con la selección de IA aplicada. Las
-  admisiones se comprueban en secuencia. El guardado bilingüe verifica
-  las dos revisiones y huellas de PDF en una sola operación.
+  admisiones se comprueban en secuencia. Si la primera queda incierta,
+  se recupera su recibo antes de iniciar la segunda. Cada clave de
+  solicitud queda vinculada al idioma y a los insumos exactos que la
+  originaron. El guardado bilingüe verifica las dos revisiones y huellas
+  de PDF en una sola operación.
 - **Biblioteca.** La vista y la descarga permiten elegir el idioma
   disponible. **Duplicar CV** confirma la acción y crea otro CV privado
   con todos sus idiomas y PDF. **Editar CV** abre el generador en modo
   edición del mismo registro. Se puede editar el Markdown de cada
   idioma. Una oferta ofrece también edición con IA, que parte de la
   evidencia archivada y reemplaza el idioma elegido tras confirmar su
-  propuesta. En demo sólo se guarda Markdown en IndexedDB.
+  propuesta. En demo sólo se guarda Markdown en IndexedDB. Si una
+  edición concurrente retira el idioma abierto, el texto sin guardar
+  queda disponible para copiarlo. Guardar queda inhabilitado hasta
+  cargar la revisión vigente.
 - **Sincronización.** En CV generales, **Sincronizar perfil** confirma
   el reemplazo con el contenido y los idiomas vigentes. Retira idiomas
   eliminados, incorpora los nuevos y regenera los PDF de ese CV. La
@@ -1379,9 +1387,11 @@ CV general de demo. El candidato parte de `origin/development` en
   perfil local.
 - **Publicación voluntaria.** Un usuario registrado confirma al
   publicar o despublicar un CV general o de oferta. El UUID de
-  `/cv/:token` es estable al actualizar y republicar. Sin publicación,
-  la respuesta pública indica que el CV está retirado. El visor aislado
-  expone el documento semántico y descargas PDF, Markdown y texto.
+  `/cv/:token` es estable al actualizar y republicar. Sin publicación
+  activa o sin acceso vigente del titular a Nodia CV, el enlace muestra el
+  CV como no disponible. Si se restablece el acceso, la publicación
+  vigente se recupera en la misma URL. El visor aislado expone el
+  documento semántico y descargas PDF, Markdown y texto.
   El visitante elige el fondo, el modo claro u oscuro, una de cinco
   plantillas tipográficas y el tamaño de lectura de 90 % a 150 %.
   La plantilla cambia las fuentes en la web. El PDF usa el formato

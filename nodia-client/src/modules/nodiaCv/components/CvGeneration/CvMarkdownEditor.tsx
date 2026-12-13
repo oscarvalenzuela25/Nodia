@@ -1,4 +1,4 @@
-import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
 import ArrowBackOutlined from "@mui/icons-material/ArrowBackOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
@@ -18,7 +18,8 @@ type Props = {
   title: string;
   language: CvVersionLanguage;
   languages: CvVersionLanguage[];
-  markdown: string;
+  markdown: string | undefined;
+  pendingContent?: ReactNode;
   revision: number;
   busy?: boolean;
   onSave: (markdown: string, revision: number) => Promise<boolean>;
@@ -27,15 +28,21 @@ type Props = {
   aiAction?: (disabled: boolean) => ReactNode;
 };
 
-export default function CvMarkdownEditor({ ref, title, language, languages, markdown, revision, busy, onSave, onLanguage, onBack, aiAction }: Props) {
+export default function CvMarkdownEditor({
+  ref, title, language, languages, markdown, pendingContent, revision, busy, onSave, onLanguage, onBack, aiAction,
+}: Props) {
   const { t } = useTranslation("nodiaCv");
-  const [draft, setDraft] = useState<{ text: string; revision: number } | null>(null);
+  const staleNotice = useId();
+  const [draft, setDraft] = useState<{ text: string; revision: number; language: CvVersionLanguage } | null>(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const lock = useRef(false);
-  const value = draft?.text ?? markdown;
-  const dirty = value !== markdown;
-  const outdated = dirty && draft?.revision !== revision;
+  const editing = draft?.language === language && draft.text === markdown ? null : draft;
+  const content = editing?.text ?? markdown;
+  const value = content ?? "";
+  const dirty = editing !== null;
+  const outdated = editing !== null && (editing.revision !== revision || editing.language !== language);
+  const removedLanguage = editing && !languages.includes(editing.language) ? editing.language : null;
   const invalid = !value.trim() || value.length > 36_000 || new TextEncoder().encode(value).length > 96_000;
 
   function leave(action: () => void) {
@@ -49,7 +56,7 @@ export default function CvMarkdownEditor({ ref, title, language, languages, mark
     setSaving(true);
     setFailed(false);
     try {
-      const saved = await onSave(value, draft?.revision ?? revision);
+      const saved = await onSave(value, editing?.revision ?? revision);
       if (saved) setDraft(null);
       else setFailed(true);
       return saved;
@@ -62,6 +69,7 @@ export default function CvMarkdownEditor({ ref, title, language, languages, mark
   const exit = useCvDraftExit({ unsaved: dirty, save, retire: () => { setDraft(null); setFailed(false); } });
   useImperativeHandle(ref, () => ({ leave }));
   const disabled = Boolean(busy || saving || exit.saving);
+  if (content === undefined) return pendingContent ?? null;
 
   return (
     <Stack spacing={3} sx={{ minWidth: 0 }}>
@@ -87,15 +95,22 @@ export default function CvMarkdownEditor({ ref, title, language, languages, mark
           <TextInput label={t("version_actions.markdown")} multiline minRows={12}
             value={value} onChange={event => {
               const text = event.target.value;
-              setDraft(previous => ({ text, revision: previous?.revision ?? revision }));
+              const draftLanguage = editing?.language ?? language;
+              setDraft(text === markdown && draftLanguage === language ? null : {
+                text, revision: editing?.revision ?? revision, language: draftLanguage,
+              });
             }} disabled={disabled}
+            aria-describedby={outdated && !invalid ? staleNotice : undefined}
             error={dirty && invalid} helperText={dirty && invalid ? t("version_actions.markdown_invalid") : undefined} />
           {failed && <Alert severity="error">{t("draft_exit_save_error")}</Alert>}
-          {outdated && <Alert severity="warning" action={
-            <Button disabled={disabled} color="inherit" onClick={() => { setDraft(null); setFailed(false); }}>
+          {outdated && <Alert id={staleNotice} severity="warning" action={
+            <Button disabled={disabled || markdown === undefined} color="inherit"
+              onClick={() => { setDraft(null); setFailed(false); }}>
               {t("version_actions.load_current")}
             </Button>
-          }>{t("stale_version")}</Alert>}
+          }>{removedLanguage ? t("version_actions.draft_language_removed", {
+              language: t("document_language." + removedLanguage),
+            }) : t("stale_version")}</Alert>}
           <Button variant="contained" startIcon={<SaveOutlined />} sx={{ ...action, alignSelf: { sm: "flex-start" } }}
             disabled={disabled || !dirty || invalid || outdated} loading={saving} onClick={() => void save()}>
             {t("version_actions.save")}
@@ -104,7 +119,7 @@ export default function CvMarkdownEditor({ ref, title, language, languages, mark
         <Stack component={Paper} variant="outlined" spacing={1.5}
           sx={{ p: { xs: 2, sm: 2.5 }, minWidth: 0, overflowWrap: "anywhere" }}>
           <Typography variant="h6" component="h3">{t("generation_preview")}</Typography>
-          <Box component="article" lang={language} sx={{ "& :first-of-type": { mt: 0 }, "& > h1": { typography: "h5" } }}>
+          <Box component="article" lang={editing?.language ?? language} sx={{ "& :first-of-type": { mt: 0 }, "& > h1": { typography: "h5" } }}>
             <ReactMarkdown skipHtml disallowedElements={["img"]}>{value}</ReactMarkdown>
           </Box>
         </Stack>

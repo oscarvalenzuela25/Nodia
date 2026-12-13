@@ -39,6 +39,7 @@ type CvVersionSummaryJson = CvVersionRow<Omit<NodiaCvVersionSummaryDto,
 };
 type CvPublishedSource = Pick<NodiaCvVersionSummaryDto,
   'available_languages' | 'template' | 'content_revision'> & {
+  owner_user_id: string;
   snapshot: CvVersionLocale['snapshot'] | null;
   markdown: string | null;
 };
@@ -193,7 +194,8 @@ export class NodiaCvPdfVersionsStore {
 
   async publishedSource(manager: EntityManager, slug: string, language?: CvPdfLanguage) {
     const [row] = await manager.query<CvPublishedSource[]>(
-      `SELECT v.template,v.content_revision,array_remove(ARRAY[v.language,a.language],NULL) AS available_languages,
+      `SELECT v.owner_user_id::text AS owner_user_id,v.template,v.content_revision,
+         array_remove(ARRAY[v.language,a.language],NULL) AS available_languages,
          CASE WHEN $2::text IS NULL OR $2=v.language THEN v.snapshot
               WHEN $2=a.language THEN a.snapshot END AS snapshot,
          CASE WHEN $2::text IS NULL OR $2=v.language THEN v.markdown

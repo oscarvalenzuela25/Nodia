@@ -36,14 +36,24 @@ documento, PDF, huella y análisis. Se verifican ambos borradores de origen
 antes de guardar un registro bilingüe. La edición y sincronización
 actualizan el contenido mediante revisión esperada; la sincronización
 explícita reemplaza las variantes del CV general con las del perfil
-vigente. Duplicar crea un registro privado independiente.
+vigente. Duplicar crea un registro privado independiente. Al repetir un
+guardado se comprueban las huellas de los PDF de cada idioma. Si una
+edición posterior cambió alguna huella o el conjunto de idiomas, el
+guardado devuelve un conflicto de revisión.
 
 La URL `/cv/:token` usa una proyección anónima separada. El lector público
 recibe el documento del idioma seleccionado y su contenido exportable;
 la oferta, el ledger, los IDs de origen y el análisis privado permanecen
 en sus rutas autenticadas. El endpoint se sirve sin caché persistente y
-despublicar retira la lectura y la descarga. El cliente presenta HTML
-semántico. El JSON público también admite agentes que sólo leen HTTP.
+despublicar retira la lectura y la descarga. La autoridad vigente del
+titular también condiciona el acceso al enlace. Mientras la cuenta o su
+acceso a Nodia CV estén inactivos, la lectura y la descarga devuelven 404.
+Al restablecer la autoridad, la publicación vigente vuelve a estar
+disponible en la misma dirección. Un render para otra plantilla vuelve a
+comprobar la revisión publicada y la autoridad antes de entregar el PDF.
+Ese render dispone de capacidad propia en el proceso de Server. El cliente
+presenta HTML semántico. El JSON público también admite agentes que sólo
+leen HTTP.
 
 ## Consecuencias
 

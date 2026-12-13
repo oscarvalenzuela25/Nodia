@@ -133,3 +133,35 @@ it("prepares, saves and reopens a CV general with more than four pages", async (
   await expect(readCvVersion(version.id, context)).resolves.toEqual(version);
   await expect(readCvVersion(version.id, context)).rejects.toThrow();
 });
+
+it("accepts a bilingual save only when both archived PDF digests match", async () => {
+  const primary = {
+    format: "a4", renderer: "fixture/1", sha256: "a".repeat(64), page_count: 1,
+    extracted_text: "Candidato sintético", missing_contact: false, template: "classic", language: "es",
+    id: "ab7b4c38-b968-42e7-aa2e-99d803bddef2",
+    generation_id: "c47ba1ef-abb3-4e99-ab2d-9be5f65a3b73",
+    revision: 1,
+    expires_at: "2026-12-02T13:00:00.000Z",
+  } as const;
+  const alternate = {
+    ...primary, language: "en", sha256: "b".repeat(64), extracted_text: "Synthetic candidate",
+    id: "c2de0775-e499-4ff2-9ec8-f6adfa6ef979",
+    generation_id: "9eff30f4-8256-4d05-8bc9-2f5534103ede",
+  } as const;
+  const version = {
+    ...primary, id: "85412a96-3594-41fb-bcdb-1938b07257a7",
+    version_number: 1, profile_name: "Perfil sintético", kind: "profile",
+    vacancy_title: null, vacancy_company: null, analysis: null,
+    created_at: "2026-12-02T12:00:00.000Z", available_languages: ["es", "en"],
+    alternate_sha256: alternate.sha256,
+  };
+
+  vi.mocked(mainInstance.post)
+    .mockResolvedValueOnce({ data: version })
+    .mockResolvedValueOnce({ data: { ...version, alternate_sha256: "c".repeat(64) } })
+    .mockResolvedValueOnce({ data: { ...version, alternate_sha256: undefined } });
+  const save = () => saveCvVersion(primary, "3d215201-5827-48ea-96c4-8eb31714746c", { version: 1 }, undefined, alternate);
+  await expect(save()).resolves.toMatchObject({ id: version.id, alternate_sha256: alternate.sha256 });
+  await expect(save()).rejects.toBeInstanceOf(CvPdfIntegrityError);
+  await expect(save()).rejects.toBeInstanceOf(CvPdfIntegrityError);
+});

@@ -32,6 +32,7 @@
     "save": "Guardar cambios",
     "saved": "CV actualizado",
     "load_current": "Cargar la versión actual",
+    "draft_language_removed": "El CV ya no incluye {{language}}. Puedes copiar el borrador antes de cargar la versión actual.",
     "ai_ready": "CV preparado para editar con IA",
     "ai_continue": "Elegir instrucciones",
     "ai_scope": "La propuesta usa la evidencia guardada para este idioma. Si la aplicas, reemplazará el contenido de este idioma.",

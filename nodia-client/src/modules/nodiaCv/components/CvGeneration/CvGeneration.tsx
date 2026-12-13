@@ -165,6 +165,9 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
       : null;
   const identity = draftInput ? cvInputIdentity(draftInput) : null;
   const otherWorkflow = alternateWorkflowVisible ? firstWorkflow : secondWorkflow;
+  const admissionWorkflow = bothForOffer && !workflow.uncertain &&
+    (otherWorkflow.uncertain || (!workflow.priorRequest && !workflow.admissionError))
+    ? otherWorkflow : workflow;
   const otherIdentity = draftInput && bothForOffer
     ? cvInputIdentity({ ...draftInput, language: documentLanguage === "es" ? "en" : "es" }) : null;
   const visible = general ? fromProfile.view : workflow.visible;
@@ -233,7 +236,8 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
     }),
   }));
   const hasFields = Boolean(profileId || (!general && (
-    selection || selectionDirty || workflow.receipt || workflow.uncertain || workflow.priorRequest || workflow.admissionError ||
+    selection || selectionDirty || workflow.receipt ||
+    admissionWorkflow.uncertain || admissionWorkflow.priorRequest || admissionWorkflow.admissionError ||
     watched.offer_text || watched.vacancy_title || watched.vacancy_company
   )));
   const offerBusy = firstWorkflow.busy || (bothForOffer && secondWorkflow.busy);
@@ -291,7 +295,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
     offerBusy ||
     offerWorking ||
     writingVersion ||
-    Boolean(workflow.uncertain) ||
+    Boolean(admissionWorkflow.uncertain) ||
     Boolean(unknownSame);
   const status = workflow.receipt?.state;
   const displayedState = workflow.expired
@@ -300,7 +304,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
       ? "generation_state." + status
       : null;
 
-  const submitDraft = (resumeMissing = false) => handleSubmit(
+  const submit = handleSubmit(
     (values) => {
       if (blocked || !profile || !selection) return;
       const firstLanguage = bothForOffer ? "es" : primaryOfferLanguage;
@@ -311,17 +315,14 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
       const needsSecond = bothForOffer && (!secondWorkflow.visible ||
         cvInputIdentity(secondWorkflow.visible.intent) !== cvInputIdentity(secondaryInput));
       const begin = async () => {
-        const selectedInput = alternateWorkflowVisible ? secondaryInput : input;
-        const selectedProfile = cvProfileForLanguage(profile, selectedInput.language);
-        if (resumeMissing && selectedProfile) {
-          await workflow.resumeMissing(selectedInput, selectedProfile);
-          return;
+        if (needsFirst || !needsSecond) {
+          const primary = cvProfileForLanguage(profile, firstLanguage);
+          if (!primary || !await firstWorkflow.generate(input, primary)) return;
         }
-        const primary = cvProfileForLanguage(profile, firstLanguage);
-        const secondary = bothForOffer ? cvProfileForLanguage(profile, "en") : undefined;
-        // Observe the first admission before the next locale checks pending request keys.
-        if ((needsFirst || !needsSecond) && primary) await firstWorkflow.generate(input, primary);
-        if ((needsSecond || !needsFirst) && secondary) await secondWorkflow.generate(secondaryInput, secondary);
+        if (needsSecond || !needsFirst) {
+          const secondary = cvProfileForLanguage(profile, "en");
+          if (secondary) await secondWorkflow.generate(secondaryInput, secondary);
+        }
       };
       if (bothForOffer && needsFirst !== needsSecond) {
         void begin();
@@ -339,7 +340,6 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
         requestAnimationFrame(() => document.getElementById(id + "-vacancy_company")?.focus());
     },
   );
-  const submit = submitDraft();
   const forPreviewAvailable = Boolean(preview);
   const pdfReady = general ? !fromProfile.busy :
     !workflow.status.isFetching && !workflow.status.isError && !workflow.busy;
@@ -566,7 +566,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                   variant="contained"
                   startIcon={<AutoAwesomeOutlined />}
                   sx={[primaryAction, cvPrimaryHover]}
-                  loading={offerBusy && !workflow.uncertain}
+                  loading={offerBusy && !admissionWorkflow.uncertain}
                   disabled={blocked}
                 >
                   {t("generation_start")}
@@ -635,28 +635,32 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                 </Stack>
               </Alert>
             )}
-            {workflow.admissionError !== null && (
-              <Alert severity="error">{getHttpErrorMessage(workflow.admissionError)}</Alert>
+            {admissionWorkflow.admissionError !== null && (
+              <Alert severity="error">{getHttpErrorMessage(admissionWorkflow.admissionError)}</Alert>
             )}
-            {workflow.priorRequest && (
-              <Alert role="status" severity={workflow.priorRequest === "working" ? "info" : "warning"}>
+            {admissionWorkflow.priorRequest && (
+              <Alert role="status" severity={admissionWorkflow.priorRequest === "working" ? "info" : "warning"}>
                 <Stack spacing={1} sx={{ alignItems: { xs: "stretch", sm: "flex-start" } }}>
-                  <Typography variant="body2">{t("generation_prior." + workflow.priorRequest)}</Typography>
-                  {workflow.priorRequest === "missing" && (
+                  <Typography variant="body2">{t("generation_prior." + admissionWorkflow.priorRequest)}</Typography>
+                  {admissionWorkflow.priorRequest === "missing" && (
                     <Button variant="outlined" color="inherit" sx={primaryAction}
-                      loading={workflow.busy} disabled={blocked} onClick={submitDraft(true)}>
-                      {t("generation_resume_request")}
+                      loading={admissionWorkflow.busy} disabled={offerBusy || offerWorking || writingVersion}
+                      onClick={() => { void admissionWorkflow.checkPrior(); }}>
+                      {t("generation_check_status")}
                     </Button>
                   )}
                 </Stack>
               </Alert>
             )}
-            {workflow.uncertain && (
+            {admissionWorkflow.uncertain && (
               <Alert severity="warning">
                 <Stack spacing={1.25}>
+                  {bothForOffer && <Typography component="strong" variant="body2">
+                    {t("document_language." + admissionWorkflow.uncertain.intent.input.language)}
+                  </Typography>}
                   <Typography variant="body2">
                     {t(
-                      workflow.uncertain.receiptMissing
+                      admissionWorkflow.uncertain.receiptMissing
                         ? "generation_receipt_missing"
                         : "generation_admission_uncertain",
                     )}
@@ -665,21 +669,21 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                     <Button
                       color="inherit"
                       variant="outlined"
-                      loading={workflow.busy}
+                      loading={admissionWorkflow.busy}
                       sx={primaryAction}
                       onClick={() => {
-                        void workflow.recover();
+                        void admissionWorkflow.recover();
                       }}
                     >
                       {t("generation_recover")}
                     </Button>
-                    {workflow.uncertain.receiptMissing && (
+                    {admissionWorkflow.uncertain.receiptMissing && (
                       <Button
                         color="inherit"
                         variant="outlined"
-                        disabled={workflow.busy}
+                        disabled={admissionWorkflow.busy}
                         sx={primaryAction}
-                        onClick={workflow.resend}
+                        onClick={admissionWorkflow.resend}
                       >
                         {t("generation_resend_same")}
                       </Button>

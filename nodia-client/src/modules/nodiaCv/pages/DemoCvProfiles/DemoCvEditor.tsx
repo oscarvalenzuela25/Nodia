@@ -62,7 +62,7 @@ export default function DemoCvEditor({ ref, id, language: choice, onLanguage, on
       {detail.error && <Alert severity="error" action={<Button color="inherit" disabled={detail.isFetching}
         onClick={() => void detail.refetch()}>{t("core:retry")}</Button>}>{describeError(detail.error)}</Alert>}
       {!saved && <Button variant="outlined" sx={profileAction} onClick={onBack}>{t("versions_open_history")}</Button>}
-      {saved && <CvMarkdownEditor key={language} ref={ref} title={cvVersionLabel(saved, t)} languages={languages}
+      {saved && <CvMarkdownEditor ref={ref} title={cvVersionLabel(saved, t)} languages={languages}
         language={language} markdown={readDemoCvMarkdown(saved, language)} revision={saved.content_revision ?? 1} busy={detail.isFetching}
         onSave={save} onBack={onBack} onLanguage={onLanguage}
         aiAction={() => <Tooltip title={t("version_actions.demo_ai_locked")} describeChild>

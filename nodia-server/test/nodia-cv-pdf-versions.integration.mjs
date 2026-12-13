@@ -37,6 +37,10 @@ import {
 } from '../dist/nodia-cv/nodia-cv-body-parser.js';
 import { NodiaCvModule } from '../dist/nodia-cv/nodia-cv.module.js';
 import { CV_PDF_RENDERER } from '../dist/nodia-cv/pdf/nodia-cv-pdf-contract.js';
+import {
+  NODIA_CV_PUBLIC_PDF_RENDERER,
+  NodiaCvPdfRenderer,
+} from '../dist/nodia-cv/pdf/nodia-cv-pdf-renderer.service.js';
 
 const url = new URL(process.env.NODIA_CV_TEST_DATABASE_URL ?? 'invalid:');
 assert.ok(
@@ -146,6 +150,7 @@ async function openHttp() {
     })
     .compile();
   app = module.createNestApplication({ logger: false, bodyParser: false });
+  assert.notEqual(app.get(NODIA_CV_PUBLIC_PDF_RENDERER), app.get(NodiaCvPdfRenderer));
   const reflector = new Reflector();
   const tokens = new AuthTokenService(new JwtService(), {
     secret: randomBytes(48).toString('hex'),
@@ -1532,6 +1537,7 @@ try {
   const bilingualPath = versionPath(bilingual);
   assert.deepEqual(await save(dualSave), bilingual);
   assert.deepEqual(bilingual.available_languages, ['es', 'en']);
+  assert.equal(bilingual.alternate_sha256, pdfEn.sha256);
   assert.equal(bilingual.public_slug, null);
   const editEnglishPath = bilingualPath + '/content';
   const english = await json(request('GET', editEnglishPath + '?language=en'), 200);
@@ -1568,6 +1574,9 @@ try {
   assert.equal(changed.content_revision, bilingual.content_revision + 1);
   assert.equal(changed.language, 'en');
   assert.notEqual(changed.sha256, pdfEn.sha256);
+  assert.equal((await json(request('GET', bilingualPath + '?language=es'), 200)).sha256, pdfEs.sha256);
+  await json(request('POST', '/versions', owner, dualSave), 409, 'stale_version');
+  await json(request('POST', '/versions', owner, { ...dualSave, request_key: randomUUID() }), 409, 'stale_version');
   assert.match(changed.extracted_text, /I improve public and private platform reliability/);
   await json(request('PATCH', editEnglishPath, owner, updateEnglish), 409, 'stale_version');
   assert.equal((await json(request('GET', editEnglishPath + '?language=en'), 200)).markdown, updateEnglish.markdown);
@@ -1613,6 +1622,7 @@ try {
   assert.equal(synced.template, bilingual.template);
   assert.equal(synced.public_slug, localizedPublication.public_slug);
   assert.deepEqual(synced.available_languages, ['en']);
+  await json(request('POST', '/versions', owner, dualSave), 409, 'stale_version');
   assert.ok(new Date(synced.synced_at) >= new Date(bilingual.synced_at));
   const syncedPublic = await json(request('GET', publicPath, null), 200);
   assert.deepEqual(syncedPublic.available_languages, ['en']);
@@ -1682,10 +1692,16 @@ try {
     [owner, cvModule],
   );
   await json(request('GET', versionPath(first) + '/pdf'), 403);
+  await json(request('GET', publicPath + '?language=es', null), 404, 'version_not_found');
+  await json(request('GET', publicPath + '/pdf', null), 404, 'version_not_found');
+  await json(request('GET', publicPath + '/pdf?template=editorial', null), 404, 'version_not_found');
   await db.query(
     'UPDATE user_modules SET is_active=true WHERE user_id=$1 AND module_id=$2',
     [owner, cvModule],
   );
+  const restoredPublication = await json(request('GET', publicPath, null), 200);
+  assert.deepEqual(restoredPublication.available_languages, ['en', 'es']);
+  await readPdf(offerPublicPath + '/pdf', offerPdf.sha256, null);
   await db.query(
     'UPDATE auth_sessions SET revoked_at=now() WHERE public_id=$1',
     [sessions.get(owner)],

@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV — integración bilingüe, 2026-12-13.**
+El candidato incorpora el alcance de edición y publicación del PR #207.
+El ensayo de esquema pasó con la migración al final del historial.
+Se añadieron regresiones de recuperación por idioma, retiro de acceso
+público, borradores concurrentes y huellas PDF. La IA de este corte usó
+transporte controlado.
+[Evidencia](../evidence/nodia-cv-multilingual-local-20261210.md#integración-sobre-development--2026-12-13).
+
 **Nodia Ecommerce — Market de referencia, 2026-12-13.**
 Se preparó un único negocio de prueba con Server y PostgreSQL locales.
 El `super_admin` dueño gestionó el catálogo privado. El resto de accesos

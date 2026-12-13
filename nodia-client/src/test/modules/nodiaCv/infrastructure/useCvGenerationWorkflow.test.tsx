@@ -1,3 +1,4 @@
+import { webcrypto } from "node:crypto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
@@ -82,6 +83,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.stubGlobal("crypto", webcrypto);
   client = new QueryClient();
   window.sessionStorage.clear();
   useAuthStore.setState({
@@ -91,6 +93,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   client.clear();
   useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
 });
@@ -149,7 +152,7 @@ describe("CV tab navigation and recovery", () => {
     let finish: (receipt: CvGeneration) => void = () => undefined;
     vi.mocked(startCvGeneration).mockReturnValue(new Promise(resolve => { finish = resolve; }));
     const view = open();
-    let generation: Promise<void> | undefined;
+    let generation: Promise<boolean> | undefined;
     act(() => { generation = view.result.current.generate(input, profile); });
     await waitFor(() => expect(startCvGeneration).toHaveBeenCalledOnce());
 
@@ -233,45 +236,87 @@ describe("CV tab navigation and recovery", () => {
     expect(cvRecoveryKeys(owner)).toEqual([current.request_key, submitted.request_key]);
   });
 
-  it("continues a missing legacy request only on an explicit action using the same key", async () => {
+  it("checks missing legacy keys again without assigning them to a new intent", async () => {
     rememberCvReceipt(owner, oldKey);
     vi.mocked(restoreCvGeneration).mockRejectedValue(httpError(404));
-    vi.mocked(startCvGeneration).mockResolvedValue(newReady);
     const view = open();
 
     await act(() => view.result.current.generate(newInput, profile));
-    expect(view.result.current.priorRequest).toBe("missing");
-    expect(cvRecoveryKeys(owner)).toEqual([oldKey]);
-    expect(startCvGeneration).not.toHaveBeenCalled();
-    expect(view.result.current.visible).toBeNull();
+    await act(view.result.current.checkPrior);
 
-    await act(async () => { await view.result.current.resumeMissing(newInput, profile); });
+    expect(view.result.current.priorRequest).toBe("missing");
     expect(restoreCvGeneration).toHaveBeenCalledTimes(2);
-    expect(startCvGeneration).toHaveBeenCalledExactlyOnceWith({ ...newInput, request_key: oldKey }, 1);
-    expect(view.result.current.visible?.receipt.id).toBe(newReady.id);
+    expect(cvRecoveryKeys(owner)).toEqual([oldKey]);
+
+    vi.mocked(restoreCvGeneration).mockResolvedValueOnce({
+      profile, input: { ...input, request_key: oldKey }, receipt: ready,
+    });
+    await act(view.result.current.checkPrior);
+    expect(view.result.current.priorRequest).toBeNull();
+    expect(view.result.current.visible).toBeNull();
+    expect(cvRecoveryKeys(owner)).toEqual([]);
+    expect(startCvGeneration).not.toHaveBeenCalled();
   });
 
-  it("preserves the original request when it wins the reused key race", async () => {
-    rememberCvReceipt(owner, oldKey);
-    vi.mocked(restoreCvGeneration).mockRejectedValue(httpError(404));
-    vi.mocked(startCvGeneration).mockRejectedValueOnce(httpError(409, "nodiaCv:request_key_conflict"));
-    const view = open();
-    await act(() => view.result.current.generate(newInput, profile));
-    await act(async () => { await view.result.current.resumeMissing(newInput, profile); });
-
-    expect(cvRecoveryKeys(owner)).toEqual([oldKey]);
-    expect(view.result.current.uncertain).toBeNull();
-    expect(view.result.current.visible).toBeNull();
-
-    vi.mocked(restoreCvGeneration).mockResolvedValue({
-      profile, input: { ...input, request_key: oldKey }, receipt: queued,
+  it("lets an independent language use its own key while Spanish has an uncertain admission", async () => {
+    vi.mocked(startCvGeneration).mockRejectedValueOnce(new AxiosError("lost response", "ECONNABORTED"));
+    const spanish = open();
+    const english = open();
+    await act(async () => {
+      expect(await spanish.result.current.generate(input, profile)).toBe(false);
     });
-    vi.mocked(startCvGeneration).mockResolvedValue(newReady);
-    await act(() => view.result.current.generate(newInput, profile));
+    const [original] = vi.mocked(startCvGeneration).mock.calls[0];
+    const englishInput = { ...input, language: "en" as const };
+    vi.mocked(startCvGeneration).mockResolvedValue({ ...queued, language: "en" });
+
+    await act(async () => {
+      expect(await english.result.current.generate(englishInput, profile)).toBe(true);
+    });
+
+    const [separate] = vi.mocked(startCvGeneration).mock.calls[1];
+    expect(separate).toEqual({ ...englishInput, request_key: expect.any(String) });
+    expect(separate.request_key).not.toBe(original.request_key);
+    expect(restoreCvGeneration).not.toHaveBeenCalled();
+    expect(cvRecoveryKeys(owner)).toEqual([separate.request_key, original.request_key]);
+  });
+
+  it("reuses an exact pending key after reloading and an explicit resend", async () => {
+    vi.mocked(startCvGeneration).mockRejectedValueOnce(new AxiosError("lost response", "ECONNABORTED"));
+    const view = open();
+    await act(() => view.result.current.generate(input, profile));
+    const [original] = vi.mocked(startCvGeneration).mock.calls[0];
+    expect(window.sessionStorage.getItem("nodia-cv-recovery")).not.toContain(input.offer_text);
+    view.unmount();
+
+    const reopened = open();
+    vi.mocked(restoreCvGeneration).mockRejectedValueOnce(httpError(404));
+    await act(() => reopened.result.current.generate(input, profile));
+    expect(reopened.result.current.uncertain?.receiptMissing).toBe(true);
+    expect(startCvGeneration).toHaveBeenCalledOnce();
+
+    vi.mocked(startCvGeneration).mockResolvedValueOnce(ready);
+    act(reopened.result.current.resend);
+    await waitFor(() => expect(reopened.result.current.visible?.receipt).toEqual(ready));
     expect(startCvGeneration).toHaveBeenCalledTimes(2);
-    const [current] = vi.mocked(startCvGeneration).mock.calls[1];
-    expect(current.request_key).not.toBe(oldKey);
-    expect(cvRecoveryKeys(owner)).toEqual([current.request_key, oldKey]);
+    expect(startCvGeneration).toHaveBeenLastCalledWith(original, 1);
+  });
+
+  it("recovers an already committed pending admission after reloading without starting a second exchange", async () => {
+    vi.mocked(startCvGeneration).mockRejectedValueOnce(new AxiosError("lost response", "ECONNABORTED"));
+    const view = open();
+    await act(() => view.result.current.generate(input, profile));
+    const [original] = vi.mocked(startCvGeneration).mock.calls[0];
+    view.unmount();
+
+    const reopened = open();
+    vi.mocked(restoreCvGeneration).mockResolvedValueOnce({ profile, input: original, receipt: ready });
+    await act(async () => {
+      expect(await reopened.result.current.generate(input, profile)).toBe(true);
+    });
+
+    expect(restoreCvGeneration).toHaveBeenCalledExactlyOnceWith(original.request_key, 1, expect.any(AbortSignal));
+    expect(reopened.result.current.visible?.receipt).toEqual(ready);
+    expect(startCvGeneration).toHaveBeenCalledOnce();
   });
 
   it("keeps the key when lookup fails and starts fresh after the server confirms it expired", async () => {

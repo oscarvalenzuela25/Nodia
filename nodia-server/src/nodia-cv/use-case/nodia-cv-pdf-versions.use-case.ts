@@ -11,6 +11,7 @@ import type {
   CopyNodiaCvVersionDto,
   ListNodiaCvVersionsDto,
   NodiaCvSavedPreviewDto,
+  NodiaCvSavedVersionDto,
   NodiaCvVerifiedVersionSourceDto,
   NodiaCvVersionPublicationDto,
   PrepareNodiaCvPdfDto,
@@ -373,14 +374,15 @@ export class NodiaCvPdfVersionsUseCase {
       if (previous) {
         if (previous.request_hash !== hash)
           cvGenerationError('idempotency_conflict');
-        return this.version(manager, owner, previous.version_id);
+        return this.replayVerifiedSave(manager, owner, previous.version_id, input);
       }
 
       const [primary, alternate] = await this.verifiedLocales(manager, owner, input);
       const { draft, pdf, locale } = primary;
 
       const existing = await this.store.versionByArtifact(manager, owner, pdf.id);
-      let id: string;
+      const id = existing?.id ?? randomUUID();
+      let version: NodiaCvSavedVersionDto;
       if (existing) {
         if (
           (input.name !== undefined && existing.name !== input.name) ||
@@ -388,13 +390,12 @@ export class NodiaCvPdfVersionsUseCase {
           existing.alternate_artifact_id !== (alternate?.pdf.id ?? null)
         )
           cvGenerationError('version_already_saved');
-        id = existing.id;
+        version = await this.replayVerifiedSave(manager, owner, id, input);
       } else {
         if (alternate && await this.store.versionByArtifact(manager, owner, alternate.pdf.id))
           cvGenerationError('version_already_saved');
         if (input.name !== undefined)
           await this.assertVersionNameAvailable(manager, owner, input.name);
-        id = randomUUID();
         await this.store.insertVersion(manager, draft, pdf, {
           id,
           name: input.name,
@@ -405,9 +406,13 @@ export class NodiaCvPdfVersionsUseCase {
         });
         if (alternate)
           await this.store.putLocale(manager, owner, id, alternate.locale, alternate.pdf, false);
+        version = {
+          ...await this.version(manager, owner, id),
+          ...(alternate ? { alternate_sha256: alternate.pdf.sha256 } : {}),
+        };
       }
       await this.store.addReceipt(manager, owner, input.request_key, id, hash);
-      return this.version(manager, owner, id);
+      return version;
     }));
   }
 
@@ -636,6 +641,25 @@ export class NodiaCvPdfVersionsUseCase {
     if (revision !== undefined && source.content_revision !== revision)
       cvGenerationError('stale_version');
     return source;
+  }
+
+  private async replayVerifiedSave(
+    manager: EntityManager,
+    owner: string,
+    id: string,
+    input: SaveNodiaCvVersionDto,
+  ): Promise<NodiaCvSavedVersionDto> {
+    // Locale updates lock this same row before changing either PDF.
+    await this.savedSource(manager, owner, id, undefined, true);
+    const version = await this.version(manager, owner, id);
+    const alternateLanguage = version.available_languages.find(language => language !== version.language);
+    if (version.sha256 !== input.sha256 || Boolean(alternateLanguage) !== Boolean(input.alternate))
+      cvGenerationError('stale_version');
+
+    if (!input.alternate || !alternateLanguage) return version;
+    const alternate = await this.version(manager, owner, id, alternateLanguage);
+    if (alternate.sha256 !== input.alternate.sha256) cvGenerationError('stale_version');
+    return { ...version, alternate_sha256: alternate.sha256 };
   }
 
   private async versionReceipt(manager: EntityManager, owner: string, key: string, hash: string) {

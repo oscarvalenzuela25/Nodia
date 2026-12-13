@@ -33,6 +33,7 @@ import {
   NodiaCvNextVersionNumberDto,
   NodiaCvPreparedPdfDto,
   NodiaCvSavedPreviewDto,
+  NodiaCvSavedVersionDto,
   NodiaCvVersionDetailDto,
   NodiaCvContentRevisionDto,
   NodiaCvVersionContentDto,
@@ -287,7 +288,7 @@ export class NodiaCvPdfVersionsController {
 
   @Post('versions')
   @Header('Cache-Control', privateResponse)
-  @ApiCreatedResponse({ type: NodiaCvVersionDetailDto })
+  @ApiCreatedResponse({ type: NodiaCvSavedVersionDto })
   @ApiConflictResponse({
     description:
       'The draft or digest changed, a name conflicts, or the request key belongs to a different save.',

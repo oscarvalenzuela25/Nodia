@@ -15,7 +15,7 @@ const blockSchema = z.object({
   startsEntry: z.boolean().optional(),
   trailingDate: z.boolean().optional(),
 });
-const publicCvSchema = z.object({
+export const publicCvSchema = z.object({
   language,
   available_languages: z.array(language).min(1).max(2),
   template: cvPdfTemplateSchema,
@@ -24,7 +24,9 @@ const publicCvSchema = z.object({
     blocks: z.array(blockSchema).min(1).max(384),
     missing_contact: z.boolean(),
   }),
-  markdown: z.string().min(1).max(48_000),
+  // Exported Markdown is derived from the bounded document and includes
+  // link destinations and escapes that do not count toward PDF text capacity.
+  markdown: z.string().min(1),
 }).refine(cv =>
   cv.document.language === cv.language &&
   cv.available_languages.includes(cv.language) &&
