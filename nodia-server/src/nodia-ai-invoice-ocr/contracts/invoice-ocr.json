@@ -56,6 +56,30 @@
           "additionalProperties": false,
           "properties": {
             "action": {
+              "const": "request"
+            },
+            "analysis_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "provider_name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "\\S"
+            }
+          },
+          "required": [
+            "action",
+            "analysis_id",
+            "provider_name"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "action": {
               "const": "read"
             },
             "analysis_id": {
@@ -80,7 +104,8 @@
         "attachment_id": {},
         "compare_prices": {},
         "analysis_id": {},
-        "provider_id": {}
+        "provider_id": {},
+        "provider_name": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "\\S" }
       }
     },
     "InvoiceOcrResult": {

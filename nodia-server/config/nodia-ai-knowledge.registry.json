@@ -5831,7 +5831,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/build-nodia-ai-context.use-case.ts",
-          "sha256": "7eb012a5855c05bdbfed3a09ddca4fd1c99404521cc5e07d6dad3ff9f461c5eb"
+          "sha256": "92189800572522c708b0823b2aa0c19e048010cc9bd1ddc9b8883cf833c19e64"
         },
         {
           "path": "nodia-server/src/nodia-ai-context/use-case/prepare-nodia-ai-admission.use-case.ts",
@@ -5883,7 +5883,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/use-case/build-nodia-ai-invoice-ocr-tool.use-case.ts",
-          "sha256": "9d98d681558ee4fb1cd7a4476753b62f4d074fdeb5574231e6303eddba89c486"
+          "sha256": "85c3ee59fc15fd0081750a4b3ea3ec025f8885ccc584379abcdf5f6cd4a83850"
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/use-case/process-nodia-ai-invoice-ocr-stage.use-case.ts",
@@ -5891,7 +5891,7 @@
         },
         {
           "path": "nodia-server/src/nodia-ai-invoice-ocr/use-case/snapshot-nodia-ai-invoice-ocr.use-case.ts",
-          "sha256": "0bb10ecb191b9a98b82068c6978fcde7bbca647c36de68edc08207dc504fe8cd"
+          "sha256": "3ea7799d5cb9fcf3035aa293b31f79bcd5e703501fc5ade845e11b4c1ce7b6c7"
         },
         {
           "path": "nodia-server/src/nodia-ai-runtime/use-case/checkpoint-nodia-ai-job.use-case.ts",
@@ -5911,14 +5911,14 @@
         }
       ],
       "input_schema": {
-        "path": "docs/evidence/api-ocr-conversation-r01.schema.json",
+        "path": "docs/evidence/gemini-ocr-provider-resolution-r01.schema.json",
         "definition": "InvoiceOcrInput",
-        "sha256": "2230729e212f11d2a64e2241b9b6d8b31007ca2598bfa22edf2e5405cab78f95"
+        "sha256": "9dfe8789ba27c272a352a6c3a71d4460189a51cb56c60d1e65777ab5cff4cffb"
       },
       "output_schema": {
-        "path": "docs/evidence/api-ocr-conversation-r01.schema.json",
+        "path": "docs/evidence/gemini-ocr-provider-resolution-r01.schema.json",
         "definition": "InvoiceOcrResult",
-        "sha256": "2230729e212f11d2a64e2241b9b6d8b31007ca2598bfa22edf2e5405cab78f95"
+        "sha256": "9dfe8789ba27c272a352a6c3a71d4460189a51cb56c60d1e65777ab5cff4cffb"
       },
       "evidence_paths": [
         "docs/evidence/nodia-ai-invoice-ocr-integration-review-20261025-r01.json",
@@ -9147,8 +9147,8 @@
         {
           "capability_id": "nodia_invoices_ocr",
           "revision": 1,
-          "input_schema_sha256": "2230729e212f11d2a64e2241b9b6d8b31007ca2598bfa22edf2e5405cab78f95",
-          "output_schema_sha256": "2230729e212f11d2a64e2241b9b6d8b31007ca2598bfa22edf2e5405cab78f95"
+          "input_schema_sha256": "9dfe8789ba27c272a352a6c3a71d4460189a51cb56c60d1e65777ab5cff4cffb",
+          "output_schema_sha256": "9dfe8789ba27c272a352a6c3a71d4460189a51cb56c60d1e65777ab5cff4cffb"
         }
       ],
       "required_module_routes": [

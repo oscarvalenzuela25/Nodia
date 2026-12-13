@@ -12,6 +12,20 @@ const { validate } = compileNodiaAiToolSchema({
   definition: 'InvoiceOcrResult',
   sha256: createHash('sha256').update(sourceJson).digest('hex'),
 });
+const validateInput = compileNodiaAiToolSchema({
+  sourceJson,
+  definition: 'InvoiceOcrInput',
+  sha256: createHash('sha256').update(sourceJson).digest('hex'),
+}).validate;
+
+it('accepts one explicit commercial provider identifier on the request', () => {
+  const request = { action: 'request', analysis_id: 'b3e5e6f3-6de9-4c27-8509-2b9d01acf5ed' };
+  expect(validateInput({ ...request, provider_id: '7' })).toBe(true);
+  expect(validateInput({ ...request, provider_name: 'Comercial A.+' })).toBe(true);
+  expect(validateInput({ ...request, provider_id: '7', provider_name: 'Comercial A.+' })).toBe(false);
+  expect(validateInput({ ...request, provider_name: '  ' })).toBe(false);
+  expect(validateInput(request)).toBe(false);
+});
 function result(mode: string, status: string) {
   const base = {
     status,

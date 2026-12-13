@@ -29,7 +29,7 @@ import {
   loadInvoiceOcrComparison,
   type InvoiceOcrComparableItem,
 } from '../compare-invoice-prices.js';
-import type { EntityManager } from 'typeorm';
+import { Raw, type EntityManager } from 'typeorm';
 import type { NodiaAiAuthorizedActor } from '../../nodia-ai/types/nodia-ai-authorization.types.js';
 import { isNodiaAiScopeVisible } from '../../nodia-ai-context/use-case/build-nodia-ai-context.use-case.js';
 import type {
@@ -61,6 +61,8 @@ export class SnapshotNodiaAiInvoiceOcrUseCase {
     )
       ocrInvalid();
     const manager = context.manager;
+    const providerName = typeof input.provider_name === 'string'
+      ? input.provider_name.trim() : null;
     let preparation: NodiaAiToolCall | null = null,
       original: NodiaAiJsonObject | null = null;
     if (input.action === 'request') {
@@ -71,18 +73,20 @@ export class SnapshotNodiaAiInvoiceOcrUseCase {
       );
       original = ocrObject(preparation.scope_manifest.invoice_ocr_snapshot);
       const consumed = preparation.scope_manifest.invoice_ocr_consumed_by;
-      if (
-        typeof input.provider_id !== 'string' ||
-        (consumed && consumed !== context.toolCallId)
-      )
+      if (consumed && consumed !== context.toolCallId)
         ocrInvalid('invoice_ocr_already_requested');
+      if (input.provider_name === undefined
+        ? typeof input.provider_id !== 'string'
+        : !providerName || Array.from(providerName).length > 255 || input.provider_id !== undefined)
+        ocrInvalid('invalid_tool_input');
       input = {
         ...input,
         business_id: original.business_id,
         attachment_id: ocrObject(original.source).attachment_id,
         compare_prices: original.compare_prices,
       };
-    } else if (input.action !== 'prepare') ocrInvalid('invalid_tool_input');
+    } else if (input.action !== 'prepare' || input.provider_name !== undefined)
+      ocrInvalid('invalid_tool_input');
     if (input.action === 'request' && !settled) {
       const existing: { id: string }[] = await manager.query(
         "SELECT id FROM nodia_ai_tool_calls WHERE run_id=$1 AND conversation_id=$2 AND tool_name=$3 AND state='completed' AND public_result->>'status'='requested' AND id<>$4 LIMIT 1",
@@ -257,12 +261,35 @@ export class SnapshotNodiaAiInvoiceOcrUseCase {
     }
     const providerId =
       typeof input.provider_id === 'string' ? input.provider_id : null;
-    const provider = providerId
+    let provider = providerId
       ? await manager.getRepository(Provider).findOne({
           where: { id: providerId, business_id: business.id },
           lock: { mode: 'pessimistic_read' },
         })
       : null;
+    if (providerName) {
+      const escapedName = providerName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const mention = new RegExp(`(?<![\\p{L}\\p{N}])${escapedName}(?![\\p{L}\\p{N}])`, 'iu');
+      const parts = await manager.getRepository(NodiaAiMessagePart).findBy({
+        message_id: run.user_message_id, conversation_id: chat.id, kind: 'text',
+      });
+      if (!parts.some(({ text }) => text !== null && mention.test(text)))
+        ocrInvalid('invoice_ocr_provider_not_explicit');
+      const matches = await manager.getRepository(Provider).find({
+        where: {
+          business_id: business.id,
+          is_active: true,
+          name: Raw((column) => `lower(btrim(${column})) = lower(:selectedProviderName)`, {
+            selectedProviderName: providerName,
+          }),
+        },
+        order: { id: 'ASC' },
+        take: 2,
+        lock: { mode: 'pessimistic_read' },
+      });
+      if (matches.length !== 1) ocrInvalid('invoice_ocr_provider_not_unique');
+      provider = matches[0];
+    }
     if (
       (providerId && !provider) ||
       (provider &&
@@ -283,7 +310,7 @@ export class SnapshotNodiaAiInvoiceOcrUseCase {
       input_through_seq: run.input_through_seq,
       retention_epoch: run.retention_epoch,
       business_id: business.id,
-      provider_id: providerId,
+      provider_id: provider?.id ?? null,
       provider_fields: provider
         ? invoiceOcrProviderFields(provider.fields)
         : null,
@@ -331,8 +358,9 @@ export class SnapshotNodiaAiInvoiceOcrUseCase {
     fresh = true,
   ) {
     const snapshot = ocrObject(receipt.scope_manifest.invoice_ocr_snapshot);
+    const { provider_name: providerName, ...input } = receipt.arguments;
     const current = await this.capture(
-      receipt.arguments,
+      providerName === undefined ? input : { ...input, provider_id: snapshot.provider_id },
       {
         ...context,
         runId: receipt.run_id,
