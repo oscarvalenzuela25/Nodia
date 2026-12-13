@@ -1,4 +1,5 @@
 import { styled } from "@mui/material/styles";
+import { productBrandStyle } from "@nodia/ui-preferences/product-brand";
 import { Link } from "react-router";
 
 export const Frame = styled("div")(({ theme }) => ({
@@ -27,16 +28,11 @@ export const Header = styled("header")(({ theme }) => ({
   [theme.breakpoints.up("md")]: { paddingInline: theme.spacing(4) },
 }));
 
-export const Brand = styled(Link)(({ theme }) => ({
+export const Brand = styled(Link)(productBrandStyle, ({ theme }) => ({
   display: "inline-flex",
   alignItems: "center",
   minBlockSize: 44,
-  gap: theme.spacing(1),
-  color: theme.palette.text.primary,
   textDecoration: "none",
-  fontSize: theme.typography.pxToRem(18),
-  fontWeight: 700,
-  "& svg": { color: theme.palette.primary.main },
   "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 3 },
 }));
 

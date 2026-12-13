@@ -61,7 +61,7 @@ Comprobar que la caché contiene sólo módulos públicos con huella.
 | P08 · DBML vivo | Abrir con `Alt+E`. Editar texto válido e inválido y aplicar por blur/guardar. Renombrar con IDs existentes, cambiar entre documento y borrador con una carga pendiente y deshacer el lote. | El texto inválido conserva el modelo y presenta línea/columna. Una edición válida actualiza sólo la proyección DBML y conserva el resto del documento. Un resultado obsoleto queda descartado. |
 | P09 · Importar | Importar JSON, .ddb, DBML y DDL por archivo/pegado según motor y menú. Probar anexar, reemplazar y archivo que falla validación. Para Oracle, abrir por formato histórico. | El efecto visible coincide con lo confirmado. El origen queda intacto ante error. Comparar referencias, tipos y restricciones después de cada conversión; registrar diferencias por dialecto. |
 | P10 · Exportar | En un esquema pequeño, exportar SQL, JSON, DBML, Mermaid, Markdown, PNG, JPEG, SVG, PDF y los generadores de ORM. Copiar PNG. Generar datos SQL/JSON/CSV para una selección de tablas. | El archivo se descarga y resulta usable en su lector. La vista, el tipo y la estructura corresponden al alcance del formato. Se conservan cantidades, escapes y límites de generación comprobados. |
-| P11 · Preferencias | Cambiar idioma, preset y modo con inspector o DBML abierto. Recargar. Probar ES/EN, RTL, claves históricas, overrides por URL y ventanas de 320 a 1440 px. | La preferencia válida persiste por origen. El canvas, borrador, selección y foco mantienen su estado. Verificar el contrato de tokens y navegadores del [Plan 120, §5](../mvp/120-nodia-db-migration-plan.md#5-apariencia-idioma-y-modern-web-guidance). |
+| P11 · Preferencias | Cambiar idioma, preset y modo con inspector o DBML abierto. Desde una página de Client, elegir otro preset y modo y entrar a DB por el acceso y por URL directa. Cambiar el modo en DB y volver al portal. Probar recarga, preferencia histórica, cookie inválida, override por URL y ventanas de 320 a 1440 px. | El título usa marca y paleta de producto. Idioma, paleta y modo aparecen en el orden de Client. El menú ofrece español e inglés. Portal y DB reflejan el preset y modo compartidos, con persistencia local en preview. El canvas, borrador, selección y foco mantienen su estado. Ver [Plan 120, §5](../mvp/120-nodia-db-migration-plan.md#5-apariencia-idioma-y-modern-web-guidance). |
 | P12 · Enlace histórico | Abrir `/?shareId=…` sin servicio y con un ID repetido. En laboratorio interceptar 200, 404, identidad distinta, caída, reintento y timeout. Crear una copia, recargarla y descargar JSON. | El lector deshabilitado no hace solicitudes. La copia confirmada conserva `loadedFromGistId`, recibe ID local nuevo y mantiene el tema al salir del enlace. Los fallos permiten importar un archivo. Separar los resultados simulados de cualquier prueba de un servicio real. |
 | P13 · Extensiones del legado | Usar SQL con error del parser y comprobar que el alcance de la aplicación publicada coincide con el editor autónomo. | El editor manual muestra el diagnóstico y conserva el borrador. IA, colaboración y guardado remoto constan en el inventario histórico. |
 
@@ -112,6 +112,10 @@ y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
 [Recibo y límites del ensayo](../evidence/nodia-db-preview-20261212.md).
 
 ## Rendimiento y evidencia
+
+La [prueba comparativa de los sitios publicados](../evidence/nodia-db-parity-live-20261212.md)
+registra resultados por familia de función. La [ronda del candidato](../evidence/nodia-db-navigation-20261212.md)
+verifica navegación, marca, apariencia entre hosts e idioma.
 
 - Usar `scale-100.json` y `scale-500.json`, tres pasadas
   por volumen con caché HTTP desactivada, mismo navegador y viewport.

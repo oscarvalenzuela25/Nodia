@@ -1,5 +1,7 @@
 # Noticias — catálogo y política de fuentes
 
+> Catálogo histórico. [Retiro de Noticias](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
+
 ## Catálogo del corte personal — 2026-11-18
 
 El usuario aprobó implementar el circuito personal de

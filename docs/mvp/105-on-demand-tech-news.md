@@ -1,7 +1,8 @@
 # Noticias de tecnología, programación e IA bajo demanda
 
-> Seguimiento de implementación futura: `NEWS-001` en [TODO central](TODO.md).
-> La especificación, opciones y diseño se retoman desde este plan y sus dependencias.
+> Noticias se retiró de Client y Server en el candidato del 2026-12-12.
+> [Alcance del retiro y comprobaciones](#20-retiro-de-noticias--2026-12-12).
+> Las secciones 1 a 19 conservan las decisiones y pruebas de versiones anteriores.
 > Alcance aprobado para implementación: [Noticias personales §18](#18-plan-de-noticias-personales).
 > La [verificación local](#185-implementación-y-verificación-local) registra Client,
 > Server, PostgreSQL y el actualizador de CD aislado.
@@ -1113,3 +1114,35 @@ llevaron a Login con cero consultas de Noticias. Una sesión sintética validada
 abrió Mis noticias y la acción Conectar DEV sin registrar una clave real.
 La adopción se comprueba por separado de NEWS-001. Los cortes RSS de §8–§16
 conservan valor histórico.
+
+## 20. Retiro de Noticias — 2026-12-12
+
+La ruta `/news` pasa a la página 404 de Client. El menú, Inicio y el catálogo
+demo dejan de mostrar Noticias. Si el acceso rápido de demo apuntaba a
+Noticias, muestra Teacher y permite guardar otra selección con la revisión
+existente.
+
+Server retira el módulo NestJS, sus endpoints públicos y personales, las
+reglas de autorización, los adaptadores y la configuración específica.
+El módulo se exponía mediante rutas fijas y carecía de una asignación en
+el catálogo inicial. Se conserva la cadena de migraciones y los datos que
+puedan existir en `news_sources` y `news_personal_connections`. El retiro
+no requiere una migración ni revoca credenciales en los proveedores.
+
+Las fichas de Noticias quedan retiradas del catálogo de conocimiento.
+Los [casos de retiro](../QA/Noticias.md) comprueban la navegación, la
+recuperación del acceso rápido y la ausencia de los endpoints.
+
+Verificación local. El build de Server aplicó la cadena de 113
+migraciones en PostgreSQL 16 desechable. Las dos tablas históricas
+quedaron fuera del registro de entidades. La API compilada respondió
+200 en health y 404 en las ocho operaciones antiguas de Noticias.
+Pasaron las 36 pruebas de política HTTP y 43 pruebas de Client en
+cinco archivos sobre sesión, rutas y almacenamiento de demo.
+
+Chrome abrió el Inicio demo con una copia sintética de la selección
+anterior. Mostró Teacher, guardó una selección de Nodia CV y preservó
+un registro de control de otro almacén de IndexedDB. La visita a
+`/news/` mostró la página 404. Con una cuenta `super_admin` de laboratorio y
+un verificador de Google simulado, el menú de escritorio y el drawer a
+390 px omitieron Noticias. La ruta antigua mostró 404 con la sesión activa.

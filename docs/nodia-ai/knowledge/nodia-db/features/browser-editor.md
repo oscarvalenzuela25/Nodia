@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 11,
+  "revision": 12,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "DB-07 verificó con datos sintéticos la cancelación y el reintento del permiso de escritura de Chrome y la selección repetida de ZIP desde disco en Safari. La lectura remota sigue desactivada. Piloto real y publicación pendientes."
+    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. Hay diferencias de plantillas, reversión JSON y enlaces con el sitio anterior."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -31,7 +31,9 @@
       "docs/evidence/nodia-db-editor-dbml-20261212.md",
       "docs/evidence/nodia-db-formats-20261212.md",
       "docs/evidence/nodia-db-compatibility-20261212.md",
-      "docs/evidence/nodia-db-preview-20261212.md"
+      "docs/evidence/nodia-db-preview-20261212.md",
+      "docs/evidence/nodia-db-parity-live-20261212.md",
+      "docs/evidence/nodia-db-navigation-20261212.md"
     ],
     "notes": "Chrome, Firefox y WebKit restauraron cuatro diagramas y una plantilla entre previews sin duplicados. El ensayo se limitó a datos sintéticos."
   },
@@ -118,3 +120,4 @@ al formato anterior en los casos de traslado.
 | 9 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Traslado ZIP sintético verificado sin acceder a perfiles reales |
 | 10 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Carpeta física en Chrome y ZIP en memoria en Safari. Selección manual en Safari pendiente |
 | 11 | [Ensayo en preview](../../../../evidence/nodia-db-preview-20261212.md) | Permiso de escritura en Chrome y selección de ZIP desde disco en Safari verificados con datos sintéticos |
+| 12 | [QA del candidato](../../../../evidence/nodia-db-navigation-20261212.md) | Acceso en demo y con sesión, paleta y modo compartidos y selector español/inglés verificados localmente. |

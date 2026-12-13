@@ -45,9 +45,9 @@
   monorepo. La entrada normal es el dominio indicado. Se conserva la
   identidad de los diagramas y los formatos que los usuarios ya pueden
   abrir, producir o compartir, según las dependencias comprobadas en DB-00.
-- Usar los mismos presets, tokens y controles de Nodia para tema, modo e
-  idioma. Cada origen mantiene sus preferencias de navegador. Conservar
-  las opciones de idioma existentes en Nodia DB.
+- Usar la marca, los presets, los tokens y los controles de Nodia.
+  Compartir paleta y modo entre el portal y Nodia DB en el mismo
+  navegador. Ofrecer español e inglés en el orden de Client. Ver §5.
 - La reconstrucción del editor parte de sus flujos observables y de
   fixtures sintéticos. Registrar procedencia por familia de código, locales,
   plantillas, tipografías, iconos e imágenes antes de reutilizar material
@@ -79,7 +79,7 @@ están fijadas al SHA de §1.
 | P08 | Editor DBML bidireccional para tablas, relaciones y enums. Debounce de 500 ms y aplicación al salir/guardar. Diagnóstico con posición, borrador inválido recuperable, una operación undo por lote, conciliación de IDs y preservación de datos ajenos a la proyección. | `src/components/EditorSidePanel/DBMLEditor.jsx`, `src/components/CodeEditor/`, `src/utils/dbml/` |
 | P09 | Importar JSON y `.ddb`, DBML y SQL DDL por archivo/pegado donde se ofrece. SQL propone anexar y ofrece reemplazar. El parseo y las confirmaciones preceden a los cambios. Posición de errores y motor efectivo visibles. | `src/components/EditorHeader/Modal/{ImportDiagram,ImportSource,Modal}.jsx`, `src/utils/{validateSchema.js,importFrom/,importSQL/}` |
 | P10 | Exportar SQL, DBML, JSON, Mermaid, Markdown, PNG, JPEG, SVG, PDF y copiar PNG. Generar Prisma, Drizzle, TypeScript, TypeORM, Laravel Eloquent, Django, SQLAlchemy y Kysely. Exportar datos sintéticos SQL/JSON/CSV con selección de tablas, cantidad, opciones, vista previa, copia y descarga. | `src/components/EditorHeader/ControlPanel.jsx`, `src/components/EditorHeader/Modal/SeedDataModal.jsx`, `src/utils/{exportSQL/,exportAs/,mockData/}` |
-| P11 | El selector ofrece 51 idiomas en el código legado. Conservar sus catálogos, alias y RTL efectivo, controles de tema y modo, y parámetros documentados de presentación. | `src/i18n/i18n.js`, `src/i18n/utils/rtl.js`, `src/context/{SettingsContext,LayoutContext}.jsx`, `src/utils/queryConfig.js` |
+| P11 | El selector ofrece 51 idiomas en el código legado, con alias y RTL. El alcance vigente del nuevo editor usa español e inglés, más los controles de tema, modo y parámetros de presentación de §5. | `src/i18n/i18n.js`, `src/i18n/utils/rtl.js`, `src/context/{SettingsContext,LayoutContext}.jsx`, `src/utils/queryConfig.js` |
 | P12 | La ruta `/?shareId=…` consume un snapshot si responde el servicio Gist. El código contiene diálogo de compartir/actualizar/revocar y opciones de embed, y un adaptador remoto cuyo valor predeterminado es localhost:5000. La distribución autónoma auditada carece de una acción que abra el diálogo. Comprobar qué ruta y servicio se emplean en el entorno usado para paridad. | `src/api/gists.js`, `src/components/EditorHeader/Modal/Share.jsx`, `src/components/Workspace.jsx`, `src/config/.envs.js`, `.env.sample` |
 | P13 | Importación SQL con IA tras fallo del parser depende de `importSqlWithAi`. El árbol normal usa el valor vacío de `ExtensionsContext`. Colaboración y funciones `cloudLoad/cloudSave` también dependen de una integración externa; `CollabContext` aporta operaciones vacías en este árbol. Verificar si existe una distribución con estas extensiones antes de clasificarlas como funciones operativas. | `src/components/EditorHeader/Modal/Modal.jsx`, `src/context/{ExtensionsContext,CollabContext}.jsx`, `src/utils/importAiDiagram.js`, `src/providers/AppProviders.jsx` |
 
@@ -335,16 +335,26 @@ entregar y ensayar una restauración explícita antes de promover.
   para ES/EN donde aplica. En DB migrar `settings.mode` al restaurar
   una copia legada. Probar guardado fallido y volver al valor anterior
   con el editor intacto.
-- La UI nueva nace en ES y EN con las claves por namespace de Client.
-  Cargar el locale legado bajo demanda. Construir una tabla explícita
-  por ID de selector, recursos, etiqueta **lang** y dirección. Probar
-  `cz`, `jp`, `tm`, `sv`, `pt-BR`, `zh`, `zh-TW` y
-  `pa-PK`, además de los RTL del legado. Resolver alias a un tag
-  válido y acordar fallback por clave nueva cuando falta traducción.
-  Mantener formato de diagramas y SQL independientemente del idioma.
-  Verificar portales MUI/Emotion con **dir** correcto y coordenadas
-  estables en el lienzo. Alternar las tres preferencias con el
-  inspector o DBML abiertos conserva selección, texto, foco y undo.
+- Desde el 2026-12-12, mostrar el selector de idioma antes de paleta y
+  modo, con la separación responsive de Client. El menú ofrece
+  español e inglés, en ese orden. Si el idioma local ya no está
+  disponible, usar el idioma compatible del navegador o español.
+  El formato de diagramas, los textos escritos por el usuario y el SQL
+  se conservan independientemente del idioma de interfaz.
+- La cabecera usa la tipografía y el degradado de producto de CV,
+  AI y Teacher. Client coloca el acceso público de Nodia DB
+  inmediatamente después de Inicio en su navegación demo y con sesión.
+  Ambos accesos tienen nombre accesible y tooltip.
+- Los hosts HTTPS del portal y Nodia DB comparten `themeId` y
+  `themeType` mediante una [cookie de dominio](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie).
+  Una elección compartida válida tiene prioridad al entrar y al volver
+  a la pestaña. El portal puede inicializarla al leer una preferencia
+  guardada con anterioridad. `?theme=light|dark` afecta sólo la vista
+  del editor. Las previews mantienen su almacenamiento local.
+  Alternar preferencias con el inspector o DBML abiertos conserva
+  selección, texto, foco y undo. La [ADR-131](../architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md)
+  fija el alcance de los valores compartidos.
+  [Pruebas del candidato](../evidence/nodia-db-navigation-20261212.md).
 - Leer [DESIGN.md](../../nodia-client/DESIGN.md) y las
   [skills de Client](../../nodia-client/AGENTS.md#skills-locales-y-prioridad-sobre-superpowers)
   antes de diseñar la interfaz. Aplicar la
@@ -647,9 +657,9 @@ El relevo efectivo entre versiones se probó en el laboratorio local.
 
 ### DB-07 — Traslado piloto, promoción y cierre
 
-El 2026-12-12 el usuario autorizó pruebas sintéticas y un PR aislado
-a master para revisión. Quedan fuera la fusión, los cambios de protección,
-los perfiles reales, DNS y producción.
+El 2026-12-12 se ensayó el traslado sintético y luego se autorizó un
+piloto sobre una copia, la protección de master, la fusión del PR
+aislado y la publicación. Una autorización posterior conectó el dominio.
 
 - [x] Ensayar el traslado ZIP sintético entre orígenes de preview con
   restauración repetida, reapertura y recuperación ante errores.
@@ -665,12 +675,16 @@ los perfiles reales, DNS y producción.
   desde disco dos veces. En Chrome se canceló y volvió a solicitar el
   permiso desde Guardar, verificando el archivo antes y después.
   [Evidencia de ambas pruebas](../evidence/nodia-db-preview-20261212.md).
-- [ ] Con autorización para datos reales, ejecutar §4.2 y registrar
-  comparación, recuperación y decisión del piloto antes de promover.
-- [ ] Verificar la protección de master y volver a comprobar DNS al
-  promover. Validar el SHA exacto de master, desplegar, asociar
-  DNS y ejecutar humos desde **db.nodia-tools.cv**. Registrar
-  resultados y mantener acceso al origen previo durante la convivencia.
+- [x] Ensayar §4.2 en un entorno local sobre una copia de carpeta.
+  El ensayo comprobó la integridad del original, la restauración y
+  la exportación inversa de esa copia. El traslado de un perfil
+  completo al dominio definitivo sigue pendiente.
+- [x] Proteger master, fusionar el PR 214 y publicar `198b69466`.
+  Se asoció [db.nodia-tools.cv](https://db.nodia-tools.cv) y se
+  comprobó HTTPS, el artefacto y la reapertura de un diagrama sintético.
+  [Entrega de Pages](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49040491165).
+- [ ] Verificar la reversión para diagramas creados en el editor nuevo.
+  Mantener el acceso al origen previo durante la convivencia.
 - [ ] Actualizar progreso, QA y notas de operación junto con las
   fichas de contexto. Anotar navegadores/dependencias pendientes,
   errores recuperados y limpieza de entorno de prueba. Revisar
@@ -681,6 +695,11 @@ los perfiles reales, DNS y producción.
 
 ## 8. Matriz de aceptación para la implementación
 
+El [comparativo en los sitios publicados](../evidence/nodia-db-parity-live-20261212.md)
+registra paridad parcial. El ZIP probado se recuperó del origen
+anterior en el editor nuevo. La reversión por JSON falló. Conservar
+ambos orígenes durante el cierre de las brechas de datos y funciones.
+
 Ejecutar la [suite de Nodia DB](../QA/nodiaDB.md) y registrar SHA
 legado y candidato, URL, perfil, navegador, datos de prueba, acción,
 esperado, observado y evidencia. Ejecutar por entradas normales. El
@@ -690,7 +709,7 @@ desechables y el artefacto estático de la aplicación.
 | Suite | Ejecución mínima y criterio de cierre |
 | --- | --- |
 | QA-ROUTE | Abrir y refrescar cada ruta de §3.3, volver/avanzar y abrir UUID inexistente, plantilla y archivo con espacios, acentos y signo %. Validar 404, permiso y error recuperable. Probar presentación URL con **theme** y `hide*`, incluidos enlaces directos. |
-| QA-PREF | Recorrer el catálogo de presets × dos modos con pruebas de tokens/contraste. QA visual con Nodia y dos presets representativos en 320/390/599/600/900/1440 px, 200 % y ES/EN/RTL. Cambiar preferencias con borrador de formulario y DBML abierto, lanzar recarga en frío, forzar storage inválido y error de escritura. Confirmar la configuración histórica y sus cambios en el portal original. |
+| QA-PREF | Recorrer los presets y modos con pruebas de tokens/contraste. Probar ES/EN y 320/390/599/600/900/1440 px. Guardar una paleta en el portal, abrir DB desde Inicio y por URL, y comprobar ambos modos y el regreso. Verificar el override de URL, almacenamiento inválido y borrador abierto. Comparar marca, orden y separación de los selectores con Client. |
 | QA-DATA | Abrir, guardar, guardar como, copiar y borrar una copia sintética. Comparar ZIP legado, JSON de carpeta y formatos antiguos. Repetir misma importación, conflicto de ID, ZIP inválido, permisos concedido/denegado/revocado, cuota y dos pestañas. Repetir con sitio sin red después de cargar. Verificar Firefox/Safari con fallback y Chromium con carpeta. Probar que la restauración protege original, destino y conteos. |
 | QA-EDIT | Crear `accounts` y `orders`; PK/FK compuestas, índices y constraint única, tipos, dominios, enums, vista y joins, nota y área. Cambiar el motor y validar conversiones. Eliminar campo referenciado y probar undo/redo y Timeline. Zoom, pan, selección rectangular, caja móvil y reordenar/enlazar por teclado y click/tap sin drag. Validar acciones peligrosas sólo tras confirmación. |
 | QA-DBML | Editar desde lienzo y desde DBML. Validar formato malformado, debounce/blur/guardar, un undo por lote, renombre con mismo ID, FK compuesta, contenido fuera de proyección y un cambio de documento con worker o import pendiente. Se recupera el borrador inválido y el lienzo conserva su último documento válido. |

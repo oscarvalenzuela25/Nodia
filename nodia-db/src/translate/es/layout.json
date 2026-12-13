@@ -10,7 +10,8 @@
   "theme_mode_changed": "Modo de color actualizado",
   "toggle_language": "Cambiar idioma",
   "toggle_language_label": "{{language}} · Cambiar idioma",
-  "language_english_fallback": "{{language}} (interfaz en inglés)",
+  "language_es": "español",
+  "language_en": "inglés",
   "language_changed": "Idioma actualizado",
   "language_save_error": "No se pudo cambiar el idioma"
 }

@@ -36,7 +36,9 @@ vi.mock("../../modules/rentals/pages/DemoRentalReservations", () => ({ default: 
 vi.mock("../../modules/rentals/pages/RentalReservations", () => ({ default: () => <h1>Private rentals</h1> }));
 vi.mock("../../modules/teacher/pages/Teacher", () => ({ default: () => <p>Private Teacher</p> }));
 vi.mock("../../modules/teacher/pages/TeacherNew", () => ({ default: () => <p>Private generator</p> }));
-vi.mock("../../modules/news/pages/News", () => ({ default: () => <p>Private news</p> }));
+vi.mock("../../modules/notifications/pages/NotificationSettings/NotificationSettings", () => ({
+  default: () => <p>Private notifications</p>,
+}));
 vi.mock("../../modules/auth/pages/Login", () => ({
   default: function LoginFixture() {
     const signIn = useGoogleSignIn();
@@ -153,7 +155,6 @@ describe("public demo route boundary", () => {
 
   it.each([
     ["/tools/nodia-ai?from=menu#preview", "/nodia-ai", "/nodia-ai"],
-    ["/news/", "/news/", "/news"],
     ["/nodia-teacher", "/nodia-teacher", "/nodia-teacher"],
     ["/nodia-teacher/new", "/nodia-teacher/new", "/nodia-teacher/new"],
     ["/nodia-teacher/private-plan", "/nodia-teacher/private-plan", "/nodia-teacher"],
@@ -190,38 +191,46 @@ describe("public demo route boundary", () => {
     expect(transport.mock.calls[0][0].url).toContain("/authorization/context");
   });
 
-  it("returns a validated user to News and restores the preview on sign-out", async () => {
-    openRoute("/news");
+  it("returns a validated user to Notifications and restores the preview on sign-out", async () => {
+    openRoute("/notifications");
     await userEvent.click(await screen.findByRole("link", { name: "Iniciar sesión" }));
     await screen.findByRole("heading", { name: "Login fixture" });
 
     act(() => {
       useAuthStore.getState().login({ token: "synthetic", expiresAt: Date.now() + 900_000, user: { id: "visitor-test", name: "Synthetic visitor" } });
     });
-    expect(await screen.findByText("Private news")).toBeVisible();
-    expect(memory.state.location.pathname).toBe("/news");
+    expect(await screen.findByText("Private notifications")).toBeVisible();
+    expect(memory.state.location.pathname).toBe("/notifications");
 
     act(() => useAuthStore.getState().logout());
     expect(await screen.findByRole("link", { name: "Iniciar sesión" })).toBeVisible();
-    expect(screen.queryByText("Private news")).not.toBeInTheDocument();
+    expect(screen.queryByText("Private notifications")).not.toBeInTheDocument();
   });
 
   it("keeps recovery distinct from visiting anonymously", () => {
     useAuthStore.getState().login({ token: "synthetic", expiresAt: Date.now() + 900_000, user: { id: "visitor-test", name: "Synthetic visitor" } });
     useAuthStore.getState().setSessionStatus("unavailable");
-    openRoute("/news");
+    openRoute("/notifications");
 
     expect(screen.getByRole("alert")).toBeVisible();
     expect(screen.queryByRole("link", { name: "Iniciar sesión" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Private news")).not.toBeInTheDocument();
+    expect(screen.queryByText("Private notifications")).not.toBeInTheDocument();
     expect(transport).not.toHaveBeenCalled();
   });
 
   it("restores the existing anonymous redirect with the switch off", async () => {
     vi.stubEnv("VITE_DEMO_MODE", "false");
-    openRoute("/news");
+    openRoute("/notifications");
     expect(await screen.findByRole("heading", { name: "Login fixture" })).toBeVisible();
     expect(memory.state.location.pathname).toBe("/login");
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  it.each(["true", "false"])("retires the old News URL when demo mode is %s", async (demoMode) => {
+    vi.stubEnv("VITE_DEMO_MODE", demoMode);
+    openRoute("/news");
+    await waitFor(() => expect(memory.state.location.pathname).toBe("/404"));
+    expect(await screen.findByText("404", { exact: true })).toBeVisible();
     expect(transport).not.toHaveBeenCalled();
   });
 });

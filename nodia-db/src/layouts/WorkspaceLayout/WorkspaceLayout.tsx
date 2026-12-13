@@ -1,4 +1,3 @@
-import SchemaOutlined from "@mui/icons-material/SchemaOutlined";
 import { useTranslation } from "react-i18next";
 import { Outlet, useSearchParams } from "react-router";
 import AppearanceControls from "../../preferences/AppearanceControls";
@@ -15,7 +14,6 @@ export default function WorkspaceLayout() {
       {getSurfaceVisibility(search, "header") === "visible" && (
         <Header>
           <Brand to="/">
-            <SchemaOutlined aria-hidden />
             {t("app_name")}
           </Brand>
           <AppearanceControls />

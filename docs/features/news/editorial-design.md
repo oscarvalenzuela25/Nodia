@@ -1,5 +1,7 @@
 # Noticias — propuesta de diseño editorial
 
+> Diseño histórico. [Retiro de Noticias](../../mvp/105-on-demand-tech-news.md#20-retiro-de-noticias--2026-12-12).
+
 La vista personal sigue el recorrido aprobado para implementación del
 [Plan105 §18.1](../../mvp/105-on-demand-tech-news.md#181-primera-visita-y-acciones).
 El shell, la navegación canónica y el tema dan continuidad al trabajo anterior.
