@@ -8,8 +8,11 @@
 > La migración consta de ocho etapas, `DB-00` a `DB-07`. DB-05 verificó
 > el trabajo local tras perder la red y el contrato de enlaces con
 > respuestas sintéticas. La lectura remota queda desactivada.
-> [DB-06](#db-06--encender-ci-y-ensayar-cloudflare) tiene la CI y el
-> ensayo de reversión. Falta confirmar la automatización desde Actions.
+> [DB-06](#db-06--encender-ci-y-ensayar-cloudflare) verificó la entrega
+> automática en Pages y ensayó la reversión. [DB-07](#db-07--traslado-piloto-promoción-y-cierre)
+> cubre el [ensayo sintético en preview](../evidence/nodia-db-preview-20261212.md),
+> la publicación del [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
+> y el [comparativo en el dominio canónico](../evidence/nodia-db-parity-live-20261212.md).
 > [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 > [Línea base DB-00](../evidence/nodia-db-legacy-baseline-20261212.md) ·
 > [Recibo DB-01](../evidence/nodia-db-frontend-shell-20261212.md) ·
@@ -755,10 +758,42 @@ piloto, verificar los registros DNS con permisos de lectura de la zona.
 
 ### DB-07 — Traslado piloto, promoción y cierre
 
-- [ ] Ensayar §4.2 con datos sintéticos y luego ejecutar el piloto
-  autorizado. Validar el SHA exacto de master, desplegar, asociar
-  DNS y ejecutar humos desde **db.nodia-tools.cv**. Registrar
-  resultados y mantener acceso al origen previo durante la convivencia.
+El 2026-12-12, después del ensayo sintético, el usuario autorizó un
+piloto con copia, la protección de master, la fusión del PR aislado y la
+publicación en Pages tras los controles. La asociación del dominio
+canónico se comprobó en el recorrido posterior.
+
+- [x] Ensayar el traslado ZIP sintético entre orígenes de preview con
+  restauración repetida, reapertura y recuperación ante errores.
+  [Resultados por navegador](../evidence/nodia-db-preview-20261212.md).
+- [x] Probar carpeta física sintética en Chrome, escritura, cambio
+  externo, reconexión tras reiniciar y nueva selección en otro origen.
+- [x] Probar en Safari nativo el aviso de carpeta no disponible,
+  restauración sintética en memoria, repetición y reapertura tras recargar.
+- [x] Abrir el [PR 214](https://github.com/oscarvalenzuela25/Nodia/pull/214)
+  desde master con los cambios de DB y sus dependencias.
+- [x] Completar los diálogos nativos de P03 de la [suite](../QA/nodiaDB.md)
+  con automatización de accesibilidad. En Safari se seleccionó el ZIP
+  desde disco dos veces. En Chrome se canceló y volvió a solicitar el
+  permiso desde Guardar, verificando el archivo antes y después.
+  [Evidencia de ambas pruebas](../evidence/nodia-db-preview-20261212.md).
+- [x] Piloto local de §4.2 sobre una copia de carpeta. Se comprobó la
+  integridad del original, la restauración doble, la exportación inversa
+  y la recuperación ante cuota agotada y ediciones concurrentes. Mantener
+  una vía por documento sin ID. Importar directamente y luego transferir
+  una exportación de carpeta del mismo original puede crear dos identidades.
+  Conservar la evidencia privada fuera de Git. Este piloto no cubre el
+  traslado de un perfil completo ni el dominio definitivo.
+- [x] Proteger master y fusionar el PR 214 en `198b69466`. El
+  [registro de la configuración de Ecommerce en el VPS](../../ops/production/README.md#configuración-de-ecommerce-y-validación-del-vps--2026-12-12)
+  permitió que la consulta inicial pasara en el
+  [segundo intento de CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/2).
+- [x] Comprobar la publicación de `198b69466` y su marcador de build
+  desde **db.nodia-tools.cv**. La prueba de importación inversa sigue
+  pendiente de una salida compatible. Mantener acceso al origen anterior
+  durante la convivencia.
+  [Publicación en Pages](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49040491165) ·
+  [Resultados del dominio canónico](../evidence/nodia-db-parity-live-20261212.md).
 - [ ] Actualizar progreso, QA y notas de operación junto con las
   fichas de contexto. Anotar navegadores/dependencias pendientes,
   errores recuperados y limpieza de entorno de prueba. Revisar

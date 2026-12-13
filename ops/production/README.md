@@ -1143,6 +1143,66 @@ catálogo no suplen esa evidencia. Actualizar primero el backend/esquema mediant
 el flujo de release autorizado y después calificar la selección exacta; no copiar
 recibos de laboratorio ni conceder disponibilidad desde Client. [verificación consolidada](../../docs/mvp/96-nodia-teacher-implementation-plan.md#verificación-local-y-diagnóstico-de-producción--2026-11-13).
 
+## Configuración de Ecommerce y validación del VPS · 2026-12-12
+
+El [intento 1 de CI](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/1)
+de `198b69466` se detuvo en la consulta inicial con `backend_status_failed`.
+La identidad restringida devolvió `installed_service_changed_or_overridden`.
+El inventario de la API incluía `60-ecommerce-storefront.conf`, instalado
+para el origen de la tienda. La unidad base y las extensiones registradas
+seguían en sus rutas. La comprobación falló antes de generar artefactos.
+
+El operador [refresh-storefront.py](refresh-storefront.py) registra
+exclusivamente la plantilla revisada de la API en `settings.json` mediante
+`ecommerce_storefront_dropin_sha256`. El updater verifica el archivo de
+entorno con metadatos de sistema, sin leer la credencial. Exige propietario
+y grupo root, modo 0600, archivo regular no vacío y ruta protegida. El
+worker y el registro de consumidores de IA conservan su inventario.
+El control se mantiene cerrado para cualquier otro nombre, contenido,
+unidad o permiso. El instalador inicial sin esta huella sigue rechazando
+la extensión. Revisar el inventario de `ai-runtime/register-consumers.py`
+antes de una futura reinstalación de esos consumidores.
+
+### Procedimiento histórico del operador
+
+La intervención ya se aplicó en el VPS. La integración en
+`development` registra el verificador y sus pruebas.
+El operador histórico conserva las huellas de los archivos revisados
+del commit [4023cd5a5](https://github.com/oscarvalenzuela25/Nodia/commit/4023cd5a590ca0c0c61e1d99ba294fb6989e955d).
+En ese recibo, `update-backend.py` corresponde a ese commit exacto.
+
+1. Verificar el estado real por SSH restringido y confirmar el rechazo
+   anterior. Contrastar la versión activa, la unidad y los archivos de
+   configuración mediante la sesión administrativa de confianza. No
+   extraer variables ni secretos. Verificar la huella del operador antes
+   de ejecutar sus bytes con Python aislado en la sesión autenticada.
+2. Preparar un directorio privado con los dos helpers `refresh-production-cd.py`
+   y `refresh-post-migration-cd.py`, el `update-backend.py` revisado y
+   `storefront-adoption.json`. El manifiesto de versión 1 lleva
+   `schema_version`, `expected_current` (source_sha, package_tree_sha256,
+   release_id) y `previous_assets` con los SHA-256 revisados de los cinco
+   archivos del updater y los cuatro del transporte. Verificar los bytes
+   contra la revisión desplegada antes de construir el manifiesto.
+3. Ejecutar primero con `--bundle DIRECTORIO --manifest-sha256 SHA256`.
+   Debe devolver `storefront_dry_run`. Sólo entonces repetir con
+   `--apply` para ese mismo paquete. Bajo ambos locks, el operador revisa
+   versión, integridad del árbol, operaciones previas, unidades, procesos
+   y API local. Guarda originales y manifiesto en el directorio privado
+   `storefront-refresh-<sha256>` del estado del updater. Reemplaza el
+   updater y su configuración, y verifica el receptor instalado y los PID
+   antes de guardar `receipt.json`. Ante un intento incompleto, inspeccionar
+   los originales y el estado efectivo bajo los mismos locks. No reenviar
+   la operación ni borrar el registro para permitir un reintento.
+4. Comprobar `deployment_ready`, `blocked=false`, versión y procesos
+   por la identidad de Actions. Cerrar la autorización temporal de sudo.
+   Reanudar la CI fallida cuando master conserve el SHA revisado.
+
+La intervención verificó la versión `78694c918` antes y después, con los
+mismos PID de API y worker. No se reiniciaron servicios ni se ejecutaron
+migraciones durante la corrección. El [intento 2](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49037381778/attempts/2)
+pasó la consulta inicial. El resultado de cada despliegue se acredita por
+separado con su recibo.
+
 ## Baseline de CD y configuraciones registradas de IA — 2026-11-13
 
 La promoción PR6 alcanzó master `7aa1da88`. El [run43362648327](https://github.com/oscarvalenzuela25/Nodia/actions/runs/43362648327)
