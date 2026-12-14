@@ -57,7 +57,10 @@ los helpers de primera instalación no son comandos de actualización rutinaria.
 El host debe estar preparado y ambas unidades disabled/inactive. Bundle:
 `configure-backend.py` y `defaults.json` privado, modo 0600, en
 `/home/nodia-admin/nodia-setup/backend/`. Los defaults incluyen sólo preferencias
-no secretas; no se versionan correo personal ni el archivo concreto en Git.
+no secretas; el correo personal y el archivo concreto quedan en custodia privada.
+Para el portal público, usar `"frontend_origins": ["https://nodia-tools.cv", "https://nodia-1ge.pages.dev"]`.
+Cada entrada es un origen HTTPS exacto. Las instalaciones existentes pueden
+seguir leyendo el campo singular `frontend_origin` de su configuración inicial.
 
 ```bash
 sudo python3 /home/nodia-admin/nodia-setup/backend/configure-backend.py \
@@ -735,6 +738,45 @@ Corte verificado del piloto (2026-11-10, America/Santiago): certificado público
 HTTP-01 externo, HTTPS externo con cadena/SAN IP validados, renovación simulada
 y última recarga exitosa. Ver [evidencia R01](../../docs/evidence/production-https-ip-20261110-r01.json).
 No interpretar este corte como garantía de futuras renovaciones ni como API lista.
+
+## Origen del login del portal
+
+El 13 de diciembre de 2026, el asset `apiPath-iR8yZ3eK.js` del portal
+`https://nodia-tools.cv/login` definía el API `https://166.0.112.187/api/v1`. El
+preflight de `/api/v1/auth/login` devolvió 204 sin
+`Access-Control-Allow-Origin` para el origen nuevo. El refresh sin cookie
+devolvió 403 `auth:invalid_origin`. Desde `https://nodia-1ge.pages.dev` se
+observó 204 con CORS y 401 `auth:session_expired` sin cookie. Nest usa
+la misma lista exacta en CORS y en el guard de login, refresh y logout.
+
+Para adoptar el dominio, abrir la sesión administrativa descrita en este
+manual y coordinar el reinicio fuera de un despliegue activo. Guardar el valor
+anterior de la lista de orígenes. Editar esta variable en
+`/etc/nodia/runtime.env` con `sudoedit /etc/nodia/runtime.env` y conservar el
+archivo root 0600.
+
+```dotenv
+AUTH_ALLOWED_ORIGINS="https://nodia-tools.cv,https://nodia-1ge.pages.dev"
+```
+
+Reiniciar `nodia-api.service` desde esa sesión. systemd carga la lista en
+el nuevo proceso y valida la configuración antes de iniciarlo. Mantener
+`VITE_API_URL=https://166.0.112.187/api/v1`. El vhost
+`api.nodia-tools.cv` atiende Ecommerce y devolvió 404 para el endpoint de
+sesión durante el diagnóstico.
+
+Desde Windows, ejecutar `python -B ops/production/check-external-api.py`
+después del arranque. El verificador exige preflight 204 y refresh anónimo
+401 con CORS exacto para ambos portales. También comprueba el rechazo de
+`db.nodia-tools.cv`. Si falla el arranque después del ajuste, restaurar
+la lista anterior y reiniciar el API en la misma ventana de operación.
+
+Para la aceptación funcional, confirmar `https://nodia-tools.cv` entre
+los orígenes JavaScript autorizados del Client ID del portal. Completar un
+login de Google y verificar que se pueda recuperar su sesión tras recargar.
+El diagnóstico HTTP se ejecutó sin cuenta ni cookie. La adopción en el VPS
+y la aceptación con sesión quedan pendientes.
+[Configuración de Google Identity](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
 
 ## Origen HTTPS de Nodia Ecommerce
 

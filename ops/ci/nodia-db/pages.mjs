@@ -7,6 +7,8 @@ import { promisify } from 'node:util';
 import { CdRejected, requireCd } from '../cd-github.mjs';
 
 export const project = 'nodia-db-editor';
+export const productionOrigin = 'https://db.nodia-tools.cv';
+export const buildMarkerPath = '/nodia-db-build.json';
 export const lab = 'nodia-db-rollback-lab';
 const cli = fileURLToPath(new URL('../ecommerce-pages-tools/node_modules/wrangler/bin/wrangler.js', import.meta.url));
 const run = promisify(execFile);

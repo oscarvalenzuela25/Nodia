@@ -10,6 +10,8 @@
 - En OCR conversacional, verificar por separado el cierre de la planificación y la extracción de cada formato original. Identificar la etapa agotada mediante su recibo y acreditar la extracción con un borrador cotejado. Conservar el resultado remoto desconocido sin reenviar. [REL-006](ERRORES.md#rel-006--plazo-agotado-en-ocr-conversacional-de-gemini).
 - En pruebas de Client con consultas activas, desmontar la interfaz, cancelar lecturas pendientes y cerrar el `QueryClient` de prueba antes de liberar jsdom. Restaurar cualquier planificador de notificaciones que la prueba configure. [REL-007](ERRORES.md#rel-007--notificación-de-react-query-después-de-finalizar-la-prueba).
 - Renovar la acreditación de Gemini contra la generación viva con el perfil y la evidencia previa protegidos. Volver a comprobar la identidad bajo los bloqueos de despliegue antes de cambiar la imagen. [REL-008](ERRORES.md#rel-008--renovación-del-recibo-sdk-de-gemini).
+- Al publicar otro origen del portal, validar el preflight y el refresh anónimo contra la lista exacta de orígenes del API activo. Comprobar los portales vigentes y el rechazo de orígenes ajenos a autenticación. [REL-009](ERRORES.md#rel-009--cors-del-portal-de-autenticación).
+- En la publicación de Nodia DB, comparar con el build público al seleccionar el candidato de master y verificar el artefacto del HEAD en el dominio canónico. [REL-010](ERRORES.md#rel-010--nodia-db-quedó-rezagado-después-de-una-ci-verde).
 
 ## Regla principal de IA — Codex como referencia (2026-11-26)
 

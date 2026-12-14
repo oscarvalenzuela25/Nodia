@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { CdRejected, requireCd } from '../cd-github.mjs';
-import { deploymentId } from './pages.mjs';
+import { deploymentId, productionOrigin, project } from './pages.mjs';
 import { smoke } from './smoke.mjs';
 
 export function releaseMarker(manifest) {
@@ -78,8 +78,10 @@ export async function reconcile({ provider, manifest, intent, inspect = smoke, w
       if (await provider.baseline() !== expected) continue;
       const immutable = await inspect({ url: found.url, manifest });
       const stable = production ? await inspect({ url: provider.origin, manifest }) : null;
+      const canonical = production && provider.name === project
+        ? await inspect({ url: productionOrigin, manifest }) : null;
       requireCd(await provider.baseline() === expected, 'db_pages_baseline_changed');
-      return { ...intent, deployment: found, immutable, stable, status: 'verified' };
+      return { ...intent, deployment: found, immutable, stable, canonical, status: 'verified' };
     } catch (error) {
       failure = error;
     }
