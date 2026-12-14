@@ -105,6 +105,10 @@ jobs:
         run: npm ci --prefix ops/ci/pages-assets --ignore-scripts --no-audit --no-fund
       - name: Test change selection and required-check rules
         run: node --test ops/ci/*.test.mjs ops/ci/nodia-db/*.test.mjs
+      - name: Test portal CORS configuration and external checks
+        run: |
+          python3 -B ops/production/tests/configure-backend.test.py
+          python3 -B -m unittest discover -s ops/production/tests -p test_external_api.py
       - name: Test migration policy and updater effect ordering without services
         run: |
           node --test ops/production/tests/update-backend-action.test.mjs ops/production/tests/teacher-restore.test.mjs

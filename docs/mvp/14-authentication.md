@@ -210,6 +210,16 @@ La configuración de desarrollo existente conserva `synchronize`; en producción
 - El sistema requiere PostgreSQL para validar/revocar sesiones y Redis para el rate limiting actual. Los errores 429/503 conservan el tratamiento existente.
 - Implementar la purga periódica de filas vencidas según la política de retención acordada; las sesiones vencidas ya no autorizan ni renuevan.
 
+### Portal nodia-tools.cv — 2026-12-13
+
+El login publicado utiliza `https://166.0.112.187/api/v1`. Desde
+`https://nodia-tools.cv`, el preflight llegó al API y respondió 204 sin el
+origen permitido. El refresh anónimo confirmó 403 `auth:invalid_origin`.
+El frontend anterior de Pages pasó el preflight y alcanzó el rechazo esperado
+de sesión ausente. La adopción requiere cargar ambos orígenes exactos en
+`AUTH_ALLOWED_ORIGINS` del API activo y verificar el login con una cuenta
+autorizada. [Activación y prueba externa](../../ops/production/README.md#origen-del-login-del-portal).
+
 ## Verificación
 
 - Pruebas de casos de uso: cuentas inexistentes/inactivas, credenciales incorrectas, preservación de perfil, JWT expirado/alterado/audience incorrecta, rotación, replay y logout.

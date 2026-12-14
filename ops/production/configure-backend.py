@@ -18,7 +18,8 @@ from urllib.parse import urlsplit
 import uuid
 
 DEFAULT_FIELDS = {"bootstrap_email", "r2_bucket", "google_client_id", "postgres_host",
-                  "postgres_port", "postgres_database", "frontend_origin"}
+                  "postgres_port", "postgres_database"}
+FRONTEND_ORIGIN_FIELDS = {"frontend_origin", "frontend_origins"}
 STATE = Path("/var/lib/nodia-backend-setup")
 RUNTIME = Path("/etc/nodia/runtime.env")
 RECOVERY = Path("/var/lib/nodia/config/recovery.json")
@@ -67,8 +68,32 @@ def endpoint(value):
     return "https://" + parsed.netloc + "/"
 
 
+def validate_frontend_origins(defaults, field):
+    origins = [defaults[field]] if field == "frontend_origin" else defaults[field]
+    if not isinstance(origins, list) or not origins:
+        raise ConfigurationError(field, "nonempty_origin_list_required")
+    for value in origins:
+        text(value, field)
+        try:
+            origin = urlsplit(value)
+            authority = origin.hostname or ""
+            if ":" in authority:
+                authority = "[" + authority + "]"
+            if origin.port not in (None, 443):
+                authority += ":" + str(origin.port)
+            if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
+                    or origin.path or origin.query or origin.fragment or value != f"https://{authority}"
+                    or "," in authority or "*" in authority):
+                raise ValueError()
+        except ValueError:
+            raise ConfigurationError(field, "exact_https_origin_required") from None
+    text(",".join(origins), field)
+    return origins
+
+
 def validate_defaults(value):
-    if not isinstance(value, dict) or set(value) != DEFAULT_FIELDS:
+    if (not isinstance(value, dict) or set(value) - FRONTEND_ORIGIN_FIELDS != DEFAULT_FIELDS
+            or len(set(value) & FRONTEND_ORIGIN_FIELDS) != 1):
         raise ConfigurationError("DEFAULTS", "closed_schema_required")
     result = dict(value)
     for field in DEFAULT_FIELDS - {"postgres_port", "google_client_id"}:
@@ -91,19 +116,9 @@ def validate_defaults(value):
     google = value["google_client_id"]
     if not isinstance(google, str) or (google and not re.fullmatch(r"[A-Za-z0-9._-]+\.apps\.googleusercontent\.com", google)):
         raise ConfigurationError("google_client_id", "invalid_client_id")
-    try:
-        origin = urlsplit(value["frontend_origin"])
-        authority = origin.hostname or ""
-        if ":" in authority:
-            authority = "[" + authority + "]"
-        if origin.port not in (None, 443):
-            authority += ":" + str(origin.port)
-        if (origin.scheme != "https" or not origin.hostname or origin.username or origin.password
-                or origin.path or origin.query or origin.fragment or value["frontend_origin"] != f"https://{authority}"):
-            raise ValueError()
-        _ = origin.port
-    except ValueError:
-        raise ConfigurationError("frontend_origin", "exact_https_origin_required") from None
+    origin_field, = set(value) & FRONTEND_ORIGIN_FIELDS
+    result["frontend_origins"] = validate_frontend_origins(value, origin_field)
+    result.pop("frontend_origin", None)
     return result
 
 
@@ -140,7 +155,8 @@ def build_configuration(defaults, entered):
         "POSTGRES_DB": defaults["postgres_database"], "POSTGRES_USER": username, "POSTGRES_PASSWORD": password,
         "AUTH_JWT_SECRET": secrets.token_hex(32), "AI_SECRET_MASTER_KEY": secrets.token_hex(32),
         "GEMINI_SERVICE_TOKEN": secrets.token_hex(32), "GOOGLE_CLIENT_ID": defaults["google_client_id"],
-        "AUTH_ALLOWED_ORIGINS": defaults["frontend_origin"], "AUTH_COOKIE_SAME_SITE": "none",
+        "AUTH_ALLOWED_ORIGINS": ",".join(defaults["frontend_origins"]),
+        "AUTH_COOKIE_SAME_SITE": "none",
         "AUTH_COOKIE_SECURE": "true", "TRUST_PROXY": "127.0.0.1,::1",
         "BOOTSTRAP_SUPER_ADMIN_EMAIL": defaults["bootstrap_email"],
         "R2_ACCOUNT_ID": account, "R2_ENDPOINT": r2_endpoint, "R2_ACCESS_KEY_ID": access_key,

@@ -143,3 +143,22 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   a observar esa generación y preservar el perfil y la evidencia
   previa. Validar el estado otra vez con el bloqueo de despliegue
   antes de cambiar la imagen.
+
+## REL-009 · CORS del portal de autenticación
+
+- **Detectado el 2026-12-14.** Con el release `3174db6ad`, el API
+  respondió 204 al preflight de login y refresh desde
+  `https://nodia-tools.cv` sin `Access-Control-Allow-Origin`. Las mismas
+  peticiones desde `https://nodia-1ge.pages.dev` recibieron el encabezado.
+- **Causa confirmada.** El API activo sólo reconocía el origen de Pages
+  entre los dos portales. El despliegue de la aplicación conserva la
+  configuración del VPS. El origen del editor DB queda fuera de auth.
+- **Corrección preparada.** El aprovisionamiento acepta una lista de
+  orígenes HTTPS exactos y conserva los defaults históricos con un solo
+  origen. Siete pruebas de configuración y tres del verificador externo
+  pasaron localmente. CI ejecuta ambas suites. Queda pendiente aplicar
+  el valor en el VPS y verificar la sesión desde el portal.
+- **Regla preventiva.** Antes de cerrar el alta de un portal, probar
+  preflight y refresh anónimo con CORS exacto para cada origen de
+  autenticación. Comprobar también el rechazo de un origen externo.
+  [Procedimiento](ops/production/README.md#origen-del-login-del-portal).
