@@ -27,12 +27,14 @@ function fixture(t) {
 const result = selected => ({ ...Object.fromEntries(checks.map(key => [key, selected.includes(key)])),
   reasons: Object.fromEntries(checks.map(key => [key, []])), docs_only: selected.join() === 'docs' });
 
-test('only DB pushes and manual builds on the official integration branches can publish a DB candidate', () => {
+test('only DB pushes and manual builds on the official integration branches can publish a DB candidate', async () => {
   for (const branch of ['development', 'master']) {
     const env = { GITHUB_REPOSITORY: 'oscarvalenzuela25/Nodia', GITHUB_REF: 'refs/heads/' + branch, GITHUB_EVENT_NAME: 'push' };
-    assert.equal(withDbCandidate(result(['client', 'nodia_db']), env).nodia_db_candidate, true);
-    assert.equal(withDbCandidate(result(['docs']), env).nodia_db_candidate, false);
-    const manual = withDbCandidate(result(['docs']), { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch' });
+    const head = 'b'.repeat(40);
+    const production = { head, readProductionSha: async () => head };
+    assert.equal((await withDbCandidate(result(['client', 'nodia_db']), env, production)).nodia_db_candidate, true);
+    assert.equal((await withDbCandidate(result(['docs']), env, production)).nodia_db_candidate, false);
+    const manual = await withDbCandidate(result(['docs']), { ...env, GITHUB_EVENT_NAME: 'workflow_dispatch' });
     assert.equal(manual.nodia_db_candidate, true);
     assert.equal(manual.nodia_db, true);
     assert.equal(manual.docs_only, false);
@@ -45,11 +47,38 @@ test('only DB pushes and manual builds on the official integration branches can 
       { GITHUB_EVENT_NAME: 'pull_request' },
       { GITHUB_EVENT_NAME: 'pull_request_target' },
     ]) {
-      const untrusted = withDbCandidate(result(['nodia_db']), { ...env, ...overrides });
+      const untrusted = await withDbCandidate(result(['nodia_db']), { ...env, ...overrides });
       assert.equal(untrusted.nodia_db_candidate, false);
       assert.equal(untrusted.nodia_db, true);
-      assert.equal(withDbCandidate(result(['docs']), { ...env, ...overrides }).docs_only, true);
+      assert.equal((await withDbCandidate(result(['docs']), { ...env, ...overrides })).docs_only, true);
     }
+  }
+});
+
+test('master catches up unpublished DB changes even when the latest push only touched docs', async t => {
+  const f = fixture(t);
+  f.write('nodia-db/src/editor.ts');
+  const deployed = f.commit();
+  f.write('packages/nodia-ui-preferences/src/preferences.ts');
+  const unpublished = f.commit();
+  f.write('docs/changes.md');
+  const head = f.commit();
+  const env = { GITHUB_REPOSITORY: 'oscarvalenzuela25/Nodia', GITHUB_REF: 'refs/heads/master', GITHUB_EVENT_NAME: 'push' };
+  const select = async base => withDbCandidate(result(['docs']), env, {
+    repo: f.repo, head, readProductionSha: async () => base,
+  });
+
+  const pending = await select(deployed);
+  assert.equal(pending.nodia_db_candidate, true);
+  assert.equal(pending.nodia_db, true);
+  assert.equal(pending.docs_only, false);
+  assert.equal(pending.client, false);
+  assert.deepEqual(pending.reasons.nodia_db, ['deployed_db_baseline']);
+  assert.equal((await select(unpublished)).nodia_db_candidate, false);
+  for (const missing of [null, 'a'.repeat(40)]) {
+    const unknown = await select(missing);
+    assert.equal(unknown.nodia_db_candidate, true);
+    assert.deepEqual(unknown.reasons.nodia_db, ['deployed_db_baseline_unavailable']);
   }
 });
 

@@ -1,0 +1,44 @@
+name: Dispatch Nodia DB production after CI
+
+on:
+  workflow_run:
+    workflows: [Nodia CI]
+    types: [completed]
+    branches: [master]
+
+permissions: {}
+
+jobs:
+  dispatch-db-master:
+    if: >-
+      github.repository == 'oscarvalenzuela25/Nodia' &&
+      vars.NODIA_DB_AUTO_PUBLISH != 'false' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'master' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dispatch the exact verified master artifact
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          retries: 0
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { dispatchDb } = await import(pathToFileURL(process.env.GITHUB_WORKSPACE + '/ops/ci/nodia-db/dispatch.mjs'));
+            const result = await dispatchDb({
+              eventName: context.eventName,
+              repo: context.repo.owner + '/' + context.repo.repo,
+              event: context.payload.workflow_run,
+              dispatch: params => github.rest.actions.createWorkflowDispatch(params),
+            });
+            core.info(JSON.stringify(result));

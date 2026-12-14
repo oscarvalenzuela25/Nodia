@@ -162,3 +162,24 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   preflight y refresh anónimo con CORS exacto para cada origen de
   autenticación. Comprobar también el rechazo de un origen externo.
   [Procedimiento](ops/production/README.md#origen-del-login-del-portal).
+
+## REL-010 · Nodia DB quedó rezagado después de una CI verde
+
+- **Detectado el 2026-12-14.** La CI del commit `3174db6ad` produjo el
+  artefacto de Nodia DB. El dominio público seguía en `b81eddaf2`. La
+  publicación manual de [49407269637](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49407269637)
+  llevó el marcador público a `3174db6ad`.
+- **Causa confirmada.** El flujo de DB sólo se disparaba automáticamente
+  en desarrollo. Además, el filtro de CI comparaba el push anterior.
+  Si una nueva revisión sin cambios de DB reemplazaba al candidato
+  pendiente, el candidato anterior quedaba obsoleto.
+- **Corrección.** Un disparador independiente valida la CI exitosa de
+  master y envía sólo el candidato vigente a Pages. CI compara los
+  cambios con el marcador público para recuperar candidatos rezagados.
+  Las pruebas cubren el push posterior de documentación, los candidatos
+  obsoletos y el dominio canónico con un marcador atrasado. El smoke
+  HTTPS cotejó 53 archivos del build público `3174db6ad`.
+- **Regla preventiva.** Comparar con lo publicado antes de omitir un
+  candidato de producción. Acreditar la entrega en el dominio público
+  con los bytes del artefacto exacto.
+  [Procedimiento](ops/ci/nodia-db/README.md#operación).

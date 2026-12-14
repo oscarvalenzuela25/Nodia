@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { CdRejected, requireCd } from '../cd-github.mjs';
+import { buildMarkerPath, productionOrigin } from './pages.mjs';
 
 const pagesOrigin = /^https:\/\/(?:([a-f0-9]{8})\.)?[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.pages\.dev\/?$/;
 const assetPath = /^assets\/[\w.-]+-[\w-]{8}\.(js|css|woff2?)$/;
@@ -66,20 +67,21 @@ async function check({ origin, preview, fetchImpl }, path, file, status = 200) {
 export async function smoke({ url, manifest, fetchImpl = fetch }) {
   const preview = manifest?.branch === 'development';
   const match = typeof url === 'string' && pagesOrigin.exec(url);
-  requireCd(match && match[0] === url && (!preview || match[1]), 'nodia_db_smoke_origin');
+  const canonical = manifest?.branch === 'master' && (url === productionOrigin || url === productionOrigin + '/');
+  requireCd(canonical || (match && match[0] === url && (!preview || match[1])), 'nodia_db_smoke_origin');
   requireCd((preview || manifest?.branch === 'master') && Array.isArray(manifest.files), 'nodia_db_smoke_manifest');
   const context = { origin: new URL(url).origin, preview, fetchImpl };
   const get = path => manifest.files.find(file => file.path === path);
   const assets = manifest.files.filter(file => assetPath.test(file.path));
   const index = get('index.html');
-  const marker = get('nodia-db-build.json');
+  const marker = get(buildMarkerPath.slice(1));
   const worker = get('offline.js');
   const missing = get('assets/404.html');
   requireCd(index && marker && worker && missing && assets.some(file => file.path.endsWith('.js')) &&
     assets.some(file => file.path.endsWith('.css')), 'nodia_db_smoke_manifest');
 
   // Check identity before testing deeper routes. Pages redirects /index.html to /.
-  await check(context, '/nodia-db-build.json', marker);
+  await check(context, buildMarkerPath, marker);
   await Promise.all([
     check(context, '/', index),
     check(context, '/diagrams/db06-smoke', index),

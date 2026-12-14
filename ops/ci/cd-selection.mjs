@@ -6,6 +6,7 @@ import { checks, classifyChanges, githubOutputs, parseNameStatus, summary } from
 import { isSha, repository, requireCd, safeFailure } from './cd-github.mjs';
 import { isGeminiRuntimeProof } from './gemini-runtime-proof.mjs';
 import { geminiSdkMatchesImage, isCodexCvRuntimeProof } from './runtime-attestations.mjs';
+import { readProductionDbSha } from './nodia-db/production-baseline.mjs';
 
 export const unmanagedRuntimeError = 'unmanaged_runtime_change_requires_coordinated_rollout';
 const geminiPath = 'nodia-gemini-microservice';
@@ -44,9 +45,9 @@ export function selectChecks({ repo = process.cwd(), base, head, clientBase, ser
   return result;
 }
 
-// DB can be built explicitly for the current integration commit even after a docs-only push.
-// Pull requests exercise the same validation with no promotable artifact.
-export function withDbCandidate(selection, environment) {
+// Compare master against the public release so a later push also carries any pending DB changes.
+export async function withDbCandidate(selection, environment, { repo = process.cwd(), head,
+  readProductionSha = readProductionDbSha } = {}) {
   const trustedRef = environment.GITHUB_REPOSITORY === repository &&
     ['refs/heads/development', 'refs/heads/master'].includes(environment.GITHUB_REF);
   const manual = trustedRef && environment.GITHUB_EVENT_NAME === 'workflow_dispatch';
@@ -54,7 +55,25 @@ export function withDbCandidate(selection, environment) {
     return { ...selection, nodia_db: true, docs_only: false, nodia_db_candidate: true,
       reasons: { ...selection.reasons, nodia_db: [...selection.reasons.nodia_db, 'manual_db_build'] } };
   }
-  return { ...selection, nodia_db_candidate: trustedRef && environment.GITHUB_EVENT_NAME === 'push' && selection.nodia_db };
+  const trustedPush = trustedRef && environment.GITHUB_EVENT_NAME === 'push';
+  if (trustedPush && environment.GITHUB_REF === 'refs/heads/master' && !selection.nodia_db) {
+    const base = await readProductionSha();
+    let reason = 'deployed_db_baseline_unavailable';
+    // Unavailable or unknown markers require a fresh candidate, even for a docs-only push.
+    if (base) {
+      try {
+        if (base === head || !deployedChanges({ repo, base, head }).nodia_db) {
+          return { ...selection, nodia_db_candidate: false };
+        }
+        reason = 'deployed_db_baseline';
+      } catch {
+        // A marker outside the checked-out history cannot justify skipping the job.
+      }
+    }
+    return { ...selection, nodia_db: true, docs_only: false, nodia_db_candidate: true,
+      reasons: { ...selection.reasons, nodia_db: [...selection.reasons.nodia_db, reason] } };
+  }
+  return { ...selection, nodia_db_candidate: trustedPush && selection.nodia_db };
 }
 export function unmanagedRuntimePaths({ repo = process.cwd(), base, head }) {
   ancestor(repo, base, head);
@@ -149,8 +168,9 @@ function argumentsFor(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const { githubOutput, summaryFile, ...options } = argumentsFor(process.argv.slice(2));
-    const result = withDbCandidate(selectChecks({ ...options,
-      productionPush: process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF === 'refs/heads/master' }), process.env);
+    const result = await withDbCandidate(selectChecks({ ...options,
+      productionPush: process.env.GITHUB_EVENT_NAME === 'push' && process.env.GITHUB_REF === 'refs/heads/master' }),
+    process.env, { head: options.head });
     if (githubOutput) fs.appendFileSync(githubOutput, githubOutputs(result) + `nodia_db_candidate=${result.nodia_db_candidate}\n`);
     if (summaryFile) fs.appendFileSync(summaryFile, summary(result) + (result.client_baseline ?
       `\nEffective production baselines: Client \`${result.client_baseline}\`; Server \`${result.server_baseline}\`.\n` : ''));

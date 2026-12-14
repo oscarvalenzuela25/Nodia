@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { reconcile, releaseMarker } from './delivery.mjs';
+import { project } from './pages.mjs';
 import { smoke } from './smoke.mjs';
 
 const url = 'https://deadcafe.db-fixture.pages.dev';
 const stable = 'https://db-fixture.pages.dev';
+const canonical = 'https://db.nodia-tools.cv';
 const policy = readFileSync(new URL('../../../nodia-db/public/_headers', import.meta.url), 'utf8')
   .match(/^  Content-Security-Policy: (.+)$/m)[1];
 const responses = {
@@ -40,7 +43,7 @@ function fixture(mutate = () => {}) {
         'x-robots-tag': 'nofollow, noindex',
       },
     };
-    mutate(path, result, options);
+    mutate(path, result, options, input);
     return new Response(result.body, result);
   };
 }
@@ -61,19 +64,26 @@ test('checks the preview marker, deep link, real 404 and every fingerprinted ass
   assert.deepEqual(checked, new Set(Object.keys(responses)));
 });
 
-test('accepts the stable Pages origin only for a production artifact, with no dependency on noindex', async () => {
+test('accepts the stable Pages and canonical origins for production without requiring noindex', async () => {
   const fetchImpl = fixture((path, { headers }) => { delete headers['x-robots-tag']; });
   await assert.rejects(smoke({ url, manifest, fetchImpl }), /preview_indexable/);
   const result = await smoke({ url: stable, manifest: { ...manifest, branch: 'master' }, fetchImpl });
   assert.equal(result.url, stable);
+  const custom = await smoke({ url: canonical, manifest: { ...manifest, branch: 'master' }, fetchImpl });
+  assert.equal(custom.url, canonical);
 });
 
 test('rejects invalid or mutable preview destinations before making any request', async () => {
   let calls = 0;
   const fetchImpl = () => { calls++; };
-  for (const address of [stable, url.replace('deadcafe', 'development'), url + '.example.org', url + ':443',
+  for (const address of [stable, canonical, url.replace('deadcafe', 'development'), url + '.example.org', url + ':443',
     url.replace('https:', 'http:'), url.replace('//', '//user@'), url + '#fragment', url + '/foo', url + '?redirect']) {
     await assert.rejects(smoke({ url: address, manifest, fetchImpl }), /smoke_origin/);
+  }
+  const production = { ...manifest, branch: 'master' };
+  for (const address of [canonical + '.example.org', canonical + '?redirect', canonical + ':443',
+    canonical.replace('https:', 'http:'), canonical + '/incorrect']) {
+    await assert.rejects(smoke({ url: address, manifest: production, fetchImpl }), /smoke_origin/);
   }
   await assert.rejects(smoke({ url, manifest: { branch: 'master', files: [] }, fetchImpl }), /smoke_manifest/);
   assert.equal(calls, 0);
@@ -107,4 +117,31 @@ test('rejects unsafe cache behavior, invalid MIME and missing controls on docume
     const fetchImpl = fixture((route, { headers }) => { if (path === route) headers[header] = value; });
     await assert.rejects(smoke({ url, manifest, fetchImpl }), expected);
   }
+});
+
+test('production reconciliation verifies the canonical build even when both Pages URLs are current', async () => {
+  const source = 'a'.repeat(40);
+  const production = { ...manifest, branch: 'master', source_sha: source,
+    tree_sha256: 'b'.repeat(64), ci_run_id: '70', ci_run_attempt: '1' };
+  const marker = releaseMarker(production);
+  const id = 'deadcafe-1111-2222-3333-456789abcdef';
+  const origin = 'https://' + project + '.pages.dev';
+  const deployed = { id, url: 'https://deadcafe.' + project + '.pages.dev', environment: 'production',
+    latest_stage: { name: 'deploy', status: 'success' },
+    deployment_trigger: { metadata: { branch: 'master', commit_hash: source, commit_message: marker } } };
+  const provider = { name: project, origin, async baseline() { return id; }, async history() { return [deployed]; } };
+  const intent = { project, marker, target: id };
+  let stale = true;
+  const fetchImpl = fixture((path, result, _options, input) => {
+    if (stale && input === canonical + '/nodia-db-build.json') {
+      result.body = 'x'.repeat(result.body.length);
+    }
+  });
+  const options = { provider, manifest: production, intent, attempts: 1,
+    inspect: request => smoke({ ...request, fetchImpl }) };
+  await assert.rejects(reconcile(options), /smoke_digest/);
+  stale = false;
+  const receipt = await reconcile(options);
+  assert.equal(receipt.canonical.url, canonical);
+  assert.equal(receipt.status, 'verified');
 });
