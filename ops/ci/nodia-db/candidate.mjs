@@ -2,12 +2,15 @@ import path from 'node:path';
 import { githubClient, isHex, isSha, numeric, repository, requireCd } from '../cd-github.mjs';
 import { artifactName, extractArtifact, MAX_ARCHIVE_BYTES } from './artifact.mjs';
 
-export async function verifyCandidate({ branch, runId, attempt, historical = false }, client = githubClient()) {
+export async function verifyCandidate({ branch, runId, attempt, historical = false, automatic = false,
+  sourceSha }, client = githubClient()) {
   requireCd(numeric(runId) && numeric(attempt) && ['development', 'master'].includes(branch) &&
     (!historical || branch === 'master'), 'db_ci_inputs_invalid');
   const run = await client.get('actions/runs/' + runId);
   requireCd(String(run?.id) === runId && String(run.run_attempt) === attempt &&
-    run.status === 'completed' && run.conclusion === 'success' && ['push', 'workflow_dispatch'].includes(run.event) &&
+    run.status === 'completed' && run.conclusion === 'success' &&
+    (run.event === 'push' || (!automatic && run.event === 'workflow_dispatch')) &&
+    (sourceSha === undefined || run.head_sha === sourceSha) &&
     run.name === 'Nodia CI' && run.path === '.github/workflows/ci.yml' && run.head_branch === branch &&
     run.repository?.full_name === repository && run.head_repository?.full_name === repository &&
     run.repository.id === run.head_repository.id && isSha(run.head_sha), 'db_ci_run_not_trusted');
@@ -22,7 +25,7 @@ export async function verifyCandidate({ branch, runId, attempt, historical = fal
   const name = artifactName(identity);
   const artifacts = await client.artifacts({ run_id: runId });
   const matches = artifacts.filter(a => a.name === name);
-  if (!matches.length && branch === 'development' && run.event === 'push') {
+  if (!matches.length && (automatic || branch === 'development') && run.event === 'push') {
     const result = await client.get('actions/runs/' + runId + '/attempts/' + attempt + '/jobs?per_page=100');
     const jobs = result.jobs?.filter(job => job.name === 'Nodia DB - typecheck, lint, tests and build');
     if (jobs?.length === 1 && jobs[0].conclusion === 'skipped') return { status: 'not_selected' };

@@ -59,6 +59,7 @@ class ConfigurationTests(unittest.TestCase):
             runtime, recovery = configure.build_configuration(defaults(), entered())
         self.assertEqual(runtime["PGSSLMODE"], "verify-full")
         self.assertEqual(runtime["POSTGRES_PASSWORD"], entered()["postgres_password"])
+        self.assertEqual(runtime["AUTH_ALLOWED_ORIGINS"], defaults()["frontend_origin"])
         self.assertEqual(runtime["AUTH_COOKIE_SAME_SITE"], "none")
         self.assertEqual(runtime["TRUST_PROXY"], "127.0.0.1,::1")
         for field in ["AUTH_JWT_SECRET", "AI_SECRET_MASTER_KEY", "GEMINI_SERVICE_TOKEN"]:
@@ -69,6 +70,24 @@ class ConfigurationTests(unittest.TestCase):
                                          "access_key_id", "secret_access_key", "journal_encryption_key"})
         self.assertEqual(recovery["bucket"], "fixture-recovery")
         self.assertEqual(recovery["endpoint"], "https://storage.example.invalid/")
+
+    def test_initial_configuration_carries_both_explicit_https_origins(self):
+        origins = ["https://portal.example.invalid", "https://pages.example.invalid"]
+        values = defaults()
+        del values["frontend_origin"]
+        runtime, _ = configure.build_configuration(values | {"frontend_origins": origins}, entered())
+        self.assertEqual(runtime["AUTH_ALLOWED_ORIGINS"], ",".join(origins))
+
+    def test_frontend_origin_list_rejects_ambiguous_or_nonexact_values(self):
+        values = defaults()
+        del values["frontend_origin"]
+        for origins in [[], "https://portal.example.invalid", ["https://*.example.invalid"],
+                        ["https://example.invalid,other"], ["https://portal.example.invalid/"],
+                        ["https://portal.example.invalid", "http://pages.example.invalid"]]:
+            with self.subTest(origins=origins), self.assertRaises(configure.ConfigurationError):
+                configure.validate_defaults(values | {"frontend_origins": origins})
+        with self.assertRaises(configure.ConfigurationError):
+            configure.validate_defaults(defaults() | {"frontend_origins": ["https://portal.example.invalid"]})
 
     def test_invalid_input_is_rejected_before_generating_new_keys(self):
         for field, value in [("postgres_password", "nodia_password"), ("r2_secret_access_key", ""),

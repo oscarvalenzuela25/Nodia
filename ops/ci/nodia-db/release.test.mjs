@@ -48,7 +48,7 @@ const first = '01234567-1111-2222-3333-456789abcdef';
 const second = '12345678-1111-2222-3333-456789abcdef';
 const manifest = { source_sha: sha, tree_sha256: '3'.repeat(64), ci_run_id: '70', ci_run_attempt: '2', branch: 'development' };
 
-test('production is manual and cannot target the lab or the legacy Git project', () => {
+test('production requires master dispatch and cannot target the lab or the legacy Git project', () => {
   const env = { GITHUB_REPOSITORY: repository, GITHUB_REF: 'refs/heads/master', GITHUB_REF_NAME: 'master',
     GITHUB_EVENT_NAME: 'workflow_dispatch', OPERATION: 'rollback', TARGET_ID: first, CURRENT_ID: second };
   assert.equal(selection(env).historical, true);
