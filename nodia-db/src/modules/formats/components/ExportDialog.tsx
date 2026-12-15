@@ -1,10 +1,12 @@
+import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
+import PreviewOutlined from "@mui/icons-material/PreviewOutlined";
 import { Alert, Box, Button, ListSubheader, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
+import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import type { ViewOptions } from "../../editor/application/viewOptions";
-import EditorDialog from "../../editor/components/EditorDialog";
 import { download, portableName } from "../../library/application/download";
 import { diagramNotice } from "../../library/application/feedback";
 import type { DiagramDocument } from "../../library/domain/document";
@@ -89,10 +91,21 @@ export default function ExportDialog({ document, view, onClose }: {
     }
   }
 
+  const close = () => { job.cancel(); onClose(); };
   return (
-    <EditorDialog title={t("export_title")} onClose={() => { job.cancel(); onClose(); }} wide>
-      <FormatArea>
-        <Stack spacing={2}>
+    <WorkspaceDialog open title={t("export_title")} description={t("export_description")}
+      icon={<DownloadOutlined />} onClose={close} width="large"
+      actions={
+        <>
+          <Button onClick={close}>{t("library:close")}</Button>
+          <Button variant={prepared ? "text" : "contained"} loading={job.busy} onClick={generate}
+            startIcon={<PreviewOutlined aria-hidden />}>{t("prepare_export")}</Button>
+          {prepared && <OutputActions download={() => save()}
+            copy={prepared.text !== undefined || prepared.blob.type === "image/png" ? () => { void copy(); } : undefined} />}
+        </>
+      }>
+      <DialogSection title={t("export_settings")}>
+        <FormatArea>
           <FormatRow>
             <TextField select label={t("format")} value={format} onChange={(event) => {
               reset();
@@ -113,24 +126,23 @@ export default function ExportDialog({ document, view, onClose }: {
               </TextField>
             )}
           </FormatRow>
-          {format === "dbml" && <Alert severity="info">{t("dbml_scope")}</Alert>}
-          <Button variant="outlined" loading={job.busy} sx={{ minHeight: 44, alignSelf: { xs: "stretch", sm: "flex-start" } }}
-            onClick={generate}>{t("prepare_export")}</Button>
-          {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("preparing")}</Typography>}
-          {error && <Alert severity="error">{t(error)}</Alert>}
-          {prepared && (
-            <Stack spacing={1.25}>
-              <Typography role="status" variant="body2" color="text.secondary"><bdi>{prepared.fileName}</bdi></Typography>
-              <FormatWarnings warnings={prepared.warnings} />
-              {prepared.text !== undefined && <TextPreview text={prepared.text} />}
-              {prepared.previewUrl && <Box component="img" src={prepared.previewUrl} alt={t("image_preview")}
-                sx={{ display: "block", maxWidth: "100%", maxHeight: "min(38dvh, 26rem)", objectFit: "contain",
-                  alignSelf: "center", borderRadius: 1, border: "1px solid", borderColor: "divider" }} />}
-              <OutputActions download={() => save()} copy={prepared.text !== undefined || prepared.blob.type === "image/png" ? () => { void copy(); } : undefined} />
-            </Stack>
-          )}
-        </Stack>
-      </FormatArea>
-    </EditorDialog>
+        </FormatArea>
+        {format === "dbml" && <Alert severity="info">{t("dbml_scope")}</Alert>}
+      </DialogSection>
+      {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("preparing")}</Typography>}
+      {error && <Alert severity="error">{t(error)}</Alert>}
+      {prepared && (
+        <DialogSection>
+          <Stack spacing={1.25}>
+            <Typography role="status" variant="body2" color="text.secondary"><bdi>{prepared.fileName}</bdi></Typography>
+            <FormatWarnings warnings={prepared.warnings} />
+            {prepared.text !== undefined && <TextPreview text={prepared.text} />}
+            {prepared.previewUrl && <Box component="img" src={prepared.previewUrl} alt={t("image_preview")}
+              sx={{ display: "block", maxWidth: "100%", maxHeight: "min(38dvh, 26rem)", objectFit: "contain",
+                alignSelf: "center", borderRadius: 1, border: "1px solid", borderColor: "divider" }} />}
+          </Stack>
+        </DialogSection>
+      )}
+    </WorkspaceDialog>
   );
 }

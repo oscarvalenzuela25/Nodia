@@ -1,8 +1,10 @@
+import DatasetOutlined from "@mui/icons-material/DatasetOutlined";
+import PreviewOutlined from "@mui/icons-material/PreviewOutlined";
 import { Alert, Button, Checkbox, FormControlLabel, FormGroup, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
-import EditorDialog from "../../editor/components/EditorDialog";
+import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import { download, portableName } from "../../library/application/download";
 import { diagramNotice } from "../../library/application/feedback";
 import type { DiagramDocument, DiagramEntityId } from "../../library/domain/document";
@@ -58,79 +60,97 @@ export default function SeedDialog({ document, onClose }: { document: DiagramDoc
 
   const ready = result?.ok ? result : undefined;
   const problem = failed ? "seed_error" : result?.ok === false ? result.code === "size" ? "output_limit" : "seed_empty" : undefined;
+  const close = () => { job.cancel(); onClose(); };
+
+  function save() {
+    if (!ready) return;
+    try {
+      download(new Blob([ready.text], { type: mime[format] }), portableName(document.name) + "-seed." + format);
+      sileo.success(diagramNotice(t("library:download_started")));
+    } catch {
+      sileo.error(diagramNotice(t("export_error")));
+    }
+  }
+
+  async function copy() {
+    if (!ready) return;
+    try {
+      await navigator.clipboard.writeText(ready.text);
+      sileo.success(diagramNotice(t("copied")));
+    } catch {
+      sileo.error(diagramNotice(t("clipboard_error")));
+    }
+  }
+
   return (
-    <EditorDialog title={t("seed_title")} wide onClose={() => { job.cancel(); onClose(); }}>
-      <FormatArea>
-        <Stack spacing={2}>
-          <FormatRow>
-            <TextField select label={t("format")} value={format} onChange={(event) => { reset(); setFormat(event.target.value as SeedFormat); }}>
-              <MenuItem value="sql">SQL</MenuItem><MenuItem value="json">JSON</MenuItem><MenuItem value="csv">CSV</MenuItem>
-            </TextField>
-            <TextField select label={t("rows_per_table")} value={count} onChange={(event) => {
-              reset();
-              setCount(Number(event.target.value) as SeedOptions["count"]);
-            }}>
-              {seedQuantities.map((size) => <MenuItem key={size} value={size}>{size}</MenuItem>)}
-            </TextField>
-          </FormatRow>
-          <FormatRow>
-            {format === "sql" && (
-              <TextField select label={t("destination_dialect")} value={database} onChange={(event) => {
-                reset();
-                setDatabase(event.target.value as SqlDialect);
-              }}>
-                {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
+    <WorkspaceDialog open title={t("seed_title")} description={t("seed_description")}
+      icon={<DatasetOutlined />} width="large" onClose={close}
+      actions={
+        <>
+          <Button onClick={close}>{t("library:close")}</Button>
+          <Button variant={ready ? "text" : "contained"} disabled={!selection.size} loading={job.busy} onClick={generate}
+            startIcon={<PreviewOutlined aria-hidden />}>{t(ready ? "regenerate" : "generate")}</Button>
+          {ready && !job.busy && <OutputActions download={save} copy={() => { void copy(); }} />}
+        </>
+      }>
+      <DialogSection title={t("seed_settings")}>
+        <FormatArea>
+          <Stack spacing={1.5}>
+            <FormatRow>
+              <TextField select label={t("format")} value={format} onChange={(event) => { reset(); setFormat(event.target.value as SeedFormat); }}>
+                <MenuItem value="sql">SQL</MenuItem><MenuItem value="json">JSON</MenuItem><MenuItem value="csv">CSV</MenuItem>
               </TextField>
-            )}
-            <FormControlLabel sx={{ minHeight: 44, mx: 0 }} label={t("include_nulls")}
-              control={<Switch checked={includeNulls} onChange={(_, checked) => { reset(); setIncludeNulls(checked); }} />} />
-          </FormatRow>
-          {tables.length ? (
-            <Stack spacing={0.5}>
-              <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
-                <Typography variant="subtitle2" sx={{ flex: "1 1 auto" }}>{t("selected_tables", { selected: selection.size, total: tables.length })}</Typography>
-                <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set(tables.map(({ id }) => id))); }}>{t("select_all")}</Button>
-                <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set()); }}>{t("select_none")}</Button>
-              </Stack>
-              <FormatScroll role="region" tabIndex={0} aria-label={t("table_selection")} sx={{ maxBlockSize: 180, py: 0.5 }}>
-                <FormGroup>
-                  {tables.map((table) => (
-                    <FormControlLabel key={JSON.stringify(table.id)} sx={{ minHeight: 44, mx: 0, overflowWrap: "anywhere" }}
-                      label={<bdi>{typeof table.schemaName === "string" && table.schemaName ? table.schemaName + "." : ""}{table.name}</bdi>}
-                      control={<Checkbox checked={selection.has(table.id)} onChange={(_, checked) => select(table.id, checked)} />} />
-                  ))}
-                </FormGroup>
-              </FormatScroll>
+              <TextField select label={t("rows_per_table")} value={count} onChange={(event) => {
+                reset();
+                setCount(Number(event.target.value) as SeedOptions["count"]);
+              }}>
+                {seedQuantities.map((size) => <MenuItem key={size} value={size}>{size}</MenuItem>)}
+              </TextField>
+            </FormatRow>
+            <FormatRow>
+              {format === "sql" && (
+                <TextField select label={t("destination_dialect")} value={database} onChange={(event) => {
+                  reset();
+                  setDatabase(event.target.value as SqlDialect);
+                }}>
+                  {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
+                </TextField>
+              )}
+              <FormControlLabel sx={{ minHeight: 44, mx: 0 }} label={t("include_nulls")}
+                control={<Switch checked={includeNulls} onChange={(_, checked) => { reset(); setIncludeNulls(checked); }} />} />
+            </FormatRow>
+          </Stack>
+        </FormatArea>
+      </DialogSection>
+      {tables.length ? (
+        <DialogSection>
+          <Stack spacing={0.5}>
+            <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
+              <Typography variant="subtitle2" sx={{ flex: "1 1 auto" }}>{t("selected_tables", { selected: selection.size, total: tables.length })}</Typography>
+              <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set(tables.map(({ id }) => id))); }}>{t("select_all")}</Button>
+              <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set()); }}>{t("select_none")}</Button>
             </Stack>
-          ) : <Alert severity="info">{t("seed_empty")}</Alert>}
-          <Button variant="outlined" disabled={!selection.size} loading={job.busy}
-            sx={{ minHeight: 44, alignSelf: { xs: "stretch", sm: "flex-start" } }} onClick={generate}>
-            {t(ready ? "regenerate" : "generate")}
-          </Button>
-          {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("preparing")}</Typography>}
-          {problem && <Alert severity="error">{t(problem)}</Alert>}
-          {ready && !job.busy && (
-            <Stack spacing={1.25}>
-              <Typography role="status" variant="body2" color="text.secondary">{t("rows_generated", { count: ready.rowCount })}</Typography>
-              <FormatWarnings warnings={ready.warnings.map(({ code, name }) => t("seed_warning." + code, { name }))} />
-              <TextPreview text={ready.text} />
-              <OutputActions download={() => {
-                try {
-                  download(new Blob([ready.text], { type: mime[format] }), portableName(document.name) + "-seed." + format);
-                  sileo.success(diagramNotice(t("library:download_started")));
-                } catch { sileo.error(diagramNotice(t("export_error"))); }
-              }} copy={() => {
-                void (async () => {
-                  try {
-                    await navigator.clipboard.writeText(ready.text);
-                    sileo.success(diagramNotice(t("copied")));
-                  } catch { sileo.error(diagramNotice(t("clipboard_error"))); }
-                })();
-              }} />
-            </Stack>
-          )}
-        </Stack>
-      </FormatArea>
-    </EditorDialog>
+            <FormatScroll role="region" tabIndex={0} aria-label={t("table_selection")} sx={{ maxBlockSize: 180, py: 0.5 }}>
+              <FormGroup>
+                {tables.map((table) => (
+                  <FormControlLabel key={JSON.stringify(table.id)} sx={{ minHeight: 44, mx: 0, overflowWrap: "anywhere" }}
+                    label={<bdi>{typeof table.schemaName === "string" && table.schemaName ? table.schemaName + "." : ""}{table.name}</bdi>}
+                    control={<Checkbox checked={selection.has(table.id)} onChange={(_, checked) => select(table.id, checked)} />} />
+                ))}
+              </FormGroup>
+            </FormatScroll>
+          </Stack>
+        </DialogSection>
+      ) : <Alert severity="info">{t("seed_empty")}</Alert>}
+      {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("preparing")}</Typography>}
+      {problem && <Alert severity="error">{t(problem)}</Alert>}
+      {ready && !job.busy && (
+        <DialogSection>
+          <Typography role="status" variant="body2" color="text.secondary">{t("rows_generated", { count: ready.rowCount })}</Typography>
+          <FormatWarnings warnings={ready.warnings.map(({ code, name }) => t("seed_warning." + code, { name }))} />
+          <TextPreview text={ready.text} />
+        </DialogSection>
+      )}
+    </WorkspaceDialog>
   );
 }

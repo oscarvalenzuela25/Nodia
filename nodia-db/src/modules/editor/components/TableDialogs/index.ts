@@ -1,1 +1,1 @@
-export { ConstraintDialog, FieldDialog, TableDialog } from "./TableDialogs";
+export { ConstraintDialog, FieldDialog, TableCommentDialog, TableDialog } from "./TableDialogs";

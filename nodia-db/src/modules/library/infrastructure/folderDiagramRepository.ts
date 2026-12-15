@@ -14,7 +14,7 @@ import {
 import { readRememberedFolder, writeRememberedFolder } from "./folder/rememberedFolder";
 import { isFolderDirectoryHandle, type FolderDirectoryHandle, type FolderPermissionMode } from "./folder/types";
 
-export { folderFilename } from "./folder/folderFile";
+export { folderFilename, suggestFolderFilename } from "./folder/folderFile";
 export { forgetRememberedDiagramFolder } from "./folder/rememberedFolder";
 export type { FolderPermissionMode } from "./folder/types";
 

@@ -1,5 +1,6 @@
 import IconButton from "@mui/material/IconButton";
 import { alpha, styled, type Theme } from "@mui/material/styles";
+import { ColorSwatch } from "../EditorDialog/styles";
 
 const rowReorderStyles = (theme: Theme) => ({
   "& [data-reorder-handle]": {
@@ -103,6 +104,16 @@ export const EntityRow = styled("li")(({ theme }) => ({
   "&[data-sortable=true] > details > summary": {
     paddingInlineStart: `calc(var(--outline-action-size) + ${theme.spacing(0.5)})`,
   },
+  "&[data-expanded-table=true]::before": {
+    content: '""',
+    position: "absolute",
+    insetBlock: 0,
+    insetInlineStart: 0,
+    inlineSize: 3,
+    zIndex: 1,
+    pointerEvents: "none",
+    backgroundColor: `var(--outline-table-color, ${theme.palette.primary.main})`,
+  },
   "& > details[open] > summary": { backgroundColor: alpha(theme.palette.text.primary, 0.045) },
   "&[data-selected=true] > details > summary": { backgroundColor: theme.palette.action.selected },
   "&[data-visibility=true] > details > summary > bdi": { marginInlineEnd: "var(--outline-action-size)" },
@@ -162,14 +173,43 @@ export const ConstraintDisclosure = styled("summary")(({ theme }) => ({
   ...disclosureMarkerStyles(theme),
   display: "flex",
   alignItems: "center",
-  justifyContent: "space-between",
-  minBlockSize: 36,
+  gap: theme.spacing(0.75),
+  minBlockSize: 42,
   paddingInline: theme.spacing(1),
   cursor: "pointer",
   fontSize: theme.typography.pxToRem(13),
-  fontWeight: 600,
+  fontWeight: 650,
+  "& > svg:not(:last-of-type)": { color: theme.palette.primary.main },
+  "& > svg:last-child": { marginInlineStart: "auto" },
+  "details[open] > & > svg:not(:last-of-type)": { transform: "none" },
   "&:hover": { backgroundColor: theme.palette.action.hover },
   "@media (pointer: coarse)": { minBlockSize: 44 },
+}));
+
+export const ConstraintList = styled("ul")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(0.5),
+  margin: 0,
+  padding: theme.spacing(0, 0.75, 0.75),
+  listStyle: "none",
+}));
+
+export const ConstraintEntry = styled("li")(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: theme.spacing(0.5),
+  minInlineSize: 0,
+  padding: theme.spacing(0.75),
+  borderRadius: theme.spacing(0.75),
+  backgroundColor: theme.palette.action.hover,
+  "& .MuiChip-root": {
+    maxInlineSize: "100%",
+    borderRadius: theme.spacing(0.5),
+    fontFamily: "ui-monospace, Consolas, monospace",
+    fontSize: theme.typography.pxToRem(11),
+  },
+  "& .MuiIconButton-root": { flexShrink: 0 },
 }));
 
 export const EntityDetails = styled("div")(({ theme }) => ({
@@ -199,7 +239,9 @@ export const TableEditor = styled(EntityDetails)(({ theme }) => ({
   "& input:not(:focus)": { textOverflow: "ellipsis" },
   "& > details": {
     border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.spacing(0.5),
+    borderRadius: theme.spacing(1),
+    backgroundColor: alpha(theme.palette.text.primary, 0.025),
+    overflow: "clip",
   },
   "@media (pointer: coarse)": { "& .MuiOutlinedInput-root": { minBlockSize: 44 } },
 }));
@@ -224,6 +266,7 @@ export const FieldRow = styled("li")(({ theme }) => ({
     inlineSize: "var(--field-grip-size)",
     blockSize: 34,
     padding: 0,
+    "&.Mui-disabled": { color: alpha(theme.palette.text.secondary, 0.6) },
   },
   "& > [data-field-actions]": {
     gridColumn: "2 / -1",
@@ -236,7 +279,7 @@ export const FieldRow = styled("li")(({ theme }) => ({
       inlineSize: "var(--field-action-size)",
       blockSize: 34,
       padding: 0,
-      "&[aria-pressed=true]": {
+      "&[aria-pressed=true], &[aria-expanded=true]": {
         backgroundColor: alpha(theme.palette.primary.main, 0.18),
         color: theme.palette.primary.main,
       },
@@ -254,5 +297,125 @@ export const FieldRow = styled("li")(({ theme }) => ({
     "--field-grip-size": theme.spacing(5.5),
     "--field-action-size": theme.spacing(5.5),
     "& > [data-field-grip], & > [data-field-actions] .MuiIconButton-root": { minBlockSize: 44 },
+  },
+}));
+
+export const TableActions = styled("div")(({ theme }) => ({
+  "--table-color-size": theme.spacing(4),
+  marginBlockStart: theme.spacing(1),
+  display: "flex",
+  gap: theme.spacing(0.5),
+  alignItems: "center",
+  flexWrap: "wrap",
+  "& .MuiIconButton-root": {
+    borderRadius: theme.spacing(0.75),
+    backgroundColor: theme.palette.action.hover,
+    "&:hover, &[aria-expanded=true]": { backgroundColor: theme.palette.action.selected },
+  },
+  "@media (pointer: coarse)": { "--table-color-size": "44px" },
+  "@container (max-width: 19rem)": {
+    "& > [data-table-add-actions]": { flexBasis: `calc(100% - var(--table-color-size) - ${theme.spacing(0.5)})` },
+  },
+}));
+
+export const TableAddActions = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "stretch",
+  flex: "1 1 auto",
+  minInlineSize: 0,
+  gap: theme.spacing(0.5),
+  "& > .MuiIconButton-root": { flexShrink: 0, inlineSize: theme.spacing(4) },
+  "& > .MuiButton-root": { flex: "1 1 auto", backgroundColor: theme.palette.action.hover },
+}));
+
+export const TableColor = styled(ColorSwatch)(({ theme }) => ({
+  boxSizing: "border-box",
+  flex: "0 0 auto",
+  inlineSize: "var(--table-color-size)",
+  blockSize: "var(--table-color-size)",
+  padding: theme.spacing(0.25),
+  "&:not(:disabled):hover": { backgroundColor: theme.palette.action.hover },
+  "&:not(:disabled):hover::-webkit-color-swatch": { borderColor: theme.palette.text.secondary },
+  "&:not(:disabled):hover::-moz-color-swatch": { borderColor: theme.palette.text.secondary },
+  "&:focus-visible": { outlineColor: theme.palette.text.primary, outlineOffset: 1 },
+  "&:disabled": { cursor: "default", opacity: theme.palette.action.disabledOpacity },
+  "@media (pointer: coarse)": {
+    padding: theme.spacing(0.75),
+  },
+}));
+
+export const inspectorPopoverStyles = (theme: Theme) => {
+  const color = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
+  const thumb = alpha(color, 0.2);
+  return {
+    width: "min(21rem, calc(100vw - 32px))",
+    maxHeight: "calc(100dvh - 32px)",
+    border: "1px solid " + theme.palette.divider,
+    borderRadius: theme.spacing(1.5),
+    backgroundImage: "none",
+    boxShadow: theme.shadows[8],
+    overscrollBehavior: "contain",
+    scrollbarWidth: "thin",
+    scrollbarColor: thumb + " transparent",
+    "&::-webkit-scrollbar": { width: 6, height: 6 },
+    "&::-webkit-scrollbar-track": { background: "transparent !important" },
+    "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
+    "&::-webkit-scrollbar-thumb": { background: thumb, borderRadius: 9999 },
+    "&::-webkit-scrollbar-thumb:hover": { background: alpha(color, 0.35) },
+    "@media (pointer: coarse)": {
+      "& .MuiIconButton-root, & .MuiButton-root, & .MuiInputBase-root, & .MuiFormControlLabel-root": {
+        minBlockSize: 44,
+      },
+      "& .MuiIconButton-root": { minInlineSize: 44 },
+    },
+  } as const;
+};
+
+export const EditorPopoverHeader = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: theme.spacing(1),
+  padding: theme.spacing(0.75, 0.75, 0.75, 1.5),
+  borderBlockEnd: "1px solid " + theme.palette.divider,
+  backgroundColor: alpha(theme.palette.primary.main, 0.075),
+  "& .MuiIconButton-root": { flexShrink: 0 },
+}));
+
+export const EditorPopoverForm = styled("form")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(1.25),
+  padding: theme.spacing(1.5),
+  minInlineSize: 0,
+  "& .MuiOutlinedInput-root": { backgroundColor: theme.palette.action.hover },
+}));
+
+export const EditorPopoverFlags = styled("div")(({ theme }) => ({
+  display: "grid",
+  border: "1px solid " + theme.palette.divider,
+  borderRadius: theme.spacing(0.75),
+  paddingInline: theme.spacing(1),
+  "& .MuiFormControlLabel-root": {
+    flexDirection: "row-reverse",
+    justifyContent: "space-between",
+    margin: 0,
+    "&:not(:last-of-type)": { borderBlockEnd: "1px solid " + theme.palette.divider },
+  },
+  "& .MuiFormControlLabel-label": { fontSize: theme.typography.pxToRem(13) },
+}));
+
+export const EditorPopoverActions = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: theme.spacing(0.5),
+  "& > .MuiButton-root": { minBlockSize: 34, paddingInline: theme.spacing(0.75), lineHeight: 1.2 },
+  "&[data-secondary]": {
+    borderBlockStart: "1px solid " + theme.palette.divider,
+    paddingBlockStart: theme.spacing(0.75),
+    "& > .MuiButton-root": { color: theme.palette.text.secondary },
+    "& > .MuiButton-colorError": { color: theme.palette.error.main },
+    "& > .Mui-disabled": { color: theme.palette.action.disabled },
   },
 }));

@@ -1,5 +1,6 @@
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import AddOutlined from "@mui/icons-material/AddOutlined";
+import DeleteOutlineOutlined from "@mui/icons-material/DeleteOutlineOutlined";
 import CreateNewFolderOutlined from "@mui/icons-material/CreateNewFolderOutlined";
 import FolderOpenOutlined from "@mui/icons-material/FolderOpenOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
@@ -13,6 +14,7 @@ import { Skeleton } from "boneyard-js/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
+import { WorkspaceDialog } from "../../../../components/WorkspaceDialog";
 import {
   browserRepository, editedTitle, openDocument, requireFolder, saveDocument, useFolder,
   type Destination, type DocumentLocation,
@@ -64,6 +66,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
   const dialogTitle = useId();
   const input = useRef<HTMLInputElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
+  const cancelRemoveButton = useRef<HTMLButtonElement>(null);
   const actionInProgress = useRef(false);
   const [screen, setScreen] = useState<Screen>(intent);
   const [destination, setDestination] = useState<Destination>(
@@ -77,15 +80,16 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
   const [choices, setChoices] = useState<ReadonlyMap<string, ConflictChoice>>(new Map());
   const [receipt, setReceipt] = useState<RestoreReceipt | null>(null);
   const [replayed, setReplayed] = useState(false);
-  const browserListing = useLibraryListing(browserRepository, screen.kind === "list");
-  const folderListing = useLibraryListing(folder, screen.kind === "list");
+  const listOpen = intent.kind === "list";
+  const browserListing = useLibraryListing(browserRepository, listOpen);
+  const folderListing = useLibraryListing(folder, listOpen);
   const supported = isFolderPickerSupported();
   const folderError = folderListing.list?.error ?? (!folder ? rememberedError?.code : null);
   const filter = searchText(search.trim());
 
   useEffect(() => {
-    if (screen.kind === "list") closeButton.current?.focus({ preventScroll: true });
-  }, [screen.kind]);
+    if (listOpen) closeButton.current?.focus({ preventScroll: true });
+  }, [listOpen]);
 
   function renderRows(listing: typeof browserListing, emptyKey: "empty_browser" | "empty_folder") {
     const { list, loading, updating } = listing;
@@ -315,9 +319,6 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
     });
   }
 
-  const title = screen.kind === "review" ? t(receipt ? "restore_report" : "review_title")
-    : screen.kind === "list" ? t("library_title") : screen.kind === "remove_empty" ? t("remove_title") : t(`${screen.kind}_title`);
-
   const selected = screen.kind === "rename" || screen.kind === "duplicate" ? screen.row.summary
     : screen.kind === "save_copy" || screen.kind === "create_import" ? screen.document : null;
   const defaultName = screen.kind === "create_import" ? screen.document.name.trim().slice(0, 120)
@@ -325,28 +326,27 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
     : selected ? t("copy_name", { name: selected.name }) : "";
 
   return (
-    <LibraryDrawer open anchor="right" className="nodia-library-dialog"
-      slotProps={{ paper: { "aria-labelledby": dialogTitle } }}
-      onClose={() => { if (!busy) onClose(); }}
-      transitionDuration={motionReduced ? 0 : undefined}
-    >
-      <Stack direction="row" sx={{
-        alignItems: "center", justifyContent: "space-between", gap: 1,
-        px: { xs: 2, sm: 3 }, py: { xs: 1, sm: 1.5 },
-      }}>
-        <DialogTitle id={dialogTitle} component="h2" sx={{
-          display: "flex", alignItems: "center", gap: 1.25, p: 0, minWidth: 0, overflowWrap: "anywhere",
-          fontWeight: 750, letterSpacing: "-0.025em", fontSize: { xs: "1.25rem", sm: "1.5rem" },
-        }}>
-          <FolderOpenOutlined color="primary" aria-hidden />{title}
-        </DialogTitle>
-        <IconButton ref={closeButton} aria-label={t("close")} disabled={busy} onClick={onClose}
-          sx={{ minWidth: 44, minHeight: 44 }}>
-          <CloseOutlined aria-hidden />
-        </IconButton>
-      </Stack>
-      {screen.kind === "list" && (
-        <>
+    <>
+      {listOpen && <LibraryDrawer open anchor="right" className="nodia-library-dialog"
+          slotProps={{ paper: { "aria-labelledby": dialogTitle } }}
+          onClose={() => { if (!busy) onClose(); }}
+          transitionDuration={motionReduced ? 0 : undefined}
+        >
+          <Stack direction="row" sx={{
+            alignItems: "center", justifyContent: "space-between", gap: 1,
+            px: { xs: 2, sm: 3 }, py: { xs: 1, sm: 1.5 },
+          }}>
+            <DialogTitle id={dialogTitle} component="h2" sx={{
+              display: "flex", alignItems: "center", gap: 1.25, p: 0, minWidth: 0, overflowWrap: "anywhere",
+              fontWeight: 750, letterSpacing: "-0.025em", fontSize: { xs: "1.25rem", sm: "1.5rem" },
+            }}>
+              <FolderOpenOutlined color="primary" aria-hidden />{t("library_title")}
+            </DialogTitle>
+            <IconButton ref={closeButton} aria-label={t("close")} disabled={busy} onClick={onClose}
+              sx={{ minWidth: 44, minHeight: 44 }}>
+              <CloseOutlined aria-hidden />
+            </IconButton>
+          </Stack>
           <DrawerTools>
             <TextField type="search" size="small" placeholder={t("search_placeholder")} value={search} disabled={busy}
               onChange={(event) => setSearch(event.target.value)} slotProps={{
@@ -436,28 +436,28 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
               event.currentTarget.value = "";
               if (file) inspectTransfer(file);
             }} />
-        </>
-      )}
+      </LibraryDrawer>}
       {(screen.kind === "create" || screen.kind === "create_import" || screen.kind === "rename" || screen.kind === "duplicate" || screen.kind === "save_copy") && (
         <LibraryForm
           mode={screen.kind} initial={{ name: defaultName, database: selected?.database ?? "generic",
             destination: screen.kind === "duplicate" ? screen.row.location.source : destination, filename: "" }}
-          folderAvailable={Boolean(folder)} busy={busy} error={error} warning={warning} onCancel={cancelForm} onSave={handleSubmit}
+          folderName={folder?.folderName} folderReady={folderReady}
+          onConnectFolder={supported && !folder ? connect : undefined}
+          busy={busy} error={error} warning={warning} onCancel={cancelForm} onSave={handleSubmit}
         />
       )}
       {(screen.kind === "remove" || screen.kind === "remove_empty") && (
-        <>
-          <DrawerContent dividers>
-            <Stack spacing={2}>
-              <Typography>{t("remove_description", { name: screen.kind === "remove" ? screen.row.summary.name : screen.filename })}</Typography>
-              {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
-            </Stack>
-          </DrawerContent>
-          <DrawerActions disableSpacing>
-            <Button autoFocus onClick={backToList} disabled={busy}>{t("cancel")}</Button>
-            <Button onClick={handleRemove} color="error" variant="contained" loading={busy}>{t("remove")}</Button>
-          </DrawerActions>
-        </>
+        <WorkspaceDialog open title={t("remove_title")} onClose={backToList} busy={busy} width="small" icon={<DeleteOutlineOutlined />}
+          initialFocusRef={cancelRemoveButton}
+          actions={
+            <>
+              <Button autoFocus ref={cancelRemoveButton} onClick={backToList} disabled={busy}>{t("cancel")}</Button>
+              <Button onClick={handleRemove} color="error" variant="contained" loading={busy}>{t("remove")}</Button>
+            </>
+          }>
+          <Typography>{t("remove_description", { name: screen.kind === "remove" ? screen.row.summary.name : screen.filename })}</Typography>
+          {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
+        </WorkspaceDialog>
       )}
       {screen.kind === "review" && <TransferReview
         preview={screen.preview} choices={choices} receipt={receipt} replayed={replayed}
@@ -467,6 +467,6 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
         }}
         onChoice={(path, choice) => setChoices((previous) => new Map(previous).set(path, choice))}
       />}
-    </LibraryDrawer>
+    </>
   );
 }

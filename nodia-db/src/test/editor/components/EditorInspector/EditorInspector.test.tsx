@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createInstance } from "i18next";
 import { useState } from "react";
@@ -20,6 +20,7 @@ const parent = {
 };
 const child = {
   ...createTable("7", "orders", { x: -100, y: 0 }),
+  color: "#124f78cc",
   fields: [createField(0, "id", "INT"), createField(1, "customer_id", "INT")],
   indices: [{ id: 1, fields: ["customer_id"], name: "idx_customer", unique: false }],
 };
@@ -81,6 +82,46 @@ describe("diagram structure", () => {
     expect(locate).toHaveBeenCalledWith({ kind: "table", id: child.id });
   });
 
+  it("previews the native table color without changing historical opacity and commits the final selection once", async () => {
+    const { user, commit } = setup();
+    await user.click(screen.getByText("orders"));
+    const picker = screen.getByLabelText(en.choose_color);
+    expect(picker).toHaveAttribute("type", "color");
+    expect(picker).toHaveValue("#124f78");
+    fireEvent.change(picker, { target: { value: "#124f78" } });
+    fireEvent.input(picker, { target: { value: "#2385bd" } });
+    expect(commit).not.toHaveBeenCalled();
+
+    fireEvent.change(picker, { target: { value: "#098077" } });
+    expect(commit).toHaveBeenCalledExactlyOnceWith({
+      type: "table.patch", id: child.id, changes: { color: "#098077" },
+    });
+    expect(picker).toHaveValue("#098077");
+  });
+
+  it("shows a disabled grip and puts table actions in the keyboard-accessible plus menu", async () => {
+    const { user, open } = setup();
+    await user.click(screen.getByText("customers"));
+    const columns = within(screen.getByRole("list", { name: en.columns }));
+    expect(columns.getByRole("button", { name: "Reorder id" })).toBeVisible();
+    expect(columns.getByRole("button", { name: "Reorder id" })).toBeDisabled();
+    expect(screen.queryByText("Indexes (0)")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: en.field_add })).toBeEnabled();
+
+    const trigger = screen.getByRole("button", { name: en.structure.table_add_actions });
+    trigger.focus();
+    await user.keyboard("{ArrowDown}");
+    const menu = within(screen.getByRole("menu", { name: en.structure.table_add_actions }));
+    expect(menu.getByRole("menuitem", { name: en.table_comment_add })).toHaveFocus();
+    expect(menu.getByRole("menuitem", { name: en.table_edit })).toBeVisible();
+    expect(menu.getByRole("menuitem", { name: en.unique_constraint_add })).toBeEnabled();
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: en.index_add }));
+    expect(open).toHaveBeenCalledExactlyOnceWith({ kind: "constraints", tableId: parent.id, add: "index" });
+  });
+
   it("keeps a rejected field-name draft local and applies the correct field by identity", async () => {
     const { user, commit, open } = setup();
     await user.click(screen.getByText("orders"));
@@ -106,17 +147,55 @@ describe("diagram structure", () => {
     expect(open).toHaveBeenLastCalledWith({ kind: "constraints", tableId: child.id });
   });
 
-  it("uses the actions at the end of a column row to reorder that field", async () => {
+  it("reorders a field from its keyboard-accessible grip menu", async () => {
     const { user, commit } = setup();
     await user.click(screen.getByText("orders"));
-    const actions = screen.getByRole("button", { name: "Actions for customer_id" });
-    await user.click(actions);
-    const menu = screen.getByRole("menu", { name: "Actions for customer_id" });
-    await user.click(within(menu).getByRole("menuitem", { name: "Move customer_id up" }));
+    const handle = screen.getByRole("button", { name: "Reorder customer_id" });
+    handle.focus();
+    await user.keyboard("{Enter}");
+    const moveUp = screen.getByRole("menuitem", { name: "Move customer_id up" });
+    expect(moveUp).toHaveFocus();
+    await user.keyboard("{Enter}");
 
     expect(commit).toHaveBeenLastCalledWith({ type: "field.reorder", tableId: child.id, fieldId: 1, toIndex: 0 });
     expect(within(screen.getByRole("list", { name: en.columns })).getAllByRole("textbox").map((input) =>
       input.getAttribute("aria-label"))).toEqual(["Name of customer_id", "Name of id"]);
+  });
+
+  it("applies field options together and restores focus to the field action", async () => {
+    const { user, commit } = setup();
+    await user.click(screen.getByText("orders"));
+    const actions = screen.getByRole("button", { name: "Actions for customer_id" });
+    await user.click(actions);
+    const properties = within(screen.getByRole("dialog", { name: "Actions for customer_id" }));
+    expect(properties.queryByRole("button", { name: /^Move customer_id/ })).not.toBeInTheDocument();
+    await user.type(properties.getByRole("textbox", { name: en.default_value }), "0");
+    await user.click(properties.getByRole("checkbox", { name: en.unique }));
+    expect(commit).not.toHaveBeenCalled();
+
+    await user.click(properties.getByRole("button", { name: en.apply }));
+    expect(commit).toHaveBeenCalledExactlyOnceWith({
+      type: "field.patch", tableId: child.id, fieldId: 1, changes: { default: "0", unique: true },
+    });
+    expect(actions).toHaveFocus();
+    await user.click(actions);
+    expect(screen.getByRole("textbox", { name: en.default_value })).toHaveValue("0");
+    expect(screen.getByRole("checkbox", { name: en.unique })).toBeChecked();
+  });
+
+  it("edits an index in place while preserving its columns and identity", async () => {
+    const { user, commit } = setup();
+    await user.click(screen.getByText("orders"));
+    await user.click(screen.getByText("Indexes (1)"));
+    await user.click(screen.getByRole("button", { name: "Index settings for idx_customer" }));
+    const properties = within(screen.getByRole("dialog", { name: "Index settings for idx_customer" }));
+    await user.click(properties.getByRole("checkbox", { name: en.unique }));
+    await user.click(properties.getByRole("button", { name: en.apply }));
+
+    expect(commit).toHaveBeenCalledExactlyOnceWith({
+      type: "table.patch", id: child.id, changes: { indices: [{ ...child.indices[0], unique: true }] },
+    });
+    expect(screen.queryByRole("dialog", { name: "Index settings for idx_customer" })).not.toBeInTheDocument();
   });
 
   it("reorders the intended table through the menu while the outline is filtered", async () => {

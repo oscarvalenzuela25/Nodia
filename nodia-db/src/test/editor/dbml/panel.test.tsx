@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,6 +42,23 @@ const validSource = "Table accounts {\n  id int [primary key]\n}";
 describe("DBML draft and revision isolation", () => {
   beforeEach(() => { queued.jobs.length = 0; });
   afterEach(() => { cleanup(); });
+
+  it("mirrors the exact draft and copies it without applying changes", async () => {
+    const user = userEvent.setup();
+    const onApply = vi.fn(() => true);
+    render(<Panel document={docA} draftKey="copy" onApply={onApply} onClose={vi.fn()} />);
+    const editor = screen.getByRole("textbox", { name: "DBML code" });
+    const source = 'Table "accounts" { // nodia:table:42\n\n  id bigint [pk]\n}';
+    fireEvent.change(editor, { target: { value: source } });
+    await user.click(screen.getByRole("button", { name: "Copy DBML" }));
+
+    expect(screen.getByText("bigint")).toHaveAttribute("data-token", "type");
+    expect(screen.getByText("bigint").closest("[aria-hidden=true]")).not.toBeNull();
+    expect(screen.getByText("4")).toBeVisible();
+    expect(await navigator.clipboard.readText()).toBe(source);
+    expect(editor).toHaveValue(source);
+    expect(onApply).not.toHaveBeenCalled();
+  });
 
   it("keeps invalid text and presents a precise jump without publishing the draft", async () => {
     const onApply = vi.fn(() => true);

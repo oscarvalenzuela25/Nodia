@@ -13,6 +13,7 @@ const publicRoot = fileURLToPath(new URL('../../../nodia-db/public/', import.met
 const required = ['index.html', '_headers', 'offline.js', 'favicon-32x32.png', 'assets/404.html',
   'licenses/tweakcn.txt', 'licenses/dbml-parse.txt', 'licenses/lodash-es.txt', 'licenses/luxon.txt', 'licenses/pathe.txt'];
 const tourLicense = 'licenses/driver-js.txt';
+const optionalLicenses = [tourLicense, 'licenses/devicon.txt'];
 const tourScript = /^assets\/driver\.js-[\w-]{8}\.js$/;
 const asset = /^assets\/[\w-][\w.-]*-[\w-]{8}\.(?:js|css|woff2?)$/;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -55,7 +56,7 @@ function inventory(directory, { copyTo, packaged = false } = {}) {
         visit(file + '/');
         continue;
       }
-      requireCd(required.includes(file) || file === tourLicense || (packaged && file === markerName) || asset.test(file),
+      requireCd(required.includes(file) || optionalLicenses.includes(file) || (packaged && file === markerName) || asset.test(file),
         'nodia_db_unexpected_static_file');
       const key = file.toLowerCase();
       requireCd(!paths.has(key), 'nodia_db_duplicate_file');

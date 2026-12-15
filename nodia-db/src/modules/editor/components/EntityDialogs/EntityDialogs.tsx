@@ -1,8 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Divider, MenuItem, Stack } from "@mui/material";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import CodeOutlined from "@mui/icons-material/CodeOutlined";
+import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
+import FormatListBulletedOutlined from "@mui/icons-material/FormatListBulletedOutlined";
+import NoteAltOutlined from "@mui/icons-material/NoteAltOutlined";
+import ScreenshotMonitorOutlined from "@mui/icons-material/ScreenshotMonitorOutlined";
+import { Button, MenuItem } from "@mui/material";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { DialogSection } from "../../../../components/WorkspaceDialog";
 import type {
   DiagramArea, DiagramDocument, DiagramEnum, DiagramNote, DiagramType,
 } from "../../../library/domain/document";
@@ -10,8 +17,9 @@ import { unusedName } from "../../application/entityKeys";
 import { placeDiagramEntity } from "../../domain/geometry";
 import { createArea, createNote, type EditorCommand } from "../../domain/commands";
 import { getDialect } from "../../domain/dialects";
-import EditorDialog, { FormInput } from "../EditorDialog";
+import EditorDialog, { FormColor, FormInput } from "../EditorDialog";
 import { schemaName } from "../EditorDialog/formSchema";
+import { FormColumns } from "../EditorDialog/styles";
 
 type Actions = { onClose: () => void; commit: (command: EditorCommand) => boolean; error?: string };
 const dimension = z.string().refine((value) => Number.isFinite(Number(value)) && Number(value) >= 72 && Number(value) <= 10000);
@@ -39,7 +47,8 @@ export function AnnotationDialog(props: AnnotationProps) {
     },
   });
   return (
-    <EditorDialog title={t(`${kind}_${item ? "edit" : "add"}`)} onClose={onClose} error={error}
+    <EditorDialog title={t(`${kind}_${item ? "edit" : "add"}`)}
+      icon={kind === "note" ? <NoteAltOutlined /> : <ScreenshotMonitorOutlined />} onClose={onClose} error={error}
       onSubmit={(event) => { void handleSubmit(({ name, content, color, width, height }) => {
         const geometry = { color, width: Number(width), height: Number(height) };
         if (props.kind === "note") {
@@ -50,13 +59,17 @@ export function AnnotationDialog(props: AnnotationProps) {
         const area = props.item ?? createArea(crypto.randomUUID(), name, placeDiagramEntity(document, geometry.width, geometry.height));
         if (commit({ type: "area.save", area: { ...area, ...geometry, name } })) onClose();
       })(event); }}>
-      <FormInput control={control} name="name" label={t(kind === "note" ? "title" : "name")} required />
-      {kind === "note" && <FormInput control={control} name="content" label={t("note_text")} multiline minRows={4} />}
-      <FormInput control={control} name="color" label={t("color")} />
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-        <FormInput control={control} name="width" label={t("width")} type="number" slotProps={{ htmlInput: { min: 72, max: 10000 } }} />
-        <FormInput control={control} name="height" label={t("height")} type="number" slotProps={{ htmlInput: { min: 72, max: 10000 } }} />
-      </Stack>
+      <DialogSection>
+        <FormInput control={control} name="name" label={t(kind === "note" ? "title" : "name")} required />
+        {kind === "note" && <FormInput control={control} name="content" label={t("note_text")} multiline minRows={4} />}
+      </DialogSection>
+      <DialogSection title={t("appearance")}>
+        <FormColor control={control} name="color" label={t("color")} />
+        <FormColumns>
+          <FormInput control={control} name="width" label={t("width")} type="number" slotProps={{ htmlInput: { min: 72, max: 10000 } }} />
+          <FormInput control={control} name="height" label={t("height")} type="number" slotProps={{ htmlInput: { min: 72, max: 10000 } }} />
+        </FormColumns>
+      </DialogSection>
     </EditorDialog>
   );
 }
@@ -74,7 +87,7 @@ export function EnumDialog({ document, existing, onClose, commit, error }: Actio
     },
   });
   return (
-    <EditorDialog title={t(existing ? "enum_edit" : "enum_add")} onClose={onClose} error={error}
+    <EditorDialog title={t(existing ? "enum_edit" : "enum_add")} icon={<FormatListBulletedOutlined />} onClose={onClose} error={error}
       onSubmit={(event) => { void handleSubmit(({ name, values }) => {
         const options = values.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
         if (!options.length || new Set(options).size !== options.length) {
@@ -83,8 +96,10 @@ export function EnumDialog({ document, existing, onClose, commit, error }: Actio
         }
         if (commit({ type: "enum.save", value: { ...existing, name, values: options }, previousName: existing?.name })) onClose();
       })(event); }}>
-      <FormInput control={control} name="name" label={t("name")} required />
-      <FormInput control={control} name="values" label={t("enum_values")} multiline minRows={4} helperText={t("one_per_line")} />
+      <DialogSection>
+        <FormInput control={control} name="name" label={t("name")} required />
+        <FormInput control={control} name="values" label={t("enum_values")} multiline minRows={4} helperText={t("one_per_line")} />
+      </DialogSection>
     </EditorDialog>
   );
 }
@@ -131,34 +146,46 @@ export function TypeDialog({ document, existing, onClose, commit, error }: Actio
     if (commit({ type: "type.save", value, previousName: existing?.name })) onClose();
   }
   return (
-    <EditorDialog title={t(existing ? "type_edit" : "type_add")} onClose={onClose} error={error ?? (formState.errors.root?.empty ? t("type_fields_required") : undefined)}
+    <EditorDialog title={t(existing ? "type_edit" : "type_add")} icon={<CodeOutlined />} onClose={onClose}
+      error={error ?? (formState.errors.root?.empty ? t("type_fields_required") : undefined)}
       onSubmit={(event) => { void handleSubmit(save)(event); }}>
-      <FormInput control={control} name="name" label={t("name")} required />
-      <FormInput control={control} name="kind" select label={t("type_kind")}>
-        <MenuItem value="composite">{t("type_composite")}</MenuItem>
-        {dialect.id === "postgresql" && <MenuItem value="domain">{t("type_domain")}</MenuItem>}
-      </FormInput>
+      <DialogSection>
+        <FormColumns>
+          <FormInput control={control} name="name" label={t("name")} required />
+          <FormInput control={control} name="kind" select label={t("type_kind")}>
+            <MenuItem value="composite">{t("type_composite")}</MenuItem>
+            {dialect.id === "postgresql" && <MenuItem value="domain">{t("type_domain")}</MenuItem>}
+          </FormInput>
+        </FormColumns>
+      </DialogSection>
       {kind === "domain" ? (
-        <>
+        <DialogSection title={t("type_domain")}>
           <FormInput control={control} name="baseType" select label={t("data_type")}>
             {[...new Set([...dialect.types, ...(typeof existing?.baseType === "string" ? [existing.baseType] : [])])].map((type) => (
               <MenuItem key={type} value={type}>{type}</MenuItem>
             ))}
           </FormInput>
-          <FormInput control={control} name="constraint" label={t("check")} />
-          <FormInput control={control} name="domainDefault" label={t("default_value")} />
-        </>
+          <FormColumns>
+            <FormInput control={control} name="constraint" label={t("check")} />
+            <FormInput control={control} name="domainDefault" label={t("default_value")} />
+          </FormColumns>
+        </DialogSection>
       ) : (
         <>
-          {fields.map((field, index) => <Stack spacing={1.5} key={field.id}>
-            {index > 0 && <Divider />}
-            <FormInput control={control} name={`fields.${index}.name`} label={t("name")} />
-            <FormInput control={control} name={`fields.${index}.type`} select label={t("data_type")}>
-              {[...new Set([...dialect.types, field.type])].map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
-            </FormInput>
-            <Button color="error" sx={{ minHeight: 44, alignSelf: "flex-start" }} onClick={() => remove(index)}>{t("remove_field")}</Button>
-          </Stack>)}
-          <Button variant="outlined" sx={{ minHeight: 44 }} onClick={() => append({ name: "", type: dialect.defaultType, old: -1 })}>{t("field_add")}</Button>
+          {fields.map((field, index) => (
+            <DialogSection key={field.id}>
+              <FormColumns>
+                <FormInput control={control} name={`fields.${index}.name`} label={t("name")} />
+                <FormInput control={control} name={`fields.${index}.type`} select label={t("data_type")}>
+                  {[...new Set([...dialect.types, field.type])].map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
+                </FormInput>
+              </FormColumns>
+              <Button color="error" startIcon={<DeleteOutlined />} sx={{ minHeight: 44, justifySelf: "start" }}
+                onClick={() => remove(index)}>{t("remove_field")}</Button>
+            </DialogSection>
+          ))}
+          <Button variant="outlined" startIcon={<AddOutlined />} sx={{ minHeight: 44 }}
+            onClick={() => append({ name: "", type: dialect.defaultType, old: -1 })}>{t("field_add")}</Button>
         </>
       )}
     </EditorDialog>

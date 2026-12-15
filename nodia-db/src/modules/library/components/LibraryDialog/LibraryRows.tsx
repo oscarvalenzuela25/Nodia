@@ -4,12 +4,12 @@ import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import FileCopyOutlined from "@mui/icons-material/FileCopyOutlined";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
-import { Chip, IconButton, ListItemIcon, Menu, MenuItem, Stack, Typography } from "@mui/material";
+import { Chip, ListItemIcon, Menu, MenuItem, Stack, Typography } from "@mui/material";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pathForDocument, type DocumentLocation } from "../../application/documents";
 import type { DocumentSummary } from "../../domain/storage";
-import { RecordItem, RecordList, RecordOpen } from "./styles";
+import { RecordActions, RecordItem, RecordList, RecordOpen } from "./styles";
 
 export type LibraryRow = {
   location: DocumentLocation;
@@ -73,13 +73,17 @@ export default function LibraryRows({ rows, currentPath, busy, onOpen, onAction 
                   </Stack>
                 </Stack>
               </RecordOpen>
-              <IconButton
-                disabled={busy} aria-label={t("actions_named", { name: summary.name })}
+              <RecordActions
+                type="button" disabled={busy} aria-label={t("actions_named", { name: summary.name })}
                 aria-haspopup="menu" aria-expanded={menu?.row === row} aria-controls={menu?.row === row ? menuId : undefined}
-                onClick={(event) => setMenu({ anchor: event.currentTarget, row })}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setMenu({ anchor: event.currentTarget, row });
+                }}
               >
                 <MoreHoriz aria-hidden />
-              </IconButton>
+              </RecordActions>
             </RecordItem>
           );
         })}

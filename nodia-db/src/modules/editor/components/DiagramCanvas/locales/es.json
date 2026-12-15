@@ -22,7 +22,7 @@
   "expand_fields": "Mostrar todas las columnas de {{name}}",
   "unnamed_relationship": "Relación {{id}}",
   "relationships": "Relaciones del diagrama",
-  "move_handle": "Mover {{name}} con las flechas",
+  "move_keys": "Usa las flechas para mover.",
   "resize_handle": "Redimensionar {{name}} con las flechas",
   "locked": "Posición bloqueada",
   "columns": "Columnas",

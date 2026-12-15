@@ -1,3 +1,5 @@
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
+import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import { Alert, Box, Button, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { FormatScroll } from "./formatStyles";
@@ -34,9 +36,9 @@ export function TextPreview({ text }: { text: string }) {
 export function OutputActions({ copy, download }: { copy?: () => void; download: () => void }) {
   const { t } = useTranslation("formats");
   return (
-    <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-      <Button variant="contained" sx={{ minHeight: 44 }} onClick={download}>{t("download")}</Button>
-      {copy && <Button variant="outlined" sx={{ minHeight: 44 }} onClick={copy}>{t("copy")}</Button>}
-    </Stack>
+    <>
+      {copy && <Button variant="outlined" onClick={copy} startIcon={<ContentCopyOutlined aria-hidden />}>{t("copy")}</Button>}
+      <Button variant="contained" onClick={download} startIcon={<DownloadOutlined aria-hidden />}>{t("download")}</Button>
+    </>
   );
 }

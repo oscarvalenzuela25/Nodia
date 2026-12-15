@@ -1,4 +1,13 @@
 {
+  "copy": "Copiar DBML",
+  "copied": "DBML copiado",
+  "copyError": "No se pudo acceder al portapapeles. El código quedó seleccionado para copiarlo.",
+  "problems": "Problemas",
+  "noProblems": "No se detectaron problemas.",
+  "tableCount_one": "{{count}} tabla",
+  "tableCount_other": "{{count}} tablas",
+  "relationshipCount_one": "{{count}} relación",
+  "relationshipCount_other": "{{count}} relaciones",
   "title": "DBML",
   "label": "Código DBML",
   "close": "Cerrar DBML",

@@ -11,16 +11,37 @@ export const FormatRow = styled("div")(({ theme }) => ({
 }));
 
 export const FileDrop = styled("div")(({ theme }) => ({
-  display: "flex",
-  flexWrap: "wrap",
-  alignItems: "center",
-  gap: theme.spacing(1.25),
-  padding: theme.spacing(2),
-  border: "1px dashed " + theme.palette.divider,
-  borderRadius: theme.shape.borderRadius,
-  "&:focus-within, &[data-active='true']": { borderColor: theme.palette.primary.main },
-  "& input[type='file']": { position: "absolute", inlineSize: 1, blockSize: 1, overflow: "hidden", clipPath: "inset(50%)" },
-  "& label:has(:focus-visible)": { outline: "2px solid " + theme.palette.primary.main, outlineOffset: 2 },
+  display: "grid",
+  justifyItems: "center",
+  gap: theme.spacing(1),
+  padding: theme.spacing(2.5, 1.5),
+  border: `1px dashed ${alpha(theme.palette.primary.main, 0.55)}`,
+  borderRadius: theme.spacing(1.5),
+  backgroundColor: alpha(theme.palette.primary.main, 0.045),
+  textAlign: "center",
+  overflowWrap: "anywhere",
+  "&:focus-within, &[data-active='true']": {
+    borderColor: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.1),
+  },
+  "& .drop-icon": {
+    display: "grid",
+    placeItems: "center",
+    inlineSize: 44,
+    blockSize: 44,
+    borderRadius: theme.spacing(1.25),
+    color: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.13),
+  },
+}));
+
+export const ReviewCard = styled("div")(({ theme }) => ({
+  minInlineSize: 0,
+  padding: theme.spacing(1.5),
+  border: `1px solid ${theme.palette.divider}`,
+  borderRadius: theme.spacing(1.25),
+  backgroundColor: theme.palette.background.paper,
+  overflowWrap: "anywhere",
 }));
 
 export const FormatScroll = styled("div")(({ theme }) => {

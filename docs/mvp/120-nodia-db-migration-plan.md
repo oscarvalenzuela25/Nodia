@@ -433,7 +433,7 @@ shell MUI del editor. Conservar decisiones y enlaces en el ticket. Guardar captu
 El área bajo la cabecera muestra la cuadrícula de puntos hasta los
 bordes. El inicio pone las acciones Crear diagrama, Importar esquema y
 Recorrido del editor junto a una ilustración de un esquema relacional.
-La cuadrícula del documento abierto sigue la opción propia del lienzo.
+La cuadrícula del documento abierto sigue la opción de cuadrícula del editor.
 
 **Mis diagramas** abre un drawer derecho de altura completa, situado
 después del selector de modo. El acceso compacto conserva su nombre
@@ -500,6 +500,101 @@ clic, toque o teclado. Reordenar tablas modifica la lista, mantiene
 sus coordenadas y conserva la selección y el detalle abierto.
 [Regresión P04 y P07](../QA/nodiaDB.md) ·
 [Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md#estructura-y-reordenamiento).
+
+### Renovación de modales y editor — 2026-12-15
+
+En el inicio, el botón con el icono Inicio de Client enlaza al portal
+Nodia y muestra «Ir a inicio». Con cabecera visible, la portada deja
+de mostrar Vista. Con la URL de portada sin cabecera, Mis diagramas
+y Vista se alinean a la derecha, en ese orden. En el editor se
+mantiene Vista en la barra flotante y se retira de ese menú Cabecera.
+Los enlaces existentes con hideHeader conservan su efecto.
+
+La cuadrícula del editor se extiende por el fondo de la página bajo la
+cabecera, con un único origen de puntos que sigue el pan y el zoom. La
+preferencia de cuadrícula gobierna el área completa. La cabecera,
+los paneles de trabajo y las tablas mantienen superficies opacas.
+
+Crear diagrama abre un modal con nombre y tarjetas de motor y destino.
+Tiene como referencia la creación del sitio anterior y conserva los
+motores, los repositorios y los permisos del candidato. Importar permite
+elegir formato, usar archivo o texto, revisar y confirmar. Los demás
+modales usan la misma estructura, con cierre visible, encabezado
+identificado, cuerpo desplazable y acciones alcanzables en pantallas
+estrechas. Editar tabla ofrece selector de color con entrada hexadecimal.
+El control de ancho se retira del formulario. El ancho histórico sigue
+en el documento y se puede ajustar desde el lienzo.
+
+Estructura agrupa las propiedades de campo y las opciones de índices en
+paneles anclados. Los índices muestran sus columnas en orden. El panel
+conserva edición completa, confirmaciones y reordenamiento. El editor
+DBML añade numeración, resaltado, copia, conteos y diagnóstico plegable.
+La copia toma el texto visible, incluido un borrador inválido. La
+aplicación sigue usando la revisión y las reglas de guardado de DBML.
+
+El impacto es de presentación e interacción web. Los contratos de
+persistencia y permisos de carpeta permanecen como se describen arriba.
+[Regresión de interfaz](../QA/nodiaDB.md#regresión-de-modales-y-editor) ·
+[Verificación local](../evidence/nodia-db-visual-refresh-20261215.md).
+
+#### Ajustes de la revisión en la vista previa
+
+El lienzo deja de mostrar un marco en reposo y conserva el indicador de
+foco del teclado. El acceso a Estructura mide 44 × 44 px y usa el mismo
+perímetro circular para el botón y su superficie. La lista de índices tiene
+6 px de relleno. El reordenamiento de campos se concentra en el asa de
+arrastre, con comandos de teclado disponibles desde esa misma asa.
+
+El listado de Buscar se monta mediante el portal del autocomplete y se
+posiciona respecto al campo y al viewport. La cabecera y las tarjetas de
+creación usan las marcas de PostgreSQL, MySQL, SQLite, MariaDB y SQL Server.
+Los iconos se incluyen en el build para usarlos sin red.
+[Devicon v2.16.0](https://github.com/devicons/devicon/tree/v2.16.0/icons) ·
+[Aviso de licencia](../../nodia-db/public/licenses/devicon.txt).
+
+Nuevo diagrama está en las acciones del documento. Si hay cambios, el
+gesto guarda la revisión activa antes de mostrar el modal, incluso con el
+guardado automático desactivado. En carpeta solicita escritura si hace
+falta. Ante un fallo deja el borrador en el editor y habilita su
+recuperación. En Mis diagramas, toda la tarjeta abre el documento
+correspondiente. Su botón de tres puntos opera el menú de forma
+independiente.
+
+#### Alta de tablas y acciones de Estructura
+
+Al elegir archivo local, el formulario sugiere el nombre JSON derivado
+del título con las reglas de nombres del repositorio de carpeta. La
+sugerencia sigue al título hasta que se escribe un nombre propio. Al
+borrar el nombre personalizado y salir del campo, vuelve la sugerencia.
+
+Tanto el botón de Estructura como el formulario de la barra del lienzo
+crean la tabla con una columna editable id INTEGER marcada como clave
+primaria. La tabla y la columna se incorporan en una sola operación del
+historial. Los contratos de importación y duplicación usan la definición
+de tablas de sus respectivos orígenes.
+
+En el lienzo se arrastra desde el encabezado de la entidad. El mismo
+botón permite mover con flechas cuando tiene el foco. La selección
+conserva la posición del icono y del nombre en la cabecera. En Estructura,
+una línea de color resalta la tabla abierta y el asa del campo solitario
+se muestra deshabilitada. El menú + agrupa comentario, restricción
+única, índice y propiedades de tabla. El resumen de índices se muestra
+cuando hay índices en la tabla. La gestión de índices y restricciones
+está disponible al accionar el menú.
+
+#### Color y arrastre de relaciones
+
+Estructura separa el nombre, los campos y las acciones de la tabla
+expandida. Su muestra es un selector de color nativo. La vista previa
+del control acompaña la selección y el editor registra un cambio al
+confirmar el color. El cambio usa el historial de la tabla.
+
+Durante el arrastre de una relación, el lienzo revela los puntos de la
+tabla bajo el puntero y mantiene marcado el origen. Los puntos vuelven
+a ocultarse al salir de la tabla. Soltar en una columna aplica las
+validaciones existentes de relaciones. Escape cancela la interacción
+y el siguiente intento empieza desde el gesto nuevo. La ayuda de la
+columna deja espacio para alcanzar los puntos al hacer zoom.
 
 ## 6. CI/CD a Cloudflare
 

@@ -5,12 +5,13 @@ import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { Button, IconButton, InputAdornment, Menu, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography } from "@mui/material";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { DiagramDocument, DiagramTable, DiagramType } from "../../../library/domain/document";
 import { entityKey } from "../../application/entityKeys";
 import { getDialect } from "../../domain/dialects";
 import type { CanvasEntity } from "../DiagramCanvas";
+import { safeCanvasColor } from "../DiagramCanvas/geometry";
 import RelationshipStructure from "./RelationshipStructure";
 import TableStructure from "./TableStructure";
 import {
@@ -31,7 +32,7 @@ interface EditorInspectorProps extends StructureActions {
 }
 
 type StructureEntry =
-  | { entity: CanvasEntity; name: string; terms?: readonly string[]; hidden?: boolean }
+  | { entity: CanvasEntity; name: string; terms?: readonly string[]; hidden?: boolean; tableColor?: string }
   | { kind: "enum" | "type"; name: string };
 
 type StructureGroup = { kind: StructureKind; items: readonly StructureEntry[]; canAdd?: boolean };
@@ -41,8 +42,8 @@ function groupsFor(content: DiagramDocument["content"], database: string): Struc
   const { tables, views, relationships, areas, notes, types, enums } = content;
   const dialect = getDialect(database);
   const groups: StructureGroup[] = [
-    { kind: "table", items: tables.map(({ id, name, fields, hidden }) => ({
-      entity: { kind: "table", id }, name, hidden: hidden === true, terms: fields.map((field) => field.name),
+    { kind: "table", items: tables.map(({ id, name, fields, hidden, color }) => ({
+      entity: { kind: "table", id }, name, hidden: hidden === true, tableColor: safeCanvasColor(color), terms: fields.map((field) => field.name),
     })) },
     { kind: "view", canAdd: tables.length > 0, items: views.map(({ id, name, hidden }) => ({
       entity: { kind: "view", id }, name, hidden: hidden === true,
@@ -177,6 +178,8 @@ export default function EditorInspector(props: EditorInspectorProps) {
               const key = entity ? entityKey(entity.id) : item.name;
               const expanded = state.kind === group.kind && state.expanded === key;
               const selected = entity && activeIds.has(key);
+              const expandedTable = expanded && entity?.kind === "table";
+              const color = expandedTable && "entity" in item ? item.tableColor : undefined;
               const showVisibility = entity?.kind === "table" || entity?.kind === "view";
               const hidden = "entity" in item ? item.hidden === true : false;
               const sortable = entity?.kind === "table" && content.tables.length > 1
@@ -184,7 +187,8 @@ export default function EditorInspector(props: EditorInspectorProps) {
               const dragLabel = sortable ? t("structure.reorder_named", { name: sortable.name }) : "";
               const visibilityLabel = t(hidden ? "structure.show_named" : "structure.hide_named", { name: item.name });
               return (
-                <EntityRow key={key} data-selected={Boolean(selected)} data-visibility={showVisibility}
+                <EntityRow key={key} data-selected={Boolean(selected)} data-visibility={showVisibility} data-expanded-table={expandedTable}
+                  style={color ? { "--outline-table-color": color } as CSSProperties : undefined}
                   data-sortable={Boolean(sortable)} {...(sortable ? row(sortable.id) : {})}>
                   {sortable && (
                     <Tooltip describeChild title={canDrag ? t("structure.drag_hint") : ""}>

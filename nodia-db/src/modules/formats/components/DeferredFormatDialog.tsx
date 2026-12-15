@@ -1,8 +1,9 @@
+import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { Alert, Button, LinearProgress, Stack } from "@mui/material";
 import { useEffect, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
+import { WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import type { ViewOptions } from "../../editor/application/viewOptions";
-import EditorDialog from "../../editor/components/EditorDialog";
 import type { DiagramDocument } from "../../library/domain/document";
 
 type Shared = { onClose(): void };
@@ -28,8 +29,8 @@ export default function DeferredFormatDialog(props: FormatDialogProps) {
   const Dialog = loaded?.Dialog;
   if (Dialog) return <Dialog {...props} />;
   return (
-    <EditorDialog title={t(props.kind === "import" ? "import_command" : props.kind === "export" ? "export_command" : "seed_command")}
-      onClose={props.onClose}>
+    <WorkspaceDialog open title={t(props.kind === "import" ? "import_command" : props.kind === "export" ? "export_command" : "seed_command")}
+      onClose={props.onClose} icon={<DescriptionOutlined />} width="small">
       {loaded?.attempt === attempt ? (
         <Stack spacing={1.5}>
           <Alert severity="error">{t("format_load_error")}</Alert>
@@ -37,6 +38,6 @@ export default function DeferredFormatDialog(props: FormatDialogProps) {
             onClick={() => setAttempt(attempt + 1)}>{t("retry")}</Button>
         </Stack>
       ) : <LinearProgress aria-label={t("formats_loading")} />}
-    </EditorDialog>
+    </WorkspaceDialog>
   );
 }
