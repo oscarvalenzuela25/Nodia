@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createEmptyDiagram, type DiagramDocument } from "../../../../modules/library/domain/document";
 import { DiagramStorageError, type SavedDocument } from "../../../../modules/library/domain/storage";
 import { useWorkspaceDocument } from "../../../../modules/workspace/pages/WorkspacePage/useWorkspaceDocument";
@@ -32,6 +33,7 @@ vi.mock("sileo", () => ({ sileo: { error: vi.fn(), success: vi.fn() } }));
 
 function Fixture() {
   const storage = useWorkspaceDocument("file", false);
+  const [creating, setCreating] = useState(false);
   const current = storage.opened;
   if (!current) return null;
 
@@ -43,6 +45,11 @@ function Fixture() {
       }}>Edit schema</button>
       <button type="button" onClick={() => storage.changeName("Renamed draft")}>Rename draft</button>
       <button type="button" onClick={() => { void storage.flush(); }}>Save now</button>
+      <button type="button" onClick={() => storage.changeAutosave(false)}>Turn off automatic saving</button>
+      <button type="button" onClick={() => {
+        void storage.flushBeforeLeave({ requestWritePermission: true }).then((saved) => setCreating(saved));
+      }}>Create another diagram</button>
+      {creating && <p>Creation ready</p>}
       <WorkspaceWriteAlert
         error={storage.writeNotice}
         folder
@@ -56,14 +63,10 @@ function Fixture() {
   );
 }
 
+beforeEach(() => vi.resetAllMocks());
 afterEach(() => vi.useRealTimers());
 
-it("keeps a rejected folder write pending until a manual retry is authorized", async () => {
-  const document = createEmptyDiagram({ id: "diagram", name: "Read-only file", database: "generic" });
-  open.mockResolvedValue({ document, revision: "1" });
-  save.mockRejectedValueOnce(new DiagramStorageError("permission"))
-    .mockImplementationOnce(async (_resource, _folder, next) => ({ document: next, revision: "2" }));
-  permission.mockResolvedValueOnce("denied").mockResolvedValueOnce("granted");
+async function renderFileWorkspace() {
   const i18n = createInstance();
   await i18n.init({ lng: "en", resources: { en: { library } }, ns: ["library"], defaultNS: "library" });
   const router = createMemoryRouter([{ path: "/diagrams/file/sample.json", element: <Fixture /> }], {
@@ -71,6 +74,15 @@ it("keeps a rejected folder write pending until a manual retry is authorized", a
   });
   render(<I18nextProvider i18n={i18n}><RouterProvider router={router} /></I18nextProvider>);
   await screen.findByText("Draft saved");
+}
+
+it("keeps a rejected folder write pending until a manual retry is authorized", async () => {
+  const document = createEmptyDiagram({ id: "diagram", name: "Read-only file", database: "generic" });
+  open.mockResolvedValue({ document, revision: "1" });
+  save.mockRejectedValueOnce(new DiagramStorageError("permission"))
+    .mockImplementationOnce(async (_resource, _folder, next) => ({ document: next, revision: "2" }));
+  permission.mockResolvedValueOnce("denied").mockResolvedValueOnce("granted");
+  await renderFileWorkspace();
   vi.useFakeTimers();
 
   fireEvent.click(screen.getByRole("button", { name: "Edit schema" }));
@@ -100,4 +112,33 @@ it("keeps a rejected folder write pending until a manual retry is authorized", a
   );
   expect(screen.getByText("Draft saved")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});
+
+
+it("requires the active folder draft to save before creation even with automatic saving off", async () => {
+  const document = createEmptyDiagram({ id: "diagram", name: "Folder draft", database: "generic" });
+  open.mockResolvedValue({ document, revision: "1" });
+  permission.mockResolvedValueOnce("denied").mockResolvedValueOnce("granted");
+  save.mockImplementation(async (_resource, _folder, next) => ({ document: next, revision: "2" }));
+  await renderFileWorkspace();
+
+  fireEvent.click(screen.getByRole("button", { name: "Turn off automatic saving" }));
+  fireEvent.click(screen.getByRole("button", { name: "Edit schema" }));
+  const create = screen.getByRole("button", { name: "Create another diagram" });
+
+  await act(async () => { fireEvent.click(create); });
+  expect(permission).toHaveBeenLastCalledWith("readwrite");
+  expect(save).not.toHaveBeenCalled();
+  expect(screen.queryByText("Creation ready")).not.toBeInTheDocument();
+  expect(screen.getByText("Draft pending")).toBeInTheDocument();
+
+  await act(async () => { fireEvent.click(create); });
+  expect(save).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ source: "folder" }),
+    expect.anything(),
+    expect.objectContaining({ id: "diagram", database: "postgresql" }),
+    "1",
+  );
+  expect(screen.getByText("Draft saved")).toBeInTheDocument();
+  expect(screen.getByText("Creation ready")).toBeInTheDocument();
 });

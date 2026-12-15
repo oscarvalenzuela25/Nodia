@@ -149,7 +149,7 @@ export const PreviewNode = styled("div")(({ theme }) => ({
     borderRadius: 4,
     backgroundColor: alpha(theme.palette.text.primary, 0.24),
   },
-  "& .preview-fields span:nth-child(3)": { inlineSize: 4, justifySelf: "center" },
+  "& .preview-fields span:nth-of-type(2)": { inlineSize: 4, justifySelf: "center" },
   "& .preview-fields span:last-child": { inlineSize: "47%" },
   "@container (min-width: 47rem)": {
     "& .preview-node-header, & .preview-fields": { padding: theme.spacing(1.25, 1.5) },

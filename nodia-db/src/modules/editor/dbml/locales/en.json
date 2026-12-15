@@ -1,4 +1,13 @@
 {
+  "copy": "Copy DBML",
+  "copied": "DBML copied",
+  "copyError": "Clipboard access is unavailable. The code is selected for copying.",
+  "problems": "Problems",
+  "noProblems": "No problems detected.",
+  "tableCount_one": "{{count}} table",
+  "tableCount_other": "{{count}} tables",
+  "relationshipCount_one": "{{count}} relationship",
+  "relationshipCount_other": "{{count}} relationships",
   "title": "DBML",
   "label": "DBML code",
   "close": "Close DBML",

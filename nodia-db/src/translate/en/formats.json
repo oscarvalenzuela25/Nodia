@@ -1,7 +1,12 @@
 {
   "import_title": "Import schema",
+  "import_description": "Review a file or pasted text before adding it to your workspace.",
   "export_title": "Export diagram",
+  "export_description": "Preview the output before copying or downloading it.",
+  "export_settings": "Export settings",
   "seed_title": "Generate sample data",
+  "seed_description": "Generate sample rows for the tables you select.",
+  "seed_settings": "Data settings",
   "confirm_replace": "Replace the schema?",
   "confirm_replace_description": "This replaces the schema in this diagram. Use Undo to recover the previous schema.",
   "replace": "Replace",
@@ -16,6 +21,7 @@
   "source_file": "File",
   "source_text": "Paste text",
   "select_file": "Select file",
+  "change_file": "Change file",
   "drop_file": "Or drop a file here",
   "paste_text": "Content to import",
   "stale": "The schema changed since the review. Review the input again to apply it.",
@@ -30,6 +36,7 @@
   },
   "error_location": "Line {{line}}, column {{column}}. {{issue}}",
   "review_import": "Review import",
+  "review_summary": "Import preview",
   "analyzing": "Analyzing schema…",
   "conflict": {
     "types": "A different definition of {{name}} already exists. Replace the schema or adjust the definition in the file.",

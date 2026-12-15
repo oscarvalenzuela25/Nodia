@@ -6,9 +6,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   applyEditorCommand as apply, createArea, createField, createNote, createRelationship, createTable, createView,
-  detectRelationships, EditorCommandError, type EditorCommand,
+  createTableWithPrimaryKey, detectRelationships, EditorCommandError, type EditorCommand,
 } from "../../../modules/editor/domain/commands";
-import { baseDataType, diagnoseDiagram, getDialect, planDialectChange } from "../../../modules/editor/domain/dialects";
+import { baseDataType, diagnoseDiagram, dialectIds, getDialect, planDialectChange } from "../../../modules/editor/domain/dialects";
 import { placeDiagramEntity } from "../../../modules/editor/domain/geometry";
 import { buildViewQuery, type ViewCondition, type ViewJoin } from "../../../modules/editor/domain/views";
 import {
@@ -47,6 +47,21 @@ describe("editor commands", () => {
     expect(next.viewport).toEqual(opened.viewport);
     expect(decodeLegacyDocument(encodeLegacyDocument(next)).viewport).toEqual(opened.viewport);
     expect(apply(next, { type: "viewport.set", viewport: next.viewport })).toBe(next);
+  });
+
+  it("creates an editable integer primary key for every supported dialect", () => {
+    for (const database of dialectIds) {
+      const document = fresh(database);
+      const table = createTableWithPrimaryKey("table", "orders", { x: 0, y: 0 }, "initial-key");
+      const added = apply(document, { type: "table.add", table });
+      expect(added.content.tables[0].fields).toEqual([
+        expect.objectContaining({ id: "initial-key", name: "id", type: "INTEGER", primary: true, increment: false }),
+      ]);
+      const edited = apply(added, {
+        type: "field.patch", tableId: "table", fieldId: "initial-key", changes: { name: "reference", primary: false },
+      });
+      expect(edited.content.tables[0].fields[0]).toMatchObject({ id: "initial-key", name: "reference", primary: false });
+    }
   });
 
   it("places new entities near the viewport without covering a wide, populated table", () => {

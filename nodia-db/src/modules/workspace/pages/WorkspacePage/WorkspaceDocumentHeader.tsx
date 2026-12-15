@@ -1,5 +1,6 @@
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
+import DatabaseEngineIcon from "../../../../components/DatabaseEngineIcon";
 import type { WorkspaceDraft } from "./documentDraft";
 import { DocumentMetadata, DocumentSaveStatus, DocumentSummary } from "./styles";
 
@@ -33,6 +34,7 @@ export default function WorkspaceDocumentHeader({ active, saveStatus }: {
         <bdi>{name}</bdi>
       </Typography>
       <DocumentMetadata>
+        <DatabaseEngineIcon database={diagram.database} size={18} />
         <Typography component="span" variant="caption" color="text.secondary" noWrap title={meta}>
           {meta}
         </Typography>

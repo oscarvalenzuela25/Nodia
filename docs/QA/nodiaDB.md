@@ -100,6 +100,66 @@ desaparecer cuando la preparación termine correctamente.
 
 [Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md).
 
+### Regresión de modales y editor
+
+- P04/P05/P07. Abrir una tabla en Estructura y verificar la separación
+  de nombre, campos y acciones. Cambiar el color desde la muestra y
+  comprobar un único deshacer, el color exacto anterior y la reapertura.
+  Arrastrar desde un punto de una columna hasta el encabezado de otra
+  tabla. Comprobar ambas puntas de cada fila de destino, salir, volver
+  y soltar en un punto. Repetir con Escape y comprobar que no quede
+  armado el origen. Verificar el ciclo de dos activaciones y el tooltip
+  de datos de la columna.
+
+- P02/P03/P04/P07. Elegir Archivo local y comprobar nombre sugerido,
+  cambio de título, nombre personalizado y vuelta a la sugerencia.
+  Crear tablas desde Estructura y desde la barra del lienzo. Comprobar
+  una columna id INTEGER con PK en ambos flujos, editarla y deshacer
+  el alta en un solo paso. Arrastrar desde el encabezado del lienzo y
+  mover el mismo nodo con las flechas desde el foco. Seleccionar la tabla
+y comprobar que el icono y el inicio del nombre conservan su posición.
+Abrir una tabla
+  en Estructura y revisar el color, el asa deshabilitada de un campo y
+  las acciones +. Crear comentario, índice y restricción única. Confirmar
+  que el panel de índices aparece con su primer índice.
+
+- P02/P03/P07. Con guardado automático desactivado, editar un diagrama y
+  elegir Nuevo diagrama en sus acciones. Verificar el estado guardado,
+  cancelar con Escape y comprobar que vuelve el foco. Crear otro
+  documento y reabrir el original para comprobar la edición. En carpeta,
+  denegar y conceder escritura desde ese control. Ante la denegación o un
+  conflicto, verificar que siga el borrador en el editor. En biblioteca,
+  pulsar el borde interior de la tarjeta y el botón de tres puntos por
+  separado. Verificar la navegación, el menú y el retorno de foco.
+- P04/P07. Abrir Buscar con suficientes entidades para que el listado
+  rebase el diálogo. Seleccionar con clic y teclado a 1573 y 390 px.
+  Comprobar el borde del lienzo con puntero y con foco de teclado, el
+  control circular de Estructura, el relleno de 6 px de los índices y el
+  movimiento de un campo desde el asa. Cotejar las cinco marcas del
+  selector y el motor mostrado junto al título en un documento.
+
+- P01/P02. Abrir la portada con y sin cabecera. Comprobar destino, tooltip
+  y teclado del enlace al portal, el orden Mis diagramas/Vista y la
+  ausencia de Cabecera en el menú. Abrir y cerrar Crear con X y Escape y
+  verificar el foco. Crear en el navegador con dos motores y abrir la
+  selección de carpeta. Probar a 320–390 px un formulario con scroll.
+- P03/P09/P10. Abrir los modales de biblioteca, importar por archivo y
+  texto, revisar un error y corregirlo. Verificar que sigue el mismo
+  borrador. En un documento, contrastar anexar/reemplazar. Abrir
+  exportación y generación de datos, y comprobar que la salida sigue
+  disponible con escalado y tema claro/oscuro.
+- P04–P07. Abrir los diálogos del documento y entidades. Editar color
+  desde el selector y con hexadecimal. Guardar otro atributo de una tabla
+  histórica con ancho propio y comprobar que el ancho persiste. Desde
+  Estructura, modificar propiedades de un campo y de un índice compuesto,
+  verificar el orden de columnas y probar el movimiento por teclado. El
+  fondo cuadriculado llega al borde, responde al desplazamiento y al zoom,
+  y se oculta entero con la preferencia existente.
+- P08. Alternar Estructura y DBML con teclado. Revisar que el número de
+  línea y el texto siguen alineados al desplazar o redimensionar. Copiar
+  texto inválido, verificar que permanece sin aplicar y abrir el panel
+  Problemas. Corregirlo, aplicar, deshacer y reabrir el diagrama.
+
 | Caso | Recorrido por la interfaz | Resultado que debe comprobarse |
 | --- | --- | --- |
 | P01 · Inicio y rutas | Abrir `/` en perfil limpio. Verificar fondo de puntos hasta los bordes. Iniciar el recorrido, avanzar, retroceder, cerrar con Escape y reiniciar. Accionar un control resaltado en el inicio y otro en el editor. Crear un diagrama genérico y uno PostgreSQL. Abrir rutas de diagrama, plantilla, mantenimiento, 404 y un ID desconocido. Probar recarga, Atrás y Adelante. | Las rutas válidas conservan documento y estado. El recorrido destaca controles reales, permite usarlos y restaura el foco al cerrar. Un ID ausente o una ruta inválida tiene recuperación visible. Las opciones de motor coinciden con el alcance validado. |

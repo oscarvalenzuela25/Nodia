@@ -1,4 +1,4 @@
-import { ButtonBase, DialogActions, DialogContent, Drawer } from "@mui/material";
+import { ButtonBase, DialogActions, DialogContent, Drawer, IconButton } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 
 export const LibraryDrawer = styled(Drawer)(({ theme }) => ({
@@ -46,13 +46,6 @@ export const DrawerActions = styled(DialogActions)(({ theme }) => ({
   "& .MuiButton-root": { minBlockSize: 44, margin: 0, textAlign: "start" },
   [theme.breakpoints.up("sm")]: { paddingInline: theme.spacing(3) },
 }));
-
-export const DrawerForm = styled("form")({
-  display: "flex",
-  flexDirection: "column",
-  flex: "1 1 0",
-  minBlockSize: 0,
-});
 
 export const DrawerTools = styled("div")(({ theme }) => ({
   display: "grid",
@@ -120,12 +113,13 @@ export const SourceBody = styled("div")(({ theme }) => ({
 }));
 
 export const RecordOpen = styled(ButtonBase)(({ theme }) => ({
+  gridArea: "1 / 1",
   minInlineSize: 0,
-  flex: 1,
   display: "flex",
   justifyContent: "flex-start",
   gap: theme.spacing(1.25),
-  padding: theme.spacing(1.25, 1.5),
+  padding: theme.spacing(1.5, 1.75),
+  paddingInlineEnd: theme.spacing(6.5),
   minBlockSize: 64,
   textAlign: "start",
   borderRadius: theme.spacing(1.25),
@@ -141,6 +135,14 @@ export const RecordOpen = styled(ButtonBase)(({ theme }) => ({
     color: theme.palette.primary.main,
     backgroundColor: alpha(theme.palette.primary.main, 0.13),
   },
+}));
+
+export const RecordActions = styled(IconButton)(({ theme }) => ({
+  gridArea: "1 / 1",
+  alignSelf: "center",
+  justifySelf: "end",
+  zIndex: 1,
+  marginInlineEnd: theme.spacing(0.25),
 }));
 
 export const RecordList = styled("ul")(({ theme }) => ({
@@ -159,7 +161,7 @@ export const RecordItem = styled("li")(({ theme }) => ({
   padding: theme.spacing(1.25, 1.5),
   backgroundColor: theme.palette.background.paper,
   "& .MuiButton-root, & .MuiIconButton-root": { minHeight: 44, minWidth: 44 },
-  "&[data-library-record]": { display: "flex", alignItems: "center", gap: theme.spacing(0.25), padding: theme.spacing(0.25) },
+  "&[data-library-record]": { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", padding: 0 },
   "&[data-current]": { borderColor: theme.palette.primary.main },
 }));
 

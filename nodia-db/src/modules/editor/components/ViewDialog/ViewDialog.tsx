@@ -1,8 +1,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Box, Button, Divider, MenuItem, Stack, Typography } from "@mui/material";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
+import ViewCompactOutlined from "@mui/icons-material/ViewCompactOutlined";
+import { Alert, Box, Button, Divider, MenuItem, Stack } from "@mui/material";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import { DialogSection } from "../../../../components/WorkspaceDialog";
 import type { DiagramDocument, DiagramTable, DiagramView, LegacyJsonValue } from "../../../library/domain/document";
 import { byKey, entityKey, unusedName } from "../../application/entityKeys";
 import { placeDiagramEntity } from "../../domain/geometry";
@@ -11,6 +15,7 @@ import { getDialect } from "../../domain/dialects";
 import { buildViewQuery, conditionOperators, joinTypes, type ViewColumn, type ViewCondition, type ViewJoin } from "../../domain/views";
 import EditorDialog, { FormFlag, FormInput } from "../EditorDialog";
 import { schemaName } from "../EditorDialog/formSchema";
+import { FormColumns } from "../EditorDialog/styles";
 
 const select = z.string().min(1);
 const form = z.object({
@@ -135,7 +140,7 @@ export default function ViewDialog({ document, existing, onClose, commit, error 
   ];
 
   return (
-    <EditorDialog title={t(existing ? "view_edit" : "view_add")} onClose={onClose}
+    <EditorDialog title={t(existing ? "view_edit" : "view_add")} icon={<ViewCompactOutlined />} onClose={onClose}
       error={error ?? (formState.errors.root?.incomplete ? t("view_incomplete") : undefined)} wide
       onSubmit={(event) => { void handleSubmit((values) => {
         const next = build(values, true);
@@ -145,86 +150,100 @@ export default function ViewDialog({ document, existing, onClose, commit, error 
         }
         if (commit({ type: "view.save", view: next })) onClose();
       })(event); }}>
-      <FormInput control={control} name="name" label={t("name")} required />
-      <FormInput control={control} name="base" select label={t("base_table")}>
-        <MenuItem value=""><em>{t("select_table")}</em></MenuItem>
-        {tables.map((table) => <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}>{table.name}</MenuItem>)}
-      </FormInput>
-      {dialect.hasMaterializedViews && <FormFlag control={control} name="materialized" label={t("materialized")} />}
-      <Divider />
-      <Typography component="h3" variant="subtitle1">{t("joins")}</Typography>
-      {joins.fields.map((item, index) => {
-        const row = draft.joins?.[index];
-        const leftScope = new Set([draft.base, ...(draft.joins ?? []).slice(0, index).map((join) => join?.table)]);
-        return (
-          <Stack spacing={1} key={item.id}>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-              <FormInput control={control} name={`joins.${index}.table`} select label={t("join_table")}>
-                <MenuItem value=""><em>{t("select_table")}</em></MenuItem>
-                {tables.map((table) => <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}
-                  disabled={leftScope.has(entityKey(table.id))}>{table.name}</MenuItem>)}
-              </FormInput>
-              <FormInput control={control} name={`joins.${index}.kind`} select label={t("join_kind")}>
-                {joinTypes.map((kind) => <MenuItem key={kind} value={kind}
-                  disabled={kind === "FULL" && (dialect.id === "mysql" || dialect.id === "mariadb")}>{kind}</MenuItem>)}
-              </FormInput>
-            </Stack>
-            <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-              <FormInput control={control} name={`joins.${index}.left`} select label={t("join_left")}>
-                {options(endpoints.filter(({ tableId, key }) => leftScope.has(entityKey(tableId)) || key === row?.left))}
-              </FormInput>
-              <FormInput control={control} name={`joins.${index}.right`} select label={t("join_right")}>
-                {options(endpoints.filter(({ tableId, key }) => entityKey(tableId) === row?.table || key === row?.right))}
-              </FormInput>
-            </Stack>
-            <Button color="error" sx={{ minHeight: 44, alignSelf: "flex-start" }} onClick={() => joins.remove(index)}>{t("remove_join")}</Button>
-          </Stack>
-        );
-      })}
-      <Button variant="outlined" sx={{ minHeight: 44 }} onClick={() => joins.append({ old: -1, table: "", kind: "INNER", left: "", right: "" })}>{t("add_join")}</Button>
-      <Divider />
-      <Typography component="h3" variant="subtitle1">{t("columns")}</Typography>
-      {columns.fields.map((item, index) => (
-        <Stack key={item.id} spacing={1} direction={{ xs: "column", sm: "row" }}>
-          <FormInput control={control} name={`columns.${index}.field`} select label={t("column")}>
-            {options(endpoints.filter(({ tableId, key }) => inScope.has(entityKey(tableId)) || key === draft.columns?.[index]?.field))}
+      <DialogSection>
+        <FormColumns>
+          <FormInput control={control} name="name" label={t("name")} required />
+          <FormInput control={control} name="base" select label={t("base_table")}>
+            <MenuItem value=""><em>{t("select_table")}</em></MenuItem>
+            {tables.map((table) => <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}>{table.name}</MenuItem>)}
           </FormInput>
-          <FormInput control={control} name={`columns.${index}.alias`} label={t("alias")} />
-          <Button color="error" sx={{ minHeight: 44 }} onClick={() => columns.remove(index)}>{t("remove_column")}</Button>
-        </Stack>
-      ))}
-      <Button variant="outlined" sx={{ minHeight: 44 }} disabled={!available.length} onClick={() => columns.append({ old: -1, field: "", alias: "" })}>{t("add_column")}</Button>
-      <Divider />
-      <Typography component="h3" variant="subtitle1">{t("conditions")}</Typography>
-      {conditions.fields.map((item, index) => (
-        <Stack spacing={1} key={item.id}>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-            {index > 0 && <FormInput control={control} name={`conditions.${index}.connector`} select label={t("connector")}>
-              <MenuItem value="AND">AND</MenuItem><MenuItem value="OR">OR</MenuItem>
-            </FormInput>}
-            <FormInput control={control} name={`conditions.${index}.field`} select label={t("column")}>
-              {options(endpoints.filter(({ tableId, key }) => inScope.has(entityKey(tableId)) || key === draft.conditions?.[index]?.field))}
-            </FormInput>
-            <FormInput control={control} name={`conditions.${index}.operator`} select label={t("operator")}>
-              {conditionOperators.map((operator) => <MenuItem key={operator} value={operator}>{operator}</MenuItem>)}
-            </FormInput>
+        </FormColumns>
+        {dialect.hasMaterializedViews && <FormFlag control={control} name="materialized" label={t("materialized")} />}
+      </DialogSection>
+      <DialogSection title={t("joins")}>
+        {joins.fields.map((item, index) => {
+          const row = draft.joins?.[index];
+          const leftScope = new Set([draft.base, ...(draft.joins ?? []).slice(0, index).map((join) => join?.table)]);
+          return (
+            <Stack spacing={1} key={item.id}>
+              {index > 0 && <Divider />}
+              <FormColumns>
+                <FormInput control={control} name={`joins.${index}.table`} select label={t("join_table")}>
+                  <MenuItem value=""><em>{t("select_table")}</em></MenuItem>
+                  {tables.map((table) => <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}
+                    disabled={leftScope.has(entityKey(table.id))}>{table.name}</MenuItem>)}
+                </FormInput>
+                <FormInput control={control} name={`joins.${index}.kind`} select label={t("join_kind")}>
+                  {joinTypes.map((kind) => <MenuItem key={kind} value={kind}
+                    disabled={kind === "FULL" && (dialect.id === "mysql" || dialect.id === "mariadb")}>{kind}</MenuItem>)}
+                </FormInput>
+              </FormColumns>
+              <FormColumns>
+                <FormInput control={control} name={`joins.${index}.left`} select label={t("join_left")}>
+                  {options(endpoints.filter(({ tableId, key }) => leftScope.has(entityKey(tableId)) || key === row?.left))}
+                </FormInput>
+                <FormInput control={control} name={`joins.${index}.right`} select label={t("join_right")}>
+                  {options(endpoints.filter(({ tableId, key }) => entityKey(tableId) === row?.table || key === row?.right))}
+                </FormInput>
+              </FormColumns>
+              <Button color="error" startIcon={<DeleteOutlined />} sx={{ minHeight: 44, alignSelf: "flex-start" }}
+                onClick={() => joins.remove(index)}>{t("remove_join")}</Button>
+            </Stack>
+          );
+        })}
+        <Button variant="outlined" startIcon={<AddOutlined />} sx={{ minHeight: 44, justifySelf: "start" }}
+          onClick={() => joins.append({ old: -1, table: "", kind: "INNER", left: "", right: "" })}>{t("add_join")}</Button>
+      </DialogSection>
+      <DialogSection title={t("columns")}>
+        {columns.fields.map((item, index) => (
+          <Stack spacing={1} key={item.id}>
+            {index > 0 && <Divider />}
+            <FormColumns>
+              <FormInput control={control} name={`columns.${index}.field`} select label={t("column")}>
+                {options(endpoints.filter(({ tableId, key }) => inScope.has(entityKey(tableId)) || key === draft.columns?.[index]?.field))}
+              </FormInput>
+              <FormInput control={control} name={`columns.${index}.alias`} label={t("alias")} />
+            </FormColumns>
+            <Button color="error" startIcon={<DeleteOutlined />} sx={{ minHeight: 44, alignSelf: "flex-start" }}
+              onClick={() => columns.remove(index)}>{t("remove_column")}</Button>
           </Stack>
-          {!draft.conditions?.[index]?.operator?.startsWith("IS ") && (
-            <FormInput control={control} name={`conditions.${index}.value`} label={t("condition_value")}
-              helperText={draft.conditions?.[index]?.operator === "IN" ? t("comma_separated") : undefined} />
-          )}
-          <Button color="error" sx={{ minHeight: 44, alignSelf: "flex-start" }} onClick={() => conditions.remove(index)}>{t("remove_condition")}</Button>
-        </Stack>
-      ))}
-      <Button variant="outlined" sx={{ minHeight: 44 }} disabled={!available.length}
-        onClick={() => conditions.append({ old: -1, field: "", connector: "AND", operator: "=", value: "" })}>{t("add_condition")}</Button>
-      <Divider />
-      <Typography component="h3" variant="subtitle1">{t("query_preview")}</Typography>
-      {preview?.sql ? (
-        <Box component="pre" dir="ltr" sx={{ m: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", p: 1.5, bgcolor: "action.hover", borderRadius: 1 }}>
-          {preview.sql}
-        </Box>
-      ) : <Alert severity="info">{t("view_incomplete")}</Alert>}
+        ))}
+        <Button variant="outlined" startIcon={<AddOutlined />} sx={{ minHeight: 44, justifySelf: "start" }} disabled={!available.length}
+          onClick={() => columns.append({ old: -1, field: "", alias: "" })}>{t("add_column")}</Button>
+      </DialogSection>
+      <DialogSection title={t("conditions")}>
+        {conditions.fields.map((item, index) => (
+          <Stack spacing={1} key={item.id}>
+            {index > 0 && <Divider />}
+            <FormColumns>
+              {index > 0 && <FormInput control={control} name={`conditions.${index}.connector`} select label={t("connector")}>
+                <MenuItem value="AND">AND</MenuItem><MenuItem value="OR">OR</MenuItem>
+              </FormInput>}
+              <FormInput control={control} name={`conditions.${index}.field`} select label={t("column")}>
+                {options(endpoints.filter(({ tableId, key }) => inScope.has(entityKey(tableId)) || key === draft.conditions?.[index]?.field))}
+              </FormInput>
+              <FormInput control={control} name={`conditions.${index}.operator`} select label={t("operator")}>
+                {conditionOperators.map((operator) => <MenuItem key={operator} value={operator}>{operator}</MenuItem>)}
+              </FormInput>
+            </FormColumns>
+            {!draft.conditions?.[index]?.operator?.startsWith("IS ") && (
+              <FormInput control={control} name={`conditions.${index}.value`} label={t("condition_value")}
+                helperText={draft.conditions?.[index]?.operator === "IN" ? t("comma_separated") : undefined} />
+            )}
+            <Button color="error" startIcon={<DeleteOutlined />} sx={{ minHeight: 44, alignSelf: "flex-start" }}
+              onClick={() => conditions.remove(index)}>{t("remove_condition")}</Button>
+          </Stack>
+        ))}
+        <Button variant="outlined" startIcon={<AddOutlined />} sx={{ minHeight: 44, justifySelf: "start" }} disabled={!available.length}
+          onClick={() => conditions.append({ old: -1, field: "", connector: "AND", operator: "=", value: "" })}>{t("add_condition")}</Button>
+      </DialogSection>
+      <DialogSection title={t("query_preview")}>
+        {preview?.sql ? (
+          <Box component="pre" dir="ltr" sx={{ m: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere", p: 1.5, bgcolor: "action.hover", borderRadius: 1 }}>
+            {preview.sql}
+          </Box>
+        ) : <Alert severity="info">{t("view_incomplete")}</Alert>}
+      </DialogSection>
     </EditorDialog>
   );
 }

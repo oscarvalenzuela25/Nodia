@@ -55,7 +55,7 @@ import type { EditorOverlay } from "../../application/editorOverlay";
 import { entityKey, unusedName } from "../../application/entityKeys";
 import { emptyHistory, moveHistory, recordHistory } from "../../application/history";
 import { readViewOptions, storeViewOptions, type ViewOptions } from "../../application/viewOptions";
-import { applyEditorCommand, createRelationship, createTable, type EditorCommand } from "../../domain/commands";
+import { applyEditorCommand, createRelationship, createTableWithPrimaryKey, type EditorCommand } from "../../domain/commands";
 import { placeDiagramEntity } from "../../domain/geometry";
 import { EditorCommandError } from "../../domain/editorError";
 import { diagnoseDiagram, getDialect } from "../../domain/dialects";
@@ -66,7 +66,7 @@ import EditorDialog from "../EditorDialog";
 import EditorInspector, { type StructureKind, type StructureState } from "../EditorInspector";
 import { AnnotationDialog, EnumDialog, TypeDialog } from "../EntityDialogs";
 import RelationshipDialog from "../RelationshipDialog";
-import { ConstraintDialog, FieldDialog, TableDialog } from "../TableDialogs";
+import { ConstraintDialog, FieldDialog, TableCommentDialog, TableDialog } from "../TableDialogs";
 import ViewDialog from "../ViewDialog";
 import WorkspaceTour from "../WorkspaceTour/WorkspaceTour";
 import DeferredDbml from "./DeferredDbml";
@@ -85,6 +85,7 @@ interface EditorWorkbenchProps {
   showSidebar: boolean;
   presenting: boolean;
   presentation?: ReactNode;
+  gridHost?: HTMLElement | null;
   navigationModal: boolean;
   initialTourStep?: number;
   onChange(expected: DiagramDocument, next: DiagramDocument): boolean;
@@ -92,6 +93,7 @@ interface EditorWorkbenchProps {
   documentActions?: {
     canSave: boolean;
     busy: boolean;
+    onCreate(): void;
     onSaveAs(): void;
     onDownload(): void;
     onDetails(): void;
@@ -108,7 +110,7 @@ function isTypingTarget(target: EventTarget | null) {
 
 export default function EditorWorkbench({
   document, draftKey, exportName, showToolbar, showSidebar, presenting, presentation, navigationModal, initialTourStep, onChange, onSave,
-  documentActions,
+  documentActions, gridHost,
 }: EditorWorkbenchProps) {
   const { t } = useTranslation(["editor", "canvas", "library", "workspace"]);
   const theme = useTheme();
@@ -248,7 +250,7 @@ export default function EditorWorkbench({
       return;
     }
     const name = unusedName("table", [...content.tables, ...content.views]);
-    const table = createTable(crypto.randomUUID(), name, placeDiagramEntity(effectivePlacement()));
+    const table = createTableWithPrimaryKey(crypto.randomUUID(), name, placeDiagramEntity(effectivePlacement()), crypto.randomUUID());
     if (execute([{ type: "table.add", table }])) activate({ kind: "table", id: table.id });
   }
 
@@ -509,10 +511,12 @@ export default function EditorWorkbench({
     switch (overlay.kind) {
       case "table": return <TableDialog document={placement} table={table} {...actions} />;
       case "field":
+      case "table-comment":
       case "constraints": {
         const owner = content.tables.find((item) => item.id === overlay.tableId);
         if (!owner) return null;
-        if (overlay.kind === "constraints") return <ConstraintDialog table={owner} {...actions} />;
+        if (overlay.kind === "constraints") return <ConstraintDialog table={owner} add={overlay.add} {...actions} />;
+        if (overlay.kind === "table-comment") return <TableCommentDialog table={owner} {...actions} />;
         return <FieldDialog document={document} table={owner} field={owner.fields.find((item) => item.id === id)} customTypes={types} {...actions} />;
       }
       case "relationship": return <RelationshipDialog document={document}
@@ -785,6 +789,18 @@ export default function EditorWorkbench({
                 <span data-editor-command-label>{t("table_add")}</span>
               </EditorMenuButton>
             </CommandTooltip>
+            {documentActions && (
+              <Tooltip title={t("workspace:command_new_diagram_hint")} describeChild placement="top"
+                slotProps={{ popper: { modifiers: [{ name: "computeStyles", options: { adaptive: false } }] } }}>
+                <EditorMenuButton type="button" aria-label={t("library:new_diagram_title")} aria-haspopup="dialog"
+                  aria-disabled={documentActions.busy}
+                  onClick={() => { if (!documentActions.busy) documentActions.onCreate(); }}
+                  sx={{ "&[aria-disabled='true']": { color: "text.disabled", cursor: "default" } }}>
+                  <NoteAddOutlined fontSize="small" aria-hidden />
+                  <span data-editor-command-label>{t("workspace:command_new_diagram")}</span>
+                </EditorMenuButton>
+              </Tooltip>
+            )}
             <CommandTooltip description={t("command_file_hint")}>
               <EditorMenuButton id={`${commandMenuId}-file`} aria-label={t("file_menu")} aria-haspopup="menu"
                 aria-expanded={menu?.kind === "file"} aria-controls={menu?.kind === "file" ? commandMenuId : undefined}
@@ -836,7 +852,7 @@ export default function EditorWorkbench({
               onToggleConnector={() => changeOptions({ ...options, connector: options.connector === "orthogonal" ? "curved" : "orthogonal" })}
               onMove={(changes) => execute([{ type: "entities.move", positions: changes.map(({ entity, x, y }) => ({ ...entity, x, y })) }])}
               onResize={({ entity, width, height }) => resize(entity, width, height)}
-              cornerControls={sidebarToggle} editorTools={editorTools} shortcutsEnabled={!blockingOverlay}
+              gridHost={gridHost} cornerControls={sidebarToggle} editorTools={editorTools} shortcutsEnabled={!blockingOverlay}
               options={{ ...options, tool, showControls: showToolbar }} />
             {dbml && !codeInSidebar && !presenting && codePanel}
           </EditorSurfaces>

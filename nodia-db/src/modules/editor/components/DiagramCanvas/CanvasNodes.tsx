@@ -1,6 +1,5 @@
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import ChatBubbleOutlined from "@mui/icons-material/ChatBubbleOutlined";
-import DragIndicator from "@mui/icons-material/DragIndicator";
 import ExpandLess from "@mui/icons-material/ExpandLess";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import GridViewOutlined from "@mui/icons-material/GridViewOutlined";
@@ -14,14 +13,14 @@ import StickyNote2Outlined from "@mui/icons-material/StickyNote2Outlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
 import { Menu, MenuItem, Popover, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { DiagramField } from "../../../library/domain/document";
 import { directions, fieldKey, nodeKey, safeCanvasColor } from "./geometry";
 import type { Bounds, CanvasNode, Point } from "./geometry";
 import {
-  DiagramNode, FieldContents, FieldGrip, FieldLink, FieldRow, FieldRows, NodeAction, NodeControl, NodeCoordinates,
+  DiagramNode, FieldContents, FieldGrip, FieldLink, FieldRow, FieldRows, NodeAction, NodeControl, NodeCoordinates, fieldGripSize,
   NodeHeader, NodeTitle, NoteBody, VisuallyHidden,
 } from "./styles";
 import type { CanvasEntity, CanvasField, CanvasOptions } from "./types";
@@ -39,7 +38,11 @@ type CanvasNodesProps = {
   selected: boolean;
   tool: NonNullable<CanvasOptions["tool"]>;
   options?: CanvasOptions;
+  moveHintId?: string;
   linkedField?: CanvasField | null;
+  showLinkTargets: boolean;
+  linkDragging: boolean;
+  zoom: number;
   foreignKeys: ReadonlyMap<string, readonly string[]>;
   onSelect(entity: CanvasEntity, event: MouseEvent<Element>): void;
   onBeginMove(event: PointerEvent<HTMLButtonElement>, node: CanvasNode): void;
@@ -148,13 +151,18 @@ function NodeComment({ name, comment }: { name: string; comment: string }) {
 const gripSides = [{ side: -1, message: "link_from_left" }, { side: 1, message: "link_from_right" }] as const;
 
 export function CanvasNodes({
-  node, bounds, selected, tool, options, linkedField, foreignKeys, onSelect, onBeginMove, onBeginResize, onBeginLink,
+  node, bounds, selected, tool, options, moveHintId, linkedField, showLinkTargets, linkDragging, zoom, foreignKeys,
+  onSelect, onBeginMove, onBeginResize, onBeginLink,
   onLinkClick, onMove, onResize, onOpen, onToggleLock, onToggleCollapse, onDuplicate, onRemove,
 }: CanvasNodesProps) {
   const { t } = useTranslation("canvas");
   const theme = useTheme();
   const [actionsAnchor, setActionsAnchor] = useState<HTMLButtonElement | null>(null);
   const actionsId = useId();
+  const fieldTooltipSlots = useMemo(() => ({
+    popper: { modifiers: [{ name: "offset", options: { offset: [0, fieldGripSize * zoom / 2 + 4] } }] },
+    tooltip: { sx: { overflowWrap: "anywhere", whiteSpace: "pre-wrap" } },
+  }), [zoom]);
   const name = node.kind === "note" ? node.record.title || t("untitled_note") : node.record.name;
   const Icon = icons[node.kind];
   const style = {
@@ -163,6 +171,7 @@ export function CanvasNodes({
   } as CSSProperties;
   const canMove = !node.locked && tool !== "link";
   const canResize = canMove && node.kind !== "view";
+  const canMoveWithKeys = canMove && Boolean(moveHintId);
   const showDataTypes = options?.showDataTypes ?? true;
   const showFieldSummary = options?.showFieldSummary ?? true;
   const showComments = options?.showComments ?? false;
@@ -177,6 +186,7 @@ export function CanvasNodes({
   return (
     <DiagramNode
       data-kind={node.kind} data-locked={node.locked} data-selected={selected}
+      data-canvas-table={table ? nodeKey(node) : undefined}
       aria-label={t("named_entity", { kind: t(`kind.${node.kind}`), name })}
       style={style}
     >
@@ -184,26 +194,19 @@ export function CanvasNodes({
         <NodeCoordinates dir="ltr">{t("coordinates", { x: bounds.x.toFixed(2), y: bounds.y.toFixed(2) })}</NodeCoordinates>
       )}
       <NodeHeader>
-        {canMove && (
-          <NodeControl
-            type="button" onPointerDown={(event) => onBeginMove(event, node)}
-            onKeyDown={(event) => arrow(event, (direction, fast) => onMove(node, direction, fast))}
-            onClick={(event) => onSelect(node, event)}
-            aria-label={t("move_handle", { name })}
-          >
-            <DragIndicator fontSize="small" aria-hidden />
-          </NodeControl>
-        )}
         <NodeTitle
           type="button" data-diagram-entity={nodeKey(node)} aria-pressed={selected}
           aria-label={t("select", { name })} title={name} data-movable={canMove}
+          aria-describedby={canMoveWithKeys ? moveHintId : undefined}
+          aria-keyshortcuts={canMoveWithKeys ? "ArrowLeft ArrowUp ArrowDown ArrowRight" : undefined}
+          onKeyDown={canMoveWithKeys ? (event) => arrow(event, (direction, fast) => onMove(node, direction, fast)) : undefined}
           onPointerDown={(event) => {
             if (canMove && !event.shiftKey && !event.ctrlKey && !event.metaKey) onBeginMove(event, node);
           }}
           onClick={(event) => onSelect(node, event)}
           onDoubleClick={onOpen ? () => onOpen(node) : undefined}
         >
-          {!showTableActions && <Icon sx={{ fontSize: 16, color: "text.secondary", flexShrink: 0 }} aria-hidden />}
+          <Icon sx={{ fontSize: 16, color: "text.secondary", flexShrink: 0 }} aria-hidden />
           <bdi>{name}</bdi>
           {node.locked && !showTableActions && (
             <LockOutlined sx={{ fontSize: 14, color: "text.secondary", flexShrink: 0 }} aria-label={t("locked")} />
@@ -253,7 +256,7 @@ export function CanvasNodes({
               <FieldRow key={key} tabIndex={tool === "link" ? undefined : hasDetails ? 0 : -1}
                 data-diagram-field={tool === "link" ? undefined : key}
                 data-diagram-link={tool === "select" ? key : undefined}
-                data-link-visible={Boolean(linkedField)}
+                data-link-visible={showLinkTargets || source}
                 onClick={tool === "select" ? (event) => onSelect(node, event) : undefined}>
                 {tool === "link" ? (
                   <FieldLink
@@ -278,9 +281,11 @@ export function CanvasNodes({
             if (!hasDetails) return row;
             return (
               <Tooltip
-                key={key} describeChild placement="right" leaveTouchDelay={5500}
-                title={showFieldSummary ? <FieldSummary field={field} references={references} /> : <bdi>{field.comment}</bdi>}
-                slotProps={{ tooltip: { sx: { overflowWrap: "anywhere", whiteSpace: "pre-wrap" } } }}
+                key={key} describeChild placement="right" leaveDelay={200} leaveTouchDelay={5500}
+                title={linkDragging ? "" : showFieldSummary
+                  ? <FieldSummary field={field} references={references} />
+                  : <bdi>{field.comment}</bdi>}
+                slotProps={fieldTooltipSlots}
               >
                 {row}
               </Tooltip>

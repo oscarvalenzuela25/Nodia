@@ -14,10 +14,12 @@ it("shows the active document and its pending save status without a disclosure",
   const name = "Workspace accounts, roles and actions";
   const document = createEmptyDiagram({ id: "header", name, database: "postgresql" });
   const active = openWorkspaceDraft({ document, revision: "revision" }, "session");
-  render(<I18nextProvider i18n={i18n}><WorkspaceDocumentHeader active={active} saveStatus="unsaved" /></I18nextProvider>);
+  const { container } = render(<I18nextProvider i18n={i18n}><WorkspaceDocumentHeader active={active} saveStatus="unsaved" /></I18nextProvider>);
 
   expect(screen.getByRole("heading", { level: 1, name })).toBeVisible();
   expect(screen.getByText(/^PostgreSQL/)).toBeVisible();
+  expect(container.querySelector("img")).toHaveAttribute("alt", "");
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent(library.unsaved);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

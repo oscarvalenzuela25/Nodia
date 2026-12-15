@@ -1,4 +1,4 @@
-import { alpha, styled } from "@mui/material/styles";
+import { styled } from "@mui/material/styles";
 import { productBrandStyle } from "@nodia/ui-preferences/product-brand";
 import { Link } from "react-router";
 
@@ -67,11 +67,7 @@ export const Content = styled("main")(({ theme }) => ({
   minInlineSize: 0,
   padding: theme.spacing(2),
   paddingBlockEnd: `max(${theme.spacing(2)}, env(safe-area-inset-bottom, 0px))`,
-  "&:has([data-workspace-grid])": {
-    backgroundColor: theme.palette.background.default,
-    backgroundImage: `radial-gradient(circle at center, ${alpha(theme.palette.text.primary, 0.21)} 0.9px, transparent 1.4px), radial-gradient(ellipse at 52% 46%, ${alpha(theme.palette.primary.main, 0.12)}, transparent 72%)`,
-    backgroundSize: `${theme.spacing(3)} ${theme.spacing(3)}, 100% 100%`,
-  },
+  position: "relative",
   [theme.breakpoints.up("sm")]: { paddingInline: theme.spacing(3) },
   [theme.breakpoints.up("md")]: { paddingInline: theme.spacing(4) },
 }));

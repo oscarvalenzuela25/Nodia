@@ -22,7 +22,7 @@
   "expand_fields": "Show all columns of {{name}}",
   "unnamed_relationship": "Relationship {{id}}",
   "relationships": "Diagram relationships",
-  "move_handle": "Move {{name}} with the arrow keys",
+  "move_keys": "Use the arrow keys to move.",
   "resize_handle": "Resize {{name}} with the arrow keys",
   "locked": "Position locked",
   "columns": "Columns",

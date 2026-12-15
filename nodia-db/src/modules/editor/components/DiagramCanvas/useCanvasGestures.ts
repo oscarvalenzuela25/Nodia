@@ -31,8 +31,11 @@ type Preview = {
   viewport?: DiagramViewport;
   positions?: ReadonlyMap<string, Bounds>;
   rectangle?: Bounds;
-  link?: { start: CanvasField; side?: -1 | 1; end: Point };
+  link?: { start: CanvasField; side?: -1 | 1; end: Point; targetTable?: string };
 };
+
+type ClientPosition = Pick<MouseEvent, "clientX" | "clientY">;
+type PendingPreview = ClientPosition & { draft: Preview | null };
 
 type Options = {
   frame: RefObject<HTMLElement | null>;
@@ -69,12 +72,17 @@ function distance(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-function pointerPoint(event: Pick<MouseEvent, "clientX" | "clientY">, frame: HTMLElement | null): Point {
+function pointerPoint(event: ClientPosition, frame: HTMLElement | null): Point {
   const rect = frame?.getBoundingClientRect();
   return {
     x: event.clientX - (rect?.left ?? 0) - (frame?.clientLeft ?? 0),
     y: event.clientY - (rect?.top ?? 0) - (frame?.clientTop ?? 0),
   };
+}
+
+function hitInsideCanvas(frame: HTMLElement | null, { clientX, clientY }: ClientPosition, selector: string) {
+  const target = frame?.ownerDocument.elementFromPoint(clientX, clientY)?.closest<HTMLElement>(selector);
+  return target && frame?.contains(target) ? target : undefined;
 }
 
 function capture(event: CanvasPointerEvent<Element>) {
@@ -116,7 +124,7 @@ function draftGeometry(base: Gesture, point: Point, size: Size, snap: boolean): 
 export function useCanvasGestures(options: Options) {
   const gesture = useRef<Gesture | null>(null);
   const frameRequest = useRef<number | null>(null);
-  const nextPreview = useRef<Preview | null>(null);
+  const nextPreview = useRef<PendingPreview | null>(null);
   const lastPanPoint = useRef<Point | null>(null);
   const wheel = useRef<WheelChange | null>(null);
   const suppressLinkClick = useRef(false);
@@ -124,12 +132,17 @@ export function useCanvasGestures(options: Options) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [wheelPreview, setWheelPreview] = useState<DiagramViewport | null>(null);
 
-  function showDraft(value: Preview | null) {
-    nextPreview.current = value;
+  function showDraft(draft: Preview | null, { clientX, clientY }: ClientPosition) {
+    nextPreview.current = { draft, clientX, clientY };
     if (frameRequest.current !== null) return;
     frameRequest.current = window.requestAnimationFrame(() => {
       frameRequest.current = null;
-      setPreview(nextPreview.current);
+      const next = nextPreview.current;
+      if (next?.draft?.link) {
+        // Pointer capture delivers moves to the source, so inspect what is under the pointer.
+        const table = hitInsideCanvas(options.frame.current, next, "[data-canvas-table]");
+        setPreview({ ...next.draft, link: { ...next.draft.link, targetTable: table?.dataset.canvasTable } });
+      } else setPreview(next?.draft ?? null);
     });
   }
 
@@ -242,7 +255,7 @@ export function useCanvasGestures(options: Options) {
 
   function pointerMove(event: CanvasPointerEvent<HTMLElement>) {
     const active = currentGesture(event);
-    if (active) showDraft(evaluate(active, event));
+    if (active) showDraft(evaluate(active, event), event);
   }
 
   function completeRectangle(active: Common & { append: boolean }, rect: Bounds) {
@@ -275,10 +288,8 @@ export function useCanvasGestures(options: Options) {
     if (final.rectangle && active.kind === "selection") return completeRectangle(active, final.rectangle);
     if (final.link && active.kind === "connect") {
       suppressLinkClick.current = true;
-      const target = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-diagram-link]");
-      const other = target && options.frame.current?.contains(target)
-        ? options.fields.get(target.dataset.diagramLink ?? "")
-        : undefined;
+      const target = hitInsideCanvas(options.frame.current, event, "[data-diagram-link]");
+      const other = target ? options.fields.get(target.dataset.diagramLink ?? "") : undefined;
       if (other && fieldKey(other) !== fieldKey(active.field)) options.onConnect(active.field, other);
       return;
     }
@@ -313,8 +324,9 @@ export function useCanvasGestures(options: Options) {
   }
 
   function escapeGesture() {
-    const hasGesture = Boolean(gesture.current || wheel.current);
-    if (!hasGesture) return false;
+    const active = gesture.current;
+    if (!active && !wheel.current) return false;
+    if (active?.kind === "connect") suppressLinkClick.current = true;
     clearGesture();
     discardWheel();
     return true;

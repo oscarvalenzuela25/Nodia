@@ -4,11 +4,11 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 13,
+  "revision": 17,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. El candidato local reúne el encuadre para JSON históricos, la estructura de edición y el formato de intercambio con el inicio renovado, la biblioteca lateral, el recorrido interactivo y la preparación sin conexión en segundo plano. También incorpora el resumen visible en la cabecera, herramientas flotantes, recuperación de guardado y un panel de tablas y columnas reordenables. Persisten diferencias de plantillas y enlaces con el sitio anterior."
+    "notes": "El editor autónomo está publicado en db.nodia-tools.cv. El candidato de desarrollo incorpora el acceso desde Client y comparte paleta y modo. El candidato local reúne el encuadre para JSON históricos, la estructura de edición y el formato de intercambio con el inicio renovado, la biblioteca lateral, el recorrido interactivo y la preparación sin conexión en segundo plano. También incorpora el resumen visible en la cabecera, herramientas flotantes, recuperación de guardado y un panel de tablas y columnas reordenables. La rama de interfaz añade acceso al portal, modales renovados, propiedades de campos e índices y lectura DBML con numeración y diagnósticos. Persisten diferencias de plantillas y enlaces con el sitio anterior."
   },
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
@@ -23,7 +23,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-13",
+    "checked_on": "2026-12-15",
     "evidence_paths": [
       "docs/evidence/nodia-db-legacy-baseline-20261212.md",
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
@@ -34,9 +34,10 @@
       "docs/evidence/nodia-db-parity-live-20261212.md",
       "docs/evidence/nodia-db-navigation-20261212.md",
       "docs/evidence/nodia-db-editor-parity-20261213.md",
-      "docs/evidence/nodia-db-workspace-20261213.md"
+      "docs/evidence/nodia-db-workspace-20261213.md",
+      "docs/evidence/nodia-db-visual-refresh-20261215.md"
     ],
-    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos."
+    "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos. La renovación visual se recorrió en Chrome con perfiles aislados y datos sintéticos."
   },
   "approval": null
 }
@@ -110,6 +111,24 @@ plegable de índices. Arrastrar una tabla cambia el orden del listado
 sin cambiar sus coordenadas. Tablas y campos también se reordenan
 desde su menú. [Plan 120](../../../../mvp/120-nodia-db-migration-plan.md#estructura-y-reordenamiento--2026-12-13).
 
+El modal Crear permite elegir motor y destino mediante tarjetas. La
+acción Nuevo diagrama del editor guarda primero los cambios en el
+documento abierto. Si falla la escritura, se conserva el borrador.
+Las nuevas tablas creadas desde el editor traen un id INTEGER como clave
+primaria editable. Al elegir archivo local se sugiere el nombre JSON desde
+el título. El menú + de la tabla reúne las acciones de comentario,
+restricción única, índice y propiedades.
+El color se puede editar desde la muestra de Estructura. El lienzo
+muestra los puntos de la tabla bajo el puntero durante una conexión por
+arrastre.
+Cada tarjeta de Mis diagramas abre su documento y el menú de fila
+conserva acceso independiente. En
+Estructura, el panel anclado de campo permite editar restricciones y
+comentario, y el índice presenta sus columnas en orden. En DBML, Problemas
+muestra diagnósticos y Copiar permite recuperar el texto visible. El
+acceso Inicio de la cabecera vuelve al portal.
+[Renovación del editor](../../../../mvp/120-nodia-db-migration-plan.md#renovación-de-modales-y-editor--2026-12-15).
+
 Importar sólo tras validar la entrada y seleccionar el efecto.
 La restauración de biblioteca presenta colisiones antes de guardar.
 Anexar desde el editor reasigna IDs en colisión y conserva las referencias.
@@ -143,3 +162,7 @@ al formato anterior en los casos de traslado.
 | 11 | [Plan 120](../../../../mvp/120-nodia-db-migration-plan.md#inicio-biblioteca-y-recorrido-guiado--2026-12-13) · [QA local](../../../../evidence/nodia-db-workspace-20261213.md) | Biblioteca lateral, recorrido interactivo y preparación en segundo plano verificados en la rama de interfaz. |
 | 12 | [QA de cabecera y permisos](../../../../evidence/nodia-db-editor-parity-20261213.md#cabecera-atajos-y-permisos) | Cabecera, herramientas flotantes y recuperación de escritura verificadas en el candidato local. |
 | 13 | [QA de Estructura y menús](../../../../evidence/nodia-db-editor-parity-20261213.md#estructura-y-reordenamiento) | Ajustes locales a panel, comandos y arrastre de tablas y columnas. |
+| 14 | [Plan 120](../../../../mvp/120-nodia-db-migration-plan.md#renovación-de-modales-y-editor--2026-12-15) · [QA](../../../../QA/nodiaDB.md#regresión-de-modales-y-editor) | Presentación, navegación y edición local. Las operaciones y permisos de NodiaAI siguen con el alcance de la ficha. |
+| 15 | [Ajustes de la revisión](../../../../mvp/120-nodia-db-migration-plan.md#ajustes-de-la-revisión-en-la-vista-previa) | Nuevo diagrama guarda antes de abrir el formulario. Mejora la navegación local, sin nuevas operaciones de NodiaAI. |
+| 16 | [Alta y acciones de Estructura](../../../../mvp/120-nodia-db-migration-plan.md#alta-de-tablas-y-acciones-de-estructura) | Clave primaria editable al crear tablas, nombre de archivo sugerido y acciones del inspector. |
+| 17 | [Color y arrastre de relaciones](../../../../mvp/120-nodia-db-migration-plan.md#color-y-arrastre-de-relaciones) | Selector directo y visibilidad de puntos de conexión. Se reutilizan las operaciones locales de edición de la tabla y relación. |

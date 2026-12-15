@@ -1,13 +1,21 @@
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
-import { Alert, Box, Button, IconButton, Stack, Typography } from "@mui/material";
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
+import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
+import KeyOutlined from "@mui/icons-material/KeyOutlined";
+import StorageOutlined from "@mui/icons-material/StorageOutlined";
+import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
+import { Alert, Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { sileo } from "sileo";
+import { diagramNotice } from "../../../library/application/feedback";
 import type { DiagramDocument } from "../../../library/domain/document";
 import { startDbmlParse } from "../../dbml/parseJob";
 import { printDbml } from "../../dbml/projectDbml";
 import { reconcileDbml } from "../../dbml/reconcileDbml";
 import { maxDbmlBytes, type DbmlProblem, type DbmlSite } from "../../dbml/types";
-import { CodeArea, DbmlSurface, Problems } from "./styles";
+import DbmlCode from "./DbmlCode";
+import { DbmlSurface, ProblemDisclosure, Problems } from "./styles";
 
 export interface DbmlPanelProps {
   document: DiagramDocument;
@@ -179,6 +187,21 @@ export default function DbmlPanel({
     }
   }
 
+  const source = draft?.text ?? projected;
+  const schema = evaluation?.review.ok ? evaluation.review.document.content : document.content;
+
+  async function copyCode() {
+    try {
+      await navigator.clipboard.writeText(source);
+      sileo.success(diagramNotice(t("copied")));
+    } catch {
+      const area = editor.current;
+      area?.focus();
+      area?.select();
+      sileo.error(diagramNotice(t("copyError")));
+    }
+  }
+
   const status = readOnly ? "readOnly" : isOutdated ? "outdated" : problems.length ? "error"
     : !draft ? "clean" : evaluation ? "ready" : "checking";
 
@@ -188,14 +211,20 @@ export default function DbmlPanel({
         <Typography component="h2" variant="h6" id={titleId} tabIndex={-1} ref={heading}>
           {t("title")}
         </Typography>
-        <IconButton aria-label={t("close")} data-dbml-action onClick={onClose}>
-          <CloseOutlined aria-hidden />
-        </IconButton>
+        <Stack direction="row" spacing={0.25}>
+          <Tooltip title={t("copy")}>
+            <IconButton size="small" aria-label={t("copy")} data-dbml-action onClick={() => void copyCode()}>
+              <ContentCopyOutlined fontSize="small" aria-hidden />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title={t("close")}>
+            <IconButton size="small" aria-label={t("close")} data-dbml-action onClick={onClose}>
+              <CloseOutlined fontSize="small" aria-hidden />
+            </IconButton>
+          </Tooltip>
+        </Stack>
       </Stack>
-      <Typography component="label" htmlFor={inputId} variant="body2" sx={{ fontWeight: 600 }}>
-        {t("label")}
-      </Typography>
-      <CodeArea
+      <DbmlCode
         id={inputId}
         ref={editor}
         dir="ltr"
@@ -203,7 +232,8 @@ export default function DbmlPanel({
         autoCapitalize="off"
         autoComplete="off"
         wrap="off"
-        value={draft?.text ?? projected}
+        value={source}
+        aria-label={t("label")}
         readOnly={readOnly}
         aria-invalid={problems.length > 0 || undefined}
         aria-describedby={problems.length ? problemId : undefined}
@@ -220,23 +250,42 @@ export default function DbmlPanel({
           validate("blur");
         }}
       />
+      <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+        <Chip size="small" variant="outlined" icon={<StorageOutlined aria-hidden />}
+          label={t("tableCount", { count: schema.tables.length })} />
+        <Chip size="small" variant="outlined" icon={<KeyOutlined aria-hidden />}
+          label={t("relationshipCount", { count: schema.relationships.length })} />
+      </Stack>
       <Typography variant="caption" color="text.secondary" role="status">
         {problems.length ? t("problemCount", { count: problems.length }) + " · " + t(status) : t(status)}
       </Typography>
-      {problems.length > 0 && (
-        <Problems id={problemId} aria-label={t("problemCount", { count: problems.length })}>
-          {problems.map((problem, index) => (
-            <li key={problem.code + ":" + problem.offset + ":" + index}>
-              <Button data-dbml-action size="small" color="error" onClick={() => goTo(problem)}>
-                <Box component="span">
-                  {t("position", { line: problem.line, column: problem.column }) + " · " + t("problem." + problem.code)}
-                  {problem.detail && <> <bdi>{problem.detail}</bdi></>}
-                </Box>
-              </Button>
-            </li>
-          ))}
-        </Problems>
-      )}
+      <ProblemDisclosure open={problems.length > 0}>
+        <summary data-dbml-action aria-label={status === "checking" || status === "outdated"
+          ? t("problems") : t("problems") + " · " + t("problemCount", { count: problems.length })}>
+          <WarningAmberOutlined aria-hidden fontSize="small" color={problems.length ? "warning" : "disabled"} />
+          {t("problems")}
+          {status !== "checking" && status !== "outdated" && (
+            <Chip size="small" color={problems.length ? "warning" : "default"} label={problems.length} />
+          )}
+          <ExpandMoreOutlined aria-hidden fontSize="small" />
+        </summary>
+        {problems.length > 0 ? (
+          <Problems id={problemId} aria-label={t("problemCount", { count: problems.length })}>
+            {problems.map((problem, index) => (
+              <li key={problem.code + ":" + problem.offset + ":" + index}>
+                <Button data-dbml-action size="small" color="error" onClick={() => goTo(problem)}>
+                  <Box component="span">
+                    {t("position", { line: problem.line, column: problem.column }) + " · " + t("problem." + problem.code)}
+                    {problem.detail && <> <bdi>{problem.detail}</bdi></>}
+                  </Box>
+                </Button>
+              </li>
+            ))}
+          </Problems>
+        ) : <Typography variant="caption" color="text.secondary" sx={{ display: "block", px: 1, pb: 1 }}>
+          {t(status === "checking" || status === "outdated" ? status : "noProblems")}
+        </Typography>}
+      </ProblemDisclosure>
       {!readOnly && (
         <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
           {isOutdated && !confirmReload && (

@@ -28,6 +28,13 @@ export function createField(id: DiagramEntityId, name: string, type: string): Di
   return { id, name, type, default: "", check: "", comment: "", primary: false, unique: false, notNull: false, increment: false };
 }
 
+export function createTableWithPrimaryKey(
+  id: DiagramEntityId, name: string, position: Position, primaryKeyId: DiagramEntityId,
+): DiagramTable {
+  const primaryKey = { ...createField(primaryKeyId, "id", "INTEGER"), primary: true };
+  return { ...createTable(id, name, position), fields: [primaryKey] };
+}
+
 export function withContent(document: DiagramDocument, changes: Partial<DiagramContent>): DiagramDocument {
   const keys = Object.keys(changes) as (keyof DiagramContent)[];
   return keys.some((key) => document.content[key] !== changes[key])
