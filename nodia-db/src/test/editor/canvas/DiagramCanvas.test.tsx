@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { createRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -28,13 +28,14 @@ const relationship: DiagramRelationship = {
 afterEach(() => vi.restoreAllMocks());
 
 async function setup(options?: CanvasOptions, {
-  viewport = document.viewport, nodes = tables, wires = [relationship], shortcutsEnabled = true, editorTools,
+  viewport = document.viewport, nodes = tables, wires = [relationship], shortcutsEnabled = true, editorTools, gridHost,
 }: {
   viewport?: DiagramViewport;
   nodes?: DiagramTable[];
   wires?: DiagramRelationship[];
   shortcutsEnabled?: boolean;
   editorTools?: ReactNode;
+  gridHost?: HTMLElement;
 } = {}) {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1000);
   vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(620);
@@ -58,7 +59,7 @@ async function setup(options?: CanvasOptions, {
           selection={selection} onSelectionChange={setSelection}
           onMove={onMove} onConnect={onConnect} onResize={onResize} onViewportChange={onViewportChange}
           onActivate={onActivate}
-          options={options} shortcutsEnabled={shortcutsEnabled} editorTools={editorTools}
+          options={options} shortcutsEnabled={shortcutsEnabled} editorTools={editorTools} gridHost={gridHost}
         />
       </section>
     );
@@ -70,21 +71,36 @@ async function setup(options?: CanvasOptions, {
     setOptions: (options: CanvasOptions) => rerender(view(options)) };
 }
 
-it("commits one move after release and discards a canceled pointer", async () => {
+it("drags from the table title and commits one move after release", async () => {
   const { onMove } = await setup();
-  const grip = screen.getByRole("button", { name: "Move orders with the arrow keys" });
-  expect(screen.queryByRole("button", { name: "Move locked table with the arrow keys" })).toBeNull();
-  fireEvent.pointerDown(grip, { pointerId: 4, clientX: 21, clientY: 30, button: 0 });
-  fireEvent.pointerMove(grip, { pointerId: 4, clientX: 41, clientY: 35 });
+  const title = screen.getByRole("button", { name: "Select orders" });
+  expect(screen.queryByRole("button", { name: "Move orders with the arrow keys" })).toBeNull();
+  fireEvent.pointerDown(title, { pointerId: 4, clientX: 21, clientY: 30, button: 0 });
+  fireEvent.pointerMove(title, { pointerId: 4, clientX: 41, clientY: 35 });
   expect(onMove).not.toHaveBeenCalled();
-  fireEvent.pointerCancel(grip, { pointerId: 4 });
-  fireEvent.pointerUp(grip, { pointerId: 4, clientX: 51, clientY: 50 });
+  fireEvent.pointerCancel(title, { pointerId: 4 });
+  fireEvent.pointerUp(title, { pointerId: 4, clientX: 51, clientY: 50 });
   expect(onMove).not.toHaveBeenCalled();
 
-  fireEvent.pointerDown(grip, { pointerId: 5, clientX: 21, clientY: 30, button: 0 });
-  fireEvent.pointerMove(grip, { pointerId: 5, clientX: 40, clientY: 31 });
-  fireEvent.pointerUp(grip, { pointerId: 5, clientX: 51, clientY: 50 });
+  fireEvent.pointerDown(title, { pointerId: 5, clientX: 21, clientY: 30, button: 0 });
+  fireEvent.pointerMove(title, { pointerId: 5, clientX: 40, clientY: 31 });
+  fireEvent.pointerUp(title, { pointerId: 5, clientX: 51, clientY: 50 });
   expect(onMove).toHaveBeenCalledExactlyOnceWith([{ entity: { kind: "table", id: 1 }, x: 30, y: 20 }]);
+});
+
+it("moves a focused title with the arrow keys and keeps focus on that title", async () => {
+  const { onMove, onViewportChange } = await setup();
+  const title = screen.getByRole("button", { name: "Select orders" });
+  const lockedTitle = screen.getByRole("button", { name: "Select locked table" });
+
+  expect(lockedTitle).not.toHaveAttribute("aria-keyshortcuts");
+  expect(title).toHaveAttribute("aria-keyshortcuts", "ArrowLeft ArrowUp ArrowDown ArrowRight");
+  expect(title).toHaveAccessibleDescription(english.move_keys);
+  title.focus();
+  expect(fireEvent.keyDown(title, { key: "ArrowRight" })).toBe(false);
+  expect(onMove).toHaveBeenCalledExactlyOnceWith([{ entity: { kind: "table", id: 1 }, x: 12, y: 0 }]);
+  expect(onViewportChange).not.toHaveBeenCalled();
+  expect(title).toHaveFocus();
 });
 
 it("offers explicit selection movement and keeps number IDs distinct from text IDs", async () => {
@@ -126,20 +142,34 @@ it("pans with the same direction from the arrow keys and buttons even with a sel
   expect(onViewportChange).toHaveBeenCalledTimes(2);
 });
 
+it("uses one grid in the workspace and removes it when the grid preference is disabled", async () => {
+  const gridHost = window.document.createElement("div");
+  const { setOptions } = await setup({ showGrid: true }, {
+    gridHost,
+    viewport: { ...document.viewport, zoom: 0.5 },
+  });
+
+  expect(gridHost.firstElementChild).toHaveStyle({ backgroundSize: "12px 12px" });
+  expect(gridHost.childElementCount).toBe(1);
+
+  setOptions({ showGrid: false });
+  expect(gridHost.childElementCount).toBe(0);
+});
+
 it("holds Space to pan a drag over a table and releases it before moving the node", async () => {
   const { onMove, onViewportChange } = await setup();
   const frame = screen.getByRole("region", { name: "Diagram canvas" });
-  const grip = screen.getByRole("button", { name: "Move orders with the arrow keys" });
+  const title = screen.getByRole("button", { name: "Select orders" });
   frame.focus();
   expect(fireEvent.keyDown(frame, { key: " " })).toBe(false);
-  fireEvent.pointerDown(grip, { pointerId: 7, clientX: 20, clientY: 30, button: 0 });
-  fireEvent.pointerUp(grip, { pointerId: 7, clientX: 50, clientY: 50 });
+  fireEvent.pointerDown(title, { pointerId: 7, clientX: 20, clientY: 30, button: 0 });
+  fireEvent.pointerUp(title, { pointerId: 7, clientX: 50, clientY: 50 });
   expect(onViewportChange).toHaveBeenCalledExactlyOnceWith({ ...document.viewport, pan: { x: -30, y: -20 } });
   expect(onMove).not.toHaveBeenCalled();
 
   fireEvent.keyUp(frame, { key: " " });
-  fireEvent.pointerDown(grip, { pointerId: 8, clientX: 20, clientY: 30, button: 0 });
-  fireEvent.pointerUp(grip, { pointerId: 8, clientX: 50, clientY: 50 });
+  fireEvent.pointerDown(title, { pointerId: 8, clientX: 20, clientY: 30, button: 0 });
+  fireEvent.pointerUp(title, { pointerId: 8, clientX: 50, clientY: 50 });
   expect(onMove).toHaveBeenCalledExactlyOnceWith([{ entity: { kind: "table", id: 1 }, x: 30, y: 20 }]);
 });
 
@@ -153,6 +183,54 @@ it("suspends arrow shortcuts for overlays and renders external tools without nat
   expect(screen.queryByRole("button", { name: "Fit diagram" })).not.toBeInTheDocument();
   expect(fireEvent.keyDown(frame, { key: "ArrowRight" })).toBe(true);
   expect(onViewportChange).not.toHaveBeenCalled();
+});
+
+it("reveals the hovered table's endpoints during a captured connection drag", async () => {
+  const { onConnect } = await setup();
+  const sourceTitle = screen.getByRole("button", { name: "Select orders" });
+  const targetTitle = screen.getByRole("button", { name: "Select accounts" });
+  fireEvent.click(sourceTitle);
+  const source = screen.getByRole("button", { name: english.link_from_right
+    .replace("{{table}}", "orders").replace("{{field}}", "account_id") });
+  const target = targetTitle.closest("article")?.querySelector("li");
+  expect(target).toHaveAttribute("data-link-visible", "false");
+
+  const owner = source.ownerDocument;
+  const original = Object.getOwnPropertyDescriptor(owner, "elementFromPoint");
+  let hit: Element | null = targetTitle;
+  Object.defineProperty(owner, "elementFromPoint", { configurable: true, value: () => hit });
+  const origin = { pointerId: 7, clientX: 210, clientY: 55, button: 0 };
+  const destination = { pointerId: 7, clientX: 420, clientY: 105 };
+  try {
+    fireEvent.pointerDown(source, origin);
+    fireEvent.pointerMove(source, destination);
+    await waitFor(() => expect(target).toHaveAttribute("data-link-visible", "true"));
+    expect(source).toHaveAttribute("aria-pressed", "true");
+    expect(onConnect).not.toHaveBeenCalled();
+
+    hit = null;
+    fireEvent.pointerMove(source, { ...destination, clientY: 250 });
+    await waitFor(() => expect(target).toHaveAttribute("data-link-visible", "false"));
+    expect(source).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.keyDown(source, { key: "Escape" });
+    fireEvent.pointerUp(source, destination);
+    fireEvent.click(source, { detail: 1 });
+    expect(source).toHaveAttribute("aria-pressed", "false");
+    expect(onConnect).not.toHaveBeenCalled();
+
+    hit = target?.querySelector("button[data-side='-1']") ?? null;
+    fireEvent.pointerDown(source, origin);
+    fireEvent.pointerMove(source, destination);
+    await waitFor(() => expect(target).toHaveAttribute("data-link-visible", "true"));
+    fireEvent.pointerUp(source, destination);
+    expect(onConnect).toHaveBeenCalledExactlyOnceWith({ tableId: 1, fieldId: 1 }, { tableId: "1", fieldId: 1 });
+    expect(target).toHaveAttribute("data-link-visible", "false");
+    expect(source).toHaveAttribute("aria-pressed", "false");
+  } finally {
+    if (original) Object.defineProperty(owner, "elementFromPoint", original);
+    else Reflect.deleteProperty(owner, "elementFromPoint");
+  }
 });
 
 it("links from the chosen source field to the referenced field through two button activations", async () => {
@@ -176,7 +254,11 @@ it("highlights incident relationships on selection and opens editing only on req
   const header = screen.getByRole("button", { name: "Select orders" });
   const incident = screen.getByRole("button", { name: "Select relationship Order account" }).closest("g");
   const independent = screen.getByRole("button", { name: "Select relationship Independent" }).closest("g");
+  const icon = header.querySelector("svg[aria-hidden='true']");
+  expect(icon).toBeVisible();
   fireEvent.click(header);
+  expect(header.querySelector("svg[aria-hidden='true']")).toBe(icon);
+  expect(icon).toBeVisible();
   expect(incident).toHaveAttribute("data-wire-state", "related");
   expect(independent).toHaveAttribute("data-wire-state", "muted");
   expect(onActivate).not.toHaveBeenCalled();

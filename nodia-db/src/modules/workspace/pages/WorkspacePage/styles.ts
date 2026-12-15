@@ -1,6 +1,7 @@
 import { alpha, styled } from "@mui/material/styles";
 
 export const WorkspaceFrame = styled("div")(({ theme }) => ({
+  position: "relative",
   display: "flex",
   flexDirection: "column",
   flex: 1,
@@ -15,7 +16,7 @@ export const DocumentSummary = styled("div")({
 
 export const DocumentMetadata = styled("div")(({ theme }) => ({
   display: "flex",
-  alignItems: "baseline",
+  alignItems: "center",
   gap: theme.spacing(0.75),
   minInlineSize: 0,
   "& > *": { minInlineSize: 0 },
@@ -47,16 +48,18 @@ export const PanelActions = styled("div")(({ theme }) => ({
 export const Canvas = styled("section")({
   containerType: "inline-size",
   display: "grid",
-  gridTemplateRows: "auto 1fr",
+  gridTemplateRows: "1fr",
   flex: 1,
   minInlineSize: 0,
   minBlockSize: "min(28rem, 75dvh)",
 });
 
-export const CanvasActions = styled("div")({
+export const WorkspaceActions = styled("div")(({ theme }) => ({
   display: "flex",
+  flexWrap: "wrap",
   justifyContent: "flex-end",
-});
+  gap: theme.spacing(1),
+}));
 
 export const CanvasContent = styled("div")(({ theme }) => ({
   alignSelf: "center",

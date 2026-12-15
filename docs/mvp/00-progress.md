@@ -246,6 +246,19 @@ tras confirmar el alcance. Las compras siguen deshabilitadas.
 [Preview verificado](https://2409ecda.nodia-ecommerce-pilot.pages.dev/) ·
 [PR #212](https://github.com/oscarvalenzuela25/Nodia/pull/212).
 
+**Nodia DB — renovación visual, 2026-12-15.** El candidato local
+renueva los modales, añade el acceso al portal, extiende la cuadrícula
+por el fondo y acerca Estructura y DBML a la experiencia de edición
+anterior. La revisión elimina el borde del lienzo, corrige el desplegable
+de búsqueda y guarda el documento antes de abrir Nuevo diagrama. Pasaron
+241 pruebas en esa ronda. El ajuste posterior añadió id INTEGER como clave
+primaria inicial, nombre de archivo sugerido y las acciones + del inspector.
+El corte de color y conexiones añade el selector directo y revela puntos
+al arrastrar sobre otra tabla. Pasaron 251 pruebas y recorridos en Chrome
+con datos sintéticos.
+[Plan 120](120-nodia-db-migration-plan.md#renovación-de-modales-y-editor--2026-12-15) ·
+[Verificación local](../evidence/nodia-db-visual-refresh-20261215.md).
+
 **Nodia DB — paridad del lienzo, 2026-12-13.** El candidato local
 encuadra JSON históricos sin cámara, conserva posiciones y restaura
 el trabajo con relaciones y estructura. Se comprobó la reapertura de

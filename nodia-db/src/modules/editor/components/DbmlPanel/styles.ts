@@ -1,55 +1,162 @@
-import { styled } from "@mui/material/styles";
+import { alpha, styled, type Theme } from "@mui/material/styles";
+
+const scrollStyles = (theme: Theme) => {
+  const color = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
+  const thumb = alpha(color, 0.2);
+  return {
+    scrollbarWidth: "thin",
+    scrollbarColor: thumb + " transparent",
+    "&::-webkit-scrollbar": { width: 6, height: 6 },
+    "&::-webkit-scrollbar-track": { background: "transparent !important" },
+    "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
+    "&::-webkit-scrollbar-thumb": { background: thumb, borderRadius: 9999 },
+    "&::-webkit-scrollbar-thumb:hover": { background: alpha(color, 0.35) },
+  } as const;
+};
 
 export const DbmlSurface = styled("aside")(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
-  gap: theme.spacing(1.5),
+  gap: theme.spacing(1.25),
   minInlineSize: 0,
-  maxInlineSize: "100%",
+  minBlockSize: "100%",
   border: "1px solid " + theme.palette.divider,
   background: theme.palette.background.paper,
   borderRadius: theme.shape.borderRadius,
-  padding: theme.spacing(2),
+  padding: theme.spacing(1.5),
   overflowWrap: "anywhere",
   "&[hidden]": { display: "none" },
-  "& .MuiButton-root, & .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
+  "& .MuiButton-root, & .MuiIconButton-root": { minBlockSize: 36, minInlineSize: 36 },
   "& .MuiButton-root": { whiteSpace: "normal" },
-  [theme.breakpoints.down("sm")]: {
-    padding: theme.spacing(1.5),
+  "@media (pointer: coarse)": {
+    "& .MuiButton-root, & .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
   },
 }));
 
-export const CodeArea = styled("textarea")(({ theme }) => ({
-  display: "block",
-  boxSizing: "border-box",
+export const CodeViewport = styled("div")(({ theme }) => ({
+  "--dbml-code-pad": theme.spacing(1.25),
+  "--dbml-line-height": "1.65",
+  "--dbml-code-color": theme.palette.text.primary,
+  position: "relative",
+  flex: "1 0 auto",
+  display: "flex",
   inlineSize: "100%",
-  minInlineSize: 0,
-  minBlockSize: "12rem",
-  blockSize: "clamp(12rem, 45dvh, 28rem)",
-  padding: theme.spacing(1.25),
-  margin: 0,
-  color: theme.palette.text.primary,
-  background: theme.palette.background.default,
+  minBlockSize: "clamp(12rem, 44dvh, 34rem)",
   border: "1px solid " + theme.palette.divider,
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: theme.spacing(1),
+  background: theme.palette.background.default,
+  isolation: "isolate",
+  overflow: "hidden",
   fontFamily: "ui-monospace, Consolas, Monaco, monospace",
-  fontSize: "0.9rem",
-  lineHeight: 1.65,
-  resize: "vertical",
-  textAlign: "left",
+  fontSize: "0.8125rem",
+  fontVariantLigatures: "none",
+  fontWeight: 400,
+  lineHeight: "var(--dbml-line-height)",
   tabSize: 2,
-  "&:focus-visible": { outline: "2px solid " + theme.palette.primary.main, outlineOffset: 2 },
-  "&[aria-invalid=true]": { borderColor: theme.palette.error.main },
+  "&:focus-within": { borderColor: theme.palette.primary.main, outline: "1px solid " + theme.palette.primary.main },
+  "&:has(textarea[aria-invalid=true])": { borderColor: theme.palette.error.main },
+  [theme.breakpoints.down("sm")]: { minBlockSize: "clamp(10rem, 32dvh, 23rem)" },
+}));
+
+export const CodeArea = styled("textarea")(({ theme }) => ({
+  ...scrollStyles(theme),
+  position: "relative",
+  display: "block",
+  flex: 1,
+  boxSizing: "border-box",
+  minInlineSize: 0,
+  minBlockSize: "10rem",
+  alignSelf: "stretch",
+  padding: "var(--dbml-code-pad)",
+  paddingInlineStart: "calc(var(--dbml-gutter) + var(--dbml-code-pad))",
+  margin: 0,
+  color: "transparent",
+  caretColor: "var(--dbml-code-color)",
+  background: "transparent",
+  border: 0,
+  outline: "none",
+  font: "inherit",
+  fontVariantLigatures: "inherit",
+  textAlign: "left",
+  resize: "vertical",
+  overscrollBehavior: "contain",
+  whiteSpace: "pre",
+  "&[data-composing=true]": { color: "var(--dbml-code-color)" },
+  "&::selection": { color: theme.palette.text.primary, background: alpha(theme.palette.primary.main, 0.32) },
+  "@media (forced-colors: active)": {
+    color: "CanvasText",
+    caretColor: "CanvasText",
+    "&::selection": { color: "HighlightText", background: "Highlight" },
+  },
+}));
+
+export const CodeMirror = styled("div")(({ theme }) => {
+  const dark = theme.palette.mode === "dark";
+  return {
+    position: "absolute",
+    insetBlockStart: "var(--dbml-code-pad)",
+    insetInlineStart: "calc(var(--dbml-gutter) + var(--dbml-code-pad))",
+    pointerEvents: "none",
+    whiteSpace: "pre",
+    color: "var(--dbml-code-color)",
+    overflowWrap: "normal",
+    "& [data-token=keyword]": { color: dark ? "#90bcff" : "#164c9b" },
+    "& [data-token=type]": { color: dark ? "#5cdbc7" : "#00665c" },
+    "& [data-token=literal]": { color: dark ? "#f3bd89" : "#91430b" },
+    "& [data-token=number], & [data-token=punctuation]": { color: dark ? "#d7b1f4" : "#67429a" },
+    "& [data-token=comment]": { color: theme.palette.text.secondary },
+    "@media (forced-colors: active)": { display: "none" },
+  };
+});
+
+export const CodeGutter = styled("div")(({ theme }) => ({
+  position: "absolute",
+  inset: "0 auto 0 0",
+  zIndex: 1,
+  inlineSize: "var(--dbml-gutter)",
+  borderInlineEnd: "1px solid " + theme.palette.divider,
+  background: theme.palette.background.paper,
+  paddingBlockStart: "var(--dbml-code-pad)",
+  paddingInlineEnd: "1ch",
+  pointerEvents: "none",
+  textAlign: "end",
+  color: theme.palette.text.secondary,
+  fontVariantNumeric: "tabular-nums",
+  "@media (forced-colors: active)": { background: "Canvas", color: "CanvasText" },
+}));
+
+export const ProblemDisclosure = styled("details")(({ theme }) => ({
+  border: "1px solid " + theme.palette.divider,
+  borderRadius: theme.spacing(1),
+  "& > summary": {
+    display: "flex",
+    alignItems: "center",
+    gap: theme.spacing(0.75),
+    minBlockSize: 36,
+    paddingInline: theme.spacing(1),
+    color: theme.palette.text.primary,
+    fontSize: theme.typography.pxToRem(13),
+    fontWeight: 700,
+    cursor: "pointer",
+    listStyle: "none",
+    "&::-webkit-details-marker": { display: "none" },
+    "&:focus-visible": { outline: "2px solid " + theme.palette.primary.main, outlineOffset: -2 },
+    "&:hover": { backgroundColor: theme.palette.action.hover },
+    "& > svg:last-child": { marginInlineStart: "auto" },
+    "@media (pointer: coarse)": { minBlockSize: 44 },
+  },
+  "&[open] > summary > svg:last-child": { transform: "rotate(180deg)" },
 }));
 
 export const Problems = styled("ul")(({ theme }) => ({
+  ...scrollStyles(theme),
   display: "grid",
   gap: theme.spacing(0.25),
   margin: 0,
-  padding: 0,
+  padding: theme.spacing(0, 0.5, 0.5),
   listStyle: "none",
   minInlineSize: 0,
-  maxBlockSize: "10rem",
+  maxBlockSize: "9rem",
   overflow: "auto",
   "& .MuiButton-root": { justifyContent: "flex-start", textAlign: "start" },
 }));

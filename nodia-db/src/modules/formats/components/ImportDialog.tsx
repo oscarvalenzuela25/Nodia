@@ -1,14 +1,25 @@
+import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import CheckOutlined from "@mui/icons-material/CheckOutlined";
+import CodeOutlined from "@mui/icons-material/CodeOutlined";
+import ContentPasteOutlined from "@mui/icons-material/ContentPasteOutlined";
+import DataObjectOutlined from "@mui/icons-material/DataObjectOutlined";
+import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
+import FilePresentOutlined from "@mui/icons-material/FilePresentOutlined";
+import FindInPageOutlined from "@mui/icons-material/FindInPageOutlined";
+import PublishedWithChangesOutlined from "@mui/icons-material/PublishedWithChangesOutlined";
 import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
-import { Alert, Box, Button, FormControl, FormControlLabel, FormLabel, MenuItem, Radio, RadioGroup, Stack, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import EditorDialog from "../../editor/components/EditorDialog";
+import ChoiceCards from "../../../components/ChoiceCards";
+import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import type { DiagramDocument } from "../../library/domain/document";
 import { importByteLimits, isSqlDialect, sqlDialects, type ImportFormat, type ImportProblem, type SqlDialect } from "../application/formatTypes";
 import { readImport } from "../application/readImport";
 import { fitsDiagram, hasContent, planImport, type ImportMode } from "../domain/importPlan";
 import { FormatWarnings } from "./FormatPreview";
-import { FileDrop, FormatArea, FormatRow, FormatScroll } from "./formatStyles";
+import { FileDrop, FormatArea, FormatRow, FormatScroll, ReviewCard } from "./formatStyles";
 import { useFormatJob } from "./useFormatJob";
 
 interface ImportDialogProps {
@@ -19,8 +30,13 @@ interface ImportDialogProps {
 
 type TargetVersion = Pick<DiagramDocument, "id" | "database" | "content">;
 type Review = { source: DiagramDocument; warnings: readonly string[]; target?: TargetVersion };
-const modes = ["file", "text"] as const;
-type SourceMode = typeof modes[number];
+type SourceMode = "file" | "text";
+
+const importFormats = [
+  { value: "json", label: "JSON / DDB", Icon: DataObjectOutlined },
+  { value: "dbml", label: "DBML", Icon: AccountTreeOutlined },
+  { value: "sql", label: "SQL DDL", Icon: CodeOutlined },
+] as const;
 
 function fromExtension(filename: string): ImportFormat | undefined {
   if (/\.(?:json|ddb)$/i.test(filename)) return "json";
@@ -54,7 +70,9 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
   const [drag, setDrag] = useState(false);
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
+  const fileButton = useRef<HTMLButtonElement>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
+  const cancelReplaceButton = useRef<HTMLButtonElement>(null);
   const job = useFormatJob();
 
   const stale = review?.target && (!document || review.target.id !== document.id ||
@@ -89,7 +107,7 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
 
   function fail(value: ImportProblem) {
     setProblem(value);
-    window.requestAnimationFrame(() => (sourceMode === "file" ? fileInput.current : textInput.current)?.focus());
+    window.requestAnimationFrame(() => (sourceMode === "file" ? fileButton.current : textInput.current)?.focus());
   }
 
   function inspect() {
@@ -118,17 +136,6 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
     }
   }
 
-  if (confirm) {
-    return (
-      <EditorDialog key="replace" title={t("confirm_replace")} onClose={() => setConfirm(false)} destructive
-        submitLabel={t("replace")} submitDisabled={!next}
-        onSubmit={(event) => { event.preventDefault(); apply(); }}>
-        <Typography>{t("confirm_replace_description")}</Typography>
-        {!next && <Alert severity="warning">{t("stale")}</Alert>}
-      </EditorDialog>
-    );
-  }
-
   function schemaSummary(item: DiagramDocument) {
     const { tables, fields, relationships, other } = describeContent(item);
     return [
@@ -140,62 +147,71 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
   const issue = problem && t("import_error." + problem.code);
   const description = problem?.line === undefined ? issue : t("error_location", { line: problem.line, column: problem.column ?? 1, issue });
   const close = () => { job.cancel(); onClose(); };
+  const hasSource = sourceMode === "file" ? Boolean(file) : text.length > 0;
 
   return (
-    <EditorDialog key="review" title={t("import_title")} onClose={close} wide
-      submitLabel={document ? t("apply_import") : t("continue")}
-      submitDisabled={!next || job.busy}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!next || job.busy) return;
-        if (strategy === "replace" && document && hasContent(document.content)) setConfirm(true);
-        else apply();
-      }}>
-      <FormatArea>
-        <Stack spacing={2}>
-          <FormatRow>
-            <TextField select label={t("format")} value={format} onChange={(event) => {
+    <>
+      <WorkspaceDialog open title={t("import_title")} description={t("import_description")} icon={<UploadFileOutlined />}
+        onClose={close} width="medium"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (job.busy) return;
+          if (!next) {
+            if (hasSource) inspect();
+          } else if (strategy === "replace" && document && hasContent(document.content)) setConfirm(true);
+          else apply();
+        }}
+        actions={
+          <>
+            <Button type="button" onClick={close}>{t("library:cancel")}</Button>
+            <Button type="submit" variant="contained" loading={job.busy} disabled={!hasSource}
+              startIcon={next ? <CheckOutlined aria-hidden /> : <FindInPageOutlined aria-hidden />}>
+              {t(next ? document ? "apply_import" : "continue" : "review_import")}
+            </Button>
+          </>
+        }>
+        <DialogSection>
+          <ChoiceCards name="import-format" legend={t("format")} value={format}
+            onChange={(value) => { resetReview(); setFormat(value); }}
+            options={importFormats.map(({ value, label, Icon }) => ({ value, label, icon: <Icon /> }))} />
+          {format === "sql" && (
+            <TextField select label={t("source_dialect")} value={dialect} onChange={(event) => {
               resetReview();
-              setFormat(event.target.value as ImportFormat);
+              setDialect(event.target.value as SqlDialect);
             }}>
-              <MenuItem value="json">JSON / DDB</MenuItem>
-              <MenuItem value="dbml">DBML</MenuItem>
-              <MenuItem value="sql">SQL DDL</MenuItem>
+              {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
             </TextField>
-            {format === "sql" && (
-              <TextField select label={t("source_dialect")} value={dialect} onChange={(event) => {
-                resetReview();
-                setDialect(event.target.value as SqlDialect);
-              }}>
-                {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
-              </TextField>
-            )}
-          </FormatRow>
-          <ToggleButtonGroup exclusive value={sourceMode} aria-label={t("input_method")}
-            onChange={(_, value: SourceMode | null) => { if (value) { resetReview(); setSourceMode(value); } }}
-            sx={{ alignSelf: "flex-start", "& button": { minHeight: 44, px: 2 } }}>
-            {modes.map((mode) => <ToggleButton key={mode} value={mode}>{t("source_" + mode)}</ToggleButton>)}
-          </ToggleButtonGroup>
+          )}
+        </DialogSection>
+        <DialogSection>
+          <ChoiceCards name="import-source" legend={t("input_method")} value={sourceMode}
+            onChange={(value) => { resetReview(); setDrag(false); setSourceMode(value); }}
+            options={[
+              { value: "file", label: t("source_file"), icon: <FilePresentOutlined /> },
+              { value: "text", label: t("source_text"), icon: <ContentPasteOutlined /> },
+            ]} />
           {sourceMode === "file" ? (
             <FileDrop data-active={drag}
               onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDrag(true); } }}
-              onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDrag(false); }}
+              onDragLeave={(event) => { if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setDrag(false); }}
               onDrop={(event) => { event.preventDefault(); setDrag(false); chooseFile(event.dataTransfer.files); }}>
-              <Button component="label" role={undefined} tabIndex={-1} startIcon={<UploadFileOutlined aria-hidden />} variant="outlined" sx={{ minHeight: 44 }}>
-                {t("select_file")}
-                <input ref={fileInput} type="file" accept=".json,.ddb,.dbml,.sql,application/json,text/plain"
-                  aria-label={t("select_file")} aria-invalid={Boolean(problem)}
-                  aria-describedby={issue ? id + "-issue" : undefined}
-                  onChange={(event) => {
-                    chooseFile(event.currentTarget.files);
-                    event.currentTarget.value = "";
-                  }} />
-              </Button>
-              <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+              <span className="drop-icon"><UploadFileOutlined aria-hidden /></span>
+              <Typography id={id + "-file"} variant="body2" color={file ? "text.primary" : "text.secondary"}>
                 {file ? <bdi>{file.name}</bdi> : t("drop_file")}
               </Typography>
+              <Button type="button" variant="outlined" ref={fileButton}
+                aria-describedby={id + "-file" + (issue ? " " + id + "-issue" : "")}
+                onClick={() => fileInput.current?.click()} sx={{ minHeight: 44 }}>
+                {t(file ? "change_file" : "select_file")}
+              </Button>
+              <input hidden ref={fileInput} type="file" accept=".json,.ddb,.dbml,.sql,application/json,text/plain"
+                aria-label={t("select_file")}
+                onChange={(event) => {
+                  chooseFile(event.currentTarget.files);
+                  event.currentTarget.value = "";
+                }} />
               {issue && (
-                <Typography id={id + "-issue"} role="status" variant="body2" color="error" sx={{ flexBasis: "100%", overflowWrap: "anywhere" }}>
+                <Typography id={id + "-issue"} role="status" variant="body2" color="error">
                   {description}{problem?.detail ? " · " + problem.detail : ""}
                 </Typography>
               )}
@@ -205,61 +221,75 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
               label={t("paste_text")} value={text} error={Boolean(problem)}
               onChange={(event) => { resetReview(); setText(event.target.value); }}
               helperText={issue ? <span role="status">{description}{problem?.detail ? " · " + problem.detail : ""}</span> : undefined}
-              slotProps={{ htmlInput: { maxLength: importByteLimits[format], spellCheck: false } }} />
+              slotProps={{ htmlInput: { maxLength: importByteLimits[format], spellCheck: false } }}
+              sx={{ fontFamily: "monospace", "& textarea": { fontFamily: "inherit" } }} />
           )}
-          {document && (
-            <FormControl>
-              <FormLabel id={id + "-strategy"}>{t("import_effect")}</FormLabel>
-              <RadioGroup row aria-labelledby={id + "-strategy"} value={strategy}
-                onChange={(event) => { setWriteError(false); setStrategy(event.target.value as ImportMode); }}>
-                <FormControlLabel value="append" control={<Radio />} sx={{ minHeight: 44 }} label={t("append")} />
-                <FormControlLabel value="replace" control={<Radio />} sx={{ minHeight: 44 }} label={t("replace")} />
-              </RadioGroup>
-            </FormControl>
-          )}
-          <Button variant="outlined" loading={job.busy} disabled={sourceMode === "file" ? !file : !text.length}
-            sx={{ minHeight: 44, alignSelf: { xs: "stretch", sm: "flex-start" } }} onClick={inspect}>{t("review_import")}</Button>
-          {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("analyzing")}</Typography>}
-          {stale && <Alert severity="warning">{t("stale")}</Alert>}
-          {writeError && <Alert severity="error">{t("stale")}</Alert>}
-          {plan?.conflict && <Alert severity="error">{t("conflict." + plan.conflict.code, { name: plan.conflict.name })}</Alert>}
-          {review && !stale && (
-            <Stack spacing={1.25} aria-live="polite">
-              <FormatRow>
-                <Box>
+        </DialogSection>
+        {document && (
+          <DialogSection>
+            <ChoiceCards name="import-effect" legend={t("import_effect")} value={strategy}
+              onChange={(value) => { setWriteError(false); setStrategy(value); }}
+              options={[
+                { value: "append", label: t("append"), icon: <AddOutlined /> },
+                { value: "replace", label: t("replace"), icon: <PublishedWithChangesOutlined /> },
+              ]} />
+          </DialogSection>
+        )}
+        {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("analyzing")}</Typography>}
+        {stale && <Alert severity="warning">{t("stale")}</Alert>}
+        {writeError && <Alert severity="error">{t("stale")}</Alert>}
+        {plan?.conflict && <Alert severity="error">{t("conflict." + plan.conflict.code, { name: plan.conflict.name })}</Alert>}
+        {review && !stale && (
+          <DialogSection title={t("review_summary")}>
+            <FormatArea>
+              <FormatRow aria-live="polite">
+                <ReviewCard>
                   <Typography variant="subtitle2">{t("source")}</Typography>
                   <Typography variant="body2">{t("library:dialects." + review.source.database, { defaultValue: review.source.database })}</Typography>
                   <Typography variant="body2" color="text.secondary">{schemaSummary(review.source)}</Typography>
-                </Box>
-                {next && <Box>
+                </ReviewCard>
+                {next && <ReviewCard>
                   <Typography variant="subtitle2">{t("result")}</Typography>
                   <Typography variant="body2">{t("library:dialects." + next.database, { defaultValue: next.database })}</Typography>
                   <Typography variant="body2" color="text.secondary">{schemaSummary(next)}</Typography>
-                </Box>}
+                </ReviewCard>}
               </FormatRow>
-              {review.source.content.tables.length > 0 && (
-                <FormatScroll role="region" aria-label={t("incoming_tables")} tabIndex={0} sx={{ maxBlockSize: 136 }}>
-                  <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-                    {review.source.content.tables.slice(0, 20).map((table) => (
-                      <Typography component="li" key={JSON.stringify(table.id)} variant="body2">
-                        <bdi>{table.name}</bdi>
-                      </Typography>
-                    ))}
-                  </Box>
-                  {review.source.content.tables.length > 20 &&
-                    <Typography variant="caption">{t("more_tables", { count: review.source.content.tables.length - 20 })}</Typography>}
-                </FormatScroll>
-              )}
-              <FormatWarnings warnings={[
-                ...review.warnings,
-                ...(plan?.renamed ?? []).map(({ from, to }) => t("renamed_import", { from, to })),
-                ...(plan?.conversions ?? []).map(({ from, to }) => t("type_conversion", { from, to })),
-                ...(plan?.limitations ?? []).map(({ code, name }) => t("editor:diagnostics." + code, { name: name ?? "" })),
-              ]} />
-            </Stack>
-          )}
-        </Stack>
-      </FormatArea>
-    </EditorDialog>
+            </FormatArea>
+            {review.source.content.tables.length > 0 && (
+              <FormatScroll role="region" aria-label={t("incoming_tables")} tabIndex={0} sx={{ maxBlockSize: 136 }}>
+                <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+                  {review.source.content.tables.slice(0, 20).map((table) => (
+                    <Typography component="li" key={JSON.stringify(table.id)} variant="body2">
+                      <bdi>{table.name}</bdi>
+                    </Typography>
+                  ))}
+                </Box>
+                {review.source.content.tables.length > 20 &&
+                  <Typography variant="caption">{t("more_tables", { count: review.source.content.tables.length - 20 })}</Typography>}
+              </FormatScroll>
+            )}
+            <FormatWarnings warnings={[
+              ...review.warnings,
+              ...(plan?.renamed ?? []).map(({ from, to }) => t("renamed_import", { from, to })),
+              ...(plan?.conversions ?? []).map(({ from, to }) => t("type_conversion", { from, to })),
+              ...(plan?.limitations ?? []).map(({ code, name }) => t("editor:diagnostics." + code, { name: name ?? "" })),
+            ]} />
+          </DialogSection>
+        )}
+      </WorkspaceDialog>
+      {confirm && (
+        <WorkspaceDialog open title={t("confirm_replace")} icon={<FactCheckOutlined />} onClose={() => setConfirm(false)} width="small"
+          initialFocusRef={cancelReplaceButton}
+          actions={
+            <>
+              <Button autoFocus ref={cancelReplaceButton} onClick={() => setConfirm(false)}>{t("library:cancel")}</Button>
+              <Button color="error" variant="contained" onClick={apply} disabled={!next}>{t("replace")}</Button>
+            </>
+          }>
+          <Typography>{t("confirm_replace_description")}</Typography>
+          {!next && <Alert severity="warning">{t("stale")}</Alert>}
+        </WorkspaceDialog>
+      )}
+    </>
   );
 }

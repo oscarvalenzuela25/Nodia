@@ -141,10 +141,12 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
     return promise;
   }, [key, currentDraft, resource, changeOpened, folderForResource, t]);
 
-  async function flushBeforeLeave() {
+  async function flushBeforeLeave({ requestWritePermission = false } = {}) {
     let value = currentDraft();
+    let quiet = !requestWritePermission;
     while (value && isWorkspaceDirty(value)) {
-      if (!await flush(true)) return false;
+      if (!await flush(quiet)) return false;
+      quiet = true;
       value = currentDraft();
     }
     return true;

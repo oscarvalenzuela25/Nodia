@@ -48,4 +48,8 @@ for (const [name, path] of Object.entries({
 })) {
   assert.deepEqual(await readFile(new URL("licenses/" + name, output)), await readFile(new URL("../node_modules/" + path, import.meta.url)));
 }
+assert.deepEqual(
+  await readFile(new URL("licenses/devicon.txt", output)),
+  await readFile(new URL("../public/licenses/devicon.txt", import.meta.url)),
+);
 console.log("SPA entry, static artifact and third-party attribution verified.");

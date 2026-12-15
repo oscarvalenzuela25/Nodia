@@ -18,7 +18,7 @@ import { buildViewQuery } from "./views";
 
 export { EditorCommandError, type EditorErrorCode } from "./editorError";
 export { cardinalities, createRelationship, detectRelationships } from "./relationships";
-export { createTable, createField, type TableChanges, type FieldChanges } from "./tables";
+export { createTable, createTableWithPrimaryKey, createField, type TableChanges, type FieldChanges } from "./tables";
 
 export type EditorCommand =
   | { readonly type: "table.add"; readonly table: DiagramTable }

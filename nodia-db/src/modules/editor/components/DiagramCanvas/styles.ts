@@ -11,10 +11,9 @@ export const CanvasViewport = styled("section")(({ theme }) => ({
   isolation: "isolate",
   overflow: "hidden",
   "@supports (overflow: clip)": { overflow: "clip" },
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
   backgroundColor: theme.palette.background.default,
   backgroundImage: "linear-gradient(color-mix(in srgb, transparent 66%, var(--diagram-surface)), color-mix(in srgb, transparent 66%, var(--diagram-surface)))",
+  "&[data-grid-extended=true]": { background: "transparent" },
   "--diagram-surface": theme.palette.background.paper,
   "--diagram-grid-color": alpha(theme.palette.text.primary, theme.palette.mode === "dark" ? 0.18 : 0.22),
   "&:focus-visible": {
@@ -235,13 +234,15 @@ export const FieldRow = styled("li")(({ theme }) => ({
   },
 }));
 
+export const fieldGripSize = 30;
+
 export const FieldGrip = styled("button")(({ theme }) => ({
   position: "absolute",
   display: "grid",
   placeItems: "center",
   insetBlockStart: "50%",
-  inlineSize: 30,
-  blockSize: 30,
+  inlineSize: fieldGripSize,
+  blockSize: fieldGripSize,
   transform: "translateY(-50%)",
   padding: 0,
   border: 0,
@@ -255,8 +256,8 @@ export const FieldGrip = styled("button")(({ theme }) => ({
   opacity: 0,
   pointerEvents: "none",
   zIndex: 1,
-  "&[data-side='-1']": { left: -15 },
-  "&[data-side='1']": { right: -15 },
+  "&[data-side='-1']": { left: -fieldGripSize / 2 },
+  "&[data-side='1']": { right: -fieldGripSize / 2 },
   "&::after": {
     content: '""',
     inlineSize: 10,
@@ -396,11 +397,21 @@ export const CanvasButtonGroup = styled("div")(({ theme }) => ({
   "& .MuiButton-root": { fontVariantNumeric: "tabular-nums", color: theme.palette.text.primary },
 }));
 
-export const CanvasCorner = styled(CanvasButtonGroup)(({ theme }) => ({
+export const CanvasCorner = styled("div")(({ theme }) => ({
   position: "absolute",
   insetBlockStart: theme.spacing(1),
   insetInlineStart: theme.spacing(1),
   zIndex: 2,
+  display: "grid",
+  borderRadius: "50%",
+  backgroundColor: theme.palette.background.paper,
+  boxShadow: theme.shadows[3],
+  "& > .MuiIconButton-root": {
+    minInlineSize: 44,
+    minBlockSize: 44,
+    borderRadius: "inherit",
+    border: `1px solid ${theme.palette.divider}`,
+  },
 }));
 
 export const CanvasDebug = styled("div")(({ theme }) => ({

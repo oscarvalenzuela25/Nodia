@@ -23,14 +23,20 @@ export function assertFolderFilename(filename: string): void {
   }
 }
 
-export function folderFilename(title: string): string {
+export function suggestFolderFilename(title: string): string | undefined {
   const stem = Array.from(title.normalize("NFC").trim().replace(/\.json$/iu, ""), (character) =>
     character.charCodeAt(0) < 32 || '<>:"/\\|?*'.includes(character) ? "-" : character,
   ).join("").replace(/[.\s]+$/u, "");
-  if (!stem) throw new DiagramStorageError("invalid");
+  if (!stem) return undefined;
 
   const reservedName = /^(?:con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/iu;
   return `${reservedName.test(stem) ? "_" : ""}${stem}.json`;
+}
+
+export function folderFilename(title: string): string {
+  const filename = suggestFolderFilename(title);
+  if (!filename) throw new DiagramStorageError("invalid");
+  return filename;
 }
 
 function assertDocumentSize(byteLength: number): void {

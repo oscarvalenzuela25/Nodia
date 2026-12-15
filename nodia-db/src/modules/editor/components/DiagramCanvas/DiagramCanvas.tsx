@@ -1,7 +1,9 @@
 import { useTheme } from "@mui/material/styles";
-import { useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FocusEvent, KeyboardEvent, MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { dotPattern, WorkspaceGridDots } from "../../../../components/WorkspaceGrid/styles";
 import type { DiagramViewport } from "../../../library/domain/document";
 import { CanvasDiagnostics } from "./CanvasDiagnostics";
 import { CanvasDock } from "./CanvasDock";
@@ -35,12 +37,15 @@ function measuredSize(element: HTMLElement): Size {
 export default function DiagramCanvas({
   document, selection, onSelectionChange, onMove, onResize, onViewportChange, onConnect, onActivate,
   onToggleLock, onToggleCollapse, onDuplicateEntity, onRemoveEntity, onFocusSearch, onToggleConnector,
-  cornerControls, editorTools, shortcutsEnabled = true, options, ref,
+  gridHost, cornerControls, editorTools, shortcutsEnabled = true, options, ref,
 }: DiagramCanvasProps) {
   const { t } = useTranslation("canvas");
   const theme = useTheme();
+  const moveHintId = useId();
   const frame = useRef<HTMLElement>(null);
-  const [size, setSize] = useState<Size & { bottomInset: number }>({ width: 0, height: 0, bottomInset: 0 });
+  const [size, setSize] = useState<Size & { bottomInset: number; gridX: number; gridY: number }>({
+    width: 0, height: 0, bottomInset: 0, gridX: 0, gridY: 0,
+  });
   const [dockNode, setDockNode] = useState<HTMLDivElement | null>(null);
   const tool = options?.tool ?? "select";
   const [linkTool, setLinkTool] = useState(tool);
@@ -137,13 +142,18 @@ export default function DiagramCanvas({
     const measure = () => {
       const measured = measuredSize(node);
       const dockBounds = dockNode?.getBoundingClientRect();
+      const canvasBounds = node.getBoundingClientRect();
+      const hostBounds = gridHost?.getBoundingClientRect();
+      const gridX = hostBounds ? canvasBounds.left + node.clientLeft - hostBounds.left : 0;
+      const gridY = hostBounds ? canvasBounds.top + node.clientTop - hostBounds.top : 0;
       const bottomInset = dockBounds?.height
-        ? Math.max(0, Math.min(measured.height - 2, node.getBoundingClientRect().bottom - dockBounds.top))
+        ? Math.max(0, Math.min(measured.height - 2, canvasBounds.bottom - dockBounds.top))
         : 0;
       setSize((previous) => (
         previous.width === measured.width && previous.height === measured.height && previous.bottomInset === bottomInset
+          && previous.gridX === gridX && previous.gridY === gridY
           ? previous
-          : { ...measured, bottomInset }
+          : { ...measured, bottomInset, gridX, gridY }
       ));
     };
     if (typeof ResizeObserver === "undefined") {
@@ -157,8 +167,9 @@ export default function DiagramCanvas({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     if (dockNode) observer.observe(dockNode);
+    if (gridHost) observer.observe(gridHost);
     return () => observer.disconnect();
-  }, [dockNode]);
+  }, [dockNode, gridHost]);
 
   const live = gestures.viewport;
   const clip = worldBounds(size, live);
@@ -167,6 +178,10 @@ export default function DiagramCanvas({
   const positions = gestures.preview?.positions;
   const transform = `translate(${origin.x}px, ${origin.y}px) scale(${live.zoom})`;
   const grid = gridSize * live.zoom * (live.zoom < 0.4 ? 4 : 1);
+  const gridStyle = options?.showGrid === false ? undefined : {
+    backgroundSize: `${grid}px ${grid}px`,
+    backgroundPosition: `${size.gridX + origin.x - grid / 2}px ${size.gridY + origin.y - grid / 2}px`,
+  };
   const focusedKey = focusRequest && nodeKey(focusRequest.entity);
   const measured = size.width > 0 && size.height > 0;
   const visibleNodes = measured ? scene.nodes.filter((node) => {
@@ -377,6 +392,7 @@ export default function DiagramCanvas({
 
   const showNavigation = options?.showControls ?? true;
   const linkDraft = gestures.preview?.link;
+  const linkStart = linkDraft?.start ?? start;
   const linkAnchor = linkDraft ? scene.tables.get(linkDraft.start.tableId) : undefined;
   const linkY = linkDraft && linkAnchor ? fieldCenter(linkAnchor, linkDraft.start.fieldId) : null;
   const linkFromLeft = linkDraft && linkAnchor && (linkDraft.side === -1 ||
@@ -387,7 +403,9 @@ export default function DiagramCanvas({
     return (
       <CanvasNodes
         key={key} node={node} bounds={positions?.get(key) ?? node} selected={selectedKeys.has(key)} tool={tool}
-        linkedField={start} foreignKeys={foreignKeys} options={options}
+        linkedField={linkStart} showLinkTargets={linkDraft ? linkDraft.targetTable === key : Boolean(start)}
+        linkDragging={Boolean(linkDraft)} zoom={live.zoom} foreignKeys={foreignKeys} options={options}
+        moveHintId={shortcutsEnabled ? moveHintId : undefined}
         onSelect={(entity, event) => {
           if (!gestures.moveClickWasDragged(event.detail > 0)) selectEntity(entity, event);
         }}
@@ -401,7 +419,7 @@ export default function DiagramCanvas({
 
   return (
     <CanvasViewport
-      ref={frame} aria-label={t("canvas_label")} tabIndex={0}
+      ref={frame} aria-label={t("canvas_label")} tabIndex={0} data-grid-extended={Boolean(gridHost)}
       aria-keyshortcuts={shortcutsEnabled ? "ArrowLeft ArrowUp ArrowDown ArrowRight Space" : undefined}
       onFocusCapture={revealKeyboardFocus}
       onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setSpacePan(false); }}
@@ -418,14 +436,12 @@ export default function DiagramCanvas({
       onKeyDown={keyDown} onPointerMove={gestures.pointerMove} onPointerUp={gestures.pointerUp}
       onPointerCancel={gestures.cancelPointer} onLostPointerCapture={gestures.cancelPointer}
     >
+      {gridHost && gridStyle && createPortal(<WorkspaceGridDots style={gridStyle} />, gridHost)}
       {cornerControls && <CanvasCorner data-canvas-corner="">{cornerControls}</CanvasCorner>}
       <Background
         data-pan={tool === "pan" || activeSpacePan} data-link={tool === "link" && !activeSpacePan}
         onPointerDown={gestures.backgroundDown}
-        style={options?.showGrid === false ? undefined : {
-          backgroundImage: "radial-gradient(circle at center, var(--diagram-grid-color) 1px, transparent 1.4px)",
-          backgroundSize: `${grid}px ${grid}px`, backgroundPosition: `${origin.x - grid / 2}px ${origin.y - grid / 2}px`,
-        }}
+        style={!gridHost && gridStyle ? { ...gridStyle, backgroundImage: dotPattern } : undefined}
       />
       <WireLayer viewBox={`${clip.x} ${clip.y} ${clip.width || 1} ${clip.height || 1}`} role="group" aria-label={t("relationships")}>
         {visibleNodes.filter(({ kind }) => kind === "area").map((node) => {
@@ -467,9 +483,9 @@ export default function DiagramCanvas({
           height: gestures.preview.rectangle.height,
         }} />
       )}
-      {(tool === "link" || start) && scene.tables.size > 0 && (
+      {(tool === "link" || linkStart) && scene.tables.size > 0 && (
         <CanvasNotice role="status" data-with-corner={Boolean(cornerControls)}>
-          {t(fieldTargets.size ? (start ? "link_destination" : "link_source") : "link_no_columns")}
+          {t(fieldTargets.size ? (linkStart ? "link_destination" : "link_source") : "link_no_columns")}
         </CanvasNotice>
       )}
       {!scene.nodes.length && (
@@ -488,6 +504,7 @@ export default function DiagramCanvas({
           onZoom={zoom} onFit={fit} onReset={reset} onSearch={onFocusSearch} onToggleConnector={onToggleConnector}
         />
       )}
+      {shortcutsEnabled && <span id={moveHintId} hidden>{t("move_keys")}</span>}
       <VisuallyHidden role="status" aria-live="polite">
         <span key={announcement.revision}>{announcement.text}</span>
       </VisuallyHidden>

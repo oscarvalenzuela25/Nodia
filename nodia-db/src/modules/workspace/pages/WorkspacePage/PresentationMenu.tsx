@@ -3,7 +3,6 @@ import DesktopWindowsOutlined from "@mui/icons-material/DesktopWindowsOutlined";
 import PresentToAllOutlined from "@mui/icons-material/PresentToAllOutlined";
 import TuneOutlined from "@mui/icons-material/TuneOutlined";
 import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
-import WebAssetOutlined from "@mui/icons-material/WebAssetOutlined";
 import Button from "@mui/material/Button";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
@@ -24,11 +23,10 @@ import { CommandItem } from "../../../editor/components/EditorWorkbench/styles";
 import { CommandTooltip } from "../../../editor/components/EditorWorkbench/WorkbenchMenu";
 
 const surfaceCommands = {
-  header: { label: "view_header", Icon: WebAssetOutlined },
   sidebar: { label: "view_sidebar", Icon: ViewSidebarOutlined },
   toolbar: { label: "view_toolbar", Icon: DesktopWindowsOutlined },
-} satisfies Record<WorkspaceSurface, { label: string; Icon: typeof TuneOutlined }>;
-const surfaces = ["header", "sidebar", "toolbar"] as const;
+} satisfies Record<Exclude<WorkspaceSurface, "header">, { label: string; Icon: typeof TuneOutlined }>;
+const surfaces = ["sidebar", "toolbar"] as const;
 
 export default function PresentationMenu({ canPresent = false, floating = false }: { canPresent?: boolean; floating?: boolean }) {
   const { t } = useTranslation("workspace");

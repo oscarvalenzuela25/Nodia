@@ -50,6 +50,7 @@ export interface DiagramCanvasProps {
   onRemoveEntity?(entity: CanvasEntity): void;
   onFocusSearch?(): void;
   onToggleConnector?(): void;
+  gridHost?: HTMLElement | null;
   cornerControls?: ReactNode;
   editorTools?: ReactNode;
   shortcutsEnabled?: boolean;

@@ -1,23 +1,22 @@
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
+import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
+import RestoreOutlined from "@mui/icons-material/RestoreOutlined";
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { createPortal } from "react-dom";
-import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { sileo } from "sileo";
+import { DialogSection, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
+import { WorkspaceGrid } from "../../../../components/WorkspaceGrid/styles";
 import type { WorkspaceHeaderSlots } from "../../../../layouts/WorkspaceLayout";
 import EditorWorkbench from "../../../editor/components/EditorWorkbench";
 import DeferredFormatDialog from "../../../formats/components/DeferredFormatDialog";
@@ -33,7 +32,7 @@ import WorkspaceWelcome from "./WorkspaceWelcome";
 import WorkspaceWriteAlert from "./WorkspaceWriteAlert";
 import SharedDiagram from "../../../legacyShare/SharedDiagram";
 import OfflineTools from "../../offline/OfflineTools";
-import { Canvas, CanvasActions, CanvasContent, CanvasSymbol, PanelActions, WorkspaceFrame } from "./styles";
+import { Canvas, CanvasContent, CanvasSymbol, PanelActions, WorkspaceActions, WorkspaceFrame } from "./styles";
 import { useWorkspaceDocument } from "./useWorkspaceDocument";
 
 const titles = {
@@ -47,7 +46,6 @@ export type WorkspacePageProps = { kind: keyof typeof titles };
 
 export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const { t } = useTranslation(["workspace", "library", "editor"]);
-  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [search] = useSearchParams();
   const header = useOutletContext<WorkspaceHeaderSlots | null>();
   const headerActions = header?.actions;
@@ -61,10 +59,10 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const [tour, setTour] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [gridHost, setGridHost] = useState<HTMLDivElement | null>(null);
   const canvasTitleId = useId();
   const tourButton = useRef<HTMLButtonElement>(null);
-  const discardTitleId = useId();
-  const detailsTitleId = useId();
+  const keepDraftButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { void restoreFolderConnection(); }, []);
 
@@ -72,6 +70,10 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const active = storage.opened;
   const detailsOpen = detailsFor !== null && active?.session === detailsFor;
   const presenting = isPresenting(search);
+  const headerHidden = getSurfaceVisibility(search, "header") !== "visible";
+  const welcomeView = !active && (presenting || (headerHidden && (
+    getSurfaceVisibility(search, "sidebar") !== "forced" || getSurfaceVisibility(search, "toolbar") !== "forced"
+  )));
   const showPanels = getSurfaceVisibility(search, "sidebar") === "visible";
   const showTools = getSurfaceVisibility(search, "toolbar") === "visible";
   const sharing = kind === "home" && search.has("shareId");
@@ -80,7 +82,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const initialTourStep = Number.isInteger(step) && step >= 1 && step <= 3 ? step : undefined;
 
   function openLibrary(intent: LibraryIntent) {
-    void storage.flushBeforeLeave().then((saved) => {
+    void storage.flushBeforeLeave({ requestWritePermission: intent.kind === "create" }).then((saved) => {
       if (!saved) return;
       setTour(false);
       setLibrary(intent);
@@ -169,109 +171,113 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
     onDownload={exportActive} onReload={askDiscard} />;
 
   return (
-    <WorkspaceFrame data-document={Boolean(active)}>
-      {active && !presenting && headerDocument && createPortal(
-        <WorkspaceDocumentHeader key={active.session} active={active} saveStatus={saveStatus} />,
-        headerDocument,
-      )}
-      {headerActions ? createPortal(libraryButton, headerActions)
-        : getSurfaceVisibility(search, "header") !== "visible" && libraryButton && (
-          <PanelActions role="group" aria-label={t("workspace_panels")}>{libraryButton}</PanelActions>
+    <>
+      <WorkspaceGrid ref={setGridHost} data-welcome={!active} aria-hidden />
+      <WorkspaceFrame data-document={Boolean(active)}>
+        {active && !presenting && headerDocument && createPortal(
+          <WorkspaceDocumentHeader key={active.session} active={active} saveStatus={saveStatus} />,
+          headerDocument,
         )}
-      {import.meta.env.PROD && <OfflineTools showFailure={showTools} />}
-      {active ? (
-        <>
-          {showTools && !detailsOpen && writeAlert}
-          <EditorWorkbench key={active.session} document={active.diagram} exportName={active.name}
-            draftKey={JSON.stringify([location.pathname, active.diagram.id, resource?.source === "folder" ? folder?.folderName : null])}
-            showToolbar={showTools} showSidebar={showPanels} presenting={presenting} navigationModal={Boolean(library || discard || detailsOpen)}
-            initialTourStep={initialTourStep} presentation={<PresentationMenu canPresent floating />}
-            documentActions={{
-              canSave: storage.dirty, busy: storage.busy, onSaveAs: openSaveAs,
-              onDownload: exportActive, onDetails: () => setDetailsFor(active.session),
-            }}
-            onChange={storage.replaceDiagram} onSave={saveActive} />
-          <Dialog open={detailsOpen} onClose={() => setDetailsFor(null)} aria-labelledby={detailsTitleId}
-            transitionDuration={reduceMotion ? 0 : undefined} fullWidth maxWidth="sm">
-            <Box component="form" noValidate onSubmit={(event) => { event.preventDefault(); saveActive(); }}>
-              <DialogTitle id={detailsTitleId}>{t("document_details")}</DialogTitle>
-              <DialogContent>
-                <Stack spacing={1.5} sx={{ pt: 0.5 }}>
-                  <TextField label={t("library:name")} value={active.name} size="small" disabled={storage.busy} required
-                    onChange={(event) => storage.changeName(event.target.value)} error={active.nameError === true}
-                    helperText={active.nameError ? t("library:name_error") : undefined}
-                    slotProps={{ htmlInput: { maxLength: 120 } }} />
-                  {resource?.source === "folder" && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-                    {t("file_name")} · <bdi>{resource.filename}</bdi>
-                  </Typography>}
-                  <FormControlLabel sx={{ minHeight: 44, alignSelf: "flex-start", m: 0 }} label={t("library:autosave")}
-                    control={<Switch checked={storage.autosave} disabled={storage.busy} onChange={(_, checked) => storage.changeAutosave(checked)} />} />
-                  {detailsOpen && writeAlert}
-                </Stack>
-              </DialogContent>
-              <DialogActions sx={{ px: 3, pb: 2 }}>
+        {headerActions ? createPortal(libraryButton, headerActions)
+          : headerHidden && (libraryButton || welcomeView) && (
+            <WorkspaceActions role="group" aria-label={t("workspace_panels")}>
+              {libraryButton}
+              {welcomeView && <PresentationMenu />}
+            </WorkspaceActions>
+          )}
+        {import.meta.env.PROD && <OfflineTools showFailure={showTools} />}
+        {active ? (
+          <>
+            {showTools && !detailsOpen && writeAlert}
+            <EditorWorkbench key={active.session} document={active.diagram} exportName={active.name}
+              draftKey={JSON.stringify([location.pathname, active.diagram.id, resource?.source === "folder" ? folder?.folderName : null])}
+              showToolbar={showTools} showSidebar={showPanels} presenting={presenting} navigationModal={Boolean(library || discard || detailsOpen)}
+              initialTourStep={initialTourStep} gridHost={gridHost} presentation={<PresentationMenu canPresent floating />}
+              documentActions={{
+                canSave: storage.dirty, busy: storage.busy, onCreate: () => openLibrary({ kind: "create" }), onSaveAs: openSaveAs,
+                onDownload: exportActive, onDetails: () => setDetailsFor(active.session),
+              }}
+              onChange={storage.replaceDiagram} onSave={saveActive} />
+            <WorkspaceDialog open={detailsOpen} onClose={() => setDetailsFor(null)}
+              title={t("document_details")} icon={<DescriptionOutlined />} busy={storage.busy}
+              onSubmit={(event) => { event.preventDefault(); saveActive(); }}
+              actions={(
                 <PanelActions>
-                  <Button type="submit" variant="contained" disabled={!storage.dirty} loading={storage.busy}>{t("library:save")}</Button>
+                  <Button onClick={() => setDetailsFor(null)} disabled={storage.busy}>{t("editor:close")}</Button>
                   <Button disabled={storage.busy} onClick={openSaveAs}>{t("library:save_copy_title")}</Button>
                   <Button disabled={storage.busy} onClick={exportActive}>{t("library:download")}</Button>
-                  <Button onClick={() => setDetailsFor(null)}>{t("editor:close")}</Button>
+                  <Button type="submit" variant="contained" disabled={!storage.dirty} loading={storage.busy}>{t("library:save")}</Button>
                 </PanelActions>
-              </DialogActions>
-            </Box>
-          </Dialog>
-        </>
-      ) : (
-        <Canvas data-workspace-grid="" aria-labelledby={canvasTitleId}>
-          <CanvasActions><PresentationMenu /></CanvasActions>
-          {welcoming ? (
-            <WorkspaceWelcome titleId={canvasTitleId} showTools={showTools} tourButton={tourButton}
-              onCreate={() => openLibrary({ kind: "create" })} onImport={openImport} onTour={() => setTour(true)} />
-          ) : (
-            <CanvasContent>
-              <CanvasSymbol aria-hidden><AccountTreeOutlined fontSize="large" /></CanvasSymbol>
-              <Typography component="h1" variant="h4" id={canvasTitleId}>{t(sharing ? "share.title" : titles[kind])}</Typography>
-              {sharing && <SharedDiagram key={location.search} search={location.search} onImport={openImport}
-                onCopy={(document) => setLibrary({ kind: "create_import", document, fromShare: true })} />}
-              {storage.loading && <Typography role="status" color="text.secondary">{t("library:loading_document")}</Typography>}
-              {storage.readError && (
-                <Stack spacing={1} sx={{ width: "100%" }}>
-                  <Alert severity="error">{t(`library:errors.${storage.readError}`)}</Alert>
-                  {storage.readError === "permission" && resource?.source === "folder" ? (
-                    <Button variant="outlined" sx={{ minHeight: 44 }} onClick={() => openLibrary({ kind: "list", destination: "folder" })}>
-                      {t("library:folder_access")}
-                    </Button>
-                  ) : storage.readError !== "invalid" && (
-                    <Button variant="outlined" sx={{ minHeight: 44 }} onClick={storage.refresh}>{t("library:retry")}</Button>
-                  )}
-                  <Button component={Link} to="/" sx={{ minHeight: 44 }}>{t("back_to_workspace")}</Button>
-                </Stack>
-              )}
-            </CanvasContent>
-          )}
-        </Canvas>
-      )}
-      {welcoming && tour && showTools && !library && !importing && (
-        <WorkspaceTour surface="welcome" initialStep={initialTourStep} returnFocus={tourButton} onClose={() => setTour(false)} />
-      )}
-      {kind === "home" && importing && <DeferredFormatDialog kind="import" onClose={() => setImporting(false)}
-        onApply={(document) => {
-          setImporting(false);
-          setLibrary({ kind: "create_import", document });
-          return true;
-        }} />}
-      {library && (
-        <LibraryDialog intent={library} currentPath={location.pathname} onClose={closeLibrary}
-          onChanged={onLibraryChanged} onOpen={openStored} />
-      )}
-      <Dialog open={discard} onClose={() => setDiscard(false)} aria-labelledby={discardTitleId}
-        transitionDuration={reduceMotion ? 0 : undefined}>
-        <DialogTitle id={discardTitleId}>{t("library:discard_title")}</DialogTitle>
-        <DialogContent>{t("library:discard_description")}</DialogContent>
-        <DialogActions sx={{ p: 2, flexWrap: "wrap", "& .MuiButton-root": { minHeight: 44 } }}>
-          <Button autoFocus onClick={() => setDiscard(false)}>{t("library:discard_cancel")}</Button>
-          <Button color="error" onClick={() => { setDiscard(false); storage.refresh(); }}>{t("library:discard_confirm")}</Button>
-        </DialogActions>
-      </Dialog>
-    </WorkspaceFrame>
+              )}>
+              <DialogSection>
+                <TextField label={t("library:name")} value={active.name} size="small" disabled={storage.busy} required
+                  onChange={(event) => storage.changeName(event.target.value)} error={active.nameError === true}
+                  helperText={active.nameError ? t("library:name_error") : undefined}
+                  slotProps={{ htmlInput: { maxLength: 120 } }} />
+                {resource?.source === "folder" && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+                  {t("file_name")} · <bdi>{resource.filename}</bdi>
+                </Typography>}
+                <FormControlLabel sx={{ minHeight: 44, alignSelf: "flex-start", m: 0 }} label={t("library:autosave")}
+                  control={<Switch checked={storage.autosave} disabled={storage.busy} onChange={(_, checked) => storage.changeAutosave(checked)} />} />
+              </DialogSection>
+              {detailsOpen && writeAlert}
+            </WorkspaceDialog>
+          </>
+        ) : (
+          <Canvas aria-labelledby={canvasTitleId}>
+            {welcoming ? (
+              <WorkspaceWelcome titleId={canvasTitleId} showTools={showTools} tourButton={tourButton}
+                onCreate={() => openLibrary({ kind: "create" })} onImport={openImport} onTour={() => setTour(true)} />
+            ) : (
+              <CanvasContent>
+                <CanvasSymbol aria-hidden><AccountTreeOutlined fontSize="large" /></CanvasSymbol>
+                <Typography component="h1" variant="h4" id={canvasTitleId}>{t(sharing ? "share.title" : titles[kind])}</Typography>
+                {sharing && <SharedDiagram key={location.search} search={location.search} onImport={openImport}
+                  onCopy={(document) => setLibrary({ kind: "create_import", document, fromShare: true })} />}
+                {storage.loading && <Typography role="status" color="text.secondary">{t("library:loading_document")}</Typography>}
+                {storage.readError && (
+                  <Stack spacing={1} sx={{ width: "100%" }}>
+                    <Alert severity="error">{t(`library:errors.${storage.readError}`)}</Alert>
+                    {storage.readError === "permission" && resource?.source === "folder" ? (
+                      <Button variant="outlined" sx={{ minHeight: 44 }} onClick={() => openLibrary({ kind: "list", destination: "folder" })}>
+                        {t("library:folder_access")}
+                      </Button>
+                    ) : storage.readError !== "invalid" && (
+                      <Button variant="outlined" sx={{ minHeight: 44 }} onClick={storage.refresh}>{t("library:retry")}</Button>
+                    )}
+                    <Button component={Link} to="/" sx={{ minHeight: 44 }}>{t("back_to_workspace")}</Button>
+                  </Stack>
+                )}
+              </CanvasContent>
+            )}
+          </Canvas>
+        )}
+        {welcoming && tour && showTools && !library && !importing && (
+          <WorkspaceTour surface="welcome" initialStep={initialTourStep} returnFocus={tourButton} onClose={() => setTour(false)} />
+        )}
+        {kind === "home" && importing && <DeferredFormatDialog kind="import" onClose={() => setImporting(false)}
+          onApply={(document) => {
+            setImporting(false);
+            setLibrary({ kind: "create_import", document });
+            return true;
+          }} />}
+        {library && (
+          <LibraryDialog intent={library} currentPath={location.pathname} onClose={closeLibrary}
+            onChanged={onLibraryChanged} onOpen={openStored} />
+        )}
+        <WorkspaceDialog open={discard} onClose={() => setDiscard(false)} width="small"
+          title={t("library:discard_title")} icon={<RestoreOutlined />} initialFocusRef={keepDraftButton}
+          actions={(
+            <>
+              <Button ref={keepDraftButton} autoFocus onClick={() => setDiscard(false)}>{t("library:discard_cancel")}</Button>
+              <Button variant="contained" color="error" onClick={() => { setDiscard(false); storage.refresh(); }}>
+                {t("library:discard_confirm")}
+              </Button>
+            </>
+          )}>
+          <Typography>{t("library:discard_description")}</Typography>
+        </WorkspaceDialog>
+      </WorkspaceFrame>
+    </>
   );
 }

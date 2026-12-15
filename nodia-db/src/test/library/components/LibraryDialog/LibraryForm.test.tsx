@@ -7,13 +7,36 @@ import { expect, it, vi } from "vitest";
 import LibraryForm, { type LibraryFields } from "../../../../modules/library/components/LibraryDialog/LibraryForm";
 import type { StorageErrorCode } from "../../../../modules/library/domain/storage";
 import library from "../../../../translate/en/library.json";
+import workspace from "../../../../translate/en/workspace.json";
 
-it("keeps the name and destination available after a failed write", async () => {
+async function testTranslations() {
   const translations = createInstance();
   await translations.init({
-    lng: "en", resources: { en: { library } }, ns: ["library"],
+    lng: "en", resources: { en: { library, workspace } }, ns: ["library", "workspace"],
     interpolation: { escapeValue: false },
   });
+  return translations;
+}
+
+it("shows distinct offline artwork beside the named engine options", async () => {
+  const translations = await testTranslations();
+  render(<I18nextProvider i18n={translations}>
+    <LibraryForm mode="create" initial={{ name: "", database: "generic", destination: "browser", filename: "" }}
+      busy={false} error={null} warning={null} onCancel={vi.fn()} onSave={vi.fn()} />
+  </I18nextProvider>);
+
+  const engines = ["PostgreSQL", "MySQL", "SQLite", "MariaDB", "SQL Server"];
+  const sources = engines.map((name) => {
+    const mark = screen.getByRole("radio", { name }).closest("label")?.querySelector("img");
+    expect(mark).toHaveAttribute("alt", "");
+    expect(mark).toHaveAttribute("src", expect.stringMatching(/^data:image\/svg\+xml/));
+    return mark?.getAttribute("src");
+  });
+  expect(new Set(sources).size).toBe(engines.length);
+});
+
+it("keeps the name, database engine and destination available after a failed write", async () => {
+  const translations = await testTranslations();
   const saved = vi.fn<(fields: LibraryFields) => void>();
   const user = userEvent.setup();
 
@@ -22,20 +45,94 @@ it("keeps the name and destination available after a failed write", async () => 
     return (
       <LibraryForm
         mode="create" initial={{ name: "", database: "generic", destination: "browser", filename: "" }}
-        folderAvailable={false} busy={false} error={error} warning={null} onCancel={vi.fn()}
+        busy={false} error={error} warning={null} onCancel={vi.fn()}
         onSave={async (fields) => { saved(fields); setError("quota"); }}
       />
     );
   }
 
   render(<I18nextProvider i18n={translations}><CreateForm /></I18nextProvider>);
+  expect(screen.getByRole("dialog", { name: library.new_diagram_title })).toBeInTheDocument();
   const name = screen.getByRole("textbox", { name: library.name });
   await user.type(name, "Field journal");
+  await user.click(screen.getByText("PostgreSQL"));
   await user.click(screen.getByRole("button", { name: library.create }));
   expect(await screen.findByRole("alert")).toHaveTextContent(library.errors.quota);
   expect(name).toHaveValue("Field journal");
-  expect(screen.getByRole("combobox", { name: library.destination })).toHaveTextContent(library.browser);
+  expect(screen.getByRole("radio", { name: library.browser_storage })).toBeChecked();
+  expect(screen.getByRole("radio", { name: "PostgreSQL" })).toBeChecked();
   await user.click(screen.getByRole("button", { name: library.create }));
   await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
   expect(saved.mock.calls[1]).toEqual(saved.mock.calls[0]);
+});
+
+it("connects the selected folder before creating a local JSON without losing form input", async () => {
+  const translations = await testTranslations();
+  const user = userEvent.setup();
+  const saved = vi.fn();
+
+  function CreateForm() {
+    const [folderName, setFolderName] = useState<string>();
+    return (
+      <LibraryForm mode="create" initial={{ name: "", database: "generic", destination: "browser", filename: "" }}
+        folderName={folderName} folderReady onConnectFolder={() => setFolderName("Schemas")}
+        busy={false} error={null} warning={null} onCancel={vi.fn()}
+        onSave={async (fields) => { saved(fields); }} />
+    );
+  }
+
+  render(<I18nextProvider i18n={translations}><CreateForm /></I18nextProvider>);
+  await user.type(screen.getByRole("textbox", { name: library.name }), "Local schema");
+  await user.click(screen.getByText(library.local_file));
+  const create = screen.getByRole("button", { name: library.create });
+  expect(create).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: library.connect_folder }));
+  expect(screen.getByRole("radio", { name: library.local_file })).toBeChecked();
+  const filename = screen.getByRole("textbox", { name: library.filename });
+  expect(filename).toHaveValue("Local schema.json");
+  await user.clear(filename);
+  await user.type(filename, "local.json");
+  await user.click(create);
+  await waitFor(() => expect(saved).toHaveBeenCalledWith({
+    name: "Local schema", database: "generic", destination: "folder", filename: "local.json",
+  }));
+});
+
+it("updates the suggested filename until it is overridden and restores it when cleared", async () => {
+  const translations = await testTranslations();
+  const user = userEvent.setup();
+  const saved = vi.fn();
+
+  render(<I18nextProvider i18n={translations}>
+    <LibraryForm mode="create" initial={{ name: "", database: "generic", destination: "folder", filename: "" }}
+      folderName="Schemas" busy={false} error={null} warning={null} onCancel={vi.fn()}
+      onSave={async (fields) => { saved(fields); }} />
+  </I18nextProvider>);
+
+  const name = screen.getByRole("textbox", { name: library.name });
+  const filename = screen.getByRole("textbox", { name: library.filename });
+  expect(filename).toHaveValue("");
+  await user.type(name, "Fábrica / 2026.JSON");
+  expect(filename).toHaveValue("Fábrica - 2026.json");
+
+  await user.clear(filename);
+  await user.type(filename, "custom.json");
+  await user.click(screen.getByText(library.browser_storage));
+  await user.clear(name);
+  await user.type(name, "NUL");
+  await user.click(screen.getByText(library.local_file));
+  expect(screen.getByRole("textbox", { name: library.filename })).toHaveValue("custom.json");
+
+  const restoredFilename = screen.getByRole("textbox", { name: library.filename });
+  await user.clear(restoredFilename);
+  await user.tab();
+  expect(restoredFilename).toHaveValue("_NUL.json");
+
+  await user.clear(name);
+  await user.type(name, "Warehouse");
+  expect(restoredFilename).toHaveValue("Warehouse.json");
+  await user.click(screen.getByRole("button", { name: library.create }));
+  await waitFor(() => expect(saved).toHaveBeenCalledWith({
+    name: "Warehouse", database: "generic", destination: "folder", filename: "",
+  }));
 });

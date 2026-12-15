@@ -29,13 +29,15 @@ function setup() {
   const user = userEvent.setup();
   const onSave = vi.fn();
   const onDownload = vi.fn();
+  const onCreate = vi.fn();
+  const onChange = vi.fn(() => true);
   const document = createEmptyDiagram({ id: "tools", name: "Schema", database: "postgresql" });
   render(<I18nextProvider i18n={i18n}>
     <EditorWorkbench document={document} draftKey="tools" showSidebar showToolbar presenting={false}
-      navigationModal={false} onChange={vi.fn(() => true)} onSave={onSave}
-      documentActions={{ canSave: true, busy: false, onSaveAs: vi.fn(), onDownload, onDetails: vi.fn() }} />
+      navigationModal={false} onChange={onChange} onSave={onSave}
+      documentActions={{ canSave: true, busy: false, onCreate, onSaveAs: vi.fn(), onDownload, onDetails: vi.fn() }} />
   </I18nextProvider>);
-  return { user, onSave, onDownload };
+  return { user, onSave, onDownload, onCreate, onChange };
 }
 
 it("toggles the structure panel from its canvas control without losing keyboard focus", async () => {
@@ -54,6 +56,37 @@ it("toggles the structure panel from its canvas control without losing keyboard 
 
   await user.keyboard(" ");
   expect(screen.getByRole("complementary", { name: "Structure" })).toBeVisible();
+});
+
+it("exposes diagram creation as a document action", async () => {
+  const { user, onCreate } = setup();
+  const commands = within(screen.getByRole("group", { name: editor.document_commands }));
+  const create = commands.getByRole("button", { name: library.new_diagram_title });
+  expect(create).toHaveAttribute("aria-haspopup", "dialog");
+
+  create.focus();
+  await user.keyboard("{Enter}");
+  expect(onCreate).toHaveBeenCalledOnce();
+});
+
+it("adds the same starter key from Structure and the canvas toolbar", async () => {
+  const { user, onChange } = setup();
+  const expected = expect.objectContaining({ content: expect.objectContaining({
+    tables: [expect.objectContaining({
+      fields: [expect.objectContaining({ name: "id", type: "INTEGER", primary: true })],
+    })],
+  }) });
+
+  const inspector = within(screen.getByRole("complementary", { name: "Structure" }));
+  await user.click(inspector.getByRole("button", { name: editor.table_add }));
+  expect(onChange).toHaveBeenLastCalledWith(expect.anything(), expected);
+  onChange.mockClear();
+
+  const commands = within(screen.getByRole("group", { name: editor.document_commands }));
+  await user.click(commands.getByRole("button", { name: editor.table_add }));
+  const dialog = within(screen.getByRole("dialog", { name: editor.table_add }));
+  await user.click(dialog.getByRole("button", { name: editor.apply }));
+  await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.anything(), expected));
 });
 
 it("names the File menu, connects descriptions to command labels, and restores its trigger focus", async () => {
