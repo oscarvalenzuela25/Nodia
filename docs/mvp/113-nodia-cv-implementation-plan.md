@@ -1417,3 +1417,40 @@ distingue ejecución controlada de una inferencia real.
 [Diseño del flujo](../features/nodia-cv/ui-design.md#8-idiomas-edición-y-cv-público) ·
 [QA](../QA/nodiaCV.md) ·
 [Contexto para NodiaAI](../nodia-ai/knowledge/nodia-cv/README.md).
+
+## 34. Ajustes de lectura y edición — 2026-12-15
+
+- El CV público distingue sus datos de contacto con iconos. La barra ofrece
+  selectores de Nodia para tipografía y fondo. Bruma inicia la primera visita
+  y el catálogo tiene la misma cantidad de opciones que Nodia.
+- En perfiles, la pestaña determina el idioma de las etiquetas y acciones
+  del contenido localizado. Agregar un idioma copia el texto editable y
+  localiza las opciones predefinidas. Retirar una variante requiere confirmar
+  y después guardar el perfil. Siempre queda al menos un idioma.
+- Los proyectos nuevos empiezan En progreso. Terminado muestra Mes de término.
+  En progreso deja Mes de inicio a todo el ancho. Cambiar explícitamente a
+  En progreso limpia la fecha de término. Los estados históricos conservan
+  su texto y fechas hasta que la persona elige un estado.
+- El visor centra el PDF, reúne el contador y las flechas a la derecha, y
+  conserva la X de cabecera y Escape. Una duplicación exitosa vuelve a la
+  primera página de CV guardados. Un fallo conserva la confirmación abierta.
+
+### Ajustes del contacto público
+
+- La barra usa una sola fila en escritorio y muestra los valores de Fondo y
+  Tipografía con sus nombres accesibles. Correo y teléfono se pueden copiar.
+  LinkedIn, GitHub y portafolio conservan su destino en una pestaña nueva.
+- El teléfono del perfil reúne el selector con bandera, el prefijo y el
+  número nacional en un mismo campo. Chile encabeza la lista y es el país
+  inicial cuando el campo está vacío. Un número internacional existente conserva su prefijo.
+  La casilla **WhatsApp en CV** habilita la acción por idioma.
+- La publicación ofrece el mismo enlace `wa.me` de Market cuando el número
+  de la variante guardada está habilitado y coincide con el teléfono que
+  muestra el CV. Los CV generales
+  ya guardados incorporan un cambio del perfil al usar **Sincronizar perfil**.
+  Un PDF verificado conserva su formato y descargas previas.
+
+[Guía de interfaz](../features/nodia-cv/ui-design.md#8-idiomas-edición-y-cv-público) ·
+[QA](../QA/nodiaCV.md) ·
+[Perfiles](../nodia-ai/knowledge/nodia-cv/features/profiles.md) ·
+[Versiones](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).

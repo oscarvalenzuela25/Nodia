@@ -11,6 +11,7 @@ import {
   Box,
 } from "@mui/material";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import { visuallyHidden } from "@mui/utils";
 import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
 import CheckIcon from "@mui/icons-material/Check";
@@ -34,6 +35,8 @@ import {
 
 const SelectSingleInput: FC<SelectSingleInputProps> = ({
   label,
+  hideLabel = false,
+  language,
   labelAdornment,
   controlAdornment,
   options,
@@ -42,6 +45,9 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
   placeholder,
   searchable = true,
   searchPlaceholder,
+  compactAdornment = false,
+  popoverAnchor,
+  popoverContainer,
   autoFocusSearch = true,
   disabled = false,
   onSearchChange, onLoadMore, hasMore = false, loadingOptions = false,
@@ -57,12 +63,14 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
   "data-testid": dataTestIdProp,
   dataTestId,
 }) => {
-  const { t } = useTranslation("core");
+  const { t } = useTranslation("core", { lng: language });
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const optionsId = `${inputId}-options`;
+  const selectedValueId = `${inputId}-value`;
   const testId = dataTestIdProp ?? dataTestId;
 
-  const [anchorEl, setAnchorEl] = useState<HTMLDivElement | null>(null);
+  const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLDivElement>(null);
   const optionsRef = useRef<HTMLUListElement>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -96,7 +104,7 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
 
   const handleOpen = (e: MouseEvent<HTMLDivElement>) => {
     if (disabled || loadingOptions) return;
-    setAnchorEl(e.currentTarget);
+    setAnchorEl(popoverAnchor?.() ?? e.currentTarget);
   };
 
   const handleClose = () => {
@@ -126,10 +134,10 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
 
   const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     if (disabled || loadingOptions || e.target !== e.currentTarget) return;
-    if (e.key === "Enter" || e.key === " ") {
+    if (e.key === "Enter" || e.key === " " || (compactAdornment && e.key === "ArrowDown")) {
       e.preventDefault();
       if (!isOpen) {
-        setAnchorEl(e.currentTarget);
+        setAnchorEl(popoverAnchor?.() ?? e.currentTarget);
       }
     } else if (e.key === "Escape" && isOpen) {
       handleClose();
@@ -154,21 +162,31 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
       ref={triggerRef}
       role="button"
       aria-label={label}
+      aria-controls={isOpen ? optionsId : undefined}
       tabIndex={disabled || loadingOptions ? -1 : 0}
       aria-haspopup="listbox"
       aria-expanded={isOpen}
       aria-disabled={disabled || loadingOptions}
       aria-invalid={error || undefined}
-      aria-describedby={helperText ? inputId + "-helper" : undefined}
+      aria-describedby={[
+        selectedOption ? selectedValueId : "",
+        helperText ? `${inputId}-helper` : "",
+      ].filter(Boolean).join(" ") || undefined}
       onClick={handleOpen}
       onKeyDown={handleKeyDown}
       isOpen={isOpen}
       isError={error}
       isDisabled={disabled || loadingOptions}
+      compactAdornment={compactAdornment}
     >
       <ValueContainer>
         {selectedOption ? (
-          <SelectedText>{selectedOption.label}</SelectedText>
+          <>
+            {compactAdornment && selectedOption.startAdornment}
+            <SelectedText id={selectedValueId} sx={compactAdornment && selectedOption.startAdornment ? visuallyHidden : undefined}>
+              {selectedOption.label}
+            </SelectedText>
+          </>
         ) : (
           <PlaceholderText>
             {placeholder ?? t("select_placeholder", "Seleccionar...")}
@@ -209,7 +227,7 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
 
   return (
     <SelectContainer fullWidth={fullWidth} data-testid={testId}>
-      {label && (
+      {label && !hideLabel && (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
           <LabelTypography htmlFor={inputId} required={required}>
             {label}
@@ -229,6 +247,7 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
       <StyledPopover
         open={isOpen}
         anchorEl={anchorEl}
+        container={popoverContainer}
         onClose={handleClose}
         anchorOrigin={{
           vertical: "bottom",
@@ -242,7 +261,7 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
           paper: {
             sx: {
               width: anchorEl ? anchorEl.clientWidth : "auto",
-              minWidth: 260,
+              minWidth: popoverAnchor ? 0 : 260,
             },
           },
         }}
@@ -284,7 +303,9 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
         </SearchContainer>}
 
         {loadingOptions && <LinearProgress sx={{ height: 2 }} />}
-        <OptionsList ref={optionsRef} role="listbox" aria-multiselectable="false" autoFocusItem={isOpen && (!searchable || !autoFocusSearch)}>
+        <OptionsList ref={optionsRef} id={optionsId} role="listbox"
+          aria-label={label ?? placeholder ?? t("select_placeholder")}
+          aria-multiselectable="false" autoFocusItem={isOpen && (!searchable || !autoFocusSearch)}>
           {filteredOptions.length === 0 ? (
             emptyOptionsContent == null && <Box sx={{ py: 2, px: 2, textAlign: "center" }}>
               <Typography variant="body2" color="text.secondary">
@@ -303,6 +324,7 @@ const SelectSingleInput: FC<SelectSingleInputProps> = ({
                   selected={isSelected}
                   onClick={() => handleSelectOption(opt.value)}
                 >
+                  {opt.startAdornment}
                   <ListItemText
                     primary={opt.label}
                     slotProps={{

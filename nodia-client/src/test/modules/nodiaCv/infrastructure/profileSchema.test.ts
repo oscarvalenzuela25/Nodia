@@ -73,6 +73,27 @@ describe("CV profile form and transport", () => {
     }).work_references).toEqual([{ ...references[0], include_in_general_cv: false }]);
   });
 
+  it("preserves a historical contact and removes the country selector value from the payload", () => {
+    const historical = { phone: "Recepción, anexo 124", linkedin_url: "https://example.com/" };
+    expect(profileEditorSchema.parse({ ...data, contact: historical }).contact.phone).toBe(historical.phone);
+    const contact = profileEditorSchema.parse({
+      ...data, contact: { phone: "9234 56789", phone_country: "CL", whatsapp_enabled: true },
+    }).contact;
+    expect(contact).toMatchObject({ phone: "+56923456789", whatsapp_enabled: true });
+    expect(contact).not.toHaveProperty("phone_country");
+  });
+
+  it("rejects an enabled WhatsApp contact with an extension in the corresponding language", () => {
+    const { profile_name, full_name, ...locale } = data;
+    const result = profileEditorSchema.safeParse({
+      ...locale, profile_name, full_name,
+      translations: { en: { ...locale, contact: { phone: "+1 (202) 555-0111 ext. 10", whatsapp_enabled: true } } },
+    });
+    expect(result.error?.issues).toEqual([expect.objectContaining({
+      path: ["translations", "en", "contact", "phone"], message: "nodiaCv:invalid_whatsapp_phone",
+    })]);
+  });
+
   it.each(["12345", "123456789012345678901", "123456abc"])("rejects malformed reference phone %s on the actual field", phone => {
     const result = profileEditorSchema.safeParse({ ...data, work_references: [{ ...data.work_references[0], phone }] });
     expect(result.error?.issues).toEqual([expect.objectContaining({

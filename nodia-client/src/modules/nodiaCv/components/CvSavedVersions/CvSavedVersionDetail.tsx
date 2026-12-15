@@ -4,6 +4,8 @@ import { Alert, Box, Button, LinearProgress, Stack, Typography } from "@mui/mate
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import OpenInNewOutlined from "@mui/icons-material/OpenInNewOutlined";
+import PublicOffOutlined from "@mui/icons-material/PublicOffOutlined";
 import PublicOutlined from "@mui/icons-material/PublicOutlined";
 import SyncOutlined from "@mui/icons-material/SyncOutlined";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -21,15 +23,18 @@ import {
 } from "../../infrastructure/pdfVersions";
 import { useProfileScope } from "../../infrastructure/profiles";
 import { cvHttpStatus } from "../../infrastructure/useCvGenerationWorkflow";
+import { cvPrimaryHover } from "../CvGeneration/styles";
 import CvRequirements from "../CvRequirements/CvRequirements";
 import CvSavedTemplatePreview from "./CvSavedTemplatePreview";
 import CvVersionLanguageSelect from "./CvVersionLanguageSelect";
+import { versionActionPanel, versionPanelButton } from "./styles";
 import { cvVersionLabel } from "./versionPresentation";
 
 type Props = {
   target: CvVersionSummary;
   onClose: () => void;
   onMissing: () => void;
+  onDuplicate: () => void;
   onDelete: () => void;
   onDenial: () => void;
   onEdit: (version: CvVersionSummary, language: CvVersionLanguage) => void;
@@ -37,7 +42,7 @@ type Props = {
 type Action = "duplicate" | "publish" | "unpublish" | "sync";
 const button = { minHeight: 44, width: { xs: "100%", sm: "auto" } };
 
-export default function CvSavedVersionDetail({ target, onClose, onMissing, onDelete, onDenial, onEdit }: Props) {
+export default function CvSavedVersionDetail({ target, onClose, onMissing, onDuplicate, onDelete, onDenial, onEdit }: Props) {
   const { t, i18n } = useTranslation("nodiaCv");
   const { scope, active } = useProfileScope();
   const cache = useQueryClient();
@@ -118,6 +123,7 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDel
       void cache.invalidateQueries({ queryKey: [...scope, "versions"] });
       sileo.success({ title: t(`version_actions.${confirmation}_done`) });
       setConfirmation(undefined);
+      if (confirmation === "duplicate") onDuplicate();
     } catch (failure) {
       if (authorized()) {
         setError(failure);
@@ -131,7 +137,6 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDel
   }
 
   const published = Boolean(data?.published_at && data.public_slug);
-  const publicationAction = published ? "unpublish" : "publish";
   const syncTime = data?.synced_at
     ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.synced_at))
     : null;
@@ -150,7 +155,6 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDel
             </Button>
             <Button variant="outlined" startIcon={<ContentCopyOutlined />} disabled={!canAct}
               onClick={() => ask("duplicate")} sx={button}>{t("version_actions.duplicate")}</Button>
-            <Button variant="outlined" color="inherit" disabled={working} onClick={onClose} sx={button}>{t("core:close")}</Button>
             <Button variant="outlined" color="error" startIcon={<DeleteOutlined />} disabled={!canAct}
               onClick={onDelete} sx={{ ...button, ml: { sm: "auto" } }}>{t("version_delete")}</Button>
           </Stack>
@@ -161,14 +165,28 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDel
         )}>{cvPdfErrorMessage(detail.error)}</Alert>}
         {active && !unavailable && data && (
           <Stack spacing={2} sx={{ minWidth: 0 }}>
-            <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" }, flexWrap: "wrap" }}>
-              <Button variant="outlined" startIcon={<PublicOutlined />} disabled={!canAct}
-                onClick={() => ask(publicationAction)} sx={button}>{t(`version_actions.${publicationAction}`)}</Button>
-              {published && <Button component={Link} to={`/cv/${data.public_slug}?default-language=${language}`}
-                target="_blank" rel="noopener noreferrer" sx={button}>{t("version_actions.open_public")}</Button>}
+            <Stack direction={{ xs: "column", sm: "row" }} useFlexGap sx={versionActionPanel}>
+              {published ? (
+                <Button component={Link} to={`/cv/${data.public_slug}?default-language=${language}`}
+                  variant="contained" endIcon={<OpenInNewOutlined />} disabled={!canAct}
+                  target="_blank" rel="noopener noreferrer" sx={[versionPanelButton, cvPrimaryHover]}>
+                  {t("version_actions.open_public")}
+                </Button>
+              ) : (
+                <Button variant="contained" startIcon={<PublicOutlined />} disabled={!canAct}
+                  onClick={() => ask("publish")} sx={[versionPanelButton, cvPrimaryHover]}>
+                  {t("version_actions.publish")}
+                </Button>
+              )}
               {data.kind === "profile" && (
                 <Button variant="outlined" startIcon={<SyncOutlined />} disabled={!canAct}
-                  onClick={() => ask("sync")} sx={button}>{t("version_actions.sync")}</Button>
+                  onClick={() => ask("sync")} sx={versionPanelButton}>{t("version_actions.sync")}</Button>
+              )}
+              {published && (
+                <Button variant="outlined" color="error" startIcon={<PublicOffOutlined />} disabled={!canAct}
+                  onClick={() => ask("unpublish")} sx={{ ...versionPanelButton, ml: { sm: "auto" } }}>
+                  {t("version_actions.unpublish")}
+                </Button>
               )}
             </Stack>
             {data.kind === "profile" && <Typography variant="body2" color="text.secondary">

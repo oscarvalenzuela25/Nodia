@@ -1,5 +1,21 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV — contacto público, 2026-12-15.** El candidato local compacta la
+barra de lectura, añade copia de correo y teléfono y abre los enlaces web
+de contacto en otra pestaña. El editor reúne bandera, prefijo y número
+nacional en un solo campo. Chile encabeza el selector. Cada idioma permite
+habilitar el enlace de WhatsApp con el mismo formato que Market.
+[Plan113 §34](113-nodia-cv-implementation-plan.md#ajustes-del-contacto-público) ·
+[QA de contacto público](../evidence/nodia-cv-contacto-20261215.md) ·
+[QA del campo Teléfono](../evidence/nodia-cv-telefono-20261215.md).
+
+**Nodia CV — ajustes de editor y lectura, 2026-12-15.** El candidato local
+incorpora controles de lectura Nodia y 44 fondos, edición ES/EN por pestaña,
+estado de proyectos y mejoras del visor y del retorno al listado. Se
+comprobaron los 14 comentarios en Edge con Client, Server y PostgreSQL
+aislados. [Plan113 §34](113-nodia-cv-implementation-plan.md#34-ajustes-de-lectura-y-edición--2026-12-15) ·
+[QA y capturas](../evidence/nodia-cv-browser-polish-20261215.md).
+
 **Nodia CV — integración bilingüe, 2026-12-13.**
 El candidato incorpora el alcance de edición y publicación del PR #207.
 El ensayo de esquema pasó con la migración al final del historial.

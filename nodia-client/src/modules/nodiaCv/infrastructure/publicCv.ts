@@ -19,6 +19,7 @@ export const publicCvSchema = z.object({
   language,
   available_languages: z.array(language).min(1).max(2),
   template: cvPdfTemplateSchema,
+  whatsapp_phone: z.string().regex(/^\+[1-9]\d{1,14}$/).optional(),
   document: z.object({
     language,
     blocks: z.array(blockSchema).min(1).max(384),

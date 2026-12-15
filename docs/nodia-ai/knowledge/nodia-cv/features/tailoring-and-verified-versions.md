@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 22,
+  "revision": 24,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -133,7 +133,8 @@ corresponde a la interfaz nativa con sesión y al CV general en demo.
 
 El candidato local guarda las variantes en un CV con una identidad común.
 En el visor se elige el idioma para leer o descargar la variante.
-**Duplicar CV** crea otro registro privado. **Editar CV** abre el mismo
+**Duplicar CV** crea otro registro privado y vuelve al listado con la copia.
+**Editar CV** abre el mismo
 registro para editar Markdown. En ofertas también admite una propuesta
 de IA sobre la evidencia archivada, con confirmación para aplicarla.
 
@@ -149,10 +150,14 @@ la tipografía y el tamaño de lectura, o descargar PDF, Markdown y texto.
 Estos controles de presentación conservan las reglas de publicación
 y el formato de PDF asociado a cada plantilla. Actualizar el CV
 conserva esa dirección.
-El ajuste del rótulo y las flechas de la barra es visual. El contenido del
-CV y las operaciones descritas en esta ficha determinan el contexto para NodiaAI.
+El visor centra el PDF y reúne la navegación de páginas. El CV público
+distingue sus contactos con iconos e inicia con Bruma en una visita nueva.
+Se puede copiar el correo y el teléfono. El enlace de WhatsApp usa el mismo
+formato `wa.me` de Market y se ofrece cuando la versión publicada autoriza
+el mismo teléfono que muestra.
+El ajuste visual conserva el alcance de los datos y operaciones de la ficha.
 Las operaciones quedan en la interfaz de Nodia CV y carecen de
-herramientas de chat registradas. [Plan113 §33](../../../../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
+herramientas de chat registradas. [Plan113 §34](../../../../mvp/113-nodia-cv-implementation-plan.md#34-ajustes-de-lectura-y-edición--2026-12-15).
 
 ## Agentic en el piloto de la VM
 

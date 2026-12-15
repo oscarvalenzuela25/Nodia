@@ -4,11 +4,14 @@ export type SelectSingleOption = {
   value: string;
   label: string;
   category?: string;
+  startAdornment?: ReactNode;
 };
 
 export type SelectSingleInputProps = {
   id?: string;
   label?: string;
+  hideLabel?: boolean;
+  language?: string;
   labelAdornment?: ReactNode;
   controlAdornment?: ReactNode;
   options: (SelectSingleOption | string)[];
@@ -17,6 +20,9 @@ export type SelectSingleInputProps = {
   placeholder?: string;
   searchable?: boolean;
   searchPlaceholder?: string;
+  compactAdornment?: boolean;
+  popoverAnchor?: () => HTMLElement | null;
+  popoverContainer?: () => HTMLElement | null;
   autoFocusSearch?: boolean;
   disabled?: boolean;
   onSearchChange?: (value: string) => void;

@@ -59,7 +59,7 @@ afterEach(() => {
   useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
 });
 
-function openVersion(data: unknown, onEdit = vi.fn(), post?: AxiosAdapter) {
+function openVersion(data: unknown, onEdit = vi.fn(), post?: AxiosAdapter, onDuplicate = vi.fn()) {
   const adapter = vi.fn<AxiosAdapter>(async config => {
     if (config.method === "post" && post) return post(config);
     if (config.url?.endsWith("/pdf")) {
@@ -84,7 +84,7 @@ function openVersion(data: unknown, onEdit = vi.fn(), post?: AxiosAdapter) {
   render(
     <QueryClientProvider client={client}>
       <CvSavedVersionDetail target={version} onClose={vi.fn()} onMissing={vi.fn()} onDelete={vi.fn()} onDenial={vi.fn()}
-        onEdit={onEdit} />
+        onEdit={onEdit} onDuplicate={onDuplicate} />
     </QueryClientProvider>,
   );
   return adapter;
@@ -152,8 +152,9 @@ describe("saved CV analysis and preview", () => {
     }));
   });
 
-  it("confirms duplicate, retries with the same key and opens edit for the original", async () => {
+  it("returns to the library after a confirmed duplicate and keeps the preview open when a retry is needed", async () => {
     const onEdit = vi.fn();
+    const onDuplicate = vi.fn();
     const post = vi.fn<AxiosAdapter>()
       .mockImplementationOnce(async (config) => {
         throw new AxiosError("Temporary server error", undefined, config, undefined, {
@@ -163,9 +164,10 @@ describe("saved CV analysis and preview", () => {
       .mockImplementationOnce(async (config) => ({
         config, data: { ...version, id: crypto.randomUUID(), version_number: 5 }, status: 201, statusText: "Created", headers: {},
       }));
-    openVersion(version, onEdit, post);
+    openVersion(version, onEdit, post, onDuplicate);
     const user = userEvent.setup();
     const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getAllByRole("button", { name: i18n.t("core:close") })).toHaveLength(1);
     await showExtractedText(dialog);
     expect(dialog.getByText(version.extracted_text)).toBeVisible();
     const duplicate = t("version_actions.duplicate");
@@ -174,10 +176,11 @@ describe("saved CV analysis and preview", () => {
     expect(post).not.toHaveBeenCalled();
     await user.click(confirmation.getByRole("button", { name: duplicate }));
     expect(await confirmation.findByText(t("request_failed"))).toBeVisible();
+    expect(onDuplicate).not.toHaveBeenCalled();
     await user.click(confirmation.getByRole("button", { name: duplicate }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: duplicate })).toBeNull());
-    await user.click(dialog.getByRole("button", { name: t("version_actions.edit") }));
-    expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: version.id }), "en");
+    expect(onDuplicate).toHaveBeenCalledTimes(1);
+    expect(onEdit).not.toHaveBeenCalled();
     const [first, retry] = post.mock.calls.map(([config]) => config);
     expect(first.url).toMatch(new RegExp(`/versions/${version.id}/duplicate$`));
     expect(JSON.parse(first.data)).toEqual({ request_key: expect.any(String) });

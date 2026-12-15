@@ -24,6 +24,7 @@ import {
 import {
   cvDocumentMarkdown,
   cvLocalizedVersionDocument,
+  cvPublicWhatsAppPhone,
 } from '../pdf/nodia-cv-version-document.js';
 import { cvGenerationError } from '../policies/nodia-cv-generation-errors.js';
 import type { CvVersionLocale } from '../policies/nodia-cv-version-draft.js';
@@ -45,12 +46,14 @@ export class ReadNodiaCvPublicVersionUseCase {
     );
     const { blocks, missing_contact } = cvLocalizedVersionDocument(source, 'classic');
     const document = { language: source.snapshot.language, blocks, missing_contact };
+    const whatsappPhone = cvPublicWhatsAppPhone(source.snapshot.profile.contact, blocks);
     return {
       language: document.language,
       available_languages: source.available_languages,
       template: source.template,
       document,
       markdown: cvDocumentMarkdown(document),
+      ...(whatsappPhone ? { whatsapp_phone: whatsappPhone } : {}),
     };
   }
 

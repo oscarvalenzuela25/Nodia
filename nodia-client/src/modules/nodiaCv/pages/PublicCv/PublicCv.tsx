@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { useMutation } from "@tanstack/react-query";
 import { Skeleton } from "boneyard-js/react";
@@ -11,7 +11,7 @@ import {
   defaultPublicCvLanguage, downloadPublicCv, isPublicCvUnavailable, savePublicCvFile,
   usePublicCv, type PublicCvFormat, type PublicCvLanguage,
 } from "../../infrastructure/publicCv";
-import { readPublicCvBackground, readPublicCvTextSize, type PublicCvBackground } from "./appearance";
+import { publicCvBackgroundStyle, readPublicCvBackground, readPublicCvTextSize } from "./appearance";
 import PublicCvDocument from "./PublicCvDocument";
 import PublicCvTopbar from "./PublicCvTopbar";
 import { CvFrame, CvMain, CvSheet, CvSkip, CvStatus } from "./styles";
@@ -63,6 +63,7 @@ function PublicCvView({ token }: { token: string }) {
   const [dark, setDark] = useState(() => readPreference(themeKey) !== "light");
   const [background, setBackground] = useState(() => readPublicCvBackground(readPreference(backgroundKey)));
   const [textSize, setTextSize] = useState(() => readPublicCvTextSize(readPreference(textSizeKey)));
+  const frameRef = useRef<HTMLDivElement>(null);
   const downloadLock = useRef(false);
   const query = usePublicCv(token, preferred);
   const cv = query.data;
@@ -95,7 +96,7 @@ function PublicCvView({ token }: { token: string }) {
     savePreference(themeKey, next ? "dark" : "light");
   };
 
-  const changeBackground = (next: PublicCvBackground) => {
+  const changeBackground = (next: string) => {
     setBackground(next);
     savePreference(backgroundKey, next);
   };
@@ -134,9 +135,10 @@ function PublicCvView({ token }: { token: string }) {
     transfer.mutate(format);
   };
 
+  const frameStyle = { ...publicCvBackgroundStyle(background, dark), "--cv-text-scale": textSize / 100 };
   return (
-    <CvFrame data-public-cv lang={language} data-mode={dark ? "dark" : "light"} data-background={background}
-      style={{ "--cv-text-scale": textSize / 100 } as CSSProperties}>
+    <CvFrame ref={frameRef} data-public-cv lang={language} data-mode={dark ? "dark" : "light"} data-background={background}
+      style={frameStyle}>
       <title>{documentTitle ? `${documentTitle} · ${t("name")}` : t("name")}</title>
       <meta name="robots" content="noindex" />
       <meta name="referrer" content="no-referrer" />
@@ -146,7 +148,8 @@ function PublicCvView({ token }: { token: string }) {
         template={unavailable ? undefined : template} changeTemplate={setTemplate}
         background={background} changeBackground={changeBackground}
         textSize={textSize} changeTextSize={changeTextSize}
-        busy={query.isFetching || transfer.isPending} download={download} />
+        busy={query.isFetching || transfer.isPending} download={download}
+        popoverContainer={() => frameRef.current} />
       <CvMain id="public-cv-content" tabIndex={-1}>
         {query.isPending && <Loading language={language} />}
         {cv && !unavailable && template && <PublicCvDocument cv={cv} template={template} />}

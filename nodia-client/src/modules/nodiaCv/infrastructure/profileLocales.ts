@@ -4,6 +4,7 @@ import {
   type ProfileForm,
   type ProfileRecord,
 } from "./profileSchema";
+import { getProjectStatus, projectStatusLabel } from "./projectStatus";
 
 export type { CvContentLanguage } from "./profileSchema";
 
@@ -40,9 +41,15 @@ export function cvProfileForLanguage(
 export function cvAddProfileLanguage(profile: ProfileForm, language: CvContentLanguage): ProfileForm {
   const { profile_name, full_name, content_language = "es", translations, ...primary } = profile;
   if (language === content_language || translations?.[language]) return profile;
+  const copy = withoutProfileLocaleIds(structuredClone(primary));
+  delete copy.contact.whatsapp_enabled;
+  copy.projects = copy.projects.map(project => {
+    const status = getProjectStatus(project.status, Boolean(project.end_month));
+    return status ? { ...project, status: projectStatusLabel(status, language) } : project;
+  });
   return {
     profile_name, full_name, content_language, ...primary,
-    translations: { [language]: withoutProfileLocaleIds(structuredClone(primary)) },
+    translations: { [language]: copy },
   };
 }
 

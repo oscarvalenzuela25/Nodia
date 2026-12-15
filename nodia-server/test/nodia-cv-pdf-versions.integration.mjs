@@ -1501,12 +1501,12 @@ try {
     full_name: 'Nicolás Prado',
     professional_title: 'Ingeniero de software',
     summary: 'Diseño sistemas web verificables.',
-    contact: { email: 'nico@example.invalid' },
+    contact: { email: 'nico@example.invalid', phone: '+1 (202) 555-0111', whatsapp_enabled: false },
   };
   const syntheticEn = {
     professional_title: 'Software engineer',
     summary: 'I design verifiable web systems.',
-    contact: { email: 'nico@example.invalid' },
+    contact: { email: 'nico@example.invalid', phone: '+1 (202) 555-0111', whatsapp_enabled: true },
   };
   const localizedProfile = await json(request('POST', '/profiles', owner, {
     request_key: randomUUID(),
@@ -1556,16 +1556,19 @@ try {
   assert.ok(localizedPublication.published_at);
   const publicPath = '/public/' + localizedPublication.public_slug;
   const publicEn = await json(request('GET', publicPath + '?language=en', null), 200);
-  assert.deepEqual(Object.keys(publicEn).sort(), ['available_languages', 'document', 'language', 'markdown', 'template']);
+  assert.deepEqual(Object.keys(publicEn).sort(), ['available_languages', 'document', 'language', 'markdown', 'template', 'whatsapp_phone']);
   assert.equal(publicEn.language, 'en');
+  assert.equal(publicEn.whatsapp_phone, '+12025550111');
   assert.deepEqual(publicEn.available_languages, ['es', 'en']);
   assert.match(publicEn.markdown, /I design verifiable web systems/);
-  assert.doesNotMatch(JSON.stringify(publicEn), /Diseño sistemas|profile_id|snapshot|owner_user_id/);
+  assert.doesNotMatch(JSON.stringify(publicEn), /Diseño sistemas|profile_id|snapshot|owner_user_id|whatsapp_enabled/);
+  const publicEs = await json(request('GET', publicPath + '?language=es', null), 200);
+  assert.equal(Object.hasOwn(publicEs, 'whatsapp_phone'), false);
   await readPdf(publicPath + '/pdf?language=en&template=classic', pdfEn.sha256, null);
 
   const changedText = 'I improve public and private platform reliability.';
   const updateEnglish = { content_revision: bilingual.content_revision, language: 'en',
-    markdown: '# Nicolás Prado\n\n**Software engineer**\n\nnico@example.invalid\n\n## Summary\n\n'
+    markdown: '# Nicolás Prado\n\n**Software engineer**\n\nnico@example.invalid · +1 (212) 555-0111\n\n## Summary\n\n'
       + changedText + '\n\n[Portfolio](https://example.invalid/cv)',
   };
   await json(request('PATCH', editEnglishPath, other, updateEnglish), 404, 'version_not_found');
@@ -1581,6 +1584,7 @@ try {
   await json(request('PATCH', editEnglishPath, owner, updateEnglish), 409, 'stale_version');
   assert.equal((await json(request('GET', editEnglishPath + '?language=en'), 200)).markdown, updateEnglish.markdown);
   const editedPublic = await json(request('GET', publicPath + '?language=en', null), 200);
+  assert.equal(Object.hasOwn(editedPublic, 'whatsapp_phone'), false);
   assert.ok(editedPublic.document.blocks.some(({ text }) => text === changedText));
   assert.ok(editedPublic.document.blocks.some(({ url }) => url === 'https://example.invalid/cv'));
   assert.match((await json(request('GET', publicPath, null), 200)).markdown, /Diseño sistemas/);
@@ -1626,6 +1630,7 @@ try {
   assert.ok(new Date(synced.synced_at) >= new Date(bilingual.synced_at));
   const syncedPublic = await json(request('GET', publicPath, null), 200);
   assert.deepEqual(syncedPublic.available_languages, ['en']);
+  assert.equal(syncedPublic.whatsapp_phone, '+12025550111');
   assert.match(syncedPublic.markdown, /source profile now has only English/);
   await json(request('GET', publicPath + '?language=es', null), 404, 'version_language_not_found');
 
@@ -1633,6 +1638,7 @@ try {
     revision: monolingual.revision,
     profile: {
       ...syntheticEn,
+      contact: { ...syntheticEn.contact, whatsapp_enabled: false },
       profile_name: syntheticEs.profile_name,
       full_name: syntheticEs.full_name,
       content_language: 'en',
@@ -1645,6 +1651,9 @@ try {
   assert.deepEqual(syncedAgain.available_languages, ['en', 'es']);
   const restoredEs = await json(request('GET', publicPath + '?language=es', null), 200);
   assert.match(restoredEs.markdown, /vuelve al mismo enlace/);
+  const optedOut = await json(request('GET', publicPath + '?language=en', null), 200);
+  assert.match(optedOut.markdown, /555-0111/);
+  assert.equal(Object.hasOwn(optedOut, 'whatsapp_phone'), false);
   const off = await json(request('PATCH', publicationPath, owner, {
     published: false, content_revision: syncedAgain.content_revision,
   }), 200);

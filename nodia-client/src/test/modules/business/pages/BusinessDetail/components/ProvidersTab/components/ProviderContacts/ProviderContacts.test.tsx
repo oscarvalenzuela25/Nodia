@@ -68,12 +68,10 @@ describe("ProviderContacts", () => {
       { page: 1, limit: 25, search: "" },
       expect.any(AbortSignal),
     );
-    expect(
-      screen.getByRole("link", { name: /Abrir WhatsApp/ }),
-    ).toHaveAttribute(
-      "href",
-      "https://wa.me/56987654321",
-    );
+    const whatsApp = screen.getByRole("link", { name: /Abrir WhatsApp/ });
+    expect(whatsApp).toHaveAttribute("href", "https://wa.me/56987654321");
+    expect(whatsApp).toHaveAttribute("target", "_blank");
+    expect(whatsApp).toHaveAttribute("rel", "noopener noreferrer");
     expect(
       screen.getByRole("link", { name: "Redactar correo" }),
     ).toHaveAttribute("href", "mailto:maria%40example.test");

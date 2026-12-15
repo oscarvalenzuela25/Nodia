@@ -1,4 +1,6 @@
 import { cvGenerationError } from '../policies/nodia-cv-generation-errors.js';
+import { cvInternationalPhone } from '../policies/nodia-cv-phone.js';
+import type { NodiaCvProfileDetail } from '../types/nodia-cv-profile.types.js';
 import type { CvVersionLocale } from '../policies/nodia-cv-version-draft.js';
 import {
   CV_MARKDOWN_MAX_LENGTH,
@@ -128,4 +130,18 @@ export function cvLocalizedVersionDocument(
   return markdown
     ? cvDocumentFromMarkdown(markdown, snapshot.language, template, profileOnly)
     : composeCvPdfDocument(snapshot, template, profileOnly);
+}
+
+export function cvPublicWhatsAppPhone(
+  contact: NodiaCvProfileDetail['contact'],
+  blocks: readonly CvPdfBlock[],
+): string | undefined {
+  if (contact.whatsapp_enabled !== true) return undefined;
+  const phone = cvInternationalPhone(contact.phone);
+  if (!phone) return undefined;
+  // Use the same contact rows shown by the public reader, including Markdown edits.
+  return blocks.some(block => block.kind === 'contact' && !block.url &&
+    block.text.split(' · ').some(value => cvInternationalPhone(value) === phone))
+    ? phone
+    : undefined;
 }

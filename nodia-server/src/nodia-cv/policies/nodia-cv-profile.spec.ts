@@ -93,6 +93,8 @@ describe('Nodia CV profile normalization and identity', () => {
     { ...sample, full_name: '\uD800' },
     { ...sample, full_name: '   ' },
     { ...sample, contact: null },
+    { ...sample, contact: { whatsapp_enabled: 'true' } },
+    { ...sample, contact: { whatsapp_enabled: null } },
     { ...sample, experiences: [sample.experiences] },
     { ...sample, languages: Array(26).fill({ language: 'Inglés' }) },
     { ...sample, work_references: [{ full_name: 'Referencia' }] },
@@ -217,13 +219,41 @@ describe('Nodia CV profile normalization and identity', () => {
       .toEqual([{ ...first.data.work_references![0], id: other, include_in_general_cv: true }]);
     expect(() => withNodiaCvEntryIds(edited.profile.data)).toThrow('invalid_profile_entry');
   });
+
+  it('preserves legacy phones and request identity when WhatsApp is off', async () => {
+    const contact = { phone: 'Fono 222-5555, anexo 11' };
+    const legacy = readNodiaCvProfile((await parse({ ...sample, contact })).profile);
+    const disabled = readNodiaCvProfile((await parse({
+      ...sample, contact: { ...contact, whatsapp_enabled: false },
+    })).profile);
+    expect(disabled.profile.data.contact).toEqual(contact);
+    expect(disabled.requestHash).toBe(legacy.requestHash);
+  });
+
+  it.each([undefined, '2025550111', '+1 123 456 7890', '+1 202 555 0111 ext. 2'])(
+    'requires an international number for WhatsApp in a locale: %s',
+    async (phone) => {
+      const validated = await parse({
+        ...sample, translations: { en: { contact: { phone, whatsapp_enabled: true } } },
+      });
+      expect(() => readNodiaCvProfile(validated.profile)).toThrow(
+        expect.objectContaining({ response: {
+          message: 'nodiaCv:invalid_whatsapp_phone', field: 'translations.en.contact.phone',
+        } }),
+      );
+    },
+  );
 });
 
 it('validates and keeps both language variants by locale when the primary locale changes', async () => {
   const valid = await parse({
     ...sample,
     summary: 'Resumen original',
-    translations: { en: { experiences: [{ company: 'North Workshop', position: 'Developer' }] } },
+    contact: { phone: '+1 202 555 0111' },
+    translations: { en: {
+      contact: { phone: '+1 (212) 555-0111', whatsapp_enabled: true },
+      experiences: [{ company: 'North Workshop', position: 'Developer' }],
+    } },
   });
   const ids = [experience, other];
   const data = withNodiaCvEntryIds(readNodiaCvProfile(valid.profile).profile.data, undefined, () => ids.shift()!);
@@ -233,8 +263,10 @@ it('validates and keeps both language variants by locale when the primary locale
   };
   expect(cvProfileLanguages(detail)).toEqual(['es', 'en']);
   expect(cvProfileForLanguage(detail, 'es')?.experiences[0].id).toBe(experience);
+  expect(cvProfileForLanguage(detail, 'es')?.contact).toEqual({ phone: '+1 202 555 0111' });
   const english = cvProfileForLanguage(detail, 'en');
   expect(english?.experiences[0]).toMatchObject({ id: other, position: 'Developer' });
+  expect(english?.contact).toEqual({ phone: '+1 (212) 555-0111', whatsapp_enabled: true });
   expect(english).not.toHaveProperty('translations');
   expect(english).not.toHaveProperty('summary');
 
@@ -243,10 +275,12 @@ it('validates and keeps both language variants by locale when the primary locale
     full_name: detail.full_name,
     content_language: 'en',
     translations: {},
+    contact: english?.contact,
     experiences: english?.experiences,
   });
   const promoted = withNodiaCvEntryIds(readNodiaCvProfile(update.profile).profile.data, data);
   expect(promoted.experiences[0].id).toBe(other);
+  expect(promoted.contact).toEqual(english?.contact);
   expect(cvProfileLanguages(promoted)).toEqual(['en']);
   expect(cvProfileForLanguage({ ...detail, ...promoted, translations: promoted.translations }, 'es')).toBeUndefined();
 });
