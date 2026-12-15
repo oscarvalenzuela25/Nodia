@@ -4,6 +4,7 @@ const cvErrorStatuses = {
   invalid_profile_dates: 400,
   invalid_profile_entry: 400,
   invalid_profile_language: 400,
+  invalid_whatsapp_phone: 400,
   profile_too_large: 413,
   profile_not_found: 404,
   stale_profile: 409,

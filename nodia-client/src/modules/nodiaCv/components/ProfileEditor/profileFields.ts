@@ -28,8 +28,8 @@ export const collections = [
     { name: "highlights", kind: "lines" }, { name: "technologies", kind: "lines" },
   ]),
   collection("projects", { name: "", contributions: [], technologies: [] }, [
-    { name: "name", required: true }, { name: "role" }, { name: "status" },
-    { name: "start_month", kind: "month" }, { name: "end_month", kind: "month" }, { name: "url", kind: "url" },
+    { name: "name", required: true }, { name: "role" }, { name: "status", kind: "status" }, { name: "url", kind: "url" },
+    { name: "start_month", kind: "month" }, { name: "end_month", kind: "month" },
     { name: "validation_context", kind: "area" }, { name: "contributions", kind: "lines" }, { name: "technologies", kind: "lines" },
   ]),
   collection("skill_areas", { name: "", skills: [] }, [

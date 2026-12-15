@@ -63,12 +63,16 @@ describe("Sidenav", () => {
     const toggle = vi.fn();
     const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={toggle} /> }]);
     render(<RouterProvider router={router} />);
-    expect(screen.getByRole("link", { name: "Proveedores de IA" })).toHaveAttribute("href", "/ai-providers");
+    const providers = screen.getByRole("link", { name: "Proveedores de IA" });
+    expect(providers).toHaveAttribute("href", "/ai-providers");
     const teacher = screen.getByRole("link", { name: "Nodia Teacher" });
-    await userEvent.click(teacher);
-    expect(router.state.location.pathname).toBe("/nodia-teacher");
+    expect(teacher).toHaveAttribute("href", "/nodia-teacher");
+    expect(teacher).toHaveAttribute("target", "_blank");
+    expect(teacher).toHaveAttribute("rel", "noopener noreferrer");
+    await userEvent.click(providers);
+    expect(router.state.location.pathname).toBe("/ai-providers");
     expect(toggle).toHaveBeenCalledOnce();
-    expect(teacher).toHaveAttribute("aria-current", "page");
+    expect(providers).toHaveAttribute("aria-current", "page");
   });
 
   it("retains the canonical parent selection on internal pages and selects only a more specific module when present", async () => {
@@ -83,13 +87,15 @@ describe("Sidenav", () => {
     const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={vi.fn()} /> }],
       { initialEntries: ["/nodia-teacher/new"] });
     render(<RouterProvider router={router} />);
-    expect(screen.getByRole("button", { name: "Nodia Teacher" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Nodia Teacher" })).toHaveClass("Mui-selected");
+    const teacher = screen.getByRole("link", { name: "Nodia Teacher" });
+    expect(teacher).toHaveAttribute("target", "_blank");
+    expect(teacher).toHaveAttribute("aria-current", "page");
+    expect(teacher).toHaveClass("Mui-selected");
     expect(screen.getByRole("button", { name: "Inicio" })).not.toHaveAttribute("aria-current");
 
     await act(() => router.navigate("/business/fixture-business/products"));
     expect(screen.getByRole("button", { name: "Negocios" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Nodia Teacher" })).not.toHaveAttribute("aria-current");
+    expect(teacher).not.toHaveAttribute("aria-current");
 
     await act(() => router.navigate("/business/reports/monthly"));
     expect(screen.getByRole("button", { name: "Informes de negocios" })).toHaveAttribute("aria-current", "page");
@@ -179,8 +185,8 @@ describe("Sidenav", () => {
     const tools = {
       module_group_key: "tools",
       translates: [{ key: "key", es: "Herramientas", en: "Tools" }],
-      modules: [{ key: "nodia_teacher", link: "/nodia-teacher", translates: [
-        { key: "key", es: "Nodia Teacher", en: "Nodia Teacher" },
+      modules: [{ key: "nodia_cv", link: "/nodia-cv", translates: [
+        { key: "key", es: "Nodia CV", en: "Nodia CV" },
       ] }],
     };
     const admin = {
@@ -202,7 +208,7 @@ describe("Sidenav", () => {
     expect(adminButton).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("region", { name: "Administración" })).toHaveAttribute("id", adminButton.getAttribute("aria-controls"));
     expect(screen.getByRole("button", { name: "Roles" })).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByRole("button", { name: "Nodia Teacher" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Nodia CV" })).not.toBeInTheDocument();
 
     toolsButton.focus();
     await user.keyboard("{Enter}");
@@ -210,8 +216,8 @@ describe("Sidenav", () => {
     expect(router.state.location.pathname).toBe("/roles/detail");
     expect(toolsButton).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("button", { name: "Roles" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Nodia Teacher" }));
-    expect(router.state.location.pathname).toBe("/nodia-teacher");
+    await user.click(screen.getByRole("button", { name: "Nodia CV" }));
+    expect(router.state.location.pathname).toBe("/nodia-cv");
     expect(toggle).not.toHaveBeenCalled();
 
     await act(() => router.navigate(-1));

@@ -185,6 +185,9 @@ export class NodiaCvPublicVersionDto extends NodiaCvVersionContentDto {
 
   @ApiProperty({ type: Object })
   document!: CvPdfDocument;
+
+  @ApiPropertyOptional({ type: String, pattern: '^\\+[1-9]\\d{6,14}$' })
+  whatsapp_phone?: string;
 }
 
 export class NodiaCvNextVersionNumberDto {

@@ -6,10 +6,11 @@ import LightModeOutlined from "@mui/icons-material/LightModeOutlined";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import { useTranslation } from "react-i18next";
+import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import { cvPdfTemplateSchema } from "../../infrastructure/generationSchema";
 import type { CvPdfTemplate } from "../../infrastructure/pdfVersions";
 import type { PublicCvFormat, PublicCvLanguage } from "../../infrastructure/publicCv";
-import { publicCvBackgrounds, publicCvTextSize, readPublicCvBackground, type PublicCvBackground } from "./appearance";
+import { publicCvBackgrounds, publicCvBackgroundStyle, publicCvTextSize } from "./appearance";
 import { CvBar, CvBarInner } from "./styles";
 
 type Props = {
@@ -17,21 +18,22 @@ type Props = {
   languageSwitch?: () => void;
   dark: boolean;
   toggleTheme: () => void;
-  background: PublicCvBackground;
-  changeBackground: (background: PublicCvBackground) => void;
+  background: string;
+  changeBackground: (background: string) => void;
   textSize: number;
   changeTextSize: (textSize: number) => void;
   template?: CvPdfTemplate;
   busy: boolean;
   changeTemplate: (template: CvPdfTemplate) => void;
   download: (format: PublicCvFormat) => void;
+  popoverContainer?: () => HTMLElement | null;
 };
 
 const downloadFormats = ["pdf", "md", "txt"] as const;
 
 export default function PublicCvTopbar({
   language, languageSwitch, dark, toggleTheme, background, changeBackground, textSize, changeTextSize,
-  template, busy, changeTemplate, download,
+  template, busy, changeTemplate, download, popoverContainer,
 }: Props) {
   const { t } = useTranslation("publicCv", { lng: language });
   const [menuAnchor, setMenuAnchor] = useState<HTMLButtonElement | null>(null);
@@ -45,7 +47,6 @@ export default function PublicCvTopbar({
   return (
     <CvBar>
       <CvBarInner data-controls={template ? "" : undefined}>
-        <span className="CvPublic-brand">{t("name")}</span>
         <div className="CvPublic-switches">
           {languageSwitch && (
             <button type="button" className="CvPublic-action CvPublic-language" role="switch"
@@ -61,26 +62,43 @@ export default function PublicCvTopbar({
         </div>
         {template && (
           <>
-            <label className="CvPublic-preset CvPublic-background">
-              <span>{t("background")}</span>
-              <select className="CvPublic-select" value={background}
-                onChange={(event) => changeBackground(readPublicCvBackground(event.currentTarget.value))}>
-                {publicCvBackgrounds.map(option => (
-                  <option key={option} value={option}>{t(`backgrounds.${option}`)}</option>
-                ))}
-              </select>
-              <KeyboardArrowDownOutlined className="CvPublic-chevron" aria-hidden="true" />
-            </label>
-            <label className="CvPublic-preset CvPublic-template">
-              <span>{t("template")}</span>
-              <select className="CvPublic-select" value={template}
-                onChange={(event) => changeTemplate(cvPdfTemplateSchema.parse(event.currentTarget.value))} disabled={busy}>
-                {cvPdfTemplateSchema.options.map(option => (
-                  <option key={option} value={option}>{t(`nodiaCv:pdf_templates.${option}`)}</option>
-                ))}
-              </select>
-              <KeyboardArrowDownOutlined className="CvPublic-chevron" aria-hidden="true" />
-            </label>
+            <div className="CvPublic-preset CvPublic-background">
+              <SelectSingleInput
+                language={language}
+                label={t("background")}
+                hideLabel
+                value={background}
+                clearable={false}
+                searchPlaceholder={t("search_backgrounds")}
+                popoverContainer={popoverContainer}
+                options={publicCvBackgrounds.map(({ id, name, readerId }) => {
+                  const colors = publicCvBackgroundStyle(id, dark);
+                  return {
+                    value: id,
+                    label: readerId ? t(`backgrounds.${readerId}`) : name,
+                    startAdornment: <span aria-hidden="true" className="CvPublic-swatch" style={colors} />,
+                  };
+                })}
+                onChange={(value) => { if (value) changeBackground(value); }}
+              />
+            </div>
+            <div className="CvPublic-preset CvPublic-template">
+              <SelectSingleInput
+                language={language}
+                label={t("template")}
+                hideLabel
+                value={template}
+                clearable={false}
+                searchable={false}
+                disabled={busy}
+                popoverContainer={popoverContainer}
+                options={cvPdfTemplateSchema.options.map(option => ({
+                  value: option,
+                  label: t(`nodiaCv:pdf_templates.${option}`),
+                }))}
+                onChange={(value) => { if (value) changeTemplate(cvPdfTemplateSchema.parse(value)); }}
+              />
+            </div>
             <div className="CvPublic-textSize" role="group" aria-label={t("text_size")}>
               <button type="button" className="CvPublic-action" aria-label={t("decrease_text_size")}
                 disabled={textSize <= publicCvTextSize.min}
@@ -96,7 +114,7 @@ export default function PublicCvTopbar({
               <FileDownloadOutlined aria-hidden="true" />{t("download")}<KeyboardArrowDownOutlined aria-hidden="true" />
             </button>
             <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}
-              container={menuAnchor?.closest<HTMLElement>("[data-public-cv]")}
+              container={popoverContainer}
               anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
               transformOrigin={{ horizontal: "right", vertical: "top" }}
               slotProps={{ paper: { className: "CvPublic-downloadPanel" }, list: { id: menuId, "aria-label": t("formats") } }}>

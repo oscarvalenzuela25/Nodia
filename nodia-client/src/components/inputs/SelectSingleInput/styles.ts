@@ -35,9 +35,9 @@ export const RequiredStar = styled("span")(({ theme }) => ({
 
 export const SelectTrigger = styled(Box, {
   shouldForwardProp: (prop) =>
-    prop !== "isOpen" && prop !== "isError" && prop !== "isDisabled",
-})<{ isOpen?: boolean; isError?: boolean; isDisabled?: boolean }>(
-  ({ theme, isOpen, isError, isDisabled }) => {
+    prop !== "isOpen" && prop !== "isError" && prop !== "isDisabled" && prop !== "compactAdornment",
+})<{ isOpen?: boolean; isError?: boolean; isDisabled?: boolean; compactAdornment?: boolean }>(
+  ({ theme, isOpen, isError, isDisabled, compactAdornment }) => {
     const defaultBorder = theme.palette.border?.default ?? theme.palette.divider;
     let borderColor = defaultBorder;
     if (isError) {
@@ -48,30 +48,35 @@ export const SelectTrigger = styled(Box, {
 
     return {
       minHeight: "44px",
+      minWidth: compactAdornment ? "44px" : undefined,
       display: "flex",
       alignItems: "center",
       justifyContent: "space-between",
-      padding: "6px 12px",
+      gap: compactAdornment ? theme.spacing(0.5) : undefined,
+      padding: compactAdornment ? theme.spacing(0, 1) : "6px 12px",
       borderRadius:
         typeof theme.shape.borderRadius === "number"
           ? theme.shape.borderRadius * 1.5
           : 8,
-      border: `1.5px solid ${borderColor}`,
-      backgroundColor: theme.palette.background.paper,
+      border: compactAdornment ? 0 : `1.5px solid ${borderColor}`,
+      backgroundColor: compactAdornment ? "transparent" : theme.palette.background.paper,
       cursor: isDisabled ? "not-allowed" : "pointer",
       opacity: isDisabled ? 0.6 : 1,
       transition: theme.transitions.create(
         ["border-color", "box-shadow", "background-color"],
         { duration: theme.transitions.duration.shorter }
       ),
-      boxShadow: isOpen
+      boxShadow: isOpen && !compactAdornment
         ? `0 0 0 3px ${alpha(
             isError ? theme.palette.error.main : theme.palette.primary.main,
             0.15
           )}`
         : "none",
-      "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 2 },
+      "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: compactAdornment ? -3 : 2 },
       "&:hover": {
+        backgroundColor: compactAdornment && !isDisabled
+          ? alpha(theme.palette.action.active, theme.palette.action.hoverOpacity)
+          : undefined,
         borderColor: isError
           ? theme.palette.error.main
           : isOpen

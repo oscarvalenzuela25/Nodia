@@ -108,20 +108,21 @@ it("confirms demo copy and sync, resolves a removed language, and opens the edit
   expect(duplicateDemoCvVersion).not.toHaveBeenCalled();
   const copy = await screen.findByRole("dialog", { name: t("version_actions.duplicate") });
   await user.click(within(copy).getByRole("button", { name: t("version_actions.duplicate") }));
-  await waitFor(() => expect(copy).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.queryAllByRole("dialog")).toHaveLength(0));
   expect(duplicateDemoCvVersion).toHaveBeenCalledWith(version.id, expect.any(String), expect.any(AbortSignal));
+  expect(onEdit).not.toHaveBeenCalled();
 
-  await user.click(within(dialog).getByRole("button", { name: t("generation_language") }));
-  await user.click(await screen.findByRole("option", { name: t("document_language.es") }));
-  await waitFor(() => expect(within(dialog).getByRole("status")).toHaveTextContent("es"));
-  await user.click(within(dialog).getByRole("button", { name: t("version_actions.sync") }));
+  await user.click(await screen.findByRole("button", { name: t("version_open") }));
+  const reopened = within(await screen.findByRole("dialog", { name: version.name }));
+  await waitFor(() => expect(reopened.getByRole("status")).toHaveTextContent("es"));
+  await user.click(reopened.getByRole("button", { name: t("version_actions.sync") }));
   const sync = await screen.findByRole("dialog", { name: t("version_actions.sync") });
   await user.click(within(sync).getByRole("button", { name: t("version_actions.sync") }));
   await waitFor(() => expect(sync).not.toBeInTheDocument());
-  expect(within(dialog).queryByRole("button", { name: t("generation_language") })).not.toBeInTheDocument();
-  await waitFor(() => expect(within(dialog).getByRole("status")).toHaveTextContent("en"));
-  expect(within(dialog).queryByText(t("version_actions.never_synced"))).not.toBeInTheDocument();
+  expect(reopened.queryByRole("button", { name: t("generation_language") })).not.toBeInTheDocument();
+  await waitFor(() => expect(reopened.getByRole("status")).toHaveTextContent("en"));
+  expect(reopened.queryByText(t("version_actions.never_synced"))).not.toBeInTheDocument();
 
-  await user.click(within(dialog).getByRole("button", { name: t("version_actions.edit") }));
+  await user.click(reopened.getByRole("button", { name: t("version_actions.edit") }));
   expect(onEdit).toHaveBeenCalledWith(version.id, "en");
 });

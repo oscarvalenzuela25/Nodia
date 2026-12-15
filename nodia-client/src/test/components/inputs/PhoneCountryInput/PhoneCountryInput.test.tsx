@@ -19,3 +19,14 @@ it("uses searchable localized calling codes without allowing a cleared country",
     screen.getByRole("button", { name: i18n.t("core:phone_country") }),
   ).toHaveAttribute("aria-disabled", "true");
 });
+
+it("lists the preferred country first and preserves the selection for a saved international number", async () => {
+  render(<PhoneCountryInput value="FR" preferredCountry="CL" compactAdornment onChange={vi.fn()} />);
+  const picker = screen.getByRole("button", { name: i18n.t("core:phone_country") });
+  expect(picker).toHaveAccessibleDescription("+33 Francia");
+
+  await userEvent.click(picker);
+  const options = await screen.findAllByRole("option");
+  expect(options[0]).toHaveAccessibleName("+56 Chile");
+  expect(screen.getByRole("option", { name: "+33 Francia", selected: true })).toBeVisible();
+});

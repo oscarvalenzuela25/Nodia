@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.profiles",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 5,
+  "revision": 7,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -148,6 +148,21 @@ El formulario de creación o duplicación muestra los datos editables antes
 de **Guardar perfil**. El diálogo de eliminación identifica el perfil
 seleccionado y explica el efecto sobre sus versiones archivadas. Cancelar
 vuelve al editor. Los cambios terminan al recibir la confirmación de Server.
+
+Cada pestaña de idioma localiza el contenido del editor. Si hay dos idiomas,
+la X de cada pestaña pide confirmar su retiro antes de guardar el perfil.
+Los proyectos nuevos empiezan En progreso. Terminado habilita la fecha de
+término y En progreso conserva sólo el mes de inicio en el formulario.
+El estado y las fechas históricas se conservan hasta una elección explícita.
+[Plan113 §34](../../../../mvp/113-nodia-cv-implementation-plan.md#34-ajustes-de-lectura-y-edición--2026-12-15).
+
+El teléfono se edita con un prefijo internacional y un número nacional. Cada
+variante puede habilitar WhatsApp para su propio número. El ajuste requiere
+un número válido y se aplica al CV general ya guardado al sincronizarlo.
+
+El campo reúne bandera, prefijo y número en un solo borde. La casilla
+**WhatsApp en CV** conserva el mismo ajuste por idioma. Este cambio de
+presentación conserva los datos, la autorización y el contrato de publicación.
 
 Ante conflicto o fallo, conservar la edición y la identidad de la operación.
 Recuperar o reintentar conforme a [Plan113](../../../../mvp/113-nodia-cv-implementation-plan.md)

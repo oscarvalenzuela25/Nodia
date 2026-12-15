@@ -1,6 +1,17 @@
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
+import EmailOutlined from "@mui/icons-material/EmailOutlined";
+import GitHub from "@mui/icons-material/GitHub";
+import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
+import LinkedIn from "@mui/icons-material/LinkedIn";
+import PhoneOutlined from "@mui/icons-material/PhoneOutlined";
+import PlaceOutlined from "@mui/icons-material/PlaceOutlined";
+import WhatsApp from "@mui/icons-material/WhatsApp";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { sileo } from "sileo";
+import { whatsAppClickToChatUrl } from "../../../../utils/whatsApp";
 import type { CvPdfTemplate } from "../../infrastructure/pdfVersions";
-import { publicCvHref, publicCvPresentation, type PublicCvBlock, type PublicCvContent } from "../../infrastructure/publicCv";
+import { publicCvHref, publicCvPresentation, type PublicCvBlock, type PublicCvContent, type PublicCvLanguage } from "../../infrastructure/publicCv";
 import { CvSheet } from "./styles";
 
 type Props = { cv: PublicCvContent; template: CvPdfTemplate };
@@ -10,14 +21,83 @@ function CvBlockText({ block }: { block: PublicCvBlock }) {
   return href ? <a href={href} rel="noreferrer">{block.text}</a> : block.text;
 }
 
-function CvContact({ block }: { block: PublicCvBlock }) {
-  if (block.url) return <div><CvBlockText block={block} /></div>;
-  return block.text.split(" · ").map((text, index) => {
-    if (/^[^\s@?]+@[^\s@?]+\.[^\s@?]+$/.test(text)) return <a key={index} href={`mailto:${text}`}>{text}</a>;
-    if (/^\+?[\d\s().-]{7,}$/.test(text) && text.replace(/\D/g, "").length >= 7) {
-      return <a key={index} href={`tel:${text.replace(/[^\d+]/g, "")}`}>{text}</a>;
+function CvContactActions({ text, kind, language, whatsappPhone }: {
+  text: string;
+  kind: "email" | "phone";
+  language: PublicCvLanguage;
+  whatsappPhone?: string;
+}) {
+  const { t } = useTranslation("publicCv", { lng: language });
+  const copyLabel = t(kind === "email" ? "copy_email" : "copy_phone");
+  const digits = text.replace(/\D/g, "");
+  const whatsappHref = whatsappPhone === `+${digits}` ? whatsAppClickToChatUrl(whatsappPhone) : undefined;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      sileo.success({ title: t("contact_copied") });
+    } catch {
+      sileo.error({ title: t("contact_copy_error") });
     }
-    return <p key={index}>{text}</p>;
+  }
+
+  return (
+    <div className="CvPublic-contactActions">
+      <button type="button" aria-label={copyLabel} title={copyLabel} onClick={() => void copy()}>
+        <ContentCopyOutlined aria-hidden="true" />
+      </button>
+      {whatsappHref && (
+        <a href={whatsappHref} target="_blank" rel="noopener noreferrer" aria-label={t("open_whatsapp")} title={t("open_whatsapp")}>
+          <WhatsApp aria-hidden="true" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+function CvContactRow({ text, href, Icon, actions, external }: {
+  text: string;
+  href?: string;
+  Icon: typeof PlaceOutlined;
+  actions?: ReactNode;
+  external?: boolean;
+}) {
+  const icon = <Icon aria-hidden="true" />;
+  return (
+    <li className="CvPublic-contactItem">
+      {href
+        ? <a href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}
+            className="CvPublic-contactRow">{icon}<span>{text}</span></a>
+        : <span className="CvPublic-contactRow">{icon}<span>{text}</span></span>}
+      {actions}
+    </li>
+  );
+}
+
+function CvContact({ block, language, whatsappPhone }: {
+  block: PublicCvBlock;
+  language: PublicCvLanguage;
+  whatsappPhone?: string;
+}) {
+  if (block.url) {
+    const href = publicCvHref(block.url);
+    if (!href) return <CvContactRow text={block.text} Icon={LanguageOutlined} />;
+    const host = new URL(href).hostname.replace(/^www\./, "");
+    const site = host === "linkedin.com"
+      ? { label: "LinkedIn", Icon: LinkedIn }
+      : host === "github.com" ? { label: "GitHub", Icon: GitHub } : { label: host, Icon: LanguageOutlined };
+    return <CvContactRow text={publicCvHref(block.text) === href ? site.label : block.text} href={href} Icon={site.Icon} external />;
+  }
+
+  return block.text.split(" · ").map((text, index) => {
+    if (/^[^\s@?]+@[^\s@?]+\.[^\s@?]+$/.test(text)) {
+      return <CvContactRow key={index} text={text} href={`mailto:${text}`} Icon={EmailOutlined}
+        actions={<CvContactActions text={text} kind="email" language={language} />} />;
+    }
+    if (/^\+?[\d\s().-]{7,}$/.test(text) && text.replace(/\D/g, "").length >= 7) {
+      return <CvContactRow key={index} text={text} href={`tel:${text.replace(/[^\d+]/g, "")}`} Icon={PhoneOutlined}
+        actions={<CvContactActions text={text} kind="phone" language={language} whatsappPhone={whatsappPhone} />} />;
+    }
+    return <CvContactRow key={index} text={text} Icon={PlaceOutlined} />;
   });
 }
 
@@ -63,7 +143,14 @@ export default function PublicCvDocument({ cv, template }: Props) {
           <h1 id="public-cv-name">{title}</h1>
           {subtitle.map((line, index) => <p key={index} className="CvPublic-subtitle"><CvBlockText block={line} /></p>)}
         </div>
-        {contact.length > 0 && <address>{contact.map((block, index) => <CvContact key={index} block={block} />)}</address>}
+        {contact.length > 0 && (
+          <address>
+            <ul role="list" aria-label={t("sections.contact")}>
+              {contact.map((block, index) => <CvContact key={index} block={block} language={cv.language}
+                whatsappPhone={cv.whatsapp_phone} />)}
+            </ul>
+          </address>
+        )}
       </header>
       {sections.map(({ heading, entries }, index) => {
         const id = `public-cv-section-${index}`;

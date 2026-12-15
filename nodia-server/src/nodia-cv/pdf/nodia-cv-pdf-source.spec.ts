@@ -9,6 +9,7 @@ import {
   type CvPdfSource,
   type CvPdfSourceSnapshot,
 } from './nodia-cv-pdf-source.js';
+import { cvDocumentFromMarkdown, cvDocumentMarkdown, cvPublicWhatsAppPhone } from './nodia-cv-version-document.js';
 
 const date = new Date('2026-11-26T12:00:00Z');
 const source: CvPdfSource = {
@@ -106,6 +107,34 @@ describe('CV PDF composition limits', () => {
 });
 
 describe('CV PDF from a profile', () => {
+  it('archives the WhatsApp opt-in without changing the PDF or Markdown document', () => {
+    const contact = { phone: '+1 (202) 555-0111' };
+    const profile = { ...source.profile, contact };
+    const disabled = snapshotCvPdfSource({ ...source, profile });
+    const enabled = snapshotCvPdfSource({
+      ...source, profile: { ...profile, contact: { ...contact, whatsapp_enabled: true } },
+    });
+    expect(enabled.profile.contact).toMatchObject({ ...contact, whatsapp_enabled: true });
+    expect(disabled.profile.contact).not.toHaveProperty('whatsapp_enabled');
+    const document = composeCvPdfDocument(enabled);
+    expect(document).toEqual(composeCvPdfDocument(disabled));
+    expect(cvPublicWhatsAppPhone(enabled.profile.contact, document.blocks)).toBe('+12025550111');
+    expect(cvPublicWhatsAppPhone(disabled.profile.contact, document.blocks)).toBeUndefined();
+
+    const markdown = cvDocumentMarkdown(document);
+    const sameNumber = markdown.replace(contact.phone, '+1-202-555-0111');
+    const changedNumber = markdown.replace(contact.phone, '+1 (212) 555-0111');
+    const linkedNumber = markdown.replace(contact.phone, `[${contact.phone}](https://example.invalid)`);
+    const readEdited = (edited: string) => cvPublicWhatsAppPhone(
+      enabled.profile.contact,
+      cvDocumentFromMarkdown(edited, 'es', 'classic', false).blocks,
+    );
+    expect(readEdited(sameNumber)).toBe('+12025550111');
+    expect(readEdited(changedNumber)).toBeUndefined();
+    expect(readEdited(linkedNumber)).toBeUndefined();
+    expect(readEdited(markdown.replace(contact.phone, '').replace('Resumen autorizado', contact.phone))).toBeUndefined();
+  });
+
   it.each(CV_PDF_TEMPLATES)(
     'groups selected titles, roles, dates and technology lists in %s',
     (template) => {
