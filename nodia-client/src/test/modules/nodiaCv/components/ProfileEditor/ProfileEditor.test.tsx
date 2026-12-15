@@ -53,6 +53,43 @@ it("adds an optional reference with an accessible phone error and an unchecked P
   }), expect.objectContaining({ requestKey: expect.any(String) }));
 });
 
+it("saves the contact with its country code and keeps the WhatsApp choice separate by language", async () => {
+  await i18n.changeLanguage("es");
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(<ProfileEditor title="Perfil de prueba" values={values} onClose={vi.fn()} onSave={onSave} />);
+
+  const country = screen.getByRole("button", { name: "País / prefijo" });
+  const whatsapp = screen.getByRole("checkbox", { name: "WhatsApp en CV" });
+  const phone = screen.getByRole("textbox", { name: "Teléfono" });
+  expect(country).toHaveTextContent("+56");
+  expect(country).toHaveAccessibleDescription("+56 Chile");
+  expect(whatsapp).not.toBeChecked();
+  await user.click(whatsapp);
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
+  expect(phone).toHaveAccessibleDescription("Escribe un teléfono internacional válido para mostrar WhatsApp.");
+  expect(onSave).not.toHaveBeenCalled();
+  await user.type(phone, "923456789");
+
+  await user.click(screen.getByRole("button", { name: "Agregar Inglés" }));
+  const english = within(screen.getByRole("tabpanel"));
+  const englishPhone = english.getByRole("textbox", { name: "Phone" });
+  expect(english.getByRole("checkbox", { name: "WhatsApp on CV" })).not.toBeChecked();
+  expect(englishPhone).toHaveValue("923456789");
+  await user.clear(englishPhone);
+  await user.paste("+1 (202) 555-0111");
+  expect(englishPhone).toHaveValue("2025550111");
+  expect(english.getByRole("button", { name: "Country / calling code" })).toHaveTextContent("+1");
+
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+    contact: expect.objectContaining({ phone: "+56923456789", whatsapp_enabled: true }),
+    translations: expect.objectContaining({
+      en: expect.objectContaining({ contact: expect.objectContaining({ phone: "+12025550111", whatsapp_enabled: undefined }) }),
+    }),
+  }), expect.any(Object));
+});
+
 describe("ProfileEditor field help", () => {
   it("dismisses help with Escape before triggering the profile discard prompt", async () => {
     const user = userEvent.setup();
@@ -93,6 +130,7 @@ describe("ProfileEditor field help", () => {
     const user = userEvent.setup();
     const profile = {
       ...values,
+      content_language: "en" as const,
       experiences: [{ company: "Example company", position: "Engineer", highlights: [], technologies: [] }],
       projects: [{ name: "Example project", contributions: [], technologies: [] }],
       skill_areas: [{ name: "Web", skills: [] }],
@@ -138,10 +176,13 @@ it("copies the visible language into a new tab and keeps independent unsaved edi
   }} onClose={vi.fn()} onSave={onSave} />);
 
   const spanish = screen.getByRole("tab", { name: "Español" });
+  expect(screen.queryByRole("button", { name: "Quitar Español" })).not.toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Agregar Inglés" }));
   const english = screen.getByRole("tab", { name: "Inglés" });
   expect(english).toHaveAttribute("aria-selected", "true");
-  const job = () => within(screen.getByRole("region", { name: "Experiencia laboral" })).getByRole("textbox", { name: /^Cargo/ });
+  const job = () => screen.getByRole("textbox", { name: /^(Cargo|Position)/ });
+  expect(screen.getByRole("tabpanel")).toHaveAttribute("lang", "en");
+  expect(screen.getByRole("region", { name: "Work experience" })).toBeVisible();
   expect(job()).toHaveValue("Ingeniería");
   await user.clear(job());
   await user.type(job(), "Engineer");
@@ -150,14 +191,66 @@ it("copies the visible language into a new tab and keeps independent unsaved edi
   expect(job()).toHaveValue("Ingeniería");
   await user.click(english);
   expect(job()).toHaveValue("Engineer");
-  await user.click(spanish);
-  await user.click(screen.getByRole("button", { name: "Quitar Español" }));
+  const removeSpanish = screen.getByRole("button", { name: "Quitar Español" });
+  await user.click(removeSpanish);
+  const cancel = within(screen.getByRole("dialog", { name: "Quitar Español" })).getByRole("button", { name: "Cancelar" });
+  expect(cancel).toHaveFocus();
+  await user.click(cancel);
+  await waitFor(() => expect(removeSpanish).toHaveFocus());
+  await waitFor(() => expect(job()).toHaveValue("Engineer"));
+  await user.click(removeSpanish);
+  await user.click(within(screen.getByRole("dialog", { name: "Quitar Español" })).getByRole("button", { name: "Confirmar" }));
+  await waitFor(() => expect(english).toHaveFocus());
+  await waitFor(() => expect(job()).toHaveValue("Engineer"));
   expect(screen.queryByRole("tab", { name: "Español" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Quitar Inglés" })).not.toBeInTheDocument();
-  expect(job()).toHaveValue("Engineer");
 
   await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
   expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
     content_language: "en", translations: {}, experiences: [expect.objectContaining({ position: "Engineer" })],
+  }), expect.any(Object));
+});
+
+it("offers two project statuses, clears the end date when restarted and preserves a legacy project", async () => {
+  await i18n.changeLanguage("es");
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  const legacy = { name: "Sitio antiguo", status: "Publicado", end_month: "2024-12", contributions: [], technologies: [] };
+  render(<ProfileEditor title="Perfil de prueba" values={{ ...values, projects: [legacy] }} onClose={vi.fn()} onSave={onSave} />);
+
+  const projects = screen.getByRole("region", { name: "Proyectos" });
+  await user.click(within(projects).getByRole("button", { name: "Agregar proyecto" }));
+  const [legacyRow, newRow] = projects.querySelectorAll<HTMLElement>("[data-cv-editor-row]");
+  const legacyFields = within(legacyRow);
+  expect(legacyFields.getByRole("button", { name: "Estado" })).toHaveAccessibleDescription(/Publicado/);
+  expect(legacyFields.getByRole("textbox", { name: /^Mes de término/ })).toHaveValue("2024-12");
+
+  const current = within(newRow);
+  await user.type(current.getByRole("textbox", { name: /^Nombre/ }), "Sitio nuevo");
+  const status = current.getByRole("button", { name: "Estado" });
+  expect(status).toHaveTextContent("En progreso");
+  expect(current.queryByRole("textbox", { name: /^Mes de término/ })).not.toBeInTheDocument();
+  await user.click(status);
+  expect(screen.getAllByRole("option")).toHaveLength(2);
+  await user.click(screen.getByRole("option", { name: "Terminado" }));
+  await user.type(current.getByRole("textbox", { name: /^Mes de término/ }), "2025-08");
+  await user.click(status);
+  await user.click(screen.getByRole("option", { name: "En progreso" }));
+  expect(current.queryByRole("textbox", { name: /^Mes de término/ })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("button", { name: "Agregar Inglés" }));
+  const translated = within(screen.getByRole("region", { name: "Projects" }));
+  const englishStatus = translated.getAllByRole("button", { name: "Status" })[1];
+  expect(englishStatus).toHaveTextContent("In progress");
+  await user.click(englishStatus);
+  await user.click(screen.getByRole("option", { name: "Finished" }));
+  await user.type(translated.getAllByRole("textbox", { name: /^End month/ })[1], "2025-08");
+
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+    projects: [expect.objectContaining(legacy), expect.objectContaining({ status: "En progreso", end_month: undefined })],
+    translations: { en: expect.objectContaining({
+      projects: [expect.objectContaining(legacy), expect.objectContaining({ status: "Finished", end_month: "2025-08" })],
+    }) },
   }), expect.any(Object));
 });

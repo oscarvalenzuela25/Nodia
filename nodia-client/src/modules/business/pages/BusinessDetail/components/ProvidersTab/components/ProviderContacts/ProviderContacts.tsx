@@ -37,6 +37,7 @@ import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
 import InputSearch from "../../../../../../../../components/inputs/InputSearch";
 import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
+import { whatsAppClickToChatUrl } from "../../../../../../../../utils/whatsApp";
 import { demoSupplierErrorKey } from "../../../../../../infrastructure/demoSuppliers";
 import { useContactMutations, useContacts } from "./infrastructure/useServices";
 import {
@@ -198,7 +199,7 @@ export default function ProviderContacts({
               t("provider_contacts:whatsapp", {
                 number: phone.number,
               }),
-              `https://wa.me/${phone.number.replace(/\D/g, "")}`,
+              whatsAppClickToChatUrl(phone.number),
               <WhatsAppIcon fontSize="small" sx={{ color: "success.main" }} />,
             )}
           </Box>

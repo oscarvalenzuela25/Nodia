@@ -152,6 +152,12 @@ export class CvContactDto {
   email?: string;
 
   @optionalText(60) phone?: string;
+
+  @ApiPropertyOptional({ type: Boolean, default: false })
+  @present
+  @IsBoolean()
+  whatsapp_enabled?: boolean;
+
   @presentationUrl() linkedin_url?: string;
   @presentationUrl() github_url?: string;
   @presentationUrl() portfolio_url?: string;

@@ -3,6 +3,7 @@ import { Alert, Box, Button, LinearProgress, Stack, Typography } from "@mui/mate
 import { useTranslation } from "react-i18next";
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy, type RenderTask } from "pdfjs-dist/legacy/build/pdf.mjs";
 import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import CvPageNavigation from "../CvPageNavigation";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -77,22 +78,10 @@ export default function PdfCanvasViewer({ buffer, pageCount, onRetry }: CvPdfVie
     </Alert>
   );
   return (
-    <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-      <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", gap: 0.75, flexWrap: "wrap" }}>
-        <Typography role="status" variant="body2">{t("pdf_page_number", { page, total: pageCount })}</Typography>
-        {pageCount > 1 && (
-          <Stack direction="row" sx={{ gap: 0.75, flexWrap: "wrap" }}>
-            <Button variant="outlined" disabled={page === 1} onClick={() => setPage(page - 1)} sx={{ minHeight: 44 }}>
-              {t("previous_page")}
-            </Button>
-            <Button variant="outlined" disabled={page === pageCount} onClick={() => setPage(page + 1)} sx={{ minHeight: 44 }}>
-              {t("next_page")}
-            </Button>
-          </Stack>
-        )}
-      </Stack>
+    <Stack spacing={1.5} useFlexGap sx={{ minWidth: 0 }}>
+      <CvPageNavigation label={t("pdf_pagination")} page={page} pageCount={pageCount} onPageChange={setPage} />
       <Box ref={host} aria-busy={painted !== frame} sx={{
-        width: "100%", maxWidth: 650, mx: "auto", overflow: "hidden", border: 1, borderColor: "divider", borderRadius: 1,
+        width: "100%", maxWidth: 650, alignSelf: "center", overflow: "hidden", border: 1, borderColor: "divider", borderRadius: 1,
         bgcolor: "#fff", aspectRatio: "210 / 297", position: "relative",
       }}>
         {painted !== frame && <LinearProgress aria-label={t("pdf_view_loading")} sx={{ position: "absolute", inset: "0 0 auto" }} />}

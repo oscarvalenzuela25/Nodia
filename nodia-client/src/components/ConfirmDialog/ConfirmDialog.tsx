@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -42,6 +42,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
 
   const titleId = ariaLabelledBy ?? (title ? generatedTitleId : undefined);
   const descId = ariaDescribedBy ?? (message ? generatedDescId : undefined);
+  const cancelRef = useRef<HTMLButtonElement>(null);
 
   const handleDialogClose = (
     _event: object,
@@ -78,6 +79,15 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
       slotProps={{
         paper: {
           elevation: 0,
+        },
+        transition: {
+          onEntered: () => {
+            const button = cancelRef.current;
+            const dialog = button?.closest('[role="dialog"]');
+            if (autoFocusCancel && button && dialog === button.ownerDocument.activeElement) {
+              button.focus();
+            }
+          },
         },
       }}
     >
@@ -122,6 +132,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
 
       <DialogActionsContainer sx={additionalActions ? { "& button": { minHeight: 44 } } : undefined}>
         <CancelButton
+          ref={cancelRef}
           variant="contained"
           onClick={handleCancel}
           disabled={isLoading || cancelDisabled}

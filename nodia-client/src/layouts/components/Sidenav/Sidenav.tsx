@@ -49,6 +49,7 @@ import type { SidenavItem } from "./types";
 import { activeNavigationItem } from "../../../routes/activeNavigationItem";
 import { isDemoPreviewEnabled } from "../../../routes/demoPolicy";
 import { demoNavigationGroups, getDemoDestinationIcon } from "../../demoNavigation";
+import { NODIA_TEACHER_ROUTE } from "../../../modules/teacher/constants/routes";
 
 const getTranslatedLabel = (
   translates: TranslateItem[] | undefined,
@@ -181,6 +182,9 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
 
   function destinationProps({ href, path }: SidenavItem) {
     if (href) return { component: "a" as const, href };
+    if (path === NODIA_TEACHER_ROUTE) {
+      return { component: Link, to: path, target: "_blank", rel: "noopener noreferrer" };
+    }
 
     if (demo && path) {
       return {

@@ -446,9 +446,26 @@ Inicio con el diálogo habitual.
 ## 8. Idiomas, edición y CV público
 
 **Perfiles.** La cabecera mantiene el nombre de la ficha y la identidad.
-Las pestañas Español e Inglés controlan únicamente los campos localizados.
-Al agregar un idioma se selecciona su copia inicial. Quitar cambia el foco
-al idioma restante. Los errores conservan el formulario y el idioma activo.
+Cada pestaña muestra en su idioma las etiquetas, ayudas y acciones del
+contenido localizado. El botón Agregar idioma se separa de las pestañas y
+selecciona la nueva variante. El botón tiene 12 px libres debajo en la fila
+horizontal y en la fila apilada.
+Cuando hay dos idiomas, cada pestaña tiene una X.
+La confirmación retira la variante del borrador y pasa el foco al idioma
+restante. Guardar aplica el cambio al perfil. Los errores conservan el
+formulario y el idioma activo.
+
+El campo Teléfono agrupa la bandera, el prefijo y el número nacional en un
+solo borde. El selector permite buscar por nombre de país o prefijo. Chile
+(+56) encabeza la lista y queda seleccionado si el número está vacío. Un
+número guardado con prefijo recupera su país. La casilla **WhatsApp en CV**
+habilita WhatsApp para esa variante.
+Arranca desmarcada y requiere un teléfono internacional válido.
+
+Los proyectos nuevos empiezan En progreso. Terminado habilita Mes de término.
+En progreso deja Mes de inicio a todo el ancho. Las etiquetas se muestran en
+el idioma de la variante. Los estados anteriores que requieren revisión
+conservan su texto y fechas hasta que la persona selecciona un estado.
 
 **Generar CV.** CV general toma los idiomas disponibles del perfil. La vista
 previa usa botones de idioma cuando hay dos. CV para oferta muestra el
@@ -456,7 +473,11 @@ selector de idioma sólo con dos variantes, con una opción de ambos. Los
 PDF para el guardado corresponden a la plantilla elegida y cada idioma.
 
 **CV guardados.** El visor indica los idiomas disponibles y permite elegir
-cuál verificar y descargar. Duplicar y sincronizar tienen confirmación.
+cuál verificar y descargar. El PDF se centra en el visor y el paginador único
+queda a la derecha. La X del encabezado y Escape cierran el diálogo. La barra
+diferencia abrir el enlace público, sincronizar y despublicar por jerarquía,
+icono y color. Duplicar y sincronizar tienen confirmación. Tras duplicar,
+se cierra el visor y el listado vuelve a la primera página con el CV nuevo.
 Editar lleva a Generar CV. El modo edición muestra Markdown y una vista
 previa en dos columnas donde caben, y en una en móvil. Cambiar de idioma
 con modificaciones pendientes ofrece guardar o descartar. Si una
@@ -474,19 +495,23 @@ La plantilla tipográfica elegida cambia las fuentes, manteniendo la
 composición del documento. En escritorio,
 la hoja tiene márgenes amplios y encabezados con una columna de contenido
 legible. En móvil se apila y la barra mantiene controles operables. La barra
-incluye idioma condicional, selector de fondo (Salvia, Arena y Bruma),
-modo claro u oscuro, selector de tipografía, ajuste de texto y descargas
-PDF, Markdown y texto. El ajuste va de 90 % a 150 % en pasos de diez
+incluye idioma condicional, selectores Nodia de fondo y tipografía, modo
+claro u oscuro, ajuste de texto y descargas PDF, Markdown y texto.
+El selector de fondo empieza en Bruma en un navegador nuevo. Presenta
+una muestra por fondo y ofrece tantas opciones como temas tiene Nodia.
+El ajuste va de 90 % a 150 % en pasos de diez
 puntos. Fondo, modo y tamaño se recuerdan en ese navegador. La
 descarga de PDF conserva el formato verificado de su plantilla.
-El rótulo Currículum usa una serif sencilla. Fondo y Tipografía usan
-selectores nativos con la misma flecha y el mismo margen interior que
-Descargar en escritorio. A 320 px, la columna de Tipografía da espacio
-para leer el nombre completo de la plantilla.
+Fondo y Tipografía muestran el valor seleccionado y conservan el nombre
+accesible. Cada contacto tiene espacio propio. Correo y teléfono ofrecen un
+botón de copia al final de su fila. El teléfono muestra también la acción de
+WhatsApp si la variante publicada habilitó el número visible. Usa el mismo
+enlace `wa.me` de los contactos de proveedores en Market. LinkedIn,
+GitHub y portafolio abren una pestaña nueva. A 320 px, los controles y el
+documento refluyen dentro de la ventana.
 El estado de carga conserva el espacio del documento y
 la ruta retirada muestra un mensaje propio. El documento delimita el
 idioma y expone encabezados, secciones, listas y enlaces mediante HTML.
 
-Las capturas de mockups y de la aplicación permanecen en
-`output/nodia-cv-multilingual/` del worktree. Los resultados se registran
-en [QA de Nodia CV](../../QA/nodiaCV.md).
+Las capturas permanecen en `output/` del worktree. Los casos se registran en
+[QA de Nodia CV](../../QA/nodiaCV.md).

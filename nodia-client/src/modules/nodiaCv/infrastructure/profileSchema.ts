@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isSupportedCountry, type CountryCode } from "libphonenumber-js/max";
+import { normalizedInternationalPhone, normalizedPhone } from "../../../utils/phoneNumbers";
 
 const required = "nodiaCv:validation.required";
 const maxLength = "nodiaCv:validation.length";
@@ -28,6 +30,25 @@ const referencePhone = name(60).refine(value => {
 }, "nodiaCv:validation.phone");
 const url = optionalValue(z.url({ protocol: /^https?$/, message: invalidUrl }).max(2048, maxLength)
   .refine(value => /^https?:\/\//i.test(value) && !/^https?:\/\/[^/?#]*@/i.test(value), invalidUrl));
+const savedContact = z.object({
+  location: text(), email: optionalEmail, phone: text(60), whatsapp_enabled: z.boolean().optional(),
+  linkedin_url: url, github_url: url, portfolio_url: url,
+});
+const contactDraft = savedContact.extend({
+  phone_country: z.custom<CountryCode>(value => typeof value === "string" && isSupportedCountry(value)).optional(),
+}).transform(({ phone_country, ...contact }, context): z.output<typeof savedContact> => {
+  const draftPhone = contact.phone;
+  const phone = draftPhone && phone_country
+    ? normalizedPhone(phone_country, draftPhone)
+    : draftPhone;
+  const publicPhone = phone && contact.whatsapp_enabled ? normalizedInternationalPhone(phone) : undefined;
+  if (contact.whatsapp_enabled && !publicPhone) {
+    context.addIssue({ code: "custom", path: ["phone"], message: "nodiaCv:invalid_whatsapp_phone" });
+  } else if (draftPhone && !phone) {
+    context.addIssue({ code: "custom", path: ["phone"], message: "nodiaCv:invalid_contact_phone" });
+  }
+  return { ...contact, phone: publicPhone ?? phone, whatsapp_enabled: contact.whatsapp_enabled || undefined };
+});
 const experienceStatus = z.union([z.literal(""), z.enum(["current", "finished"])]).optional().transform(value => value || undefined);
 const linesSchema = (length: number) => z.array(name(length)).max(30, limitLines);
 const editLinesSchema = (length: number) => {
@@ -42,7 +63,9 @@ function datesInOrder(start: string | undefined, end: string | undefined) {
   return !start || !end || start <= end;
 }
 
-function profileLocaleSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<string | undefined>>(makeLines: (length: number) => Lines, id: Id) {
+function profileLocaleSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<string | undefined>, Contact extends z.ZodType>(
+  makeLines: (length: number) => Lines, id: Id, contact: Contact,
+) {
   const lines = makeLines(500);
   const skills = makeLines(100);
   const entry = { id };
@@ -65,10 +88,7 @@ function profileLocaleSchema<Lines extends z.ZodType<string[]>, Id extends z.Zod
   return z.object({
     professional_title: text(), second_title: text(), summary: text(4000),
     main_stack: skills,
-    contact: z.object({
-      location: text(), email: optionalEmail, phone: text(60),
-      linkedin_url: url, github_url: url, portfolio_url: url,
-    }),
+    contact,
     experiences: collection(experienceSchema),
     projects: collection(projectSchema),
     skill_areas: collection(z.object({ ...entry, name: name(), skills })),
@@ -83,11 +103,12 @@ function profileLocaleSchema<Lines extends z.ZodType<string[]>, Id extends z.Zod
   });
 }
 
-function profileSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<string | undefined>>(
+function profileSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<string | undefined>, Contact extends z.ZodType>(
   makeLines: (length: number) => Lines,
   id: Id,
+  contact: Contact,
 ) {
-  const locale = profileLocaleSchema(makeLines, id);
+  const locale = profileLocaleSchema(makeLines, id, contact);
   const strictLocale = locale.strict();
   return z.object({
     profile_name: name(120), full_name: name(),
@@ -105,7 +126,7 @@ function profileSchema<Lines extends z.ZodType<string[]>, Id extends z.ZodType<s
 const localeByteLimit = 96 * 1024;
 const fitsLocale = (value: object) => new TextEncoder().encode(JSON.stringify(value)).byteLength <= localeByteLimit;
 
-export const profileEditorSchema = profileSchema(editLinesSchema, z.uuidv4().optional()).refine(
+export const profileEditorSchema = profileSchema(editLinesSchema, z.uuidv4().optional(), contactDraft).refine(
   ({ translations, ...primary }) => fitsLocale(primary)
     && Object.values(translations ?? {}).every(locale => !locale || fitsLocale({
       profile_name: primary.profile_name, full_name: primary.full_name, ...locale,
@@ -113,7 +134,7 @@ export const profileEditorSchema = profileSchema(editLinesSchema, z.uuidv4().opt
   { path: ["root"], message: "nodiaCv:profile_too_large" },
 );
 
-const profileRecordData = profileSchema(linesSchema, z.uuidv4());
+const profileRecordData = profileSchema(linesSchema, z.uuidv4(), savedContact);
 export const profileRecordSchema = z.intersection(profileRecordData, z.object({
   id: z.uuidv4(), revision: z.int().positive(), schema_version: z.literal(1),
   created_at: z.string(), updated_at: z.string(),

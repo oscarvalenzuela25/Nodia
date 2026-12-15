@@ -17,6 +17,7 @@ import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../
 import CvSavedTemplatePreview from "../../components/CvSavedVersions/CvSavedTemplatePreview";
 import CvVersionLanguageSelect from "../../components/CvSavedVersions/CvVersionLanguageSelect";
 import CvVersionRenameButton from "../../components/CvSavedVersions/CvVersionRenameButton";
+import { versionActionPanel, versionPanelButton } from "../../components/CvSavedVersions/styles";
 import { cvVersionLabel } from "../../components/CvSavedVersions/versionPresentation";
 import CvVersionNameDialog from "../../components/CvVersionNameDialog";
 import { DemoCvPdfError } from "../../infrastructure/demoCvPdfDocument";
@@ -186,6 +187,11 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit }: Props)
       if (!signal.aborted && canUseDemoData()) {
         setContentAction(undefined);
         sileo.success({ title: t(`version_actions.${contentAction.kind}_done`) });
+        if (contentAction.kind === "duplicate") {
+          setPage(1);
+          setOpened(undefined);
+          requestAnimationFrame(() => heading.current?.focus());
+        }
       }
     } catch (error) {
       if (!signal.aborted && canUseDemoData()) {
@@ -264,16 +270,15 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit }: Props)
               disabled={detailBusy || !saved || Boolean(detailError)} onClick={() => askContentAction("duplicate")}>
               {t("version_actions.duplicate")}
             </Button>
-            <Button variant="outlined" color="inherit" sx={profileAction}
-              disabled={content.isPending} onClick={() => setOpened(undefined)}>{t("core:close")}</Button>
           </Stack>}>
           {detail.isLoading && <Skeleton loading name="demo-cv-version"><Paper variant="outlined" sx={{ height: 148 }} /></Skeleton>}
           {detailError && <Alert severity="error" action={<Button variant="outlined" color="inherit" disabled={detailBusy}
             onClick={() => { void detail.refetch(); }}>{t("core:retry")}</Button>}>{t(detailError)}</Alert>}
           {saved && !detailError && (
             <Stack spacing={2} sx={{ minWidth: 0 }}>
-              <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" } }}>
-                <Button variant="outlined" startIcon={<SyncOutlined />} sx={profileAction}
+              <Stack direction={{ xs: "column", sm: "row" }} useFlexGap
+                sx={[versionActionPanel, { alignItems: { sm: "center" } }]}>
+                <Button variant="outlined" startIcon={<SyncOutlined />} sx={versionPanelButton}
                   disabled={detailBusy} onClick={() => askContentAction("sync")}>{t("version_actions.sync")}</Button>
                 <Typography variant="body2" color="text.secondary">
                   {syncTime ? t("version_actions.synced_at", { date: syncTime }) : t("version_actions.never_synced")}

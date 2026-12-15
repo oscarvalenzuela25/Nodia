@@ -4,8 +4,6 @@ import { useTheme } from "@mui/material/styles";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
-import NavigateBeforeOutlined from "@mui/icons-material/NavigateBeforeOutlined";
-import NavigateNextOutlined from "@mui/icons-material/NavigateNextOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -20,6 +18,7 @@ import { cvVersionLanguages, cvVersionsPageSize, deleteCvVersion, listCvVersions
 import { profileAccessDenied, useProfileScope } from "../../infrastructure/profiles";
 import { cvHttpStatus } from "../../infrastructure/useCvGenerationWorkflow";
 import { cvPrimaryHover } from "../CvGeneration/styles";
+import CvPageNavigation from "../CvPageNavigation";
 import CvVersionNameDialog from "../CvVersionNameDialog";
 import CvSavedVersionDetail from "./CvSavedVersionDetail";
 import CvVersionRenameButton from "./CvVersionRenameButton";
@@ -79,13 +78,18 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit }: 
       ?? row?.querySelector<HTMLElement>("button:not([disabled])");
     (candidate ?? emptyAction.current ?? heading.current)?.focus();
     focusPending.current = undefined;
-  }, [busy, data]);
+  }, [busy, data, opened]);
 
   const onDetailMissing = useCallback(() => {
     setOpened(null);
     focusPending.current = { id: null, action: "open" };
     void cache.invalidateQueries({ queryKey: scope.concat("versions") });
   }, [cache, scope]);
+  const onDuplicate = () => {
+    focusPending.current = { id: null, action: "open" };
+    setPage(1);
+    setOpened(null);
+  };
   const requestRemoval = (version: CvVersionSummary) => {
     setDeleteError(null);
     setTarget(version);
@@ -251,18 +255,12 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit }: 
         </TableContainer>
       ))}
       {pages > 1 && (
-        <Stack component="nav" aria-label={t("versions_pagination")} direction="row" sx={{ alignItems: "center", justifyContent: "flex-end", gap: 1 }}>
-          <Typography variant="body2" aria-live="polite">{t("page_count", { page, pages })}</Typography>
-          <IconButton sx={touch} aria-label={t("previous_page")} disabled={busy || page <= 1} onClick={() => setPage(page - 1)}>
-            <NavigateBeforeOutlined />
-          </IconButton>
-          <IconButton sx={touch} aria-label={t("next_page")} disabled={busy || page >= pages} onClick={() => setPage(page + 1)}>
-            <NavigateNextOutlined />
-          </IconButton>
-        </Stack>
+        <CvPageNavigation label={t("versions_pagination")} page={page} pageCount={pages}
+          disabled={busy} onPageChange={setPage} />
       )}
       {opened && <CvSavedVersionDetail key={opened.id} target={opened} onClose={() => setOpened(null)}
-        onMissing={onDetailMissing} onDelete={() => requestRemoval(opened)} onDenial={onDenial} onEdit={onEdit} />}
+        onMissing={onDetailMissing} onDuplicate={onDuplicate}
+        onDelete={() => requestRemoval(opened)} onDenial={onDenial} onEdit={onEdit} />}
       {renaming && (
         <CvVersionNameDialog mode="rename" initialName={cvVersionLabel(renaming, t)} busy={renameBusy}
           fieldError={renameConflict ? t("version_name_conflict") : null}

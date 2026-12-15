@@ -9,6 +9,7 @@ import type {
   NodiaCvProfileLocale,
 } from '../types/nodia-cv-profile.types.js';
 import { nodiaCvProfileError } from './nodia-cv-profile-errors.js';
+import { cvInternationalPhone } from './nodia-cv-phone.js';
 
 function checkDates(
   field: string,
@@ -66,13 +67,21 @@ function readLocale(input: LocaleInput, path = '') {
     additional_sections,
     work_references,
   } = input;
+  const { whatsapp_enabled, ...contactFields } = contact ?? {};
+  if (whatsapp_enabled === true && !cvInternationalPhone(contactFields.phone)) {
+    nodiaCvProfileError('invalid_whatsapp_phone', `${path}contact.phone`);
+  }
+
   return {
     professional_title: professional_title || undefined,
     data: normalizedFields({
       second_title,
       summary,
       main_stack: main_stack ?? [],
-      contact: normalizedFields(contact ?? {}),
+      contact: normalizedFields({
+        ...contactFields,
+        ...(whatsapp_enabled === true ? { whatsapp_enabled } : {}),
+      }),
       experiences: (experiences ?? []).map((row) =>
         normalizedFields({
           ...row,

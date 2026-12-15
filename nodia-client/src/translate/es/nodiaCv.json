@@ -59,6 +59,7 @@
   "profile_language_tabs": "Idioma del perfil",
   "profile_add_language": "Agregar {{language}}",
   "profile_remove_language": "Quitar {{language}}",
+  "profile_remove_language_confirm": "Se quitarán de este perfil los datos en {{language}} al guardar. Los datos del otro idioma se conservarán.",
   "profile_repeated_language": "El idioma principal ya tiene su propia versión.",
   "invalid_profile_language": "Revisa los idiomas del perfil.",
   "duplicate_profile": "Duplicar perfil",
@@ -147,7 +148,7 @@
   "pdf_external_import_pending": "Importación en ATS externo pendiente de verificar.",
   "pdf_view_failed": "No se pudo cargar el visor. Puedes reintentar, leer el texto extraído o descargar el PDF comprobado.",
   "pdf_view_loading": "Cargando página del PDF",
-  "pdf_page_number": "Página {{page}} de {{total}}",
+  "pdf_pagination": "Páginas del PDF",
   "pdf_page_image": "Página {{page}} del PDF",
   "pdf_integrity_failed": "El archivo recibido no coincide con el PDF comprobado. Vuelve a intentar la lectura.",
   "pdf_not_found": "El artefacto PDF ya no está disponible.",
@@ -183,7 +184,7 @@
     "contact": {
       "location": "Indica la ciudad y el país que quieres mostrar en el CV.",
       "email": "Escribe el correo en el que quieres recibir mensajes sobre postulaciones.",
-      "phone": "Escribe el número en el que quieres recibir llamadas, incluido el prefijo del país.",
+      "phone": "Elige el prefijo del país y escribe el número en el que quieres recibir llamadas.",
       "linkedin_url": "Pega el enlace completo a tu perfil público de LinkedIn.",
       "github_url": "Pega el enlace completo a tu perfil de GitHub.",
       "portfolio_url": "Pega el enlace al sitio donde presentas tus proyectos o tu trabajo."
@@ -201,9 +202,9 @@
     "projects": {
       "name": "Escribe el nombre con el que quieres presentar el proyecto en tu CV.",
       "role": "Indica tu rol o el área del proyecto en que participaste.",
-      "status": "Describe la situación del proyecto, como «En desarrollo», «Publicado» o «Finalizado».",
+      "status": "Elige «En progreso» si el proyecto sigue en marcha o «Terminado» si ya concluyó.",
       "start_month": "Indica el año y mes en que empezaste a trabajar en el proyecto, por ejemplo 2025-02.",
-      "end_month": "Indica cuándo terminó el proyecto. Déjalo vacío si todavía sigue en marcha.",
+      "end_month": "Indica el año y mes en que terminó el proyecto.",
       "url": "Pega un enlace que otras personas puedan abrir, como una demostración o un repositorio público.",
       "validation_context": "Describe qué problema resuelve el proyecto, para quién lo hiciste y cómo lo usaste o probaste.",
       "contributions": "Describe lo que hiciste en el proyecto, una contribución por línea.",
@@ -268,6 +269,9 @@
     "generate": "Generar CV",
     "saved": "CV guardados"
   },
+  "profile_show_whatsapp": "WhatsApp en CV",
+  "invalid_contact_phone": "Escribe un teléfono válido para el prefijo seleccionado.",
+  "invalid_whatsapp_phone": "Escribe un teléfono internacional válido para mostrar WhatsApp.",
   "validation": {
     "required": "Completa este campo.",
     "length": "El texto supera la longitud permitida.",
@@ -282,6 +286,12 @@
     "current": "Actual",
     "finished": "Finalizado",
     "unspecified": "Sin indicar"
+  },
+  "project_status": {
+    "in_progress": "En progreso",
+    "finished": "Terminado",
+    "choose": "Selecciona un estado",
+    "previous": "Estado guardado anteriormente: {{status}}"
   },
   "sections": {
     "contact": "Contacto",

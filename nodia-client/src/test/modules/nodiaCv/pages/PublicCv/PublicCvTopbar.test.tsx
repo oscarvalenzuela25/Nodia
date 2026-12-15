@@ -1,9 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import PublicCvTopbar from "../../../../../modules/nodiaCv/pages/PublicCv/PublicCvTopbar";
-import type { PublicCvBackground } from "../../../../../modules/nodiaCv/pages/PublicCv/appearance";
+import { themePresets } from "@nodia/ui-preferences/presets";
+import { readPublicCvBackground } from "../../../../../modules/nodiaCv/pages/PublicCv/appearance";
 import type { CvPdfTemplate } from "../../../../../modules/nodiaCv/infrastructure/pdfVersions";
 
 describe("PublicCvTopbar", () => {
@@ -31,7 +32,7 @@ describe("PublicCvTopbar", () => {
   it("changes background, typeface and text size independently through keyboard-operable controls", async () => {
     const user = userEvent.setup();
     function Reader() {
-      const [background, changeBackground] = useState<PublicCvBackground>("sage");
+      const [background, changeBackground] = useState(() => readPublicCvBackground(null));
       const [template, changeTemplate] = useState<CvPdfTemplate>("editorial");
       const [textSize, changeTextSize] = useState(100);
       return (
@@ -42,15 +43,29 @@ describe("PublicCvTopbar", () => {
     }
     render(<Reader />);
 
-    const background = screen.getByRole("combobox", { name: "Background" });
-    const typeface = screen.getByRole("combobox", { name: "Typeface" });
+    const background = screen.getByRole("button", { name: "Background" });
+    const typeface = screen.getByRole("button", { name: "Typeface" });
     const decrease = screen.getByRole("button", { name: "Decrease text size" });
     const increase = screen.getByRole("button", { name: "Increase text size" });
 
-    await user.selectOptions(background, "sand");
-    expect(typeface).toHaveValue("editorial");
-    await user.selectOptions(typeface, "classic");
-    expect(background).toHaveValue("sand");
+    expect(screen.queryByText("Background")).not.toBeInTheDocument();
+    expect(screen.queryByText("Typeface")).not.toBeInTheDocument();
+    expect(background).toHaveTextContent("Mist");
+    background.focus();
+    await user.keyboard("{Enter}");
+    const presets = within(screen.getByRole("listbox"));
+    expect(presets.getAllByRole("option")).toHaveLength(themePresets.length);
+    expect(presets.getByRole("option", { name: "Mist", selected: true })).toBeVisible();
+    await user.type(screen.getByRole("textbox", { name: "Search backgrounds" }), "ocean");
+    expect(presets.getAllByRole("option")).toHaveLength(1);
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(background).toHaveFocus();
+    expect(background).toHaveTextContent("Ocean Breeze");
+    expect(typeface).toHaveTextContent("Editorial");
+    await user.click(typeface);
+    await user.click(screen.getByRole("option", { name: "Classic" }));
+    expect(typeface).toHaveFocus();
+    expect(background).toHaveTextContent("Ocean Breeze");
     expect(screen.getByRole("status")).toHaveTextContent("100%");
 
     decrease.focus();
@@ -60,7 +75,14 @@ describe("PublicCvTopbar", () => {
     for (let step = 0; step < 6; step += 1) await user.click(increase);
     expect(screen.getByRole("status")).toHaveTextContent("150%");
     expect(increase).toBeDisabled();
-    expect(typeface).toHaveValue("classic");
-    expect(background).toHaveValue("sand");
+    expect(typeface).toHaveTextContent("Classic");
+    expect(background).toHaveTextContent("Ocean Breeze");
+  });
+
+  it("restores reader and catalog preferences and falls back to Mist for an unknown ID", () => {
+    expect(readPublicCvBackground("old-value")).toBe("mist");
+    expect(readPublicCvBackground("sage")).toBe("sage");
+    expect(readPublicCvBackground("sand")).toBe("sand");
+    expect(readPublicCvBackground("ocean-breeze")).toBe("ocean-breeze");
   });
 });
