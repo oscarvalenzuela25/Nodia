@@ -1,4 +1,3 @@
-import type { Buffer } from "node:buffer";
 import { create as readFont, type Font } from "fontkit";
 import PDFDocument from "pdfkit";
 import sansRegularUrl from "../assets/pdf/DejaVuSans.woff2?url";
@@ -54,8 +53,7 @@ function loadFont(name: FontName) {
     const response = await fetch(fontUrls[name], { credentials: "omit" });
     if (!response.ok) throw new DemoCvPdfError("pdf_render_failed");
     const bytes = new Uint8Array(await response.arrayBuffer());
-    // FontKit accepts Uint8Array in the browser; its declaration still names Buffer.
-    const font = readFont(bytes as Buffer<ArrayBuffer>);
+    const font = readFont(bytes);
     if (!("hasGlyphForCodePoint" in font)) throw new DemoCvPdfError("pdf_render_failed");
     return { bytes, font };
   })().catch((error: unknown) => {

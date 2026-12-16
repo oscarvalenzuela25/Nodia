@@ -178,7 +178,7 @@ describe.shuffle('random order', () => {
 
 ## Configurar workers
 
-En Vitest 4, `maxWorkers` e `isolate` son opciones de `test`. Elegir el pool y ajustar concurrencia según el entorno medido. [Migración a Vitest 4](https://vitest.dev/guide/migration.html).
+En Vitest 5, `maxWorkers` e `isolate` son opciones de `test`. Elegir el pool y ajustar concurrencia según el entorno medido. [Migración a Vitest 5](https://vitest.dev/guide/migration/).
 
 ```ts
 defineConfig({

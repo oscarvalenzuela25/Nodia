@@ -6,6 +6,8 @@ import { AxiosError, AxiosHeaders } from "axios";
 import type { InternalAxiosRequestConfig } from "axios";
 import { MemoryRouter, useNavigate } from "react-router";
 import { useEffect } from "react";
+import { ThemeProvider } from "@mui/material/styles";
+import { mobileTestTheme } from "../../../../utils/mobileTestTheme";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NodiaAI from "../../../../../modules/nodiaAi/pages/NodiaAI";
 import { mainInstance } from "../../../../../config/api";
@@ -94,7 +96,9 @@ function Navigation() {
   return null;
 }
 function openPage() {
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/nodia-ai?chat=${chatId}`]}><Navigation /><NodiaAI /></MemoryRouter></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/nodia-ai?chat=${chatId}`]}><Navigation /><NodiaAI /></MemoryRouter></QueryClientProvider>, {
+    wrapper: ({ children }) => <ThemeProvider theme={mobileTestTheme}>{children}</ThemeProvider>,
+  });
 }
 async function readyComposer() {
   const input = await screen.findByRole("textbox", {name: "Mensaje"});

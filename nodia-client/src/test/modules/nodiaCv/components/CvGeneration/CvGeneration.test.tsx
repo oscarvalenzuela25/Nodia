@@ -9,7 +9,7 @@ import { mainInstance } from "../../../../../config/api";
 import CvGeneration from "../../../../../modules/nodiaCv/components/CvGeneration/CvGeneration";
 import type { CvGenerationInput } from "../../../../../modules/nodiaCv/infrastructure/generationSchema";
 import { cvAddProfileLanguage, cvProfileForLanguage } from "../../../../../modules/nodiaCv/infrastructure/profileLocales";
-import { emptyProfile, profileRecordSchema } from "../../../../../modules/nodiaCv/infrastructure/profileSchema";
+import { emptyProfile, profileEditorValues, profileRecordSchema } from "../../../../../modules/nodiaCv/infrastructure/profileSchema";
 import useAuthStore from "../../../../../store/authStore";
 import i18n from "../../../../../translate";
 
@@ -154,7 +154,8 @@ describe("CV from a saved profile", () => {
 
 describe("Bilingual offer admission", () => {
   it("recovers a late Spanish receipt from the English preview and sends only the remaining language", async () => {
-    const bilingual = profileRecordSchema.parse({ ...profile, ...cvAddProfileLanguage(profile, "en") });
+    const form = profileEditorValues(profileRecordSchema.parse(profile));
+    const bilingual = profileRecordSchema.parse({ ...profile, ...cvAddProfileLanguage(form, "en") });
     const selection = { connection_id: "53", mode: "api_key", model_id: "fixture-model", effort_id: "medium" } as const;
     const receiptIds = { es: "79c98259-dc85-4e88-b60d-16e858957a09", en: "0eb97453-0027-44fa-bb0b-a48564869fc8" };
     const attempts: CvGenerationInput[] = [];

@@ -1575,7 +1575,14 @@ describe("ProductInvoiceImport Component", () => {
     }));
   });
 
-  it("renders image preview inside dropzone for images, PDF icon for PDFs, and overwrites when a new file is uploaded", async () => {
+  it("renders image preview inside dropzone for images, PDF icon for PDFs, and overwrites when a new file is uploaded", async ({ onTestFinished }) => {
+    const preview = "blob:http://localhost/invoice-preview";
+    const createPreview = vi.spyOn(URL, "createObjectURL").mockReturnValue(preview);
+    const revokePreview = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    onTestFinished(() => {
+      createPreview.mockRestore();
+      revokePreview.mockRestore();
+    });
     renderWithClient(
       <ProductInvoiceImport
         businessId="biz-123"
@@ -1595,7 +1602,7 @@ describe("ProductInvoiceImport Component", () => {
 
     // Image preview is rendered
     const previewImg = screen.getByRole("img", { name: "factura-foto.png" });
-    expect(previewImg).toBeInTheDocument();
+    expect(previewImg).toHaveAttribute("src", preview);
     expect(screen.getByText(/Factura cargada: factura-foto.png/i)).toBeInTheDocument();
 
     // 2. Upload PDF to overwrite
@@ -1607,6 +1614,7 @@ describe("ProductInvoiceImport Component", () => {
     // Image preview is gone and replaced by PDF file
     expect(screen.queryByRole("img", { name: "factura-foto.png" })).not.toBeInTheDocument();
     expect(screen.getByText(/Factura cargada: factura-doc.pdf/i)).toBeInTheDocument();
+    expect(revokePreview).toHaveBeenCalledWith(preview);
   });
 
   it("applies the individual product creation design and bidirectional automatic recalculation in the extracted item edit modal", async () => {

@@ -1,5 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { ThemeProvider } from "@mui/material/styles";
+import { mobileTestTheme } from "../utils/mobileTestTheme";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
 import type { ReactNode } from "react";
@@ -27,7 +29,9 @@ function openRoute() {
     { path: "/login", element: <p>Sign in</p> },
     { path: "/", element: <p>Home page</p> },
   ], { initialEntries: [NODIA_AI_ROUTE] });
-  render(<QueryClientProvider client={queryClient}><RouterProvider router={testRouter} /></QueryClientProvider>);
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={testRouter} /></QueryClientProvider>, {
+    wrapper: ({ children }) => <ThemeProvider theme={mobileTestTheme}>{children}</ThemeProvider>,
+  });
 }
 function adapter(assigned: boolean, roles: string[] = []) {
   const transport = vi.fn(async config => ({

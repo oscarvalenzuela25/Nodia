@@ -20,7 +20,7 @@ export default function ThemePresetSelector() {
       <SharedThemePresetSelector
         themeId={themeId}
         themeType={themeType}
-        translate={(key, options) => t(key, options)}
+        translate={(key, options) => t(key, options ?? {})}
         onChangeTheme={changeTheme}
         onThemeSaved={() => sileo.success({ title: t("theme_changed"), styles: feedbackStyles })}
         onThemeSaveError={() => sileo.error({ title: t("theme_save_error"), styles: feedbackStyles })}

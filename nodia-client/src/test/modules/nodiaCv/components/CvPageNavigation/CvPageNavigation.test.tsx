@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import CvPageNavigation from "../../../../../modules/nodiaCv/components/CvPageNavigation";
 import i18n from "../../../../../translate";
 
-const t = (key: string, options?: { page: number; pages: number }) => i18n.t(`nodiaCv:${key}`, options);
+const t = (key: string, options?: { page: number; pages: number }) => i18n.t(`nodiaCv:${key}`, options ?? {});
 
 function ViewerPagination() {
   const [page, setPage] = useState(1);
