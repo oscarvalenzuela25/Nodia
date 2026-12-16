@@ -781,6 +781,11 @@ despliegue por esta entrega. [Evidencia](../evidence/teacher-ai-selection-first-
 
 ## Interfaz y rendimiento
 
+[Plan 121 · Migración editorial de Nodia DB y Nodia base](121-editorial-ui-migration-plan.md)
+documenta el sistema visual y los cambios por vista, pestaña, modal y drawer.
+El primer paso es levantar la línea base del editor de Nodia DB antes de
+migrar el tema y las superficies de Nodia base.
+
 **Evolución UX/UI de NodiaAI — implementación local2026-11-15:**
 [Plan107§11](107-nodia-ai-ux-ui-upgrade-plan.md#11-implementación-local-solicitada-en-la-misma-rama--2026-11-15)
 y [evidencia](../evidence/nodia-ai-ux-upgrade-20261115.md) registran workspace
