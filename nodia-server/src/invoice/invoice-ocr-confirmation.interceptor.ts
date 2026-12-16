@@ -11,12 +11,12 @@ import { MAX_INVOICE_FILE_BYTES } from './invoice-file-validation.js';
 
 const OcrFileParser = FileInterceptor('file', {
   limits: {
-    fieldSize: MAX_OCR_COMMAND_BYTES + 1,
-    fileSize: MAX_INVOICE_FILE_BYTES + 1,
+    fieldSize: MAX_OCR_COMMAND_BYTES,
+    fileSize: MAX_INVOICE_FILE_BYTES,
     fieldNameSize: 32,
     files: 1,
     fields: 1,
-    parts: 3,
+    parts: 2,
   },
 });
 

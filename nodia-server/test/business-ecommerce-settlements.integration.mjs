@@ -266,7 +266,7 @@ async function admission(source, worker, { a, b, milk, bread, from, cutoff }) {
   expectResponse(await admin.summary(orders, b.shop.actor), 404);
   expectResponse(await admin.upload(file, { account: b.connection.connectionId }), 404);
   expectResponse(await admin.upload(file, { formAccount: b.connection.connectionId }), 400);
-  expectResponse(await admin.upload('x'.repeat(1024 * 1024 + 1)), 413);
+  expectResponse(await admin.upload('x'.repeat(1024 * 1024 + 1)), 413, 'INPUT_TOO_LARGE');
   assert.deepEqual(expectResponse(await admin.imports({})).items, []);
   await grant(a.shop, ['finance:read', 'settlements:import']);
   const key = randomUUID();

@@ -18,8 +18,8 @@ export const PRODUCT_IMAGE_MULTIPART_LIMITS = {
   fileSize: PRODUCT_IMAGE_LIMITS.sourceBytes,
   files: 1,
   fields: 0,
-  // Busboy emits partsLimit on reaching the threshold.
-  parts: 2,
+  // Multer applies the part limit to the whole multipart form.
+  parts: 1,
 };
 
 let activeDecoders = 0;
