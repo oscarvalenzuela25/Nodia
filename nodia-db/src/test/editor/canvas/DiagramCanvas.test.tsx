@@ -71,20 +71,23 @@ async function setup(options?: CanvasOptions, {
     setOptions: (options: CanvasOptions) => rerender(view(options)) };
 }
 
+// jsdom registers one active mouse pointer. Dispatch the synthetic gesture on that pointer.
+const mousePointerId = 1;
+
 it("drags from the table title and commits one move after release", async () => {
   const { onMove } = await setup();
   const title = screen.getByRole("button", { name: "Select orders" });
   expect(screen.queryByRole("button", { name: "Move orders with the arrow keys" })).toBeNull();
-  fireEvent.pointerDown(title, { pointerId: 4, clientX: 21, clientY: 30, button: 0 });
-  fireEvent.pointerMove(title, { pointerId: 4, clientX: 41, clientY: 35 });
+  fireEvent.pointerDown(title, { pointerId: mousePointerId, clientX: 21, clientY: 30, button: 0 });
+  fireEvent.pointerMove(title, { pointerId: mousePointerId, clientX: 41, clientY: 35 });
   expect(onMove).not.toHaveBeenCalled();
-  fireEvent.pointerCancel(title, { pointerId: 4 });
-  fireEvent.pointerUp(title, { pointerId: 4, clientX: 51, clientY: 50 });
+  fireEvent.pointerCancel(title, { pointerId: mousePointerId });
+  fireEvent.pointerUp(title, { pointerId: mousePointerId, clientX: 51, clientY: 50 });
   expect(onMove).not.toHaveBeenCalled();
 
-  fireEvent.pointerDown(title, { pointerId: 5, clientX: 21, clientY: 30, button: 0 });
-  fireEvent.pointerMove(title, { pointerId: 5, clientX: 40, clientY: 31 });
-  fireEvent.pointerUp(title, { pointerId: 5, clientX: 51, clientY: 50 });
+  fireEvent.pointerDown(title, { pointerId: mousePointerId, clientX: 21, clientY: 30, button: 0 });
+  fireEvent.pointerMove(title, { pointerId: mousePointerId, clientX: 40, clientY: 31 });
+  fireEvent.pointerUp(title, { pointerId: mousePointerId, clientX: 51, clientY: 50 });
   expect(onMove).toHaveBeenCalledExactlyOnceWith([{ entity: { kind: "table", id: 1 }, x: 30, y: 20 }]);
 });
 
@@ -149,7 +152,7 @@ it("uses one grid in the workspace and removes it when the grid preference is di
     viewport: { ...document.viewport, zoom: 0.5 },
   });
 
-  expect(gridHost.firstElementChild).toHaveStyle({ backgroundSize: "12px 12px" });
+  expect(gridHost.firstElementChild).toHaveStyle("background-size: 12px 12px");
   expect(gridHost.childElementCount).toBe(1);
 
   setOptions({ showGrid: false });
@@ -162,14 +165,14 @@ it("holds Space to pan a drag over a table and releases it before moving the nod
   const title = screen.getByRole("button", { name: "Select orders" });
   frame.focus();
   expect(fireEvent.keyDown(frame, { key: " " })).toBe(false);
-  fireEvent.pointerDown(title, { pointerId: 7, clientX: 20, clientY: 30, button: 0 });
-  fireEvent.pointerUp(title, { pointerId: 7, clientX: 50, clientY: 50 });
+  fireEvent.pointerDown(title, { pointerId: mousePointerId, clientX: 20, clientY: 30, button: 0 });
+  fireEvent.pointerUp(title, { pointerId: mousePointerId, clientX: 50, clientY: 50 });
   expect(onViewportChange).toHaveBeenCalledExactlyOnceWith({ ...document.viewport, pan: { x: -30, y: -20 } });
   expect(onMove).not.toHaveBeenCalled();
 
   fireEvent.keyUp(frame, { key: " " });
-  fireEvent.pointerDown(title, { pointerId: 8, clientX: 20, clientY: 30, button: 0 });
-  fireEvent.pointerUp(title, { pointerId: 8, clientX: 50, clientY: 50 });
+  fireEvent.pointerDown(title, { pointerId: mousePointerId, clientX: 20, clientY: 30, button: 0 });
+  fireEvent.pointerUp(title, { pointerId: mousePointerId, clientX: 50, clientY: 50 });
   expect(onMove).toHaveBeenCalledExactlyOnceWith([{ entity: { kind: "table", id: 1 }, x: 30, y: 20 }]);
 });
 
@@ -199,8 +202,8 @@ it("reveals the hovered table's endpoints during a captured connection drag", as
   const original = Object.getOwnPropertyDescriptor(owner, "elementFromPoint");
   let hit: Element | null = targetTitle;
   Object.defineProperty(owner, "elementFromPoint", { configurable: true, value: () => hit });
-  const origin = { pointerId: 7, clientX: 210, clientY: 55, button: 0 };
-  const destination = { pointerId: 7, clientX: 420, clientY: 105 };
+  const origin = { pointerId: mousePointerId, clientX: 210, clientY: 55, button: 0 };
+  const destination = { pointerId: mousePointerId, clientX: 420, clientY: 105 };
   try {
     fireEvent.pointerDown(source, origin);
     fireEvent.pointerMove(source, destination);
