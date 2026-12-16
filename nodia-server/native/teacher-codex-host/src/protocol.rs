@@ -2,6 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use std::fmt::Write as _;
 use std::io::{BufRead, Write};
 
 pub const SOURCE_COMMIT: &str = "979011409de0a60b52f179721948e65531d26144";
@@ -76,7 +77,12 @@ impl Request {
 }
 
 pub fn hash(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    let digest = Sha256::digest(bytes);
+    let mut hex = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        write!(&mut hex, "{byte:02x}").expect("writing to a String is infallible");
+    }
+    hex
 }
 
 pub fn capabilities() -> Value {

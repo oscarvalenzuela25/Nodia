@@ -38,6 +38,7 @@ class AttachmentDecoderTests(unittest.TestCase):
 
     def test_pdf_pages_encryption_and_active_document_actions(self):
         from pypdf import PdfWriter
+        from pypdf.actions import JavaScript
         writer = PdfWriter()
         writer.add_blank_page(width=72, height=72)
         writer.write(self.path)
@@ -54,7 +55,7 @@ class AttachmentDecoderTests(unittest.TestCase):
             inspect(self.path, "pdf")
         writer = PdfWriter()
         writer.add_blank_page(width=72, height=72)
-        writer.add_js("app.alert('ignored synthetic action');")
+        writer.add_open_action(JavaScript("/* synthetic action */"))
         writer.write(self.path)
         with self.assertRaises(InvalidAttachment):
             inspect(self.path, "pdf")
