@@ -1,4 +1,9 @@
 {
+  "icons": {
+    "school": "Education",
+    "calendar": "Monthly calendar",
+    "rental": "Lodging"
+  },
   "ordering": {
     "drag_handle": "Drag {{name}}",
     "drag_hint": "Drag to change the order. You can also use the up and down arrow keys while the handle is focused; Escape cancels dragging.",

@@ -39,7 +39,7 @@ describe("Sidenav", () => {
   it.each([
     { mode: "demo", demo: true, desktop: false },
     { mode: "authenticated", demo: false, desktop: true },
-  ])("links to Nodia DB directly below Home in $mode", ({ demo, desktop }) => {
+  ])("keeps Nodia DB and Portfolio below Home in $mode", ({ demo, desktop }) => {
     if (demo) {
       vi.stubEnv("VITE_DEMO_MODE", "true");
       useAuthStore.getState().logout();
@@ -51,8 +51,14 @@ describe("Sidenav", () => {
     render(<RouterProvider router={router} />);
     const home = screen.getByRole(demo ? "link" : "button", { name: "Inicio" });
     const db = screen.getByRole("link", { name: "Nodia DB" });
+    const portfolio = screen.getByRole("link", { name: "Portafolio" });
     expect(db).toHaveAttribute("href", "https://db.nodia-tools.cv/");
+    expect(db).not.toHaveAttribute("target");
+    expect(portfolio).toHaveAttribute("href", "https://portfolio.nodia-tools.cv");
+    expect(portfolio).toHaveAttribute("target", "_blank");
+    expect(portfolio).toHaveAttribute("rel", "noopener noreferrer");
     expect(home.closest("li")?.nextElementSibling).toBe(db.closest("li"));
+    expect(db.closest("li")?.nextElementSibling).toBe(portfolio.closest("li"));
     expect(home).toHaveAttribute("aria-current", "page");
     expect(db).not.toHaveAttribute("aria-current");
   });
@@ -64,6 +70,9 @@ describe("Sidenav", () => {
     const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={toggle} /> }]);
     render(<RouterProvider router={router} />);
     const providers = screen.getByRole("link", { name: "Proveedores de IA" });
+    const ecommerce = screen.getByRole("link", { name: "Ecommerce" });
+    expect(ecommerce).toHaveAttribute("href", "/ecommerce-settings");
+    expect(ecommerce).toHaveAccessibleDescription("Esta sección solo está disponible para usuarios con sesión iniciada.");
     expect(providers).toHaveAttribute("href", "/ai-providers");
     const teacher = screen.getByRole("link", { name: "Nodia Teacher" });
     expect(teacher).toHaveAttribute("href", "/nodia-teacher");
@@ -73,6 +82,10 @@ describe("Sidenav", () => {
     expect(router.state.location.pathname).toBe("/ai-providers");
     expect(toggle).toHaveBeenCalledOnce();
     expect(providers).toHaveAttribute("aria-current", "page");
+    await userEvent.click(ecommerce);
+    expect(router.state.location.pathname).toBe("/ecommerce-settings");
+    expect(ecommerce).toHaveAttribute("aria-current", "page");
+    expect(toggle).toHaveBeenCalledTimes(2);
   });
 
   it("retains the canonical parent selection on internal pages and selects only a more specific module when present", async () => {
@@ -123,9 +136,9 @@ describe("Sidenav", () => {
   });
 
   it.each([
-    { language: "es", home: "Inicio", section: "Informes personalizados" },
-    { language: "en", home: "Home", section: "Custom reports" },
-  ])("identifies collapsed icons on hover and keeps keyboard navigation in $language", async ({ language, home, section }) => {
+    { language: "es", home: "Inicio", portfolio: "Portafolio", section: "Informes personalizados" },
+    { language: "en", home: "Home", portfolio: "Portfolio", section: "Custom reports" },
+  ])("identifies collapsed icons on hover and keeps keyboard navigation in $language", async ({ language, home, portfolio, section }) => {
     const user = userEvent.setup();
     matchDesktop();
     await act(async () => { await i18n.changeLanguage(language); });
@@ -146,6 +159,7 @@ describe("Sidenav", () => {
     const view = render(<RouterProvider router={router} />);
     const homeIcon = screen.getByRole("button", { name: home });
     const dbIcon = screen.getByRole("link", { name: "Nodia DB" });
+    const portfolioIcon = screen.getByRole("link", { name: portfolio });
     const sectionIcon = screen.getByRole("button", { name: section });
 
     await user.hover(sectionIcon);
@@ -165,6 +179,8 @@ describe("Sidenav", () => {
     expect(await screen.findByRole("tooltip", { name: "Nodia DB" })).toBeVisible();
     await user.keyboard("{Escape}");
     await user.unhover(dbIcon);
+    await user.tab();
+    expect(portfolioIcon).toHaveFocus();
     await user.tab();
     expect(sectionIcon).toHaveFocus();
     // Native :focus-visible tooltip opening is verified in the browser QA.

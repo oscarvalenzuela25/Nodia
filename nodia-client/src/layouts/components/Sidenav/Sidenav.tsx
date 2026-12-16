@@ -15,6 +15,8 @@ import {
 } from "@mui/material";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
+import FolderSpecialOutlinedIcon from "@mui/icons-material/FolderSpecialOutlined";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import useAuth from "../../../hooks/useAuth";
 
@@ -101,7 +103,15 @@ const dbItem: SidenavItem = {
   icon: <StorageOutlinedIcon />,
 };
 
-const fixedItems = [homeItem, dbItem];
+const portfolioItem: SidenavItem = {
+  id: "portfolio",
+  nameKey: "menu_portfolio",
+  href: "https://portfolio.nodia-tools.cv",
+  openInNewTab: true,
+  icon: <FolderSpecialOutlinedIcon />,
+};
+
+const fixedItems = [homeItem, dbItem, portfolioItem];
 
 const demoMenuItems: SidenavItem[] = [...fixedItems, ...demoNavigationGroups.map(group => ({
   id: group.id,
@@ -112,6 +122,7 @@ const demoMenuItems: SidenavItem[] = [...fixedItems, ...demoNavigationGroups.map
     nameKey: destination.labelKey,
     path: destination.path,
     icon: getDemoDestinationIcon(destination),
+    requiresSession: destination.requiresSession,
   })),
 }))];
 
@@ -180,8 +191,12 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
   const [preview, setPreview] = useState<{ location: Location; groupId: string }>();
 
-  function destinationProps({ href, path }: SidenavItem) {
-    if (href) return { component: "a" as const, href };
+  function destinationProps({ href, path, openInNewTab }: SidenavItem) {
+    if (href) return {
+      component: "a" as const,
+      href,
+      ...(openInNewTab && { target: "_blank", rel: "noopener noreferrer" }),
+    };
     if (path === NODIA_TEACHER_ROUTE) {
       return { component: Link, to: path, target: "_blank", rel: "noopener noreferrer" };
     }
@@ -229,12 +244,14 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
     const iconOnly = isCollapsed || layout === "rail";
     const displayName = label(item);
     const isFixed = fixedItems.includes(item);
+    const signInHintId = item.requiresSession ? `${panelId}-${item.id}-sign-in` : undefined;
     const Button = layout === "rail" ? RailButton : layout === "panel" ? PanelItemButton : NavItemButton;
     return (
       <ListItem key={item.id} disablePadding sx={{ display: "block", mb: layout === "main" ? 1 : undefined }}>
         <Tooltip title={iconOnly || isFixed ? displayName : ""} placement="right" arrow>
           <Button
             aria-label={displayName}
+            aria-describedby={signInHintId}
             selected={activeItem === item}
             aria-current={activeItem === item ? "page" : undefined}
             {...destinationProps(item)}
@@ -246,12 +263,16 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
           >
             {item.icon && (
               <ListItemIcon sx={{ minWidth: 0, mr: iconOnly || layout === "panel" ? 0 : 2, color: "inherit" }}>
-                {item.icon}
+                {iconOnly && item.requiresSession ? <LockOutlinedIcon /> : item.icon}
               </ListItemIcon>
             )}
             {!iconOnly && <NavItemText primary={displayName} />}
+            {!iconOnly && item.requiresSession && (
+              <LockOutlinedIcon sx={{ ml: "auto", flexShrink: 0, fontSize: 16 }} />
+            )}
           </Button>
         </Tooltip>
+        {signInHintId && <span id={signInHintId} hidden>{t("core:demo_preview.section_locked")}</span>}
       </ListItem>
     );
   }

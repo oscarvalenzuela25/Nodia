@@ -500,7 +500,7 @@
   "review_reload": "Consultar revisión actual",
   "review_reload_help": "Consulta la revisión actual para conservar tus cambios y traer los datos que dejaste intactos.",
   "review_reloaded": "Revisión actualizada. Comprueba la fuente y el aporte antes de confirmar.",
-  "document_confirmed_evidence": "Aportes confirmados",
+  "document_confirmed_evidence": "Conocimientos adicionales",
   "document_experience": {
     "current_period": "{{start}} - Actualidad",
     "start": "Inicio: {{date}}",
