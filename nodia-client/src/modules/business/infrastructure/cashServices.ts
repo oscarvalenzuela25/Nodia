@@ -9,6 +9,7 @@ import {
   cashMovementSchema,
   cashReceiptSchema,
   cashUuidSchema,
+  cashVersionSchema,
   cashWriteResultSchema,
 } from "./cashSchemas";
 import type {
@@ -211,13 +212,21 @@ function requestCashMutation(
     }
     // The Server interprets command as UTF-8 decoded by the multipart parser.
     // Escape a literal replacement character so it remains distinct from invalid UTF-8.
-    const json = JSON.stringify({
+    const payload = {
       ...command.fields,
       business_id: businessId,
       request_key: requestKey,
-    }).replaceAll("\uFFFD", "\\uFFFD");
+      ...(command.draft && { draft_version: cashVersionSchema.parse(command.draft.version) }),
+    };
+    const json = JSON.stringify(payload).replaceAll("\uFFFD", "\\uFFFD");
     if (new TextEncoder().encode(json).byteLength > maxOcrCommandBytes) {
       throw new CashCommandValidationError(413);
+    }
+    if (command.draft) {
+      return mainInstance.post<unknown>(
+        apiPath(`/businesses/${cashUuidSchema.parse(businessId)}/ocr-drafts/${cashUuidSchema.parse(command.draft.id)}/confirm`),
+        payload,
+      );
     }
     const form = new FormData();
     form.append("command", json);

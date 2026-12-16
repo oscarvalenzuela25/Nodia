@@ -313,6 +313,9 @@
 Las rutas de `ops/lab/artifacts/` citadas debajo identifican originales locales ignorados por Git; no se distribuyen con un checkout ni con el paquete productivo. Se conservan sus nombres, hechos y fuentes portables ya enlazadas, sin copiar originales, alterar evidencias o ampliar aprobación/publicación. Esta revisión sólo corrige su presentación documental y sigue draft/unregistered, con approval:null.
 # Negocios — contexto de producto para NodiaAI
 
+La [ficha de borradores manuales de OCR](features/invoice-ocr-manual-drafts.md)
+describe la continuidad de la revisión nativa. [Plan122](../../../mvp/122-invoice-ocr-manual-drafts-plan.md).
+
 ## Historial de cambios desde Productos — 2026-12-01
 
 La [ficha candidata del panel](features/product-history-panel.md) recoge la

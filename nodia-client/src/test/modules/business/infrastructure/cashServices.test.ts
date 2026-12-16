@@ -291,6 +291,21 @@ describe("Cash Overview and invoice receipts", () => {
     await expect(sendCashMutation(businessId, requestKey, draft)).rejects.toMatchObject({ statusCode: 413 });
     expect(http.post).not.toHaveBeenCalled();
   });
+
+  it("confirms a stored OCR draft using its exact version and command", async () => {
+    const draft = { ...ocrCommand(), draft: { id: "bc78ae11-ac68-4f4e-bb9d-337a1bbe9ff7", version: 3 } };
+    const receipt = {
+      request_key: requestKey, status: "committed", operation: draft.operation,
+      result: { ...invoiceResult, products: [{ id: "9223372036854775806", version: 7 }] },
+    };
+    http.post.mockResolvedValue({ status: 201, data: receipt });
+
+    expect(await sendCashMutation(businessId, requestKey, draft)).toEqual(receipt);
+    expect(http.post).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`/businesses/${businessId}/ocr-drafts/${draft.draft.id}/confirm`),
+      { ...draft.fields, business_id: businessId, request_key: requestKey, draft_version: 3 },
+    );
+  });
 });
 
 describe("Cash civil dates", () => {

@@ -5,10 +5,13 @@ import { StorageModule } from '../dist/common/storage/storage.module.js';
 import { StorageService } from '../dist/common/storage/storage.service.js';
 import { InvoiceCashUploadService } from '../dist/invoice/invoice-cash-upload.js';
 import { InvoiceController } from '../dist/invoice/invoice.controller.js';
+import { InvoiceOcrDraftsController } from '../dist/invoice/invoice-ocr-drafts.controller.js';
+import { invoiceOcrDraftBodyParser, INVOICE_OCR_DRAFT_HTTP_PATH } from '../dist/invoice/invoice-ocr-draft-body-parser.js';
 import { InvoicePersistenceModule } from '../dist/invoice/invoice-persistence.module.js';
 import { CreateInvoiceUseCase } from '../dist/invoice/use-case/create-invoice.use-case.js';
 import { GetAllInvoicesUseCase } from '../dist/invoice/use-case/get-all-invoices.use-case.js';
 import { GetInvoiceByIdUseCase } from '../dist/invoice/use-case/get-invoice-by-id.use-case.js';
+import { InvoiceOcrDraftsUseCase } from '../dist/invoice/use-case/invoice-ocr-drafts.use-case.js';
 import { SaveCashInvoiceUseCase } from '../dist/invoice/use-case/save-cash-invoice.use-case.js';
 import { UpdateInvoiceUseCase } from '../dist/invoice/use-case/update-invoice.use-case.js';
 import { CreateInvoiceUploads1791630000000 } from '../dist/migrations/1791630000000-CreateInvoiceUploads.js';
@@ -24,6 +27,7 @@ import { RememberProductOcrStockMultiplier1794240000000 } from '../dist/migratio
 import { AddProductPublication1794210000000 } from '../dist/migrations/1794210000000-AddProductPublication.js';
 import { AddProductImageGallery1794220000000 } from '../dist/migrations/1794220000000-AddProductImageGallery.js';
 import { AddProductDetailMutationRequests1794230000000 } from '../dist/migrations/1794230000000-AddProductDetailMutationRequests.js';
+import { CreateInvoiceOcrDrafts1794560000000 } from '../dist/migrations/1794560000000-CreateInvoiceOcrDrafts.js';
 import { ProductImageModule } from '../dist/product-image/product-image.module.js';
 import { ProductModule } from '../dist/product/product.module.js';
 import { withBusinessCashHttpLab } from './fixtures/business-cash-http.fixture.mjs';
@@ -154,7 +158,7 @@ async function setup(source) {
     "INSERT INTO invoices(business_id,code) VALUES($1,'pre-migration') RETURNING id",
     [business],
   );
-  assert.equal((await source.runMigrations()).length, 13);
+  assert.equal((await source.runMigrations()).length, 14);
   const [migrated] = await source.query(
     'SELECT version,code FROM invoices WHERE id=$1',
     [legacy.id],
@@ -219,15 +223,19 @@ function httpOptions(storage) {
     }));
   return {
     imports: [InvoicePersistenceModule, ProductModule, ProductImageModule, StorageModule],
-    controllers: [InvoiceController],
+    controllers: [InvoiceController, InvoiceOcrDraftsController],
     providers: [
       GetAllInvoicesUseCase,
       GetInvoiceByIdUseCase,
       SaveCashInvoiceUseCase,
       InvoiceCashUploadService,
+      InvoiceOcrDraftsUseCase,
       ...unused,
     ],
     overrides: [[StorageService, storage]],
+    configureApp(app) {
+      app.use(INVOICE_OCR_DRAFT_HTTP_PATH, invoiceOcrDraftBodyParser);
+    },
   };
 }
 
@@ -596,6 +604,123 @@ function productInput(kind, label, target = {}) {
       : { product }),
     ...target,
   };
+}
+
+async function ocrDrafts(source, send, recorder, cash) {
+  const path = '/businesses/' + business + '/ocr-drafts';
+  const [provider] = await source.query(
+    "INSERT INTO providers(business_id,name,use_ocr) VALUES($1,'Draft test supplier',true) RETURNING id",
+    [business],
+  );
+  const snapshot = {
+    schema_version: 1,
+    provider: { id: provider.id, name: 'Draft test supplier', tax: 19 },
+    invoice_code: 'DRAFT-001',
+    invoice_total_amount: null,
+    invoice_issue_date: '',
+    category: { id: cash.id, name: cash.name, is_active: true },
+    reviewed_price_rules: null,
+    rows: [{
+      code: '', name: 'Partial row', cost_price: 0, cost_price_tax: null, sale_price: null,
+      quantity: 1.25, is_active: true, isUpdate: false,
+    }],
+  };
+  const initial = { request_key: randomUUID(), name: 'Advance 50%_', snapshot };
+  const create = async (input = initial) => response(await send('POST', path, '1', multipart(input)), 201);
+  const [created, retried] = await Promise.all([create(), create()]);
+  assert.deepEqual(retried, created);
+  const draft = path + '/' + created.id;
+  assert.equal(created.version, 1);
+  response(await send('POST', path, '1', multipart({ ...initial, name: 'Changed' })),
+    409, 'business:cash_request_key_conflict');
+  response(await send('POST', path, '1', multipart({ ...initial, request_key: randomUUID(),
+    snapshot: { ...snapshot, rows: [{ ...snapshot.rows[0], nestedSecrets: { any: 'synthetic' } }] } })),
+  400, 'business:cash_invalid_command');
+  const listing = response(await send('GET', path + '?search=' + encodeURIComponent('50%_')), 200);
+  assert.deepEqual(listing, { items: [created], total: 1 });
+  assert.deepEqual(response(await send('GET', draft), 200).snapshot, snapshot);
+  assert.deepEqual(response(await send('GET', draft + '/file?version=1'), 200), Buffer.from(testFile));
+  for (const actor of ['2', '3']) {
+    response(await send('GET', draft, actor), 404, notFound);
+    response(await send('GET', draft + '/file', actor), 404, notFound);
+  }
+
+  const patch = {
+    version: 1, request_key: randomUUID(),
+    snapshot: {
+      ...snapshot, invoice_issue_date: issueDate, invoice_total_amount: 8000,
+      rows: Array.from({ length: 120 }, (_, index) => ({
+        ...snapshot.rows[0], code: 'row-' + index, name: 'A'.repeat(900),
+      })),
+    },
+  };
+  const updated = response(await send('PATCH', draft, '1', patch), 200);
+  assert.equal(updated.version, 2);
+  assert.deepEqual(response(await send('PATCH', draft, '1', patch), 200), updated);
+  response(await send('GET', draft + '/file?version=1'), 409, 'business:cash_version_conflict');
+  const isolatedWriteCount = recorder.fetched.length;
+  const confirmation = {
+    request_key: randomUUID(), business_id: business, draft_version: 2,
+    invoice: {
+      provider_id: provider.id, code: 'DRAFT-001', total_amount: 8000,
+      issue_date: issueDate, cash_category_id: cash.id,
+    },
+    items: [productInput('create', 'draft-final')],
+  };
+  const stale = { ...confirmation, request_key: randomUUID(), draft_version: 1 };
+  response(await send('POST', draft + '/confirm', '1', stale), 409, 'business:cash_version_conflict');
+  assert.equal(recorder.fetched.length, isolatedWriteCount);
+
+  await source.query('UPDATE providers SET use_ocr=false WHERE id=$1', [provider.id]);
+  const unavailable = { ...confirmation, request_key: randomUUID() };
+  response(await send('POST', draft + '/confirm', '1', unavailable),
+    409, 'business:invoice_manual_draft.provider_unavailable');
+  assert.equal(response(await send('GET', draft), 200).version, 2);
+  assert.deepEqual(await source.query("SELECT id FROM invoices WHERE code='DRAFT-001'"), []);
+  await source.query('UPDATE providers SET use_ocr=true WHERE id=$1', [provider.id]);
+  const afterRejectedUpload = recorder.fetched.length;
+
+  const committed = response(await send('POST', draft + '/confirm', '1', confirmation), 201);
+  assert.equal(committed.status, 'committed');
+  assert.ok(committed.result.cash_movement_id);
+  response(await send('GET', draft), 404, notFound);
+  response(await send('GET', draft + '/file'), 404, notFound);
+  assert.deepEqual(response(await send('POST', draft + '/confirm', '1', confirmation), 201), committed);
+  assert.deepEqual(response(await send('GET', receipt(confirmation.request_key)), 200), committed);
+  assert.equal(recorder.fetched.length, afterRejectedUpload + 1);
+  const [file] = await source.query('SELECT path_storage FROM invoices WHERE id=$1', [committed.result.invoice_id]);
+  assert.deepEqual(recorder.objects.get(file.path_storage), Buffer.from(testFile));
+
+  const removable = await create({ ...initial, request_key: randomUUID(), name: 'Discardable' });
+  const removablePath = path + '/' + removable.id;
+  const remove = removablePath + '?version=1&request_key=' + randomUUID();
+  response(await send('DELETE', remove, '3'), 404, notFound);
+  const entered = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  recorder.storage.beforePut = async () => {
+    entered.resolve();
+    await release.promise;
+  };
+  const racing = {
+    ...confirmation, request_key: randomUUID(), draft_version: 1,
+    invoice: { ...confirmation.invoice, code: 'DRAFT-DELETED' },
+    items: [productInput('create', 'draft-deleted')],
+  };
+  const pending = send('POST', removablePath + '/confirm', '1', racing);
+  try {
+    await Promise.race([entered.promise, pending.then(result => {
+      throw new Error('Expected staged confirmation: ' + JSON.stringify(result.body));
+    })]);
+    response(await send('DELETE', remove), 204);
+  } finally {
+    recorder.storage.beforePut = undefined;
+    release.resolve();
+  }
+  response(await pending, 404, notFound);
+  response(await send('DELETE', remove), 204);
+  assert.deepEqual(await source.query("SELECT id FROM invoices WHERE code='DRAFT-DELETED'"), []);
+  assert.deepEqual(await source.query("SELECT id FROM products WHERE code='CAT-draft-deleted'"), []);
+  assert.deepEqual(await source.query('SELECT draft_id FROM invoice_ocr_draft_files'), []);
 }
 
 async function ocrRows(source, send, recorder, cash) {
@@ -1601,6 +1726,7 @@ await withBusinessCashHttpLab(
       AddProductImageGallery1794220000000,
       AddProductDetailMutationRequests1794230000000,
       RememberProductOcrStockMultiplier1794240000000,
+      CreateInvoiceOcrDrafts1794560000000,
     ],
     business,
     otherBusiness,
@@ -1624,6 +1750,7 @@ await withBusinessCashHttpLab(
     await rememberOcrPriceDivision(source, send);
     await configureCatalogOcrDivision(source, send);
     await rememberOcrStockMultiplier(source, send, recorder, replacement);
+    await ocrDrafts(source, send, recorder, replacement);
     await verifyProductDetailSave({ source, send, recorder, business, otherBusiness });
     await verifyProductDetail({ source, send, recorder, business, otherBusiness });
     console.log(
@@ -1637,6 +1764,7 @@ await withBusinessCashHttpLab(
           'atomic_ocr_create_update_and_manual_match_with_logs',
           'ocr_line_cost_preserved_with_divided_catalog_cost_and_exact_receipt_identity',
           'ocr_remembers_product_division_across_invoices_and_clears_it_with_exact_revision',
+          'ocr_personal_drafts_keep_original_and_partial_snapshot_replay_version_and_confirm_atomically',
           'catalog_sets_and_clears_ocr_division_without_changing_prices_stock_or_linked_target',
           'ocr_converts_and_remembers_stock_independently_of_prices_invoice_and_expense_with_exact_replay',
           'catalog_sets_and_ocr_clears_stock_multiplier_with_authority_revision_and_history',

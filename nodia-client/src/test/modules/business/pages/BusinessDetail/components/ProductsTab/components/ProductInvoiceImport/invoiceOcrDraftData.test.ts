@@ -3,6 +3,9 @@ import {
   decodeInvoiceOcrDraft, encodeInvoiceOcrDraft, type InvoiceOcrDraft,
 } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrDraftData";
 import {
+  invoiceDraftFingerprint, restoreInvoiceDraftReview, toInvoiceDraftSnapshot,
+} from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceDrafts";
+import {
   evaluateInvoiceStock, invoiceStockQuantity, observeInvoiceStock,
 } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock";
 import type { CashScope, OcrConfirmationFields } from "../../../../../../../../../modules/business/infrastructure/cashTypes";
@@ -130,5 +133,47 @@ describe("OCR draft serialization", () => {
       business_id: otherBusiness, product_id: "9", expected_version: 1, fields: ["barcode"],
     };
     expect(() => decodeInvoiceOcrDraft(encodeInvoiceOcrDraft(draft), draft.review.file, scope)).toThrow();
+  });
+
+  it("restores the pending confirmation against the same remote draft version after reload", () => {
+    const draft = exampleDraft();
+    const remote = { id: otherBusiness, version: 7 };
+    draft.review.remoteDraft = { ...remote, name: "Compra de café" };
+    draft.pending = {
+      scope, requestKey: id,
+      command: { operation: "invoice_ocr_confirm", fields, file: draft.review.file, draft: remote },
+    };
+    const encoded = encodeInvoiceOcrDraft(draft);
+    expect(decodeInvoiceOcrDraft(encoded, draft.review.file, scope)).toEqual(draft);
+    expect(() => decodeInvoiceOcrDraft(
+      encoded.replace('"version":7,"name"', '"version":9,"name"'), draft.review.file, scope,
+    )).toThrow();
+  });
+
+  it("stores only review data remotely and restores absent amounts without replacing zero", () => {
+    const { review } = exampleDraft();
+    review.rows[0].stockReview = { ...observeInvoiceStock(), quantity: "0" };
+    review.rows[0].priceSourceBeforeMatch = { cost_price: Number.NaN, cost_price_tax: 0, sale_price: 1350 };
+    review.rows[0].priceDivision = { divisor: 2, base: { cost_price_tax: 0 } };
+    const snapshot = toInvoiceDraftSnapshot(review);
+    const draft = {
+      id, name: "Compra de café", version: 1, updated_at: "2026-12-16T12:00:00Z",
+      file_name: review.file.name, mime_type: review.file.type, product_count: 1, snapshot,
+    };
+    expect(snapshot.rows[0]).not.toHaveProperty("errors");
+    expect(snapshot.rows[0]).not.toHaveProperty("isValid");
+    expect(snapshot.rows[0]).toMatchObject({ quantity: null, cost_price: 0, sale_price: null, barcode: "000048" });
+    const restored = restoreInvoiceDraftReview(scope.businessId, draft, review.file);
+    expect(restored.rows[0]).toMatchObject({ quantity: Number.NaN, cost_price: 0, sale_price: Number.NaN });
+    expect(restored.rows[0].stockReview?.quantity).toBe("0");
+    expect(restored.rows[0].priceSourceBeforeMatch).toEqual({ cost_price: Number.NaN, cost_price_tax: 0, sale_price: 1350 });
+    expect(restored.rows[0].priceDivision?.base).toEqual({ cost_price_tax: 0 });
+    expect(restored.remoteDraft).toEqual({ id, version: 1, name: draft.name });
+    const reordered = JSON.parse(JSON.stringify(snapshot, (_key, value) =>
+      value && typeof value === "object" && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).reverse())
+        : value,
+    )) as typeof snapshot;
+    expect(invoiceDraftFingerprint(reordered)).toBe(invoiceDraftFingerprint(toInvoiceDraftSnapshot(restored)));
   });
 });

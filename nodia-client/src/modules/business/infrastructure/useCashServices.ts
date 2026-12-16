@@ -37,7 +37,7 @@ import type {
   CashScope,
 } from "./cashTypes";
 import { trimCashText } from "./cashValues";
-import { businessKeys, invoiceKeys, productKeys, productLogKeys } from "./queryKeys";
+import { businessKeys, businessOcrDraftListKey, invoiceKeys, productKeys, productLogKeys } from "./queryKeys";
 import { DemoBusinessError } from "./demoBusinessState";
 import { readDemoCashReceipt, writeDemoCash } from "./demoBusinessAccounting";
 import { getDemoCashCategories, getDemoCashCategory, getDemoCashMonthlySummary, getDemoCashMovement, getDemoCashMovements } from "./demoBusinessAccountingReads";
@@ -202,6 +202,7 @@ function invalidateCash(
     void client.invalidateQueries({ queryKey: productKeys.all });
     void client.invalidateQueries({ queryKey: productLogKeys.all });
     void client.invalidateQueries({ queryKey: businessKeys.detail(scope.businessId) });
+    void client.invalidateQueries({ queryKey: businessOcrDraftListKey(scope) });
   }
 }
 
@@ -211,6 +212,9 @@ function snapshotCommand(command: CashMutationCommand): CashMutationCommand {
     // the original filename and MIME alongside the captured command fields.
     const snapshot = { ...command };
     snapshot.fields = structuredClone(command.fields);
+    if (snapshot.operation === "invoice_ocr_confirm" && snapshot.draft) {
+      snapshot.draft = { ...snapshot.draft };
+    }
     return snapshot;
   }
   return structuredClone(command);

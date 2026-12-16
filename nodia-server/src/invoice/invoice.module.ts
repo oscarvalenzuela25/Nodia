@@ -20,6 +20,8 @@ import { BusinessCashModule } from '../business-cash/business-cash.module.js';
 import { ProductModule } from '../product/product.module.js';
 import { InvoiceCashUploadService } from './invoice-cash-upload.js';
 import { SaveCashInvoiceUseCase } from './use-case/save-cash-invoice.use-case.js';
+import { InvoiceOcrDraftsController } from './invoice-ocr-drafts.controller.js';
+import { InvoiceOcrDraftsUseCase } from './use-case/invoice-ocr-drafts.use-case.js';
 
 @Module({
   imports: [
@@ -31,7 +33,7 @@ import { SaveCashInvoiceUseCase } from './use-case/save-cash-invoice.use-case.js
     BusinessCashModule,
     ProductModule,
   ],
-  controllers: [InvoiceController],
+  controllers: [InvoiceController, InvoiceOcrDraftsController],
   providers: [
     AnalysisObservationsUseCase,
     AnalysisObservationInterceptor,
@@ -45,6 +47,7 @@ import { SaveCashInvoiceUseCase } from './use-case/save-cash-invoice.use-case.js
     GetInvoiceSelectableModelsUseCase,
     InvoiceCashUploadService,
     SaveCashInvoiceUseCase,
+    InvoiceOcrDraftsUseCase,
   ],
   exports: [InvoicePersistenceModule, VerifyIaProvidersUseCase],
 })

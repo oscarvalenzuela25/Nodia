@@ -13,6 +13,7 @@ import {
 } from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport";
 import * as businessServices from "../../../../../../../modules/business/infrastructure/services";
 import * as cashServices from "../../../../../../../modules/business/infrastructure/cashServices";
+import * as manualDrafts from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceDrafts";
 import useAuthStore from "../../../../../../../store/authStore";
 import { reserveObservation } from "../../../../../../../modules/business/components/AnalysisConsole/infrastructure/services";
 import i18n from "../../../../../../../translate";
@@ -56,9 +57,23 @@ vi.mock("../../../../../../../modules/business/infrastructure/cashServices", asy
   sendCashMutation: vi.fn(),
   getCashReceipt: vi.fn(),
   getCashCategories: vi.fn(),
+  getCashCategory: vi.fn(),
 }));
+vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceDrafts",
+  async importOriginal => ({
+    ...await importOriginal<typeof manualDrafts>(),
+    createInvoiceDraft: vi.fn(),
+    updateInvoiceDraft: vi.fn(),
+    removeInvoiceDraft: vi.fn(),
+    loadInvoiceDraft: vi.fn(),
+    useInvoiceDrafts: vi.fn(),
+  }));
 
 vi.mock("../../../../../../../modules/business/infrastructure/services", () => ({
+  getInvoiceDraftProvider: vi.fn(async (id: string) => ({
+    id, name: "Distribuidora Central", business_id: "c57dba66-9717-44b9-a9d1-0daf5378cad5",
+    is_active: true, use_ocr: true,
+  })),
   getProviders: vi.fn().mockResolvedValue({
     data: [
       { id: "prov-1", name: "Distribuidora Central", business_id: "biz-123", tax: 19 },
@@ -402,6 +417,9 @@ describe("ProductInvoiceImport Component", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(manualDrafts.useInvoiceDrafts).mockReturnValue({
+      data: { items: [], total: 0 }, isLoading: false, isFetching: false, isError: false,
+    } as unknown as ReturnType<typeof manualDrafts.useInvoiceDrafts>);
     useAuthStore.setState(state => ({ sessionVersion: state.sessionVersion + 1 }));
     useAuthStore.getState().login({ token: "synthetic-test-token", user: { id: "42", name: "Synthetic operator" }, expiresAt: Date.now() + 300_000 });
     vi.mocked(cashServices.getCashCategories).mockResolvedValue({ data: [cashCategory], meta: cashPage });
@@ -462,9 +480,118 @@ describe("ProductInvoiceImport Component", () => {
     expect(save).toBeDisabled();
     expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
 
-    await editBarcode("001235");
+    await user.click(screen.getByTestId("fix-row-0"));
+    const editor = within(await screen.findByRole("dialog"));
+    const barcode = editor.getByRole("textbox", { name: "Código de barras" });
+    await waitFor(() => expect(barcode).toHaveFocus());
+    fireEvent.change(barcode, { target: { value: "001235" } });
+    await user.click(editor.getByTestId("save-row-edit"));
     await waitFor(() => expect(save).toBeEnabled());
     expect(screen.queryByText(/Producto del catálogo.*9007199254740993/)).not.toBeInTheDocument();
+  });
+
+  it("keeps the manual draft name on failure, updates only changed reviews, and requires confirmation to delete", async () => {
+    const draft: manualDrafts.InvoiceDraftMeta = {
+      id: "db66994b-6aaa-4dc7-82ab-7590aa22db68",
+      name: "Avance semanal", version: 1, updated_at: "2026-12-16T12:00:00Z",
+      provider_name: "Distribuidora Central", folio: "DRAFT-MANUAL", product_count: 1, file_name: "manual.pdf", mime_type: "application/pdf",
+    };
+    vi.mocked(manualDrafts.createInvoiceDraft).mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(draft);
+    vi.mocked(manualDrafts.updateInvoiceDraft).mockResolvedValueOnce({ ...draft, version: 2 });
+    vi.mocked(manualDrafts.removeInvoiceDraft).mockResolvedValueOnce(undefined);
+    vi.mocked(manualDrafts.useInvoiceDrafts).mockReturnValue({
+      data: { items: [{ ...draft, version: 2 }], total: 1 }, isLoading: false, isFetching: false, isError: false,
+    } as unknown as ReturnType<typeof manualDrafts.useInvoiceDrafts>);
+    setupCashBusiness();
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("DRAFT-MANUAL"));
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    const file = new File(["synthetic"], "manual.pdf", { type: "application/pdf" });
+    await user.upload(screen.getByTestId("invoice-file-input"), file);
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+
+    await user.click(await screen.findByRole("button", { name: "Guardar borrador" }));
+    const nameDialog = within(await screen.findByRole("dialog", { name: "Guardar borrador" }));
+    fireEvent.change(nameDialog.getByRole("textbox", { name: /Nombre del borrador/i }), { target: { value: draft.name } });
+    await user.click(nameDialog.getByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() => expect(nameDialog.getByRole("button", { name: "Guardar borrador" })).toBeEnabled());
+    expect(nameDialog.getByDisplayValue(draft.name)).toBeVisible();
+    await user.click(nameDialog.getByRole("button", { name: "Guardar borrador" }));
+    const update = await screen.findByRole("button", { name: "Actualizar borrador" });
+    expect(update).toBeDisabled();
+    expect(manualDrafts.createInvoiceDraft).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(manualDrafts.createInvoiceDraft).mock.calls[1][1])
+      .toMatchObject({ requestKey: vi.mocked(manualDrafts.createInvoiceDraft).mock.calls[0][1].requestKey, file });
+
+    await user.click(within(screen.getByText(draft.name).closest('[role="status"]') as HTMLElement).getByRole("button"));
+    expect(screen.queryByText(draft.name)).not.toBeInTheDocument();
+    const folio = screen.getByDisplayValue("DRAFT-MANUAL");
+    fireEvent.change(folio, { target: { value: "DRAFT-CHANGED" } });
+    expect(update).toBeEnabled();
+    fireEvent.change(folio, { target: { value: "DRAFT-MANUAL" } });
+    expect(update).toBeDisabled();
+    fireEvent.change(folio, { target: { value: "DRAFT-CHANGED" } });
+    await user.click(update);
+    await waitFor(() => expect(update).toBeDisabled());
+    expect(manualDrafts.updateInvoiceDraft).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      id: draft.id, version: 1, snapshot: expect.objectContaining({ invoice_code: "DRAFT-CHANGED" }),
+    }));
+
+    await user.click(screen.getByRole("button", { name: "Cargar borrador" }));
+    await user.click(screen.getByRole("button", { name: `Eliminar ${draft.name}` }));
+    let confirmation = within(await screen.findByRole("dialog", { name: "¿Eliminar borrador?" }));
+    await user.click(confirmation.getByRole("button", { name: "Cancelar" }));
+    expect(manualDrafts.removeInvoiceDraft).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: `Eliminar ${draft.name}` }));
+    confirmation = within(await screen.findByRole("dialog", { name: "¿Eliminar borrador?" }));
+    await user.click(confirmation.getByRole("button", { name: "Eliminar borrador" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "¿Eliminar borrador?" })).not.toBeInTheDocument());
+    expect(manualDrafts.removeInvoiceDraft).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: draft.id, version: 2 }));
+    await user.click(within(screen.getByRole("dialog", { name: "Cargar borrador" })).getByRole("button", { name: "Cerrar" }));
+    expect(screen.getByDisplayValue("DRAFT-CHANGED")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Guardar borrador" })).toBeEnabled();
+  });
+
+  it("restores an existing draft without OCR and requires replacing an inactive expense category before linked confirmation", async () => {
+    setupCashBusiness();
+    const draft: manualDrafts.InvoiceDraftMeta = {
+      id: "db66994b-6aaa-4dc7-82ab-7590aa22db68", name: "Factura pendiente", version: 3,
+      updated_at: "2026-12-16T12:00:00Z", provider_name: "Distribuidora Central", folio: "RESTORE-MANUAL",
+      product_count: 1, file_name: "restore-manual.pdf", mime_type: "application/pdf",
+    };
+    const file = new File(["synthetic"], draft.file_name, { type: draft.mime_type });
+    const review = {
+      file, provider: { businessId: cashBusinessId, id: "8", name: draft.provider_name!, tax: 19 },
+      code: "RESTORE-MANUAL", total: 119, issueDate: "2026-12-12", category: cashCategory, reviewedPriceRules: null,
+      rows: mapExtractedItemsToRows(syntheticAnalysis("RESTORE-MANUAL").data.items, [], [], 19),
+    };
+    vi.mocked(manualDrafts.useInvoiceDrafts).mockReturnValue({
+      data: { items: [draft], total: 1 }, isLoading: false, isFetching: false, isError: false,
+    } as unknown as ReturnType<typeof manualDrafts.useInvoiceDrafts>);
+    vi.mocked(manualDrafts.loadInvoiceDraft).mockResolvedValueOnce({
+      draft: { ...draft, snapshot: manualDrafts.toInvoiceDraftSnapshot(review) }, file, review,
+    });
+    vi.mocked(cashServices.getCashCategory).mockResolvedValueOnce({ ...cashCategory, is_active: false });
+    mockConfirmation();
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    const loader = screen.getByRole("button", { name: "Cargar borrador" });
+    await waitFor(() => expect(loader).toBeEnabled());
+    await user.click(loader);
+    await user.click(screen.getByRole("button", { name: `Cargar ${draft.name}` }));
+    expect(await screen.findByDisplayValue("RESTORE-MANUAL")).toBeVisible();
+    expect(screen.getByDisplayValue(file.name)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Actualizar borrador" })).toBeDisabled();
+    expect(businessServices.analyzeInvoice).not.toHaveBeenCalled();
+    await screen.findByText(i18n.t("business:invoice_manual_draft.category_unavailable"));
+    const confirm = screen.getByTestId("submit-invoice-products");
+    expect(confirm).toBeDisabled();
+    await user.click(within(screen.getByTestId("invoice-results-section")).getByRole("button", { name: "Limpiar selección" }));
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await user.click(confirm);
+    await waitFor(() => expect(mockOnSuccess).toHaveBeenCalledOnce());
+    expect(cashServices.sendCashMutation).toHaveBeenCalledWith(cashBusinessId, expect.any(String), expect.objectContaining({
+      operation: "invoice_ocr_confirm", file, draft: { id: draft.id, version: draft.version },
+    }));
   });
 
   it("restores edits after a rejected confirmation and lets the operator discard them on a later visit", async () => {
@@ -622,7 +749,7 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(form.getByTestId("save-row-edit"));
     expect(form.getByText(i18n.t("business:invoice_validation_offer"))).toBeVisible();
     expect(form.getByRole("textbox", { name: "Código de barras" })).toHaveValue("00042");
-    fireEvent.change(form.getByRole("spinbutton", { name: /^Precio alternativo/ }), { target: { value: "0" } });
+    fireEvent.change(form.getByRole("textbox", { name: /^Precio alternativo/ }), { target: { value: "0,75" } });
     await user.click(form.getByRole("switch", { name: "Permitir ventas con stock 0" }));
     await user.click(form.getByRole("switch", { name: "Activo" }));
     await user.click(form.getByTestId("save-row-edit"));
@@ -765,8 +892,8 @@ describe("ProductInvoiceImport Component", () => {
     expect(within(row).getByText(/\$150/)).toBeInTheDocument();
     expect(screen.getByTestId("submit-invoice-products")).toBeEnabled();
     await user.click(pencil);
-    const input = screen.getByRole("spinbutton", { name: new RegExp(`^${i18n.t("business:product_sale_price")}`) });
-    expect(input).toHaveValue(150);
+    const input = screen.getByRole("textbox", { name: new RegExp(`^${i18n.t("business:product_sale_price")}`) });
+    expect(input).toHaveValue("150");
     fireEvent.change(input, { target: { value: "199" } });
     await waitFor(() => expect(screen.getByTestId("save-invoice-price")).toBeEnabled());
     await user.click(screen.getByTestId("save-invoice-price"));
@@ -982,7 +1109,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(businessServices.verifyIaProviders).toHaveBeenCalledTimes(3);
     expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
   });
-  it("blocks an open manual match when its parent business changes without remounting the scope guard", async () => {
+  it("closes an open manual match and removes the previous review after the business changes", async () => {
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce({ business_id: 'biz-123', provider_id: 'prov-1', code: 'SYNTHETIC-SCOPE', total_amount: 100,
       data: { items: [{ code: 'INV-SCOPE', name: 'Synthetic invoice', quantity: 1, cost_price: 100, cost_price_tax: 119 }] } });
     const client = createTestQueryClient();
@@ -995,8 +1122,8 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(screen.getByRole('menuitem', { name: 'Vincular con un producto existente' }));
     expect(screen.getByRole('dialog')).toBeVisible();
     view.rerender(page('another-business'));
-    expect(screen.getByText('La sesión o el negocio cambió. Cierra esta ventana y vuelve a seleccionar el producto.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Preparar actualización' })).toBeDisabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('invoice-row-0')).not.toBeInTheDocument();
     expect(businessServices.createInvoiceWithFile).not.toHaveBeenCalled();
     expect(businessServices.bulkUpdateProducts).not.toHaveBeenCalled();
   });
@@ -1061,12 +1188,14 @@ describe("ProductInvoiceImport Component", () => {
     await screen.findByDisplayValue("BASE-DRAFT");
     fireEvent.change(screen.getByTestId("invoice-code-field").querySelector("input")!, { target: { value: "MY-LOCAL-DRAFT" } });
     await user.click(screen.getByTestId("analyze-invoice-btn"));
+    await user.click(within(await screen.findByRole("dialog", { name: "Cambios sin guardar" })).getByRole("button", { name: "Continuar" }));
     await waitFor(() => expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(2));
     await user.click(screen.getByTestId("cancel-invoice-analysis-btn"));
     expect(vi.mocked(businessServices.analyzeInvoice).mock.calls[1][0].signal?.aborted).toBe(true);
     expect(screen.getByDisplayValue("MY-LOCAL-DRAFT")).toBeVisible();
     expect(screen.getAllByText("Synthetic SYNTHETIC-NEW")[0]).toBeVisible();
     await user.click(screen.getByTestId("analyze-invoice-btn"));
+    await user.click(within(await screen.findByRole("dialog", { name: "Cambios sin guardar" })).getByRole("button", { name: "Continuar" }));
     await waitFor(() => expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(3));
     await act(async () => { late.resolve(syntheticAnalysis("LATE-OLD", "OLD-ROW")); await late.promise; });
     expect(screen.queryByDisplayValue("LATE-OLD")).not.toBeInTheDocument();
@@ -1668,35 +1797,36 @@ describe("ProductInvoiceImport Component", () => {
     const saleInput = screen.getByTestId("edit-field-sale").querySelector("input")!;
 
     // Initial values
-    expect(costInput).toHaveValue(1000);
+    expect(costInput).toHaveValue("1000");
     expect(taxRateInput).toHaveValue(19);
-    expect(costTaxInput).toHaveValue(1190);
+    expect(costTaxInput).toHaveValue("1190");
     expect(screen.queryByTestId("edit-field-margin")).not.toBeInTheDocument();
-    expect(saleInput).toHaveValue(1550);
+    expect(saleInput).toHaveValue("1550");
 
     // 1. Changing cost recalculates gross cost, preserving the editable sale price
     await user.clear(costInput);
-    await user.type(costInput, "2000");
-    expect(costTaxInput).toHaveValue(2380);
-    expect(saleInput).toHaveValue(1550);
+    await user.type(costInput, "2.000,75");
+    expect(costTaxInput).toHaveValue("2380");
+    expect(saleInput).toHaveValue("1550");
 
     // 2. Changing tax rate recalculates gross cost, preserving the editable sale price
     await user.clear(taxRateInput);
     await user.type(taxRateInput, "10");
-    expect(costTaxInput).toHaveValue(2200);
-    expect(saleInput).toHaveValue(1550);
+    expect(costInput).toHaveValue("2000");
+    expect(costTaxInput).toHaveValue("2200");
+    expect(saleInput).toHaveValue("1550");
 
     // 3. Changing gross cost recalculates net cost, preserving the editable sale price
     await user.clear(costTaxInput);
     await user.type(costTaxInput, "3300");
-    expect(costInput).toHaveValue(3000);
-    expect(saleInput).toHaveValue(1550);
+    expect(costInput).toHaveValue("3000");
+    expect(saleInput).toHaveValue("1550");
 
     // 4. Changing sale price preserves costs
     await user.clear(saleInput);
     await user.type(saleInput, "4950");
-    expect(costInput).toHaveValue(3000);
-    expect(costTaxInput).toHaveValue(3300);
+    expect(costInput).toHaveValue("3000");
+    expect(costTaxInput).toHaveValue("3300");
 
     // 5. Save changes
     await user.click(screen.getByTestId("save-row-edit"));

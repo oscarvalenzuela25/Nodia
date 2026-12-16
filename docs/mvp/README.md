@@ -1,5 +1,9 @@
 # Especificación del MVP — Nodia
 
+**Borradores manuales de OCR — 2026-12-16.** El diseño aceptado añade copias
+con nombre, recuperación personal y corrección de filas desde el estado.
+[Plan122](122-invoice-ocr-manual-drafts-plan.md).
+
 **Nodia CV — idiomas, edición y enlace público, 2026-12-10.**
 Perfiles y CV generales usan las variantes ES/EN guardadas. Las ofertas
 permiten elegir un idioma o ambos. La biblioteca duplica, edita y

@@ -1,5 +1,8 @@
 # Negocios — punto de venta, ventas y refactor de productos
 
+> Borradores manuales con nombre y correcciones de OCR del 2026-12-16.
+> [Plan122](122-invoice-ocr-manual-drafts-plan.md) amplía la recuperación local de §58.
+
 > Ampliación del 2026-11-30. [§53](#53-división-ocr-guardada-por-producto--2026-11-30)
 > agrega la preferencia por producto para reusar la división de
 > [§52](#52-división-de-precios-por-fila-ocr--2026-11-30) en próximas facturas.

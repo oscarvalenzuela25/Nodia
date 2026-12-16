@@ -270,6 +270,24 @@ export function invoiceRowEditPrice(row: InvoiceProvisionalRow, edited: Partial<
 const minMoney = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= PRODUCT_PRICE_MAX;
 
+export function truncateInvoiceMoney(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > PRODUCT_PRICE_MAX) return Number.NaN;
+  return Math.trunc(value) || 0;
+}
+
+export function parseInvoiceMoneyInput(value: string, language = "es"): number {
+  const text = value.trim();
+  const grouped = language.startsWith("en") ? /^[1-9]\d{0,2}(,\d{3})+$/ : /^[1-9]\d{0,2}(\.\d{3})+$/;
+  if (/^\d+$/.test(text) || grouped.test(text)) return truncateInvoiceMoney(Number(text.replace(/[,.]/g, "")));
+  if (/^(\d*|\d{1,3}(\.\d{3})+),\d+$/.test(text)) {
+    return truncateInvoiceMoney(Number(text.replace(/\./g, "").replace(",", ".")));
+  }
+  if (/^(\d*|\d{1,3}(,\d{3})+)\.\d+$/.test(text)) {
+    return truncateInvoiceMoney(Number(text.replace(/,/g, "")));
+  }
+  return Number.NaN;
+}
+
 function invoiceBarcodeValid(value: string | null | undefined): boolean {
   if (value == null) return true;
   try { return barcodeValue(value) === value && !/[\p{Cc}\p{Cs}]/u.test(value); } catch { return false; }
@@ -318,56 +336,87 @@ export function invoiceStockUnitChanged(
     row.measurement_unit !== (row.catalogOptions?.measurement_unit ?? "unit");
 }
 
-export const validateInvoiceRow = (
+export type InvoiceRowIssue = {
+  field?: "code" | "name" | "alias" | "cost_price" | "cost_price_tax" | "sale_price" | "quantity" |
+    "barcode" | "measurement_unit" | "provider_id" | "offer_price";
+  messageKey: string;
+};
+
+function invoiceRowIssues(
   row: Partial<InvoiceProvisionalRow>,
   requireAliasReview = true,
-): { errors: string[]; isValid: boolean } => {
-  const errors: string[] = [];
+): InvoiceRowIssue[] {
+  const issues: InvoiceRowIssue[] = [];
 
   if (!row.id && (!row.code || !row.code.trim())) {
-    errors.push(i18n.t("business:invoice_validation_code"));
+    issues.push({ field: "code", messageKey: "business:invoice_validation_code" });
   }
   if (!row.name || !row.name.trim()) {
-    errors.push(i18n.t("business:invoice_validation_name"));
+    issues.push({ field: "name", messageKey: "business:invoice_validation_name" });
   }
   if (requireAliasReview && invoiceAliasNeedsReview(row)) {
-    errors.push(i18n.t("business:invoice_alias_required"));
+    issues.push({ field: "alias", messageKey: "business:invoice_alias_required" });
   }
-  if (row.cost_price === undefined || !Number.isInteger(row.cost_price) || row.cost_price < 0 || row.cost_price > PRODUCT_PRICE_MAX) {
-    errors.push(i18n.t("business:invoice_validation_cost"));
+  if (!minMoney(row.cost_price)) {
+    issues.push({ field: "cost_price", messageKey: "business:invoice_validation_cost" });
   }
-  if (row.cost_price_tax === undefined || !Number.isInteger(row.cost_price_tax) || row.cost_price_tax < 0 || row.cost_price_tax > PRODUCT_PRICE_MAX) {
-    errors.push(i18n.t("business:invoice_validation_tax"));
+  if (!minMoney(row.cost_price_tax)) {
+    issues.push({ field: "cost_price_tax", messageKey: "business:invoice_validation_tax" });
   }
-  if (row.sale_price === undefined || !Number.isInteger(row.sale_price) || row.sale_price < 0 || row.sale_price > PRODUCT_PRICE_MAX ||
+  if (!minMoney(row.sale_price) ||
     ((!row.manual_match || row.manual_match.fields.includes("sale_price")) && roundSalePrice(row.sale_price) === null)) {
-    errors.push(i18n.t("business:invoice_validation_sale"));
+    issues.push({ field: "sale_price", messageKey: "business:invoice_validation_sale" });
   }
   if (row.quantity === undefined || !Number.isFinite(row.quantity) || row.quantity < 0) {
-    errors.push(i18n.t("business:invoice_validation_quantity"));
+    issues.push({ field: "quantity", messageKey: "business:invoice_validation_quantity" });
   }
   for (const field of ["barcode", "measurement_unit", "provider_id", "offer_price"] as const) {
-    const key = invoiceOptionError(row, field);
-    if (key) errors.push(i18n.t(key));
+    const messageKey = invoiceOptionError(row, field);
+    if (messageKey) issues.push({ field, messageKey });
   }
+  return issues;
+}
 
+export function validateInvoiceRow(
+  row: Partial<InvoiceProvisionalRow>,
+  requireAliasReview = true,
+): { errors: string[]; isValid: boolean } {
+  const errors = invoiceRowIssues(row, requireAliasReview).map(({ messageKey }) => i18n.t(messageKey));
   return { errors, isValid: errors.length === 0 };
-};
+}
+
+function submittedInvoiceCode(row: InvoiceProvisionalRow): string {
+  return !row.manual_match || row.manual_match.fields.includes("code") ? row.code.trim().toLowerCase() : "";
+}
+
+const duplicateCodeIssue = { field: "code", messageKey: "business:invoice_validation_duplicate_code" } as const;
+const duplicateTargetIssue = { messageKey: "business:invoice_match_duplicate_target" } as const;
+
+export function firstInvoiceRowIssue(
+  row: InvoiceProvisionalRow,
+  siblings?: readonly InvoiceProvisionalRow[],
+): InvoiceRowIssue | undefined {
+  const issue = invoiceRowIssues(row)[0];
+  if (issue || !siblings) return issue;
+  const code = submittedInvoiceCode(row);
+  if (code && siblings.some(candidate => candidate !== row && submittedInvoiceCode(candidate) === code)) return duplicateCodeIssue;
+  if (row.id && siblings.some(candidate => candidate !== row && candidate.id === row.id)) return duplicateTargetIssue;
+}
 
 export const validateInvoiceRows = (rows: InvoiceProvisionalRow[]): InvoiceProvisionalRow[] => {
   const counts = new Map<string, number>();
   const targets = new Map<string, number>();
   rows.forEach((row) => {
-    const code = row.code.trim().toLowerCase();
-    if (code && (!row.manual_match || row.manual_match.fields.includes("code"))) counts.set(code, (counts.get(code) ?? 0) + 1);
+    const code = submittedInvoiceCode(row);
+    if (code) counts.set(code, (counts.get(code) ?? 0) + 1);
     if (row.id) targets.set(row.id, (targets.get(row.id) ?? 0) + 1);
   });
   return rows.map((row) => {
     const { errors } = validateInvoiceRow(row);
-    if ((!row.manual_match || row.manual_match.fields.includes("code")) && (counts.get(row.code.trim().toLowerCase()) ?? 0) > 1) {
-      errors.push(i18n.t("business:invoice_validation_duplicate_code"));
+    if ((counts.get(submittedInvoiceCode(row)) ?? 0) > 1) {
+      errors.push(i18n.t(duplicateCodeIssue.messageKey));
     }
-    if (row.id && (targets.get(row.id) ?? 0) > 1) errors.push(i18n.t("business:invoice_match_duplicate_target"));
+    if (row.id && (targets.get(row.id) ?? 0) > 1) errors.push(i18n.t(duplicateTargetIssue.messageKey));
     return { ...row, errors, isValid: errors.length === 0 };
   });
 };
@@ -437,11 +486,11 @@ export const mapExtractedItemsToRows = (
 
     const missingNet = item.cost_price === null || item.cost_price === undefined;
     const missingGross = item.cost_price_tax === null || item.cost_price_tax === undefined;
-    let cost_price = missingNet ? Number.NaN : Number(item.cost_price);
-    let cost_price_tax = missingGross ? Number.NaN : Number(item.cost_price_tax);
+    let cost_price = truncateInvoiceMoney(item.cost_price);
+    let cost_price_tax = truncateInvoiceMoney(item.cost_price_tax);
     const taxFactor = 1 + providerTax / 100;
     if (missingNet && missingGross && item.unit_price !== null && item.unit_price !== undefined) {
-      cost_price = Number(item.unit_price);
+      cost_price = truncateInvoiceMoney(item.unit_price);
       cost_price_tax = Math.round(cost_price * taxFactor);
     } else if (missingNet && Number.isFinite(cost_price_tax)) {
       cost_price = Math.round(cost_price_tax / taxFactor);
