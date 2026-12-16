@@ -145,8 +145,9 @@ it("pans with the same direction from the arrow keys and buttons even with a sel
   expect(onViewportChange).toHaveBeenCalledTimes(2);
 });
 
-it("uses one grid in the workspace and removes it when the grid preference is disabled", async () => {
-  const gridHost = window.document.createElement("div");
+it("uses one grid in the workspace and removes it when the grid preference is disabled", async ({ onTestFinished }) => {
+  const gridHost = window.document.body.appendChild(window.document.createElement("div"));
+  onTestFinished(() => gridHost.remove());
   const { setOptions } = await setup({ showGrid: true }, {
     gridHost,
     viewport: { ...document.viewport, zoom: 0.5 },

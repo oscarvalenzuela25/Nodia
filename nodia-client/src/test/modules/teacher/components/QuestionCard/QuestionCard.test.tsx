@@ -33,13 +33,15 @@ describe("Teacher question boundary", () => {
       const { rerender } = render(<QuestionCard {...props} question={short} busy={false} />);
       const input = screen.getByRole("textbox", { name: "Tu respuesta" }) as HTMLTextAreaElement;
       input.focus();
+      expect(input).toHaveFocus();
       fireEvent.change(input, { target: { value: "DNS answer" } });
       input.setSelectionRange(3, 3);
       await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
       expect(onSave).toHaveBeenCalledWith({ kind: "short_text", text: "DNS answer" }, 1);
       rerender(<QuestionCard {...props} question={short} busy />);
       rerender(<QuestionCard {...props} question={{ ...short, response_revision: 2, draft_answer: { kind: "short_text", text: "DNS answer" } }} busy={false} />);
-      await act(async () => { resolveSave(2); await vi.advanceTimersByTimeAsync(20); });
+      await act(async () => { resolveSave(2); });
+      act(() => { vi.advanceTimersToNextFrame(); });
       expect(screen.getByRole("textbox", { name: "Tu respuesta" })).toBe(input);
       expect(input).toHaveFocus();
       expect(input.selectionStart).toBe(3);

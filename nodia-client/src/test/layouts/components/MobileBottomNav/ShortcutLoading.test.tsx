@@ -2,7 +2,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MemoryRouter, Link } from "react-router";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
+import { mobileTestTheme } from "../../../utils/mobileTestTheme";
 import { sileo } from "sileo";
 import MobileBottomNav from "../../../../layouts/components/MobileBottomNav";
 import useAuthStore from "../../../../store/authStore";
@@ -16,7 +17,7 @@ vi.mock("../../../../layouts/components/MobileBottomNav/loadShortcutDialog", () 
 vi.mock("../../../../services/authorizationService", () => ({ useAuthorizationContext: () => ({ data: settings(), isFetching: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("sileo", () => ({ sileo: { success: vi.fn(), error: vi.fn() } }));
 const realDialog = () => import("../../../../layouts/components/MobileShortcutDialog");
-const setup = () => render(<ThemeProvider theme={createTheme()}><MemoryRouter>
+const setup = () => render(<ThemeProvider theme={mobileTestTheme}><MemoryRouter>
   <input aria-label="Existing draft" defaultValue="" /><Link to="/reservations">Navigate</Link><MobileBottomNav />
 </MemoryRouter></ThemeProvider>);
 const slot = () => screen.getByRole("button", { name: i18n.t("layout:mobile_nav.add_slot", { position: i18n.t("layout:mobile_nav.slot_0") }) });

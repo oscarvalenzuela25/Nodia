@@ -741,7 +741,7 @@ describe("Roles Page", () => {
     await user.keyboard("{Escape}");
     await user.click(within(card).getByRole("button", { name: "Actualizar" }));
     expect(screen.getByDisplayValue("super_admin")).toHaveAttribute("readonly");
-    expect(screen.getByRole("textbox", { name: "esEspañol" })).toBeEnabled();
+    expect(screen.getByRole("textbox", { name: "es Español" })).toBeEnabled();
   });
 
   it("keeps cards visible and blocks controls while the next page is being fetched", async () => {

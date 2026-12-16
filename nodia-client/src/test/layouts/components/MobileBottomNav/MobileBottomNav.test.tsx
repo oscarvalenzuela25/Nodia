@@ -2,7 +2,8 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router";
-import { createTheme, ThemeProvider } from "@mui/material/styles";
+import { ThemeProvider } from "@mui/material/styles";
+import { mobileTestTheme } from "../../../utils/mobileTestTheme";
 import { sileo } from "sileo";
 import MobileBottomNav from "../../../../layouts/components/MobileBottomNav";
 import useAuthStore from "../../../../store/authStore";
@@ -17,7 +18,7 @@ vi.mock("../../../../services/authorizationService", () => ({ useAuthorizationCo
 } }));
 vi.mock("sileo", () => ({ sileo: { success: vi.fn(), error: vi.fn() } }));
 const label = (key: string) => i18n.t(`layout:mobile_nav.${key}`);
-const setup = () => render(<ThemeProvider theme={createTheme()}><MemoryRouter><MobileBottomNav /></MemoryRouter></ThemeProvider>);
+const setup = () => render(<ThemeProvider theme={mobileTestTheme}><MemoryRouter><MobileBottomNav /></MemoryRouter></ThemeProvider>);
 beforeEach(() => {
   vi.clearAllMocks(); context.isFetching = false; context.isError = false;
   useAuthStore.getState().logout();
@@ -28,7 +29,7 @@ beforeEach(() => {
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 it("shows fixed demo shortcuts and marks the active section without loading account preferences", () => {
   useAuthStore.getState().logout();
-  render(<ThemeProvider theme={createTheme()}><MemoryRouter initialEntries={["/nodia-teacher/new"]}><MobileBottomNav demo /></MemoryRouter></ThemeProvider>);
+  render(<ThemeProvider theme={mobileTestTheme}><MemoryRouter initialEntries={["/nodia-teacher/new"]}><MobileBottomNav demo /></MemoryRouter></ThemeProvider>);
 
   expect(screen.getAllByRole("link")).toHaveLength(5);
   expect(screen.getByRole("link", { name: i18n.t("layout:mobile_nav.go", { section: "Nodia Teacher" }) })).toHaveAttribute("aria-current", "page");
@@ -92,7 +93,7 @@ it("blocks a revoked shortcut and preserves its reference for replacement", () =
 });
 it("keeps a locked shortcut current within its module's internal route", () => {
   localStorage.setItem(mobileStorageKey("a"), JSON.stringify({ ...createMobilePreferences(), locked: true, slots: [reference, null, null, null] }));
-  render(<ThemeProvider theme={createTheme()}><MemoryRouter initialEntries={["/reservations/fixture-reservation"]}><MobileBottomNav /></MemoryRouter></ThemeProvider>);
+  render(<ThemeProvider theme={mobileTestTheme}><MemoryRouter initialEntries={["/reservations/fixture-reservation"]}><MobileBottomNav /></MemoryRouter></ThemeProvider>);
   expect(screen.getByRole("link", { name: i18n.t("layout:mobile_nav.go", { section: "Reservas" }) })).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("link", { name: label("home") })).not.toHaveAttribute("aria-current");
 });
