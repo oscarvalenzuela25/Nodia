@@ -22,7 +22,7 @@ const artifact: CvPdfArtifact = {
   format: "a4", renderer: "fixture/1", sha256: "f".repeat(64), page_count: 1,
   extracted_text: "Private fixture", missing_contact: false, expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
 };
-const t = (name: string, options?: Record<string, string | number>) => i18n.t(`nodiaCv:${name}`, options);
+const t = (name: string, options?: Record<string, string | number>) => i18n.t(`nodiaCv:${name}`, options ?? {});
 
 function openDraft({ disabled = false, initialTemplate, alternate }: {
   disabled?: boolean;
