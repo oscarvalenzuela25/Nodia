@@ -2649,6 +2649,9 @@
   },
   "invoice_barcode_conflicts": {
     "title": "Códigos de barras duplicados",
+    "jump_to_row": "Ir a fila {{row}}",
+    "more_conflicts_one": "Ver {{count}} conflicto más",
+    "more_conflicts_other": "Ver {{count}} conflictos más",
     "row": "Fila {{row}} · Código {{barcode}} · {{provider}}",
     "draft_owner": "El código ya aparece en la fila {{row}} · {{provider}}.",
     "catalog_owner": "El código ya existe para {{product}} (producto {{id}}) · {{provider}}.",

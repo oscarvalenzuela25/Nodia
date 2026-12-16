@@ -480,6 +480,10 @@ describe("ProductInvoiceImport Component", () => {
     expect(save).toBeDisabled();
     expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
 
+    await user.click(screen.getByRole("button", { name: "Ir a fila 1" }));
+    expect(screen.getByTestId("invoice-row-0")).toHaveFocus();
+    expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenLastCalledWith({ block: "start", inline: "start" });
+
     await user.click(screen.getByTestId("fix-row-0"));
     const editor = within(await screen.findByRole("dialog"));
     const barcode = editor.getByRole("textbox", { name: "Código de barras" });
@@ -488,6 +492,7 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(editor.getByTestId("save-row-edit"));
     await waitFor(() => expect(save).toBeEnabled());
     expect(screen.queryByText(/Producto del catálogo.*9007199254740993/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ir a fila 1" })).not.toBeInTheDocument();
   });
 
   it("keeps the manual draft name on failure, updates only changed reviews, and requires confirmation to delete", async () => {

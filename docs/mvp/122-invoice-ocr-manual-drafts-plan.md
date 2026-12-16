@@ -71,6 +71,27 @@ simulado. Capturas del mockup en el mismo directorio, fuera de Git por la polít
   al calcular o actualizar ese precio. Las divisiones calculadas conservan sus
   reglas vigentes. El original permite cotejar las cifras del proveedor.
 
+### Aviso fijo de códigos de barras duplicados
+
+El aviso ocupa el ancho de PageContent, desde el borde del sidenav hasta el
+borde derecho. Queda visible al bajar por la tabla y su posición horizontal
+es independiente del desplazamiento de las columnas. El primer conflicto
+muestra el código, las filas y el proveedor asociado. **Ir a fila** lleva el
+foco a la fila afectada por debajo de la franja. Cuando hay más conflictos,
+el detalle ampliable conserva las referencias a proveedores y los accesos
+individuales. Al resolver el último conflicto, la franja desaparece.
+
+El cambio corresponde a presentación y navegación en el importador nativo.
+[Ficha de contexto](../nodia-ai/knowledge/businesses/features/invoice-ocr-manual-drafts.md) ·
+[NEG-34](../QA/Negocios.md#casos).
+
+Validación local en Chromium con un borrador sintético de 30 filas. En
+escritorio oscuro (1440 px), el aviso quedó fijo entre x=272 y x=1440,
+alineado con el contenido. En móvil claro (390 px), ocupó el ancho del
+contenido y la tabla conservó su desplazamiento horizontal. **Ir a fila 27**
+dejó el foco visible debajo del aviso en ambos tamaños. Las capturas locales
+quedaron en `output/playwright/ocr-alerta/`.
+
 ## 2. Punto de partida y referencia Codex
 
 El importador [ProductInvoiceImport](../../nodia-client/src/modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/ProductInvoiceImport.tsx)

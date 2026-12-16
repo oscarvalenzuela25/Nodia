@@ -2649,6 +2649,9 @@
   },
   "invoice_barcode_conflicts": {
     "title": "Duplicate barcodes",
+    "jump_to_row": "Go to row {{row}}",
+    "more_conflicts_one": "View {{count}} more conflict",
+    "more_conflicts_other": "View {{count}} more conflicts",
     "row": "Row {{row}} · Barcode {{barcode}} · {{provider}}",
     "draft_owner": "The barcode already appears in row {{row}} · {{provider}}.",
     "catalog_owner": "The barcode is already assigned to {{product}} (product {{id}}) · {{provider}}.",

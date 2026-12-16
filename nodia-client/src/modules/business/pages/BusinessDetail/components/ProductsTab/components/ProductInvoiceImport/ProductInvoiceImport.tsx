@@ -1224,8 +1224,19 @@ function ScopedProductInvoiceImport({
     requestAnimationFrame(() => document.getElementById(categoryPickerId)?.focus());
   };
 
+  const focusBarcodeConflict = (rowIndex: number, noticeHeight: number) => {
+    const row = resultsSectionRef.current?.querySelector<HTMLTableRowElement>(`[data-invoice-row-index="${rowIndex}"]`);
+    if (!row) return;
+    row.style.scrollMarginBlockStart = `${noticeHeight + 8}px`;
+    row.scrollIntoView({ block: "start", inline: "start" });
+    row.focus({ preventScroll: true });
+  };
+
   return (
     <BusinessWorkflow>
+      <InvoiceBarcodeConflictsAlert conflicts={sourceChanged ? [] : barcodeConflicts}
+        unresolved={!sourceChanged && !isFetchingProducts && confirmationRejection === "product:barcode_conflict"}
+        onJumpToRow={focusBarcodeConflict} />
       <InvoiceDraftRouteGuard enabled={!!remoteCheckpoint && (manualDirty || unjournaledLinkedConfirmation)}
         pending={unjournaledLinkedConfirmation} />
       {/* Header with back button */}
@@ -1874,8 +1885,6 @@ function ScopedProductInvoiceImport({
                     : "business:invoice_ocr_draft.storage_unavailable")}
               </Typography>
             )}
-            {!sourceChanged && <InvoiceBarcodeConflictsAlert conflicts={barcodeConflicts}
-              unresolved={!isFetchingProducts && confirmationRejection === "product:barcode_conflict"} />}
             {!productsError && !isPlaceholderData && revisionsToReview.length > 0 && (
               <Alert severity="warning" sx={{ "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}>
                 <Typography variant="body2">{t("business:cash.ocr_review_changed_products")}</Typography>
@@ -2004,8 +2013,11 @@ function ScopedProductInvoiceImport({
                           ? "rgba(211, 47, 47, 0.05)"
                           : "inherit",
                         transition: "background-color 0.2s ease",
+                        "&:focus": { outline: "2px solid", outlineColor: "error.main", outlineOffset: -2 },
                       }}
                       data-testid={`invoice-row-${idx}`}
+                      data-invoice-row-index={idx}
+                      tabIndex={-1}
                     >
                       {/* Status Dot */}
                       <TableCell align="center">
@@ -2014,7 +2026,7 @@ function ScopedProductInvoiceImport({
                             <IconButton disabled={isBusy} data-testid={`fix-row-${idx}`}
                               aria-label={t("business:invoice_manual_draft.fix_row", { row: idx + 1, problem: reason })}
                               onClick={openIssue}
-                              sx={{ minWidth: 44, minHeight: 44, gap: 0.5, fontSize: 14, fontVariantNumeric: "tabular-nums" }}>
+                              sx={{ minWidth: 44, minHeight: 44, px: 0.5, gap: 0.5, fontSize: 14, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
                               <ErrorBadge data-testid={`error-dot-${idx}`} aria-hidden="true" />{idx + 1}
                             </IconButton>
                           </span>

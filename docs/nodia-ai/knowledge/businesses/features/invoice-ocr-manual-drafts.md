@@ -4,7 +4,7 @@
   "document_id": "businesses.invoice-ocr-manual-drafts",
   "product_id": "businesses",
   "kind": "feature",
-  "revision": 3,
+  "revision": 4,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -85,6 +85,10 @@ El punto rojo de **Fila** abre **Editar producto** con foco en el campo asociado
 al error. Los precios de producto admiten pesos enteros. La fracción del importe
 importado se descarta al llevarlo al editor. [Corrección de filas y precios](../../../../mvp/122-invoice-ocr-manual-drafts-plan.md#corrección-de-filas-y-precios).
 
+La franja de códigos duplicados sigue visible al desplazar la tabla. **Ir a fila**
+permite enfocar la fila afectada desde el aviso. Es una interacción de la revisión
+nativa. [Aviso fijo](../../../../mvp/122-invoice-ocr-manual-drafts-plan.md#aviso-fijo-de-códigos-de-barras-duplicados).
+
 ## Integración y evidencia
 
 - [ ] Validar recuperación de la revisión y del original en el producto.
@@ -93,5 +97,5 @@ importado se descarta al llevarlo al editor. [Corrección de filas y precios](..
 
 ## Evolución y compatibilidad
 
-Revisión 3 registra la implementación local del diseño de las revisiones 1 y 2.
+Revisión 4 añade la presentación del aviso fijo y el salto a la fila.
 La ficha conserva el estado documental de borrador.
