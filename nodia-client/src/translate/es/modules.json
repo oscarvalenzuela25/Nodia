@@ -1,4 +1,9 @@
 {
+  "icons": {
+    "school": "Educación",
+    "calendar": "Calendario mensual",
+    "rental": "Alojamiento"
+  },
   "ordering": {
     "drag_handle": "Arrastrar {{name}}",
     "drag_hint": "Arrastra para cambiar el orden. También puedes usar las teclas de flecha arriba y abajo con el asa enfocada; Escape cancela el arrastre.",

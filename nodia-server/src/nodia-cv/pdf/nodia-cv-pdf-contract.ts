@@ -1,8 +1,9 @@
 const CV_PDF_LINKS_RENDERERS = [
   'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/4',
   'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/5',
+  'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/6',
 ];
-export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/6';
+export const CV_PDF_RENDERER = 'nodia-cv/pdfkit-0.21.0/pdfjs-6.4.299/7';
 
 export function cvPdfRendererIncludesFactLinks(renderer: string) {
   return renderer === CV_PDF_RENDERER || CV_PDF_LINKS_RENDERERS.includes(renderer);

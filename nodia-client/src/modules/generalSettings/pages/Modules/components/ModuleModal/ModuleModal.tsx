@@ -6,6 +6,7 @@ import BaseModal from "../../../../../../components/BaseModal";
 import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
 import TranslationInput from "../../../../../../components/inputs/TranslationInput";
 import IconSelect from "../../../../../../components/inputs/IconSelect";
+import { getDefaultModuleIconKey } from "../../../../../../store/generalSettings/moduleIcons";
 import { useModuleGroups, useModules } from "../../infrastructure/useServices";
 import { APP_AVAILABLE_ROUTES } from "../../constants/routes";
 import { canonicalModuleDestination } from "../../../../../../routes/moduleDestinations";
@@ -271,6 +272,7 @@ const ModuleModalInner: FC<ModuleModalProps> = ({
           label={t("modules:form.icon", "Ícono")}
           value={icon}
           onChange={setIcon}
+          defaultIconKey={getDefaultModuleIconKey(moduleKey)}
           placeholder={t(
             "modules:form.icon_placeholder",
             "Por defecto (automático)",

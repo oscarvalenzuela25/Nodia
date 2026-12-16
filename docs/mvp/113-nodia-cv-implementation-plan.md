@@ -1101,8 +1101,10 @@ detección usa nombres del perfil, términos habituales y listas
 explícitas de la oferta. Se puede añadir una tecnología aunque la
 detección la omita. Para incluir una tecnología nueva, la persona
 confirma fuente y uso. **Para estudiar** conserva un recordatorio
-en la revisión. El documento incluye las tecnologías marcadas y los
-aportes confirmados pertinentes. La selección se guarda en la misma
+en la revisión. El documento incluye las tecnologías marcadas y presenta
+la evidencia incluida en **Conocimientos adicionales** en español o
+**Additional knowledge** en inglés. Los PDF ya archivados conservan los
+bytes y la huella de su revisión. La selección se guarda en la misma
 revisión que la evidencia y se conserva al editar con IA o abrir una
 copia de la versión guardada.
 

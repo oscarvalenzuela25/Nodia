@@ -77,6 +77,11 @@ estudio. El PDF incorpora las tecnologías incluidas como
 del **Resumen profesional**. Una edición con orden explícito conserva
 ese orden al aplicarse.
 
+La vista y los PDF nuevos titulan la sección de evidencia incluida
+**Conocimientos adicionales** en español y **Additional knowledge** en inglés.
+El cambio es de presentación y conserva el criterio de inclusión, la confirmación
+y las operaciones existentes. Los PDF archivados conservan sus bytes y huellas.
+
 **Profesional** es la plantilla inicial para un CV nuevo. También se
 puede elegir Clásica, Compacta, Editorial y Contemporánea. Duplicar
 conserva la plantilla y el contenido de todos los idiomas guardados.
@@ -137,6 +142,8 @@ En el visor se elige el idioma para leer o descargar la variante.
 **Editar CV** abre el mismo
 registro para editar Markdown. En ofertas también admite una propuesta
 de IA sobre la evidencia archivada, con confirmación para aplicarla.
+La cabecera adaptable reúne el idioma, la acción de IA y el regreso a
+la biblioteca. Su impacto se limita a la presentación de controles existentes.
 
 **Sincronizar perfil** incorpora los idiomas actuales y el contenido del
 perfil en un CV general. Confirma el reemplazo del contenido editado
