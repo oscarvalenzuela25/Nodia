@@ -4,6 +4,6 @@
   "version": "1.0.0",
   "type": "module",
   "devDependencies": {
-    "playwright": "1.62.1"
+    "playwright": "1.66.0"
   }
 }

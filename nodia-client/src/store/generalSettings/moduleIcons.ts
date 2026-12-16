@@ -1,4 +1,4 @@
-import type { ReactNode, ComponentType } from "react";
+import { createElement, type ReactNode, type ComponentType } from "react";
 import type { SvgIconProps } from "@mui/material";
 
 // AI & Automation
@@ -238,7 +238,7 @@ export const getIconByKey = (
   if (!iconKey) return fallback;
   const IconComp = ICON_REGISTRY[iconKey];
   if (!IconComp) return fallback;
-  return <IconComp {...props} />;
+  return createElement(IconComp, props);
 };
 
 /**
@@ -253,35 +253,35 @@ export const getModuleIcon = (
 ): ReactNode => {
   if (iconKey && ICON_REGISTRY[iconKey]) {
     const IconComp = ICON_REGISTRY[iconKey];
-    return <IconComp {...props} />;
+    return createElement(IconComp, props);
   }
 
   const normalized = (key || "").toLowerCase();
   switch (normalized) {
     case "usuarios":
     case "users":
-      return <AddReactionOutlinedIcon {...props} />;
+      return createElement(AddReactionOutlinedIcon, props);
     case "roles":
-      return <SecurityOutlinedIcon {...props} />;
+      return createElement(SecurityOutlinedIcon, props);
     case "acciones":
     case "actions":
-      return <BoltOutlinedIcon {...props} />;
+      return createElement(BoltOutlinedIcon, props);
     case "modulos":
     case "modules":
-      return <ViewModuleOutlinedIcon {...props} />;
+      return createElement(ViewModuleOutlinedIcon, props);
     case "negocios":
     case "business":
     case "businesses":
-      return <StorefrontOutlinedIcon {...props} />;
+      return createElement(StorefrontOutlinedIcon, props);
     case "ai-providers":
     case "ai_providers":
     case "proveedores-ia":
     case "proveedores_ia":
     case "ai":
     case "ia":
-      return <SmartToyIcon {...props} />;
+      return createElement(SmartToyIcon, props);
     default:
-      return <ViewModuleOutlinedIcon {...props} />;
+      return createElement(ViewModuleOutlinedIcon, props);
   }
 };
 
@@ -297,7 +297,7 @@ export const getGroupIcon = (
 ): ReactNode => {
   if (iconKey && ICON_REGISTRY[iconKey]) {
     const IconComp = ICON_REGISTRY[iconKey];
-    return <IconComp {...props} />;
+    return createElement(IconComp, props);
   }
 
   const normalized = (key || "").toLowerCase();
@@ -305,18 +305,18 @@ export const getGroupIcon = (
     case "negocios":
     case "business":
     case "businesses":
-      return <StorefrontOutlinedIcon {...props} />;
+      return createElement(StorefrontOutlinedIcon, props);
     case "ajustes-generales":
     case "general-settings":
     case "general_settings":
     case "settings":
-      return <SettingsOutlinedIcon {...props} />;
+      return createElement(SettingsOutlinedIcon, props);
     case "ai":
     case "ia":
     case "ai-providers":
     case "proveedores-ia":
-      return <SmartToyIcon {...props} />;
+      return createElement(SmartToyIcon, props);
     default:
-      return <CategoryOutlinedIcon {...props} />;
+      return createElement(CategoryOutlinedIcon, props);
   }
 };
