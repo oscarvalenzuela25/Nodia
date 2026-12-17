@@ -9,8 +9,9 @@ import { isCashCivilDate } from "./cashValues";
 import { requireDemoSupplier } from "./demoSuppliers";
 import { categoryFields, movementFields } from "../pages/BusinessDetail/components/CashTab/CashEditors/fields";
 
-type LocalCommand = Exclude<CashMutationCommand, { operation: "invoice_ocr_confirm" }>;
-type Committed = Exclude<Extract<CashReceipt, { status: "committed" }>, { operation: "invoice_ocr_confirm" }>;
+type OcrOperation = { operation: "invoice_ocr_confirm" | "ocr_product_save" };
+type LocalCommand = Exclude<CashMutationCommand, OcrOperation>;
+type Committed = Exclude<Extract<CashReceipt, { status: "committed" }>, OcrOperation>;
 
 export function emptyDemoAccounting(): DemoBusinessAccounting {
   return { lastNumber: "0", categories: [], invoices: [], movements: [], receipts: {} };
@@ -210,7 +211,8 @@ function ordered(value: unknown): unknown {
 }
 
 export async function writeDemoCash(businessId: string, requestKey: string, input: CashMutationCommand): Promise<Committed> {
-  if (input.operation === "invoice_ocr_confirm") return fail("cash_invalid_command", "invalid");
+  if (input.operation === "invoice_ocr_confirm" || input.operation === "ocr_product_save")
+    return fail("cash_invalid_command", "invalid");
   const sessionVersion = useAuthStore.getState().sessionVersion;
   if (!canUseDemoMarketData()) throw new DOMException("Visitor context ended", "AbortError");
   parse(cashUuidSchema, requestKey);

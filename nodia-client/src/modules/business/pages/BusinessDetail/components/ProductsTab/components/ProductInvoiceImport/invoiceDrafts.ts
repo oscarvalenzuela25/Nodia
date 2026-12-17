@@ -8,7 +8,7 @@ import { cashCatalogIdSchema, cashUuidSchema, cashVersionSchema } from "../../..
 import type { CashScope } from "../../../../../../infrastructure/cashTypes";
 import { businessOcrDraftListKey } from "../../../../../../infrastructure/queryKeys";
 import { calculatePriceDiff, validateInvoiceRows, type InvoiceProvisionalRow } from "./helpers";
-import { invoiceDraftReviewRow, type InvoiceDraftReview } from "./invoiceOcrDraftData";
+import { invoiceDraftReviewRow, invoiceDraftRowKey, type InvoiceDraftReview } from "./invoiceOcrDraftData";
 
 export const INVOICE_DRAFT_PAGE_SIZE = 20;
 const maxInvoiceFileBytes = 10 * 1024 * 1024;
@@ -39,6 +39,7 @@ const wirePricesSchema = z.object({
 });
 const persistedRowSchema = z.looseObject({
   ...wirePricesSchema.shape,
+  row_key: invoiceDraftRowKey.optional(),
   quantity: z.number().nullable(),
   priceSourceBeforeMatch: wirePricesSchema.optional(),
   priceDivision: z.object({ divisor: z.number(), base: wirePricesSchema.partial() }).optional(),
@@ -121,15 +122,26 @@ export function invoiceDraftFingerprint(snapshot: InvoiceDraftSnapshot): string 
   });
 }
 
+export function invoiceDraftFingerprintWithoutRow(fingerprint: string | undefined, rowKey: string): string | undefined {
+  if (fingerprint === undefined) return;
+  try {
+    const snapshot = snapshotSchema.parse(JSON.parse(fingerprint));
+    return invoiceDraftFingerprint({ ...snapshot, rows: snapshot.rows.filter(row => row.row_key !== rowKey) });
+  } catch {
+    return undefined;
+  }
+}
+
 export function restoreInvoiceDraftReview(
   businessId: string,
   draft: InvoiceDraftDetail,
   file: File,
 ): InvoiceDraftReview {
   const snapshot = draft.snapshot;
-  const rows = snapshot.rows.map((row) => {
+  const rows = snapshot.rows.map((row, index) => {
     const restored = invoiceDraftReviewRow.parse({
       ...row,
+      row_key: row.row_key ?? `legacy-${index}`,
       cost_price: row.cost_price ?? Number.NaN,
       cost_price_tax: row.cost_price_tax ?? Number.NaN,
       sale_price: row.sale_price ?? Number.NaN,
@@ -145,6 +157,9 @@ export function restoreInvoiceDraftReview(
     }
     return { ...restored, priceDiff: calculatePriceDiff(restored.sale_price, restored.historicalProduct?.sale_price) };
   });
+  if (new Set(rows.map(row => row.row_key)).size !== rows.length) {
+    throw new Error("invalid_invoice_ocr_draft");
+  }
   return {
     file,
     provider: { ...snapshot.provider, businessId, name: snapshot.provider.name ?? undefined },

@@ -108,6 +108,7 @@ const operationSchema = z.enum([
   "invoice_create",
   "invoice_update",
   "invoice_ocr_confirm",
+  "ocr_product_save",
 ]);
 const identity = { request_key: cashUuidSchema, operation: operationSchema };
 const receiptCategoryFields = {
@@ -137,6 +138,15 @@ const receiptInvoiceFields = {
   status: z.literal("committed"),
   result: cashInvoiceResultSchema,
 };
+const ocrProductSaveResultSchema = z.strictObject({
+  product_id: cashCatalogIdSchema,
+  draft: z.strictObject({
+    id: cashUuidSchema,
+    version: cashVersionSchema,
+    product_count: z.int().min(1).max(5000),
+    updated_at: z.iso.datetime(),
+  }).nullable(),
+});
 const committedSchema = z.discriminatedUnion("operation", [
   z.strictObject({ ...receiptCategoryFields, operation: z.literal("category_create") }),
   z.strictObject({ ...receiptCategoryFields, operation: z.literal("category_update") }),
@@ -148,6 +158,12 @@ const committedSchema = z.discriminatedUnion("operation", [
     ...receiptInvoiceFields,
     operation: z.literal("invoice_ocr_confirm"),
     result: cashInvoiceOcrResultSchema,
+  }),
+  z.strictObject({
+    request_key: cashUuidSchema,
+    status: z.literal("committed"),
+    operation: z.literal("ocr_product_save"),
+    result: ocrProductSaveResultSchema,
   }),
 ]);
 export const cashWriteResultSchema = z.union([

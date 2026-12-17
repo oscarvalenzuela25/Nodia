@@ -287,6 +287,11 @@ function policyForPath(
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
   }
+  if (path === 'businesses/:businessId/ocr-products') {
+    return method === 'POST' && handlerPaths.length === 1 && normalize(handlerPaths[0]) === ''
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
   if (path === 'ecommerce') {
     return handlerPaths.length === 1 &&
       ecommerceOperations.has(`${method} ${normalize(handlerPaths[0])}`)

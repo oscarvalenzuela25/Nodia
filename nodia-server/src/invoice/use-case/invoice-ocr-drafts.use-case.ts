@@ -9,6 +9,7 @@ import {
 } from '../../business-cash/policies/cash-category.policy.js';
 import { CashWriteRejection } from '../../business-cash/use-case/execute-cash-mutation.use-case.js';
 import {
+  ocrDraftRowKey,
   parseCreateOcrDraft,
   parseOcrDraftPage,
   parseOcrDraftVersion,
@@ -159,15 +160,7 @@ export class InvoiceOcrDraftsUseCase {
       const prior = await this.reserve(manager, scope, requestKey, hash, { id, version: newVersion });
       if (prior) return this.resultAtVersion(manager, scope, prior);
       await this.lockVersion(manager, scope.businessId, scope.actorId, { id, version });
-      const [updated] = await manager.query<InvoiceOcrDraftMetadata[]>(
-        `WITH changed AS (
-            UPDATE invoice_ocr_drafts SET snapshot = $4::jsonb, version = $5,
-              updated_at = clock_timestamp()
-            WHERE ${owner} AND id = $3 RETURNING *
-          ) SELECT ${metadata} FROM changed`,
-        [scope.businessId, scope.actorId, id, JSON.stringify(snapshot), newVersion],
-      );
-      return updated;
+      return this.writeSnapshot(manager, scope, { id, version: newVersion }, snapshot);
     });
   }
 
@@ -203,6 +196,46 @@ export class InvoiceOcrDraftsUseCase {
       `DELETE FROM invoice_ocr_drafts WHERE ${owner} AND id = $3`,
       [businessId, actorId, id],
     );
+  }
+
+  async consumeRow(
+    manager: EntityManager, businessId: string, actorId: string,
+    draft: InvoiceOcrDraftRef & { row_key: string }, providerId: string,
+  ) {
+    const [record] = await manager.query<Pick<InvoiceOcrDraftDetail, 'version' | 'snapshot'>[]>(
+      `SELECT version, snapshot FROM invoice_ocr_drafts WHERE ${owner} AND id = $3 FOR UPDATE`,
+      [businessId, actorId, draft.id],
+    );
+    if (!record) throw notFound();
+    if (record.version !== draft.version) throw conflict();
+    if (record.snapshot.provider.id !== providerId) {
+      throw new CashWriteRejection(409, 'business:invoice_provider_scope_invalid');
+    }
+    const rows = record.snapshot.rows
+      .map((row, index) => ({ ...row, row_key: ocrDraftRowKey(row, index) }))
+      .filter(row => row.row_key !== draft.row_key);
+    if (rows.length !== record.snapshot.rows.length - 1) throw conflict();
+    if (!rows.length) {
+      await this.removeLocked(manager, businessId, actorId, draft.id);
+      return null;
+    }
+    const version = normalizeCashVersion(draft.version + 1);
+    return this.writeSnapshot(manager, { businessId, actorId }, { id: draft.id, version },
+      { ...record.snapshot, rows });
+  }
+
+  private async writeSnapshot(
+    manager: EntityManager, scope: DraftScope, draft: InvoiceOcrDraftRef, snapshot: InvoiceOcrDraftSnapshot,
+  ) {
+    const [updated] = await manager.query<InvoiceOcrDraftMetadata[]>(
+      `WITH changed AS (
+          UPDATE invoice_ocr_drafts SET snapshot = $4::jsonb, version = $5,
+            updated_at = clock_timestamp()
+          WHERE ${owner} AND id = $3 RETURNING *
+        ) SELECT ${metadata} FROM changed`,
+      [scope.businessId, scope.actorId, draft.id, JSON.stringify(snapshot), draft.version],
+    );
+    return updated;
   }
 
   private run<T>(

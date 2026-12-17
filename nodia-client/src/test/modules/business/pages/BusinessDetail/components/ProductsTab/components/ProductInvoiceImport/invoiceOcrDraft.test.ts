@@ -3,6 +3,7 @@ import {
   discardInvoiceOcrDraft, readInvoiceOcrDraft, rememberInvoiceOcrDraft, saveInvoiceOcrReview, settleInvoiceOcrDraft,
   type InvoiceDraftReview,
 } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrDraft";
+import { invoiceDraftFingerprint, invoiceDraftFingerprintWithoutRow, toInvoiceDraftSnapshot } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceDrafts";
 import type { CashMutationAttempt, CashScope } from "../../../../../../../../../modules/business/infrastructure/cashTypes";
 import useAuthStore from "../../../../../../../../../store/authStore";
 
@@ -71,5 +72,87 @@ describe("OCR draft continuity", () => {
     expect(readInvoiceOcrDraft(scope())?.pending).toBe(current);
     await settleInvoiceOcrDraft(scope(), { ...receipt, result: { ...receipt.result, products: [] }, request_key: current.requestKey });
     expect(readInvoiceOcrDraft(scope())).toBeUndefined();
+  });
+
+  it("preserves rejected rows and removes only confirmed rows from the local recovery copy", async () => {
+    const snapshot = review();
+    const row = {
+      code: "01", name: "Café", alias: "Café", cost_price: 100, cost_price_tax: 119, sale_price: 150, quantity: 1,
+      is_active: true, isUpdate: false, isValid: true, errors: [],
+    };
+    snapshot.rows = [{ ...row, row_key: "legacy-0" }, { ...row, row_key: "legacy-1", name: "Té" }];
+    const command = {
+      operation: "ocr_product_save",
+      fields: {
+        provider_id: "9",
+        item: {
+          kind: "create",
+          product: row,
+          line: { invoice_code: "01", name: "Café", alias: "Café", alias_reviewed: true, cost_price: 100, quantity: 1 },
+        },
+      },
+    } satisfies CashMutationAttempt["command"];
+    const failed = crypto.randomUUID();
+    await rememberInvoiceOcrDraft({ scope: scope(), requestKey: failed, command }, snapshot, "legacy-0");
+    await settleInvoiceOcrDraft(scope(), {
+      request_key: failed, status: "rejected", operation: command.operation,
+      error: { status_code: 409, message: "product:version_conflict" },
+    });
+    expect(readInvoiceOcrDraft(scope())).toMatchObject({
+      pending: undefined, rejection: "product:version_conflict", review: { rows: snapshot.rows },
+    });
+
+    const saved = crypto.randomUUID();
+    await rememberInvoiceOcrDraft({ scope: scope(), requestKey: saved, command }, snapshot, "legacy-0");
+    await settleInvoiceOcrDraft(scope(), {
+      request_key: saved, status: "committed", operation: command.operation,
+      result: { product_id: "81", draft: null },
+    });
+    expect(readInvoiceOcrDraft(scope())).toMatchObject({ review: { rows: [snapshot.rows[1]] } });
+    expect(readInvoiceOcrDraft(scope())?.pending).toBeUndefined();
+  });
+
+  it.each([true, false])("settles a named draft after saving a single row (local edits: %s)", async edited => {
+    const snapshot = review();
+    const row = {
+      code: "01", name: "Café", alias: "Café", cost_price: 100, cost_price_tax: 119, sale_price: 150, quantity: 1,
+      is_active: true, isUpdate: false, isValid: true, errors: [],
+    };
+    const savedRow = { ...row, row_key: "legacy-0" };
+    const otherRow = { ...row, row_key: "legacy-1", name: "Té" };
+    snapshot.rows = [savedRow, otherRow];
+    const baseline = invoiceDraftFingerprint(toInvoiceDraftSnapshot(snapshot));
+    const id = crypto.randomUUID();
+    snapshot.remoteDraft = { id, name: "Productos", version: 3, baseline };
+    if (edited) snapshot.rows = [savedRow, { ...otherRow, sale_price: 200 }];
+    const requestKey = crypto.randomUUID();
+
+    await rememberInvoiceOcrDraft({
+      requestKey, scope: scope(),
+      command: { operation: "ocr_product_save", fields: {
+        provider_id: "9", draft: { id, version: 3, row_key: "legacy-0" },
+        item: {
+          kind: "create", product: row,
+          line: { invoice_code: "01", name: "Café", alias: "Café", alias_reviewed: true, cost_price: 100, quantity: 1 },
+        },
+      } },
+    }, snapshot, "legacy-0");
+    await settleInvoiceOcrDraft(scope(), {
+      request_key: requestKey, status: "committed", operation: "ocr_product_save",
+      result: { product_id: "81", draft: { id, version: 4, updated_at: "2026-12-16T00:00:00Z", product_count: 1 } },
+    });
+
+    const recovery = readInvoiceOcrDraft(scope());
+    if (!edited) {
+      expect(recovery).toBeUndefined();
+    } else {
+      expect(recovery).toMatchObject({
+        review: {
+          rows: [{ ...otherRow, sale_price: 200 }],
+          remoteDraft: { id, version: 4, baseline: invoiceDraftFingerprintWithoutRow(baseline, "legacy-0") },
+        },
+      });
+      expect(recovery?.pending).toBeUndefined();
+    }
   });
 });

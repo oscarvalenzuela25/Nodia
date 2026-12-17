@@ -1,10 +1,14 @@
 import { z } from "zod";
 import type { CashCategoryOption } from "../../../../../../components/CashExpenseCategoryPicker";
 import { cashCatalogIdSchema, cashUuidSchema, cashVersionSchema } from "../../../../../../infrastructure/cashSchemas";
-import type { CashMutationAttempt, CashOcrDraftReference, CashScope, OcrConfirmationFields } from "../../../../../../infrastructure/cashTypes";
+import type { CashMutationAttempt, CashMutationCommand, CashOcrDraftReference, CashScope, OcrConfirmationFields, OcrConfirmationItem } from "../../../../../../infrastructure/cashTypes";
 import { INVOICE_UPDATE_FIELDS, type InvoiceProvisionalRow } from "./helpers";
 import { MAX_OCR_CONFIRMATION_ROWS } from "./invoiceOcrConfirmation";
 import type { InvoiceStockReview } from "./invoiceStock";
+
+type OcrProductSaveCommand = Extract<CashMutationCommand, { operation: "ocr_product_save" }>;
+
+export const invoiceDraftRowKey = z.union([cashUuidSchema, z.string().regex(/^legacy-(0|[1-9][0-9]{0,3})$/)]);
 
 export type InvoiceDraftProvider = { businessId: string; id: string; name?: string; tax: number | null };
 
@@ -17,13 +21,14 @@ export type InvoiceDraftReview = {
   issueDate: string;
   category: CashCategoryOption | null;
   reviewedPriceRules: string | null;
-  remoteDraft?: CashOcrDraftReference & { name: string };
+  remoteDraft?: CashOcrDraftReference & { name: string; baseline?: string };
 };
 
 export type InvoiceOcrDraft = {
   id: string;
   review: InvoiceDraftReview;
   pending?: CashMutationAttempt;
+  pendingRowKey?: string;
   rejection?: string;
 };
 
@@ -48,6 +53,7 @@ const productOptions = z.looseObject({
 // Validate the restored values used by the review UI before mounting its controls.
 const reviewRowShape = reviewPrices.extend(productOptions.shape).extend({
   id: cashCatalogIdSchema.optional(),
+  row_key: invoiceDraftRowKey.optional(),
   code: z.string(),
   name: z.string(),
   alias: textOrNull.optional(),
@@ -103,14 +109,21 @@ const pendingItem = z.looseObject({
   }),
 });
 const pendingTarget = { product_id: cashCatalogIdSchema, expected_version: cashVersionSchema };
+const pendingConfirmationItem = z.discriminatedUnion("kind", [
+  pendingItem.extend({ kind: z.literal("create"), product: z.looseObject({ code: textOrNull }) }),
+  pendingItem.extend({ ...pendingTarget, kind: z.literal("update"), product: z.looseObject({ code: textOrNull }) }),
+  pendingItem.extend({ ...pendingTarget, kind: z.literal("manual_match"), changes: z.looseObject({}) }),
+]);
 const pendingFieldsShape = z.looseObject({
   invoice: z.looseObject({ provider_id: cashCatalogIdSchema, total_amount: z.number().nonnegative() }),
-  items: z.array(z.discriminatedUnion("kind", [
-    pendingItem.extend({ kind: z.literal("create"), product: z.looseObject({ code: textOrNull }) }),
-    pendingItem.extend({ ...pendingTarget, kind: z.literal("update"), product: z.looseObject({ code: textOrNull }) }),
-    pendingItem.extend({ ...pendingTarget, kind: z.literal("manual_match"), changes: z.looseObject({}) }),
-  ])).min(1).max(MAX_OCR_CONFIRMATION_ROWS),
+  items: z.array(pendingConfirmationItem).min(1).max(MAX_OCR_CONFIRMATION_ROWS),
 });
+const pendingProductFields = z.strictObject({
+  provider_id: cashCatalogIdSchema,
+  item: z.custom<OcrConfirmationItem>(item => pendingConfirmationItem.safeParse(item).success),
+  draft: z.strictObject({ id: cashUuidSchema, version: cashVersionSchema, row_key: invoiceDraftRowKey }).optional(),
+});
+const journalIdentity = { requestKey: cashUuidSchema, actorId: z.string().min(1) };
 
 const storedDraft = z.strictObject({
   version: z.literal(1),
@@ -123,14 +136,21 @@ const storedDraft = z.strictObject({
     issueDate: z.string(),
     category: z.strictObject({ id: cashCatalogIdSchema, name: z.string(), is_active: z.boolean() }).nullable(),
     reviewedPriceRules: textOrNull,
-    remoteDraft: z.strictObject({ id: cashUuidSchema, version: cashVersionSchema, name: z.string() }).optional(),
+    remoteDraft: z.strictObject({ id: cashUuidSchema, version: cashVersionSchema, name: z.string(), baseline: z.string().optional() }).optional(),
   }),
-  pending: z.strictObject({
-    requestKey: cashUuidSchema,
-    actorId: z.string().min(1),
-    fields: z.custom<OcrConfirmationFields>((fields) => pendingFieldsShape.safeParse(fields).success),
-    draft: z.strictObject({ id: cashUuidSchema, version: cashVersionSchema }).optional(),
-  }).optional(),
+  pending: z.union([
+    z.strictObject({
+      ...journalIdentity,
+      fields: z.custom<OcrConfirmationFields>((fields) => pendingFieldsShape.safeParse(fields).success),
+      draft: z.strictObject({ id: cashUuidSchema, version: cashVersionSchema }).optional(),
+    }),
+    z.strictObject({
+      ...journalIdentity,
+      operation: z.literal("ocr_product_save"),
+      rowKey: invoiceDraftRowKey,
+      fields: pendingProductFields,
+    }),
+  ]).optional(),
   rejection: z.string().optional(),
 });
 
@@ -150,15 +170,20 @@ function decodeNumber(_key: string, value: unknown): unknown {
 }
 
 export function encodeInvoiceOcrDraft(draft: InvoiceOcrDraft): string {
-  const { id, pending, rejection } = draft;
+  const { id, pending, pendingRowKey, rejection } = draft;
   const { file, ...review } = draft.review;
-  if (pending && (pending.command.operation !== "invoice_ocr_confirm" || pending.command.file !== file ||
-    pending.scope.businessId !== review.provider.businessId || pending.scope.local || pending.requestKey !== id)) {
+  const command = pending?.command;
+  if (pending && (pending.scope.businessId !== review.provider.businessId ||
+    pending.scope.local || pending.requestKey !== id)) throw invalidDraft();
+  const identity = pending && { requestKey: pending.requestKey, actorId: pending.scope.actorId };
+  let journal;
+  if (command?.operation === "invoice_ocr_confirm" && command.file === file) {
+    journal = { ...identity, fields: command.fields, draft: command.draft };
+  } else if (command?.operation === "ocr_product_save" && pendingRowKey) {
+    journal = { ...identity, operation: command.operation, rowKey: pendingRowKey, fields: command.fields };
+  } else if (command) {
     throw invalidDraft();
   }
-  const journal = pending?.command.operation === "invoice_ocr_confirm"
-    ? { requestKey: pending.requestKey, actorId: pending.scope.actorId, fields: pending.command.fields, draft: pending.command.draft }
-    : undefined;
   return JSON.stringify({ version: 1, id, review, pending: journal, rejection }, encodeNumber);
 }
 
@@ -167,12 +192,24 @@ export function decodeInvoiceOcrDraft(data: string, file: File, scope: CashScope
   if (scope.local || !scope.actorId || !(file instanceof File) || review.provider.businessId !== scope.businessId ||
     review.rows.some((row) => (row.manual_match && row.manual_match.business_id !== scope.businessId) ||
       (row.publication && row.publication.businessId !== scope.businessId))) throw invalidDraft();
-  if (pending && (pending.actorId !== scope.actorId || pending.requestKey !== id ||
-    pending.fields.invoice.provider_id !== review.provider.id || pending.fields.items.length !== review.rows.length)) {
-    throw invalidDraft();
-  }
-  if (pending?.draft && (pending.draft.id !== review.remoteDraft?.id || pending.draft.version !== review.remoteDraft.version)) {
-    throw invalidDraft();
+  let command: CashMutationCommand | undefined;
+  let pendingRowKey: string | undefined;
+  if (pending) {
+    if (pending.actorId !== scope.actorId || pending.requestKey !== id) throw invalidDraft();
+    if ("operation" in pending) {
+      const draft = pending.fields.draft;
+      if (pending.fields.provider_id !== review.provider.id ||
+        review.rows.filter(row => row.row_key === pending.rowKey).length !== 1 ||
+        (draft ? (draft.id !== review.remoteDraft?.id || draft.version !== review.remoteDraft.version ||
+          draft.row_key !== pending.rowKey) : review.remoteDraft !== undefined)) throw invalidDraft();
+      command = { operation: pending.operation, fields: pending.fields } satisfies OcrProductSaveCommand;
+      pendingRowKey = pending.rowKey;
+    } else {
+      if (pending.fields.invoice.provider_id !== review.provider.id || pending.fields.items.length !== review.rows.length ||
+        (pending.draft && (pending.draft.id !== review.remoteDraft?.id ||
+          pending.draft.version !== review.remoteDraft.version))) throw invalidDraft();
+      command = { operation: "invoice_ocr_confirm", fields: pending.fields, file, ...(pending.draft && { draft: pending.draft }) };
+    }
   }
 
   // Older drafts used null for an untouched new product. A pending command already omitted that adjustment.
@@ -188,11 +225,8 @@ export function decodeInvoiceOcrDraft(data: string, file: File, scope: CashScope
   return {
     id,
     review: { ...review, file, rows },
-    ...(pending ? { pending: {
-      scope: { ...scope },
-      requestKey: pending.requestKey,
-      command: { operation: "invoice_ocr_confirm", fields: pending.fields, file, ...(pending.draft && { draft: pending.draft }) },
-    } } : {}),
+    ...(pending && command ? { pending: { scope: { ...scope }, requestKey: pending.requestKey, command } } : {}),
+    ...(pendingRowKey ? { pendingRowKey } : {}),
     ...(rejection === undefined ? {} : { rejection }),
   };
 }

@@ -62,6 +62,7 @@ type InvoicePriceDivision = { divisor: number; base: Partial<ProductPriceValues>
 type InvoicePublication = { productId: string; businessId: string; value: boolean; version: number };
 
 export interface InvoiceProvisionalRow extends OcrProductOptions {
+  row_key?: string;
   id?: string;
   code: string;
   invoice_code?: string;

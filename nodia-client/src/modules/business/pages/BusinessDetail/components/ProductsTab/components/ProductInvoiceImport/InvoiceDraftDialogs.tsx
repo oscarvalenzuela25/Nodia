@@ -54,8 +54,8 @@ export function InvoiceDraftList({
                 }}>
                   <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <Typography variant="subtitle2">{draft.name}</Typography>
-                    {(draft.provider_name || draft.folio) && <Typography variant="body2" color="text.secondary">
-                      {[draft.provider_name, draft.folio && t("business:invoice_manual_draft.folio", { folio: draft.folio })].filter(Boolean).join(" · ")}
+                    {draft.provider_name && <Typography variant="body2" color="text.secondary">
+                      {draft.provider_name}
                     </Typography>}
                     <Typography variant="caption" color="text.secondary">
                       {t("business:invoice_manual_draft.updated_at", { date: dateTime.format(new Date(draft.updated_at)) })}

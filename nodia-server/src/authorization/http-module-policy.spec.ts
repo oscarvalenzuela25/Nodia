@@ -276,6 +276,15 @@ describe('HTTP module policy', () => {
     ).toEqual({ routes: ['/business'], match: 'all' });
   });
 
+  it('authorizes only the OCR product save through the Business module', () => {
+    const controller = ['businesses/:businessId/ocr-products'];
+    expect(resolveHttpModulePolicy(controller, [''], 'POST')).toEqual({
+      routes: ['/business'], match: 'all',
+    });
+    expect(resolveHttpModulePolicy(controller, [''], 'GET')).toBeUndefined();
+    expect(resolveHttpModulePolicy(controller, [':id'], 'POST')).toBeUndefined();
+  });
+
   it('assigns only the exact product detail, gallery and recovery handlers to Business', () => {
     const controller = ['businesses/:businessId/products'];
     for (const [method, handler] of [

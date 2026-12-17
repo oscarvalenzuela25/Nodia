@@ -314,7 +314,9 @@ Las rutas de `ops/lab/artifacts/` citadas debajo identifican originales locales 
 # Negocios — contexto de producto para NodiaAI
 
 La [ficha de borradores manuales de OCR](features/invoice-ocr-manual-drafts.md)
-describe la continuidad de la revisión nativa. [Plan122](../../../mvp/122-invoice-ocr-manual-drafts-plan.md).
+describe la continuidad de la revisión nativa y el guardado de productos por fila.
+La persona registra el documento desde Facturas.
+[Plan122](../../../mvp/122-invoice-ocr-manual-drafts-plan.md).
 
 ## Historial de cambios desde Productos — 2026-12-01
 

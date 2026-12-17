@@ -3,7 +3,7 @@ import {
   decodeInvoiceOcrDraft, encodeInvoiceOcrDraft, type InvoiceOcrDraft,
 } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrDraftData";
 import {
-  invoiceDraftFingerprint, restoreInvoiceDraftReview, toInvoiceDraftSnapshot,
+  invoiceDraftFingerprint, invoiceDraftFingerprintWithoutRow, restoreInvoiceDraftReview, toInvoiceDraftSnapshot,
 } from "../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceDrafts";
 import {
   evaluateInvoiceStock, invoiceStockQuantity, observeInvoiceStock,
@@ -150,6 +150,33 @@ describe("OCR draft serialization", () => {
     )).toThrow();
   });
 
+  it("recovers the exact product save only against its original row and draft revision", () => {
+    const draft = exampleDraft();
+    const rowKey = "legacy-0";
+    draft.review.rows[0].row_key = rowKey;
+    draft.review.remoteDraft = { id: otherBusiness, version: 7, name: "Compra de café" };
+    draft.pendingRowKey = rowKey;
+    draft.pending = {
+      scope, requestKey: id,
+      command: {
+        operation: "ocr_product_save",
+        fields: {
+          provider_id: "19",
+          item: fields.items[0],
+          draft: { id: otherBusiness, version: 7, row_key: rowKey },
+        },
+      },
+    };
+    const encoded = encodeInvoiceOcrDraft(draft);
+    expect(decodeInvoiceOcrDraft(encoded, draft.review.file, scope)).toEqual(draft);
+    expect(() => decodeInvoiceOcrDraft(
+      encoded.replace('"rowKey":"legacy-0"', '"rowKey":"legacy-1"'), draft.review.file, scope,
+    )).toThrow();
+    expect(() => decodeInvoiceOcrDraft(
+      encoded.replace('"version":7,"row_key"', '"version":8,"row_key"'), draft.review.file, scope,
+    )).toThrow();
+  });
+
   it("stores only review data remotely and restores absent amounts without replacing zero", () => {
     const { review } = exampleDraft();
     review.rows[0].stockReview = { ...observeInvoiceStock(), quantity: "0" };
@@ -169,11 +196,26 @@ describe("OCR draft serialization", () => {
     expect(restored.rows[0].priceSourceBeforeMatch).toEqual({ cost_price: Number.NaN, cost_price_tax: 0, sale_price: 1350 });
     expect(restored.rows[0].priceDivision?.base).toEqual({ cost_price_tax: 0 });
     expect(restored.remoteDraft).toEqual({ id, version: 1, name: draft.name });
-    const reordered = JSON.parse(JSON.stringify(snapshot, (_key, value) =>
+    expect(restored.rows[0].row_key).toBe("legacy-0");
+    const migrated = { ...snapshot, rows: [{ ...snapshot.rows[0], row_key: "legacy-0" }] };
+    const reordered = JSON.parse(JSON.stringify(migrated, (_key, value) =>
       value && typeof value === "object" && !Array.isArray(value)
         ? Object.fromEntries(Object.entries(value).reverse())
         : value,
     )) as typeof snapshot;
     expect(invoiceDraftFingerprint(reordered)).toBe(invoiceDraftFingerprint(toInvoiceDraftSnapshot(restored)));
+  });
+
+  it("subtracts a saved row from the checkpoint without adopting current edits to another row", () => {
+    const { review } = exampleDraft();
+    const first = { ...review.rows[0], row_key: "legacy-0" };
+    const second = { ...review.rows[0], row_key: "legacy-1", alias: "Alias guardado" };
+    const snapshot = toInvoiceDraftSnapshot({ ...review, rows: [first, second] });
+    const baseline = invoiceDraftFingerprint(snapshot);
+    const remaining = invoiceDraftFingerprintWithoutRow(baseline, first.row_key);
+    const edited = toInvoiceDraftSnapshot({ ...review, rows: [{ ...second, alias: "Edición pendiente" }] });
+
+    expect(remaining).toBe(invoiceDraftFingerprint({ ...snapshot, rows: [snapshot.rows[1]] }));
+    expect(remaining).not.toBe(invoiceDraftFingerprint(edited));
   });
 });

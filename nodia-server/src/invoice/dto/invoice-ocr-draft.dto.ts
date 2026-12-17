@@ -29,6 +29,9 @@ const str = (maxLength = 1024): AnySchemaObject => ({
 const strNull = nullable(str());
 const id = { type: 'string', pattern: '^[1-9][0-9]{0,18}$' };
 const uuid = { type: 'string', format: 'cash-uuid' };
+const legacyDraftRowKey = /^legacy-(0|[1-9]\d{0,3})$/;
+const isDraftRowKey = (value: string) =>
+  CASH_UUID_PATTERN.test(value) || legacyDraftRowKey.test(value);
 const number = { type: 'number' };
 const bool = { type: 'boolean' };
 const price = { type: 'integer', minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER };
@@ -53,6 +56,7 @@ const matchingFields = [
 const rowSchema = object({
   ...options,
   ...prices,
+  row_key: { type: 'string', format: 'draft-row-key' },
   id,
   code: str(),
   invoice_code: str(),
@@ -98,6 +102,17 @@ const rowSchema = object({
   }, ['code', 'name', ...priceNames]),
 }, ['code', 'name', ...priceNames, 'quantity', 'is_active', 'isUpdate']);
 
+export type InvoiceOcrDraftRow = Record<string, unknown> & { row_key?: string };
+
+export function normalizeOcrDraftRowKey(value: unknown): string {
+  if (typeof value !== 'string' || !isDraftRowKey(value)) return invalid();
+  return value;
+}
+
+export function ocrDraftRowKey(row: InvoiceOcrDraftRow, index: number): string {
+  return row.row_key ?? `legacy-${index}`;
+}
+
 export interface InvoiceOcrDraftSnapshot {
   schema_version: 1;
   provider: { id: string; name?: string; tax: number | null };
@@ -106,7 +121,7 @@ export interface InvoiceOcrDraftSnapshot {
   invoice_issue_date: string;
   category: { id: string; name: string; is_active: boolean } | null;
   reviewed_price_rules: string | null;
-  rows: Record<string, unknown>[];
+  rows: InvoiceOcrDraftRow[];
 }
 
 const snapshotFields = {
@@ -122,10 +137,12 @@ const snapshotFields = {
 const validateSnapshot: ValidateFunction<InvoiceOcrDraftSnapshot> = new Ajv2020({ strict: true })
   .addFormat('cash-text', isCashText)
   .addFormat('cash-uuid', CASH_UUID_PATTERN)
+  .addFormat('draft-row-key', isDraftRowKey)
   .compile<InvoiceOcrDraftSnapshot>(object(snapshotFields, Object.keys(snapshotFields)));
 
 function readSnapshot(snapshot: unknown): InvoiceOcrDraftSnapshot {
   if (!validateSnapshot(snapshot)) return invalid();
+  if (new Set(snapshot.rows.map(ocrDraftRowKey)).size !== snapshot.rows.length) return invalid();
   if (Buffer.byteLength(JSON.stringify(snapshot)) > MAX_OCR_DRAFT_BYTES)
     throw new PayloadTooLargeException(INVALID_OCR_DRAFT);
   return snapshot;

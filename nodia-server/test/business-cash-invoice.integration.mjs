@@ -6,12 +6,14 @@ import { StorageService } from '../dist/common/storage/storage.service.js';
 import { InvoiceCashUploadService } from '../dist/invoice/invoice-cash-upload.js';
 import { InvoiceController } from '../dist/invoice/invoice.controller.js';
 import { InvoiceOcrDraftsController } from '../dist/invoice/invoice-ocr-drafts.controller.js';
+import { OcrProductsController } from '../dist/invoice/ocr-products.controller.js';
 import { invoiceOcrDraftBodyParser, INVOICE_OCR_DRAFT_HTTP_PATH } from '../dist/invoice/invoice-ocr-draft-body-parser.js';
 import { InvoicePersistenceModule } from '../dist/invoice/invoice-persistence.module.js';
 import { CreateInvoiceUseCase } from '../dist/invoice/use-case/create-invoice.use-case.js';
 import { GetAllInvoicesUseCase } from '../dist/invoice/use-case/get-all-invoices.use-case.js';
 import { GetInvoiceByIdUseCase } from '../dist/invoice/use-case/get-invoice-by-id.use-case.js';
 import { InvoiceOcrDraftsUseCase } from '../dist/invoice/use-case/invoice-ocr-drafts.use-case.js';
+import { SaveOcrProductUseCase } from '../dist/invoice/use-case/save-ocr-product.use-case.js';
 import { SaveCashInvoiceUseCase } from '../dist/invoice/use-case/save-cash-invoice.use-case.js';
 import { UpdateInvoiceUseCase } from '../dist/invoice/use-case/update-invoice.use-case.js';
 import { CreateInvoiceUploads1791630000000 } from '../dist/migrations/1791630000000-CreateInvoiceUploads.js';
@@ -28,6 +30,7 @@ import { AddProductPublication1794210000000 } from '../dist/migrations/179421000
 import { AddProductImageGallery1794220000000 } from '../dist/migrations/1794220000000-AddProductImageGallery.js';
 import { AddProductDetailMutationRequests1794230000000 } from '../dist/migrations/1794230000000-AddProductDetailMutationRequests.js';
 import { CreateInvoiceOcrDrafts1794560000000 } from '../dist/migrations/1794560000000-CreateInvoiceOcrDrafts.js';
+import { AllowOcrProductReceipts1794570000000 } from '../dist/migrations/1794570000000-AllowOcrProductReceipts.js';
 import { ProductImageModule } from '../dist/product-image/product-image.module.js';
 import { ProductModule } from '../dist/product/product.module.js';
 import { withBusinessCashHttpLab } from './fixtures/business-cash-http.fixture.mjs';
@@ -158,7 +161,7 @@ async function setup(source) {
     "INSERT INTO invoices(business_id,code) VALUES($1,'pre-migration') RETURNING id",
     [business],
   );
-  assert.equal((await source.runMigrations()).length, 14);
+  assert.equal((await source.runMigrations()).length, 15);
   const [migrated] = await source.query(
     'SELECT version,code FROM invoices WHERE id=$1',
     [legacy.id],
@@ -223,13 +226,14 @@ function httpOptions(storage) {
     }));
   return {
     imports: [InvoicePersistenceModule, ProductModule, ProductImageModule, StorageModule],
-    controllers: [InvoiceController, InvoiceOcrDraftsController],
+    controllers: [InvoiceController, InvoiceOcrDraftsController, OcrProductsController],
     providers: [
       GetAllInvoicesUseCase,
       GetInvoiceByIdUseCase,
       SaveCashInvoiceUseCase,
       InvoiceCashUploadService,
       InvoiceOcrDraftsUseCase,
+      SaveOcrProductUseCase,
       ...unused,
     ],
     overrides: [[StorageService, storage]],
@@ -721,6 +725,117 @@ async function ocrDrafts(source, send, recorder, cash) {
   assert.deepEqual(await source.query("SELECT id FROM invoices WHERE code='DRAFT-DELETED'"), []);
   assert.deepEqual(await source.query("SELECT id FROM products WHERE code='CAT-draft-deleted'"), []);
   assert.deepEqual(await source.query('SELECT draft_id FROM invoice_ocr_draft_files'), []);
+}
+
+async function saveIndividualOcrProducts(source, send, recorder) {
+  const base = '/businesses/' + business;
+  const draftPath = base + '/ocr-drafts';
+  const savePath = base + '/ocr-products';
+  const [provider] = await source.query(
+    "INSERT INTO providers(business_id,name,use_ocr) VALUES($1,'Individual OCR supplier',true) RETURNING id",
+    [business],
+  );
+  const counts = () => source.query(`SELECT
+    (SELECT count(*)::integer FROM invoices) AS invoices,
+    (SELECT count(*)::integer FROM business_cash_movements) AS expenses`);
+  const originalCounts = await counts();
+  const uploads = recorder.fetched.length;
+  const row = {
+    code: 'ROW', name: 'Original draft row', cost_price: 300, cost_price_tax: 357,
+    sale_price: 685, quantity: 1, is_active: true, isUpdate: false,
+  };
+  const snapshot = {
+    schema_version: 1,
+    provider: { id: provider.id, tax: 19 },
+    invoice_code: '', invoice_total_amount: null, invoice_issue_date: '', category: null,
+    reviewed_price_rules: null,
+    rows: [row, { ...row, code: 'ROW-OTHER', name: 'Pending edit retained' }],
+  };
+  const created = response(await send('POST', draftPath, '1', multipart({
+    request_key: randomUUID(), name: 'Pending products', snapshot,
+  })), 201);
+  const path = draftPath + '/' + created.id;
+  const command = (label, draft) => ({
+    request_key: randomUUID(), provider_id: provider.id, item: productInput('create', label),
+    ...(draft ? { draft: { id: created.id, ...draft } } : {}),
+  });
+  const first = command('individual-first', { version: 1, row_key: 'legacy-0' });
+  response(await send('POST', savePath, '3', first), 404, notFound);
+  response(await send('POST', savePath, '1', { ...first, invoice: {} }),
+    400, 'business:cash_invalid_command');
+  const repeated = await Promise.all([
+    send('POST', savePath, '1', first), send('POST', savePath, '1', first),
+  ]);
+  const committed = response(repeated.find(result => result.status === 201), 201);
+  for (const result of repeated) {
+    if (result.status === 202) assert.equal(result.body.status, 'processing');
+    else assert.deepEqual(response(result, 201), committed);
+  }
+  assert.equal(committed.status, 'committed');
+  assert.equal(committed.operation, 'ocr_product_save');
+  const afterFirst = response(await send('GET', path), 200);
+  assert.deepEqual(committed.result.draft, {
+    id: created.id, version: 2, product_count: 1, updated_at: afterFirst.updated_at,
+  });
+  assert.deepEqual(afterFirst.snapshot.rows, [{ ...snapshot.rows[1], row_key: 'legacy-1' }]);
+  assert.deepEqual(response(await send('GET', path + '/file?version=2'), 200), Buffer.from(testFile));
+  assert.deepEqual(response(await send('POST', savePath, '1', first), 201), committed);
+  assert.deepEqual(response(await send('GET', receipt(first.request_key)), 200), committed);
+  response(await send('POST', savePath, '1', { ...first, item: productInput('create', 'changed') }),
+    409, 'business:cash_request_key_conflict');
+  response(await send('POST', savePath, '1', command('stale', { version: 1, row_key: 'legacy-1' })),
+    409, 'business:cash_version_conflict');
+  response(await send('POST', savePath, '1', command('missing', { version: 2, row_key: 'legacy-0' })),
+    409, 'business:cash_version_conflict');
+  const collision = command('individual-first', { version: 2, row_key: 'legacy-1' });
+  response(await send('POST', savePath, '1', collision), 409, 'product:code_conflict');
+  const staleProduct = {
+    ...command('stale-product', { version: 2, row_key: 'legacy-1' }),
+    item: productInput('update', 'stale-product', {
+      product_id: committed.result.product_id, expected_version: 2,
+    }),
+  };
+  response(await send('POST', savePath, '1', staleProduct), 409, 'product:version_conflict');
+  const stockInput = productInput('update', 'individual-first', {
+    product_id: committed.result.product_id,
+    expected_version: 1,
+    stock_action: { mode: 'add', quantity: 1.25 },
+  });
+  const stockRejected = {
+    ...command('stock-rejected', { version: 2, row_key: 'legacy-1' }),
+    item: { ...stockInput, product: { ...stockInput.product, measurement_unit: 'kg' } },
+  };
+  response(await send('POST', savePath, '1', stockRejected), 400, 'product:stock_quantity_required');
+  assert.deepEqual(response(await send('GET', path), 200), afterFirst);
+  assert.deepEqual(response(await send('GET', path + '/file?version=2'), 200), Buffer.from(testFile));
+
+  const last = command('individual-last', { version: 2, row_key: 'legacy-1' });
+  const final = response(await send('POST', savePath, '1', last), 201);
+  assert.equal(final.result.draft, null);
+  response(await send('GET', path), 404, notFound);
+  response(await send('GET', path + '/file'), 404, notFound);
+  assert.deepEqual(await source.query('SELECT draft_id FROM invoice_ocr_draft_files WHERE draft_id=$1', [created.id]), []);
+  assert.deepEqual(response(await send('POST', savePath, '1', last), 201), final);
+
+  const standalone = response(await send('POST', savePath, '1', command('individual-standalone')), 201);
+  assert.equal(standalone.result.draft, null);
+  const stockCommand = { ...command('change-stock'), item: stockInput };
+  const added = response(await send('POST', savePath, '1', stockCommand), 201);
+  assert.deepEqual(added.result, { product_id: committed.result.product_id, draft: null });
+  assert.deepEqual(response(await send('POST', savePath, '1', stockCommand), 201), added);
+  assert.deepEqual(await source.query(
+    'SELECT stock = 1.25 AS expected_stock, version FROM products WHERE id=$1', [committed.result.product_id],
+  ), [{ expected_stock: true, version: 2 }]);
+  assert.deepEqual(await source.query(
+    'SELECT id, code FROM products WHERE id = ANY($1) ORDER BY id',
+    [[committed.result.product_id, final.result.product_id, standalone.result.product_id]],
+  ), [
+    { id: committed.result.product_id, code: 'CAT-individual-first' },
+    { id: final.result.product_id, code: 'CAT-individual-last' },
+    { id: standalone.result.product_id, code: 'CAT-individual-standalone' },
+  ]);
+  assert.deepEqual(await counts(), originalCounts);
+  assert.equal(recorder.fetched.length, uploads);
 }
 
 async function ocrRows(source, send, recorder, cash) {
@@ -1727,6 +1842,7 @@ await withBusinessCashHttpLab(
       AddProductDetailMutationRequests1794230000000,
       RememberProductOcrStockMultiplier1794240000000,
       CreateInvoiceOcrDrafts1794560000000,
+      AllowOcrProductReceipts1794570000000,
     ],
     business,
     otherBusiness,
@@ -1751,6 +1867,7 @@ await withBusinessCashHttpLab(
     await configureCatalogOcrDivision(source, send);
     await rememberOcrStockMultiplier(source, send, recorder, replacement);
     await ocrDrafts(source, send, recorder, replacement);
+    await saveIndividualOcrProducts(source, send, recorder);
     await verifyProductDetailSave({ source, send, recorder, business, otherBusiness });
     await verifyProductDetail({ source, send, recorder, business, otherBusiness });
     console.log(
@@ -1765,6 +1882,7 @@ await withBusinessCashHttpLab(
           'ocr_line_cost_preserved_with_divided_catalog_cost_and_exact_receipt_identity',
           'ocr_remembers_product_division_across_invoices_and_clears_it_with_exact_revision',
           'ocr_personal_drafts_keep_original_and_partial_snapshot_replay_version_and_confirm_atomically',
+          'ocr_single_product_receipt_is_atomic_with_draft_row_removal_and_no_invoice_expense_or_upload',
           'catalog_sets_and_clears_ocr_division_without_changing_prices_stock_or_linked_target',
           'ocr_converts_and_remembers_stock_independently_of_prices_invoice_and_expense_with_exact_replay',
           'catalog_sets_and_ocr_clears_stock_multiplier_with_authority_revision_and_history',

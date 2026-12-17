@@ -189,16 +189,18 @@ function invalidateCash(
   scope: CashScope,
   operation: CashMutationCommand["operation"],
 ) {
-  if (operation === "category_create" || operation === "category_update")
-    void client.invalidateQueries({ queryKey: cashKeys.categories(scope) });
-  else void client.invalidateQueries({ queryKey: cashKeys.monthly(scope) });
-  void client.invalidateQueries({ queryKey: cashKeys.movements(scope) });
+  if (operation !== "ocr_product_save") {
+    if (operation === "category_create" || operation === "category_update")
+      void client.invalidateQueries({ queryKey: cashKeys.categories(scope) });
+    else void client.invalidateQueries({ queryKey: cashKeys.monthly(scope) });
+    void client.invalidateQueries({ queryKey: cashKeys.movements(scope) });
+  }
   if (
     operation === "invoice_create" || operation === "invoice_update" || operation === "invoice_ocr_confirm"
   ) {
     void client.invalidateQueries({ queryKey: invoiceKeys.lists() });
   }
-  if (operation === "invoice_ocr_confirm") {
+  if (operation === "invoice_ocr_confirm" || operation === "ocr_product_save") {
     void client.invalidateQueries({ queryKey: productKeys.all });
     void client.invalidateQueries({ queryKey: productLogKeys.all });
     void client.invalidateQueries({ queryKey: businessKeys.detail(scope.businessId) });
@@ -231,7 +233,8 @@ function notifyReceipt(receipt: CashReceipt, cashCrud: boolean) {
   }
   switch (receipt.status) {
     case "committed":
-      sileo.success({ title: i18n.t("business:cash_saved") });
+      sileo.success({ title: i18n.t(receipt.operation === "ocr_product_save"
+        ? "business:ocr_product_saved" : "business:cash_saved") });
       break;
     case "processing":
       sileo.info({ title: i18n.t("business:cash_request_processing") });
@@ -289,6 +292,7 @@ export function useCashMutation(scope: CashScope) {
   ): Promise<CashMutationOutcome | undefined> => {
     const previous = currentState?.outcome;
     const cashCrud = isCashCrud(entry.command.operation);
+    const verifyOnUncertainty = cashCrud || entry.command.operation === "ocr_product_save";
     lock.current = entry;
     setState({ owner, busy: true, pending: true, outcome: previous });
     const finish = (outcome: CashMutationOutcome) => {
@@ -318,7 +322,7 @@ export function useCashMutation(scope: CashScope) {
     };
     try {
       const receipt = action === "recover" ? await readReceipt() : await mutateAsync(entry);
-      return accept(cashCrud && action !== "recover" && receipt.status === "processing"
+      return accept(verifyOnUncertainty && action !== "recover" && receipt.status === "processing"
         ? (await verifyWrite()) ?? receipt
         : receipt);
     } catch (error) {
@@ -338,7 +342,7 @@ export function useCashMutation(scope: CashScope) {
       // An error on replay cannot override a previously uncertain commit.
       const definitive = action === "submit" && status !== undefined &&
         status >= 400 && status < 500 && status !== 408;
-      const observed = cashCrud && action !== "recover" && !definitive
+      const observed = verifyOnUncertainty && action !== "recover" && !definitive
         ? await verifyWrite()
         : undefined;
       if (observed?.status === "committed" || observed?.status === "rejected") return accept(observed);
