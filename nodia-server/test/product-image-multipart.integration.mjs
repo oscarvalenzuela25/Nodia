@@ -2,14 +2,7 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { after, before, it } from 'node:test';
-import {
-  Controller,
-  Put,
-  UploadedFile,
-  UseInterceptors,
-} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { ProductImageController } from '../dist/product-image/product-image.controller.js';
 import { ManageProductImageUseCase } from '../dist/product-image/use-case/manage-product-image.use-case.js';
 
@@ -46,22 +39,16 @@ before(async () => {
 });
 after(async () => { await app?.close(); });
 
-it('reproduces the real Busboy threshold rejection for one FormData file at parts=1', async () => {
-  class ThresholdProbe {
-    upload() { throw Error('the parser must reject before the handler'); }
-  }
-  Controller('probe')(ThresholdProbe);
-  const descriptor = Object.getOwnPropertyDescriptor(ThresholdProbe.prototype, 'upload');
-  Put('content')(ThresholdProbe.prototype, 'upload', descriptor);
-  UploadedFile()(ThresholdProbe.prototype, 'upload', 0);
-  UseInterceptors(FileInterceptor('file', { limits: { files: 1, fields: 0, parts: 1, fileSize: 8 * 1024 * 1024 } }))(ThresholdProbe.prototype, 'upload', descriptor);
-  const module = await Test.createTestingModule({ controllers: [ThresholdProbe] }).compile();
-  const legacy = module.createNestApplication({ logger: false });
-  try {
-    await legacy.listen(0, '127.0.0.1');
-    const response = await put(await legacy.getUrl(), '/probe/content', form());
-    assert.equal(response.status, 400); assert.equal((await response.json()).message, 'Too many parts');
-  } finally { await legacy.close(); }
+it('rejects a file one byte over the production upload limit before domain code', async () => {
+  const before = uploads.length;
+  const body = new FormData();
+  const oversized = new Blob([new Uint8Array(8 * 1024 * 1024 + 1)], { type: 'image/png' });
+  body.append('file', oversized, 'oversized.png');
+
+  const response = await put(url, `/businesses/${businessId}/product-image-uploads/${imageId}/content`, body);
+  assert.equal(response.status, 413);
+  await response.body?.cancel();
+  assert.equal(uploads.length, before);
 });
 
 it('accepts one real PNG FormData file through the production interceptor', async () => {

@@ -116,6 +116,8 @@ export type OcrConfirmationFields = {
   items: OcrConfirmationItem[];
 };
 
+export type CashOcrDraftReference = Readonly<{ id: string; version: number }>;
+
 export type CashMutationCommand =
   | {
       operation: "category_create";
@@ -137,7 +139,15 @@ export type CashMutationCommand =
       id: string;
       fields: UpdateInvoicePayload & CashRevision & CashInvoiceCategory;
     }
-  | { operation: "invoice_ocr_confirm"; fields: OcrConfirmationFields; file: File };
+  | { operation: "invoice_ocr_confirm"; fields: OcrConfirmationFields; file: File; draft?: CashOcrDraftReference }
+  | {
+      operation: "ocr_product_save";
+      fields: {
+        provider_id: string;
+        item: OcrConfirmationItem;
+        draft?: CashOcrDraftReference & { row_key: string };
+      };
+    };
 
 export type CashMutationAttempt = Readonly<{
   scope: Readonly<CashScope>;

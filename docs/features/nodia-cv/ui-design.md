@@ -478,7 +478,10 @@ queda a la derecha. La X del encabezado y Escape cierran el diálogo. La barra
 diferencia abrir el enlace público, sincronizar y despublicar por jerarquía,
 icono y color. Duplicar y sincronizar tienen confirmación. Tras duplicar,
 se cierra el visor y el listado vuelve a la primera página con el CV nuevo.
-Editar lleva a Generar CV. El modo edición muestra Markdown y una vista
+Editar lleva a Generar CV. Una cabecera agrupa el nombre de la versión, el
+selector compacto de idioma, la acción de IA cuando corresponde y el regreso
+a CV guardados. Los controles pasan a otra fila si el espacio es estrecho
+y ocupan todo el ancho en móvil. El modo edición muestra Markdown y una vista
 previa en dos columnas donde caben, y en una en móvil. Cambiar de idioma
 con modificaciones pendientes ofrece guardar o descartar. Si una
 sincronización concurrente retira el idioma abierto, se conserva el texto

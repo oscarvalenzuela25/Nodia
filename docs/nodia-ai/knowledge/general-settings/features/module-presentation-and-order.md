@@ -97,6 +97,14 @@
 
 # Módulos agrupados y orden persistido — contexto funcional
 
+## Evaluación de presentación — iconos del menú
+
+El catálogo de Módulos incluye el birrete de Teacher y el calendario mensual
+de Reservas de la demo. La previsualización automática y ambos menús comparten
+la resolución por clave. El cambio conserva los iconos explícitos y se limita
+a presentación. Los permisos y las herramientas de NodiaAI conservan sus
+contratos.
+
 ## Evaluación de presentación — carril con submenú, 2026-12-04
 
 En el menú expandido de escritorio, el carril elige qué grupo muestra el

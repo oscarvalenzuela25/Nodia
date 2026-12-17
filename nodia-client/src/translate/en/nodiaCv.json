@@ -500,7 +500,7 @@
   "review_reload": "Check latest revision",
   "review_reload_help": "Check the latest revision to keep your edits and refresh the fields you left unchanged.",
   "review_reloaded": "Revision updated. Check the source and contribution before confirming.",
-  "document_confirmed_evidence": "Confirmed additions",
+  "document_confirmed_evidence": "Additional knowledge",
   "document_experience": {
     "current_period": "{{start}} - Present",
     "start": "Start: {{date}}",

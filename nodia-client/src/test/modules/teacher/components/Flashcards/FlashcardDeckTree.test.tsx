@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { ThemeProvider } from "@mui/material/styles";
+import { mobileTestTheme } from "../../../../utils/mobileTestTheme";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
@@ -113,21 +115,13 @@ it("keeps known decks navigable while Set metadata is unavailable", async () => 
 it("closes the mobile explorer after browsing a deck and restores the toggle's focus", async () => {
   const user = userEvent.setup();
   const selectDeck = vi.fn();
-  const media = vi.spyOn(window, "matchMedia").mockImplementation(query => ({
-    matches: query.includes("max-width"), media: query, onchange: null, addListener: noop, removeListener: noop,
-    addEventListener: noop, removeEventListener: noop, dispatchEvent: () => false,
-  }));
-  try {
-    render(<TreeProbe onSelectDeck={selectDeck} />);
-    const toggle = screen.getByRole("button", { name: i18n.t("teacher:flashcard_sets.tree") });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await user.click(screen.getByText("Día 01"));
-    expect(selectDeck).toHaveBeenCalledWith(groups[0]);
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle).toHaveFocus();
-  } finally {
-    media.mockRestore();
-  }
+  render(<ThemeProvider theme={mobileTestTheme}><TreeProbe onSelectDeck={selectDeck} /></ThemeProvider>);
+  const toggle = screen.getByRole("button", { name: i18n.t("teacher:flashcard_sets.tree") });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await user.click(screen.getByText("Día 01"));
+  expect(selectDeck).toHaveBeenCalledWith(groups[0]);
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(toggle).toHaveFocus();
 });

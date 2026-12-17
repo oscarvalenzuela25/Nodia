@@ -1,0 +1,52 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /nodia-client
+      - /nodia-db
+      - /nodia-ecommerce
+      - /nodia-server
+      - /nodia-server/skills/nestjs-best-practices/scripts
+      - /ops/ci/ecommerce-pages-tools
+      - /ops/ci/pages-assets
+      - /ops/lab/ecommerce
+      - /packages/nodia-ui-preferences
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/Santiago
+    ignore:
+      # Production CLI and runtime type pins follow their qualified toolchains.
+      - dependency-name: '@openai/codex'
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+      # The 3.0.0 release references a package version absent from npm.
+      - dependency-name: blake3-wasm
+        versions: ['3.0.0']
+  - package-ecosystem: pip
+    directory: /nodia-gemini-microservice
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/Santiago
+  - package-ecosystem: cargo
+    directory: /nodia-server/native/teacher-codex-host
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/Santiago
+    ignore:
+      # The SDK revision is qualified together with the production Codex binary.
+      - dependency-name: 'codex-*'
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/Santiago

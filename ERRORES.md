@@ -183,3 +183,19 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   candidato de producción. Acreditar la entrega en el dominio público
   con los bytes del artefacto exacto.
   [Procedimiento](ops/ci/nodia-db/README.md#operación).
+
+## REL-011 · El laboratorio de inventario no podía iniciar Facturas
+
+- **Detectado el 2026-12-16.** [CI del PR #251](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49955760942/job/153978946194)
+  falló en `business-ecommerce-inventory.integration.mjs` para `d79230057`
+  con `UnknownDependenciesException` al resolver `InvoiceOcrDraftsUseCase`
+  en el índice 4 del constructor de `SaveCashInvoiceUseCase`.
+- **Causa confirmada.** El laboratorio registra el caso de uso compilado sin
+  importar `InvoiceModule`. Su lista explícita de proveedores no incluía la
+  dependencia introducida por los borradores manuales.
+- **Corrección verificada.** El laboratorio registra el proveedor real de
+  borradores. Pasó la integración de inventario contra PostgreSQL 16 aislado,
+  incluida la confirmación OCR histórica y sus garantías de stock.
+- **Regla preventiva.** Al cambiar la dependencia de un caso de uso, buscar
+  dónde se registra de forma explícita y ejecutar el arranque de esos
+  laboratorios con las clases compiladas.

@@ -1,17 +1,13 @@
 import { ui, property, turnover, resetUI, page } from "../fixtures";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { mobileTestTheme } from "../../../../utils/mobileTestTheme";
 import TurnoverTable from "../../../../../modules/rentals/components/TurnoverTable";
 import i18n from "../../../../../translate";
 import userEvent from "@testing-library/user-event";
 beforeEach(resetUI);
-afterEach(() => vi.restoreAllMocks());
 it("uses the same preparation record and handlers on a mobile card while preserving unknown values", async () => {
-  const original = window.matchMedia;
-  vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
-    ...original(query),
-    matches: true,
-  }));
   ui.list.mockReturnValue(
     page([{ ...turnover, linen_ready: null, planned_ready_at: null }]),
   );
@@ -22,6 +18,7 @@ it("uses the same preparation record and handlers on a mobile card while preserv
       onOpenReservation={vi.fn()}
       onOpenTurnover={open}
     />,
+    { wrapper: ({ children }) => <ThemeProvider theme={mobileTestTheme}>{children}</ThemeProvider> },
   );
   expect(screen.queryByRole("table")).not.toBeInTheDocument();
   expect(screen.getByRole("listitem")).toHaveTextContent(

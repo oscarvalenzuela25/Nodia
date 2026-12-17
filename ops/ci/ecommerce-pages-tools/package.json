@@ -4,6 +4,6 @@
   "private": true,
   "description": "Locked Cloudflare Pages Direct Upload CLI for Ecommerce preview delivery.",
   "dependencies": {
-    "wrangler": "4.170.0"
+    "wrangler": "4.173.1"
   }
 }

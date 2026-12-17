@@ -17,7 +17,8 @@ export type BusinessCashMutationOperation =
   | 'movement_update'
   | 'invoice_create'
   | 'invoice_update'
-  | 'invoice_ocr_confirm';
+  | 'invoice_ocr_confirm'
+  | 'ocr_product_save';
 
 export type BusinessCashMutationStatus =
   'processing' | 'committed' | 'rejected' | 'retryable';
@@ -26,7 +27,7 @@ export type BusinessCashMutationStatus =
 @Check(
   'ck_business_cash_mutation_requests_operation',
   `operation IN ('category_create','category_update','movement_create','movement_update',
-                 'invoice_create','invoice_update','invoice_ocr_confirm')`,
+                 'invoice_create','invoice_update','invoice_ocr_confirm','ocr_product_save')`,
 )
 @Check('ck_business_cash_mutation_requests_version', 'contract_version > 0')
 @Check(

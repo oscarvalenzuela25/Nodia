@@ -25,6 +25,12 @@ describe("InvoiceModal Component", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    const createPreview = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:http://localhost/invoice-preview");
+    const revokePreview = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    return () => {
+      createPreview.mockRestore();
+      revokePreview.mockRestore();
+    };
   });
 
   it("renders new invoice modal with all standard inputs, dropzone, and active switch", () => {

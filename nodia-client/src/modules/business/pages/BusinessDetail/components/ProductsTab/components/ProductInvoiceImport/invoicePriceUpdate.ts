@@ -52,14 +52,32 @@ export function invoicePriceUpdateNeedsReview(row: InvoiceProvisionalRow): boole
     prepared.reviewedSource !== invoicePriceReviewKey(row, rule.fields);
 }
 
+export function invoicePriceUpdateConflicts(rows: InvoiceProvisionalRow[]): ReadonlySet<number> {
+  const sources = new Map<string, number[]>();
+  const targets = new Map<string, number[]>();
+  for (const [index, row] of rows.entries()) {
+    if (row.id) {
+      const sourceRows = sources.get(row.id);
+      if (sourceRows) sourceRows.push(index);
+      else sources.set(row.id, [index]);
+    }
+    const target = row.priceUpdate?.rule.target_product_id;
+    if (target) {
+      const targetRows = targets.get(target);
+      if (targetRows) targetRows.push(index);
+      else targets.set(target, [index]);
+    }
+  }
+  const conflicts = new Set<number>();
+  for (const [id, targetRows] of targets) {
+    const sourceRows = sources.get(id) ?? [];
+    if (targetRows.length > 1 || sourceRows.length > 0) {
+      for (const index of [...targetRows, ...sourceRows]) conflicts.add(index);
+    }
+  }
+  return conflicts;
+}
+
 export function invoicePriceUpdatesOverlap(rows: InvoiceProvisionalRow[]): boolean {
-  const sources = new Set(rows.map(row => row.id));
-  const targets = new Set<string>();
-  return rows.some(({ priceUpdate }) => {
-    if (!priceUpdate) return false;
-    const id = priceUpdate.rule.target_product_id;
-    if (sources.has(id) || targets.has(id)) return true;
-    targets.add(id);
-    return false;
-  });
+  return invoicePriceUpdateConflicts(rows).size > 0;
 }

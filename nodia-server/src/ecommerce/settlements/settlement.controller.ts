@@ -38,7 +38,7 @@ export class SettlementController {
     file: { type: 'string', format: 'binary' },
   } } })
   @UseInterceptors(SettlementUploadInterceptor, FileInterceptor('file', {
-    limits: { fileSize: statementLimits.maxBytes + 1, files: 1, fields: 2, parts: 4, fieldSize: 128, headerPairs: 64 },
+    limits: { fileSize: statementLimits.maxBytes, files: 1, fields: 2, parts: 3, fieldSize: 128, headerPairs: 64 },
   }))
   admit(@Req() request: AuthRequest, @Param('storeId', ParseUUIDPipe) storeId: string,
     @Headers('idempotency-key') key: string | undefined, @Query() query: SettlementAccountDto,

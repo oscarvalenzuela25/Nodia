@@ -70,7 +70,7 @@ export class EcommerceMediaController {
   @ApiBody({ schema: { type: 'object', required: ['file'], properties: { file: { type: 'string', format: 'binary' } } } })
   @UseInterceptors(
     EcommerceMediaUploadInterceptor,
-    FileInterceptor('file', { limits: { ...PRODUCT_IMAGE_MULTIPART_LIMITS, fileSize: PRODUCT_IMAGE_MULTIPART_LIMITS.fileSize + 1 } }),
+    FileInterceptor('file', { limits: PRODUCT_IMAGE_MULTIPART_LIMITS }),
   )
   @Header('Cache-Control', 'private, no-store')
   upload(

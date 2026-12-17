@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { ThemeProvider } from "@mui/material/styles";
+import { mobileTestTheme } from "../../../../utils/mobileTestTheme";
 import { describe, expect, it, vi } from "vitest";
 import StudyJourney from "../../../../../modules/teacher/components/StudyJourney";
 import type { Session } from "../../../../../modules/teacher/infrastructure/schemas";
@@ -70,7 +72,7 @@ describe("Teacher study journey", () => {
   });
   it("retains the outer mobile disclosure and an honest empty state without invented units", async () => {
     const props = callbacks();
-    const { rerender } = render(<StudyJourney outline={outline} sectionStates={sectionStates} selectedUnitId={null} busy={false} expanded={false} {...props} />);
+    const { rerender } = render(<StudyJourney outline={outline} sectionStates={sectionStates} selectedUnitId={null} busy={false} expanded={false} {...props} />, { wrapper: ({ children }) => <ThemeProvider theme={mobileTestTheme}>{children}</ThemeProvider> });
     const heading = screen.getByRole("button", { name: "Tu recorrido" });
     expect(heading).toHaveAttribute("aria-expanded", "false"); await userEvent.click(heading);
     expect(props.onExpandedChange).toHaveBeenCalledExactlyOnceWith(true);

@@ -58,7 +58,7 @@ const headings = {
     certification: 'Certificaciones',
     language: 'Idiomas',
     additional: 'Información adicional',
-    evidence: 'Aportes confirmados',
+    evidence: 'Conocimientos adicionales',
     workReferences: 'Referencias laborales',
   },
   en: {
@@ -72,7 +72,7 @@ const headings = {
     certification: 'Certifications',
     language: 'Languages',
     additional: 'Additional information',
-    evidence: 'Confirmed additions',
+    evidence: 'Additional knowledge',
     workReferences: 'Professional references',
   },
 } as const;

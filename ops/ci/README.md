@@ -15,6 +15,20 @@ El diseño y los pendientes del despliegue se mantienen en
 [plan99](../../docs/mvp/99-production-deployment-and-cicd-plan.md). Esta guía no
 aprueba el ADR097 ni da por aceptadas todas las funcionalidades del producto.
 
+## Mantenimiento de dependencias
+
+Dependabot comprueba npm, pip, Cargo y GitHub Actions los lunes a las 09:00
+de Santiago. Los PR apuntan a `development`, la rama predeterminada, y pasan
+los checks de esa rama antes de promoverse a `master`.
+
+- Los tipos de Node siguen la versión mayor del runtime. TypeScript permanece
+  en la versión compatible con el compilador de Nest y el parser de ESLint.
+- Codex CLI y el SDK nativo de Teacher se actualizan juntos con sus pines y
+  pruebas de calificación. Antigravity también se actualiza por su flujo de
+  calificación. Consultar los [controles de proveedores](../../docs/mvp/91-ai-provider-onboarding-verification.md).
+- `blake3-wasm` permanece en 2.1.5 porque 3.0.0 depende de
+  `@c4312/blake3-internal@2.1.7`, que npm no puede resolver.
+
 ## Cuándo se ejecuta
 
 La configuración ejecutable está en [ci.yml](../../.github/workflows/ci.yml):

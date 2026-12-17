@@ -36,7 +36,7 @@ export function FlashcardProposalSelection({ kind, state, choice, disabled, onCh
       onChange={value => { if (choice) onChange({ ...choice, effort_id: value }); }} />}
     {eligibility.isFetching && <Typography role="status" variant="caption">{t("teacher:checking_selection")}</Typography>}
     {!eligibility.isFetching && !eligibility.isError && result && !result.eligible && <Alert severity="warning">
-      {t(reasonKey ?? "teacher:flashcard_proposal.unavailable_selection")}
+      {reasonKey ? t(reasonKey) : t("teacher:flashcard_proposal.unavailable_selection")}
     </Alert>}
     <QueryErrorAlert retryVariant="outlined" isError={eligibility.isError} isFetching={eligibility.isFetching}
       onRetry={eligibility.refetch} />

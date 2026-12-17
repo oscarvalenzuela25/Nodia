@@ -64,7 +64,7 @@ export default function AppearanceControls({ children }: { children?: ReactNode 
         themeId={themeId}
         themeType={effectiveMode}
         onChangeTheme={changeTheme}
-        translate={(key, options) => t(key, options)}
+        translate={(key, options) => t(key, options ?? {})}
         onThemeSaved={() => sileo.success({ title: t("theme_changed"), styles: feedbackStyles })}
         onThemeSaveError={() => sileo.error({ title: t("theme_save_error"), styles: feedbackStyles })}
       />
