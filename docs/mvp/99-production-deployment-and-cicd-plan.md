@@ -2874,3 +2874,24 @@ verificado, la política operativa de retención y la custodia externa
 de los 25 ZIP. Los originales conservan sus rutas en el VPS. Un futuro
 traslado requiere adaptar y ensayar los lectores que dependen de esas
 rutas.
+
+## Preflight de Redis en la promoción OCR — 2026-12-17
+
+El [CD de `538ee0b23`](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49965421007)
+falló en `preparing`. La consulta de la operación confirmó
+`effects_started=false` y `migration_requested=false`. El VPS conservó
+`788685114` con API y worker activos. El cliente llegó al preflight de Pages.
+El diagnóstico privado identificó Redis después de que la lectura de PostgreSQL
+validó TLS.
+
+Con ioredis 6.2.0 y Redis 7 aislado, el probe abrió la conexión enviando
+`HELLO 3` antes del `AUTH` explícito. El servidor respondió
+`NOAUTH HELLO must be called with the client already authenticated` y el
+cliente cerró la conexión. El probe requiere comprobar `AUTH` explícitamente
+para rechazar también un servidor configurado sin contraseña.
+
+El hotfix fija ioredis en `5.11.1`, la versión del paquete activo. En Redis 7
+aislado, el mismo probe completó `AUTH` y `PING` con esa versión y rechazó
+la contraseña incorrecta y el servidor sin contraseña. Se conservan el
+historial del CD fallido y el verificador instalado. La actualización a
+ioredis 6 requiere probar el probe con ambas versiones antes de promoverla.
