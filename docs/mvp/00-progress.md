@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Borradores manuales de OCR — 2026-12-16.** El candidato local incorpora borradores
+con nombre y adjunto, corrección desde el punto rojo y precios en pesos enteros.
+El OCR guarda productos por fila. Las facturas se registran en su sección. La integración
+HTTP con PostgreSQL 16 aislado verificó el retiro del producto del borrador en la
+misma transacción, la idempotencia de stock y los conflictos. La adopción y
+aceptación por entorno siguen pendientes. [Plan122](122-invoice-ocr-manual-drafts-plan.md).
+
 **Nodia CV — contacto público, 2026-12-15.** El candidato local compacta la
 barra de lectura, añade copia de correo y teléfono y abre los enlaces web
 de contacto en otra pestaña. El editor reúne bandera, prefijo y número

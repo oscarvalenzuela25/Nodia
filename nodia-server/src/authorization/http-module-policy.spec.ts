@@ -253,6 +253,19 @@ describe('HTTP module policy', () => {
     expect(resolveHttpModulePolicy(controller, [''], 'GET')).toBeUndefined();
   });
 
+  it('grants OCR draft routes only through the canonical Business module', () => {
+    const controller = ['businesses/:businessId/ocr-drafts'];
+    for (const [method, path] of [
+      ['GET', ''], ['POST', ''], ['GET', ':id'], ['GET', ':id/file'],
+      ['PATCH', ':id'], ['DELETE', ':id'], ['POST', ':id/confirm'],
+    ]) {
+      expect(resolveHttpModulePolicy(controller, [path], method)).toEqual({
+        routes: ['/business'], match: 'all',
+      });
+    }
+    expect(resolveHttpModulePolicy(controller, [':id/file'], 'PUT')).toBeUndefined();
+  });
+
   it('uses the Business module for the monthly cash summary', () => {
     expect(
       resolveHttpModulePolicy(
@@ -261,6 +274,15 @@ describe('HTTP module policy', () => {
         'GET',
       ),
     ).toEqual({ routes: ['/business'], match: 'all' });
+  });
+
+  it('authorizes only the OCR product save through the Business module', () => {
+    const controller = ['businesses/:businessId/ocr-products'];
+    expect(resolveHttpModulePolicy(controller, [''], 'POST')).toEqual({
+      routes: ['/business'], match: 'all',
+    });
+    expect(resolveHttpModulePolicy(controller, [''], 'GET')).toBeUndefined();
+    expect(resolveHttpModulePolicy(controller, [':id'], 'POST')).toBeUndefined();
   });
 
   it('assigns only the exact product detail, gallery and recovery handlers to Business', () => {

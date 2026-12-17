@@ -27,6 +27,7 @@ const { StorageService } = await import('../dist/common/storage/storage.service.
 const { InvoiceCashUploadService } = await import('../dist/invoice/invoice-cash-upload.js');
 const { InvoiceController } = await import('../dist/invoice/invoice.controller.js');
 const { InvoicePersistenceModule } = await import('../dist/invoice/invoice-persistence.module.js');
+const { InvoiceOcrDraftsUseCase } = await import('../dist/invoice/use-case/invoice-ocr-drafts.use-case.js');
 const { SaveCashInvoiceUseCase } = await import('../dist/invoice/use-case/save-cash-invoice.use-case.js');
 
 // Exercise the human confirmation route, without connecting to an AI provider or object store.
@@ -41,7 +42,7 @@ function invoiceOptions() {
     .map(provide => ({ provide, useValue: { execute() { throw new Error('Unexpected invoice endpoint'); } } }));
   return {
     controllers: [InvoiceController],
-    providers: [SaveCashInvoiceUseCase, InvoiceCashUploadService, ...unused],
+    providers: [SaveCashInvoiceUseCase, InvoiceCashUploadService, InvoiceOcrDraftsUseCase, ...unused],
     overrides: [[StorageService, storage]],
   };
 }

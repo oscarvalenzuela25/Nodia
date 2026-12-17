@@ -1,5 +1,10 @@
 # Especificación del MVP — Nodia
 
+**Revisión de productos con OCR — 2026-12-16.** La revisión usa borradores
+personales con nombre y confirma productos por fila. El registro manual del
+documento queda en Facturas.
+[Plan122](122-invoice-ocr-manual-drafts-plan.md).
+
 **Nodia CV — idiomas, edición y enlace público, 2026-12-10.**
 Perfiles y CV generales usan las variantes ES/EN guardadas. Las ofertas
 permiten elegir un idioma o ambos. La biblioteca duplica, edita y

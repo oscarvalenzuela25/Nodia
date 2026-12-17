@@ -17,15 +17,6 @@ export const InvoiceSectionPaper = styled(Paper)(({ theme }) => {
   };
 });
 
-export const InvoiceSummaryGrid = styled(Box)(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))",
-  alignItems: "start",
-  gap: theme.spacing(2.5),
-  marginTop: theme.spacing(2),
-  "& .MuiOutlinedInput-root": { minHeight: 44 },
-}));
-
 export const InvoiceDropzoneContainer = styled(Box)(({ theme }) => ({
   display: "flex",
   flexDirection: "column",

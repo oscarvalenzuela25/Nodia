@@ -211,6 +211,10 @@ describe('Reviewed product confirmation command', () => {
     ).toMatchObject([{ product: { code: null } }]);
   });
 
+  it.each(['cost_price', 'cost_price_tax', 'sale_price', 'offer_price'])('rejects fractional %s in the commercial command', key => {
+    expect(() => normalizeOcrProducts([{ ...initial, product: { ...product, [key]: 1250.9 } }])).toThrow();
+  });
+
   it('preserves the purchase cost while saving the divided catalog cost for each item kind', () => {
     const division = { line_cost_divisor: 32 };
     const dividedProduct = { ...product, cost_price: 14 };

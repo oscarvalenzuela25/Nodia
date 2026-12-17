@@ -173,6 +173,16 @@ const ownWebPushOperations = new Set([
   'DELETE installations/:installationId',
 ]);
 
+const invoiceOcrDraftOperations = new Set([
+  'GET ',
+  'POST ',
+  'GET :id',
+  'GET :id/file',
+  'PATCH :id',
+  'DELETE :id',
+  'POST :id/confirm',
+]);
+
 const moduleByControllerPath: Readonly<Record<string, string>> = {
   user: USERS,
   users: USERS,
@@ -268,6 +278,17 @@ function policyForPath(
   }
   if (path === 'businesses/:businessId/cash-mutation-requests') {
     return method === 'GET' && handlerPaths.length === 1 && normalize(handlerPaths[0]) === ':key'
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === 'businesses/:businessId/ocr-drafts') {
+    return handlerPaths.length === 1 &&
+      invoiceOcrDraftOperations.has(`${method} ${normalize(handlerPaths[0])}`)
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === 'businesses/:businessId/ocr-products') {
+    return method === 'POST' && handlerPaths.length === 1 && normalize(handlerPaths[0]) === ''
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
   }
