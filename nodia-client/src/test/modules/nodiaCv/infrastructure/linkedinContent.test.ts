@@ -1,4 +1,5 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import envs from "../../../../config/.envs";
 import { mainInstance } from "../../../../config/api";
 import {
   linkedInContentWriteSchema, linkedInVariantInputSchema, linkedinAboutText, putLinkedInContent,
@@ -31,7 +32,9 @@ const content: LinkedInContent = {
   },
 };
 
+const originalApiUrl = envs.API_URL;
 beforeEach(() => vi.clearAllMocks());
+afterEach(() => { envs.API_URL = originalApiUrl; });
 
 it("normalizes the authored text and copies the selected hyperlink as one plain-text suffix", () => {
   const normalized = linkedInContentWriteSchema.parse(command).variants.es;
@@ -65,16 +68,21 @@ it("requires a remaining variant and reviews only distinct submitted languages",
   expect(linkedInContentWriteSchema.safeParse({ ...command, reviewed_languages: ["en"] }).success).toBe(false);
 });
 
-it("recognizes a committed lost reply only by the exact authorized readback", async () => {
+it.each([
+  { apiUrl: "https://api.example.test", prefix: "/api/v1" },
+  { apiUrl: "https://api.example.test/api/v1", prefix: "" },
+])("recognizes a committed lost reply with API base $apiUrl", async ({ apiUrl, prefix }) => {
+  envs.API_URL = apiUrl;
+  const requestPath = `${prefix}/nodia-cv/profiles/${id}/linkedin-content`;
   vi.mocked(mainInstance.put).mockRejectedValueOnce(new Error("Transport closed"));
   vi.mocked(mainInstance.get).mockResolvedValueOnce({ data: content });
   await expect(putLinkedInContent(id, command, { version: 77 })).resolves.toEqual(content);
   expect(mainInstance.put).toHaveBeenCalledExactlyOnceWith(
-    `/api/v1/nodia-cv/profiles/${id}/linkedin-content`, linkedInContentWriteSchema.parse(command),
+    requestPath, linkedInContentWriteSchema.parse(command),
     expect.objectContaining({ expectedAuthSessionVersion: 77 }),
   );
   expect(mainInstance.get).toHaveBeenCalledExactlyOnceWith(
-    `/api/v1/nodia-cv/profiles/${id}/linkedin-content`, expect.objectContaining({ expectedAuthSessionVersion: 77 }),
+    requestPath, expect.objectContaining({ expectedAuthSessionVersion: 77 }),
   );
 });
 

@@ -19,6 +19,7 @@ import {
   type NodiaAiRuntimePolicy,
 } from '../nodia-ai-runtime/config/runtime-policy.js';
 import {
+  buildCvDraft,
   cvEditedReview,
   CV_EDIT_PROMPT_VERSION,
   CV_EDIT_PURPOSE,
@@ -30,11 +31,6 @@ import {
   prepareCvTailoring,
   type CvTailoringDraft,
 } from './engine/index.js';
-import {
-  CV_LINKEDIN_PROMPT_VERSION,
-  CV_LINKEDIN_PURPOSE,
-  prepareLinkedInGeneration,
-} from './engine/linkedin-generation.js';
 import {
   CV_AGENTIC_CONTRACT,
   CV_AGENTIC_POLICY_VERSION,
@@ -70,21 +66,18 @@ import { requireCvEditBase } from './policies/nodia-cv-draft-review.js';
 import {
   cvExecutionHash,
   cvGenerationPrompt,
-  cvParseGenerationResult,
   cvResponseHash,
   validCvProbeDraft,
 } from './policies/nodia-cv-generation.js';
 import type {
   CvAgenticOperation,
   CvGenerationClaim,
-  CvGenerationResult,
   CvGenerationRow,
-  CvDraftReviewContent,
 } from './types/nodia-cv-generation.types.js';
 
 type Closure = {
   claim: CvGenerationClaim;
-  output: CvGenerationResult | null;
+  draft: CvTailoringDraft | null;
   responseHash: string | null;
   error: string;
 };
@@ -247,17 +240,34 @@ export class NodiaCvGenerationWorker
     try {
       const base = await this.authorize(manager, row, true);
       const configuration = await this.configuration(manager, row, observation);
-      if (!row.selection_snapshot || !row.request_hash)
+      if (
+        row.prompt_version !==
+          (base ? CV_EDIT_PROMPT_VERSION : CV_TAILORING_PROMPT_VERSION) ||
+        row.purpose_version !==
+          (base ? CV_EDIT_PURPOSE : CV_TAILORING_PURPOSE) ||
+        !row.selection_snapshot ||
+        !row.profile_snapshot ||
+        row.offer_text === null ||
+        !row.request_hash
+      )
         cvGenerationError('generation_input_changed');
-      const linkedIn = row.purpose_version === CV_LINKEDIN_PURPOSE;
-      const prepared = linkedIn
-        ? this.prepareLinkedIn(row)
-        : this.prepareDraft(row, base);
+      const prepared =
+        base && row.edit_input
+          ? prepareCvEdit({
+              profile: row.profile_snapshot,
+              draft: base.draft,
+              review: base.review,
+              instructions: row.edit_input.instructions,
+            })
+          : prepareCvTailoring({
+              profile: row.profile_snapshot,
+              offer: row.offer_text,
+              locale: row.language,
+            });
       const executionHash = cvExecutionHash(
         row.request_hash,
         row.scope_hash,
         cvGenerationPrompt(prepared),
-        linkedIn ? CV_LINKEDIN_PURPOSE : undefined,
       );
       const agenticDescriptor =
         configuration.keyId === null
@@ -278,9 +288,9 @@ export class NodiaCvGenerationWorker
               connection_id: configuration.connectionId,
               model_id: row.selection_snapshot.model_id,
               effort_id: row.selection_snapshot.effort_id,
-              purpose_version: linkedIn ? CV_LINKEDIN_PURPOSE : CV_TAILORING_PURPOSE,
-              prompt_version: linkedIn ? prepared.promptVersion : CV_TAILORING_PROMPT_VERSION,
-              schema_version: linkedIn ? prepared.schemaVersion : CV_TAILORING_SCHEMA_VERSION,
+              purpose_version: CV_TAILORING_PURPOSE,
+              prompt_version: CV_TAILORING_PROMPT_VERSION,
+              schema_version: CV_TAILORING_SCHEMA_VERSION,
               policy_version: CV_AGENTIC_POLICY_VERSION,
               policy_hash: configuration.policyHash,
               runtime_hash: configuration.runtimeHash,
@@ -303,41 +313,6 @@ export class NodiaCvGenerationWorker
     } catch (error) {
       return this.rejectClaim(manager, row, error);
     }
-  }
-
-  private prepareLinkedIn(row: CvGenerationRow) {
-    if (
-      row.prompt_version !== CV_LINKEDIN_PROMPT_VERSION ||
-      !row.linkedin_input ||
-      row.linkedin_input.locale !== row.language ||
-      row.edit_input ||
-      row.source_version ||
-      row.qualification
-    )
-      cvGenerationError('generation_input_changed');
-    return prepareLinkedInGeneration(row.linkedin_input);
-  }
-
-  private prepareDraft(row: CvGenerationRow, base: ReturnType<typeof requireCvEditBase> | null) {
-    if (
-      row.prompt_version !== (base ? CV_EDIT_PROMPT_VERSION : CV_TAILORING_PROMPT_VERSION) ||
-      row.purpose_version !== (base ? CV_EDIT_PURPOSE : CV_TAILORING_PURPOSE) ||
-      !row.profile_snapshot ||
-      row.offer_text === null
-    )
-      cvGenerationError('generation_input_changed');
-    return base && row.edit_input
-      ? prepareCvEdit({
-          profile: row.profile_snapshot,
-          draft: base.draft,
-          review: base.review,
-          instructions: row.edit_input.instructions,
-        })
-      : prepareCvTailoring({
-          profile: row.profile_snapshot,
-          offer: row.offer_text,
-          locale: row.language,
-        });
   }
 
   private beforeExchange(claim: CvGenerationClaim) {
@@ -378,26 +353,6 @@ export class NodiaCvGenerationWorker
       return false;
     }
     return true;
-  }
-
-  private publish(
-    manager: EntityManager,
-    row: CvGenerationRow,
-    output: CvGenerationResult,
-    responseHash: string,
-    baseReview?: CvDraftReviewContent,
-  ) {
-    if (row.purpose_version === CV_LINKEDIN_PURPOSE && output.state === 'linkedin')
-      return this.store.publishLinkedIn(manager, row.id, output.result);
-    if (row.purpose_version === CV_LINKEDIN_PURPOSE || output.state !== 'draft')
-      cvGenerationError('generation_input_changed');
-    return this.store.publish(
-      manager,
-      row,
-      output.draft,
-      responseHash,
-      baseReview ? cvEditedReview(output.draft, baseReview) : undefined,
-    );
   }
 
   async execute(
@@ -441,11 +396,10 @@ export class NodiaCvGenerationWorker
       }
     }
 
-    let output: CvGenerationResult | null = null;
+    let draft: CvTailoringDraft | null = null;
     let responseHash: string | null = null;
     let error = 'provider_unavailable';
     try {
-      const prepared = claim.prepared;
       const result = await this.api.execute(
         {
           operationId: claim.row.id,
@@ -454,9 +408,7 @@ export class NodiaCvGenerationWorker
           configurationGeneration: claim.row.configuration_generation,
           sessionGeneration: claim.row.session_generation,
           deadlineAt: claim.deadlineAt,
-          ...('target' in prepared
-            ? { prompt: prepared.userPrompt, systemPrompt: prepared.systemPrompt }
-            : { prompt: cvGenerationPrompt(prepared) }),
+          prompt: cvGenerationPrompt(claim.prepared),
           beforeExchange: () => this.beforeExchange(claim),
           checkLease: () => this.heartbeat(claim),
         },
@@ -469,11 +421,10 @@ export class NodiaCvGenerationWorker
         result.responseHash === digest
       ) {
         responseHash = digest;
-        const validated = cvParseGenerationResult(claim.prepared, result.text);
-        if (validated.state === 'linkedin' || this.draftFits(claim, validated.draft))
-          output = validated;
+        const validated = buildCvDraft(claim.prepared, result.text);
+        if (this.draftFits(claim, validated)) draft = validated;
       }
-      if (!output) error = 'generation_invalid_output';
+      if (!draft) error = 'generation_invalid_output';
     } catch (cause) {
       if (responseHash !== null && cause instanceof CvTailoringError)
         reportCvOutputRejection(claim, cause.code);
@@ -486,7 +437,7 @@ export class NodiaCvGenerationWorker
       await check;
     }
 
-    const closure = { claim, output, responseHash, error };
+    const closure = { claim, draft, responseHash, error };
     this.closedLocally.set(claim.row.id, closure);
     await this.finish(closure);
     this.closedLocally.delete(claim.row.id);
@@ -564,13 +515,8 @@ export class NodiaCvGenerationWorker
           return this.finishAgentic(
             claim,
             observation,
-            outcome.state === 'failed' ? null : outcome,
+            outcome.state === 'draft' ? outcome.draft : null,
             outcome.receipt,
-            null,
-            undefined,
-            outcome.state === 'failed' && outcome.code === 'linkedin_insufficient_evidence'
-              ? outcome.code
-              : undefined,
           );
         },
       },
@@ -618,8 +564,7 @@ export class NodiaCvGenerationWorker
     if (!armed) return;
 
     let receipt: CvGeminiReceipt;
-    let output: CvGenerationResult | null = null;
-    let outputFailure = 'generation_invalid_output';
+    let draft: CvTailoringDraft | null = null;
     if (signal.aborted) {
       receipt = this.geminiUndispatched(descriptor);
     } else {
@@ -632,20 +577,14 @@ export class NodiaCvGenerationWorker
       if (snapshot.text !== null && receipt.remote_outcome === 'completed') {
         parseCvProviderReceipt(receipt, descriptor, snapshot.text);
         try {
-          output = cvParseGenerationResult(claim.prepared, snapshot.text);
+          draft = buildCvDraft(claim.prepared, snapshot.text);
         } catch (error) {
-          if (error instanceof CvTailoringError)
-            reportCvOutputRejection(claim, error.code);
-          else if (cvGenerationFailure(error) === 'linkedin_insufficient_evidence')
-            outputFailure = 'linkedin_insufficient_evidence';
-          else
-            throw error;
+          if (!(error instanceof CvTailoringError)) throw error;
+          reportCvOutputRejection(claim, error.code);
         }
       }
     }
-    await this.finishAgentic(
-      claim, observation, output, receipt, requestHash, undefined, outputFailure,
-    );
+    await this.finishAgentic(claim, observation, draft, receipt, requestHash);
     if (receipt.remote_outcome !== 'not_dispatched')
       await gemini.acknowledge(
         descriptor,
@@ -682,11 +621,10 @@ export class NodiaCvGenerationWorker
   private finishAgentic(
     claim: CvGenerationClaim,
     observation: CvAgenticObservation,
-    output: CvGenerationResult | null,
+    draft: CvTailoringDraft | null,
     candidate: CvProviderReceipt,
     nativeRequestHash: string | null = null,
     beforeDispatchFailure = 'provider_unavailable',
-    outputFailure = 'generation_invalid_output',
   ) {
     return this.scope.transaction(async (manager) => {
       const op = await this.store.owned(manager, claim);
@@ -707,15 +645,15 @@ export class NodiaCvGenerationWorker
       let failure =
         receipt.remote_outcome === 'not_dispatched'
           ? beforeDispatchFailure
-          : outputFailure;
+          : 'generation_invalid_output';
       let mayPublish =
-        Boolean(output) &&
+        Boolean(draft) &&
         receipt.remote_outcome === 'completed' &&
         op.started_exchanges === 1 &&
         op.valid_lease;
-      if (mayPublish && output?.state === 'draft') {
-        mayPublish = this.draftFits(claim, output.draft);
-      } else if (output && !op.valid_lease) failure = 'generation_lease_lost';
+      if (mayPublish && draft) {
+        mayPublish = this.draftFits(claim, draft);
+      } else if (draft && !op.valid_lease) failure = 'generation_lease_lost';
       let base = null;
       if (op.valid_lease) {
         try {
@@ -728,8 +666,14 @@ export class NodiaCvGenerationWorker
           mayPublish = false;
         }
       }
-      if (mayPublish && output && receipt.response_hash) {
-        await this.publish(manager, claim.row, output, receipt.response_hash, base?.review);
+      if (mayPublish && draft && receipt.response_hash) {
+        await this.store.publish(
+          manager,
+          claim.row,
+          draft,
+          receipt.response_hash,
+          base ? cvEditedReview(draft, base.review) : undefined,
+        );
       } else {
         const remoteUnknown = receipt.remote_outcome === 'unknown';
         await this.store.fail(
@@ -743,12 +687,12 @@ export class NodiaCvGenerationWorker
     }, true);
   }
 
-  private finish({ claim, output, responseHash, error }: Closure) {
+  private finish({ claim, draft, responseHash, error }: Closure) {
     return this.scope.transaction(async (manager) => {
       const op = await this.store.owned(manager, claim);
       if (!op) return;
       let mayPublish = Boolean(
-        op.started_exchanges && op.valid_lease && responseHash && output,
+        op.started_exchanges && op.valid_lease && responseHash && draft,
       );
       let reason = error;
       let base = null;
@@ -762,11 +706,17 @@ export class NodiaCvGenerationWorker
           reason = failure;
           mayPublish = false;
         }
-      } else if (responseHash && output && !op.valid_lease)
+      } else if (responseHash && draft && !op.valid_lease)
         reason = 'generation_lease_lost';
 
-      if (mayPublish && output && responseHash) {
-        await this.publish(manager, claim.row, output, responseHash, base?.review);
+      if (mayPublish && draft && responseHash) {
+        await this.store.publish(
+          manager,
+          claim.row,
+          draft,
+          responseHash,
+          base ? cvEditedReview(draft, base.review) : undefined,
+        );
       } else {
         const unknown = op.started_exchanges > 0 && !responseHash;
         await this.store.fail(

@@ -8,7 +8,7 @@
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "V1 manual verificada en cuenta y demo. V2 por campo implementada para cuenta, con verificación controlada y 40 de 40 combinaciones reales verificadas en Medio en laboratorio."
+    "notes": "Esta entrega contiene la V1 manual para cuenta y demo. La V2 tiene QA propio de laboratorio y se publica en otra entrega."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -19,7 +19,7 @@
   "verification": {
     "checked_on": "2026-12-18",
     "evidence_paths": ["docs/evidence/nodia-cv-linkedin-v1-local-20261217.md", "docs/evidence/nodia-cv-linkedin-v2-local-20261217.md", "docs/evidence/nodia-cv-linkedin-v2-real-20261218.md"],
-    "notes": "LV2-02 completó 40 de 40 combinaciones en Medio en laboratorio. Incluye la corrección de Acerca de ES/EN con Luna."
+    "notes": "CV-LI-01 a CV-LI-04 pasaron en laboratorio para V1. El QA de inferencia de V2 corresponde a su propio candidato."
   },
   "approval": null
 }
@@ -44,7 +44,7 @@ La V1 del candidato local permite redactar, revisar y copiar el Titular y Acerca
 | Operación | Efecto previsto | Estado de integración |
 | --- | --- | --- |
 | Leer, editar y copiar | Consulta privada, guardado de ambas variantes y copia local desde el editor. En demo, persistencia IndexedDB. | V1 verificada en laboratorio. Sin herramienta conversacional. |
-| Generar una sugerencia | Inferencia de un campo e idioma desde una revisión del perfil. Guardar en el diálogo de IA prepara el borrador. Guardar cambios persiste. | V2 implementada para cuenta en el candidato local. Sin herramienta conversacional. |
+| Generar una sugerencia | Inferencia de un campo e idioma desde una revisión del perfil. Guardar en el diálogo de IA prepara el borrador. Guardar cambios persiste. | Disponible en el candidato V2 de laboratorio. La entrega V1 sólo ofrece edición manual. |
 
 Se aplican autoridad de `/nodia-cv`, revisiones de contenido y perfil, y validación por campo. La generación usa una selección compatible elegida por la persona. El perfil guardado es opcional. El idioma de salida pertenece a la variante y el prompt editorial puede ser predeterminado, propio o mixto. La copia de un perfil arranca con contenido vacío. Eliminar el perfil retira el contenido asociado. Las variantes de demo y cuenta se almacenan en ámbitos distintos.
 
