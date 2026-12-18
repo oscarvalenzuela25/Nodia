@@ -11,6 +11,11 @@ import type {
   CvTailoringDraft,
   PreparedCvTailoring,
 } from '../engine/index.js';
+import type {
+  LinkedInGenerationResult,
+  LinkedInStoredInput,
+  PreparedLinkedInGeneration,
+} from '../engine/linkedin-generation.js';
 import type { NodiaCvGenerationProfileSnapshot } from './nodia-cv-profile.types.js';
 import type { CvPdfTemplate } from '../pdf/nodia-cv-pdf-contract.js';
 
@@ -68,6 +73,7 @@ export interface CvGenerationRow {
   profile_id: string | null;
   profile_revision: number;
   request_hash: string | null;
+  request_key: string;
   state: CvGenerationState;
   language: 'es' | 'en';
   purpose_version: string;
@@ -83,6 +89,8 @@ export interface CvGenerationRow {
   scope_hash: string;
   qualification: boolean;
   draft: CvTailoringDraft | null;
+  linkedin_input: LinkedInStoredInput | null;
+  linkedin_result: LinkedInGenerationResult | null;
   edit_input: CvEditInput | null;
   source_version: CvSourceVersion | null;
   review: CvDraftReviewContent | null;
@@ -92,9 +100,14 @@ export interface CvGenerationRow {
   created_at: Date;
 }
 
+export type PreparedCvGeneration = PreparedCvTailoring | PreparedLinkedInGeneration;
+export type CvGenerationResult =
+  | { state: 'draft'; draft: CvTailoringDraft }
+  | { state: 'linkedin'; result: LinkedInGenerationResult };
+
 export interface CvGenerationClaim {
   row: CvGenerationRow;
-  prepared: PreparedCvTailoring;
+  prepared: PreparedCvGeneration;
   selection: AiSelection;
   configuration: CvGenerationConfiguration;
   agenticDescriptor?: CvProviderDescriptor;
