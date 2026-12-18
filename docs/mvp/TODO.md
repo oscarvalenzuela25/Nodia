@@ -34,7 +34,6 @@ validación pendiente`, `en implementación`, `bloqueado` (dependencia concreta)
 
 | ID / iniciativa | Estado comprobado por alcance | Documento para retomar | Primera acción pendiente y dependencia |
 | --- | --- | --- | --- |
-| **CV-LI — Contenido de LinkedIn** | V1 verificada en cuenta y demo. V2 implementada para cuenta con 40 de 40 combinaciones de inferencia real verificadas en Medio en laboratorio. | [Plan123](123-nodia-cv-linkedin-content-plan.md) · [QA V2 controlado](../evidence/nodia-cv-linkedin-v2-local-20261217.md) · [QA V2 real](../evidence/nodia-cv-linkedin-v2-real-20261218.md) | Cierre por entrega de Plan123. Preparar la adopción de V1 y V2 por separado. |
 | **OCR-DRAFT — Borradores manuales y guardado por producto** | Borradores del corte anterior verificados en la rama candidata `codex/invoice-ocr-drafts`, basada en development. El alcance posterior guarda por fila. | [Plan122](122-invoice-ocr-manual-drafts-plan.md) · [ADR137 propuesto](../architecture/decisions/ADR-137-durable-manual-invoice-ocr-drafts.md) | Verificar el nuevo contrato y ejecutar NEG-13, NEG-29, NEG-32, NEG-33 y NEG-34 en el entorno de aceptación con las migraciones aplicadas. |
 | **EDITORIAL-UI — Migración editorial** | Especificado. Piloto en Nodia DB y migración posterior de Nodia base. | [Plan 121](121-editorial-ui-migration-plan.md) · [Checklist](121-editorial-ui-migration-plan.md#84-checklist-de-continuidad) | Capturar la línea base de Nodia DB desde `development` con datos desechables y los casos del piloto. |
 | **GTC — Gemini Agentic con llamadas directas** | Pasaron el cotejo de Codex, la propuesta de Producto en cinco selecciones, dos pares estabilizados del conteo y la recuperación controlada. El candidato de modalidades separó los importadores del puente, acreditó cinco tipos de originales con Carbon en Medio y compactó con Opus. | [Plan119](119-gemini-agentic-tool-calling-plan.md) · [QA](../QA/gemini-agentic-tool-calling.md) · [Evidencia](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md) | Acreditar el resultado de la extracción OCR, un destino de generación de imagen y los casos de chat pendientes por selección. El retiro del puente queda sujeto a GTC-04. |
@@ -62,6 +61,11 @@ validación pendiente`, `en implementación`, `bloqueado` (dependencia concreta)
 | **Productos — disponibilidad y stock** | Revisión aplazada hasta abordar stock. El ajuste del listado retira el filtro y los indicadores de disponibilidad. | [Plan94 §48](94-business-point-of-sale-and-product-refactor.md#46-búsqueda-de-códigos-en-productos--2026-11-23) | Definir la relación entre existencias y disponibilidad comercial antes de restaurar controles en el listado. |
 
 ## Entregas cerradas por alcance
+
+**CV-LI — Contenido de LinkedIn.** V1 manual y V2 con generación para
+cuentas se publicaron en dos entregas el 2026-12-18. Ambas verificaron
+respaldo y migración en laboratorio. [Plan123](123-nodia-cv-linkedin-content-plan.md) ·
+[Evidencia de entrega](../evidence/nodia-cv-linkedin-delivery-20261218.md).
 
 Aceptación humana registrada el2026-11-16 por instrucción del usuario: THEME-001
 pasó QA; PWA-001, TUX-001 y NAIUX-001 funcionan bien y deben cerrarse. El cierre

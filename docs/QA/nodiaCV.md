@@ -64,7 +64,8 @@ controlados y las 40 combinaciones reales aprobadas en Medio. El QA de
 la corrección verificó el texto para copiar de Acerca de ES/EN con Luna.
 [Resultados V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md) ·
 [Resultados V2 controlados](../evidence/nodia-cv-linkedin-v2-local-20261217.md) ·
-[Resultados V2 reales](../evidence/nodia-cv-linkedin-v2-real-20261218.md).
+[Resultados V2 reales](../evidence/nodia-cv-linkedin-v2-real-20261218.md) ·
+[Entregas y smoke público](../evidence/nodia-cv-linkedin-delivery-20261218.md).
 En laboratorio, usar una cuenta activa `super_admin` y un perfil sintético
 bilingüe con dos trabajos, un proyecto y tecnologías diferentes. Preparar un
 perfil histórico sólo en español. Probar la copia pegando en un editor local.

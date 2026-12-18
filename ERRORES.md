@@ -22,7 +22,56 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   con una base prefijada y luego pasó las 13 pruebas.
 - **Prevención.** Los tests de transporte deben comprobar ambas formas
   cuando fijan el prefijo o derivar la ruta de la configuración del
-  test cuando su propósito es comprobar otra garantía.
+  test cuando su propósito es comprobar otra garantía. Antes de
+  promover Client, reproducir la forma de la configuración pública que
+  afecte al flujo, con valores sintéticos y sin credenciales.
+
+## REL-013 · La siguiente entrega ya estaba integrada cuando falló la anterior
+
+- **Detectado el 2026-12-18.** La V2 estaba en `development` tras el
+  [PR #256](https://github.com/oscarvalenzuela25/Nodia/pull/256)
+  cuando la CI de producción detuvo la V1. Una nueva promoción desde
+  ese estado habría incluido V2 en la primera entrega.
+- **Corrección.** Revertir la integración V2 en `development` y corregir
+  sólo la prueba del corte V1. Conservar la rama de V2 y su evidencia
+  para la promoción posterior.
+  [PR #258](https://github.com/oscarvalenzuela25/Nodia/pull/258).
+- **Regla preventiva.** En entregas separadas, la CI puede validar la
+  siguiente rama en paralelo. Integrar la siguiente a `development`
+  después del recibo de publicación y el smoke del corte anterior.
+
+## REL-014 · La salida de LinkedIn aceptada incluía marcadores internos
+
+- **Detectado el 2026-12-18.** Acerca de EN de Luna quedó `ready` con
+  marcadores como `[fact-1]` en el texto para copiar. La prueba ES
+  devolvió `generation_invalid_output`; el recibo confirmó el cierre
+  y la causa concreta del rechazo quedó indeterminada.
+- **Causa verificada de los marcadores.** El contrato pedía IDs de
+  evidencia, pero el flujo aceptaba esos identificadores dentro de
+  `value`. La validación del objeto no comprobaba el texto para copiar.
+- **Corrección y prevención.** Fijar el idioma y la forma del objeto
+  en el prompt. Reservar los IDs internos para sus metadatos y comprobar
+  el texto que recibe el usuario en su idioma, además del estado del
+  recibo y su cierre. Verificar la limpieza con un caso que incluya los
+  marcadores observados.
+  [QA real de la corrección](docs/evidence/nodia-cv-linkedin-v2-real-20261218.md#qa-real-de-la-corrección).
+
+## REL-015 · Codex no inicializó SQLite con el disco raíz del laboratorio lleno
+
+- **Detectado el 2026-12-18.** Codex devolvió `SQLITE_FULL` antes de
+  admitir una generación. El perfil ya estaba en el volumen de QA
+  y `/tmp` y `/var/tmp` seguían en el disco raíz sin bloques
+  disponibles.
+- **Corrección verificada.** Los servicios de QA usaron directorios
+  temporales del volumen aislado y confirmaron la sesión y la
+  elegibilidad del modelo. El ensayo de entrega también comprobó las
+  dependencias del worker contra el lock al reutilizar la VM histórica.
+- **Regla preventiva.** Verificar el espacio del perfil y de los
+  directorios temporales visibles al proceso. Verificar las
+  dependencias del candidato antes de iniciar sus servicios en un
+  laboratorio reutilizado. Conservar el aislamiento de credenciales
+  y retirar los recursos de la ronda.
+  [Reanudación de OpenAI Agentic](docs/evidence/nodia-cv-linkedin-v2-real-20261218.md#reanudación-de-openai-agentic).
 
 ## REL-001 · Historiales divergentes al promover a producción
 
