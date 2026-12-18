@@ -1,6 +1,6 @@
 # Plan123 — Contenido de LinkedIn en Nodia CV
 
-> Propuesta R02 · 2026-12-17 · `codex/nodia-cv-linkedin` desde `origin/development` (`3674c7320`). V1 y V2 implementadas y verificadas en laboratorio. Pendiente el cierre por entrega.
+> Propuesta R02 · 2026-12-17 · `codex/nodia-cv-linkedin` desde `origin/development` (`3674c7320`). Este candidato contiene V1. V2 completó su QA en laboratorio y se publica en una entrega posterior.
 
 [Maqueta interactiva](../features/nodia-cv/linkedin-mockup.html) ·
 [Guía de Perfiles](../features/nodia-cv/ui-design.md#2-perfiles) ·

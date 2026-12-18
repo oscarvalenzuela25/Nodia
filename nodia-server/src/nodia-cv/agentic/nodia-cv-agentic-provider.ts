@@ -5,11 +5,15 @@ import {
   agenticWellFormedText,
 } from '../../ai-generation/agentic-text-contract.js';
 import {
+  CV_TAILORING_PROMPT_VERSION,
+  CV_TAILORING_PURPOSE,
+  CV_TAILORING_SCHEMA_VERSION,
+} from '../engine/types.js';
+import {
   CV_AGENTIC_CONTRACT,
   CV_AGENTIC_POLICY_VERSION,
   parseCvAgenticDescriptor,
   parseCvAgenticReceipt,
-  validCvAgenticVersions,
   type CvAgenticDescriptor,
   type CvAgenticReceipt,
 } from './nodia-cv-agentic-contract.js';
@@ -135,7 +139,9 @@ export function parseCvGeminiDescriptor(value: unknown): CvGeminiDescriptor {
       v.policy_hash,
       v.runtime_hash,
     ].every((hash) => agenticHex(hash)) ||
-    !validCvAgenticVersions(v) ||
+    v.purpose_version !== CV_TAILORING_PURPOSE ||
+    v.prompt_version !== CV_TAILORING_PROMPT_VERSION ||
+    v.schema_version !== CV_TAILORING_SCHEMA_VERSION ||
     v.policy_version !== CV_AGENTIC_POLICY_VERSION
   )
     invalidCvGeminiProtocol();

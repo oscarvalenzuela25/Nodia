@@ -24,11 +24,7 @@ import { NodiaCvCodexSelection } from '../dist/nodia-cv/agentic/nodia-cv-codex-s
 import { NodiaCvCodexTransport } from '../dist/nodia-cv/agentic/nodia-cv-codex-transport.js';
 import { prepareCvTailoring } from '../dist/nodia-cv/engine/index.js';
 import { NodiaCvGenerationScope } from '../dist/nodia-cv/nodia-cv-generation-scope.service.js';
-import {
-  expireRestoredCvGenerations,
-  NodiaCvGenerationStore,
-} from '../dist/nodia-cv/nodia-cv-generation.store.js';
-import { CV_LINKEDIN_PURPOSE } from '../dist/nodia-cv/engine/linkedin-generation.js';
+import { NodiaCvGenerationStore } from '../dist/nodia-cv/nodia-cv-generation.store.js';
 import { NodiaCvGenerationWorker } from '../dist/nodia-cv/nodia-cv-generation.worker.js';
 import { NodiaCvProfilesService } from '../dist/nodia-cv/nodia-cv-profiles.service.js';
 import { NodiaCvSelectionService } from '../dist/nodia-cv/nodia-cv-selection.service.js';
@@ -37,7 +33,6 @@ import {
   CV_PROBE_OFFER,
 } from '../dist/nodia-cv/policies/nodia-cv-generation.js';
 import { NodiaCvGenerationsUseCase } from '../dist/nodia-cv/use-case/nodia-cv-generations.use-case.js';
-import { NodiaCvLinkedInGenerationsUseCase } from '../dist/nodia-cv/use-case/nodia-cv-linkedin-generations.use-case.js';
 import { NodiaCvProfilesUseCase } from '../dist/nodia-cv/use-case/nodia-cv-profiles.use-case.js';
 
 const url = new URL(process.env.NODIA_CV_TEST_DATABASE_URL ?? 'invalid:');
@@ -77,9 +72,6 @@ assert.equal(dirname(root), temporary);
 
 const model = 'gpt-6.2-sol';
 const effort = 'high';
-const linkedInModel = 'fixture-codex-linkedin-first';
-const linkedInHeadline = 'Platform engineer | TypeScript APIs';
-const linkedInAbout = 'Desarrollo plataformas web con TypeScript.';
 const nativeIdentity = {
   pid: 402,
   group: 402,
@@ -260,13 +252,8 @@ class FixtureHost extends EventEmitter {
       request.operation_id,
     );
     assert.deepEqual(op.cv_agentic_native.native, nativeIdentity);
-    const linkedIn = op.agentic_transport_descriptor.purpose_version === CV_LINKEDIN_PURPOSE;
-    assert.equal(request.model_id, linkedIn ? linkedInModel : model);
-    assert.equal(request.effort_id, linkedIn ? 'medium' : effort);
-    if (linkedIn) {
-      assert.match(prompt, /"output_language":"en"/);
-      assert.match(prompt, /Redacta sobre plataformas web/);
-    }
+    assert.equal(request.model_id, model);
+    assert.equal(request.effort_id, effort);
     assert.ok(!prompt.includes(profile.contact.email));
     if (behavior === 'no-terminal') {
       this.finish(1);
@@ -286,9 +273,7 @@ class FixtureHost extends EventEmitter {
       source_commit: CODEX_CV_HOST_CAPABILITIES.source_commit,
     });
     const text = JSON.stringify(
-      linkedIn
-        ? { status: 'ok', language: 'en', value: linkedInHeadline, evidence_ids: [] }
-        : prompt.includes('cv-edit/1')
+      prompt.includes('cv-edit/1')
         ? {
             requirements: [],
             selectedEvidenceIds: setup.answer.selectedEvidenceIds,
@@ -345,10 +330,7 @@ function worker() {
           authenticated: true,
           checkedAt: new Date().toISOString(),
         },
-        models: [
-          { id: model, supportedReasoningEfforts: [effort] },
-          { id: linkedInModel, supportedReasoningEfforts: ['medium'] },
-        ],
+        models: [{ id: model, supportedReasoningEfforts: [effort] }],
       };
     },
   };
@@ -418,7 +400,6 @@ function worker() {
   ).onModuleInit();
   return {
     generations,
-    linkedIn: new NodiaCvLinkedInGenerationsUseCase(scope, store, profiles, selections, api, policy),
     profiles: new NodiaCvProfilesUseCase(db, access, profiles, store),
     run: () => registry.execute(randomUUID(), new AbortController().signal),
     recover: () => registry.recover(),
@@ -471,88 +452,6 @@ const makeInput = (candidate, selection) => ({
   offer_text: CV_PROBE_OFFER,
   selection,
 });
-
-const makeLinkedIn = (profile, selection) => ({
-  request_key: randomUUID(),
-  profile_revision: profile.revision,
-  language: 'en',
-  target: 'headline',
-  base_target_sha256: 'e'.repeat(64),
-  selection,
-  include_profile: false,
-  prompt_mode: 'custom',
-  prompt_text: 'Redacta sobre plataformas web y APIs con TypeScript.',
-});
-
-async function checkCodexLinkedIn(subject, profile, baseSelection) {
-  const selection = { ...baseSelection, model_id: linkedInModel, effort_id: 'medium' };
-  const intent = makeLinkedIn(profile, selection);
-  currentAttempt = await subject.linkedIn.start(admin, profile.id, intent);
-  const ref = { id: currentAttempt.id };
-  const observed = () => subject.linkedIn.status(admin, profile.id, ref);
-  const before = sends;
-  assert.equal((await subject.linkedIn.start(admin, profile.id, intent)).id, ref.id);
-  await assert.rejects(subject.linkedIn.start(admin, profile.id, {
-    ...intent, request_key: randomUUID(),
-  }), /generation_queue_busy/);
-  await assert.rejects(subject.generations.status(admin, ref.id), /generation_not_found/);
-
-  failNextAck = true;
-  assert.equal(await subject.run(), true);
-  assert.equal(nativeFailure, undefined);
-  const pending = await operation(ref.id);
-  assert.equal(pending.agentic_transport_descriptor.purpose_version, CV_LINKEDIN_PURPOSE);
-  assert.equal(pending.agentic_transport_descriptor.model_id, linkedInModel);
-  assert.equal(pending.agentic_transport_descriptor.effort_id, 'medium');
-  assert.equal(pending.exchange_limit, 1);
-  assert.equal(pending.started_exchanges, 1);
-  assert.equal(pending.terminal_proof.process_closed, true);
-  assert.equal(pending.remote_outcome, 'completed');
-  assert.equal(pending.acknowledged_at, null);
-  assert.equal((await observed()).state, 'running');
-  assert.equal((await observed()).value, null);
-
-  await checkRestoreQuarantine(ref.id, pending.terminal_proof);
-  const restarted = worker();
-  await restarted.recover();
-  const result = await observed();
-  assert.equal(result.state, 'ready');
-  assert.equal(result.value, linkedInHeadline);
-  assert.ok(!Object.hasOwn(result, 'draft'));
-  assert.ok(!Object.hasOwn(result, 'linkedin_input'));
-  assert.deepEqual((await operation(ref.id)).terminal_proof, pending.terminal_proof);
-  assert.equal((await operation(ref.id)).slot_state, 'free');
-  assert.ok((await operation(ref.id)).agentic_acknowledged_at);
-  assert.equal(await restarted.run(), false);
-  assert.equal(sends, before + 1);
-
-  behavior = 'no-terminal';
-  const uncertainIntent = makeLinkedIn(profile, selection);
-  try {
-    currentAttempt = await restarted.linkedIn.start(admin, profile.id, uncertainIntent);
-    const id = currentAttempt.id;
-    assert.equal(await restarted.run(), true);
-    assert.equal(nativeFailure, undefined);
-    const closed = await operation(id);
-    assert.equal(closed.remote_outcome, 'unknown');
-    assert.ok(closed.acknowledged_at);
-    assert.equal(closed.slot_state, 'free');
-    assert.equal((await restarted.linkedIn.start(admin, profile.id, uncertainIntent)).id, id);
-    await assert.rejects(
-      restarted.linkedIn.start(admin, profile.id, makeLinkedIn(profile, selection)),
-      /generation_queue_busy/,
-    );
-    assert.equal(sends, before + 2);
-    await db.query(
-      "UPDATE nodia_cv_generations SET created_at=now()-interval '2 days',expires_at=now()-interval '1 day' WHERE id=$1",
-      [id],
-    );
-    await restarted.recover();
-  } finally {
-    behavior = 'complete';
-  }
-  return ref.id;
-}
 
 async function checkGemini(adminProfile, ownerProfile, answer) {
   const geminiModel = 'fixture-gemini-high';
@@ -608,9 +507,7 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   }
   function result(descriptor, outcome) {
     const text = JSON.stringify(
-      descriptor.purpose_version === CV_LINKEDIN_PURPOSE
-        ? { status: 'ok', language: 'es', value: linkedInAbout, evidence_ids: [] }
-        : editing
+      editing
         ? { requirements: [], selectedEvidenceIds: answer.selectedEvidenceIds }
         : answer,
     );
@@ -641,12 +538,6 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
     }),
     prepare(descriptor, prepared) {
       assert.equal(prepared.systemPrompt.includes('cv-edit/1'), editing);
-      if (descriptor.purpose_version === CV_LINKEDIN_PURPOSE) {
-        assert.equal(descriptor.model_id, otherModel);
-        assert.equal(descriptor.effort_id, 'medium');
-        assert.equal(prepared.locale, 'es');
-        assert.ok(!prepared.userPrompt.includes('https://private.example.invalid/portfolio'));
-      }
       return { request_hash: agenticHash(descriptor) };
     },
     async start(command, descriptor) {
@@ -710,7 +601,6 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
       gemini,
     ).onModuleInit();
     return {
-      linkedIn: new NodiaCvLinkedInGenerationsUseCase(scope, store, profiles, selections, api, policy),
       generations: new NodiaCvGenerationsUseCase(
         scope,
         store,
@@ -893,31 +783,6 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   assert.ok((await operation(current.id)).acknowledged_at);
   assert.equal(sent, 5);
   assert.equal(acknowledgements, 5);
-  editing = false;
-  const selectionMedium = { ...selection, model_id: otherModel, effort_id: 'medium' };
-  const linkedIn = makeLinkedIn(adminProfile, selectionMedium);
-  current = await restarted.linkedIn.start(admin, adminProfile.id, {
-    ...linkedIn,
-    language: 'es',
-    target: 'about',
-    about_link: { label: 'Portafolio', url: 'https://private.example.invalid/portfolio' },
-  });
-  assert.equal(await restarted.run(), true);
-  const linkedInResult = await restarted.linkedIn.status(admin, adminProfile.id, { id: current.id });
-  assert.equal(linkedInResult.state, 'ready');
-  assert.equal(linkedInResult.value, linkedInAbout);
-  assert.equal(linkedInResult.about_link.label, 'Portafolio');
-  const ledger = await operation(current.id);
-  assert.equal(ledger.agentic_transport_descriptor.purpose_version, CV_LINKEDIN_PURPOSE);
-  assert.equal(ledger.agentic_transport_descriptor.model_id, otherModel);
-  assert.equal(ledger.agentic_transport_descriptor.effort_id, 'medium');
-  assert.equal(ledger.started_exchanges, 1);
-  assert.ok(ledger.agentic_acknowledged_at);
-  assert.equal(ledger.slot_state, 'free');
-  assert.equal(await restarted.run(), false);
-  assert.equal(sent, 6);
-  assert.equal(acknowledgements, 6);
-  return current.id;
 }
 
 try {
@@ -950,7 +815,7 @@ try {
   [connection] = await db.query(
     `INSERT INTO ai_providers(catalog_id,name,fields,use_agentic,is_active)
     VALUES($1,'Synthetic Agentic',$2::jsonb,true,true) RETURNING id::text`,
-    [catalog.id, JSON.stringify({ agentic: { allowed_model_ids: [model, linkedInModel] } })],
+    [catalog.id, JSON.stringify({ agentic: { allowed_model_ids: [model] } })],
   );
   await mkdir(join(root, connection.id));
   const selection = {
@@ -994,7 +859,7 @@ try {
 
   const ordinary = makeInput(ownerCv, selection);
   const initialCodex = await setup.generations.eligibility(owner, selection);
-  assert.equal(initialCodex.eligible, true, initialCodex.reason_code);
+  assert.equal(initialCodex.eligible, true);
   assert.equal(initialCodex.qualified, false);
   await assert.rejects(setup.generations.startProbe(owner, ordinary), {
     status: 403,
@@ -1194,27 +1059,7 @@ try {
   assert.equal((await operation(currentAttempt.id)).started_exchanges, 1);
   assert.ok((await operation(currentAttempt.id)).acknowledged_at);
   assert.equal(sends, 5);
-  // The prior fixture leaves Codex on a different worker epoch. Bind this new
-  // case to the same epoch used by its independently constructed recovery worker.
-  workerEpoch = originalOwner;
-  const codexLinkedIn = await checkCodexLinkedIn(afterCrash, adminCv, selection);
-  const geminiLinkedIn = await checkGemini(adminCv, ownerCv, answer);
-  await db.transaction(expireRestoredCvGenerations);
-  for (const id of [codexLinkedIn, geminiLinkedIn]) {
-    const [retired] = await db.query(
-      `SELECT state, profile_id, auth_session_public_id, linkedin_input, linkedin_result,
-         draft, review FROM nodia_cv_generations WHERE id=$1`, [id],
-    );
-    assert.deepEqual(retired, {
-      state: 'expired', profile_id: null, auth_session_public_id: null,
-      linkedin_input: null, linkedin_result: null, draft: null, review: null,
-    });
-    assert.equal((await operation(id)).started_exchanges, 1);
-    assert.ok((await operation(id)).acknowledged_at);
-  }
-  console.log(
-    'LinkedIn Agentic fixture: Codex and Gemini first exact Medium selections, one exchange, ACK-gated result, transport privacy, restore purge and no replay passed.',
-  );
+  await checkGemini(adminCv, ownerCv, answer);
   console.log(
     'CV Agentic: PostgreSQL custody, independent catalog and probe receipts, one exchange, ACK, restore quarantine, restart recovery, no replay, and revocation passed.',
   );

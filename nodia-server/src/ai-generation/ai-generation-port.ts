@@ -5,7 +5,6 @@ import type { TeacherAgenticDescriptor, TeacherAgenticObservation, TeacherAgenti
 export interface AiGenerationExecutionContext {
   operationId:string;selection:AiSelection;resourceKey:string;configurationGeneration:string;
   sessionGeneration:string;deadlineAt:Date;prompt:string;
-  systemPrompt?: string;
   beforeExchange():Promise<void>;checkLease():Promise<void>;
   teacherOwner?: {actorId:string;sessionId:string;jobId:string;attemptId:string};
   nativeObservation?: TeacherAgenticObservation;

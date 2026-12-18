@@ -26,15 +26,14 @@ import {
   type CodexProcessIdentity,
 } from '../../common/ai/codex/codex-process-ownership.js';
 import type { CodexRuntimeService } from '../../common/ai/codex/codex-runtime.service.js';
-import { CvTailoringError } from '../engine/index.js';
-import { CV_LINKEDIN_PURPOSE } from '../engine/linkedin-generation.js';
-import { cvGenerationFailure } from '../policies/nodia-cv-generation-errors.js';
-import { cvGenerationPrompt, cvParseGenerationResult } from '../policies/nodia-cv-generation.js';
-import type {
-  CvAgenticCustody,
-  CvGenerationResult,
-  PreparedCvGeneration,
-} from '../types/nodia-cv-generation.types.js';
+import {
+  buildCvDraft,
+  CvTailoringError,
+  type CvTailoringDraft,
+  type PreparedCvTailoring,
+} from '../engine/index.js';
+import { cvGenerationPrompt } from '../policies/nodia-cv-generation.js';
+import type { CvAgenticCustody } from '../types/nodia-cv-generation.types.js';
 import {
   CV_AGENTIC_POLICY_VERSION,
   cvAgenticPayloadHash,
@@ -85,14 +84,13 @@ const nativePorts: CvCodexNativePorts = {
 };
 
 export type CvCodexExecution =
-  | (CvGenerationResult & { receipt: CvAgenticReceipt })
+  | { state: 'draft'; draft: CvTailoringDraft; receipt: CvAgenticReceipt }
   | {
       state: 'failed';
       code:
         | 'codex_not_dispatched'
         | 'codex_outcome_unknown'
-        | CvTailoringError['code']
-        | 'linkedin_insufficient_evidence';
+        | CvTailoringError['code'];
       receipt: CvAgenticReceipt;
     };
 
@@ -275,7 +273,7 @@ export class NodiaCvCodexTransport {
   async execute(
     input: {
       descriptor: CvAgenticDescriptor;
-      prepared: PreparedCvGeneration;
+      prepared: PreparedCvTailoring;
       deadlineAt: Date;
       signal: AbortSignal;
     },
@@ -287,7 +285,6 @@ export class NodiaCvCodexTransport {
     if (
       descriptor.payload_hash !==
         cvAgenticPayloadHash({ systemPrompt, userPrompt }) ||
-      ('target' in prepared) !== (descriptor.purpose_version === CV_LINKEDIN_PURPOSE) ||
       descriptor.prompt_version !== promptVersion ||
       descriptor.schema_version !== schemaVersion
     )
@@ -360,7 +357,7 @@ export class NodiaCvCodexTransport {
 
   private async run(
     descriptor: CvAgenticDescriptor,
-    prepared: PreparedCvGeneration,
+    prepared: PreparedCvTailoring,
     host: CodexCvHostMetadata,
     observation: CvCodexSelectionReady,
     lease: CodexProfileLease,
@@ -500,16 +497,13 @@ export class NodiaCvCodexTransport {
     } else {
       try {
         result = {
-          ...cvParseGenerationResult(prepared, outcome.text),
+          state: 'draft',
+          draft: buildCvDraft(prepared, outcome.text),
           receipt,
         };
       } catch (error) {
-        if (error instanceof CvTailoringError)
-          result = { state: 'failed', code: error.code, receipt };
-        else if (cvGenerationFailure(error) === 'linkedin_insufficient_evidence')
-          result = { state: 'failed', code: 'linkedin_insufficient_evidence', receipt };
-        else
-          throw error;
+        if (!(error instanceof CvTailoringError)) throw error;
+        result = { state: 'failed', code: error.code, receipt };
       }
     }
     await barrier.terminal(result);

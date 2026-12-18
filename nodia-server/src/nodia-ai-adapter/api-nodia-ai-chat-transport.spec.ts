@@ -296,26 +296,6 @@ describe('API chat transport: exact stateless function calling', () => {
     );
   });
 
-  it.each(['openai', 'gemini'] as const)(
-    'sends trusted text instructions separately from the task for %s',
-    async (provider) => {
-      const response = provider === 'openai'
-        ? openAiAnswer()
-        : { candidates: [{ finishReason: 'STOP', content: { role: 'model', parts: [{ text: 'success' }] } }] };
-      const fetcher = vi.fn().mockResolvedValue(json(response));
-      vi.stubGlobal('fetch', fetcher);
-      const req = request({ tools: [] });
-      await expect(run(provider, req, { systemInstruction: 'Trusted output rules.' }).result)
-        .resolves.toBe('success');
-      expect(fetcher).toHaveBeenCalledOnce();
-      const body = JSON.parse(fetcher.mock.calls[0][1].body);
-      expect(body).toMatchObject(provider === 'openai'
-        ? { instructions: 'Trusted output rules.', input: [{ role: 'user', content: [{ text: req.canonicalPrompt }] }] }
-        : { systemInstruction: { parts: [{ text: 'Trusted output rules.' }] },
-            contents: [{ role: 'user', parts: [{ text: req.canonicalPrompt }] }] });
-    },
-  );
-
   it('returns Gemini full model Content intact, keeping signatures on their original parts and matching parallel IDs in order', async () => {
     const content = {
       role: 'model',

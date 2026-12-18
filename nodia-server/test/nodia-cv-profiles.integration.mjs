@@ -25,10 +25,6 @@ import {
 import { CreateNodiaCvGenerations1793970000000 } from '../dist/migrations/1793970000000-CreateNodiaCvGenerations.js';
 import { AttachNodiaCvGenerationLedger1793980000000 } from '../dist/migrations/1793980000000-AttachNodiaCvGenerationLedger.js';
 import { AddNodiaCvDraftReviews1793990000000 } from '../dist/migrations/1793990000000-AddNodiaCvDraftReviews.js';
-import { AttachNodiaCvAgenticCustody1794041000000 } from '../dist/migrations/1794041000000-AttachNodiaCvAgenticCustody.js';
-import { AttachNodiaCvGeminiCustody1794042000000 } from '../dist/migrations/1794042000000-AttachNodiaCvGeminiCustody.js';
-import { AddNodiaCvAiEdits1794070000000 } from '../dist/migrations/1794070000000-AddNodiaCvAiEdits.js';
-import { AddNodiaCvLinkedInGenerations1794590000000 } from '../dist/migrations/1794590000000-AddNodiaCvLinkedInGenerations.js';
 import { AllowEditingSavedNodiaCvVersions1794090000000 } from '../dist/migrations/1794090000000-AllowEditingSavedNodiaCvVersions.js';
 import { CreateNodiaCvLinkedInContents1794580000000 } from '../dist/migrations/1794580000000-CreateNodiaCvLinkedInContents.js';
 import { PrepareNodiaAiRestoreUseCase } from '../dist/nodia-ai-recovery/use-case/prepare-nodia-ai-restore.use-case.js';
@@ -296,11 +292,7 @@ try {
     await new CreateNodiaCvGenerations1793970000000().up(manager);
     await new AttachNodiaCvGenerationLedger1793980000000().up(manager);
     await new AddNodiaCvDraftReviews1793990000000().up(manager);
-    await new AttachNodiaCvAgenticCustody1794041000000().up(manager);
-    await new AttachNodiaCvGeminiCustody1794042000000().up(manager);
-    await new AddNodiaCvAiEdits1794070000000().up(manager);
     await new AllowEditingSavedNodiaCvVersions1794090000000().up(manager);
-    await new AddNodiaCvLinkedInGenerations1794590000000().up(manager);
   });
 
   const http = await openHttp(sessions);
@@ -730,11 +722,8 @@ try {
     });
     await generationStore.publish(manager, row, draft, 'b'.repeat(64));
     const migration = new AddNodiaCvDraftReviews1793990000000();
-    const linkedInGenerationMigration = new AddNodiaCvLinkedInGenerations1794590000000();
-    await linkedInGenerationMigration.down(manager);
     await migration.down(manager);
     await migration.up(manager);
-    await linkedInGenerationMigration.up(manager);
   });
   const ready = expectStatus(
     await cvRequest('GET', statusPath, role.owner),
