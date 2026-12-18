@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
+import type { AiSelection } from '../ai-generation/ai-selection.js';
 import { agenticHex } from '../ai-generation/agentic-text-contract.js';
 import { API_EXECUTOR_OWNER } from '../nodia-ai-adapter/api-nodia-ai-runtime-owner.js';
 import type { NodiaAiRuntimePolicy } from '../nodia-ai-runtime/config/runtime-policy.js';
@@ -14,6 +15,12 @@ import {
   type CvProviderReceipt,
 } from './agentic/nodia-cv-agentic-provider.js';
 import type { CvTailoringDraft } from './engine/index.js';
+import {
+  CV_LINKEDIN_PROMPT_VERSION,
+  CV_LINKEDIN_PURPOSE,
+  type LinkedInGenerationResult,
+  type LinkedInStoredInput,
+} from './engine/linkedin-generation.js';
 import { minimizeCvText } from './engine/evidence.js';
 import { analyzeCvTechnologies } from './engine/technologies.js';
 import type { StartNodiaCvGenerationDto } from './dto/nodia-cv-generation.dto.js';
@@ -56,6 +63,16 @@ type Admission = {
   sourceVersion: CvSourceVersion | null;
 };
 
+type LinkedInAdmission = Pick<Admission,
+  'id' | 'owner' | 'sessionId' | 'config' | 'scopeHash' | 'requestHash' | 'waitSeconds'
+> & {
+  requestKey: string;
+  profileId: string;
+  profileRevision: number;
+  linkedinInput: LinkedInStoredInput;
+  selection: AiSelection;
+};
+
 type ReadyDraft = {
   id: string;
   owner: string;
@@ -75,19 +92,38 @@ const expireCoreFields = `state='expired',profile_id=NULL,profile_revision=NULL,
   profile_snapshot=NULL,offer_text=NULL,vacancy_title=NULL,vacancy_company=NULL,
   draft=NULL,
   request_hash=NULL,selection_snapshot=NULL,error_code='generation_expired',updated_at=clock_timestamp()`;
-const expireFields = `${expireCoreFields},review=NULL,review_revision=NULL,review_updated_by_actor_id=NULL`;
+const expireReview = `,review=NULL,review_revision=NULL,review_updated_by_actor_id=NULL`;
+const expireLinkedIn = `,linkedin_input=NULL,linkedin_result=NULL`;
+const expireFields = `${expireCoreFields}${expireReview}${expireLinkedIn}`;
 
 /** The operator has already checked that this restored CV store has no open work. */
 export async function expireRestoredCvGenerations(manager: EntityManager) {
-  const [schema]: { has_review: boolean }[] = await manager.query(
-    `SELECT EXISTS(SELECT 1 FROM pg_attribute
-       WHERE attrelid='public.nodia_cv_generations'::regclass AND attname='review_revision'
-         AND attnum>0 AND NOT attisdropped) AS has_review`,
+  const [schema]: { has_review: boolean; has_linkedin: boolean }[] = await manager.query(
+    `SELECT coalesce(bool_or(attname='review_revision'),false) AS has_review,
+       coalesce(bool_or(attname='linkedin_input'),false) AS has_linkedin FROM pg_attribute
+       WHERE attrelid='public.nodia_cv_generations'::regclass AND attnum>0 AND NOT attisdropped`,
   );
+  const fields = expireCoreFields
+    + (schema?.has_review ? expireReview : '')
+    + (schema?.has_linkedin ? expireLinkedIn : '');
   await manager.query(
-    `UPDATE nodia_cv_generations SET ${schema?.has_review ? expireFields : expireCoreFields}
-       WHERE state<>'expired'`,
+    `UPDATE nodia_cv_generations SET ${fields} WHERE state<>'expired'`,
   );
+}
+
+type LinkedInReceipt = CvGenerationRow & { transport_pending: boolean };
+
+const linkedInReceiptFields = `g.*, EXISTS (
+  SELECT 1 FROM ai_generation_operations o
+  WHERE o.id=g.id AND o.owner_kind='cv' AND o.acknowledged_at IS NULL
+) AS transport_pending`;
+
+function observedLinkedInReceipt(receipt: LinkedInReceipt | undefined): CvGenerationRow | null {
+  if (!receipt) return null;
+  const { transport_pending, ...row } = receipt;
+  return transport_pending && row.state === 'ready'
+    ? { ...row, state: 'running', linkedin_result: null }
+    : row;
 }
 
 @Injectable()
@@ -101,10 +137,53 @@ export class NodiaCvGenerationStore {
     const filter = 'id' in reference ? 'id' : 'request_key';
     const id = 'id' in reference ? reference.id : reference.key;
     const [row] = await manager.query<CvGenerationRow[]>(
-      `SELECT * FROM nodia_cv_generations WHERE owner_user_id=$1 AND ${filter}=$2${lock ? ' FOR UPDATE' : ''}`,
-      [owner, id],
+      `SELECT * FROM nodia_cv_generations WHERE owner_user_id=$1 AND ${filter}=$2
+       AND purpose_version<>$3${lock ? ' FOR UPDATE' : ''}`,
+      [owner, id, CV_LINKEDIN_PURPOSE],
     );
     return row ?? null;
+  }
+
+  async hasUsedRequestKey(manager: EntityManager, owner: string, requestKey: string) {
+    const [row] = await manager.query<{ present: boolean }[]>(
+      'SELECT EXISTS (SELECT 1 FROM nodia_cv_generations WHERE owner_user_id=$1 AND request_key=$2) AS present',
+      [owner, requestKey],
+    );
+    return row?.present === true;
+  }
+
+  async linkedInStatus(
+    manager: EntityManager,
+    owner: string,
+    profileId: string,
+    reference: { id: string } | { key: string },
+    lock = false,
+  ) {
+    const filter = 'id' in reference ? 'id' : 'request_key';
+    const id = 'id' in reference ? reference.id : reference.key;
+    const [row] = await manager.query<LinkedInReceipt[]>(
+      `SELECT ${linkedInReceiptFields} FROM nodia_cv_generations g
+       WHERE g.owner_user_id=$1 AND g.${filter}=$2
+         AND g.purpose_version=$3 AND g.profile_id=$4${lock ? ' FOR UPDATE OF g' : ''}`,
+      [owner, id, CV_LINKEDIN_PURPOSE, profileId],
+    );
+    return observedLinkedInReceipt(row);
+  }
+
+  async currentLinkedIn(
+    manager: EntityManager,
+    owner: string,
+    profileId: string,
+    sessionId: string,
+  ) {
+    const [row] = await manager.query<LinkedInReceipt[]>(
+      `SELECT ${linkedInReceiptFields} FROM nodia_cv_generations g
+       WHERE g.owner_user_id=$1 AND g.profile_id=$2 AND g.purpose_version=$3
+         AND g.auth_session_public_id=$4 AND g.state<>'expired' AND g.expires_at>clock_timestamp()
+       ORDER BY g.created_at DESC,g.id DESC LIMIT 1`,
+      [owner, profileId, CV_LINKEDIN_PURPOSE, sessionId],
+    );
+    return observedLinkedInReceipt(row);
   }
 
   async updateReview(
@@ -119,7 +198,7 @@ export class NodiaCvGenerationStore {
         UPDATE nodia_cv_generations SET review=$4::jsonb,review_revision=review_revision+1,
           review_updated_by_actor_id=$1,updated_at=clock_timestamp()
         WHERE owner_user_id=$1 AND id=$2 AND review_revision=$3
-          AND state='ready' AND (profile_id IS NOT NULL OR source_version IS NOT NULL)
+          AND state='ready' AND draft IS NOT NULL AND (profile_id IS NOT NULL OR source_version IS NOT NULL)
           AND expires_at>clock_timestamp()
         RETURNING *
       ) SELECT * FROM changed`,
@@ -213,6 +292,63 @@ export class NodiaCvGenerationStore {
     return row ?? null;
   }
 
+  /** Called while holding the shared generation queue lock. */
+  async admitLinkedIn(manager: EntityManager, a: LinkedInAdmission) {
+    // A stale queued request never dispatched. Retire it so its index entry
+    // cannot block a fresh explicit request after the queue deadline.
+    await manager.query(
+      `UPDATE nodia_cv_generations SET state='failed',error_code='generation_queue_deadline',
+         updated_at=clock_timestamp()
+       WHERE owner_user_id=$1 AND profile_id=$2 AND purpose_version=$3 AND state='queued'
+         AND queue_expires_at<=clock_timestamp()`,
+      [a.owner, a.profileId, CV_LINKEDIN_PURPOSE],
+    );
+    const [pending] = await manager.query<{ present: boolean }[]>(
+      `SELECT EXISTS (
+         SELECT 1 FROM nodia_cv_generations g
+         WHERE g.owner_user_id=$1 AND g.profile_id=$2 AND g.purpose_version=$3
+           AND (g.state IN ('queued','running')
+             OR (g.state='unknown' AND g.expires_at>clock_timestamp())
+             OR EXISTS (
+             SELECT 1 FROM ai_generation_operations o
+             WHERE o.cv_generation_id=g.id AND o.acknowledged_at IS NULL
+           ))
+       ) AS present`,
+      [a.owner, a.profileId, CV_LINKEDIN_PURPOSE],
+    );
+    if (pending?.present) cvGenerationError('generation_queue_busy', 429);
+    const [row] = await manager.query<CvGenerationRow[]>(
+      `INSERT INTO nodia_cv_generations (id,owner_user_id,auth_session_public_id,profile_id,
+         profile_revision,request_key,request_hash,state,language,purpose_version,prompt_version,
+         linkedin_input,selection_snapshot,configuration_generation,session_generation,resource_key,
+         scope_hash,queue_expires_at,expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'queued',$8,$9,$10,$11::jsonb,$12::jsonb,$13,$14,$15,
+         $16,clock_timestamp()+$17*interval '1 second',clock_timestamp()+interval '24 hours')
+       ON CONFLICT (owner_user_id,request_key) DO NOTHING
+       RETURNING *`,
+      [
+        a.id,
+        a.owner,
+        a.sessionId,
+        a.profileId,
+        a.profileRevision,
+        a.requestKey,
+        a.requestHash,
+        a.linkedinInput.locale,
+        CV_LINKEDIN_PURPOSE,
+        CV_LINKEDIN_PROMPT_VERSION,
+        JSON.stringify(a.linkedinInput),
+        JSON.stringify(a.selection),
+        a.config.configurationGeneration,
+        a.config.sessionGeneration,
+        a.config.resourceKey,
+        a.scopeHash,
+        a.waitSeconds,
+      ],
+    );
+    return row ?? null;
+  }
+
   async hasUnresolvedEdit(
     manager: EntityManager,
     owner: string,
@@ -297,6 +433,8 @@ export class NodiaCvGenerationStore {
         descriptor.resource_key !== row.resource_key ||
         descriptor.configuration_generation !== row.configuration_generation ||
         descriptor.session_generation !== row.session_generation ||
+        (descriptor.purpose_version === CV_LINKEDIN_PURPOSE) !==
+          (row.purpose_version === CV_LINKEDIN_PURPOSE) ||
         !('policyHash' in configuration) ||
         configuration.policyHash !== descriptor.policy_hash ||
         configuration.runtimeHash !== descriptor.runtime_hash
@@ -653,7 +791,7 @@ export class NodiaCvGenerationStore {
     keepLease = false,
   ) {
     await manager.query(
-      `UPDATE nodia_cv_generations SET state=$2,draft=NULL,review=NULL,review_revision=NULL,
+      `UPDATE nodia_cv_generations SET state=$2,draft=NULL,linkedin_result=NULL,review=NULL,review_revision=NULL,
        review_updated_by_actor_id=NULL,error_code=$3,updated_at=clock_timestamp(),
        lease_until=CASE WHEN $4 THEN lease_until ELSE NULL END WHERE id=$1 AND state<>'expired'`,
       [id, state, code, keepLease],
@@ -700,6 +838,21 @@ export class NodiaCvGenerationStore {
         [row.scope_hash, row.id, responseHash],
       );
     }
+  }
+
+  async publishLinkedIn(
+    manager: EntityManager,
+    id: string,
+    result: LinkedInGenerationResult,
+  ) {
+    const [row] = await manager.query<{ id: string }[]>(
+      `WITH completed AS (UPDATE nodia_cv_generations SET state='ready',linkedin_result=$2::jsonb,
+         error_code=NULL,lease_until=NULL,updated_at=clock_timestamp()
+       WHERE id=$1 AND purpose_version=$3 AND state='running' RETURNING id)
+       SELECT id FROM completed`,
+      [id, JSON.stringify(result), CV_LINKEDIN_PURPOSE],
+    );
+    if (!row) cvGenerationError('generation_lease_lost');
   }
 
   async close(

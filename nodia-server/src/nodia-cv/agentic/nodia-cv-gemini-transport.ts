@@ -9,7 +9,9 @@ import {
 } from '../../ai-generation/agentic-text-contract.js';
 import type { AiSelection } from '../../ai-generation/ai-selection.js';
 import { NodiaAiAdapterTransport } from '../../nodia-ai-adapter/nodia-ai-adapter.service.js';
-import { CvTailoringError, type PreparedCvTailoring } from '../engine/types.js';
+import { CvTailoringError } from '../engine/types.js';
+import { CV_LINKEDIN_PURPOSE } from '../engine/linkedin-generation.js';
+import type { PreparedCvGeneration } from '../types/nodia-cv-generation.types.js';
 import { cvGenerationPrompt } from '../policies/nodia-cv-generation.js';
 import {
   CV_AGENTIC_CONTRACT,
@@ -31,10 +33,10 @@ const path = '/cv/agentic-text';
 const finishInstructions = {
   es: 'Termina con una sola llamada a finish. El parámetro text debe ser una cadena que contenga únicamente el objeto JSON solicitado, sin Markdown ni texto adicional. Aplica al contenido de text el formato indicado en la tarea. finish sólo entrega la respuesta. Las demás herramientas y acciones externas están prohibidas.',
   en: 'End with exactly one call to finish. The text argument must be a string containing only the requested JSON object, without Markdown or surrounding text. Apply the task formatting instructions to the contents of text. finish only submits the response. All other tools and external actions are prohibited.',
-} satisfies Record<PreparedCvTailoring['locale'], string>;
+} satisfies Record<PreparedCvGeneration['locale'], string>;
 
 export function cvGeminiGenerationPrompt(
-  prepared: PreparedCvTailoring,
+  prepared: PreparedCvGeneration,
 ): string {
   return (
     finishInstructions[prepared.locale] + '\n\n' + cvGenerationPrompt(prepared)
@@ -286,7 +288,7 @@ export class NodiaCvGeminiTransport {
 
   prepare(
     descriptor: CvGeminiDescriptor,
-    prepared: PreparedCvTailoring,
+    prepared: PreparedCvGeneration,
     deadlineAt: Date,
   ): CvGeminiCommand {
     const prompt = cvGeminiGenerationPrompt(prepared);
@@ -295,7 +297,10 @@ export class NodiaCvGeminiTransport {
     if (
       !agenticWellFormedText(prompt) ||
       (!prepared.systemPrompt.trim() && !prepared.userPrompt.trim()) ||
-      descriptor.payload_hash !== cvAgenticPayloadHash(prepared)
+      descriptor.payload_hash !== cvAgenticPayloadHash(prepared) ||
+      ('target' in prepared) !== (descriptor.purpose_version === CV_LINKEDIN_PURPOSE) ||
+      descriptor.prompt_version !== prepared.promptVersion ||
+      descriptor.schema_version !== prepared.schemaVersion
     )
       invalidCvGeminiProtocol();
     const { request_hash: _placeholder, ...ref } = reference(

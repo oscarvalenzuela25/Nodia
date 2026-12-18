@@ -1,8 +1,10 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Alert, Box, Button, Checkbox, FormControlLabel, IconButton, LinearProgress, Paper, Stack, Tab, Tabs, TextField, Tooltip, Typography,
 } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
+import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import LinkedIn from "@mui/icons-material/LinkedIn";
@@ -18,19 +20,58 @@ import BaseModal from "../../../../components/BaseModal";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
 import TextInput from "../../../../components/inputs/TextInput";
+import { notifyHttpError } from "../../../../config/httpFeedback";
+import useAuthStore, { browserSessionIdentity } from "../../../../store/authStore";
 import {
   linkedInLinkSchema, linkedinAboutLimit, linkedinAboutText, linkedinContentConflict, linkedinContentErrorMessage,
   linkedinHeadlineLimit, useLinkedInContent, useWriteLinkedInContent,
   type LinkedInContent,
 } from "../../infrastructure/linkedinContent";
-import { profileAccessDenied } from "../../infrastructure/profiles";
+import { linkedInGenerationSession } from "../../infrastructure/linkedinGeneration";
+import { linkedInTargetHash, type LinkedInGenerationReceipt, type LinkedInGenerationTarget } from "../../infrastructure/linkedinGenerationSchema";
+import type { LinkedInLink } from "../../infrastructure/linkedinContentSchema";
+import { profileAccessDenied, useProfileScope } from "../../infrastructure/profiles";
 import type { CvContentLanguage, ProfileSummary } from "../../infrastructure/profileSchema";
 import { useCvDraftExit } from "../../infrastructure/useCvDraftExit";
 import {
   linkedInFormSchema, linkedInFormSignature, linkedInFormValues, linkedInLanguages, linkedInWriteCommand,
   type LinkedInForm,
 } from "./draft";
+import { linkedInDraftTarget, linkedInSavedTarget, mergeLinkedInGenerationDraft } from "./generationDraft";
 import { EditorGrid, EditorPane, LinkedInModal } from "./styles";
+
+type GenerationLaunch = {
+  target: LinkedInGenerationTarget;
+  language: CvContentLanguage;
+  base: LinkedInContent;
+  profileId: string;
+  owner?: string;
+  sessionVersion: number;
+  sessionId?: string;
+};
+type GenerationProps = ComponentProps<typeof import("./CvLinkedInGenerationDialog").default>;
+
+function LinkedInGenerationEntry(props: GenerationProps) {
+  const { t } = useTranslation("nodiaCv");
+  const code = useQuery({
+    queryKey: ["nodia-cv-linkedin-generation-code"],
+    queryFn: async ({ signal }) => {
+      const dialog = await import("./CvLinkedInGenerationDialog");
+      signal.throwIfAborted();
+      return dialog;
+    },
+    staleTime: Infinity, gcTime: Infinity, retry: false, networkMode: "always",
+  });
+  if (code.data) {
+    const Dialog = code.data.default;
+    return <Dialog {...props} />;
+  }
+  return <BaseModal open title={t("linkedin_ai.title")} onClose={props.onClose}>
+    {code.isError
+      ? <QueryErrorAlert isError isFetching={code.isFetching} onRetry={code.refetch} retryVariant="outlined" />
+      : <LinearProgress aria-label={t("linkedin.loading")} />}
+  </BaseModal>;
+}
 
 export type CvLinkedInContentDialogProps = {
   profile: ProfileSummary;
@@ -80,6 +121,12 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
   const [reloading, setReloading] = useState(false);
   const [manualCopy, setManualCopy] = useState("");
   const [writeError, setWriteError] = useState<unknown>(null);
+  const { active: authenticated, scope } = useProfileScope();
+  const sessionId = useAuthStore(state => browserSessionIdentity(state)?.sessionId);
+  const [launch, setLaunch] = useState<GenerationLaunch | null>(null);
+  const generation = !demo && launch?.sessionId === sessionId && launch?.sessionVersion === scope[2]
+    && launch.owner === scope[1] && launch.profileId === profile.id ? launch : null;
+  const afterRebase = useRef<{ base: LinkedInContent; draft: LinkedInForm } | null>(null);
   const writing = useRef(false);
   const write = useWriteLinkedInContent(profile.id, demo);
   const { control, getValues, setValue, reset, handleSubmit } = useForm<LinkedInForm>({
@@ -105,8 +152,11 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
   const about = linkedinAboutText(current.about.trim(), linkResult && linkResult.success ? linkResult.data : undefined);
   const headline = current.headline.trim();
 
-  if (outdated && !dirty && !writeError && !busy) setBase(record);
-  useEffect(() => { reset(linkedInFormValues(base)); }, [base, reset]);
+  if (outdated && !dirty && !writeError && !busy && !generation) setBase(record);
+  useEffect(() => {
+    reset(afterRebase.current?.base === base ? afterRebase.current.draft : linkedInFormValues(base));
+    afterRebase.current = null;
+  }, [base, reset]);
 
   const selectLanguage = (locale: CvContentLanguage, focus = false) => {
     setLanguage(locale);
@@ -192,6 +242,58 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
     }
   };
 
+  const canUseAi = !demo && authenticated;
+  const generationLabel = (target: LinkedInGenerationTarget) => canUseAi && <Stack direction={{ xs: "column", sm: "row" }}
+    sx={{ alignItems: { sm: "center" }, justifyContent: "space-between", gap: 0.5 }}>
+    <Typography component="label" htmlFor={`${formId}-${target}`} variant="body2" sx={{ fontWeight: 600 }}>
+      {t(`linkedin.${target}`)}
+    </Typography>
+    <Button type="button" variant="outlined" startIcon={<AutoAwesomeOutlined />} disabled={busy || conflict || outdated}
+      sx={transientAction} aria-label={t("linkedin_ai.open_field", { field: t(`linkedin.${target}`) })}
+      onClick={() => setLaunch({ target, language: active, base, profileId: profile.id, sessionId, owner: scope[1], sessionVersion: scope[2] })}>{t("linkedin_ai.title")}</Button>
+  </Stack>;
+
+  async function applyGeneration(request: GenerationLaunch, receipt: LinkedInGenerationReceipt, value: string, link: LinkedInLink | null) {
+    const sameSession = () => linkedInGenerationSession(scope)
+      && browserSessionIdentity(useAuthStore.getState())?.sessionId === request.sessionId;
+    if (!sameSession() || receipt.target !== request.target || receipt.language !== request.language || receipt.profile_id !== profile.id) return "stale";
+    try {
+      const { data: fresh } = await read.refetch({ throwOnError: true });
+      if (!fresh || !sameSession() || fresh.profile_revision !== receipt.profile_revision
+        || Date.parse(receipt.expires_at) <= Date.now()) return "stale";
+      const { target, language } = request;
+      const draft = getValues();
+      const [localHash, previousHash, freshHash] = await Promise.all([
+        linkedInTargetHash(linkedInDraftTarget(draft.variants[language], target)),
+        linkedInTargetHash(linkedInSavedTarget(request.base, language, target)),
+        linkedInTargetHash(linkedInSavedTarget(fresh, language, target)),
+      ]);
+      if (!sameSession() || !draft.variants[language].included || localHash !== receipt.base_target_sha256
+        || previousHash !== freshHash || Boolean(request.base.variants[language]) !== Boolean(fresh.variants[language])) return "stale";
+      const merged = mergeLinkedInGenerationDraft(draft, request.base, fresh);
+      if (merged && (fresh.revision !== request.base.revision || fresh.profile_revision !== request.base.profile_revision)) {
+        const variant = merged.variants[language];
+        merged.variants[language] = { ...variant, [target]: value,
+          ...(target === "about" ? { linkEnabled: Boolean(link), label: link?.label ?? "", url: link?.url ?? "" } : {}) };
+        afterRebase.current = { base: fresh, draft: merged };
+        setBase(fresh);
+      } else {
+        setValue(`variants.${language}.${target}`, value);
+        if (target === "about") {
+          setValue(`variants.${language}.linkEnabled`, Boolean(link));
+          setValue(`variants.${language}.label`, link?.label ?? "");
+          setValue(`variants.${language}.url`, link?.url ?? "");
+        }
+      }
+      sileo.success({ title: t("linkedin_ai.staged") });
+      return "applied";
+    } catch (error) {
+      if (!sameSession()) return "stale";
+      notifyHttpError(error);
+      return "error";
+    }
+  }
+
   return <>
     <LinkedInModal open size="xl" title={<Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
       <LinkedIn color="primary" aria-hidden="true" />
@@ -264,16 +366,22 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
                 current.reviewed ? undefined : <Button type="button" color="inherit" disabled={busy || conflict || outdated}
                   onClick={() => setValue(`${prefix}.reviewed`, true)} sx={action}>{t("linkedin.mark_reviewed")}</Button>
               }>{t(current.reviewed ? "linkedin.review_pending_save" : "linkedin.profile_changed")}</Alert>}
-              <Controller key={`${prefix}.headline`} name={`${prefix}.headline`} control={control}
-                render={({ field, fieldState }) => <TextInput id={`${formId}-headline`} label={t("linkedin.headline")}
+              <Stack spacing={1}>
+                {generationLabel("headline")}
+                <Controller key={`${prefix}.headline`} name={`${prefix}.headline`} control={control}
+                render={({ field, fieldState }) => <TextInput id={`${formId}-headline`} label={canUseAi ? undefined : t("linkedin.headline")}
                   value={field.value} onChange={field.onChange} onBlur={field.onBlur} disabled={busy}
                   error={fieldState.invalid} helperText={fieldState.error?.message ? t(fieldState.error.message)
                     : t("linkedin.count", { count: length(headline), limit: linkedinHeadlineLimit })} />} />
-              <Controller key={`${prefix}.about`} name={`${prefix}.about`} control={control}
-                render={({ field, fieldState }) => <TextInput id={`${formId}-about`} label={t("linkedin.about")}
+              </Stack>
+              <Stack spacing={1}>
+                {generationLabel("about")}
+                <Controller key={`${prefix}.about`} name={`${prefix}.about`} control={control}
+                render={({ field, fieldState }) => <TextInput id={`${formId}-about`} label={canUseAi ? undefined : t("linkedin.about")}
                   multiline minRows={5} maxRows={11} value={field.value} onChange={field.onChange} onBlur={field.onBlur} disabled={busy}
                   error={fieldState.invalid} helperText={fieldState.error?.message ? t(fieldState.error.message)
                     : t("linkedin.count", { count: length(about), limit: linkedinAboutLimit })} />} />
+              </Stack>
               <Box component="fieldset" sx={{ m: 0, px: 1.5, pb: 1.5, minWidth: 0, border: 1, borderColor: "divider", borderRadius: 2 }}>
                 <Typography component="legend" variant="body2" sx={{ fontWeight: 650 }}>{t("linkedin.about_link")}</Typography>
                 <Controller key={`${prefix}.linkEnabled`} name={`${prefix}.linkEnabled`} control={control}
@@ -340,6 +448,13 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
         onClick={() => { void exit.saveAndLeave(); }}>{t("linkedin.save_and_exit")}</Button>}>
       {exit.saveFailed && <Alert severity="error">{t("draft_exit_save_error")}</Alert>}
     </ConfirmDialog>}
+    {generation && <LinkedInGenerationEntry key={`${generation.sessionVersion}-${generation.sessionId}-${generation.language}-${generation.target}`}
+      profileId={profile.id} profileName={profile.profile_name} profileRevision={record.profile_revision}
+      language={generation.language} target={generation.target}
+      initialLink={{ enabled: current.linkEnabled, label: current.label, url: current.url }}
+      readTarget={() => linkedInDraftTarget(getValues(`variants.${generation.language}`), generation.target)}
+      onApply={(receipt, value, link) => applyGeneration(generation, receipt, value, link)}
+      onClose={() => setLaunch(null)} onCopy={value => { void copy(value); }} />}
     {manualCopy && <BaseModal open title={t("linkedin.manual_copy")} onClose={() => setManualCopy("")}
       actions={<Button type="button" variant="contained" sx={action} onClick={() => setManualCopy("")}>{t("core:close")}</Button>}>
       <TextField label={t("linkedin.manual_copy_hint")} multiline fullWidth minRows={3} maxRows={9} value={manualCopy} autoFocus

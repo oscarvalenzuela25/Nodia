@@ -13,6 +13,12 @@ import {
   type PreparedCvTailoring,
 } from '../engine/types.js';
 
+import {
+  CV_LINKEDIN_PROMPT_VERSION,
+  CV_LINKEDIN_PURPOSE,
+  CV_LINKEDIN_SCHEMA_VERSION,
+} from '../engine/linkedin-generation.js';
+
 export const CV_AGENTIC_CONTRACT = 'cv-agentic-text/1';
 export const CV_AGENTIC_POLICY_VERSION = 'cv-agentic-text-policy/1';
 
@@ -33,9 +39,9 @@ export interface CvAgenticDescriptor {
   readonly connection_id: string;
   readonly model_id: string;
   readonly effort_id: string | null;
-  readonly purpose_version: typeof CV_TAILORING_PURPOSE;
-  readonly prompt_version: typeof CV_TAILORING_PROMPT_VERSION;
-  readonly schema_version: typeof CV_TAILORING_SCHEMA_VERSION;
+  readonly purpose_version: typeof CV_TAILORING_PURPOSE | typeof CV_LINKEDIN_PURPOSE;
+  readonly prompt_version: typeof CV_TAILORING_PROMPT_VERSION | typeof CV_LINKEDIN_PROMPT_VERSION;
+  readonly schema_version: typeof CV_TAILORING_SCHEMA_VERSION | typeof CV_LINKEDIN_SCHEMA_VERSION;
   readonly policy_version: typeof CV_AGENTIC_POLICY_VERSION;
   readonly policy_hash: string;
   readonly runtime_hash: string;
@@ -153,6 +159,15 @@ export function cvAgenticPayloadHash(
   });
 }
 
+export function validCvAgenticVersions(v: Record<string, unknown>): boolean {
+  if (v.purpose_version === CV_LINKEDIN_PURPOSE)
+    return v.prompt_version === CV_LINKEDIN_PROMPT_VERSION
+      && v.schema_version === CV_LINKEDIN_SCHEMA_VERSION;
+  return v.purpose_version === CV_TAILORING_PURPOSE
+    && v.prompt_version === CV_TAILORING_PROMPT_VERSION
+    && v.schema_version === CV_TAILORING_SCHEMA_VERSION;
+}
+
 export function parseCvAgenticDescriptor(value: unknown): CvAgenticDescriptor {
   const v = exactRecord(value, descriptorKeys);
   const revision = v.profile_revision;
@@ -179,9 +194,7 @@ export function parseCvAgenticDescriptor(value: unknown): CvAgenticDescriptor {
       v.policy_hash,
       v.runtime_hash,
     ].every((hash) => agenticHex(hash)) ||
-    v.purpose_version !== CV_TAILORING_PURPOSE ||
-    v.prompt_version !== CV_TAILORING_PROMPT_VERSION ||
-    v.schema_version !== CV_TAILORING_SCHEMA_VERSION ||
+    !validCvAgenticVersions(v) ||
     v.policy_version !== CV_AGENTIC_POLICY_VERSION
   ) {
     invalidContract();
