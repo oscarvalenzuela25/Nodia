@@ -136,7 +136,7 @@ function DemoProfileList() {
           <Typography component="h3" variant="h6">{t("empty_profiles")}</Typography>
           <Typography color="text.secondary">{t("demo_empty_profiles")}</Typography>
         </ProfileNotice>}
-      {count > 0 && <ProfilesList data={pageItems} page={currentPage} pages={pageCount} disabled={busy}
+      {count > 0 && <ProfilesList demo data={pageItems} page={currentPage} pages={pageCount} disabled={busy}
         onChangePage={setPage} onEdit={profile => open("edit", profile)} onCopy={profile => open("copy", profile)}
         onDelete={setRemoving} />}
       {editor && <ProfileEditor title={editorTitle} values={editor.kind === "create" ? emptyProfile : profileEditorValues(editor.profile, copying)}

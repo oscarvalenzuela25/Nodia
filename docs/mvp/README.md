@@ -1,5 +1,13 @@
 # Especificación del MVP — Nodia
 
+**Nodia CV, contenido de LinkedIn — 2026-12-18.** V1 permite editar y copiar
+Titular y Acerca de en ES/EN desde Perfiles en cuenta y demo. El candidato
+V2 agrega generación por campo para cuenta, con resultados que se pueden
+editar antes de guardar.
+[Plan123 y maqueta](123-nodia-cv-linkedin-content-plan.md) · [QA V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md) ·
+[QA V2 controlado](../evidence/nodia-cv-linkedin-v2-local-20261217.md) ·
+[QA V2 real](../evidence/nodia-cv-linkedin-v2-real-20261218.md).
+
 **Revisión de productos con OCR — 2026-12-16.** La revisión usa borradores
 personales con nombre y confirma productos por fila. El registro manual del
 documento queda en Facturas.

@@ -1,13 +1,17 @@
+import { useId, useState } from "react";
 import { Box, IconButton, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
+import LinkedIn from "@mui/icons-material/LinkedIn";
 import NavigateBeforeOutlined from "@mui/icons-material/NavigateBeforeOutlined";
 import NavigateNextOutlined from "@mui/icons-material/NavigateNextOutlined";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
+import useAuthStore from "../../../../store/authStore";
+import CvLinkedInContentEntry from "../CvLinkedInContentDialog/CvLinkedInContentEntry";
 import type { ProfileSummary } from "../../infrastructure/profileSchema";
 
 type Props = {
@@ -15,6 +19,7 @@ type Props = {
   page: number;
   pages: number;
   disabled: boolean;
+  demo?: boolean;
   onChangePage: (page: number) => void;
   onEdit: (profile: ProfileSummary) => void;
   onCopy: (profile: ProfileSummary) => void;
@@ -24,17 +29,27 @@ type Props = {
 const target = { width: 44, height: 44 };
 const textSx = { overflowWrap: "anywhere" };
 
-export default function ProfilesList({ data, page, pages, disabled, onChangePage, onEdit, onCopy, onDelete }: Props) {
+export default function ProfilesList({ data, page, pages, disabled, demo = false, onChangePage, onEdit, onCopy, onDelete }: Props) {
   const { t } = useTranslation("nodiaCv");
   const theme = useTheme();
   const narrow = useMediaQuery(theme.breakpoints.down("sm"));
+  const id = useId();
+  const sessionVersion = useAuthStore(state => state.sessionVersion);
+  const [linkedin, setLinkedin] = useState<{ profile: ProfileSummary; session: number }>();
+  const actionId = (profile: ProfileSummary) => id + "-linkedin-" + profile.id;
+  const openLinkedin = (profile: ProfileSummary) => setLinkedin({ profile, session: sessionVersion });
+  const closeLinkedin = () => {
+    if (!linkedin || linkedin.session !== useAuthStore.getState().sessionVersion) return;
+    setLinkedin(undefined);
+    requestAnimationFrame(() => (document.getElementById(actionId(linkedin.profile)) ?? document.getElementById(id))?.focus());
+  };
   return (
-    <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+    <Stack id={id} tabIndex={-1} spacing={1.5} sx={{ minWidth: 0 }}>
       {narrow ? (
         <Stack component="ul" spacing={1.5} sx={{ m: 0, p: 0, listStyle: "none" }}>
           {data.map(profile => (
             <Box component="li" key={profile.id} sx={{ minWidth: 0 }}>
-              <MobileRecordCard title={profile.profile_name} disabled={disabled}
+              <MobileRecordCard title={profile.profile_name} disabled={disabled} actionsTriggerId={actionId(profile)}
                 fields={[
                   { key: "person", label: t("fields.full_name"), value: profile.full_name, fullWidth: true },
                   ...(profile.professional_title ? [{ key: "position", label: t("fields.professional_title"), value: profile.professional_title, fullWidth: true }] : []),
@@ -42,6 +57,7 @@ export default function ProfilesList({ data, page, pages, disabled, onChangePage
                 primaryAction={{ key: "edit", label: t("edit_profile"), icon: <EditOutlined />, onClick: () => onEdit(profile) }}
                 actions={[
                   { key: "copy", label: t("duplicate_profile"), icon: <ContentCopyOutlined />, onClick: () => onCopy(profile) },
+                  { key: "linkedin", label: t("linkedin.title"), icon: <LinkedIn />, onClick: () => openLinkedin(profile) },
                   { key: "delete", label: t("delete_profile"), color: "error", icon: <DeleteOutlined />, onClick: () => onDelete(profile) },
                 ]} />
             </Box>
@@ -55,7 +71,7 @@ export default function ProfilesList({ data, page, pages, disabled, onChangePage
                 <TableCell>{t("fields.profile_name")}</TableCell>
                 <TableCell>{t("fields.full_name")}</TableCell>
                 <TableCell>{t("fields.professional_title")}</TableCell>
-                <TableCell align="right" sx={{ width: 168 }}>{t("actions")}</TableCell>
+                <TableCell align="right" sx={{ width: 212 }}>{t("actions")}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -76,6 +92,11 @@ export default function ProfilesList({ data, page, pages, disabled, onChangePage
                         <IconButton sx={target} aria-label={t("copy_named", { name: profile.profile_name, interpolation: { escapeValue: false } })}
                           onClick={() => onCopy(profile)} disabled={disabled}><ContentCopyOutlined fontSize="small" /></IconButton>
                       </span></Tooltip>
+                      <Tooltip title={t("linkedin.title")}><span>
+                        <IconButton id={actionId(profile)} sx={target}
+                          aria-label={t("linkedin.named", { name: profile.profile_name, interpolation: { escapeValue: false } })}
+                          onClick={() => openLinkedin(profile)} disabled={disabled}><LinkedIn fontSize="small" /></IconButton>
+                      </span></Tooltip>
                       <Tooltip title={t("delete_profile")}><span>
                         <IconButton sx={target} color="error" aria-label={t("delete_named", { name: profile.profile_name, interpolation: { escapeValue: false } })}
                           onClick={() => onDelete(profile)} disabled={disabled}><DeleteOutlined fontSize="small" /></IconButton>
@@ -88,6 +109,8 @@ export default function ProfilesList({ data, page, pages, disabled, onChangePage
           </Table>
         </TableContainer>
       )}
+      {linkedin?.session === sessionVersion && <CvLinkedInContentEntry key={linkedin.profile.id}
+        profile={linkedin.profile} demo={demo} onClose={closeLinkedin} />}
       {pages > 1 && (
         <Stack component="nav" aria-label={t("pagination")} direction="row" sx={{ alignItems: "center", justifyContent: "flex-end", gap: 1 }}>
           <Typography variant="body2" color="text.secondary" aria-live="polite">{t("page_count", { page, pages })}</Typography>

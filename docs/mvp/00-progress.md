@@ -1,5 +1,14 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV, contenido de LinkedIn — 2026-12-18.** V1 pasó CV-LI-01 a CV-LI-04
+en cuenta y demo. V2 agrega generación por campo para cuenta, revisión
+editable y recuperación por recibo. LV2-02 completó 40 de 40
+combinaciones de inferencia real en Medio en laboratorio. Sigue el cierre
+por entrega.
+[Plan123](123-nodia-cv-linkedin-content-plan.md) · [QA V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md) ·
+[QA V2 controlado](../evidence/nodia-cv-linkedin-v2-local-20261217.md) ·
+[QA V2 real](../evidence/nodia-cv-linkedin-v2-real-20261218.md).
+
 **Borradores manuales de OCR — 2026-12-16.** El candidato local incorpora borradores
 con nombre y adjunto, corrección desde el punto rojo y precios en pesos enteros.
 El OCR guarda productos por fila. Las facturas se registran en su sección. La integración

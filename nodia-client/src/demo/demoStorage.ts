@@ -307,6 +307,30 @@ export function writeDemoCvVersionIndex<T>(
   }, scope));
 }
 
+export function demoLinkedInContentKey(profileId: string): string {
+  return "linkedin-content:v1:" + profileId;
+}
+
+/** The profile revision and its companion record share one IndexedDB transaction. */
+export function accessDemoCvLinkedInContent<T>(
+  profileId: string,
+  mode: "readonly" | "readwrite",
+  access: (profiles: unknown, content: unknown) => { result: T; next?: unknown },
+  signal?: AbortSignal,
+): Promise<T> {
+  const key = demoLinkedInContentKey(profileId);
+  return withVisitorAccess(signal, scope => transact<T>(["cvProfiles"], mode, (transaction, finish, fail) => {
+    const store = transaction.objectStore("cvProfiles");
+    withRecord(store, "current", profiles => {
+      withRecord(store, key, content => {
+        const { result, next } = access(profiles, content);
+        if (next !== undefined) store.put(next, key);
+        finish(result);
+      }, fail);
+    }, fail);
+  }, scope));
+}
+
 export function readDemoRecord(store: ProductStore, key: IDBValidKey, signal?: AbortSignal): Promise<unknown> {
   return withProductAccess(store, signal, scope => transact([store], "readonly", (transaction, finish, fail) => {
     withRecord(transaction.objectStore(store), key, finish, fail);

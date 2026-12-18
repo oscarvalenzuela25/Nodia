@@ -2,7 +2,7 @@ import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { readdir } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { Global, Module, ValidationPipe } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
@@ -26,6 +26,10 @@ import { CreateNodiaCvGenerations1793970000000 } from '../dist/migrations/179397
 import { AttachNodiaCvGenerationLedger1793980000000 } from '../dist/migrations/1793980000000-AttachNodiaCvGenerationLedger.js';
 import { AddNodiaCvDraftReviews1793990000000 } from '../dist/migrations/1793990000000-AddNodiaCvDraftReviews.js';
 import { AllowEditingSavedNodiaCvVersions1794090000000 } from '../dist/migrations/1794090000000-AllowEditingSavedNodiaCvVersions.js';
+import { CreateNodiaCvLinkedInContents1794580000000 } from '../dist/migrations/1794580000000-CreateNodiaCvLinkedInContents.js';
+import { PrepareNodiaAiRestoreUseCase } from '../dist/nodia-ai-recovery/use-case/prepare-nodia-ai-restore.use-case.js';
+import { ValidateNodiaAiRestoreUseCase } from '../dist/nodia-ai-recovery/use-case/validate-nodia-ai-restore.use-case.js';
+import { ValidateNodiaAiRuntimePolicyUseCase } from '../dist/nodia-ai-runtime/use-case/validate-nodia-ai-runtime-policy.use-case.js';
 import { NodiaCvGenerationStore } from '../dist/nodia-cv/nodia-cv-generation.store.js';
 import { NodiaCvModule } from '../dist/nodia-cv/nodia-cv.module.js';
 
@@ -167,6 +171,8 @@ async function openHttp(sessions) {
     assert.ok(paths[profilePath]?.post && paths[profilePath]?.get);
     const detail = paths[`${profilePath}/{id}`];
     assert.ok(detail?.get && detail?.put && detail?.delete);
+    const linkedin = paths[`${profilePath}/{id}/linkedin-content`];
+    assert.ok(linkedin?.get && linkedin?.put);
     assert.ok(paths[`${NODIA_CV_HTTP_PATH}/drafts/{id}`]?.put);
 
     const authHeaders = new Map();
@@ -474,6 +480,103 @@ try {
   expectStatus(await request('PUT', exact, role.admin, replacement), 404);
   expectStatus(await request('DELETE', `${exact}?revision=1`, role.admin), 404);
 
+  const linkedinMigration = new CreateNodiaCvLinkedInContents1794580000000();
+  assert.equal(await tableExists('nodia_cv_linkedin_contents'), false);
+  await db.transaction(manager => linkedinMigration.up(manager));
+  await db.transaction(manager => linkedinMigration.down(manager));
+  await db.transaction(manager => linkedinMigration.up(manager));
+
+  const linkedinPath = `${exact}/linkedin-content`;
+  const readLinkedIn = user => request('GET', linkedinPath, user);
+  const replaceLinkedIn = (body, user = role.owner) => request('PUT', linkedinPath, user, body);
+  const esText = {
+    headline: '  Desarrolladora  ',
+    about: '  Plataformas web\r\nSegunda línea  ',
+    about_link: { label: ' Portafolio ', url: ' https://example.invalid/portfolio ' },
+  };
+  const linkedinInput = {
+    expected_revision: 0,
+    expected_profile_revision: 1,
+    variants: { es: esText, en: { headline: '', about: '' } },
+    reviewed_languages: [],
+  };
+  const emptyLinkedIn = {
+    profile_id: created.id,
+    revision: 0,
+    profile_revision: 1,
+    primary_language: 'es',
+    variants: {},
+  };
+  const emptyLinkedInResponse = await readLinkedIn(role.owner);
+  assert.deepEqual(expectStatus(emptyLinkedInResponse, 200), emptyLinkedIn);
+  assert.equal(emptyLinkedInResponse.headers.get('cache-control'), 'private, no-store');
+  assert.equal(
+    expectStatus(await request('GET', `${clonePath}/linkedin-content`, role.owner), 200).primary_language,
+    'en',
+  );
+  expectStatus(await readLinkedIn(), 401);
+  expectStatus(await readLinkedIn(role.wrongRoute), 403);
+  const noLinkedIn = expectStatus(await request('GET', `/${randomUUID()}/linkedin-content`, role.other), 404);
+  assert.deepEqual(expectStatus(await readLinkedIn(role.other), 404), noLinkedIn);
+  assert.deepEqual(expectStatus(await readLinkedIn(role.admin), 200), emptyLinkedIn);
+  expectStatus(await replaceLinkedIn(linkedinInput, role.admin), 404);
+  expectStatus(await replaceLinkedIn(linkedinInput, role.other), 404);
+  expectStatus(await replaceLinkedIn(linkedinInput, role.wrongRoute), 403);
+  const invalidWrites = [
+    { ...linkedinInput, variants: {} },
+    { ...linkedinInput, variants: { es: esText, fr: esText } },
+    { ...linkedinInput, variants: { es: { ...esText, reviewed_profile_revision: 1 } } },
+    { ...linkedinInput, variants: { es: esText }, reviewed_languages: ['en'] },
+    { ...linkedinInput, variants: { es: esText }, reviewed_languages: ['es', 'es'] },
+    { ...linkedinInput, variants: { es: { ...esText, about_link: null } } },
+    { ...linkedinInput, variants: { es: { ...esText, about_link: { ...esText.about_link, url: 'https://user:password@example.invalid/' } } } },
+    { ...linkedinInput, variants: { es: { ...esText, about: 'x'.repeat(2600) } } },
+    { ...linkedinInput, expected_revision: '0' },
+  ];
+  for (const invalid of invalidWrites) {
+    assert.equal(expectStatus(await replaceLinkedIn(invalid), 400).message, 'nodiaCv:invalid_linkedin_content');
+  }
+  expectStatus(await replaceLinkedIn({
+    ...linkedinInput,
+    variants: { es: { ...esText, about: 'x'.repeat(128 * 1024) } },
+  }), 413);
+
+  const [left, right] = await Promise.all([
+    replaceLinkedIn(linkedinInput),
+    replaceLinkedIn(linkedinInput),
+  ]);
+  assert.deepEqual([left.status, right.status].sort(), [200, 409]);
+  const firstLinkedIn = expectStatus(left.status === 200 ? left : right, 200);
+  assert.equal(expectStatus(left.status === 409 ? left : right, 409).message, 'nodiaCv:stale_linkedin_content');
+  assert.deepEqual(firstLinkedIn, {
+    ...emptyLinkedIn,
+    revision: 1,
+    variants: {
+      es: {
+        headline: 'Desarrolladora',
+        about: 'Plataformas web\nSegunda línea',
+        about_link: { label: 'Portafolio', url: 'https://example.invalid/portfolio' },
+        reviewed_profile_revision: 1,
+      },
+      en: { headline: '', about: '', reviewed_profile_revision: null },
+    },
+  });
+  assert.deepEqual(expectStatus(await readLinkedIn(role.owner), 200), firstLinkedIn);
+  assert.deepEqual(expectStatus(await readLinkedIn(role.admin), 200), firstLinkedIn);
+  assert.deepEqual(
+    expectStatus(await replaceLinkedIn({ ...linkedinInput, expected_revision: 1 }), 200),
+    firstLinkedIn,
+  );
+  assert.deepEqual(expectStatus(await request('GET', exact, role.owner), 200), created);
+  assert.deepEqual(
+    expectStatus(await request('GET', `${clonePath}/linkedin-content`, role.owner), 200).variants,
+    {},
+  );
+  await assert.rejects(
+    db.transaction(manager => linkedinMigration.down(manager)),
+    /Preserve Nodia CV LinkedIn content before reverting/,
+  );
+
   const edits = await Promise.all(
     ['Cambios A', 'Cambios B'].map((profile_name) =>
       request('PUT', exact, role.owner, {
@@ -487,6 +590,19 @@ try {
   assert.deepEqual(changed, edits.find(({ status }) => status === 200).body);
   assert.equal(changed.revision, 2);
   assert.equal(changed.experiences[0].id, created.experiences[0].id);
+  assert.deepEqual(expectStatus(await readLinkedIn(role.owner), 200), { ...firstLinkedIn, profile_revision: 2 });
+  const updateLinkedIn = {
+    ...linkedinInput,
+    expected_revision: 1,
+    variants: { es: esText },
+    reviewed_languages: ['es'],
+  };
+  assert.equal(expectStatus(await replaceLinkedIn(updateLinkedIn), 409).message, 'nodiaCv:stale_profile');
+  const reviewedLinkedIn = expectStatus(await replaceLinkedIn({ ...updateLinkedIn, expected_profile_revision: 2 }), 200);
+  assert.equal(reviewedLinkedIn.revision, 2);
+  assert.equal(reviewedLinkedIn.variants.es.reviewed_profile_revision, 2);
+  assert.deepEqual(Object.keys(reviewedLinkedIn.variants), ['es']);
+
 
   await db.query('UPDATE modules SET is_active=false WHERE id=$1', [cvModule]);
   expectStatus(await request('GET', exact, role.owner), 403);
@@ -743,6 +859,8 @@ try {
     reviewed.review,
   );
   expectStatus(await request('DELETE', `${exact}?revision=2`, role.owner), 204);
+  expectStatus(await readLinkedIn(role.owner), 404);
+  assert.deepEqual(await db.query('SELECT profile_id FROM nodia_cv_linkedin_contents WHERE profile_id=$1', [created.id]), []);
   const [invalidated] = await db.query(
     `SELECT state,profile_id,profile_snapshot,offer_text,selection_snapshot,request_hash,
         draft,review,review_revision,review_updated_by_actor_id
@@ -783,6 +901,56 @@ try {
     [role.owner, create.request_key],
   );
   assert.deepEqual(receipt, { profile_id: created.id, request_hash: null });
+  // Rehydrate a profile and LinkedIn row captured before deletion in the disposable copy.
+  const cloneLinkedInPath = `${clonePath}/linkedin-content`;
+  const priorLinkedIn = expectStatus(await request('PUT', cloneLinkedInPath, role.owner, {
+    expected_revision: 0,
+    expected_profile_revision: englishOnly.revision,
+    variants: { en: { headline: 'Private restored text', about: '' } },
+    reviewed_languages: [],
+  }), 200);
+  const [snapshot] = await db.query(
+    `SELECT to_jsonb(p)::text AS profile, to_jsonb(l)::text AS content
+       FROM nodia_cv_profiles p JOIN nodia_cv_linkedin_contents l ON l.profile_id=p.id
+      WHERE p.id=$1`,
+    [clone.id],
+  );
+  expectStatus(await request('DELETE', `${clonePath}?revision=${englishOnly.revision}`, role.owner), 204);
+  expectStatus(await request('GET', cloneLinkedInPath, role.owner), 404);
+  await db.transaction(async manager => {
+    await manager.query('INSERT INTO nodia_cv_profiles SELECT * FROM jsonb_populate_record(NULL::nodia_cv_profiles, $1)', [snapshot.profile]);
+    await manager.query('INSERT INTO nodia_cv_linkedin_contents SELECT * FROM jsonb_populate_record(NULL::nodia_cv_linkedin_contents, $1)', [snapshot.content]);
+  });
+  assert.deepEqual(expectStatus(await request('GET', cloneLinkedInPath, role.owner), 200), priorLinkedIn);
+  const runtimePolicy = new ValidateNodiaAiRuntimePolicyUseCase().execute(JSON.parse(
+    await readFile(new URL('../dist/nodia-ai-runtime/config/runtime-policy.json', import.meta.url), 'utf8'),
+  ));
+  const [{ now }] = await db.query('SELECT clock_timestamp() AS now');
+  const captured = new Date(now.getTime() - 3000).toISOString();
+  const deleted = new Date(now.getTime() - 2000).toISOString();
+  const quarantined = new Date(now.getTime() - 1000).toISOString();
+  const backupId = randomUUID();
+  const manifest = JSON.stringify({
+    schema_version: 2,
+    backup_id: backupId,
+    coverage_from: captured,
+    coverage_through: quarantined,
+    first_sequence: 1,
+    entries: [{ sequence: 1, kind: 'cv_profile', profile_id: clone.id, deleted_at: deleted }],
+  });
+  const prepareRestore = new PrepareNodiaAiRestoreUseCase(db, runtimePolicy, {
+    execute() { throw new Error('Unexpected conversation expiry in the CV-only restore'); },
+  }, new ValidateNodiaAiRestoreUseCase());
+  const restoreResult = await prepareRestore.execute({
+    operationMode: 'quarantine',
+    backup: { id: backupId, captured_at: captured },
+    quarantined_at: quarantined,
+    journalHead: { sha256: createHash('sha256').update(manifest).digest('hex'), last_sequence: 1 },
+    manifest,
+  });
+  assert.equal(restoreResult.deletion_entries, 1);
+  expectStatus(await request('GET', cloneLinkedInPath, role.owner), 404);
+  assert.deepEqual(await db.query('SELECT profile_id FROM nodia_cv_linkedin_contents WHERE profile_id=$1', [clone.id]), []);
   await assert.rejects(
     db.undoLastMigration({ transaction: 'all' }),
     /Preserve Nodia CV profiles and creation receipts/,
@@ -790,7 +958,7 @@ try {
   assert.ok(await tableExists('nodia_cv_profiles'));
   assert.ok(await tableExists('nodia_cv_profile_create_receipts'));
   console.log(
-    'Nodia CV profiles: fresh migration, prior schema, OpenAPI, authority, idempotency, review, CAS and deletion passed.',
+    'Nodia CV profiles: fresh migration, prior schema, OpenAPI, authority, idempotency, review, LinkedIn content CAS, deletion and restored tombstones passed.',
   );
 } finally {
   if (app) await app.close();
