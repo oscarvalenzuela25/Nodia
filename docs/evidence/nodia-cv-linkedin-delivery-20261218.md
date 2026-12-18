@@ -84,3 +84,35 @@ Después integrar V2 y promoverla por separado. El respaldo y los
 ensayos de laboratorio de ambas migraciones ya se completaron.
 [PR V2](https://github.com/oscarvalenzuela25/Nodia/pull/260) ·
 [CI de integración V2](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50237132782).
+
+## Publicación V1
+
+La promoción `#259` publicó el commit
+`f4710c7639481b7652ee1aea3aef6de6448c6e8b`. El paso de Server
+terminó a las `06:50:33 UTC` del 18 de diciembre. El siguiente
+paso publicó Client en Pages y verificó 13 recursos de la PWA.
+El recibo de entrega confirmó ambos componentes completos. El
+actualizador validó el respaldo fresco antes de migrar y
+comprobó API, worker e historial de migraciones después del arranque.
+[Promoción](https://github.com/oscarvalenzuela25/Nodia/pull/259) ·
+[CI de master](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50239755252) ·
+[CD](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50242207271) ·
+[Controles del actualizador](../../ops/production/backend_update.py).
+
+- Server `backend-f4710c763948-f2cadedbafd3`, operación
+  `a24dc6443aa60f13d78d043108f1a70a`.
+- Client `client-f4710c763948-d17d7dce5095`, despliegue Pages
+  `7d52ef32-f7c7-4206-aacc-d255a7f9a934`, PWA pública
+  `9fcb11abdf18b7ffab969d32`.
+- Recibo `delivery-receipt-50242207271-1`, SHA-256
+  `3c65ca20a4d47dce89575370cb24b7d9082a64254777d767ecf7361b354c0a87`.
+
+El smoke externo del 18 de diciembre verificó HTTP 200 en la API,
+401 para sesión anónima y contenido manual sin sesión y 404 para
+la ruta de generación que introduce V2. En Pages el editor de
+LinkedIn de la demo guardó y reabrió el borrador tras recargar.
+El perfil sintético se eliminó, IndexedDB recuperó su estado
+original y se registraron cero llamadas de producto y cero
+errores de JavaScript. La demo de V1 mostró el editor manual.
+SHA-256 del informe de navegador
+`73c2dbb5aafa3fde11e62b2c29edcdd4feb070999043f421e78e20835bcc34ab`.
