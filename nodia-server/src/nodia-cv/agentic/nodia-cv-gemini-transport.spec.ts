@@ -6,6 +6,12 @@ import {
 } from '../../ai-generation/agentic-text-contract.js';
 import type { NodiaAiAdapterTransport } from '../../nodia-ai-adapter/nodia-ai-adapter.service.js';
 import { prepareCvTailoring } from '../engine/index.js';
+import {
+  CV_LINKEDIN_PROMPT_VERSION,
+  CV_LINKEDIN_PURPOSE,
+  CV_LINKEDIN_SCHEMA_VERSION,
+  prepareLinkedInGeneration,
+} from '../engine/linkedin-generation.js';
 import { cvGenerationPrompt } from '../policies/nodia-cv-generation.js';
 import { readNodiaCvProfile } from '../policies/nodia-cv-profile.js';
 import {
@@ -135,6 +141,44 @@ describe('CV Gemini custody transport', () => {
       expect(request_hash).toBe(agenticHash(body));
     },
   );
+
+  it('binds LinkedIn purpose to the projected text and omits its private URL', () => {
+    const { transport, request } = setup();
+    const payload = prepareLinkedInGeneration({
+      locale: 'en',
+      sourceLanguage: null,
+      target: 'about',
+      includeProfile: false,
+      promptMode: 'custom',
+      promptText: 'Escribe sobre el desarrollo de APIs con TypeScript.',
+      defaultPromptVersion: null,
+      baseTargetSha256: 'f'.repeat(64),
+      aboutLink: { label: 'Portafolio', url: 'https://private.example.invalid' },
+      facts: [],
+    });
+    const owner = {
+      ...descriptor,
+      purpose_version: CV_LINKEDIN_PURPOSE,
+      prompt_version: CV_LINKEDIN_PROMPT_VERSION,
+      schema_version: CV_LINKEDIN_SCHEMA_VERSION,
+      payload_hash: cvAgenticPayloadHash(payload),
+      effort_id: 'medium',
+    };
+    const { request_hash, ...body } = transport.prepare(owner, payload, deadline);
+    expect(body.prompt).toContain('"output_language":"en"');
+    expect(body.prompt).not.toContain('private.example.invalid');
+    expect(body.owner_digest).toBe(agenticHash(owner));
+    expect(body.effort_id).toBe('medium');
+    expect(request_hash).toBe(agenticHash(body));
+    expect(() =>
+      transport.prepare(
+        { ...owner, purpose_version: descriptor.purpose_version, prompt_version: descriptor.prompt_version },
+        payload,
+        deadline,
+      ),
+    ).toThrow('nodiaCv:agentic_protocol_invalid');
+    expect(request).not.toHaveBeenCalled();
+  });
 
   it('includes the finish instructions in the final UTF-8 byte budget', () => {
     const { request, transport, command } = setup();
