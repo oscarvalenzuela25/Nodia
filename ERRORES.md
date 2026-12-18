@@ -6,6 +6,24 @@ Anotar después la corrección, la prueba que demuestra el resultado y
 la regla que evita repetirlo. Enlazar recibos o ejecuciones concretas.
 Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 
+## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
+
+- **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`
+  esperaba `/api/v1/nodia-cv/profiles/…/linkedin-content` en el mock de
+  Axios. Recibió `/nodia-cv/profiles/…/linkedin-content` y no activó el CD.
+  [Integración fallida](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50233027141/job/154927865463).
+- **Causa verificada.** `apiPath` deja una ruta relativa al prefijo
+  cuando `VITE_API_URL` ya termina en `/api/v1`. La prueba fijó la forma
+  que corresponde a una base sin prefijo. El conflicto afecta la
+  aserción del mock, con el mismo destino HTTP en ambas configuraciones.
+- **Corrección.** La prueba de recuperación de guardado cubre ambas
+  formas de URL base y comprueba el `PUT` y la lectura posterior con la
+  misma sesión. La corrida focalizada de V1 reprodujo primero el fallo
+  con una base prefijada y luego pasó las 13 pruebas.
+- **Prevención.** Los tests de transporte deben comprobar ambas formas
+  cuando fijan el prefijo o derivar la ruta de la configuración del
+  test cuando su propósito es comprobar otra garantía.
+
 ## REL-001 · Historiales divergentes al promover a producción
 
 - **Detectado el 2026-12-13.** `development` en `5deecdaa4` y
