@@ -1,12 +1,13 @@
 # Plan123 — Contenido de LinkedIn en Nodia CV
 
-> Propuesta R02 · 2026-12-17 · `codex/nodia-cv-linkedin` desde `origin/development` (`3674c7320`). V1 y V2 implementadas y verificadas en laboratorio. Pendiente el cierre por entrega.
+> Propuesta R02 · 2026-12-17 · `codex/nodia-cv-linkedin` desde `origin/development` (`3674c7320`). V1 y V2 publicadas por separado el 2026-12-18.
 
 [Maqueta interactiva](../features/nodia-cv/linkedin-mockup.html) ·
 [Guía de Perfiles](../features/nodia-cv/ui-design.md#2-perfiles) ·
 [ADR138](../architecture/decisions/ADR-138-nodia-cv-linkedin-content.md) ·
 [QA CV-LI](../QA/nodiaCV.md#contenido-de-linkedin) ·
 [Resultados V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md) ·
+[Entregas V1 y V2](../evidence/nodia-cv-linkedin-delivery-20261218.md) ·
 [Ficha candidata](../nodia-ai/knowledge/nodia-cv/features/linkedin-content.md).
 
 ## 1. Alcance
@@ -120,7 +121,7 @@ El contrato común ordena escribir sólo en el idioma de salida, usar hechos sum
 - [x] **LV1-02 · UI.** Cablear ambos listados. Entregar editor de dos campos, variantes altas/bajas, hipervínculo, vista previa y copia. Ejecutar CV-LI-01 a 04 con sus regresiones. V1 es independiente de proveedores.
 - [x] **LV2-01 · Motor y prompts.** Comparar el encargo sintético en Codex con selección expresa. Implementar proyección, modos de prompt, prompt y esquema versionados, presupuesto y recuperación. Usar pruebas controladas para errores e incertidumbre.
 - [x] **LV2-02 · UI y QA real.** Reusar selector, conectar confirmación, resultado editable y recuperación. Ejecutar CV-LI-05 a 08. Para filas IA recorrer la [matriz por selección](../QA/README.md#matriz-de-ia), con **Medio** explícito e incluir una primera ejecución válida. Registrar selección, huella de versión, resultado y cierre por entorno. Aplicar controles de [Plan91](91-ai-provider-onboarding-verification.md).
-- [ ] **Cierre por entrega.** Correr tipos, lint, pruebas enfocadas, builds y `knowledge:check`. Actualizar [catastro de usos](114-ai-model-usage-inventory.md#u11--nodia-cv) cuando el propósito exista y mantener ficha según evidencia. Confirmar respaldo y migración en laboratorio, preparar Server antes de Client y limpiar datos de QA. Publicar V1 y V2 como entregas separadas. Para revertir, retirar entrada y conservar registros. En V2 detener admisiones y conciliar la custodia antes de retirar un worker compatible.
+- [x] **Cierre por entrega.** Correr tipos, lint, pruebas enfocadas, builds y `knowledge:check`. Actualizar [catastro de usos](114-ai-model-usage-inventory.md#u11--nodia-cv) cuando el propósito exista y mantener ficha según evidencia. Confirmar respaldo y migración en laboratorio, preparar Server antes de Client y limpiar datos de QA. Publicar V1 y V2 como entregas separadas. Para revertir, retirar entrada y conservar registros. En V2 detener admisiones y conciliar la custodia antes de retirar un worker compatible. [Recibos y smoke de ambas entregas](../evidence/nodia-cv-linkedin-delivery-20261218.md).
 
 ### Abrir la maqueta con el selector compartido
 
@@ -132,11 +133,12 @@ El script empaqueta `CvModelSelector` y las traducciones originales para abrir
 checkout, usar `NODIA_LINKEDIN_MOCKUP_NODE_MODULES` con su ruta absoluta.
 El selector recibe un catálogo y elegibilidad sintéticos.
 
-**Cierre V1.** CV-LI-01 a CV-LI-04 y sus regresiones aplicables pasaron en el candidato local. La adopción requiere su propio recibo de entorno. [Resultados V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md).
+**Cierre V1.** CV-LI-01 a CV-LI-04 y sus regresiones pasaron en el candidato. La publicación mantuvo edición manual para cuenta y demo. [Resultados V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md) · [Publicación V1](../evidence/nodia-cv-linkedin-delivery-20261218.md#publicación-v1).
 
 **Cierre de LV2-02.** CV-LI-05 a CV-LI-08 pasaron el QA aplicable.
 La matriz real aprobó 40 de 40 combinaciones en Medio en laboratorio.
 Acerca de ES/EN de Luna pasó con la revisión 2 del prompt y texto limpio
-para copiar. Sigue el cierre por entrega.
+para copiar. La publicación habilitó la generación para cuentas.
 [QA controlado](../evidence/nodia-cv-linkedin-v2-local-20261217.md) ·
-[QA real](../evidence/nodia-cv-linkedin-v2-real-20261218.md).
+[QA real](../evidence/nodia-cv-linkedin-v2-real-20261218.md) ·
+[Publicación V2](../evidence/nodia-cv-linkedin-delivery-20261218.md#publicación-v2).

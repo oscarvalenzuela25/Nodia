@@ -116,3 +116,37 @@ original y se registraron cero llamadas de producto y cero
 errores de JavaScript. La demo de V1 mostró el editor manual.
 SHA-256 del informe de navegador
 `73c2dbb5aafa3fde11e62b2c29edcdd4feb070999043f421e78e20835bcc34ab`.
+
+## Publicación V2
+
+La promoción `#261` integró V2 después de verificar V1 y publicó
+el commit `ebffd1d08f0fe8334edb9c908455610f6b83fce3`. El paso de
+Server terminó a las `22:06:57 UTC` del 18 de diciembre después
+de validar el respaldo y la migración. El siguiente paso publicó
+Client en Pages y verificó 13 recursos. Ambos componentes quedaron
+completos en el recibo.
+[Promoción](https://github.com/oscarvalenzuela25/Nodia/pull/261) ·
+[CI de master](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50394374693) ·
+[CD](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50397049865).
+
+- Server `backend-ebffd1d08f0f-4a9c8a94b49d`, operación
+  `b13f06647df0473f2ac13631083903b7`.
+- Client `client-ebffd1d08f0f-03bb4388952f`, despliegue Pages
+  `0198e657-55b0-496a-a2c2-04b08488e353`, PWA pública
+  `41f1ecae8885cf4a6c774918`.
+- Recibo `delivery-receipt-50397049865-1`, SHA-256
+  `e10e4072b6666641993f674df09d76e4d0cbd04f8eba210aa1d336948c48b707`.
+
+La API pública devolvió 200. Las rutas de sesión, edición manual
+y generación devolvieron 401 al consultarlas sin sesión.
+En Pages, la demo guardó el borrador de LinkedIn y lo reabrió
+tras recargar. El módulo de generación se sirvió como JavaScript
+y la demo conservó la edición manual. El perfil sintético se
+eliminó e IndexedDB recuperó su estado original. Se registraron
+cero llamadas de producto y cero errores de JavaScript.
+SHA-256 del informe de navegador
+`0ab887be6fd6d6312c9c857498f3ba4543a3c66a8371ea51059c79d037619e74`.
+
+El smoke de producción verificó demo y guardas HTTP. Las pruebas
+funcionales autenticadas y las 40 inferencias reales en Medio
+corresponden al laboratorio.
