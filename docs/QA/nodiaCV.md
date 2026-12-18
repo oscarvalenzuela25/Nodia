@@ -56,6 +56,37 @@ usar la única cuenta de QA de la ronda en ese entorno.
 
 Una comprobación externa de ATS, cuando esté incluida y autorizada, usa sólo el PDF sintético exacto de CV-07. Registrar el importador, plantilla, idioma y qué campos leyó. La extracción interna y la importación en un ATS tienen resultados propios. [Contrato de PDF y ATS](../mvp/113-nodia-cv-implementation-plan.md#6-pdf-ats-y-reutilización).
 
+## Contenido de LinkedIn
+
+Casos del [Plan123](../mvp/123-nodia-cv-linkedin-content-plan.md). CV-LI-01 a
+CV-LI-04 pasaron en el candidato local V1. La evidencia V2 registra los casos
+controlados y las 40 combinaciones reales aprobadas en Medio. El QA de
+la corrección verificó el texto para copiar de Acerca de ES/EN con Luna.
+[Resultados V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md) ·
+[Resultados V2 controlados](../evidence/nodia-cv-linkedin-v2-local-20261217.md) ·
+[Resultados V2 reales](../evidence/nodia-cv-linkedin-v2-real-20261218.md).
+En laboratorio, usar una cuenta activa `super_admin` y un perfil sintético
+bilingüe con dos trabajos, un proyecto y tecnologías diferentes. Preparar un
+perfil histórico sólo en español. Probar la copia pegando en un editor local.
+
+| Caso | Tipo | Recorrido y aceptación |
+| --- | --- | --- |
+| CV-LI-01 · Idiomas y copia | Manual V1 | Abrir Contenido para LinkedIn desde Perfiles. Verificar que sólo aparecen Titular y Acerca de. Editar ES, agregar EN y editarlo. Alternar con teclado. Verificar la X arriba a la derecha de cada pestaña y el subrayado completo de la activa. Probar la X, cancelar el retiro, confirmarlo, reagregar antes de guardar y recuperar el borrador. Volver a retirar y guardar. Al reabrir, reagregar arranca vacío. Confirmar que siempre queda un idioma y que el idioma de interfaz es independiente. Copiar ambos campos antes de guardar y tras recargar. |
+| CV-LI-02 · Enlace y vigencia | Manual V1 | En Acerca de activar **Agregar hipervínculo**, escribir «Portafolio» y una URL HTTPS sintética. Verificar que se copia una sola línea `Portafolio: URL` junto al resumen y que Titular queda intacto. Probar una URL inválida, desmarcar, reactivar y diferenciar el enlace EN. Cambiar el perfil en otra pestaña. Marcar revisado en una variante y guardar. Probar cierre con texto pendiente, fallo y respuesta perdida del guardado. El borrador se conserva y se verifica lo que llegó a persistir. |
+| CV-LI-03 · Demo y accesibilidad | Manual V1/V2 | Repetir edición, incorporación y retiro de idioma, enlace y copia en demo. Verificar 320/390/1280 px, claro/oscuro, foco en el menú al cerrar y alternativa manual al portapapeles. Recargar en dos pestañas, cambiar de visitante a cuenta y volver. Verificar datos aislados, cero llamadas de producto o IA, duplicado vacío y retirada del texto al eliminar perfil o restablecer demo. |
+| CV-LI-04 · Autoridad y migración | Integración V1 | Migrar BD vacía e histórica. Verificar revisión 0, `400`, `401`, `403`, `404` y `409`, lectura explícita `super_admin`, escrituras ajenas denegadas, dos guardados concurrentes y borrado en cascada. Probar GET de perfil, PDF y vista pública sin contenido LinkedIn. Repetir restauración tras baja de perfil. |
+| CV-LI-05 · Selector, modos y resultado | IA | Abrir Titular y Acerca de. Abrir **Configuración de IA** con el selector compartido y comprobar **Aplicar configuración**. Verificar datos de perfil marcados y tooltip flotante con foco y puntero. Cerrar antes de generar y confirmar cero despachos. Ejecutar Predeterminado, Propio y Mixto. Confirmar que Propio parte vacío y Mixto trae el prompt del campo y permite editarlo. Ajustar la altura del prompt desde el tirador y comprobar su scroll. Pulsar **Generar** junto a **Resultado**. Mientras genera, verificar bloqueo de todo el diálogo, del cierre por X y de Escape. Al terminar, cambiar prompt y selección y pulsar **Generar de nuevo**. Editar el nuevo resultado y pulsar **Guardar** en el diálogo de IA. Verificar guardado sólo al pulsar **Guardar cambios**, selección aplicada y cierre del transporte. |
+| CV-LI-06 · Idioma, hechos y enlace | IA | Con tab Inglés y prompt en español, generar salida inglesa para ambos campos. Usar un perfil sin EN y confirmar la procedencia ES. Repetir con tab Español y prompt en inglés. Desactivar perfil en Propio, aportar hechos sintéticos y verificar que el payload excluye perfil. Probar Predeterminado sin perfil. Añadir enlace en Acerca de y comprobar que la URL y su etiqueta no se envían al proveedor y aparecen una vez en la copia. Exigir cargo, contribuciones y tecnologías demostradas, sin certificación inventada ni acumulación de términos. Revisar que el texto para copiar quede libre de marcadores internos de evidencia. |
+| CV-LI-07 · Recuperación y presupuesto | Integración V2 | Simular doble clic, pérdida de admisión, `404` transitorio, fallo de presupuesto, revocación, resultado excesivo o inválido, cierre local con remoto incierto y restore. Observar el mismo recibo desde recarga y segunda pestaña. Verificar un solo despacho y ausencia de propuesta sin cierre suficiente. |
+| CV-LI-08 · Cambios concurrentes y sesión | Integración V2 | Durante una inferencia, usar otra pestaña para cambiar de perfil, guardar una nueva revisión fuente, modificar el destino o su enlace, o cerrar sesión en intentos separados. Comprobar que no se aplica una sugerencia obsoleta ni aparece tras logout. Probar un resultado válido tras editar únicamente el otro campo y verificar que tal edición se conserva. |
+
+Regresión mínima: CV-DEMO-04, CV-20, CV-22 y CV-23 en almacenamiento local,
+idiomas y enlace del perfil. En V2 ejecutar también CV-21 para comprobar que
+el propósito de LinkedIn queda aislado de la edición de oferta. Registrar
+resultados, selecciones, recibos sanitizados y limpieza. Guardar capturas fuera
+de Git en `output/`.
+
+
 ## Referencias
 
 - [Plan de Nodia CV](../mvp/113-nodia-cv-implementation-plan.md), [guía de interfaz](../features/nodia-cv/ui-design.md) y [catastro de usos IA](../mvp/114-ai-model-usage-inventory.md#u11--nodia-cv).

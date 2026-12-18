@@ -12,6 +12,7 @@ import { NodiaCvCodexSelection } from './agentic/nodia-cv-codex-selection.js';
 import { NodiaCvCodexTransport } from './agentic/nodia-cv-codex-transport.js';
 import { NodiaCvGeminiTransport } from './agentic/nodia-cv-gemini-transport.js';
 import { NodiaCvProfileCreateReceiptEntity } from './entities/nodia-cv-profile-create-receipt.entity.js';
+import { NodiaCvLinkedInContentEntity } from './entities/nodia-cv-linkedin-content.entity.js';
 import { NodiaCvProfileEntity } from './entities/nodia-cv-profile.entity.js';
 import { NodiaCvProfilesController } from './nodia-cv-profiles.controller.js';
 import { NodiaCvProfilesService } from './nodia-cv-profiles.service.js';
@@ -41,6 +42,7 @@ import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-
     CodexRuntimeModule,
     TypeOrmModule.forFeature([
       NodiaCvProfileEntity,
+      NodiaCvLinkedInContentEntity,
       NodiaCvProfileCreateReceiptEntity,
     ]),
   ],

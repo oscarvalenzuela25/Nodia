@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DemoStorageError, readDemoRecord, writeDemoAggregate } from "../../../demo/demoStorage";
+import { DemoStorageError, demoLinkedInContentKey, readDemoRecord, writeDemoAggregate } from "../../../demo/demoStorage";
 import {
   profileEditorSchema, profileRecordSchema,
   type CvContentLanguage, type ProfileInput, type ProfileLocaleInput, type ProfileLocaleRecord, type ProfileRecord,
@@ -112,19 +112,23 @@ export async function readDemoProfiles(signal?: AbortSignal): Promise<ProfileRec
   return records.sort((a, b) => b.updated_at.localeCompare(a.updated_at) || b.id.localeCompare(a.id));
 }
 
+export function readStoredDemoProfile(value: unknown, id: string): ProfileRecord {
+  return requireProfile(parseWorkspace(value).records, id);
+}
+
 export async function readDemoProfile(id: string, signal?: AbortSignal): Promise<ProfileRecord> {
-  const { records } = parseWorkspace(await readDemoRecord("cvProfiles", "current", signal));
-  return requireProfile(records, id);
+  return readStoredDemoProfile(await readDemoRecord("cvProfiles", "current", signal), id);
 }
 
 export async function writeDemoProfile(command: ProfileWrite, signal?: AbortSignal): Promise<ProfileRecord | undefined> {
   signal?.throwIfAborted();
   if (command.kind === "delete") {
-    return writeDemoAggregate("cvProfiles", current => {
+    return writeDemoAggregate("cvProfiles", (current, transaction) => {
       const data = parseWorkspace(current);
       const profile = requireProfile(data.records, command.id);
       if (profile.revision !== command.revision) throw new DemoProfileError("stale_profile");
       data.records = data.records.filter(record => record.id !== profile.id);
+      transaction.objectStore("cvProfiles").delete(demoLinkedInContentKey(profile.id));
       for (const receipt of data.receipts) {
         if (receipt.profileId === profile.id) receipt.fingerprint = null;
       }

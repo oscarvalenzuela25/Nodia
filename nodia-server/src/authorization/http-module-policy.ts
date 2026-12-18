@@ -137,6 +137,8 @@ const nodiaCvOperations = new Set([
   'GET profiles/:id',
   'POST profiles',
   'PUT profiles/:id',
+  'GET profiles/:id/linkedin-content',
+  'PUT profiles/:id/linkedin-content',
   'DELETE profiles/:id',
   'GET ai-selection/catalog',
   'GET ai-selection/eligibility',

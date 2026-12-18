@@ -110,6 +110,23 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
   deshabilitar **Generar borrador**. La acción **Nuevo perfil** recibe el
   foco cuando desaparece el último registro.
 
+### 2.2 Contenido de LinkedIn
+
+Perfiles incorpora un icono de LinkedIn junto a Editar, Duplicar y Eliminar.
+Abre el editor de Titular y Acerca de, con pestañas para agregar o quitar
+idiomas y un enlace opcional en Acerca de. Con dos idiomas, la X se alinea
+arriba a la derecha de cada pestaña como en el editor de perfil. En escritorio,
+la vista previa
+con copia por campo aparece a la derecha. En móvil se alterna con la edición.
+El editor manual está disponible en cuenta y demo. En cuenta, cada campo
+puede abrir la generación con el selector compartido de Generar CV. **Generar** se ubica
+junto a **Resultado**, el prompt se puede redimensionar y **Guardar** aplica el
+resultado editable al borrador del diálogo principal. Durante la generación,
+el diálogo permanece bloqueado. Al terminar, vuelven los controles y aparece
+**Generar de nuevo** junto al resultado.
+[Contrato y QA](../../mvp/123-nodia-cv-linkedin-content-plan.md) ·
+[Mockup interactivo](linkedin-mockup.html).
+
 ## 3. Generar CV
 
 ### 3.1 Preparación y requisitos

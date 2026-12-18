@@ -22,6 +22,8 @@ const nodiaCvErrors = new Set([
   'nodiaCv:profile_too_large',
   'nodiaCv:profile_not_found',
   'nodiaCv:stale_profile',
+  'nodiaCv:invalid_linkedin_content',
+  'nodiaCv:stale_linkedin_content',
   'nodiaCv:request_key_conflict',
   'nodiaCv:request_closed',
   'nodiaCv:generation_not_found',
