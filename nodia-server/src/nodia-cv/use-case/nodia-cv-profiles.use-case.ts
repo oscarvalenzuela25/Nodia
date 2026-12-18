@@ -1,5 +1,6 @@
 import { Inject, Injectable, InternalServerErrorException, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { DataSource, type EntityManager } from 'typeorm';
 import {
   currentActor,
@@ -24,13 +25,34 @@ import {
   profileDetail,
   profileSummary,
 } from '../nodia-cv-profiles.service.js';
+import { replaceLinkedInVariants } from '../policies/nodia-cv-linkedin-content.js';
 import { nodiaCvProfileError } from '../policies/nodia-cv-profile-errors.js';
 import { protectNodiaCvDelete } from '../policies/nodia-cv-protected-delete.js';
 import {
   readNodiaCvProfile,
   withNodiaCvEntryIds,
 } from '../policies/nodia-cv-profile.js';
+import type { NodiaCvProfileEntity } from '../entities/nodia-cv-profile.entity.js';
+import type {
+  NodiaCvLinkedInContent,
+  NodiaCvLinkedInVariants,
+  ReplaceNodiaCvLinkedInContent,
+} from '../types/nodia-cv-linkedin-content.types.js';
 import { NODIA_CV_ROUTE } from '../types/nodia-cv-profile.types.js';
+
+function linkedInContent(
+  profile: NodiaCvProfileEntity,
+  revision: number,
+  variants: NodiaCvLinkedInVariants,
+): NodiaCvLinkedInContent {
+  return {
+    profile_id: profile.id,
+    revision,
+    profile_revision: profile.revision,
+    primary_language: profile.data.content_language ?? 'es',
+    variants,
+  };
+}
 
 @Injectable()
 export class NodiaCvProfilesUseCase {
@@ -73,6 +95,36 @@ export class NodiaCvProfilesUseCase {
       );
       if (!row) nodiaCvProfileError('profile_not_found');
       return profileDetail(row);
+    });
+  }
+
+  getLinkedInContent(actor: ActorReference, id: string) {
+    return this.scope(actor, async (manager, current) => {
+      const row = await this.profiles.find(
+        manager,
+        id,
+        current.isSuperAdmin ? undefined : current.actorId,
+      );
+      if (!row) nodiaCvProfileError('profile_not_found');
+      const content = await this.profiles.getLinkedInContent(manager, row.id);
+      return linkedInContent(row, content?.revision ?? 0, content?.variants ?? {});
+    }, 'REPEATABLE READ');
+  }
+
+  replaceLinkedInContent(actor: ActorReference, id: string, input: ReplaceNodiaCvLinkedInContent) {
+    return this.scope(actor, async (manager, { actorId }) => {
+      // Lock the profile before checking the dependent row, including on first insertion.
+      const row = await this.lockRevision(manager, actorId, id, input.expected_profile_revision);
+      const content = await this.profiles.getLinkedInContent(manager, row.id);
+      const revision = content?.revision ?? 0;
+      if (revision !== input.expected_revision) nodiaCvProfileError('stale_linkedin_content');
+
+      const previous = content?.variants ?? {};
+      const variants = replaceLinkedInVariants(input, previous, row.revision);
+      if (isDeepStrictEqual(variants, previous)) return linkedInContent(row, revision, previous);
+
+      await this.profiles.replaceLinkedInContent(manager, row.id, revision, variants);
+      return linkedInContent(row, revision + 1, variants);
     });
   }
 

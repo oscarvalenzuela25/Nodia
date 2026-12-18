@@ -164,6 +164,8 @@ describe('HTTP module policy', () => {
       ['GET', 'profiles/:id'],
       ['POST', 'profiles'],
       ['PUT', 'profiles/:id'],
+      ['GET', 'profiles/:id/linkedin-content'],
+      ['PUT', 'profiles/:id/linkedin-content'],
       ['DELETE', 'profiles/:id'],
       ['GET', 'ai-selection/catalog'],
       ['GET', 'ai-selection/eligibility'],
@@ -198,6 +200,7 @@ describe('HTTP module policy', () => {
       });
     }
     expect(resolveHttpModulePolicy(controller, ['profiles/:id'], 'POST')).toBeUndefined();
+    expect(resolveHttpModulePolicy(controller, ['profiles/:id/linkedin-content'], 'PATCH')).toBeUndefined();
     expect(resolveHttpModulePolicy(controller, ['generations/:id'], 'POST')).toBeUndefined();
     expect(resolveHttpModulePolicy(controller, ['versions/:id/pdf'], 'DELETE')).toBeUndefined();
     expect(resolveHttpModulePolicy(controller, ['profiles', 'generations'], 'GET')).toBeUndefined();
