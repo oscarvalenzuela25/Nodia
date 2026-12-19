@@ -238,7 +238,7 @@ export function classifyPaths(changes, dependencyMaps = []) {
     }
     const prose = /\.(?:md|mdx)$/.test(name) || (name.startsWith('docs/') && name.endsWith('.txt'));
     if ((prose && (roots.some(root => name.startsWith(root)) || name.startsWith('ops/'))) ||
-      ['README.md', 'AGENTS.md'].includes(name) || (name.startsWith('docs/evidence/') && name.endsWith('.json'))) {
+      ['README.md', 'AGENTS.md', 'ERRORES.md'].includes(name) || (name.startsWith('docs/evidence/') && name.endsWith('.json'))) {
       select(['docs'], 'documentation'); continue;
     }
     if (name.startsWith('docs/nodia-ai/knowledge/') || policyInputs.has(name)) {

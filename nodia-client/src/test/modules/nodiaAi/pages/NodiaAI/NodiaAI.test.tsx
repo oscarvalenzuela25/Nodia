@@ -460,9 +460,18 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     const notifications: (() => void)[] = [];
     notifyManager.setScheduler(callback => { notifications.push(callback); });
     const raf = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => { callback(0); return 1; });
+    let unsubscribe = () => {};
+    // Observe the cache write directly. Polling here yields to unrelated renders
+    // that can read the new cache before the queued query notifications run.
+    const olderPageCached = new Promise<void>(resolve => {
+      unsubscribe = client.getQueryCache().subscribe(() => {
+        const data = client.getQueryData<InfiniteData<NodiaAiMessagePage>>(["nodia-ai", "9", 1, "messages", chatId]);
+        if (data?.pages.length === 2) resolve();
+      });
+    });
     try {
       fireEvent.click(screen.getByRole("button", { name: "Cargar mensajes anteriores" }));
-      await waitFor(() => expect(client.getQueryData<InfiniteData<NodiaAiMessagePage>>(["nodia-ai", "9", 1, "messages", chatId])?.pages).toHaveLength(2));
+      await olderPageCached;
       expect(viewport.querySelectorAll("article")).toHaveLength(2);
       await act(async () => { while (notifications.length) notifications.shift()?.(); });
       await waitFor(() => expect(viewport.querySelectorAll("article")).toHaveLength(7));
@@ -471,6 +480,7 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
       expect(composer).toHaveValue("AI35 draft survives prepending history");
       expect(writes).toEqual([]);
     } finally {
+      unsubscribe();
       notifyManager.setScheduler(defaultScheduler);
       raf.mockRestore();
       await act(async () => { while (notifications.length) notifications.shift()?.(); });

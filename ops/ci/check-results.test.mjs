@@ -3,13 +3,17 @@ import test from 'node:test';
 import { checkResults } from './check-results.mjs';
 
 function results(flags = {}) {
+  const client = flags.client === 'true' || flags.ecommerce_commercial === 'true' ? 'success' : 'skipped';
+  const server = flags.server === 'true' || flags.contracts === 'true' || flags.ecommerce_commercial === 'true' ? 'success' : 'skipped';
   return {
     changes: { result: 'success', outputs: {
       client: 'false', server: 'false', ecommerce: 'false', python: 'false', native: 'false', contracts: 'false',
       ecommerce_commercial: 'false', nodia_db: 'false', docs: 'true', ci: 'false', docs_only: 'true', ...flags,
     } },
-    client: { result: flags.client === 'true' || flags.ecommerce_commercial === 'true' ? 'success' : 'skipped' },
-    server: { result: flags.server === 'true' || flags.contracts === 'true' || flags.ecommerce_commercial === 'true' ? 'success' : 'skipped' },
+    client: { result: client },
+    'client-unit': { result: client },
+    server: { result: server },
+    'server-unit': { result: server },
     ecommerce: { result: flags.ecommerce === 'true' || flags.ecommerce_commercial === 'true' ? 'success' : 'skipped' },
     'ecommerce-commercial': { result: flags.ecommerce_commercial === 'true' ? 'success' : 'skipped' },
     nodia_db: { result: flags.nodia_db === 'true' ? 'success' : 'skipped' },
@@ -46,7 +50,7 @@ test('a storefront change requires the Ecommerce job without requiring Client or
 test('commercial CI requires all three builds and the common browser run', () => {
   const flags = { ecommerce_commercial: 'true', docs_only: 'false' };
   const selected = checkResults(results(flags)).selected;
-  for (const job of ['client', 'server', 'ecommerce', 'ecommerce-commercial']) {
+  for (const job of ['client', 'client-unit', 'server', 'server-unit', 'ecommerce', 'ecommerce-commercial']) {
     assert.equal(selected[job], true);
     const state = results(flags);
     state[job].result = 'skipped';
@@ -72,7 +76,8 @@ test('DB validation is required both independently and alongside Client for shar
   for (const client of ['true', 'false']) {
     const state = results({ client, nodia_db: 'true', docs_only: 'false' });
     assert.deepEqual(checkResults(state).selected, {
-      client: client === 'true', server: false, ecommerce: false, 'ecommerce-commercial': false,
+      client: client === 'true', 'client-unit': client === 'true', server: false, 'server-unit': false,
+      ecommerce: false, 'ecommerce-commercial': false,
       nodia_db: true, python: false, native: false,
     });
     for (const result of ['failure', 'cancelled', 'skipped']) {
@@ -85,6 +90,21 @@ test('DB validation is required both independently and alongside Client for shar
   assert.throws(() => checkResults(state), /outputs are invalid/);
   delete state.nodia_db;
   assert.throws(() => checkResults(state), /incomplete/);
+});
+
+test('a successful build still requires its selected unit jobs to pass', () => {
+  const cases = [
+    ['client-unit', { client: 'true' }],
+    ['server-unit', { server: 'true' }],
+    ['server-unit', { contracts: 'true' }],
+  ];
+  for (const [job, flags] of cases) {
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      const state = results({ ...flags, docs_only: 'false' });
+      state[job].result = result;
+      assert.throws(() => checkResults(state), new RegExp(job + ' must be success'));
+    }
+  }
 });
 
 test('failed or cancelled selected checks cannot be hidden by always()', () => {
