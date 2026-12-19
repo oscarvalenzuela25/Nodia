@@ -19,7 +19,7 @@ import { ExecuteCodexInvoiceUseCase } from '../../ai-provider/use-case/execute-c
 import type { AnalysisProgress } from '../../common/ai/analysis-progress.js';
 import { isApiThinkingLevel, type ApiThinkingLevel } from '../../common/ai/api-reasoning.js';
 import { isGeminiAgenticEffort } from '../../common/ai/agentic-reasoning.js';
-import { invoiceAnalysisResponse } from '../invoice-analysis-response.js';
+import { manualInvoiceAnalysisResponse } from '../manual-invoice-analysis-response.js';
 import { InvoiceService } from '../invoice.service.js';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
 @Injectable()
@@ -424,7 +424,7 @@ export class AnalyzeInvoiceUseCase {
                 );
     signal?.throwIfAborted();
     progress?.emit('extraction_validated');
-    return invoiceAnalysisResponse(
+    return manualInvoiceAnalysisResponse(
       dto.business_id,
       dto.provider_id ?? null,
       extractedData,

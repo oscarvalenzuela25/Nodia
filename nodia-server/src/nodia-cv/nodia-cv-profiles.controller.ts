@@ -13,6 +13,8 @@ import {
   Req,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
+  ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiExtraModels,
@@ -33,6 +35,12 @@ import {
   NodiaCvProfileListQueryDto,
   UpdateNodiaCvProfileDto,
 } from './dto/nodia-cv-profile.dto.js';
+import {
+  linkedinContentValidation,
+  NodiaCvLinkedInContentDto,
+  ReplaceNodiaCvLinkedInContentDto,
+} from './dto/nodia-cv-linkedin-content.dto.js';
+import type { ReplaceNodiaCvLinkedInContent } from './types/nodia-cv-linkedin-content.types.js';
 import { NodiaCvProfilesUseCase } from './use-case/nodia-cv-profiles.use-case.js';
 
 class NodiaCvProfileSummaryDto {
@@ -123,6 +131,29 @@ export class NodiaCvProfilesController {
     @Body() body: UpdateNodiaCvProfileDto,
   ) {
     return this.profiles.update(actorReference(request.auth), id, body);
+  }
+
+  @Get('profiles/:id/linkedin-content')
+  @Header('Cache-Control', privateResponse)
+  @ApiOkResponse({ type: NodiaCvLinkedInContentDto })
+  @ApiNotFoundResponse()
+  getLinkedInContent(@Req() request: AuthRequest, @Param('id', profileUuid) id: string) {
+    return this.profiles.getLinkedInContent(actorReference(request.auth), id);
+  }
+
+  @Put('profiles/:id/linkedin-content')
+  @Header('Cache-Control', privateResponse)
+  @ApiBody({ type: ReplaceNodiaCvLinkedInContentDto })
+  @ApiOkResponse({ type: NodiaCvLinkedInContentDto })
+  @ApiBadRequestResponse()
+  @ApiNotFoundResponse()
+  @ApiConflictResponse({ description: 'The profile or content revision is stale.' })
+  replaceLinkedInContent(
+    @Req() request: AuthRequest,
+    @Param('id', profileUuid) id: string,
+    @Body(linkedinContentValidation) body: ReplaceNodiaCvLinkedInContent,
+  ) {
+    return this.profiles.replaceLinkedInContent(actorReference(request.auth), id, body);
   }
 
   @Delete('profiles/:id')

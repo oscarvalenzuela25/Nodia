@@ -18,7 +18,7 @@ export class RateLimitGuard extends ThrottlerGuard {
     );
   }
 
-  private readonly logger = new Logger(RateLimitGuard.name);
+  private readonly rejectionLogger = new Logger(RateLimitGuard.name);
   private readonly rejections = new Map<
     string,
     { count: number; loggedAt: number }
@@ -55,7 +55,7 @@ export class RateLimitGuard extends ThrottlerGuard {
         entry.count += 1;
         const now = Date.now();
         if (now - entry.loggedAt >= 30_000) {
-          this.logger.warn(
+          this.rejectionLogger.warn(
             `Rate limit exceeded: policy=${name} rejected=${entry.count}`,
           );
           entry.count = 0;

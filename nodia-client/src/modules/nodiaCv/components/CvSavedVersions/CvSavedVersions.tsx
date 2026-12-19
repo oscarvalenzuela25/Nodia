@@ -3,6 +3,7 @@ import { Alert, Box, Button, IconButton, LinearProgress, Paper, Stack, Table, Ta
 import { useTheme } from "@mui/material/styles";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
+import OpenInNewOutlined from "@mui/icons-material/OpenInNewOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,7 +23,7 @@ import CvPageNavigation from "../CvPageNavigation";
 import CvVersionNameDialog from "../CvVersionNameDialog";
 import CvSavedVersionDetail from "./CvSavedVersionDetail";
 import CvVersionRenameButton from "./CvVersionRenameButton";
-import { cvVersionLabel } from "./versionPresentation";
+import { cvPublishedVersionPath, cvVersionLabel } from "./versionPresentation";
 
 const touch = { minWidth: 44, minHeight: 44 };
 const wrap = { overflowWrap: "anywhere" };
@@ -169,7 +170,10 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit }: 
   const list = new Intl.ListFormat(i18n.resolvedLanguage);
   const languageLabel = (version: CvVersionSummary) =>
     list.format(cvVersionLanguages(version).map(language => t(`document_language.${language}`)));
-  const rows = data?.items ?? [];
+  const rows = (data?.items ?? []).map((version) => ({
+    version,
+    publicPath: active && !versions.isError ? cvPublishedVersionPath(version) : undefined,
+  }));
   if (denied) return null;
   return (
     <Stack ref={section} spacing={2} sx={{ minWidth: 0 }}>
@@ -190,7 +194,7 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit }: 
       )}
       {rows.length > 0 && (mobile ? (
         <Stack component="ul" spacing={1.5} sx={{ m: 0, p: 0, listStyle: "none" }}>
-          {rows.map((version) => (
+          {rows.map(({ version, publicPath }) => (
             <Box component="li" key={version.id} data-cv-version={version.id}>
               <MobileRecordCard title={cvVersionLabel(version, t)} disabled={busy}
                 leadingAction={<CvVersionRenameButton label={cvVersionLabel(version, t)} disabled={busy}
@@ -203,7 +207,11 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit }: 
                   { key: "created", label: t("version_created"), value: date.format(new Date(version.created_at)), fullWidth: true },
                 ]}
                 primaryAction={{ key: "open", label: t("version_open"), icon: <VisibilityOutlined />, onClick: () => setOpened(version) }}
-                actions={[{ key: "delete", label: t("version_delete"), color: "error", icon: <DeleteOutlined />, onClick: () => requestRemoval(version) }]} />
+                actions={[
+                  ...(publicPath ? [{ key: "open-public", label: t("version_actions.open_public"), icon: <OpenInNewOutlined />,
+                    link: { to: publicPath, target: "_blank", rel: "noopener noreferrer" } }] : []),
+                  { key: "delete", label: t("version_delete"), color: "error", icon: <DeleteOutlined />, onClick: () => requestRemoval(version) },
+                ]} />
             </Box>
           ))}
         </Stack>
@@ -218,7 +226,7 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit }: 
               <TableCell align="right">{t("actions")}</TableCell>
             </TableRow></TableHead>
             <TableBody>
-              {rows.map((version) => (
+              {rows.map(({ version, publicPath }) => (
                 <TableRow hover key={version.id} data-cv-version={version.id}>
                   <TableCell component="th" scope="row" sx={wrap}>
                     <Typography variant="body2" sx={{ fontWeight: 750 }}>{cvVersionLabel(version, t)}</Typography>
@@ -238,6 +246,15 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit }: 
                           <VisibilityOutlined fontSize="small" />
                         </IconButton>
                       </span></Tooltip>
+                      {publicPath && (
+                        <Tooltip title={t("version_actions.open_public")}><span>
+                          <IconButton sx={touch} disabled={busy}
+                            {...(busy ? {} : { href: publicPath, target: "_blank", rel: "noopener noreferrer" })}
+                            aria-label={t("version_actions.open_public_named", { version: cvVersionLabel(version, t) })}>
+                            <OpenInNewOutlined fontSize="small" />
+                          </IconButton>
+                        </span></Tooltip>
+                      )}
                       <CvVersionRenameButton label={cvVersionLabel(version, t)} disabled={busy}
                         onClick={() => requestRename(version)} />
                       <Tooltip title={t("version_delete")}><span>

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { Link, type LinkProps } from "react-router";
 import {
   Box,
@@ -28,7 +28,7 @@ export type MobileCardAction = {
   color?: "error";
 };
 export type MobileCardLinkAction = Omit<MobileCardAction, "onClick"> & {
-  link: Pick<LinkProps, "to" | "state" | "onClick">;
+  link: Pick<LinkProps, "to" | "state" | "onClick" | "target" | "rel">;
 };
 type Props = {
   title: string;
@@ -150,9 +150,11 @@ export default function MobileRecordCard({
           if ("link" in action && !actionDisabled) {
             const linkProps = {
               component: Link,
-              to: action.link.to,
-              state: action.link.state,
-              onClick: action.link.onClick,
+              ...action.link,
+              onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+                action.link.onClick?.(event);
+                if (action.link.target === "_blank" && !event.defaultPrevented) setAnchor(null);
+              },
               sx,
             };
             return action.help ? (

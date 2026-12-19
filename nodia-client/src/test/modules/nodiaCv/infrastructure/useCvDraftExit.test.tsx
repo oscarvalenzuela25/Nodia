@@ -5,13 +5,15 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { useCvDraftExit } from "../../../../modules/nodiaCv/infrastructure/useCvDraftExit";
 
-function openDraft(save: () => Promise<boolean>, initialUnsaved = true) {
+function openDraft(save: () => Promise<boolean>, initialUnsaved = true, initialLocked = false) {
   const retire = vi.fn();
   function Editor() {
     const [unsaved, setUnsaved] = useState(initialUnsaved);
+    const [locked, setLocked] = useState(initialLocked);
     const [section, setSection] = useState("Generate");
     const exit = useCvDraftExit({
       unsaved,
+      locked,
       save,
       retire: (saved) => {
         retire(saved);
@@ -22,6 +24,7 @@ function openDraft(save: () => Promise<boolean>, initialUnsaved = true) {
       <>
         <h1>{section}</h1>
         <button onClick={() => exit.request(() => setSection("Saved"))}>Saved tab</button>
+        {locked && <button onClick={() => setLocked(false)}>Unlock editor</button>}
         <Link to="/profiles">Leave module</Link>
         {exit.open && (
           <div role="dialog" aria-label="Unsaved draft">
@@ -93,5 +96,25 @@ describe("CV draft exit", () => {
     expect(screen.getByRole("heading", { name: "Saved" })).toBeVisible();
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(retire).not.toHaveBeenCalled();
+  });
+
+  it("blocks local exits and route changes during translation without replaying them after unlock", async () => {
+    const { user, router, retire } = openDraft(vi.fn(), false, true);
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+
+    await user.click(screen.getByRole("button", { name: "Saved tab" }));
+    await user.click(screen.getByRole("link", { name: "Leave module" }));
+    expect(screen.getByRole("heading", { name: "Generate" })).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/cv");
+    expect(retire).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Unlock editor" }));
+    expect(screen.getByRole("heading", { name: "Generate" })).toBeVisible();
+    expect(router.state.location.pathname).toBe("/cv");
+    await user.click(screen.getByRole("link", { name: "Leave module" }));
+    expect(screen.getByRole("heading", { name: "Profiles" })).toBeVisible();
   });
 });

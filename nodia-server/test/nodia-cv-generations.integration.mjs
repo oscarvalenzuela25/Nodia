@@ -22,6 +22,7 @@ import {
 import { prepareCvTailoring } from '../dist/nodia-cv/engine/index.js';
 import { NodiaCvPdfRenderer } from '../dist/nodia-cv/pdf/nodia-cv-pdf-renderer.service.js';
 import { NodiaCvGenerationsUseCase } from '../dist/nodia-cv/use-case/nodia-cv-generations.use-case.js';
+import { NodiaCvLinkedInGenerationsUseCase } from '../dist/nodia-cv/use-case/nodia-cv-linkedin-generations.use-case.js';
 import { NodiaCvPdfVersionsUseCase } from '../dist/nodia-cv/use-case/nodia-cv-pdf-versions.use-case.js';
 import { NodiaCvProfilesUseCase } from '../dist/nodia-cv/use-case/nodia-cv-profiles.use-case.js';
 
@@ -205,6 +206,17 @@ try {
       await context.checkLease();
       await duringExchange?.();
       if (behavior === 'lost') throw new Error('simulated response loss');
+      if (context.systemPrompt && behavior === 'translate') {
+        assert.deepEqual(context.selection, selection);
+        assert.ok(!context.prompt.includes('https://example.invalid/portfolio'));
+        const request = JSON.parse(context.prompt);
+        const translation = request.output_language === 'en'
+          ? { headline: 'Engineer', link_label: 'Portfolio' }
+          : { about: 'Desarrollo plataformas.' };
+        assert.deepEqual(Object.keys(request.source), Object.keys(translation));
+        const text = JSON.stringify({ language: request.output_language, translation });
+        return { text, responseHash: hash(text), localClosed: true, remoteOutcome: 'completed' };
+      }
       const result =
         behavior === 'bad'
           ? { ...valid, selectedEvidenceIds: ['foreign-fact'] }
@@ -632,8 +644,93 @@ try {
       draft: null,
     })),
   );
+  const translationProfile = await people.create(owner, {
+    request_key: randomUUID(), profile: profileInput,
+  });
+  const linkedin = new NodiaCvLinkedInGenerationsUseCase(scope, store, profiles, selections, api, enginePolicy);
+  const translate = (source_language, source) => ({
+    request_key: randomUUID(),
+    profile_revision: translationProfile.revision,
+    content_revision: 0,
+    source_language,
+    base_draft_sha256: hash('fixture-draft'),
+    selection,
+    source,
+  });
+  const sourceUrl = 'https://example.invalid/portfolio';
+  const toEnglish = translate('es', {
+    headline: 'Ingeniera',
+    about_link: { label: 'Portafolio', url: sourceUrl },
+  });
+  const toSpanish = translate('en', { about: 'I build platforms.' });
+  const generation = {
+    request_key: randomUUID(), profile_revision: translationProfile.revision,
+    language: 'es', target: 'headline', base_target_sha256: hash('other-draft'),
+    selection, include_profile: false, prompt_mode: 'custom',
+    prompt_text: 'Desarrolladora de software.',
+  };
+  const [queued, same] = await Promise.all([
+    linkedin.translate(owner, translationProfile.id, toEnglish),
+    linkedin.translate(owner, translationProfile.id, toEnglish),
+  ]);
+  assert.equal(queued.id, same.id);
+  assert.equal(queued.state, 'queued');
+  assert.equal(queued.result, null);
+  assert.deepEqual(queued.selection, selection);
+  assert.equal(await linkedin.current(owner, translationProfile.id), null);
+  await assert.rejects(
+    linkedin.status(owner, translationProfile.id, { key: toEnglish.request_key }),
+    okStatus(404, /generation_not_found/),
+  );
+  await assert.rejects(linkedin.start(owner, translationProfile.id, generation),
+    okStatus(429, /generation_queue_busy/));
+  await assert.rejects(linkedin.translate(owner, translationProfile.id, {
+    ...toEnglish, source: { headline: 'Diseñadora' },
+  }), okStatus(409, /request_key_conflict/));
+  await assert.rejects(linkedin.translate(outsider, translationProfile.id, toSpanish),
+    okStatus(404, /profile_not_found/));
+  const anotherSession = { ...owner, sessionId: randomUUID() };
+  await db.query(
+    "INSERT INTO auth_sessions(public_id,user_id,refresh_token_hash,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')",
+    [anotherSession.sessionId, owner.userId, hash(anotherSession.sessionId)],
+  );
+  assert.equal(await linkedin.translation(anotherSession, translationProfile.id), null);
+  await assert.rejects(
+    linkedin.translation(anotherSession, translationProfile.id, { key: toEnglish.request_key }),
+    okStatus(404, /generation_not_found/),
+  );
+  behavior = 'translate';
+  const previousCalls = calls;
+  assert.equal(await run(), true);
+  const translated = await linkedin.translation(owner, translationProfile.id, { key: toEnglish.request_key });
+  assert.equal(translated.state, 'ready');
+  assert.equal(translated.language, 'en');
+  assert.equal(translated.source_language, 'es');
+  assert.deepEqual(translated.result, {
+    headline: 'Engineer', about_link: { label: 'Portfolio', url: sourceUrl },
+  });
+  assert.equal(Object.hasOwn(translated, 'source'), false);
+  assert.deepEqual(await linkedin.translate(owner, translationProfile.id, toEnglish), translated);
+  await linkedin.translate(owner, translationProfile.id, toSpanish);
+  assert.equal(await run(), true);
+  const spanish = await linkedin.translation(owner, translationProfile.id);
+  assert.equal(spanish.language, 'es');
+  assert.deepEqual(spanish.result, { about: 'Desarrollo plataformas.' });
+  assert.equal(calls, previousCalls + 2);
+  assert.equal((await people.getLinkedInContent(owner, translationProfile.id)).revision, 0);
+  const { id: blocked } = await linkedin.translate(owner, translationProfile.id, translate('es', { headline: 'Analista' }));
+  await people.replaceLinkedInContent(owner, translationProfile.id, {
+    expected_revision: 0, expected_profile_revision: translationProfile.revision,
+    variants: { es: { headline: 'Analista', about: '' } }, reviewed_languages: [],
+  });
+  await run();
+  const failed = await linkedin.translation(owner, translationProfile.id);
+  assert.equal(failed.id, blocked);
+  assert.equal(failed.state, 'failed');
+  assert.equal(failed.error_code, 'stale_linkedin_content');
+  assert.equal(calls, previousCalls + 2);
   console.log(
-    'CV generation and AI edit: isolated SQL, scoped receipts, one dispatch per intention, draft review, saved version copy, recovery, revocation and purge passed.',
+    'CV generation, AI edit, and LinkedIn translation: scoped receipts, one dispatch per intention, both directions, recovery, revocation and purge passed.',
   );
 } finally {
   if (db.isInitialized) await db.destroy();

@@ -42,7 +42,7 @@ export class CatalogTransferController {
     },
   })
   @UseInterceptors(CatalogTransferUploadInterceptor, FileInterceptor('file', {
-    limits: { fileSize: catalogTransferLimits.maxBytes + 1, fieldSize: 256, fields: 3, files: 1, parts: 5, headerPairs: 64 },
+    limits: { fileSize: catalogTransferLimits.maxBytes, fieldSize: 256, fields: 3, files: 1, parts: 4, headerPairs: 64 },
   }))
   prepare(
     @Param('storeId', ParseUUIDPipe) storeId: string,

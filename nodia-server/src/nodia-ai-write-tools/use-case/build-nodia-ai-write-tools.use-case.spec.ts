@@ -340,7 +340,8 @@ function fixture(secureToolName?: string) {
 }
 
 describe('BuildNodiaAiWriteToolsUseCase — candidate MCP adapters', () => {
-  it('matches the complete generated finance-business artifact bytes and schema hashes', () => {
+  // This regression recompiles the complete native catalog in one synchronous test.
+  it('matches the complete generated finance-business artifact bytes and schema hashes', { timeout: 15_000 }, () => {
     const accessApplication = vi.fn(() => {
       throw Error('Structural compilation must not access application ports');
     });

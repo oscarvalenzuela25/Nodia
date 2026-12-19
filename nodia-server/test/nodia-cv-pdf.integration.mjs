@@ -327,7 +327,9 @@ try {
         /2021-02|2024-08|Finished|Finalizado/,
       );
       assert.match(extracted_text, /<marcadores>|<markers>/);
-      assert.ok(extracted_text.includes(fixture.review.evidence[0].detail));
+      const additionalKnowledge = heading('Conocimientos adicionales', 'Additional knowledge');
+      const { source, detail } = fixture.review.evidence[0];
+      assert.ok(extracted_text.includes(`\n${additionalKnowledge}\n${source}\n${detail}`));
       assert.doesNotMatch(
         extracted_text,
         /DESCARTADO_PERFIL|TEXTO_OFERTA_PRIVADA|DATO_NO_INCLUIDO|Etiqueta privada/,

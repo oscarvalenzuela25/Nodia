@@ -9,9 +9,9 @@ metadata:
 
 # Vitest
 
-Usar la versión del manifiesto y lockfile del paquete. Client usa Vitest 4 con `jsdom` y setup de Testing Library en su [configuración Vite](../../vite.config.ts). Importar las APIs explícitamente desde `vitest` y conservar las pruebas de Client en `src/test`. Para código de render exclusivo de Node, seleccionar el entorno `node` cuando el caso lo requiera. [Reglas de pruebas de Client](../../AGENTS.md#tests) · [Entornos en Vitest](https://vitest.dev/guide/environment).
+Usar la versión del manifiesto y lockfile del paquete. Client usa Vitest 5 con `jsdom` y setup de Testing Library en su [configuración Vite](../../vite.config.ts). Importar las APIs explícitamente desde `vitest` y conservar las pruebas de Client en `src/test`. Para código de render exclusivo de Node, seleccionar el entorno `node` cuando el caso lo requiera. [Reglas de pruebas de Client](../../AGENTS.md#tests) · [Entornos en Vitest](https://vitest.dev/guide/environment).
 
-Al tocar configuración verificar las APIs de Vitest 4, en particular workers, proyectos y cobertura. Usar pruebas de comportamiento enfocadas según el alcance. Usar el navegador y la respuesta HTTP real para comprobar hidratación, aislamiento por host y caché en el flujo de publicación. [Migración a Vitest 4](https://vitest.dev/guide/migration.html) · [Verificación de Ecommerce](../../../docs/features/nodia-ecommerce/implementation/verification-and-rollout.md).
+Al tocar configuración verificar las APIs de Vitest 5, en particular workers, proyectos y cobertura. Usar pruebas de comportamiento enfocadas según el alcance. Usar el navegador y la respuesta HTTP real para comprobar hidratación, aislamiento por host y caché en el flujo de publicación. [Migración a Vitest 5](https://vitest.dev/guide/migration/) · [Verificación de Ecommerce](../../../docs/features/nodia-ecommerce/implementation/verification-and-rollout.md).
 
 ## Core
 

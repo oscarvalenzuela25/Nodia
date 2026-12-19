@@ -20,6 +20,15 @@ Inicio (`/`) es una entrada fija del Sidenav y de la navegación móvil; no pert
 - Módulo: mismos campos más `link`, `module_group_id` y relación `module_group` cuando se solicita.
 - Traducciones: `{ key: "key", es, en }` para el nombre. Datos ausentes no permiten inventar nombres ni disponibilidad.
 
+## Iconos automáticos y selección
+
+El menú demo y el autenticado resuelven sus iconos automáticos desde el mismo
+registro de Client. Módulos ofrece los iconos de graduación de Nodia Teacher
+y calendario mensual de Reservas. Alojamiento sigue disponible para las
+configuraciones de Reservas que guardaron esa opción. La previsualización
+automática del formulario usa la misma clave del módulo o grupo que el menú.
+Un icono explícito válido conserva prioridad sobre el automático.
+
 ## Orden persistido — FX-02
 
 Grupo y módulo incorporan `sort_order` integer no negativo, administrado por Server, sin DEFAULT0 compartido. Grupos: unicidad global; módulos: unicidad por `module_group_id`. Menor valor aparece antes. El número no tiene que ser consecutivo: borrar deja huecos.

@@ -216,9 +216,11 @@ El login publicado utiliza `https://166.0.112.187/api/v1`. Desde
 `https://nodia-tools.cv`, el preflight llegó al API y respondió 204 sin el
 origen permitido. El refresh anónimo confirmó 403 `auth:invalid_origin`.
 El frontend anterior de Pages pasó el preflight y alcanzó el rechazo esperado
-de sesión ausente. La adopción requiere cargar ambos orígenes exactos en
-`AUTH_ALLOWED_ORIGINS` del API activo y verificar el login con una cuenta
-autorizada. [Activación y prueba externa](../../ops/production/README.md#origen-del-login-del-portal).
+de sesión ausente. Se cargaron ambos orígenes exactos en
+`AUTH_ALLOWED_ORIGINS` del API activo. El 16 de diciembre de 2026 se verificó
+en producción un inicio nuevo con Google y la recuperación de la sesión al
+recargar el portal principal.
+[Activación y cierre](../../ops/production/README.md#origen-del-login-del-portal).
 
 ## Verificación
 
@@ -229,7 +231,7 @@ autorizada. [Activación y prueba externa](../../ops/production/README.md#origen
 - Smoke HTTP real: ocho comprobaciones de guard, DTOs, rechazo de origen, CORS con credenciales y cookie borrada en logout.
 - Verificación adicional del bloqueo global con NestJS/PostgreSQL aislados: 50 operaciones protegidas, cada una sin token y con token inválido (100 rechazos 401); 12 rutas GET con Bearer válido responden 200. Sesiones inexistentes, vencidas y revocadas rechazadas; excepciones públicas de auth verificadas. Base temporal eliminada.
 - Resultado: 196 pruebas del cliente y 73 del backend pasando; typecheck/build y lint sin errores. El refactor de configuración HTTP añade comprobaciones de renovación compartida y bloqueo anónimo en clientes derivados; se conserva la verificación previa del backend, que no cambia en este refactor. Persisten ocho advertencias previas de hooks en pantallas administrativas y el aviso de tamaño de bundle.
-- Pendiente externo: completar un acceso con una cuenta real preautorizada. No se ha comprobado la configuración privada del proyecto Google Cloud ni se ha desplegado.
+- La prueba de acceso con una cuenta real se completó en producción el 16 de diciembre. [Cierre del portal](#portal-nodia-toolscv--2026-12-13).
 
 ## Alcance futuro
 
