@@ -6,6 +6,8 @@ export type SidenavItem = {
   name?: string;
   path?: string;
   href?: string;
+  openInNewTab?: true;
+  requiresSession?: true;
   icon?: ReactNode;
   subModules?: Omit<SidenavItem, "subModules">[];
 };

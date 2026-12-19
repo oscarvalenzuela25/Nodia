@@ -32,6 +32,8 @@ import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import AppsOutlinedIcon from "@mui/icons-material/AppsOutlined";
 import GridViewOutlinedIcon from "@mui/icons-material/GridViewOutlined";
 import ViewAgendaOutlinedIcon from "@mui/icons-material/ViewAgendaOutlined";
+import CalendarMonthOutlinedIcon from "@mui/icons-material/CalendarMonthOutlined";
+import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
 import BuildOutlinedIcon from "@mui/icons-material/BuildOutlined";
 import AdminPanelSettingsOutlinedIcon from "@mui/icons-material/AdminPanelSettingsOutlined";
@@ -146,6 +148,8 @@ export const ICON_REGISTRY: Record<string, ComponentType<SvgIconProps>> = {
   AppsOutlined: AppsOutlinedIcon,
   GridViewOutlined: GridViewOutlinedIcon,
   ViewAgendaOutlined: ViewAgendaOutlinedIcon,
+  CalendarMonthOutlined: CalendarMonthOutlinedIcon,
+  SchoolOutlined: SchoolOutlinedIcon,
   TuneOutlined: TuneOutlinedIcon,
   BuildOutlined: BuildOutlinedIcon,
   AdminPanelSettingsOutlined: AdminPanelSettingsOutlinedIcon,
@@ -235,88 +239,98 @@ export const getIconByKey = (
   fallback: ReactNode = null,
   props?: SvgIconProps
 ): ReactNode => {
-  if (!iconKey) return fallback;
+  if (!iconKey || !Object.hasOwn(ICON_REGISTRY, iconKey)) return fallback;
   const IconComp = ICON_REGISTRY[iconKey];
-  if (!IconComp) return fallback;
   return createElement(IconComp, props);
 };
 
-/**
- * Resolves the icon for a module.
- * Prioritizes dynamic `iconKey` from database. If absent or invalid,
- * falls back to legacy module key name mapping, and finally to default `ViewModuleOutlined`.
- */
-export const getModuleIcon = (
-  key: string,
-  iconKey?: string | null,
-  props?: SvgIconProps
-): ReactNode => {
-  if (iconKey && ICON_REGISTRY[iconKey]) {
-    const IconComp = ICON_REGISTRY[iconKey];
-    return createElement(IconComp, props);
-  }
-
-  const normalized = (key || "").toLowerCase();
-  switch (normalized) {
+export const getDefaultModuleIconKey = (key: string): string => {
+  switch (key.trim().toLowerCase()) {
     case "usuarios":
     case "users":
-      return createElement(AddReactionOutlinedIcon, props);
+      return "AddReactionOutlined";
     case "roles":
-      return createElement(SecurityOutlinedIcon, props);
+      return "SecurityOutlined";
     case "acciones":
     case "actions":
-      return createElement(BoltOutlinedIcon, props);
-    case "modulos":
-    case "modules":
-      return createElement(ViewModuleOutlinedIcon, props);
+      return "BoltOutlined";
     case "negocios":
     case "business":
     case "businesses":
-      return createElement(StorefrontOutlinedIcon, props);
+      return "StorefrontOutlined";
+    case "nodia_ai":
+    case "nodia-ai":
+      return "SmartToyOutlined";
+    case "nodia_cv":
+    case "nodia-cv":
+      return "DescriptionOutlined";
+    case "nodia_teacher":
+    case "nodia-teacher":
+      return "SchoolOutlined";
+    case "personal_finance":
+    case "finances-personal":
+      return "AccountBalanceWalletOutlined";
+    case "rental_reservations":
+    case "reservations":
+      return "CalendarMonthOutlined";
+    case "notifications":
+      return "NotificationsOutlined";
+    case "ecommerce_settings":
+    case "ecommerce-settings":
+      return "SettingsOutlined";
     case "ai-providers":
     case "ai_providers":
     case "proveedores-ia":
     case "proveedores_ia":
     case "ai":
     case "ia":
-      return createElement(SmartToyIcon, props);
+      return "SmartToy";
     default:
-      return createElement(ViewModuleOutlinedIcon, props);
+      return DEFAULT_MODULE_ICON_KEY;
   }
 };
 
-/**
- * Resolves the icon for a module group.
- * Prioritizes dynamic `iconKey` from database. If absent or invalid,
- * falls back to legacy group key name mapping, and finally to default `CategoryOutlined`.
- */
-export const getGroupIcon = (
-  key: string,
-  iconKey?: string | null,
-  props?: SvgIconProps
-): ReactNode => {
-  if (iconKey && ICON_REGISTRY[iconKey]) {
-    const IconComp = ICON_REGISTRY[iconKey];
-    return createElement(IconComp, props);
-  }
-
-  const normalized = (key || "").toLowerCase();
-  switch (normalized) {
+export const getDefaultGroupIconKey = (key: string): string => {
+  switch (key.trim().toLowerCase()) {
     case "negocios":
     case "business":
     case "businesses":
-      return createElement(StorefrontOutlinedIcon, props);
+      return "StorefrontOutlined";
     case "ajustes-generales":
     case "general-settings":
     case "general_settings":
     case "settings":
-      return createElement(SettingsOutlinedIcon, props);
+      return "SettingsOutlined";
     case "ai":
     case "ia":
     case "ai-providers":
     case "proveedores-ia":
-      return createElement(SmartToyIcon, props);
+      return "SmartToy";
     default:
-      return createElement(CategoryOutlinedIcon, props);
+      return DEFAULT_GROUP_ICON_KEY;
   }
 };
+
+/**
+ * Resolves the icon for a module.
+ * Prioritizes dynamic `iconKey` from database. If absent or invalid,
+ * falls back to the shared module key mapping, and finally to `ViewModuleOutlined`.
+ */
+export const getModuleIcon = (
+  key: string,
+  iconKey?: string | null,
+  props?: SvgIconProps,
+): ReactNode =>
+  getIconByKey(iconKey, null, props) ?? getIconByKey(getDefaultModuleIconKey(key), null, props);
+
+/**
+ * Resolves the icon for a module group.
+ * Prioritizes dynamic `iconKey` from database. If absent or invalid,
+ * falls back to the group key mapping, and finally to `CategoryOutlined`.
+ */
+export const getGroupIcon = (
+  key: string,
+  iconKey?: string | null,
+  props?: SvgIconProps,
+): ReactNode =>
+  getIconByKey(iconKey, null, props) ?? getIconByKey(getDefaultGroupIconKey(key), null, props);

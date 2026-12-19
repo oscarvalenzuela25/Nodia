@@ -6,6 +6,73 @@ Anotar después la corrección, la prueba que demuestra el resultado y
 la regla que evita repetirlo. Enlazar recibos o ejecuciones concretas.
 Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 
+## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
+
+- **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`
+  esperaba `/api/v1/nodia-cv/profiles/…/linkedin-content` en el mock de
+  Axios. Recibió `/nodia-cv/profiles/…/linkedin-content` y no activó el CD.
+  [Integración fallida](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50233027141/job/154927865463).
+- **Causa verificada.** `apiPath` deja una ruta relativa al prefijo
+  cuando `VITE_API_URL` ya termina en `/api/v1`. La prueba fijó la forma
+  que corresponde a una base sin prefijo. El conflicto afecta la
+  aserción del mock, con el mismo destino HTTP en ambas configuraciones.
+- **Corrección.** La prueba de recuperación de guardado cubre ambas
+  formas de URL base y comprueba el `PUT` y la lectura posterior con la
+  misma sesión. La corrida focalizada de V1 reprodujo primero el fallo
+  con una base prefijada y luego pasó las 13 pruebas.
+- **Prevención.** Los tests de transporte deben comprobar ambas formas
+  cuando fijan el prefijo o derivar la ruta de la configuración del
+  test cuando su propósito es comprobar otra garantía. Antes de
+  promover Client, reproducir la forma de la configuración pública que
+  afecte al flujo, con valores sintéticos y sin credenciales.
+
+## REL-013 · La siguiente entrega ya estaba integrada cuando falló la anterior
+
+- **Detectado el 2026-12-18.** La V2 estaba en `development` tras el
+  [PR #256](https://github.com/oscarvalenzuela25/Nodia/pull/256)
+  cuando la CI de producción detuvo la V1. Una nueva promoción desde
+  ese estado habría incluido V2 en la primera entrega.
+- **Corrección.** Revertir la integración V2 en `development` y corregir
+  sólo la prueba del corte V1. Conservar la rama de V2 y su evidencia
+  para la promoción posterior.
+  [PR #258](https://github.com/oscarvalenzuela25/Nodia/pull/258).
+- **Regla preventiva.** En entregas separadas, la CI puede validar la
+  siguiente rama en paralelo. Integrar la siguiente a `development`
+  después del recibo de publicación y el smoke del corte anterior.
+
+## REL-014 · La salida de LinkedIn aceptada incluía marcadores internos
+
+- **Detectado el 2026-12-18.** Acerca de EN de Luna quedó `ready` con
+  marcadores como `[fact-1]` en el texto para copiar. La prueba ES
+  devolvió `generation_invalid_output`; el recibo confirmó el cierre
+  y la causa concreta del rechazo quedó indeterminada.
+- **Causa verificada de los marcadores.** El contrato pedía IDs de
+  evidencia, pero el flujo aceptaba esos identificadores dentro de
+  `value`. La validación del objeto no comprobaba el texto para copiar.
+- **Corrección y prevención.** Fijar el idioma y la forma del objeto
+  en el prompt. Reservar los IDs internos para sus metadatos y comprobar
+  el texto que recibe el usuario en su idioma, además del estado del
+  recibo y su cierre. Verificar la limpieza con un caso que incluya los
+  marcadores observados.
+  [QA real de la corrección](docs/evidence/nodia-cv-linkedin-v2-real-20261218.md#qa-real-de-la-corrección).
+
+## REL-015 · Codex no inicializó SQLite con el disco raíz del laboratorio lleno
+
+- **Detectado el 2026-12-18.** Codex devolvió `SQLITE_FULL` antes de
+  admitir una generación. El perfil ya estaba en el volumen de QA
+  y `/tmp` y `/var/tmp` seguían en el disco raíz sin bloques
+  disponibles.
+- **Corrección verificada.** Los servicios de QA usaron directorios
+  temporales del volumen aislado y confirmaron la sesión y la
+  elegibilidad del modelo. El ensayo de entrega también comprobó las
+  dependencias del worker contra el lock al reutilizar la VM histórica.
+- **Regla preventiva.** Verificar el espacio del perfil y de los
+  directorios temporales visibles al proceso. Verificar las
+  dependencias del candidato antes de iniciar sus servicios en un
+  laboratorio reutilizado. Conservar el aislamiento de credenciales
+  y retirar los recursos de la ronda.
+  [Reanudación de OpenAI Agentic](docs/evidence/nodia-cv-linkedin-v2-real-20261218.md#reanudación-de-openai-agentic).
+
 ## REL-001 · Historiales divergentes al promover a producción
 
 - **Detectado el 2026-12-13.** `development` en `5deecdaa4` y
@@ -183,3 +250,19 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   candidato de producción. Acreditar la entrega en el dominio público
   con los bytes del artefacto exacto.
   [Procedimiento](ops/ci/nodia-db/README.md#operación).
+
+## REL-011 · El laboratorio de inventario no podía iniciar Facturas
+
+- **Detectado el 2026-12-16.** [CI del PR #251](https://github.com/oscarvalenzuela25/Nodia/actions/runs/49955760942/job/153978946194)
+  falló en `business-ecommerce-inventory.integration.mjs` para `d79230057`
+  con `UnknownDependenciesException` al resolver `InvoiceOcrDraftsUseCase`
+  en el índice 4 del constructor de `SaveCashInvoiceUseCase`.
+- **Causa confirmada.** El laboratorio registra el caso de uso compilado sin
+  importar `InvoiceModule`. Su lista explícita de proveedores no incluía la
+  dependencia introducida por los borradores manuales.
+- **Corrección verificada.** El laboratorio registra el proveedor real de
+  borradores. Pasó la integración de inventario contra PostgreSQL 16 aislado,
+  incluida la confirmación OCR histórica y sus garantías de stock.
+- **Regla preventiva.** Al cambiar la dependencia de un caso de uso, buscar
+  dónde se registra de forma explícita y ejecutar el arranque de esos
+  laboratorios con las clases compiladas.

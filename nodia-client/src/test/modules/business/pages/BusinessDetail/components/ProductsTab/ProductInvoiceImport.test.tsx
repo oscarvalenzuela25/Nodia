@@ -13,6 +13,7 @@ import {
 } from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport";
 import * as businessServices from "../../../../../../../modules/business/infrastructure/services";
 import * as cashServices from "../../../../../../../modules/business/infrastructure/cashServices";
+import * as manualDrafts from "../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceDrafts";
 import useAuthStore from "../../../../../../../store/authStore";
 import { reserveObservation } from "../../../../../../../modules/business/components/AnalysisConsole/infrastructure/services";
 import i18n from "../../../../../../../translate";
@@ -56,9 +57,23 @@ vi.mock("../../../../../../../modules/business/infrastructure/cashServices", asy
   sendCashMutation: vi.fn(),
   getCashReceipt: vi.fn(),
   getCashCategories: vi.fn(),
+  getCashCategory: vi.fn(),
 }));
+vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceDrafts",
+  async importOriginal => ({
+    ...await importOriginal<typeof manualDrafts>(),
+    createInvoiceDraft: vi.fn(),
+    updateInvoiceDraft: vi.fn(),
+    removeInvoiceDraft: vi.fn(),
+    loadInvoiceDraft: vi.fn(),
+    useInvoiceDrafts: vi.fn(),
+  }));
 
 vi.mock("../../../../../../../modules/business/infrastructure/services", () => ({
+  getInvoiceDraftProvider: vi.fn(async (id: string) => ({
+    id, name: "Distribuidora Central", business_id: "c57dba66-9717-44b9-a9d1-0daf5378cad5",
+    is_active: true, use_ocr: true,
+  })),
   getProviders: vi.fn().mockResolvedValue({
     data: [
       { id: "prov-1", name: "Distribuidora Central", business_id: "biz-123", tax: 19 },
@@ -396,12 +411,17 @@ describe("ProductInvoiceImport Component", () => {
     });
   };
   const mockConfirmation = () => vi.mocked(cashServices.sendCashMutation).mockImplementationOnce(async (_, request_key) => ({
-    status: "committed", request_key, operation: "invoice_ocr_confirm",
-    result: { invoice_id: "15", invoice_version: 1, cash_movement_id: null, products: [{ id: "21", version: 1 }] },
+    status: "committed", request_key, operation: "ocr_product_save",
+    result: { product_id: "21", draft: null },
   }));
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(cashServices.sendCashMutation).mockReset();
+    vi.mocked(cashServices.getCashReceipt).mockReset();
+    vi.mocked(manualDrafts.useInvoiceDrafts).mockReturnValue({
+      data: { items: [], total: 0 }, isLoading: false, isFetching: false, isError: false,
+    } as unknown as ReturnType<typeof manualDrafts.useInvoiceDrafts>);
     useAuthStore.setState(state => ({ sessionVersion: state.sessionVersion + 1 }));
     useAuthStore.getState().login({ token: "synthetic-test-token", user: { id: "42", name: "Synthetic operator" }, expiresAt: Date.now() + 300_000 });
     vi.mocked(cashServices.getCashCategories).mockResolvedValue({ data: [cashCategory], meta: cashPage });
@@ -415,6 +435,27 @@ describe("ProductInvoiceImport Component", () => {
 
   const waitForDraftReady = async () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  };
+  const rowSave = (index = 0) => within(screen.getByTestId(`invoice-row-${index}`)).queryByRole("button", { name: /^Guardar producto / });
+  const confirmSave = async (index = 0) => {
+    await waitFor(() => expect(rowSave(index)).toBeEnabled());
+    await user.click(rowSave(index)!);
+    const dialog = within(await screen.findByRole("dialog", { name: "Guardar producto" }));
+    await user.click(dialog.getByRole("button", { name: "Guardar producto" }));
+    return dialog;
+  };
+  const closeSave = async () => {
+    const dialog = within(await screen.findByRole("dialog", { name: "Guardar producto" }));
+    await user.click(dialog.getByRole("button", { name: "Cancelar" }));
+    await waitForDraftReady();
+  };
+  const editName = async (name: string) => {
+    await user.click(await screen.findByTestId("invoice-row-actions-0"));
+    await user.click(screen.getByRole("menuitem", { name: "Editar fila" }));
+    const form = within(await screen.findByRole("dialog"));
+    fireEvent.change(form.getByRole("textbox", { name: /Nombre del Producto/i }), { target: { value: name } });
+    await user.click(form.getByTestId("save-row-edit"));
+    await waitForDraftReady();
   };
   const selectProvider = async () => {
     const trigger = screen.getByRole("button", { name: /Proveedor vinculado/i });
@@ -453,18 +494,149 @@ describe("ProductInvoiceImport Component", () => {
       await waitForDraftReady();
     };
     await editBarcode("001234");
-    const save = screen.getByTestId("submit-invoice-products");
-    await waitFor(() => expect(save).toBeEnabled());
-    await user.click(save);
+    await confirmSave();
     expect(await screen.findByText(/Producto del catálogo.*9007199254740993/)).toBeVisible();
     expect(screen.getByText(/Fila 1.*001234/)).toBeVisible();
     expect(screen.getByTestId("error-dot-0")).toBeVisible();
-    expect(save).toBeDisabled();
+    expect(rowSave()).toBeNull();
     expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
 
-    await editBarcode("001235");
-    await waitFor(() => expect(save).toBeEnabled());
+    await closeSave();
+    await user.click(screen.getByRole("button", { name: "Ir a fila 1" }));
+    expect(screen.getByTestId("invoice-row-0")).toHaveFocus();
+    expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenLastCalledWith({ block: "start", inline: "start" });
+
+    await user.click(screen.getByTestId("fix-row-0"));
+    const editor = within(await screen.findByRole("dialog"));
+    const barcode = editor.getByRole("textbox", { name: "Código de barras" });
+    await waitFor(() => expect(barcode).toHaveFocus());
+    fireEvent.change(barcode, { target: { value: "001235" } });
+    await user.click(editor.getByTestId("save-row-edit"));
+    await waitFor(() => expect(rowSave()).toBeEnabled());
     expect(screen.queryByText(/Producto del catálogo.*9007199254740993/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ir a fila 1" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the manual draft name on failure, updates only changed reviews, and requires confirmation to delete", async () => {
+    const draft: manualDrafts.InvoiceDraftMeta = {
+      id: "db66994b-6aaa-4dc7-82ab-7590aa22db68",
+      name: "Avance semanal", version: 1, updated_at: "2026-12-16T12:00:00Z",
+      provider_name: "Distribuidora Central", folio: "DRAFT-MANUAL", product_count: 1, file_name: "manual.pdf", mime_type: "application/pdf",
+    };
+    vi.mocked(manualDrafts.createInvoiceDraft).mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce(draft);
+    vi.mocked(manualDrafts.updateInvoiceDraft).mockResolvedValueOnce({ ...draft, version: 2 });
+    vi.mocked(manualDrafts.removeInvoiceDraft).mockResolvedValueOnce(undefined);
+    vi.mocked(manualDrafts.useInvoiceDrafts).mockReturnValue({
+      data: { items: [{ ...draft, version: 2 }], total: 1 }, isLoading: false, isFetching: false, isError: false,
+    } as unknown as ReturnType<typeof manualDrafts.useInvoiceDrafts>);
+    setupCashBusiness();
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("DRAFT-MANUAL"));
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    const file = new File(["synthetic"], "manual.pdf", { type: "application/pdf" });
+    await user.upload(screen.getByTestId("invoice-file-input"), file);
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+
+    await user.click(await screen.findByRole("button", { name: "Guardar borrador" }));
+    const nameDialog = within(await screen.findByRole("dialog", { name: "Guardar borrador" }));
+    fireEvent.change(nameDialog.getByRole("textbox", { name: /Nombre del borrador/i }), { target: { value: draft.name } });
+    await user.click(nameDialog.getByRole("button", { name: "Guardar borrador" }));
+    await waitFor(() => expect(nameDialog.getByRole("button", { name: "Guardar borrador" })).toBeEnabled());
+    expect(nameDialog.getByDisplayValue(draft.name)).toBeVisible();
+    await user.click(nameDialog.getByRole("button", { name: "Guardar borrador" }));
+    const update = await screen.findByRole("button", { name: "Actualizar borrador" });
+    expect(update).toBeDisabled();
+    expect(manualDrafts.createInvoiceDraft).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(manualDrafts.createInvoiceDraft).mock.calls[1][1])
+      .toMatchObject({ requestKey: vi.mocked(manualDrafts.createInvoiceDraft).mock.calls[0][1].requestKey, file });
+
+    await user.click(within(screen.getByText(draft.name).closest('[role="status"]') as HTMLElement).getByRole("button"));
+    expect(screen.queryByText(draft.name)).not.toBeInTheDocument();
+    const stock = within(screen.getByTestId("invoice-row-0")).getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") });
+    await user.click(within(screen.getByTestId("invoice-row-0")).getByRole("button", { name: /Sumar al stock/ }));
+    expect(update).toBeEnabled();
+    await user.click(within(screen.getByTestId("invoice-row-0")).getByRole("button", { name: /Reemplazar el stock/ }));
+    expect(update).toBeDisabled();
+    fireEvent.change(stock, { target: { value: "3" } });
+    await user.click(update);
+    await waitFor(() => expect(update).toBeDisabled());
+    expect(manualDrafts.updateInvoiceDraft).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      id: draft.id, version: 1, snapshot: expect.objectContaining({ rows: [expect.objectContaining({ stockReview: expect.objectContaining({ quantity: "3" }) })] }),
+    }));
+
+    await user.click(screen.getByRole("button", { name: "Cargar borrador" }));
+    await user.click(screen.getByRole("button", { name: `Eliminar ${draft.name}` }));
+    let confirmation = within(await screen.findByRole("dialog", { name: "¿Eliminar borrador?" }));
+    await user.click(confirmation.getByRole("button", { name: "Cancelar" }));
+    expect(manualDrafts.removeInvoiceDraft).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: `Eliminar ${draft.name}` }));
+    confirmation = within(await screen.findByRole("dialog", { name: "¿Eliminar borrador?" }));
+    await user.click(confirmation.getByRole("button", { name: "Eliminar borrador" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "¿Eliminar borrador?" })).not.toBeInTheDocument());
+    expect(manualDrafts.removeInvoiceDraft).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: draft.id, version: 2 }));
+    await user.click(within(screen.getByRole("dialog", { name: "Cargar borrador" })).getByRole("button", { name: "Cerrar" }));
+    expect(stock).toHaveValue("3");
+    expect(screen.getByRole("button", { name: "Guardar borrador" })).toBeEnabled();
+  });
+
+  it("restores an existing draft without OCR and saves each row by draft version, preserving unrelated unsaved inputs", async () => {
+    setupCashBusiness();
+    const draft: manualDrafts.InvoiceDraftMeta = {
+      id: "db66994b-6aaa-4dc7-82ab-7590aa22db68", name: "Factura pendiente", version: 3,
+      updated_at: "2026-12-16T12:00:00Z", provider_name: "Distribuidora Central", folio: "RESTORE-MANUAL",
+      product_count: 2, file_name: "restore-manual.pdf", mime_type: "application/pdf",
+    };
+    const file = new File(["synthetic"], draft.file_name, { type: draft.mime_type });
+    const review = {
+      file, provider: { businessId: cashBusinessId, id: "8", name: draft.provider_name!, tax: 19 },
+      code: "RESTORE-MANUAL", total: 119, issueDate: "2026-12-12", category: cashCategory, reviewedPriceRules: null,
+      rows: mapExtractedItemsToRows([
+        ...syntheticAnalysis("RESTORE-MANUAL").data.items,
+        ...syntheticAnalysis("RESTORE-MANUAL", "SECOND").data.items,
+      ], [], [], 19),
+    };
+    vi.mocked(manualDrafts.useInvoiceDrafts).mockReturnValue({
+      data: { items: [draft], total: 1 }, isLoading: false, isFetching: false, isError: false,
+    } as unknown as ReturnType<typeof manualDrafts.useInvoiceDrafts>);
+    vi.mocked(manualDrafts.loadInvoiceDraft).mockResolvedValueOnce({
+      draft: { ...draft, snapshot: manualDrafts.toInvoiceDraftSnapshot(review) }, file, review,
+    });
+    vi.mocked(cashServices.getCashCategory).mockResolvedValueOnce({ ...cashCategory, is_active: false });
+    vi.mocked(cashServices.sendCashMutation).mockImplementationOnce(async (_, request_key) => ({
+      status: "committed", request_key, operation: "ocr_product_save",
+      result: { product_id: "20", draft: { id: draft.id, version: 4, product_count: 1, updated_at: draft.updated_at } },
+    }));
+    mockConfirmation();
+    renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    const loader = screen.getByRole("button", { name: "Cargar borrador" });
+    await waitFor(() => expect(loader).toBeEnabled());
+    await user.click(loader);
+    await user.click(screen.getByRole("button", { name: `Cargar ${draft.name}` }));
+    expect(await screen.findByTestId("invoice-row-0")).toBeVisible();
+    expect(screen.getByText(i18n.t("business:invoice_file_selected", { filename: file.name }))).toBeVisible();
+    expect(screen.getByRole("button", { name: "Actualizar borrador" })).toBeDisabled();
+    expect(businessServices.analyzeInvoice).not.toHaveBeenCalled();
+    expect(cashServices.getCashCategory).not.toHaveBeenCalled();
+    const remainingStock = within(screen.getByTestId("invoice-row-1")).getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") });
+    fireEvent.change(remainingStock, { target: { value: "5" } });
+    await confirmSave();
+    await waitFor(() => expect(screen.queryByText("Synthetic SYNTHETIC-NEW")).not.toBeInTheDocument());
+    expect(remainingStock).toHaveValue("5");
+    expect(screen.getByRole("button", { name: "Actualizar borrador" })).toBeEnabled();
+    expect(cashServices.sendCashMutation).toHaveBeenNthCalledWith(1, cashBusinessId, expect.any(String), expect.objectContaining({
+      operation: "ocr_product_save", fields: expect.objectContaining({ draft: { id: draft.id, version: 3, row_key: "legacy-0" } }),
+    }));
+
+    await confirmSave();
+    await waitFor(() => expect(screen.queryByTestId("invoice-row-0")).not.toBeInTheDocument());
+    expect(cashServices.sendCashMutation).toHaveBeenNthCalledWith(2, cashBusinessId, expect.any(String), expect.objectContaining({
+      operation: "ocr_product_save", fields: expect.objectContaining({
+        draft: { id: draft.id, version: 4, row_key: "legacy-1" },
+        item: expect.objectContaining({ stock_action: { mode: "add", quantity: 5 } }),
+      }),
+    }));
+    expect(manualDrafts.updateInvoiceDraft).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Actualizar borrador" })).not.toBeInTheDocument();
   });
 
   it("restores edits after a rejected confirmation and lets the operator discard them on a later visit", async () => {
@@ -478,18 +650,17 @@ describe("ProductInvoiceImport Component", () => {
     await selectProvider();
     await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "rejected.pdf", { type: "application/pdf" }));
     await user.click(screen.getByTestId("analyze-invoice-btn"));
-    const save = await screen.findByTestId("submit-invoice-products");
-    await waitFor(() => expect(save).toBeEnabled());
-    await user.click(save);
+    await confirmSave();
     await screen.findByText(i18n.t("business:invoice_ocr_draft.saved_after_rejection"));
-    fireEvent.change(screen.getByDisplayValue("DRAFT-REJECTED"), { target: { value: "DRAFT-CORRECTED" } });
+    await closeSave();
+    await editName("DRAFT-CORRECTED");
     initial.unmount();
 
     const reopened = renderWithClient(invoiceImporter);
     expect(screen.getByText(/Puedes retomar la revisión de rejected.pdf/)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Retomar borrador" }));
-    expect(screen.getByDisplayValue("DRAFT-CORRECTED")).toBeVisible();
-    expect(screen.getByDisplayValue("rejected.pdf")).toBeInTheDocument();
+    expect(screen.getByText("DRAFT-CORRECTED")).toBeVisible();
+    expect(screen.getByText(/Factura cargada: rejected.pdf/)).toBeInTheDocument();
     expect(cashServices.getCashReceipt).not.toHaveBeenCalled();
     expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
     expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
@@ -514,18 +685,19 @@ describe("ProductInvoiceImport Component", () => {
     vi.mocked(cashServices.getCashReceipt).mockImplementationOnce(async (_, request_key) => ({
       status: "unconfirmed", request_key,
     }));
+    vi.mocked(cashServices.getCashReceipt).mockImplementationOnce(async (_, request_key) => ({ status: "unconfirmed", request_key }));
     mockConfirmation();
     const invoiceImporter = <ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />;
     const initial = renderWithClient(invoiceImporter);
     await selectProvider();
     await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "pending.pdf", { type: "application/pdf" }));
     await user.click(screen.getByTestId("analyze-invoice-btn"));
-    const save = await screen.findByTestId("submit-invoice-products");
-    await waitFor(() => expect(save).toBeEnabled());
+    await screen.findByTestId("invoice-row-0");
     const row = within(screen.getByTestId("invoice-row-0"));
     expect(row.getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") })).toHaveValue("6");
-    await user.click(save);
+    await confirmSave();
     await screen.findByRole("button", { name: i18n.t("business:cash.receipt_check") });
+    await closeSave();
     const back = screen.getByRole("button", { name: i18n.t("business:back_to_catalog") });
     expect(back).toBeEnabled();
     await user.click(back);
@@ -534,15 +706,15 @@ describe("ProductInvoiceImport Component", () => {
 
     const reopened = renderWithClient(invoiceImporter);
     const [business, key, command] = vi.mocked(cashServices.sendCashMutation).mock.calls[0];
-    expect(command).toMatchObject({ operation: "invoice_ocr_confirm", fields: { items: [{
+    expect(command).toMatchObject({ operation: "ocr_product_save", fields: { item: {
       kind: "create", line: { quantity: 6 }, stock_action: { mode: "add", quantity: 6 },
-    }] } });
+    } } });
     await user.click(screen.getByRole("button", { name: "Retomar borrador" }));
     await waitFor(() => expect(cashServices.getCashReceipt).toHaveBeenCalledWith(business, key, command));
     expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
-    expect(screen.getByDisplayValue("DRAFT-PENDING")).toBeDisabled();
+    expect(within(screen.getByRole("dialog", { name: "Guardar producto" })).getByRole("button", { name: "Guardar producto" })).toBeDisabled();
     await user.click(await screen.findByRole("button", { name: i18n.t("business:cash.receipt_retry") }));
-    await waitFor(() => expect(mockOnSuccess).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.queryByTestId("invoice-row-0")).not.toBeInTheDocument());
     expect(vi.mocked(cashServices.sendCashMutation).mock.calls[1]).toEqual([business, key, command]);
     expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
     reopened.unmount();
@@ -622,23 +794,23 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(form.getByTestId("save-row-edit"));
     expect(form.getByText(i18n.t("business:invoice_validation_offer"))).toBeVisible();
     expect(form.getByRole("textbox", { name: "Código de barras" })).toHaveValue("00042");
-    fireEvent.change(form.getByRole("spinbutton", { name: /^Precio alternativo/ }), { target: { value: "0" } });
+    fireEvent.change(form.getByRole("textbox", { name: /^Precio alternativo/ }), { target: { value: "0,75" } });
     await user.click(form.getByRole("switch", { name: "Permitir ventas con stock 0" }));
     await user.click(form.getByRole("switch", { name: "Activo" }));
     await user.click(form.getByTestId("save-row-edit"));
     await waitForDraftReady();
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
 
-    await user.click(screen.getByTestId("submit-invoice-products"));
+    await confirmSave();
     await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalled());
     expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).toMatchObject({
-      fields: { invoice: { provider_id: "8" }, items: [{
+      fields: { provider_id: "8", item: {
         kind: "create", allow_zero_stock_sales: true,
         product: { barcode: "00042", measurement_unit: "kg", provider_id: "9", offer_price: 0, is_offer_enabled: true, is_active: false },
-      }] },
+      } },
     });
-    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).not.toHaveProperty("fields.items.0.product.is_publish");
-    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).not.toHaveProperty("fields.items.0.expected_publication_version");
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).not.toHaveProperty("fields.item.product.is_publish");
+    expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).not.toHaveProperty("fields.item.expected_publication_version");
   });
 
   it("keeps publication local until invoice confirmation and cancels unaccepted edits", async () => {
@@ -681,10 +853,10 @@ describe("ProductInvoiceImport Component", () => {
     expect(editor.getByRole("switch", { name: "Publicado" })).not.toBeChecked();
     await user.click(editor.getByTestId("cancel-row-edit"));
     await waitForDraftReady();
-    await user.click(screen.getByTestId("submit-invoice-products"));
+    await confirmSave();
     await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(1));
     expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).toMatchObject({
-      fields: { items: [{ kind: "update", product_id: "21", expected_version: 4, expected_publication_version: 9, product: { is_publish: false } }] },
+      fields: { item: { kind: "update", product_id: "21", expected_version: 4, expected_publication_version: 9, product: { is_publish: false } } },
     });
   });
 
@@ -724,16 +896,17 @@ describe("ProductInvoiceImport Component", () => {
       await user.click(editor.getByTestId("save-row-edit"));
       await waitForDraftReady();
     };
-    const submit = await screen.findByTestId("submit-invoice-products");
+    await screen.findByTestId("invoice-row-0");
     await unpublish();
-    await user.click(submit);
+    await confirmSave();
+    await screen.findByText(i18n.t("business:invoice_ocr_draft.saved_after_rejection"));
+    await closeSave();
     const review = await screen.findByRole("button", { name: i18n.t("business:publication.invoice_review_product") });
-    expect(submit).toBeDisabled();
+    expect(rowSave()).toBeNull();
     expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(1);
     expect(vi.mocked(cashServices.sendCashMutation).mock.calls[0][2]).toMatchObject({
-      fields: { items: [{ expected_version: 4, expected_publication_version: 9 }] },
+      fields: { item: { expected_version: 4, expected_publication_version: 9 } },
     });
-    expect(screen.getByDisplayValue("PUBLICATION-CONFLICT")).toBeInTheDocument();
 
     const editor = await openEditor();
     expect(editor.getByRole("switch", { name: "Publicado" })).not.toBeChecked();
@@ -742,13 +915,13 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(review);
     expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(1);
     await unpublish();
-    await user.click(submit);
+    await confirmSave();
 
     await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(2));
     const calls = vi.mocked(cashServices.sendCashMutation).mock.calls;
     expect(calls[1][1]).not.toBe(calls[0][1]);
     expect(calls[1][2]).toMatchObject({
-      fields: { items: [{ expected_version: 4, expected_publication_version: 11, product: { is_publish: false } }] },
+      fields: { item: { expected_version: 4, expected_publication_version: 11, product: { is_publish: false } } },
     });
   });
 
@@ -763,10 +936,10 @@ describe("ProductInvoiceImport Component", () => {
     const pencil = await screen.findByTestId("review-invoice-price-0");
     const row = screen.getByTestId("invoice-row-0");
     expect(within(row).getByText(/\$150/)).toBeInTheDocument();
-    expect(screen.getByTestId("submit-invoice-products")).toBeEnabled();
+    expect(rowSave()).toBeEnabled();
     await user.click(pencil);
-    const input = screen.getByRole("spinbutton", { name: new RegExp(`^${i18n.t("business:product_sale_price")}`) });
-    expect(input).toHaveValue(150);
+    const input = screen.getByRole("textbox", { name: new RegExp(`^${i18n.t("business:product_sale_price")}`) });
+    expect(input).toHaveValue("150");
     fireEvent.change(input, { target: { value: "199" } });
     await waitFor(() => expect(screen.getByTestId("save-invoice-price")).toBeEnabled());
     await user.click(screen.getByTestId("save-invoice-price"));
@@ -775,10 +948,10 @@ describe("ProductInvoiceImport Component", () => {
     expect(businessServices.createInvoiceWithFile).not.toHaveBeenCalled();
     expect(businessServices.bulkCreateProducts).not.toHaveBeenCalled();
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
-    await user.click(screen.getByTestId("submit-invoice-products"));
+    await confirmSave();
     await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledWith(cashBusinessId, expect.any(String), expect.objectContaining({
-      operation: "invoice_ocr_confirm",
-      fields: expect.objectContaining({ items: [expect.objectContaining({ product: expect.objectContaining({ alias: "Synthetic SYNTHETIC-NEW", sale_price: 200 }) })] }),
+      operation: "ocr_product_save",
+      fields: expect.objectContaining({ item: expect.objectContaining({ product: expect.objectContaining({ alias: "Synthetic SYNTHETIC-NEW", sale_price: 200 }) }) }),
     })));
   });
 
@@ -835,10 +1008,10 @@ describe("ProductInvoiceImport Component", () => {
     expect(stock()).toHaveValue("16");
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
 
-    await user.click(screen.getByTestId("submit-invoice-products"));
+    await confirmSave();
     await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledWith(cashBusinessId, expect.any(String), expect.objectContaining({
-      operation: "invoice_ocr_confirm",
-      fields: expect.objectContaining({ items: [expect.objectContaining({
+      operation: "ocr_product_save",
+      fields: expect.objectContaining({ item: expect.objectContaining({
         line_cost_divisor: 2,
         line_stock_multiplier: 4,
         ocr_price_division: { divisor: 2, fields: ["sale_price", "cost_price"] },
@@ -846,7 +1019,7 @@ describe("ProductInvoiceImport Component", () => {
         stock_action: { mode: "add", quantity: 16 },
         line: expect.objectContaining({ cost_price: 100, quantity: 4 }),
         product: expect.objectContaining({ cost_price: 50, cost_price_tax: 119, sale_price: 80 }),
-      })] }),
+      }) }),
     })));
   });
 
@@ -874,18 +1047,16 @@ describe("ProductInvoiceImport Component", () => {
     expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(1);
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
 
-    const save = screen.getByTestId("submit-invoice-products");
-    await waitFor(() => expect(save).toBeEnabled());
-    await user.click(save);
+    await confirmSave();
     await waitFor(() => expect(cashServices.sendCashMutation).toHaveBeenCalledWith(cashBusinessId, expect.any(String), expect.objectContaining({
-      operation: "invoice_ocr_confirm",
-      fields: expect.objectContaining({ items: [expect.objectContaining({
+      operation: "ocr_product_save",
+      fields: expect.objectContaining({ item: expect.objectContaining({
         kind: "update",
         product_id: "12",
         line: expect.objectContaining({ quantity: 1 }),
         stock_action: { mode: "add", quantity: 4 },
         line_stock_multiplier: 4,
-      })] }),
+      }) }),
     })));
   });
 
@@ -898,14 +1069,13 @@ describe("ProductInvoiceImport Component", () => {
     await selectProvider();
     await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
     await user.click(screen.getByTestId("analyze-invoice-btn"));
-    const save = await screen.findByTestId("submit-invoice-products");
-    expect(save).toBeDisabled();
+    await screen.findByTestId("invoice-row-0");
+    expect(rowSave()).toBeNull();
     expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
     expect(businessServices.createInvoiceWithFile).not.toHaveBeenCalled();
     expect(businessServices.bulkCreateProducts).not.toHaveBeenCalled();
     expect(businessServices.bulkUpdateProducts).not.toHaveBeenCalled();
     expect(within(screen.getByTestId("invoice-row-0")).getByText("Preserved catalog alias")).toBeInTheDocument();
-    expect(screen.getByDisplayValue("PREVALIDATE")).toBeInTheDocument();
   });
   it("keeps a blocked Gemini selection and its file, and checks availability without starting OCR", async () => {
     const selected = { id: "blocked-instance", key: "gemini", name: "Synthetic Gemini selected", mode: "agentic", is_active: true,
@@ -982,7 +1152,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(businessServices.verifyIaProviders).toHaveBeenCalledTimes(3);
     expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
   });
-  it("blocks an open manual match when its parent business changes without remounting the scope guard", async () => {
+  it("closes an open manual match and removes the previous review after the business changes", async () => {
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce({ business_id: 'biz-123', provider_id: 'prov-1', code: 'SYNTHETIC-SCOPE', total_amount: 100,
       data: { items: [{ code: 'INV-SCOPE', name: 'Synthetic invoice', quantity: 1, cost_price: 100, cost_price_tax: 119 }] } });
     const client = createTestQueryClient();
@@ -995,8 +1165,8 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(screen.getByRole('menuitem', { name: 'Vincular con un producto existente' }));
     expect(screen.getByRole('dialog')).toBeVisible();
     view.rerender(page('another-business'));
-    expect(screen.getByText('La sesión o el negocio cambió. Cierra esta ventana y vuelve a seleccionar el producto.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Preparar actualización' })).toBeDisabled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('invoice-row-0')).not.toBeInTheDocument();
     expect(businessServices.createInvoiceWithFile).not.toHaveBeenCalled();
     expect(businessServices.bulkUpdateProducts).not.toHaveBeenCalled();
   });
@@ -1058,24 +1228,25 @@ describe("ProductInvoiceImport Component", () => {
     const file = new File(["synthetic"], "synthetic-draft.pdf", { type: "application/pdf" });
     await user.upload(screen.getByTestId("invoice-file-input"), file);
     await user.click(screen.getByTestId("analyze-invoice-btn"));
-    await screen.findByDisplayValue("BASE-DRAFT");
-    fireEvent.change(screen.getByTestId("invoice-code-field").querySelector("input")!, { target: { value: "MY-LOCAL-DRAFT" } });
+    await screen.findByTestId("invoice-row-0");
+    await editName("MY-LOCAL-DRAFT");
     await user.click(screen.getByTestId("analyze-invoice-btn"));
+    await user.click(within(await screen.findByRole("dialog", { name: "Cambios sin guardar" })).getByRole("button", { name: "Continuar" }));
     await waitFor(() => expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(2));
     await user.click(screen.getByTestId("cancel-invoice-analysis-btn"));
     expect(vi.mocked(businessServices.analyzeInvoice).mock.calls[1][0].signal?.aborted).toBe(true);
-    expect(screen.getByDisplayValue("MY-LOCAL-DRAFT")).toBeVisible();
-    expect(screen.getAllByText("Synthetic SYNTHETIC-NEW")[0]).toBeVisible();
+    expect(screen.getByText("MY-LOCAL-DRAFT")).toBeVisible();
     await user.click(screen.getByTestId("analyze-invoice-btn"));
+    await user.click(within(await screen.findByRole("dialog", { name: "Cambios sin guardar" })).getByRole("button", { name: "Continuar" }));
     await waitFor(() => expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(3));
     await act(async () => { late.resolve(syntheticAnalysis("LATE-OLD", "OLD-ROW")); await late.promise; });
     expect(screen.queryByDisplayValue("LATE-OLD")).not.toBeInTheDocument();
-    expect(screen.getByDisplayValue("MY-LOCAL-DRAFT")).toBeVisible();
+    expect(screen.getByText("MY-LOCAL-DRAFT")).toBeVisible();
     expect(screen.getByTestId("analyze-invoice-btn")).toBeDisabled();
     expect(within(screen.getByTestId("analysis-console")).getByText("Analizando")).toBeVisible();
     expect(screen.queryByTestId("retry-analyze-btn")).not.toBeInTheDocument();
     await act(async () => { current.resolve(syntheticAnalysis("CURRENT-RESULT", "CURRENT-ROW")); await current.promise; });
-    expect(await screen.findByDisplayValue("CURRENT-RESULT")).toBeVisible();
+    await screen.findAllByText("Synthetic CURRENT-ROW");
     expect(screen.getAllByText("Synthetic CURRENT-ROW")[0]).toBeVisible();
     expect(screen.queryByText("Synthetic OLD-ROW")).not.toBeInTheDocument();
     expect(vi.mocked(businessServices.analyzeInvoice).mock.calls[2][0].file).toBe(file);
@@ -1091,11 +1262,11 @@ describe("ProductInvoiceImport Component", () => {
     await selectProvider();
     await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic-history.pdf", { type: "application/pdf" }));
     await user.click(screen.getByTestId("analyze-invoice-btn"));
-    await screen.findByDisplayValue("BEFORE-HISTORY");
+    await screen.findByTestId("invoice-row-0");
     await user.click(screen.getByTestId("analyze-invoice-btn"));
     await waitFor(() => expect(businessServices.getProductLogs).toHaveBeenCalledOnce());
     expect(within(screen.getByTestId("analysis-console")).getByText("Preparando borrador")).toBeVisible();
-    expect(screen.getByDisplayValue("BEFORE-HISTORY")).toBeDisabled();
+    expect(screen.getByTestId("invoice-row-actions-0")).toBeDisabled();
     expect(screen.queryByDisplayValue("SHOULD-NOT-APPLY")).not.toBeInTheDocument();
     expect(screen.getByTestId("invoice-file-input")).toBeDisabled();
     expect(screen.getByTestId("analyze-invoice-btn")).toBeDisabled();
@@ -1104,7 +1275,7 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(screen.getByTestId("cancel-invoice-analysis-btn"));
     expect(vi.mocked(businessServices.getProductLogs).mock.calls[0][1]?.aborted).toBe(true);
     await act(async () => { history.resolve({ data: [], meta: { page: 1, limit: 25, total_items: 0, total_pages: 0 } }); await history.promise; });
-    expect(screen.getByDisplayValue("BEFORE-HISTORY")).toBeEnabled();
+    expect(screen.getByTestId("invoice-row-actions-0")).toBeEnabled();
     expect(screen.queryByDisplayValue("SHOULD-NOT-APPLY")).not.toBeInTheDocument();
     expect(screen.getAllByText("Synthetic SYNTHETIC-NEW")[0]).toBeVisible();
     expect(within(screen.getByTestId("analysis-console")).getByText("Espera cancelada")).toBeVisible();
@@ -1268,7 +1439,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(screen.getByTestId("analyze-invoice-btn")).toBeInTheDocument();
   });
 
-  it("analyzes invoice, displays provisional table with red dot sorted to top and blocks save", async () => {
+  it("analyzes invoice, displays provisional table with red dot sorted to top and exposes Save only for the green row", async () => {
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce({
       business_id: "biz-123",
       provider_id: "prov-1",
@@ -1314,23 +1485,15 @@ describe("ProductInvoiceImport Component", () => {
     const analyzeBtn = screen.getByTestId("analyze-invoice-btn");
     await user.click(analyzeBtn);
 
-    await waitFor(() => {
-      expect(screen.getByTestId("invoice-code-field")).toBeInTheDocument();
-    });
-
-    expect(screen.getByDisplayValue("FAC-9988")).toBeInTheDocument();
+    await screen.findByTestId("invoice-row-0");
+    expect(screen.queryByTestId("invoice-code-field")).not.toBeInTheDocument();
 
     // Red dot row is sorted at index 0 (Adaptador USB-C)
     expect(screen.getByTestId("error-dot-0")).toBeInTheDocument();
     expect(screen.getByTestId("valid-dot-1")).toBeInTheDocument();
 
-    // The save button MUST be disabled because of errors
-    await waitForDraftReady();
-    const saveBtn = screen.getByTestId("submit-invoice-products");
-    expect(saveBtn).toBeDisabled();
-    expect(
-      screen.getByText(/No se puede guardar hasta que todas las filas tengan indicador verde/i)
-    ).toBeInTheDocument();
+    expect(rowSave()).toBeNull();
+    expect(rowSave(1)).toBeEnabled();
   });
 
   it("allows editing an invalid row to fix the error, enabling the save button", async () => {
@@ -1390,8 +1553,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(screen.getByTestId("valid-dot-0")).toBeInTheDocument();
     await waitForDraftReady();
     await waitFor(() => expect(screen.getByTestId("valid-dot-0")).toBeInTheDocument());
-    const saveBtn = screen.getByTestId("submit-invoice-products");
-    expect(saveBtn).not.toBeDisabled();
+    expect(rowSave()).toBeEnabled();
   });
 
   it("keeps the file and draft through an uncertain confirmation and only retries the exact intent", async () => {
@@ -1401,6 +1563,7 @@ describe("ProductInvoiceImport Component", () => {
     vi.mocked(cashServices.getCashReceipt).mockImplementationOnce(async (_, request_key) => ({
       status: "unconfirmed", request_key,
     }));
+    vi.mocked(cashServices.getCashReceipt).mockImplementationOnce(async (_, request_key) => ({ status: "unconfirmed", request_key }));
     mockConfirmation();
 
     renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
@@ -1408,8 +1571,7 @@ describe("ProductInvoiceImport Component", () => {
     const file = new File(["synthetic PDF"], "invoice.pdf", { type: "application/pdf" });
     await user.upload(screen.getByTestId("invoice-file-input"), file);
     await user.click(screen.getByTestId("analyze-invoice-btn"));
-    const save = await screen.findByTestId("submit-invoice-products");
-    await waitFor(() => expect(save).toBeEnabled());
+    await screen.findByTestId("invoice-row-0");
     const stockAmountName = i18n.t("business:ocr_stock_amount");
     const row = await screen.findByTestId("invoice-row-0");
     expect(within(row).getByRole("textbox", { name: stockAmountName })).toHaveValue("1");
@@ -1439,27 +1601,24 @@ describe("ProductInvoiceImport Component", () => {
     await user.type(stock, "0");
     expect(within(row).getByRole("button", { name: /Reemplazar el stock/ })).toBeInTheDocument();
     expect(within(row).getByText(/Saldo resultante: 0/)).toBeInTheDocument();
-    await user.click(save);
+    await confirmSave();
 
     const check = await screen.findByRole("button", { name: i18n.t("business:cash.receipt_check") });
-    expect(save).toBeDisabled();
+    expect(within(screen.getByRole("dialog", { name: "Guardar producto" })).getByRole("button", { name: "Guardar producto" })).toBeDisabled();
     expect(screen.getByTestId("invoice-file-input")).toBeDisabled();
-    expect(screen.getByDisplayValue("FAC-RETRY")).toBeDisabled();
-    expect(screen.getByDisplayValue("invoice.pdf")).toBeInTheDocument();
+    expect(screen.getByText(/Factura cargada: invoice.pdf/)).toBeInTheDocument();
     expect(mockOnSuccess).not.toHaveBeenCalled();
     await user.click(check);
     const [business, requestKey, command] = vi.mocked(cashServices.sendCashMutation).mock.calls[0];
     expect(cashServices.getCashReceipt).toHaveBeenCalledWith(business, requestKey, command);
-    expect(command).toMatchObject({ operation: "invoice_ocr_confirm",
-      fields: { invoice: { provider_id: "8", code: "FAC-RETRY" }, items: [{
+    expect(command).toMatchObject({ operation: "ocr_product_save",
+      fields: { provider_id: "8", item: {
         kind: "create", line: { quantity: 1 }, allow_zero_stock_sales: true, stock_action: { mode: "replace", quantity: 0 },
-      }] } });
-    if (command.operation !== "invoice_ocr_confirm") throw new Error("Wrong confirmation command");
-    expect(command.file).toBe(file);
-    expect(command.fields.invoice).not.toHaveProperty("issue_date");
-    expect(command.fields.invoice).not.toHaveProperty("cash_category_id");
+      } } });
+    expect(command).not.toHaveProperty("file");
+    expect(command).not.toHaveProperty("fields.invoice");
     await user.click(await screen.findByRole("button", { name: i18n.t("business:cash.receipt_retry") }));
-    await waitFor(() => expect(mockOnSuccess).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByTestId("invoice-row-0")).not.toBeInTheDocument());
     expect(vi.mocked(cashServices.sendCashMutation).mock.calls[1]).toEqual([business, requestKey, command]);
     expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(1);
     expect(businessServices.createInvoiceWithFile).not.toHaveBeenCalled();
@@ -1489,90 +1648,75 @@ describe("ProductInvoiceImport Component", () => {
     const file = new File(["synthetic PDF"], "concurrent.pdf", { type: "application/pdf" });
     await user.upload(screen.getByTestId("invoice-file-input"), file);
     await user.click(screen.getByTestId("analyze-invoice-btn"));
-    const save = await screen.findByTestId("submit-invoice-products");
-    await waitFor(() => expect(save).toBeEnabled());
+    await screen.findByTestId("invoice-row-0");
     const stock = within(screen.getByTestId("invoice-row-0")).getByRole("textbox", { name: i18n.t("business:ocr_stock_amount") });
     expect(stock).toHaveValue("1");
     await user.clear(stock);
     await user.type(stock, "1,125");
     expect(screen.getByText(/Saldo resultante: 11,125/)).toBeInTheDocument();
-    fireEvent.change(screen.getByDisplayValue("FAC-CAS"), { target: { value: "FAC-CAS-REVIEWED" } });
-    await user.click(save);
+    await confirmSave();
 
     await waitFor(() => expect(businessServices.getProducts).toHaveBeenCalledTimes(2));
-    expect(save).toBeDisabled();
-    expect(screen.getByDisplayValue(file.name)).toBeInTheDocument();
-    expect(screen.getByDisplayValue("FAC-CAS-REVIEWED")).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog", { name: "Guardar producto" })).getByRole("button", { name: "Guardar producto" })).toBeDisabled();
+    expect(screen.getByText(i18n.t("business:invoice_file_selected", { filename: file.name }))).toBeInTheDocument();
     expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(1);
     expect(mockOnSuccess).not.toHaveBeenCalled();
     refreshedCatalog.resolve({
       data: [{ ...catalogProduct, name: "Updated catalog product", version: 8, stock: 8 }],
       meta: cashPage,
     });
+    await closeSave();
     const accept = await screen.findByRole("button", { name: i18n.t("business:cash.ocr_use_reviewed_product") });
     expect(screen.getByText(/Updated catalog product/)).toBeInTheDocument();
     expect(screen.getByText(/^Saldo guardado: 8$/)).toBeInTheDocument();
-    expect(save).toBeDisabled();
+    expect(rowSave()).toBeNull();
     await user.click(accept);
-    await waitFor(() => expect(save).toBeEnabled());
+    await waitFor(() => expect(rowSave()).toBeEnabled());
     expect(stock).toHaveValue("1,125");
     expect(screen.getByText(/Saldo resultante: 9,125/)).toBeInTheDocument();
-    await user.click(save);
-    await waitFor(() => expect(mockOnSuccess).toHaveBeenCalledTimes(1));
+    await confirmSave();
+    await waitFor(() => expect(screen.queryByTestId("invoice-row-0")).not.toBeInTheDocument());
 
     const [, oldKey, oldCommand] = vi.mocked(cashServices.sendCashMutation).mock.calls[0];
     const [, newKey, newCommand] = vi.mocked(cashServices.sendCashMutation).mock.calls[1];
     expect(newKey).not.toBe(oldKey);
-    expect(oldCommand).toMatchObject({ fields: { items: [{ product_id: "21", expected_version: 7, stock_action: { mode: "add", quantity: 1.125 } }] } });
-    expect(newCommand).toMatchObject({ operation: "invoice_ocr_confirm", fields: {
-      invoice: { code: "FAC-CAS-REVIEWED" },
-      items: [{ product_id: "21", expected_version: 8, stock_action: { mode: "add", quantity: 1.125 } }],
+    expect(oldCommand).toMatchObject({ fields: { item: { product_id: "21", expected_version: 7, stock_action: { mode: "add", quantity: 1.125 } } } });
+    expect(newCommand).toMatchObject({ operation: "ocr_product_save", fields: {
+      provider_id: "8",
+      item: { product_id: "21", expected_version: 8, stock_action: { mode: "add", quantity: 1.125 } },
     } });
-    expect(newCommand.operation === "invoice_ocr_confirm" && newCommand.file).toBe(file);
+    expect(newCommand).not.toHaveProperty("file");
     expect(businessServices.analyzeInvoice).toHaveBeenCalledTimes(1);
   });
 
-  it("creates and selects a category, preserves the review, and requires the missing civil date", async () => {
+  it("saves a product without invoice fields and keeps the other pending row", async () => {
     setupCashBusiness();
-    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("FAC-CASH"));
-    vi.mocked(cashServices.sendCashMutation).mockImplementationOnce(async (_, request_key) => ({
-      status: "committed", request_key, operation: "category_create", result: { category: cashCategory },
-    }));
+    const analysis = syntheticAnalysis("FAC-CASH");
+    analysis.data.items.push({ ...analysis.data.items[0], code: "SECOND", name: "Segundo producto" });
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(analysis);
     mockConfirmation();
     renderWithClient(<ProductInvoiceImport businessId={cashBusinessId} onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
     await selectProvider();
-    const file = new File(["synthetic PDF"], "categorised.pdf", { type: "application/pdf" });
-    await user.upload(screen.getByTestId("invoice-file-input"), file);
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "source.pdf", { type: "application/pdf" }));
     await user.click(screen.getByTestId("analyze-invoice-btn"));
-    const save = await screen.findByTestId("submit-invoice-products");
-    const addCategory = screen.getByRole("button", { name: i18n.t("business:cash.category_add") });
-    await waitFor(() => expect(addCategory).toBeEnabled());
-    await user.click(addCategory);
-    const dialog = await screen.findByRole("dialog");
-    await user.type(within(dialog).getByRole("textbox", { name: new RegExp(i18n.t("business:cash.category_name")) }), cashCategory.name);
-    await user.type(within(dialog).getByRole("textbox", { name: new RegExp(i18n.t("business:description_label")) }), cashCategory.description);
-    await user.click(within(dialog).getByRole("button", { name: i18n.t("core:save") }));
-    await waitForDraftReady();
-    expect(screen.getByDisplayValue("FAC-CASH")).toBeInTheDocument();
-    expect(screen.getByDisplayValue(file.name)).toBeInTheDocument();
-    expect(save).toBeDisabled();
-    expect(cashServices.sendCashMutation).toHaveBeenCalledTimes(1);
+    await screen.findByTestId("invoice-row-1");
+    expect(screen.queryByTestId("invoice-date-field")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("invoice-total-field")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("invoice-code-field")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: i18n.t("business:cash.category_add") })).not.toBeInTheDocument();
 
-    const date = screen.getByTestId("invoice-date-field").querySelector("input");
-    expect(date).toHaveValue("");
-    fireEvent.change(date!, { target: { value: "2026-02-29" } });
-    expect(save).toBeDisabled();
-    fireEvent.change(date!, { target: { value: "2024-02-29" } });
-    await waitFor(() => expect(save).toBeEnabled());
-    await user.click(save);
-    await waitFor(() => expect(mockOnSuccess).toHaveBeenCalledTimes(1));
-    expect(cashServices.sendCashMutation).toHaveBeenLastCalledWith(cashBusinessId, expect.any(String), expect.objectContaining({
-      operation: "invoice_ocr_confirm",
-      file,
-      fields: expect.objectContaining({ invoice: {
-        provider_id: "8", code: "FAC-CASH", total_amount: 119, issue_date: "2024-02-29", cash_category_id: cashCategory.id,
-      } }),
-    }));
+    await user.click(rowSave()!);
+    expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
+    await closeSave();
+    await confirmSave();
+    await waitFor(() => expect(screen.queryByText("Synthetic SYNTHETIC-NEW")).not.toBeInTheDocument());
+    expect(screen.getAllByText("Segundo producto")[0]).toBeVisible();
+    expect(rowSave()).toBeEnabled();
+    expect(cashServices.sendCashMutation).toHaveBeenCalledOnce();
+    expect(cashServices.sendCashMutation).toHaveBeenCalledWith(cashBusinessId, expect.any(String), {
+      operation: "ocr_product_save",
+      fields: { provider_id: "8", item: expect.objectContaining({ kind: "create" }) },
+    });
   });
 
   it("renders image preview inside dropzone for images, PDF icon for PDFs, and overwrites when a new file is uploaded", async ({ onTestFinished }) => {
@@ -1668,35 +1812,36 @@ describe("ProductInvoiceImport Component", () => {
     const saleInput = screen.getByTestId("edit-field-sale").querySelector("input")!;
 
     // Initial values
-    expect(costInput).toHaveValue(1000);
+    expect(costInput).toHaveValue("1000");
     expect(taxRateInput).toHaveValue(19);
-    expect(costTaxInput).toHaveValue(1190);
+    expect(costTaxInput).toHaveValue("1190");
     expect(screen.queryByTestId("edit-field-margin")).not.toBeInTheDocument();
-    expect(saleInput).toHaveValue(1550);
+    expect(saleInput).toHaveValue("1550");
 
     // 1. Changing cost recalculates gross cost, preserving the editable sale price
     await user.clear(costInput);
-    await user.type(costInput, "2000");
-    expect(costTaxInput).toHaveValue(2380);
-    expect(saleInput).toHaveValue(1550);
+    await user.type(costInput, "2.000,75");
+    expect(costTaxInput).toHaveValue("2380");
+    expect(saleInput).toHaveValue("1550");
 
     // 2. Changing tax rate recalculates gross cost, preserving the editable sale price
     await user.clear(taxRateInput);
     await user.type(taxRateInput, "10");
-    expect(costTaxInput).toHaveValue(2200);
-    expect(saleInput).toHaveValue(1550);
+    expect(costInput).toHaveValue("2000");
+    expect(costTaxInput).toHaveValue("2200");
+    expect(saleInput).toHaveValue("1550");
 
     // 3. Changing gross cost recalculates net cost, preserving the editable sale price
     await user.clear(costTaxInput);
     await user.type(costTaxInput, "3300");
-    expect(costInput).toHaveValue(3000);
-    expect(saleInput).toHaveValue(1550);
+    expect(costInput).toHaveValue("3000");
+    expect(saleInput).toHaveValue("1550");
 
     // 4. Changing sale price preserves costs
     await user.clear(saleInput);
     await user.type(saleInput, "4950");
-    expect(costInput).toHaveValue(3000);
-    expect(costTaxInput).toHaveValue(3300);
+    expect(costInput).toHaveValue("3000");
+    expect(costTaxInput).toHaveValue("3300");
 
     // 5. Save changes
     await user.click(screen.getByTestId("save-row-edit"));
@@ -1734,7 +1879,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(within(row).queryByRole("textbox", { name: i18n.t("business:ocr_stock_amount") })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Disponibilidad" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /cantidad de la factura y disponibilidad/ })).not.toBeInTheDocument();
-    expect(screen.getByDisplayValue("FAC-DETAILS")).toBeInTheDocument();
+    expect(screen.getByTestId("invoice-results-section")).toBeInTheDocument();
     expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
     expect(businessServices.createInvoiceWithFile).not.toHaveBeenCalled();
     expect(businessServices.bulkUpdateProducts).not.toHaveBeenCalled();
@@ -1990,7 +2135,7 @@ describe("ProductInvoiceImport Component", () => {
     await waitFor(() => {
       expect(screen.getByTestId("invoice-results-section")).toBeInTheDocument();
     });
-    expect(screen.getByDisplayValue("FAC-RETRY-OK")).toBeInTheDocument();
+    expect(screen.getByTestId("invoice-results-section")).toBeInTheDocument();
     expect(screen.getAllByText("Producto Reintentado")[0]).toBeInTheDocument();
   });
 
@@ -2057,7 +2202,7 @@ describe("ProductInvoiceImport Component", () => {
     await waitFor(() => {
       expect(screen.getByTestId("invoice-results-section")).toBeInTheDocument();
     });
-    expect(screen.getByDisplayValue("FAC-MISTRAL-001")).toBeInTheDocument();
+    expect(screen.getByTestId("invoice-results-section")).toBeInTheDocument();
   });
 
   it("disables the analyze button when selected provider has can_use_model=false", async () => {

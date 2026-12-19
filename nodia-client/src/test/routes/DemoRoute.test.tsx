@@ -27,6 +27,7 @@ vi.mock("../../demo/demoStorage", async (importOriginal) => ({
   readDemoWorkspace: vi.fn(),
 }));
 vi.mock("../../modules/nodiaAi/pages/NodiaAI", () => ({ default: () => <p>Private chat</p> }));
+vi.mock("../../modules/generalSettings/pages/EcommerceSettings", () => ({ default: () => <p>Private Ecommerce</p> }));
 vi.mock("../../modules/finances/pages/DemoPersonalFinance", () => ({ default: () => <h1>Local finance</h1> }));
 vi.mock("../../modules/finances/pages/PersonalFinance", () => ({ default: () => <h1>Private finance</h1> }));
 vi.mock("../../modules/business/pages/DemoBusiness", () => ({ default: () => <h1>Local business</h1> }));
@@ -159,6 +160,7 @@ describe("public demo route boundary", () => {
     ["/nodia-teacher/new", "/nodia-teacher/new", "/nodia-teacher/new"],
     ["/nodia-teacher/private-plan", "/nodia-teacher/private-plan", "/nodia-teacher"],
     ["/ai-providers", "/ai-providers", "/ai-providers"],
+    ["/ecommerce-settings", "/ecommerce-settings", "/ecommerce-settings"],
     ["/notifications", "/notifications", "/notifications"],
   ])("opens %s as a preview and offers a safe return", async (url, pathname, target) => {
     openRoute(url);
@@ -177,8 +179,11 @@ describe("public demo route boundary", () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
-  it("checks actual module access after signing in from the preview", async () => {
-    openRoute("/nodia-ai");
+  it.each([
+    ["/nodia-ai", "Private chat"],
+    ["/ecommerce-settings", "Private Ecommerce"],
+  ])("checks actual module access after signing in from %s", async (path, privateSurface) => {
+    openRoute(path);
     await userEvent.click(await screen.findByRole("link", { name: "Iniciar sesión" }));
     await screen.findByRole("heading", { name: "Login fixture" });
 
@@ -186,7 +191,7 @@ describe("public demo route boundary", () => {
       useAuthStore.getState().login({ token: "synthetic", expiresAt: Date.now() + 900_000, user: { id: "visitor-test", name: "Synthetic visitor" } });
     });
     await waitFor(() => expect(memory.state.location.pathname).toBe("/"));
-    expect(screen.queryByText("Private chat")).not.toBeInTheDocument();
+    expect(screen.queryByText(privateSurface)).not.toBeInTheDocument();
     expect(transport).toHaveBeenCalledOnce();
     expect(transport.mock.calls[0][0].url).toContain("/authorization/context");
   });

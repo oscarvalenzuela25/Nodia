@@ -1101,8 +1101,10 @@ detección usa nombres del perfil, términos habituales y listas
 explícitas de la oferta. Se puede añadir una tecnología aunque la
 detección la omita. Para incluir una tecnología nueva, la persona
 confirma fuente y uso. **Para estudiar** conserva un recordatorio
-en la revisión. El documento incluye las tecnologías marcadas y los
-aportes confirmados pertinentes. La selección se guarda en la misma
+en la revisión. El documento incluye las tecnologías marcadas y presenta
+la evidencia incluida en **Conocimientos adicionales** en español o
+**Additional knowledge** en inglés. Los PDF ya archivados conservan los
+bytes y la huella de su revisión. La selección se guarda en la misma
 revisión que la evidencia y se conserva al editar con IA o abrir una
 copia de la versión guardada.
 
@@ -1405,7 +1407,9 @@ marca `1794550000000`. [ADR-131](../architecture/decisions/ADR-131-localized-and
   La plantilla cambia las fuentes en la web. El PDF usa el formato
   verificado asociado a la plantilla elegida. `default-language=es|en`
   abre el idioma solicitado cuando existe. El conmutador se muestra
-  con dos variantes.
+  con dos variantes. En **CV guardados**, **Ver CV publicado** abre el
+  enlace vigente de la fila en otra pestaña con el idioma principal guardado.
+  La acción se ofrece en la tabla y en las acciones de la tarjeta móvil.
 
 **Referencia Codex.** La persona aplica la selección explícita antes de
 iniciar y cada ejecución conserva el modelo y esfuerzo de su solicitud.

@@ -12,13 +12,16 @@ export class ApiTextGenerationService extends AiGenerationPort {
     @Inject(NODIA_AI_RUNTIME_POLICY) private readonly policy:NodiaAiRuntimePolicy){super();}
   measure(prompt:string){return {utf8Bytes:Buffer.byteLength(prompt,'utf8'),maximumUtf8Bytes:Math.min(131072,this.policy.results.assembled_context_utf8_bytes)};}
   async execute(context:AiGenerationExecutionContext,signal:AbortSignal){
-    const measured=this.measure(context.prompt);
-    if(!context.prompt.trim()||measured.utf8Bytes>measured.maximumUtf8Bytes||context.selection.mode!=='api_key') throw Error('teacher:adapter_unqualified');
+    const systemPrompt = context.systemPrompt;
+    const measured = this.measure(systemPrompt ? systemPrompt + '\n\n' + context.prompt : context.prompt);
+    if (!context.prompt.trim() || (systemPrompt !== undefined && !systemPrompt.trim()) ||
+        measured.utf8Bytes > measured.maximumUtf8Bytes || context.selection.mode !== 'api_key')
+      throw Error('teacher:adapter_unqualified');
     const config=await this.credentials.configuration(context.selection);
     if(config.configurationGeneration!==context.configurationGeneration||config.sessionGeneration!==context.sessionGeneration||config.resourceKey!==context.resourceKey) throw Error('teacher:configuration_changed');
     const secret=await this.credentials.secret(context.selection,config);
     const boundedPolicy={...this.policy,budget:{...this.policy.budget,provider_dispatches_per_run:1},results:{...this.policy.results,assistant_text_utf8_bytes:32768,json_depth:12,json_collection_items:128}};
-    const text=await executeApiChat({provider:config.providerKey,secret,policy:boundedPolicy,signal,
+    const text=await executeApiChat({provider:config.providerKey,secret,policy:boundedPolicy,signal,systemInstruction:systemPrompt,
       beforeExchange:()=>context.beforeExchange(),request:{attemptId:context.operationId,selection:context.selection,
         canonicalPrompt:context.prompt,deadlineAt:context.deadlineAt,resourceKey:context.resourceKey,
         configurationGeneration:context.configurationGeneration,sessionGeneration:context.sessionGeneration,

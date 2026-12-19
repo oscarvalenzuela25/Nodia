@@ -1,3 +1,4 @@
+import type { CashScope } from "./cashTypes";
 import type { GetBusinessesParams } from "./types";
 
 export const normalizeProductParams = (
@@ -65,3 +66,5 @@ export const productLogKeys = {
   list: (params?: import("./types").GetProductLogsParams) =>
     [...productLogKeys.all, "list", params] as const,
 };
+export const businessOcrDraftListKey = ({ actorId, sessionVersion, businessId }: CashScope) =>
+  ["business-ocr-drafts", actorId, sessionVersion, businessId] as const;

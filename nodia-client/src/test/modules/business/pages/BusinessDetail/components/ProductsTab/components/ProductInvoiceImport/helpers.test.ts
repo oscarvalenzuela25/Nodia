@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyInvoicePriceDivision, bindInvoiceRow, canBindInvoiceProduct, invoicePriceDivisionFields, invoicePublicationNeedsReview, invoiceRowForMatch, mapExtractedItemsToRows, stageInvoicePriceDivision, validateInvoiceRows, reviewInvoiceAlias, reviewInvoiceSalePrice, invoiceAliasNeedsReview, invoiceRowEditPrice, updateInvoiceProductRevision } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers';
+import { firstInvoiceRowIssue, parseInvoiceMoneyInput } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/helpers';
 import { invoiceConfirmationItem, prepareInvoiceConfirmation } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceOcrConfirmation';
 import { evaluateInvoiceStock, invoiceStockQuantity, multiplyInvoiceStockQuantity, observeInvoiceStock, setInvoiceStockTracking, stageInvoiceStockMultiplier } from '../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/invoiceStock';
 import type { ProductEntity } from '../../../../../../../../../modules/business/infrastructure/types';
@@ -42,6 +43,49 @@ const product: ProductEntity = { id: '12', business_id: 'business', provider_id:
   barcode: '000123', offer_price: 950, is_offer_enabled: true, measurement_unit: 'kg' };
 const invoice = { providerId: '9', code: '  Folio ', total: 119, issueDate: '' };
 const sourceRow = () => mapExtractedItemsToRows([{ code: 'INV-9', name: 'Invoice label', quantity: 6, cost_price: 900, cost_price_tax: 1071 }], [])[0];
+
+describe('OCR prices and direct row correction', () => {
+  it.each([
+    ['1.250,90', 'es', 1250],
+    ['1,250.90', 'en', 1250],
+    ['1.250', 'es', 1250],
+    ['1,250', 'en', 1250],
+    ['0,50', 'es', 0],
+    ['0.500', 'es', 0],
+    ['0', 'es', 0],
+    ['2147483647', 'es', 2147483647],
+  ] as const)('normalizes a fixed-point price %s in %s', (value, language, expected) => {
+    expect(parseInvoiceMoneyInput(value, language)).toBe(expected);
+  });
+
+  it.each(['', ' ', '-0,1', '1e3', '1250,5c', '1.2.3', '2147483648'])('keeps an invalid or absent price %j invalid', value => {
+    expect(parseInvoiceMoneyInput(value)).toBeNaN();
+  });
+
+  it('truncates provider unit prices before the usual calculations and keeps missing prices and quantities', () => {
+    const [missing, raw, computed] = mapExtractedItemsToRows([
+      { code: 'UNKNOWN', name: 'Missing price', cost_price: null, quantity: 0 },
+      { code: 'RAW', name: 'Quoted price', cost_price: 1250.9, cost_price_tax: 0.5, quantity: 1.275 },
+      { code: 'UNIT', name: 'Unit price', unit_price: 19.9, quantity: 1.25 },
+    ], []);
+    expect(missing.cost_price).toBeNaN();
+    expect(missing.quantity).toBe(0);
+    expect(raw).toMatchObject({ cost_price: 1250, cost_price_tax: 0, sale_price: 0, quantity: 1.275 });
+    expect(computed).toMatchObject({ cost_price: 19, cost_price_tax: 23, sale_price: 30, quantity: 1.25 });
+  });
+
+  it('targets the reported input while allowing an absent barcode', () => {
+    const row = sourceRow();
+    expect(firstInvoiceRowIssue(row)).toBeUndefined();
+    expect(firstInvoiceRowIssue({ ...row, barcode: 'invalid barcode ' })).toEqual({
+      field: 'barcode', messageKey: 'business:invoice_validation_barcode',
+    });
+    expect(firstInvoiceRowIssue({ ...row, alias: null, barcode: 'invalid barcode ' })?.field).toBe('alias');
+    expect(firstInvoiceRowIssue(row, [row, { ...row }])).toEqual({
+      field: 'code', messageKey: 'business:invoice_validation_duplicate_code',
+    });
+  });
+});
 
 describe('OCR publication intent', () => {
   const products = { ...product, code: 'INV-9', is_publish: true, publication_version: 8 };

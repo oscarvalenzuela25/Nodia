@@ -1,12 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import { NodiaCvProfileCreateReceiptEntity } from './entities/nodia-cv-profile-create-receipt.entity.js';
+import { NodiaCvLinkedInContentEntity } from './entities/nodia-cv-linkedin-content.entity.js';
 import { NodiaCvProfileEntity } from './entities/nodia-cv-profile.entity.js';
 import type {
   NodiaCvProfileData,
   NodiaCvProfileDetail,
   NodiaCvProfileSummary,
 } from './types/nodia-cv-profile.types.js';
+
+import type { NodiaCvLinkedInVariants } from './types/nodia-cv-linkedin-content.types.js';
 
 const summaryFields = {
   id: true,
@@ -132,6 +135,29 @@ export class NodiaCvProfilesService {
     const keys = { id: row.id, owner_user_id: row.owner_user_id };
     await profiles.update(keys, { ...input, revision: row.revision + 1 });
     return profiles.findOneByOrFail(keys);
+  }
+
+  getLinkedInContent(manager: EntityManager, profileId: string) {
+    return manager
+      .getRepository(NodiaCvLinkedInContentEntity)
+      .findOneBy({ profile_id: profileId });
+  }
+
+  async replaceLinkedInContent(
+    manager: EntityManager,
+    profileId: string,
+    previousRevision: number,
+    variants: NodiaCvLinkedInVariants,
+  ) {
+    const rows = manager.getRepository(NodiaCvLinkedInContentEntity);
+    if (previousRevision === 0) {
+      await rows.insert({ profile_id: profileId, variants });
+    } else {
+      await rows.update({ profile_id: profileId }, {
+        revision: previousRevision + 1,
+        variants,
+      });
+    }
   }
 
   async delete(manager: EntityManager, row: NodiaCvProfileEntity) {

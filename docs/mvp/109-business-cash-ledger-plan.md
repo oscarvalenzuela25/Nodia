@@ -12,6 +12,12 @@
 > expresa sustituye la recomendación anterior que lo impedía. Cierres diarios
 > se registran manualmente como ingresos; ventas automáticas fuera de alcance.
 
+> **Revisión del importador OCR, 2026-12-16.** La confirmación nativa desde
+> Productos aplica una fila del catálogo por vez. Facturas conserva el registro
+> manual y su categoría de egreso. Las referencias al guardado conjunto de
+> factura y productos describen el corte anterior.
+> [Plan122](122-invoice-ocr-manual-drafts-plan.md#guardar-productos-por-fila).
+
 [TODO — CASH-001](TODO.md) · [Negocios94](94-business-point-of-sale-and-product-refactor.md)
 · [Acceso89](89-module-access-and-user-data-scope.md)
 · [Navegación ADR092](../architecture/decisions/ADR-092-stable-module-navigation-routes.md)
