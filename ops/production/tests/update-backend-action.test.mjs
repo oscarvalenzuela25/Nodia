@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { migrationInventory, validateHistory, quiescentCounters, quiescencePredicates, failureResult,
-  persistedEntitySchemaPresent } from '../update-backend-action.mjs';
+  persistedEntitySchemaPresent, appliedMigrationNames } from '../update-backend-action.mjs';
 
 const manifest = (extra = false) => ({ schema_version: 1, files: [
   { path: 'dist/migrations/1789257400000-InitialCoreSchema.js', type: 'file', sha256: 'a'.repeat(64) },
@@ -31,6 +31,16 @@ test('missing, malformed and duplicate migration identities fail closed', () => 
     [{ ...manifest().files[0], path: 'dist/migrations/invalid.js' }, manifest().files[1]]]) {
     assert.throws(() => migrationInventory({ schema_version: 1, files }));
   }
+});
+
+test('applied migration names describe the ordered suffix, including an empty suffix', () => {
+  const inventory = migrationInventory(manifest(true));
+  assert.deepEqual(appliedMigrationNames([], inventory, 0), []);
+  assert.deepEqual(appliedMigrationNames(inventory.slice(1), inventory, 2),
+    ['InitialBusinessAiSchema1789257500000', 'TeacherLearningEvidence1793630000000']);
+  assert.throws(() => appliedMigrationNames(inventory.slice(1).reverse(), inventory, 2),
+    { safeCode: 'applied_migrations_mismatch' });
+  assert.throws(() => appliedMigrationNames([], inventory, 1), { safeCode: 'migration_applied_count_mismatch' });
 });
 
 test('schema checks computed columns separately from persisted fields and implicit joins', () => {

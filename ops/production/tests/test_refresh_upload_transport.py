@@ -111,6 +111,21 @@ class UploadTransportRefreshTests(unittest.TestCase):
     def run_refresh(self, **kwargs):
         return refresh.refresh(self.bundle, self.manifest_sha, self.settings_sha, **kwargs)
 
+    def set_candidate_preservation_profile(self, **changes):
+        profile = receiver_policy.upload_capability_profile()
+        receiver = self.candidates[refresh.RECEIVER] + (
+            'def upload_capability_profile():\n    return ' + repr({**profile, **changes}) + '\n').encode()
+        self.candidates[refresh.RECEIVER] = receiver
+        self.write(self.bundle / refresh.RECEIVER, receiver, 0o666)
+        self.manifest['assets'][refresh.RECEIVER] = refresh.sha(receiver)
+        archiver = self.candidates[refresh.ARCHIVER] + b'PRESERVE_ORIGINALS = "preserve_originals"\n'
+        self.candidates[refresh.ARCHIVER] = archiver
+        self.write(self.bundle / refresh.ARCHIVER, archiver, 0o666)
+        self.manifest['assets'][refresh.ARCHIVER] = refresh.sha(archiver)
+        self.manifest['retention_policy'] = 'preserve_originals'
+        self.capabilities.update(profile)
+        self.update_manifest()
+
     def original_files(self):
         return {str(path.relative_to(self.root)): (path.read_bytes(), stat.S_IMODE(path.stat().st_mode))
             for directory in (self.lib, self.state) for path in directory.rglob('*') if path.is_file()}
@@ -267,6 +282,36 @@ class UploadTransportRefreshTests(unittest.TestCase):
         self.assertFalse((self.record / 'receipt.json').exists())
         with self.assertRaisesRegex(ValueError, 'intent_exists_no_automatic_replay'):
             self.run_refresh(apply=True)
+
+    def test_preservation_profile_is_bound_to_manifest_and_checked_before_adoption(self):
+        self.set_candidate_preservation_profile()
+        self.assertEqual(self.run_refresh()['status'], 'upload_transport_refresh_dry_run')
+        self.assertFalse(self.record.exists())
+        self.assertEqual(self.capability_calls, [])
+        self.assertTrue(self.run_refresh(apply=True)['capabilities_verified'])
+        self.assertEqual(json.loads((self.record / refresh.MANIFEST).read_bytes())['retention_policy'],
+                         'preserve_originals')
+
+    def test_manifest_requires_pinned_preservation_profile_before_any_writes(self):
+        self.set_candidate_preservation_profile(incoming_limit_bytes=2 * 1024 ** 3)
+        originals = self.original_files()
+        with self.assertRaisesRegex(ValueError, 'candidate_profile_invalid'):
+            self.run_refresh(apply=True)
+        self.assertEqual(self.original_files(), originals)
+        self.assertFalse(self.record.exists())
+        self.assertEqual(self.capability_calls, [])
+
+    def test_preservation_profile_rejects_an_old_archiver_before_any_writes(self):
+        self.set_candidate_preservation_profile()
+        old_archiver = b'# Archived noncurrent ZIPs on demand.\n'
+        self.write(self.bundle / refresh.ARCHIVER, old_archiver, 0o666)
+        self.manifest['assets'][refresh.ARCHIVER] = refresh.sha(old_archiver)
+        self.update_manifest()
+        originals = self.original_files()
+        with self.assertRaisesRegex(ValueError, 'candidate_archiver_profile_invalid'):
+            self.run_refresh(apply=True)
+        self.assertEqual(self.original_files(), originals)
+        self.assertFalse(self.record.exists())
 
     def test_pid_change_prevents_success_receipt(self):
         original = self.io.replace

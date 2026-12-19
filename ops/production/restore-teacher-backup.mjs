@@ -10,7 +10,7 @@ import { validateFingerprint } from './fingerprint-teacher-restore.mjs';
 
 export const PINS = Object.freeze({ postgres: HISTORICAL_PINS.postgres, runner: HISTORICAL_PINS.runner,
   fingerprint: 'e4d899a31df33ca40f3e663369d7b3419577c530779cdb54c318f82ac9acf191',
-  inventory: 'f0360a4479f065846feaf7b78752954c57a32c36f91b8aa15e39e7c548a235ae' });
+  inventory: '4af641f8d78a82b6b560a0ca765081612f1b85ad10e65afa16b79305c361af4e' });
 const LABEL = 'nodia.teacher.database.restore';
 const ensure = (condition, code) => { if (!condition) throw Object.assign(new Error('Teacher restore rejected'), { safeCode: code }); };
 const HEX = /^[a-f0-9]{64}$/u;

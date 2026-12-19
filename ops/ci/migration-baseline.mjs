@@ -32,7 +32,7 @@ function readInputs(environment) {
 }
 
 export async function fetchMigrationBaseline(environment = process.env,
-  { api = githubClient(environment), extract = extractOriginalZip, verify = verifyArtifact } = {}) {
+  { api = githubClient(environment), extract = extractOriginalZip, verify = verifyArtifact, allowUnavailable = false } = {}) {
   const { sourceSha, releaseId, tree, root, parent, output } = readInputs(environment);
   const list = await api.get(`actions/workflows/ci.yml/runs?branch=master&event=push&head_sha=${sourceSha}&per_page=${maxRuns}`);
   requireCd(Number.isInteger(list?.total_count) && list.total_count >= 0 && Array.isArray(list.workflow_runs),
@@ -88,10 +88,16 @@ export async function fetchMigrationBaseline(environment = process.env,
       }
     }
   }
+  if (allowUnavailable && !otherIdentity) return { status: 'unavailable' };
   throw new CdRejected(otherIdentity ? 'migration_baseline_artifact_identity_mismatch' : 'migration_baseline_official_artifact_unavailable');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { console.log(JSON.stringify(await fetchMigrationBaseline())); }
+  try {
+    const [option, ...extra] = process.argv.slice(2);
+    requireCd((option === undefined || option === '--allow-unavailable') && extra.length === 0,
+      'migration_baseline_arguments_invalid');
+    console.log(JSON.stringify(await fetchMigrationBaseline(process.env, { allowUnavailable: option === '--allow-unavailable' })));
+  }
   catch (error) { console.error(JSON.stringify(safeFailure(error))); process.exitCode = 1; }
 }

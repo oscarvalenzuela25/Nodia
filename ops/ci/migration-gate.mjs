@@ -45,6 +45,12 @@ export function requireMigrationProof(proof, baseline, candidate) {
     proof.failed_commit_rolled_back === (upgraded.applied > 0 ? true : null) &&
     proof.representative_rows_preserved === true && proof.api_started === true && proof.http_status === 200,
   'migration_rehearsal_result_invalid');
+  if (Object.hasOwn(proof, 'rollback')) {
+    const rollback = proof.rollback;
+    requireCd(proof.worker_started === true && rollback?.ledger_sha256 === upgraded.ledger_sha256 &&
+      rollback.previous_api_started === true && rollback.previous_worker_started === true &&
+      rollback.representative_reads_and_writes === true, 'rollback_rehearsal_result_invalid');
+  }
 }
 
 export function recordMigrationProof(directory, receiptFile, environment = process.env) {

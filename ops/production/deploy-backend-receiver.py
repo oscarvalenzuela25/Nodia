@@ -28,8 +28,9 @@ STATE = Path('/var/lib/nodia-updates')
 INCOMING = STATE / 'incoming'
 SUBMISSIONS = STATE / 'submissions'
 MAX_UPLOAD = 768 * 1024 ** 2
-MAX_INCOMING = 2 * 1024 ** 3
+MAX_INCOMING = 5 * 1024 ** 3 // 2
 MAX_CHUNK = 8 * 1024 ** 2
+UPLOAD_RETENTION_POLICY = 'preserve_originals'
 UPLOAD_COMMANDS = frozenset({'upload-status', 'upload-open', 'upload-append', 'upload-finish'})
 TRANSPORT_ASSETS = frozenset({'deploy-backend-receiver.py', 'deploy-gateway.py',
                               'backend_upload.py', 'archive-completed-backend-upload.py'})
@@ -127,7 +128,15 @@ def upload_modules():
         scope = {'__file__': str(LIB / filename), '__name__': 'reviewed_' + filename.replace('-', '_')}
         exec(compile(snapshots[filename], str(LIB / filename), 'exec'), scope)
         modules.append(SimpleNamespace(**scope))
+    require(getattr(modules[1], 'PRESERVE_ORIGINALS', None) == UPLOAD_RETENTION_POLICY,
+            'upload_protocol_upgrade_required')
     return assets, *modules
+
+
+def upload_capability_profile():
+    return {'max_chunk_bytes': MAX_CHUNK, 'max_upload_bytes': MAX_UPLOAD,
+            'incoming_limit_bytes': MAX_INCOMING, 'incoming_limit_files': 10,
+            'retention_policy': UPLOAD_RETENTION_POLICY, 'retention_deletes_files': False}
 
 
 def upload_command(message, fd):
@@ -137,11 +146,9 @@ def upload_command(message, fd):
         require(deployment_status()['blocked'] is False, 'prior_update_requires_reconciliation')
         size, count = uploads.reservation_usage(host)
         return {'schema_version': 1, 'status': 'upload_capabilities', 'protocol_version': 2,
-                'max_chunk_bytes': MAX_CHUNK, 'max_upload_bytes': MAX_UPLOAD,
-                'incoming_limit_bytes': MAX_INCOMING, 'incoming_limit_files': 10,
+                **upload_capability_profile(),
                 'logical_incoming_bytes': size, 'logical_incoming_files': count,
                 'free_bytes': shutil.disk_usage(INCOMING).free,
-                'retention_policy': 'archive_completed_noncurrent_on_demand', 'retention_deletes_files': False,
                 'assets_sha256': assets, 'deployment_requested': False, 'automatic_retry_allowed': False}
     return {'upload-status': lambda: uploads.get_status(host, message),
             'upload-open': lambda: uploads.open_upload(host, message, retention),

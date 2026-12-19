@@ -258,8 +258,9 @@ ExecStart=/usr/bin/python3 -I /opt/nodia/fixture/proxy.py
 action = '''const mode=process.argv[2];
 console.log(JSON.stringify({schema_version:1,status:mode==='migrate'?'migrated':'verified',
 mode,client_tls_authorized:true,read_only:mode!=='migrate',quiescent:true,
-migrations_executed:mode==='migrate',ledger_sha256:'a'.repeat(64),
-before:45,target:46,pending:mode==='inspect'?1:0,incremental_migrations:1,applied:mode==='migrate'?1:0}));
+migrations_executed:mode==='migrate',ledger_sha256:(mode==='inspect'?'a':'b').repeat(64),
+before:45,target:46,pending:mode==='inspect'?1:0,incremental_migrations:1,applied:mode==='migrate'?1:0,
+applied_migrations:mode==='migrate'?['Fixture1700000000000']:[]}));
 '''
 probe = { 'schema_version': 1, 'status': 'verified', 'checks': {
     'local_configuration': 'passed', 'postgres': {'status':'passed','database_matched':True,
@@ -295,7 +296,11 @@ class FixtureHost(host_module.Host):
         self.candidate = self.next_release
         self.groups = self.verify_writers(self.current)
         self.backup_environment(self.current)
-        self.metadata = {'package_tree_sha256': 'b'*64, 'ci': {'synthetic_fixture': True}}
+        self.previous_identity = {'release_id': self.current.name, 'source_sha': '1'*40,
+                                  'package_tree_sha256': '2'*64}
+        self.metadata = {'release_id': self.candidate.name, 'source_sha': request['source_sha'],
+                         'package_tree_sha256': '4'*64, 'ci': {'synthetic_fixture': True}}
+        self.migration_before = {'before': 45, 'ledger_sha256': 'a'*64}
         return {'candidate_release': self.candidate.name, 'source_sha': request['source_sha']}
     def stop_writers(self):
         super().stop_writers()
@@ -333,6 +338,10 @@ check(host.show('nodia-ai-backup-rotate.timer')['ActiveState']=='inactive' and h
 check(host.show('nodia-ai-backup.service')['InvocationID']!=before_invocation, 'backup InvocationID is fresh')
 check(not host_module.MAINTENANCE.exists(), 'maintenance flag removed after readiness')
 check(json.loads((STATE/'deployed-backend.json').read_text())['release_id']==NEW.name, 'durable deployed manifest records switched release')
+receipt, receipt_sha = host.current_release_receipt()
+check(receipt['current']['release_id'] == NEW.name and receipt['previous']['release_id'] == OLD.name
+      and receipt['migration']['applied_migrations'] == ['Fixture1700000000000']
+      and receipt['rollback'] is None and len(receipt_sha) == 64, 'durable receipt records the actual migration')
 check(not list(Path('/run/systemd/system').glob('nodia-update-action-*.service')), 'temporary action units removed')
 check(not (STATE/'BLOCKED.json').exists(), 'successful update is not blocked')
 

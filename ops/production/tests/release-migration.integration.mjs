@@ -75,7 +75,24 @@ async function representativeRows(db) {
     i.id AS invoice_id,i.code,i.total_amount,i.provider_id,s.name AS supplier
     FROM users u JOIN businesses b ON b.owner_id=u.id JOIN products p ON p.business_id=b.id
     JOIN invoices i ON i.business_id=b.id JOIN providers s ON s.id=i.provider_id AND s.business_id=b.id
-    WHERE u.email='migration-owner@example.invalid' ORDER BY p.id,i.id`)).rows;
+    WHERE u.email='migration-owner@example.invalid' AND p.code IS NULL ORDER BY p.id,i.id`)).rows;
+}
+
+async function withProductRepository(release, exercise) {
+  const requireRelease = createRequire(join(release.directory, 'package.json'));
+  const { DataSource } = requireRelease('typeorm');
+  const { default: template } = await import(pathToFileURL(join(release.directory, 'dist/config/data-source.js')));
+  const source = new DataSource({ ...template.options, database: upgradeDb });
+  assert.equal(source.options.synchronize, false);
+  assert.notEqual(source.options.migrationsRun, true);
+  await source.initialize();
+  try {
+    const columns = await source.query("SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='public'");
+    assert.ok(persistedEntitySchemaPresent(source.entityMetadatas, columns), 'release entity mappings must fit the upgraded schema');
+    await exercise(source.getRepository('Product'));
+  } finally {
+    await source.destroy();
+  }
 }
 
 async function schemaSnapshot(db) {
@@ -143,6 +160,8 @@ try {
 
   const migrated = action('migrate');
   assert.equal(migrated.applied, before.pending);
+  assert.deepEqual(migrated.applied_migrations, migrationInventory(candidate.manifest)
+    .slice(before.before).map(migration => migration.name));
   assert.equal(migrated.entity_tables_checked, clean.entities);
   assert.equal(migrated.entity_columns_present, true);
   // A fresh read proves the outcome independently of the mutation response.
@@ -152,11 +171,38 @@ try {
   assert.equal(verified.pending, 0);
   if (before.pending > 0) action('migrate', { error: 'migration_ledger_mismatch' });
   assert.deepEqual(await representativeRows(db), rowsBefore);
-  const startup = await verifyReleaseStartup(candidate.directory, upgradeDb);
+  const scope = { business_id: business.id, code: 'OPS05-ROLLBACK-FIXTURE' };
+  const expected = { name: 'Candidate product', cost_price: 100, cost_price_tax: 119, sale_price: 150, stock: 0 };
+  const startup = await verifyReleaseStartup(candidate.directory, upgradeDb, () =>
+    withProductRepository(candidate, async products => {
+      const preserved = await products.findOneByOrFail({ business_id: business.id, name: 'Preserved product' });
+      assert.equal(preserved.sale_price, 150);
+      await products.save(products.create({ ...scope, ...expected }));
+    }));
+  const previousStartup = await verifyReleaseStartup(baseline.directory, upgradeDb, () =>
+    withProductRepository(baseline, async products => {
+      const product = await products.findOneByOrFail(scope);
+      assert.equal(product.name, expected.name);
+      assert.equal(product.sale_price, expected.sale_price);
+      product.sale_price = 170;
+      await products.save(product);
+    }));
+  await verifyReleaseStartup(candidate.directory, upgradeDb, () =>
+    withProductRepository(candidate, async products => {
+      const product = await products.findOneByOrFail(scope);
+      assert.equal(product.name, expected.name);
+      assert.equal(product.sale_price, 170);
+    }));
+  const rollbackLedger = action('verify');
+  assert.equal(rollbackLedger.ledger_sha256, verified.ledger_sha256);
+  assert.equal(rollbackLedger.pending, 0);
+  assert.deepEqual(await representativeRows(db), rowsBefore);
   console.log(JSON.stringify({ schema_version: 1, status: 'passed', baseline: identity(baseline), candidate: identity(candidate),
     postgres: connection.postgres_version,
     clean, upgraded: { from: previous.migrations, to: verified.target, applied: migrated.applied, ledger_sha256: verified.ledger_sha256 },
-    failed_commit_rolled_back: before.pending > 0 ? true : null, representative_rows_preserved: true, ...startup }));
+    failed_commit_rolled_back: before.pending > 0 ? true : null, representative_rows_preserved: true, ...startup,
+    rollback: { ledger_sha256: rollbackLedger.ledger_sha256, previous_api_started: previousStartup.api_started,
+      previous_worker_started: previousStartup.worker_started, representative_reads_and_writes: true } }));
 } finally {
   await db.end();
 }

@@ -80,5 +80,13 @@ test('an expired package leaves no output and gives an explicit unavailable resu
   const api = { get: async () => ({ total_count: 1, workflow_runs: [workflowRun] }),
     artifacts: async () => [artifact(2, true)], download: async () => assert.fail('expired artifact must not be downloaded') };
   await assert.rejects(fetchMigrationBaseline(environment, { api }), /migration_baseline_official_artifact_unavailable/);
+  assert.deepEqual(await fetchMigrationBaseline(environment, { api, allowUnavailable: true }), { status: 'unavailable' });
+  assert.deepEqual(fs.readdirSync(temp), []);
+});
+
+test('optional rehearsal still rejects discovery failures', async t => {
+  const { environment, temp } = fixture(t);
+  const api = { get: async () => { throw new Error('github_api_unavailable'); } };
+  await assert.rejects(fetchMigrationBaseline(environment, { api, allowUnavailable: true }), /github_api_unavailable/);
   assert.deepEqual(fs.readdirSync(temp), []);
 });
