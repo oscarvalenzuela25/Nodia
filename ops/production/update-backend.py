@@ -6,7 +6,6 @@ No SSH/sudoers grant is made by this program. No seed, rebuild, rollback or retr
 import argparse
 import datetime
 import hashlib
-import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,6 +18,7 @@ import sys
 import tarfile
 import tempfile
 import time
+from types import ModuleType
 import urllib.request
 import uuid
 import zipfile
@@ -261,10 +261,11 @@ def atomic_write(filename, content, mode=0o600):
 def load_asset(name, expected):
     filename = LIB / name
     protected(filename, mode=0o644)
-    if sha_file(filename) != expected: raise ValueError('updater_asset_changed')
-    spec = importlib.util.spec_from_file_location('nodia_update_' + name.replace('-', '_'), filename)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    raw = filename.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != expected: raise ValueError('updater_asset_changed')
+    module = ModuleType('nodia_update_' + name.replace('-', '_'))
+    module.__file__ = str(filename)
+    exec(compile(raw, str(filename), 'exec'), module.__dict__)
     return module
 
 
@@ -276,6 +277,8 @@ class Host:
         self.runtime_registry_seen = False
         self.runtime_registry_snapshot = None
         self.service_unit_snapshots = {}
+        self.previous_receipt = None
+        self.schema_baseline = None
 
     def must(self, condition, code): self.p.require(condition, code)
 
@@ -614,15 +617,14 @@ class Host:
         self.must(values == expected, 'backup_runner_release_mismatch')
         return expected
 
-    def prepare(self, request):
+    def prepare_live(self, expected_current_release):
         self.must(CURRENT.is_symlink(), 'current_release_missing')
         self.must(CURRENT.lstat().st_uid == CURRENT.lstat().st_gid == 0, 'current_link_owner_invalid')
         protected(RELEASES, directory=True)
         self.current = CURRENT.resolve(strict=True)
-        self.must(self.current.parent == RELEASES and self.current.name == request['expected_current_release'],
+        self.must(self.current.parent == RELEASES and self.current.name == expected_current_release,
                   'expected_current_release_mismatch')
         old = self.manifest(self.current)
-        self.must(old['package_tree_sha256'] == request['expected_current_tree_sha256'], 'current_tree_mismatch')
         for name, digest in self.settings['service_hashes'].items():
             unit = Path('/etc/systemd/system') / name
             protected(unit, mode=0o644)
@@ -640,6 +642,91 @@ class Host:
         self.command(['/usr/sbin/nginx', '-t'])
         self.groups = self.verify_writers(self.current)
         self.backup_environment(self.current)
+        return old
+
+    def verify_installed_release(self, identity):
+        self.must(self.p.valid_release_identity(identity), 'invalid_reviewed_release_identity')
+        directory = RELEASES / identity['release_id']
+        manifest = self.manifest(directory)
+        self.must(self.p.release_identity(manifest) == identity, 'installed_release_identity_changed')
+        return directory
+
+    def current_release_receipt(self):
+        def read(path, maximum):
+            self.must(0 < protected(path, mode=0o600).st_size <= maximum, 'release_receipt_size_invalid')
+            return path.read_bytes()
+
+        pointer = unique_json(read(STATE / 'current-release-receipt.json', 4096))
+        self.must(type(pointer) is dict and pointer.get('schema_version') == 1 and
+                  type(pointer.get('operation_id')) is str and re.fullmatch(r'[a-f0-9]{32}', pointer['operation_id']) and
+                  self.p.valid_digest(pointer.get('receipt_sha256')), 'invalid_active_receipt_pointer')
+        operation = pointer['operation_id']
+        attempt = STATE / 'attempts' / operation
+        protected(attempt.parent, directory=True)
+        protected(attempt, mode=0o700, directory=True)
+        raw = read(attempt / 'release-receipt.json', 64 * 1024)
+        digest = hashlib.sha256(raw).hexdigest()
+        self.must(digest == pointer['receipt_sha256'], 'active_release_receipt_digest_changed')
+        receipt = unique_json(raw)
+        state = unique_json(read(attempt / 'state.json', 16 * 1024))
+        current = receipt.get('current')
+        previous = receipt.get('previous')
+        self.must(receipt.get('schema_version') == 1 and receipt.get('operation_id') == operation and
+                  self.p.valid_release_identity(current) and self.p.valid_release_identity(previous) and
+                  state.get('phase') == 'complete' and state.get('operation_id') == operation and
+                  state.get('candidate_release') == current['release_id'] == pointer.get('release_id') and
+                  state.get('previous_release') == previous['release_id'] and CURRENT.is_symlink() and
+                  CURRENT.lstat().st_uid == CURRENT.lstat().st_gid == 0 and
+                  CURRENT.resolve(strict=True) == RELEASES / current['release_id'],
+                  'active_release_receipt_not_current')
+        return receipt, digest
+
+    def prepare_schema_baseline(self):
+        # A code rollback preserves the newer database schema. The next forward
+        # deploy verifies that ledger with the installed release that applied it.
+        path = STATE / 'current-code-rollback.json'
+        if self.previous_receipt is not None or not os.path.lexists(path):
+            return None
+        self.must(0 < protected(path, mode=0o600).st_size <= 4096, 'rollback_pointer_invalid')
+        pointer = unique_json(path.read_bytes())
+        operation = pointer.get('operation_id')
+        self.must(pointer.get('schema_version') == 1 and type(operation) is str and
+                  re.fullmatch(r'[a-f0-9]{32}', operation) and self.p.valid_digest(pointer.get('receipt_sha256')),
+                  'rollback_pointer_invalid')
+        if pointer.get('release_id') != self.current.name:
+            return None
+        attempt = STATE / 'attempts' / operation
+        protected(attempt, mode=0o700, directory=True)
+        def read(name):
+            record = attempt / name
+            self.must(0 < protected(record, mode=0o600).st_size <= 16384, 'rollback_record_invalid')
+            return record.read_bytes()
+        state = unique_json(read('state.json'))
+        raw = read('rollback-receipt.json')
+        self.must(hashlib.sha256(raw).hexdigest() == pointer['receipt_sha256'], 'rollback_receipt_digest_changed')
+        receipt = unique_json(raw)
+        anchor = receipt.get('from')
+        self.must(state.get('operation_type') == 'code_rollback' and state.get('phase') == 'complete' and
+                  state.get('operation_id') == receipt.get('operation_id') == operation and
+                  receipt.get('status') == 'complete' and receipt.get('migrations_executed') is False and
+                  receipt.get('to') == self.previous_identity and self.p.valid_release_identity(anchor) and
+                  state.get('candidate_release') == self.current.name and
+                  state.get('previous_release') == anchor['release_id'] and
+                  self.p.valid_digest(receipt.get('ledger_sha256')), 'invalid_committed_schema_anchor')
+        self.schema_baseline = self.verify_installed_release(anchor)
+        return receipt['ledger_sha256']
+
+    def prepare(self, request):
+        self.previous_identity = self.p.release_identity(self.prepare_live(request['expected_current_release']))
+        self.must(self.previous_identity['package_tree_sha256'] == request['expected_current_tree_sha256'],
+                  'current_tree_mismatch')
+        # A legacy deployment or an operator rollback may have no current receipt.
+        # This prevents retirement, while the normal forward delivery remains available.
+        try:
+            self.previous_receipt, _ = self.current_release_receipt()
+        except (FileNotFoundError, ValueError, self.p.Rejected):
+            self.previous_receipt = None
+        anchored_ledger = self.prepare_schema_baseline()
         directory = UPLOAD / request['artifact_directory']
         archive_zip = self.copy_input(directory, request['artifact_id'] + '.zip', request['artifact_zip_sha256'],
                                       self.stage.MAX_ARCHIVE + self.stage.MAX_MANIFEST + 1024 * 1024)
@@ -692,7 +779,10 @@ class Host:
         if registry is not None and 'codex_cv_runtime' in registry:
             codex_cv_executable(registry['codex_cv_runtime'], self.candidate / CODEX_CV_CLI, 'catalog_sha512')
         self.metadata = metadata
-        self.must(self.node_action('inspect').get('read_only') is True, 'database_preflight_not_read_only')
+        self.migration_before = self.node_action('inspect')
+        self.must(self.migration_before.get('read_only') is True, 'database_preflight_not_read_only')
+        self.must(anchored_ledger is None or self.migration_before.get('ledger_sha256') == anchored_ledger,
+                  'rollback_schema_anchor_ledger_changed')
         self.probe_candidate()
         return {'candidate_release': release_id, 'source_sha': request['source_sha']}
 
@@ -753,8 +843,9 @@ StandardError=file:{error}
                 unit_file.unlink()
                 self.command(['/usr/bin/systemctl', 'daemon-reload'])
 
-    def node_action(self, mode):
-        value = self.node_job(LIB / 'update-backend-action.mjs', [mode, str(self.current), str(self.candidate)],
+    def node_action(self, mode, *, releases=None):
+        baseline, candidate = releases or (self.schema_baseline or self.current, self.candidate)
+        value = self.node_job(LIB / 'update-backend-action.mjs', [mode, str(baseline), str(candidate)],
                               600 if mode == 'migrate' else 60)
         self.must(value.get('status') == ('migrated' if mode == 'migrate' else 'verified') and
                   value.get('client_tls_authorized') is True, 'database_action_rejected')
@@ -851,10 +942,11 @@ StandardError=file:{error}
                       response.headers.get('Access-Control-Allow-Origin') == PAGES_ORIGIN and
                       response.headers.get('Access-Control-Allow-Credentials') == 'true', 'cors_preflight_not_verified')
 
-    def require_quiescent(self, stopped):
+    def require_quiescent(self, stopped, *, verification_releases=None):
         deadline = time.monotonic() + (1 if stopped else 120)
         while True:
-            result = self.node_action('inspect')
+            result = (self.node_action('inspect') if verification_releases is None else
+                      self.node_action('verify', releases=verification_releases))
             if result.get('quiescent') is True: return
             self.must(not stopped and time.monotonic() < deadline, 'live_or_unconfirmed_runtime_work')
             time.sleep(1)
@@ -873,7 +965,10 @@ StandardError=file:{error}
         group = Path('/sys/fs/cgroup') / name.lstrip('/')
         return not group.exists() or not any(file.read_text().strip() for file in group.rglob('cgroup.procs'))
 
-    def migrate_once(self): return self.node_action('migrate')
+    def migrate_once(self):
+        result = self.node_action('migrate')
+        self.migration = self.p.migration_receipt(self.migration_before, result)
+        return result
 
     def switch_release(self):
         self.backup_environment(self.current)
@@ -890,7 +985,7 @@ StandardError=file:{error}
         os.replace(link, CURRENT)
         self.backup_environment(self.candidate)
 
-    def start_and_verify(self):
+    def start_and_verify(self, *, verification_releases=None):
         self.command(['/usr/bin/systemctl', 'start', *SERVICES], 220)
         deadline = time.monotonic() + 60
         while True:
@@ -902,7 +997,11 @@ StandardError=file:{error}
                 if isinstance(error, self.p.Rejected) and str(error) == 'operator_interrupted': raise
                 self.must(time.monotonic() < deadline, 'writers_readiness_failed')
                 time.sleep(1)
-        self.must(self.node_action('verify').get('read_only') is True, 'poststart_ledger_not_verified')
+        result = (self.node_action('verify') if verification_releases is None else
+                  self.node_action('verify', releases=verification_releases))
+        self.must(result.get('read_only') is True and (verification_releases is not None or
+                  result.get('ledger_sha256') == self.migration['after_ledger_sha256']),
+                  'poststart_ledger_not_verified')
         self.probe_candidate()
 
     def public_smoke(self): self.http(PUBLIC_API, 200)
@@ -915,10 +1014,48 @@ StandardError=file:{error}
                       actual.get('UnitFileState') == state['enabled'], 'timer_state_not_restored')
 
     def finish(self, request, _prepared, state):
+        current = self.p.release_identity(self.metadata)
+        previous = self.previous_identity
+        self.must(self.p.valid_release_identity(current) and self.p.valid_release_identity(previous) and
+                  current['release_id'] == self.candidate.name and current['source_sha'] == request['source_sha'],
+                  'release_receipt_identity_invalid')
+        rollback = self.p.rollback_compatibility(previous, current, self.migration, self.metadata.get('migration_rehearsal'))
+        superseded = None
+        if (rollback is not None and self.previous_receipt is not None and
+                self.previous_receipt.get('current') == previous and self.previous_receipt.get('rollback') is not None):
+            superseded = self.previous_receipt['previous']
+        receipt = {'schema_version': 1, 'operation_id': request['operation_id'],
+                   'current': current, 'previous': previous, 'migration': self.migration,
+                   'rollback': rollback, 'superseded': superseded,
+                   'runtime_registry_sha256': self.runtime_registry_snapshot,
+                   'artifact': {key: request[key] for key in ('artifact_id', 'artifact_directory', 'artifact_zip_sha256')},
+                   'backup': state['backup']}
+        raw = (json.dumps(receipt, sort_keys=True) + '\n').encode()
+        receipt_path = self.attempt / 'release-receipt.json'
+        self.must(not os.path.lexists(receipt_path), 'release_receipt_already_exists')
+        atomic_write(receipt_path, raw)
         atomic_write(STATE / 'deployed-backend.json', (json.dumps({'schema_version': 1,
             'release_id': self.candidate.name, 'source_sha': request['source_sha'],
             'package_tree_sha256': self.metadata['package_tree_sha256'], 'ci': self.metadata['ci'],
             'backup': state['backup']}) + '\n').encode())
+        # Consumers also require the original attempt to be durably complete.
+        pointer = {'schema_version': 1, 'operation_id': request['operation_id'], 'release_id': current['release_id'],
+                   'receipt_sha256': hashlib.sha256(raw).hexdigest()}
+        atomic_write(STATE / 'current-release-receipt.json', (json.dumps(pointer, sort_keys=True) + '\n').encode())
+
+
+def load_installed_host():
+    if os.geteuid() != 0 or Path(__file__).resolve() != LIB / 'update-backend.py':
+        raise ValueError('installed_root_updater_required')
+    protected(LIB, directory=True)
+    protected(STATE / 'settings.json', mode=0o600)
+    settings = unique_json((STATE / 'settings.json').read_bytes())
+    policy = load_asset('backend_update.py', settings['assets']['backend_update.py'])
+    stage = load_asset('stage-backend-candidate.py', settings['assets']['stage-backend-candidate.py'])
+    for name, digest in settings['assets'].items():
+        protected(LIB / name, mode=0o644)
+        policy.require(sha_file(LIB / name) == digest, 'updater_asset_changed')
+    return Host(policy, stage, settings)
 
 
 def main():
@@ -928,22 +1065,17 @@ def main():
     args = parser.parse_args()
     if os.geteuid() != 0 or Path(__file__).resolve() != LIB / 'update-backend.py':
         raise ValueError('installed_root_updater_required')
-    protected(LIB, directory=True)
-    protected(STATE / 'settings.json', mode=0o600)
-    settings = unique_json((STATE / 'settings.json').read_bytes())
-    policy = load_asset('backend_update.py', settings['assets']['backend_update.py'])
-    def interrupted(_signal, _frame): raise policy.Rejected('operator_interrupted')
-    for name in (signal.SIGINT, signal.SIGTERM): signal.signal(name, interrupted)
-    stage = load_asset('stage-backend-candidate.py', settings['assets']['stage-backend-candidate.py'])
-    for name, digest in settings['assets'].items():
-        protected(LIB / name, mode=0o644)
-        policy.require(sha_file(LIB / name) == digest, 'updater_asset_changed')
     import fcntl
     lock = Path('/var/lib/nodia-backend-setup/installation.lock')
     info = protected(lock, mode=0o600)
-    policy.require(info.st_size == 0, 'installation_lock_invalid')
+    if info.st_size != 0:
+        raise ValueError('installation_lock_invalid')
     with lock.open('r+b') as stream:
         fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        host = load_installed_host()
+        policy = host.p
+        def interrupted(_signal, _frame): raise policy.Rejected('operator_interrupted')
+        for name in (signal.SIGINT, signal.SIGTERM): signal.signal(name, interrupted)
         policy.require(args.request.parent == STATE / 'requests', 'protected_request_directory_required')
         protected(args.request.parent, directory=True)
         protected(args.request, mode=0o600)
@@ -955,7 +1087,6 @@ def main():
             raw = stream.read(16 * 1024 + 1)
         policy.require(len(raw) <= 16 * 1024, 'request_too_large')
         request = policy.validate_request(unique_json(raw))
-        host = Host(policy, stage, settings)
         result = policy.run_update(request, host, apply=args.apply)
         print(json.dumps(result))
 

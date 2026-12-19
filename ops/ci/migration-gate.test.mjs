@@ -60,6 +60,21 @@ test('a failed rehearsal or a different deployed package cannot authorize produc
     /migration_rehearsal_result_invalid/);
 });
 
+test('when present, rollback evidence must describe the same upgraded ledger and verified prior runtime', () => {
+  const rollback = { ledger_sha256: proof.upgraded.ledger_sha256, previous_api_started: true,
+    previous_worker_started: true, representative_reads_and_writes: true };
+  const qualified = { ...proof, worker_started: true };
+  assert.doesNotThrow(() => requireMigrationProof({ ...qualified, rollback }, baseline, candidate));
+  assert.throws(() => requireMigrationProof({ ...proof, rollback }, baseline, candidate),
+    /rollback_rehearsal_result_invalid/);
+  for (const invalid of [null, { ...rollback, ledger_sha256: 'b'.repeat(64) },
+    { ...rollback, previous_api_started: false }, { ...rollback, previous_worker_started: false },
+    { ...rollback, representative_reads_and_writes: false }]) {
+    assert.throws(() => requireMigrationProof({ ...qualified, rollback: invalid }, baseline, candidate),
+      /rollback_rehearsal_result_invalid/);
+  }
+});
+
 test('recording the passed rehearsal preserves the candidate archive and updates the bound metadata digest', t => {
   const directory = temporaryDirectory(t);
   const metaFile = path.join(directory, 'build-metadata.json');

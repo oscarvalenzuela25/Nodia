@@ -1763,3 +1763,86 @@ Conservar la huella del catálogo y la identidad del operador fuera
 del bucket. La verificación del destino externo por sí sola deja
 pendiente adaptar los lectores que hoy exigen la ruta original del VPS.
 [Comandos R2 de Wrangler](https://developers.cloudflare.com/workers/wrangler/commands/r2/).
+
+## OPS-05 — Rotación, recibo y compactación de intentos
+
+El [plan OPS-05](../../docs/mvp/99-production-deployment-and-cicd-plan.md#ops-05--plan-para-rollback-compatible-y-retención-acotada)
+describe el alcance. La entrega autorizada escribe `release-receipt.json`
+en el intento y actualiza `current-release-receipt.json`. Un lector acepta
+el recibo cuando su SHA-256 coincide, su intento está completo y el release
+coincide con `current`. Los recibos anteriores permanecen en los intentos.
+
+CI ensaya el par exacto de paquetes cuando cambia el esquema. Cuando cambia
+el paquete sin cambios detectados de esquema, intenta el mismo ensayo si
+existe un artefacto exacto del backend desplegado. El ensayo inicia API y
+worker de ambos releases, verifica columnas persistidas y prueba lecturas
+y escrituras representativas sobre el esquema resultante. Si el artefacto
+previo caducó y el ensayo era opcional, el deploy puede avanzar con
+`rollback: null`. Un árbol compilado idéntico con el mismo ledger acredita
+el caso de equivalencia. El recibo acredita las rutas ensayadas. Si cambió
+el contrato HTTP, comprobar el Client que queda publicado antes de volver
+al backend anterior.
+
+### Adoptar el paquete de operadores
+
+Usar un directorio privado con los bytes revisados de
+`install-backend-release-policy.py`, `refresh-production-cd.py`,
+`update-backend.py`, `backend_update.py`, `update-backend-action.mjs`,
+`compact-backend-attempt.py`, `rollback-backend-release.py`,
+`rotate-backend-releases.py` y las dos unidades
+`nodia-backend-release-rotation.{service,timer}`.
+El instalador reutiliza la política de IO fijada y comprueba los pins
+anteriores y el release activo bajo los locks de receiver e instalación.
+
+Desde ese directorio, capturar la base y agregar al JSON
+`backend-release-policy.json` el objeto `assets`, con nombre y SHA-256
+de cada uno de los ocho archivos a instalar. `assets` incluye los tres
+archivos del actualizador, los tres operadores y las dos unidades.
+Revisar el manifiesto y su SHA-256 antes de aplicar.
+
+```bash
+sudo python3 -I -B install-backend-release-policy.py --inspect > backend-release-policy-base.json
+sudo python3 -I -B install-backend-release-policy.py --bundle "$PWD" --manifest-sha256 "$MANIFEST_SHA256"
+sudo python3 -I -B install-backend-release-policy.py --bundle "$PWD" --manifest-sha256 "$MANIFEST_SHA256" --apply
+```
+
+El recibo de instalación queda en
+`/var/lib/nodia-updates/backend-release-policy-adoption-<sha>/` junto con
+los archivos anteriores. Si falta el recibo, inspeccionar ese registro
+antes de volver a ejecutar el instalador. Tras comprobar la primera entrega
+con recibo válido, la unidad automática puede habilitarse con
+`sudo systemctl daemon-reload` y
+`sudo systemctl enable --now nodia-backend-release-rotation.timer`.
+El timer comprueba cada diez minutos si el recibo actual identifica un
+rollback reemplazado. Conserva el release activo y el anterior acreditado.
+El primer recibo habilita futuras rotaciones. El histórico existente se
+clasifica por aparte, con un alcance previsualizado por release.
+
+### Rollback y mantenimiento
+
+En los ejemplos, usar los IDs observados y el SHA-256 que devuelve la vista
+previa de **esa** operación. El rollback consulta el ledger vivo antes de
+parar los escritores y vuelve a comprobarlo antes y después de activar el
+release anterior. Cambia la API y el worker sin ejecutar migraciones.
+El siguiente deploy usa el release más nuevo como ancla del esquema al
+validar y aplicar las migraciones siguientes.
+
+```bash
+release_ops=/usr/local/lib/nodia/backend-release-operations
+sudo python3 -I -B "$release_ops/rollback-backend-release.py" --operation-id "$ROLLBACK_ID" --preview
+sudo python3 -I -B "$release_ops/rollback-backend-release.py" --operation-id "$ROLLBACK_ID" --apply "$ROLLBACK_SCOPE_SHA256"
+
+sudo python3 -I -B "$release_ops/rotate-backend-releases.py" --release-id "$HISTORICAL_RELEASE" --preview
+sudo python3 -I -B "$release_ops/rotate-backend-releases.py" --release-id "$HISTORICAL_RELEASE" --apply "$RELEASE_SCOPE_SHA256"
+
+sudo python3 -I -B "$release_ops/compact-backend-attempt.py" --operation-id "$ATTEMPT_ID" --member tar --preview
+sudo python3 -I -B "$release_ops/compact-backend-attempt.py" --operation-id "$ATTEMPT_ID" --member tar --apply "$ATTEMPT_SCOPE_SHA256"
+```
+
+La compactación acepta `--member zip` para la copia del ZIP dentro del
+intento y conserva estados, diagnósticos y manifiestos. Lee y verifica el
+original en su ruta canónica. Una operación de retiro interrumpida queda en
+su registro privado. Usar `--resume <sha>` para completar un retiro de árbol
+con el mismo alcance o `--restore <sha>` en el compactador para recuperar
+el archivo secundario. Si el rollback de código quedó a medias, conciliar
+el intento y su bloqueo antes de autorizar otra entrega.

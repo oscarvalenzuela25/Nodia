@@ -82,6 +82,7 @@ check(migrated.result.status === 0 && migrated.body.status === 'migrated' && mig
   migrated.body.entity_tables_checked === source.entityMetadatas.length + 1 &&
   migrated.body.entity_columns_present && migrated.body.client_tls_authorized,
   'incremental schema postcheck includes the synthetic entity with an unpersisted projection');
+assert.deepEqual(migrated.body.applied_migrations, ['SyntheticUpdateProbe1793630000000']);
 const verified = action('verify');
 check(verified.result.status === 0 && verified.body.target === 46 && verified.body.pending === 0 &&
   verified.body.incremental_migrations === 1 && verified.body.quiescent && verified.body.read_only,

@@ -2895,3 +2895,203 @@ aislado, el mismo probe completó `AUTH` y `PING` con esa versión y rechazó
 la contraseña incorrecta y el servidor sin contraseña. Se conservan el
 historial del CD fallido y el verificador instalado. La actualización a
 ioredis 6 requiere probar el probe con ambas versiones antes de promoverla.
+
+## OPS-05 — Retención local de releases y rollback — 2026-12-19
+
+Primera parte de la revisión de espacio. La
+[política vigente](#política-permanente-de-retención-de-despliegues)
+protege el release activo, dos árboles anteriores distintos con compatibilidad
+comprobada y las referencias que aún exigen servicios, intentos o recuperación.
+Esta evaluación documenta las opciones para reducir las copias locales.
+
+| Releases instalados al cerrar un despliegue | Cómo se vuelve al release anterior | Condición operativa |
+| --- | --- | --- |
+| Activo y dos anteriores | Usar uno de los árboles locales ya verificados. | Opción vigente. Ambos anteriores deben servir con el esquema al que se quiere volver. |
+| Activo y un anterior | Usar el último release que funcionó y quedó verificado. | Alternativa viable para un rollback de un paso. Depende de que ese único anterior funcione con el esquema que deja el despliegue nuevo. |
+| Solo el activo | Restaurar el ZIP original del último release sano, verificarlo y extraer un árbol ejecutable antes de activarlo. | La recuperación incluye obtener el artefacto, comprobar su identidad y reconstruirlo. Requiere que el original esté accesible, espacio de trabajo y un tiempo de recuperación ensayado. |
+
+Durante cada despliegue se conserva el release anterior hasta que se comprueben
+API, worker y el cierre de la operación. Se protege también cualquier árbol que
+siga referenciado por un intento abierto, incierto o por una conciliación. La
+retención del árbol ejecutable y la custodia del ZIP se rigen por sus propios
+criterios. La [restauración aislada de OPS-05](#ensayo-aislado-de-restauración-y-conciliación)
+ya reconstruyó identidades históricas. Hay que repetir la prueba con el ZIP
+exacto que se elija para la vuelta de este release.
+En este inventario, cada uno de los tres releases con más migraciones asigna
+unos 752 MiB. Ahorrar el espacio de un solo árbol agrega la reconstrucción
+al recorrido de recuperación. El mayor ahorro está en los históricos que
+queden fuera de las referencias protegidas.
+
+### Compatibilidad con PostgreSQL
+
+Volver al directorio anterior cambia el código. El ledger y los datos siguen
+en el estado posterior a las migraciones aplicadas. La vuelta requiere una
+intervención operativa. El CD conserva el estado del intento y exige
+conciliación cuando hay efectos sin cierre.
+[Flujo del actualizador](../../ops/production/backend_update.py#L592).
+
+Antes de elegir el anterior, arrancar su API y worker en un entorno aislado
+con el esquema posterior a la entrega y las migraciones desactivadas.
+Comprobar salud, lecturas y escrituras representativas y registrar el resultado
+y el tiempo de recuperación. Si el anterior exige volver también al esquema
+previo, planificar aparte la recuperación de PostgreSQL y la preservación de
+las escrituras posteriores al respaldo. Esa intervención requiere su propio
+ensayo y autorización.
+
+### Evidencia y siguiente lote
+
+El inventario del 19 de diciembre midió 78 directorios y 54,22 GiB en
+`/opt/nodia/releases`. El activo `backend-bdc2e6ed3c71-efa1f102051d` pesa
+752 MiB y declara 136 migraciones. Los otros 77 manifiestos tienen inventarios
+distintos. La igualdad de inventario sirve como filtro inicial. La compatibilidad
+real exige la prueba de arranque y del comportamiento con ese esquema.
+
+Se identificaron 11 directorios adicionales con digest de árbol repetido,
+7,60 GiB brutos. Son el primer lote para revisión. Cotejar cada ruta con
+`current`, servicios, intentos, conciliaciones e índice de archivo. Verificar
+su ZIP de recuperación y el árbol equivalente que quedaría instalado antes
+de autorizar la retirada. Medir los bytes efectivamente liberados y registrar
+la salud y los recibos al cerrar el lote.
+
+## OPS-05 — Plan para rollback compatible y retención acotada
+
+Propuesta del 19 de diciembre. La
+[decisión arquitectónica](../architecture/decisions/ADR-139-backend-schema-compatibility-and-release-retention.md)
+liga el release a las migraciones que aplica y a la evidencia que autoriza
+volver al código anterior. PostgreSQL sigue en su servicio externo. El objetivo
+es un VPS con espacio acotado y una recuperación repetible, sin que cada
+incidente dependa de reconstruir el procedimiento a mano.
+
+El alcance de esta propuesta comprende la rotación de releases instalados,
+el recibo de compatibilidad con PostgreSQL y la limpieza de copias secundarias
+en intentos cerrados. Los ZIP originales permanecen bajo la política, la
+ubicación y el índice vigentes.
+
+### Identidad del release y del esquema
+
+- El manifiesto de CI ya identifica el commit, el árbol de paquete y los
+  archivos de migración. Usar ese inventario canónico para registrar en el
+  intento de despliegue el artefacto oficial, la instancia de destino,
+  las huellas del ledger antes y después, las migraciones aplicadas en orden
+  y la referencia al respaldo. La referencia al respaldo incluye su punto de
+  captura y el alcance comprobado de recuperación.
+  [Validación del ledger](../../ops/production/update-backend-action.mjs#L94).
+- El recibo de compatibilidad identifica el release candidato, el anterior
+  y el esquema probado de la instancia de destino. El CD comprueba el ledger
+  vivo y las invariantes de esquema relevantes. El historial de migraciones
+  de PostgreSQL conserva su secuencia. Varios releases pueden compartir el
+  mismo esquema, y detectar que un release es anterior no basta para decidir
+  si admite ese esquema.
+- El respaldo previo ya usa un dump cifrado y un checkpoint del journal.
+  Verificar el alcance real de ese respaldo para los datos de aplicación,
+  ensayar la restauración y medir cuánto tarda. Comprobar qué backups y
+  recuperación a un punto en el tiempo ofrece la cuenta efectiva de PostgreSQL.
+  El dump lógico y el journal actual tienen garantías distintas de un PITR
+  comprobado para todas las escrituras. El plan de recuperación documenta
+  cuánto tiempo podemos tardar y qué datos se podrían perder en un restore.
+  [Operador de backups](../../ops/nodia-ai-backups/README.md) ·
+  [Backups de Northflank](https://northflank.com/docs/v1/application/databases-and-persistence/backup-restore-and-import-data) ·
+  [PITR en PostgreSQL](https://www.postgresql.org/docs/16/continuous-archiving.html).
+
+### Compatibilidad en cada migración
+
+Aplicar el patrón expansión y contracción. Por ejemplo, para reemplazar una
+columna, añadir la nueva y mantener la anterior. Rellenar de forma reanudable
+cuando corresponda. Durante la transición, asegurar que ambos formatos reciben
+las escrituras que necesitan las versiones acreditadas. Cambiar las lecturas
+en otra fase. Retirar la columna anterior en una entrega posterior, después
+de verificar que el nuevo candidato y el release elegido para rollback ya
+funcionan sin ella.
+[Cambios de esquema en varias entregas](https://docs.gitlab.com/development/database/avoiding_downtime_in_migrations/).
+
+Extender el [ensayo de migración existente](../../ops/ci/migration-gate.mjs)
+en PostgreSQL aislado. Probar el anterior con el esquema de origen, aplicar
+las migraciones una vez y probar el candidato. Crear datos con el candidato.
+Arrancar el anterior con migraciones desactivadas contra el esquema resultante
+y verificar API, worker, lecturas y escrituras representativas. Volver a
+arrancar el candidato y comprobar el ledger y la preservación de los datos.
+Cuando cambia el contrato HTTP, incluir el cliente que quedaría publicado
+durante el rollback. Comprobar los runtimes externos que usa ese release
+contra las versiones que seguirían activas al volver. Si la prueba falla,
+conservar el cambio como varias entregas compatibles o clasificarlo como
+una operación hacia adelante con un plan de recuperación aprobado.
+
+### Ejecución por etapas
+
+| Etapa | Entrega | Criterio de cierre |
+| --- | --- | --- |
+| 1. Recuperar margen | Inventario privilegiado de releases, intentos y orígenes. Preparar el primer lote de duplicados instalados y copias secundarias de intentos completos. Conservar las referencias protegidas y los ZIP originales en sus rutas actuales. | Cada ruta tiene dependencias revisadas, original verificable y prueba de reconstrucción. Tras autorizar el lote, medir espacio real, repetir `status` y validar conciliación e índice. |
+| 2. Acreditar compatibilidad | Extender el manifiesto o recibo existente y el ensayo de CI. Reutilizar los dos paquetes exactos y el validador de historial. | Una migración compatible acredita la ida y vuelta con datos escritos por ambas versiones. Una incompatibilidad impide acreditar el rollback. |
+| 3. Recuperar código | Añadir una operación explícita de rollback que compruebe identidad, ledger vivo y compatibilidad. Aplicar locks, drenaje, cambio de release, verificación y recibo. | Un ensayo con los paquetes exactos conserva escrituras y ledger, mantiene los bloqueos históricos y mide el tiempo entre interrupción y servicio sano. |
+| 4. Acotar el disco | Rotar los releases instalados al cerrar cada entrega y retirar las copias secundarias verificadas de intentos cerrados. Conservar estados, diagnósticos necesarios, manifiestos y recibos. | Dos entregas consecutivas dejan el activo y un rollback acreditado, además de las referencias protegidas. Un despliegue interrumpido o con estado incierto conserva lo necesario para conciliar. El receptor sigue validando el índice y los originales a través de las rutas vigentes. |
+
+El CD ordinario sigue exigiendo un artefacto vigente de la punta de
+`master`. La operación de rollback tiene su propio ID y valida el recibo
+original y el esquema vivo. Cierra con un recibo nuevo y conserva los estados
+y las barreras de conciliación de los intentos anteriores.
+
+El [lector instalado](../../ops/production/archive-completed-backend-upload.py#L221)
+exige los ZIP indexados en su ruta local, incluso al comprobar capacidad del
+inbox. Conservar los ZIP originales y sus recibos en sus rutas vigentes.
+Verificar en modo lectura el vínculo entre release, CI y SHA-256 del ZIP,
+TAR, manifiesto y árbol al clasificar las copias secundarias. Un árbol
+equivalente puede servir para conservar una copia ejecutable. Cada identidad
+histórica conserva su propio ZIP conforme a la política vigente.
+
+Antes de mantenimiento, medir el pico de espacio por filesystem. Incluir
+entrada del ZIP, copias de trabajo, extracción, spool de respaldo y margen
+del actualizador. En el estado estable del diseño se conservan dos árboles
+ejecutables ordinarios. Durante el despliegue coexiste también el candidato
+hasta confirmar el cierre. Los estados, recibos y manifiestos necesarios para
+estado y conciliación siguen disponibles aunque se retiren payloads pesados.
+
+El primer entregable operativo es el manifiesto de un lote de retirada,
+vinculado a la versión activa y a las referencias protegidas vistas bajo
+los locks del receptor y la instalación. La autorización del retiro y la
+aprobación del cambio de política se gestionan por su alcance. La retención y
+la conciliación vigentes siguen rigiendo durante la transición.
+
+### Implementación local
+
+El actualizador genera el recibo, registra las migraciones que devuelve
+TypeORM y vincula el rollback al resultado del ensayo de CI. La operación
+de rollback deja un recibo con el release que representa el esquema vivo.
+El actualizador lo usa como base al preparar la entrega siguiente y coteja
+la huella del ledger antes de migrar.
+
+El operador de rotación admite una vista previa por release histórico y un
+timer que sólo procesa el rollback reemplazado por una entrega cerrada.
+El compactador valida por separado el ZIP y el TAR secundarios de un intento
+completo. Ambas operaciones conservan los originales y sus rutas canónicas.
+La recuperación de una interrupción se liga al alcance guardado en el
+registro privado. Los comandos de adopción y ensayo están en el
+[runbook OPS-05](../../ops/production/README.md#ops-05--rotación-recibo-y-compactación-de-intentos).
+
+Se verificó el recibo bajo systemd aislado, el historial de PostgreSQL con
+una migración incremental y el ensayo de dos paquetes oficiales
+`bdc2e6e` y `2bef5e5`. Ambos arrancaron API y worker y completaron el
+intercambio de datos de prueba con el mismo ledger.
+
+### Adopción y limpieza de intentos en el VPS
+
+El instalador adoptó el paquete revisado con SHA-256 de manifiesto
+`be51cb22a52cdf71e1a603b3d511eb907361e56ab4e1a5850430b773bc195c80`.
+La API y el worker conservaron sus PIDs y el release
+`backend-2bef5e587ca0-efa1f102051d`. La comprobación HTTP pública respondió
+200. La unidad de rotación quedó instalada y desactivada hasta que un
+deploy genere el primer recibo de compatibilidad.
+
+Se retiraron 108 copias secundarias de intentos cerrados, 57 ZIP y 51 TAR.
+El lote conservó cuatro copias al proteger el historial reciente y ocho al
+detectar referencias en la validación. El espacio disponible pasó de
+2,74 a 25,15 GiB, con un uso final del disco de 79 %. El índice y las
+identidades y atributos de los 86 archivos originales de referencia
+coincidieron antes y después. El índice incluye 77 ZIP archivados. Cada
+retirada validó por SHA-256 el original de su copia y dejó un recibo propio.
+
+El recibo del lote quedó en
+`/var/lib/nodia-updates/ops05-reviewed-734a8ffefaed725a/attempt-cleanup-receipt.json`.
+Los 79 releases instalados conservan sus referencias durante esta etapa.
+Su retirada histórica queda pendiente del primer recibo activo que
+acredite el rollback. La sesión administrativa se cerró tras validar la
+salud del servicio y el espacio final.

@@ -139,6 +139,14 @@ export function persistedEntitySchemaPresent(entities, columns) {
   });
 }
 
+export function appliedMigrationNames(applied, expected, pending) {
+  ensure(applied.length === pending, 'migration_applied_count_mismatch');
+  const names = applied.map(migration => migration.name);
+  const expectedNames = expected.slice(expected.length - pending).map(migration => migration.name);
+  ensure(names.every((name, index) => name === expectedNames[index]), 'applied_migrations_mismatch');
+  return names;
+}
+
 function releaseDirectory(value) {
   const absolute = path.resolve(value);
   ensure(path.dirname(absolute) === '/opt/nodia/releases' && releasePattern.test(path.basename(absolute)) &&
@@ -194,11 +202,11 @@ async function runAction(mode, oldDirectory, candidateDirectory) {
     // No seed/setup wrapper and no replay: root records migration_started before calling us.
     const applied = await dataSource.runMigrations({ transaction: 'all' });
     const after = validateHistory(oldManifest, manifest, await ledger(), { after: true });
-    ensure(applied.length === before.pending, 'migration_applied_count_mismatch');
+    const appliedMigrations = appliedMigrationNames(applied, expected, before.pending);
     const columns = (await db.query(`SELECT table_name,column_name FROM information_schema.columns
       WHERE table_schema='public'`)).rows;
     ensure(persistedEntitySchemaPresent(dataSource.entityMetadatas, columns), 'entity_table_or_column_missing');
-    return { schema_version: 1, status: 'migrated', ...after, applied: applied.length,
+    return { schema_version: 1, status: 'migrated', ...after, applied: applied.length, applied_migrations: appliedMigrations,
       entity_tables_checked: dataSource.entityMetadatas.length, entity_columns_present: true,
       client_tls_authorized: true, seed_requested: false, automatic_retry_allowed: false };
   } finally {
