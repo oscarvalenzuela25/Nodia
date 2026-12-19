@@ -167,6 +167,42 @@ describe("Cash API contract", () => {
     http.get.mockResolvedValueOnce({ data: stored });
     expect(await getCashReceipt(businessId, requestKey, command)).toEqual(stored);
   });
+
+  it("sends one OCR product as JSON and reconciles only its product and draft revision", async () => {
+    const save = {
+      operation: "ocr_product_save",
+      fields: {
+        provider_id: "9",
+        item: ocrCommand().fields.items[0],
+        draft: { id, version: 3, row_key: "legacy-0" },
+      },
+    } satisfies CashMutationCommand;
+    const stored = {
+      request_key: requestKey,
+      status: "committed",
+      operation: save.operation,
+      result: {
+        product_id: "9223372036854775806",
+        draft: { id, version: 4, product_count: 1, updated_at: "2026-12-17T01:00:00.000Z" },
+      },
+    };
+    http.post.mockResolvedValueOnce({ status: 201, data: stored });
+    await expect(sendCashMutation(businessId, requestKey, save)).resolves.toEqual(stored);
+    expect(http.post).toHaveBeenCalledExactlyOnceWith(
+      expect.stringMatching(new RegExp(`/businesses/${businessId}/ocr-products$`)),
+      { ...save.fields, request_key: requestKey },
+    );
+    http.get.mockResolvedValueOnce({
+      data: { ...stored, result: { ...stored.result, product_id: "99" } },
+    }).mockResolvedValueOnce({
+      data: { ...stored, result: { ...stored.result, draft: { ...stored.result.draft, version: 5 } } },
+    }).mockResolvedValueOnce({
+      data: { ...stored, result: { ...stored.result, draft: null } },
+    });
+    await expect(getCashReceipt(businessId, requestKey, save)).rejects.toThrow("cash_receipt_mismatch");
+    await expect(getCashReceipt(businessId, requestKey, save)).rejects.toThrow("cash_receipt_mismatch");
+    await expect(getCashReceipt(businessId, requestKey, save)).resolves.toMatchObject({ result: { draft: null } });
+  });
 });
 
 describe("Cash Overview and invoice receipts", () => {
@@ -290,6 +326,21 @@ describe("Cash Overview and invoice receipts", () => {
     draft.fields.items[0].line.name = "é".repeat(600_000);
     await expect(sendCashMutation(businessId, requestKey, draft)).rejects.toMatchObject({ statusCode: 413 });
     expect(http.post).not.toHaveBeenCalled();
+  });
+
+  it("confirms a stored OCR draft using its exact version and command", async () => {
+    const draft = { ...ocrCommand(), draft: { id: "bc78ae11-ac68-4f4e-bb9d-337a1bbe9ff7", version: 3 } };
+    const receipt = {
+      request_key: requestKey, status: "committed", operation: draft.operation,
+      result: { ...invoiceResult, products: [{ id: "9223372036854775806", version: 7 }] },
+    };
+    http.post.mockResolvedValue({ status: 201, data: receipt });
+
+    expect(await sendCashMutation(businessId, requestKey, draft)).toEqual(receipt);
+    expect(http.post).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`/businesses/${businessId}/ocr-drafts/${draft.draft.id}/confirm`),
+      { ...draft.fields, business_id: businessId, request_key: requestKey, draft_version: 3 },
+    );
   });
 });
 

@@ -88,6 +88,25 @@ describe("CV draft document", () => {
     expect(screen.queryByText("+1 202 555 0101")).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["es", "Conocimientos adicionales"],
+    ["en", "Additional knowledge"],
+  ] as const)("labels the selected evidence using the CV language (%s)", (language, heading) => {
+    const evidence = {
+      requirement_id: "r1",
+      source: "Operations portal",
+      detail: "Integrated accessible forms",
+    };
+    render(documentFor({
+      ...view,
+      receipt: { ...view.receipt, language, review: { ...review, evidence: [evidence] } },
+    }));
+
+    const section = screen.getByRole("heading", { name: heading, level: 4 }).closest("section");
+    expect(section).toHaveTextContent(evidence.source);
+    expect(section).toHaveTextContent(evidence.detail);
+  });
+
   it("puts technical skills after the summary and preserves explicitly proposed section order", () => {
     const { rerender } = render(documentFor(view));
     expect(headings()).toEqual(["Professional summary", "Technical skills", "Professional experience", "Education"]);

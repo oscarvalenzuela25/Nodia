@@ -5,7 +5,7 @@ import { Button } from "@mui/material";
 import BaseModal from "../../../../../../components/BaseModal";
 import TranslationInput from "../../../../../../components/inputs/TranslationInput";
 import IconSelect from "../../../../../../components/inputs/IconSelect";
-import { DEFAULT_GROUP_ICON_KEY } from "../../../../../../store/generalSettings/moduleIcons";
+import { getDefaultGroupIconKey } from "../../../../../../store/generalSettings/moduleIcons";
 import type { ModuleGroupModalProps, ModuleGroupFormData } from "./types";
 import {
   FormContainer,
@@ -151,7 +151,7 @@ const ModuleGroupModalInner: FC<ModuleGroupModalProps> = ({
           label={t("modules:form.icon", "Ícono")}
           value={icon}
           onChange={setIcon}
-          defaultIconKey={DEFAULT_GROUP_ICON_KEY}
+          defaultIconKey={getDefaultGroupIconKey(groupKey)}
           placeholder={t("modules:form.icon_placeholder", "Por defecto (automático)")}
           helperText={t(
             "modules:form.icon_helper",

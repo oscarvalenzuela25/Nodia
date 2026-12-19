@@ -390,11 +390,11 @@ describe('CV PDF section order', () => {
   });
 
   it.each([
-    ['es', 'Habilidades técnicas', 'Aportes confirmados'],
-    ['en', 'Technical skills', 'Confirmed additions'],
+    ['es', 'Habilidades técnicas', 'Conocimientos adicionales'],
+    ['en', 'Technical skills', 'Additional knowledge'],
   ] as const)(
     'renders only the explicit technology selection in %s',
-    (language, heading, contributions) => {
+    (language, heading, additionalKnowledge) => {
       const included = ['PostgreSQL', 'REACT'];
       const confirmed = {
         name: 'React',
@@ -431,7 +431,7 @@ describe('CV PDF section order', () => {
       expect(texts.slice(3, 5)).toEqual([heading, 'PostgreSQL, REACT']);
       expect(texts).toContain('Empresa de prueba');
       expect(texts.slice(-3)).toEqual([
-        contributions,
+        additionalKnowledge,
         'React · Portal de operaciones',
         'Implementación de formularios',
       ]);

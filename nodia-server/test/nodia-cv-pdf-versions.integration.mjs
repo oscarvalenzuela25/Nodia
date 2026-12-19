@@ -1516,6 +1516,14 @@ try {
       translations: { en: syntheticEn },
     },
   }), 201);
+  const privateHeadline = 'LinkedIn private fixture marker';
+  const linkedIn = await json(request('PUT', `/profiles/${localizedProfile.id}/linkedin-content`, owner, {
+    expected_revision: 0,
+    expected_profile_revision: localizedProfile.revision,
+    variants: { en: { headline: privateHeadline, about: 'Private LinkedIn about' } },
+    reviewed_languages: [],
+  }), 200);
+  assert.equal(linkedIn.variants.en.headline, privateHeadline);
   const versionArtifacts = [];
   for (const language of ['es', 'en']) {
     const draft = await json(request('POST', fromProfile, owner, {
@@ -1564,7 +1572,9 @@ try {
   assert.doesNotMatch(JSON.stringify(publicEn), /Diseño sistemas|profile_id|snapshot|owner_user_id|whatsapp_enabled/);
   const publicEs = await json(request('GET', publicPath + '?language=es', null), 200);
   assert.equal(Object.hasOwn(publicEs, 'whatsapp_phone'), false);
-  await readPdf(publicPath + '/pdf?language=en&template=classic', pdfEn.sha256, null);
+  assert.equal(JSON.stringify(publicEn).includes(privateHeadline), false);
+  const publicEnglishPdf = await readPdf(publicPath + '/pdf?language=en&template=classic', pdfEn.sha256, null);
+  assert.equal((await readPdfWithPdfJs(publicEnglishPdf)).text.includes(privateHeadline), false);
 
   const changedText = 'I improve public and private platform reliability.';
   const updateEnglish = { content_revision: bilingual.content_revision, language: 'en',

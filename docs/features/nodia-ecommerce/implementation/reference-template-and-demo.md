@@ -261,7 +261,9 @@ del contrato comercial.
 ### Implementación del candidato D
 
 - `/ecommerce-settings` usa el destino canónico de Ajustes Generales.
-  El permiso de módulo y el rol activo `super_admin` habilitan el gestor.
+  En demo, el menú lateral muestra el acceso con un candado. Al abrirlo,
+  la vista pide iniciar sesión. El permiso de módulo y el rol activo
+  `super_admin` habilitan el gestor y el selector de escenarios.
   `GET /api/v1/ecommerce/reference/settings` muestra el estado de tienda
   solamente al propietario persistido. Otro administrador puede gestionar
   su propio escenario.

@@ -1,5 +1,8 @@
 # Negocios — punto de venta, ventas y refactor de productos
 
+> Borradores manuales con nombre y correcciones de OCR del 2026-12-16.
+> [Plan122](122-invoice-ocr-manual-drafts-plan.md) amplía la recuperación local de §58.
+
 > Ampliación del 2026-11-30. [§53](#53-división-ocr-guardada-por-producto--2026-11-30)
 > agrega la preferencia por producto para reusar la división de
 > [§52](#52-división-de-precios-por-fila-ocr--2026-11-30) en próximas facturas.
@@ -2574,3 +2577,14 @@ En Chromium local se abrió una revisión sintética. La tabla mostró 6
 para una fila nueva, 12 para otra con cantidad 3 y factor 4, cero al fijar
 un ajuste manual, y 10 para 2,5 con factor 4 guardado en el catálogo.
 **Editar fila** conservó la cantidad de factura 3 junto al stock 12.
+
+## 62. Guardado de productos por fila en OCR — 2026-12-16
+
+La revisión del importador de Productos permite guardar cada fila verde
+tras una confirmación. El alta o edición aplica los valores revisados de
+esa fila, incluido el ajuste de stock de [§61](#61-stock-inicial-desde-la-factura-ocr--2026-12-07).
+Al guardar desde un borrador, el producto sale de la tabla y de su avance
+persistido. Si era la última fila persistida, el borrador se retira.
+Los campos documentales y el egreso se gestionan en el registro manual
+de **Facturas**. Esta solicitud actualiza la confirmación nativa descrita en
+las secciones anteriores. [Plan122](122-invoice-ocr-manual-drafts-plan.md#guardar-productos-por-fila).

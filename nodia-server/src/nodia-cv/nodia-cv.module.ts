@@ -12,10 +12,13 @@ import { NodiaCvCodexSelection } from './agentic/nodia-cv-codex-selection.js';
 import { NodiaCvCodexTransport } from './agentic/nodia-cv-codex-transport.js';
 import { NodiaCvGeminiTransport } from './agentic/nodia-cv-gemini-transport.js';
 import { NodiaCvProfileCreateReceiptEntity } from './entities/nodia-cv-profile-create-receipt.entity.js';
+import { NodiaCvLinkedInContentEntity } from './entities/nodia-cv-linkedin-content.entity.js';
 import { NodiaCvProfileEntity } from './entities/nodia-cv-profile.entity.js';
 import { NodiaCvProfilesController } from './nodia-cv-profiles.controller.js';
 import { NodiaCvProfilesService } from './nodia-cv-profiles.service.js';
 import { NodiaCvProfilesUseCase } from './use-case/nodia-cv-profiles.use-case.js';
+import { NodiaCvLinkedInGenerationsController } from './nodia-cv-linkedin-generations.controller.js';
+import { NodiaCvLinkedInGenerationsUseCase } from './use-case/nodia-cv-linkedin-generations.use-case.js';
 import { NodiaCvGenerationsController } from './nodia-cv-generations.controller.js';
 import { NodiaCvGenerationScope } from './nodia-cv-generation-scope.service.js';
 import { NodiaCvGenerationStore } from './nodia-cv-generation.store.js';
@@ -41,12 +44,14 @@ import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-
     CodexRuntimeModule,
     TypeOrmModule.forFeature([
       NodiaCvProfileEntity,
+      NodiaCvLinkedInContentEntity,
       NodiaCvProfileCreateReceiptEntity,
     ]),
   ],
   controllers: [
     NodiaCvProfilesController,
     NodiaCvGenerationsController,
+    NodiaCvLinkedInGenerationsController,
     NodiaCvPdfVersionsController,
     NodiaCvPublicVersionsController,
   ],
@@ -70,6 +75,7 @@ import { NodiaCvPdfVersionsUseCase } from './use-case/nodia-cv-pdf-versions.use-
     NodiaCvGenerationStore,
     NodiaCvGenerationWorker,
     NodiaCvGenerationsUseCase,
+    NodiaCvLinkedInGenerationsUseCase,
     NodiaCvPdfVersionsStore,
     NodiaCvPdfRenderer,
     { provide: NODIA_CV_PUBLIC_PDF_RENDERER, useClass: NodiaCvPdfRenderer },
