@@ -86,7 +86,7 @@ test('client-only change does not build Server without an actual cross-root depe
 
 test('administrative prose and unconsumed JSON evidence need docs, without application builds', t => {
   const f = fixture(t); const base = f.commit();
-  f.write('docs/mvp/notes.md'); f.write('docs/evidence/administrative.json', '{}\n'); const head = f.commit();
+  f.write('ERRORES.md'); f.write('docs/mvp/notes.md'); f.write('docs/evidence/administrative.json', '{}\n'); const head = f.commit();
   const result = classifyChanges({ repo: f.repo, base, head });
   assert.equal(result.docs_only, true); assert.equal(result.docs, true);
   assert.ok(checks.filter(check => check !== 'docs').every(check => result[check] === false));
