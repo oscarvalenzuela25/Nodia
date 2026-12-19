@@ -124,6 +124,13 @@ junto a **Resultado**, el prompt se puede redimensionar y **Guardar** aplica el
 resultado editable al borrador del diálogo principal. Durante la generación,
 el diálogo permanece bloqueado. Al terminar, vuelven los controles y aparece
 **Generar de nuevo** junto al resultado.
+
+V3 añade **Traducir al inglés** o **Traducir al español**
+junto a **Editar contenido**, sólo en cuentas autorizadas. En móvil ocupa
+la fila debajo del título. El primer uso abre la selección de IA. Si el
+idioma de destino tiene contenido, se confirma antes de traducir. Desde
+el envío hasta aplicar el resultado se bloquean el editor y el cierre.
+Después se abre la pestaña traducida para revisarla y guardar.
 [Contrato y QA](../../mvp/123-nodia-cv-linkedin-content-plan.md) ·
 [Mockup interactivo](linkedin-mockup.html).
 
@@ -493,7 +500,10 @@ PDF para el guardado corresponden a la plantilla elegida y cada idioma.
 cuál verificar y descargar. El PDF se centra en el visor y el paginador único
 queda a la derecha. La X del encabezado y Escape cierran el diálogo. La barra
 diferencia abrir el enlace público, sincronizar y despublicar por jerarquía,
-icono y color. Duplicar y sincronizar tienen confirmación. Tras duplicar,
+icono y color. En el listado, **Ver CV publicado** abre el documento de la
+fila en otra pestaña, en el idioma principal guardado. La acción aparece en
+la columna **Acciones** de la tabla y en el menú de la tarjeta móvil cuando
+la publicación está activa. Duplicar y sincronizar tienen confirmación. Tras duplicar,
 se cierra el visor y el listado vuelve a la primera página con el CV nuevo.
 Editar lleva a Generar CV. Una cabecera agrupa el nombre de la versión, el
 selector compacto de idioma, la acción de IA cuando corresponde y el regreso

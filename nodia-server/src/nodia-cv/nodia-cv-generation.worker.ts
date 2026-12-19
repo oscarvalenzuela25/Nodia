@@ -36,6 +36,10 @@ import {
   prepareLinkedInGeneration,
 } from './engine/linkedin-generation.js';
 import {
+  CV_LINKEDIN_TRANSLATION_PROMPT_VERSION,
+  prepareLinkedInTranslation,
+} from './engine/linkedin-translation.js';
+import {
   CV_AGENTIC_CONTRACT,
   CV_AGENTIC_POLICY_VERSION,
   cvAgenticPayloadHash,
@@ -139,6 +143,11 @@ export class NodiaCvGenerationWorker
       if (!profile) cvGenerationError('profile_not_found', 404);
       if (profile.revision !== row.profile_revision)
         cvGenerationError('stale_profile');
+    }
+    if (checkEdit && row.linkedin_input?.target === 'translation') {
+      const content = await this.profiles.getLinkedInContent(manager, profileId);
+      if ((content?.revision ?? 0) !== row.linkedin_input.contentRevision)
+        cvGenerationError('stale_linkedin_content');
     }
     if (!checkEdit || !row.edit_input) return null;
     const base = requireCvEditBase(
@@ -306,16 +315,23 @@ export class NodiaCvGenerationWorker
   }
 
   private prepareLinkedIn(row: CvGenerationRow) {
+    const input = row.linkedin_input;
     if (
-      row.prompt_version !== CV_LINKEDIN_PROMPT_VERSION ||
-      !row.linkedin_input ||
-      row.linkedin_input.locale !== row.language ||
+      !input ||
+      input.locale !== row.language ||
       row.edit_input ||
       row.source_version ||
       row.qualification
     )
       cvGenerationError('generation_input_changed');
-    return prepareLinkedInGeneration(row.linkedin_input);
+    if (input.target === 'translation') {
+      if (row.prompt_version !== CV_LINKEDIN_TRANSLATION_PROMPT_VERSION)
+        cvGenerationError('generation_input_changed');
+      return prepareLinkedInTranslation(input);
+    }
+    if (row.prompt_version !== CV_LINKEDIN_PROMPT_VERSION)
+      cvGenerationError('generation_input_changed');
+    return prepareLinkedInGeneration(input);
   }
 
   private prepareDraft(row: CvGenerationRow, base: ReturnType<typeof requireCvEditBase> | null) {

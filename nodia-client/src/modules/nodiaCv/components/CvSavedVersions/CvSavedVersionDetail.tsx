@@ -28,7 +28,7 @@ import CvRequirements from "../CvRequirements/CvRequirements";
 import CvSavedTemplatePreview from "./CvSavedTemplatePreview";
 import CvVersionLanguageSelect from "./CvVersionLanguageSelect";
 import { versionActionPanel, versionPanelButton } from "./styles";
-import { cvVersionLabel } from "./versionPresentation";
+import { cvPublishedVersionPath, cvVersionLabel } from "./versionPresentation";
 
 type Props = {
   target: CvVersionSummary;
@@ -136,7 +136,7 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
     }
   }
 
-  const published = Boolean(data?.published_at && data.public_slug);
+  const publicPath = data && cvPublishedVersionPath(data, language);
   const syncTime = data?.synced_at
     ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.synced_at))
     : null;
@@ -166,8 +166,8 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
         {active && !unavailable && data && (
           <Stack spacing={2} sx={{ minWidth: 0 }}>
             <Stack direction={{ xs: "column", sm: "row" }} useFlexGap sx={versionActionPanel}>
-              {published ? (
-                <Button component={Link} to={`/cv/${data.public_slug}?default-language=${language}`}
+              {publicPath ? (
+                <Button component={Link} to={publicPath}
                   variant="contained" endIcon={<OpenInNewOutlined />} disabled={!canAct}
                   target="_blank" rel="noopener noreferrer" sx={[versionPanelButton, cvPrimaryHover]}>
                   {t("version_actions.open_public")}
@@ -182,7 +182,7 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
                 <Button variant="outlined" startIcon={<SyncOutlined />} disabled={!canAct}
                   onClick={() => ask("sync")} sx={versionPanelButton}>{t("version_actions.sync")}</Button>
               )}
-              {published && (
+              {publicPath && (
                 <Button variant="outlined" color="error" startIcon={<PublicOffOutlined />} disabled={!canAct}
                   onClick={() => ask("unpublish")} sx={{ ...versionPanelButton, ml: { sm: "auto" } }}>
                   {t("version_actions.unpublish")}

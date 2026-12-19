@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 24,
+  "revision": 25,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -157,6 +157,9 @@ la tipografía y el tamaño de lectura, o descargar PDF, Markdown y texto.
 Estos controles de presentación conservan las reglas de publicación
 y el formato de PDF asociado a cada plantilla. Actualizar el CV
 conserva esa dirección.
+En **CV guardados**, **Ver CV publicado** abre en otra pestaña el enlace
+vigente de la fila con su idioma principal, desde la tabla o la tarjeta móvil.
+El acceso directo reutiliza la lectura pública y las reglas de autoridad vigentes.
 El visor centra el PDF y reúne la navegación de páginas. El CV público
 distingue sus contactos con iconos e inicia con Bruma en una visita nueva.
 Se puede copiar el correo y el teléfono. El enlace de WhatsApp usa el mismo
@@ -356,6 +359,7 @@ requeriría contrato, registro y verificación según el
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 25 | Acceso al CV publicado desde las acciones de su fila. [Diseño](../../../../features/nodia-cv/ui-design.md#8-idiomas-edición-y-cv-público). | Acceso desde el listado a la lectura pública existente. | Candidato local. |
 | 20 | Nombre al guardar, renombrado y selección de plantilla desde el mismo CV. | [Plan113 §32](../../../../mvp/113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) | Candidato local. |
 | 19 | Formato compacto de las cinco plantillas y períodos mensuales. | [Plan113 §30](../../../../mvp/113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07) | Las versiones archivadas conservan sus bytes. |
 | 18 | El resumen identifica el origen del CV general y conserva las verificaciones del flujo para oferta. | Ajuste documental. | Se conserva la evidencia por selección y entorno. |

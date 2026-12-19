@@ -12,6 +12,7 @@ import {
   type PreparedCvTailoring,
 } from '../engine/index.js';
 import { parseLinkedInGeneration } from '../engine/linkedin-generation.js';
+import { parseLinkedInTranslation } from '../engine/linkedin-translation.js';
 import type { CvGenerationResult, PreparedCvGeneration } from '../types/nodia-cv-generation.types.js';
 import { cvGenerationError } from './nodia-cv-generation-errors.js';
 
@@ -113,7 +114,9 @@ export function cvParseGenerationResult(
   text: string,
 ): CvGenerationResult {
   return 'target' in prepared
-    ? { state: 'linkedin', result: parseLinkedInGeneration(prepared, text) }
+    ? { state: 'linkedin', result: prepared.target === 'translation'
+      ? parseLinkedInTranslation(prepared, text)
+      : parseLinkedInGeneration(prepared, text) }
     : { state: 'draft', draft: buildCvDraft(prepared, text) };
 }
 

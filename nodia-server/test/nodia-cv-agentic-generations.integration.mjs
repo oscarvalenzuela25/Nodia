@@ -261,11 +261,13 @@ class FixtureHost extends EventEmitter {
     );
     assert.deepEqual(op.cv_agentic_native.native, nativeIdentity);
     const linkedIn = op.agentic_transport_descriptor.purpose_version === CV_LINKEDIN_PURPOSE;
+    const translating = prompt.includes('cv-linkedin-translation/1');
     assert.equal(request.model_id, linkedIn ? linkedInModel : model);
     assert.equal(request.effort_id, linkedIn ? 'medium' : effort);
     if (linkedIn) {
       assert.match(prompt, /"output_language":"en"/);
-      assert.match(prompt, /Redacta sobre plataformas web/);
+      assert.match(prompt, translating ? /Ingeniera de plataformas/ : /Redacta sobre plataformas web/);
+      assert.ok(!prompt.includes('https://private.example.invalid/portfolio'));
     }
     assert.ok(!prompt.includes(profile.contact.email));
     if (behavior === 'no-terminal') {
@@ -286,7 +288,9 @@ class FixtureHost extends EventEmitter {
       source_commit: CODEX_CV_HOST_CAPABILITIES.source_commit,
     });
     const text = JSON.stringify(
-      linkedIn
+      translating
+        ? { language: 'en', translation: { headline: linkedInHeadline, link_label: 'Portfolio' } }
+        : linkedIn
         ? { status: 'ok', language: 'en', value: linkedInHeadline, evidence_ids: [] }
         : prompt.includes('cv-edit/1')
         ? {
@@ -484,6 +488,16 @@ const makeLinkedIn = (profile, selection) => ({
   prompt_text: 'Redacta sobre plataformas web y APIs con TypeScript.',
 });
 
+const makeTranslation = (profile, selection, source_language, source) => ({
+  request_key: randomUUID(),
+  profile_revision: profile.revision,
+  content_revision: 0,
+  source_language,
+  base_draft_sha256: 'd'.repeat(64),
+  selection,
+  source,
+});
+
 async function checkCodexLinkedIn(subject, profile, baseSelection) {
   const selection = { ...baseSelection, model_id: linkedInModel, effort_id: 'medium' };
   const intent = makeLinkedIn(profile, selection);
@@ -551,7 +565,22 @@ async function checkCodexLinkedIn(subject, profile, baseSelection) {
   } finally {
     behavior = 'complete';
   }
-  return ref.id;
+  const url = 'https://private.example.invalid/portfolio';
+  const translation = makeTranslation(profile, selection, 'es', {
+    headline: 'Ingeniera de plataformas', about_link: { label: 'Portafolio', url },
+  });
+  currentAttempt = await restarted.linkedIn.translate(admin, profile.id, translation);
+  assert.equal(await restarted.run(), true);
+  assert.equal(nativeFailure, undefined);
+  const translated = await restarted.linkedIn.translation(admin, profile.id, { key: translation.request_key });
+  assert.deepEqual(translated.result, {
+    headline: linkedInHeadline, about_link: { label: 'Portfolio', url },
+  });
+  assert.equal((await operation(translated.id)).started_exchanges, 1);
+  assert.ok((await operation(translated.id)).agentic_acknowledged_at);
+  assert.equal((await restarted.linkedIn.current(admin, profile.id)).id, ref.id);
+  assert.equal(sends, before + 3);
+  return [ref.id, translated.id];
 }
 
 async function checkGemini(adminProfile, ownerProfile, answer) {
@@ -561,6 +590,7 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   let session = 'f'.repeat(32);
   let current;
   let behavior = 'complete';
+  let translating = false;
   let closureProven = false;
   let adapterAvailable = true;
   let sent = 0;
@@ -608,7 +638,9 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   }
   function result(descriptor, outcome) {
     const text = JSON.stringify(
-      descriptor.purpose_version === CV_LINKEDIN_PURPOSE
+      translating
+        ? { language: 'es', translation: { about: linkedInAbout } }
+        : descriptor.purpose_version === CV_LINKEDIN_PURPOSE
         ? { status: 'ok', language: 'es', value: linkedInAbout, evidence_ids: [] }
         : editing
         ? { requirements: [], selectedEvidenceIds: answer.selectedEvidenceIds }
@@ -646,6 +678,7 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
         assert.equal(descriptor.effort_id, 'medium');
         assert.equal(prepared.locale, 'es');
         assert.ok(!prepared.userPrompt.includes('https://private.example.invalid/portfolio'));
+        if (translating) assert.match(prepared.userPrompt, /I develop web platforms/);
       }
       return { request_hash: agenticHash(descriptor) };
     },
@@ -917,7 +950,18 @@ async function checkGemini(adminProfile, ownerProfile, answer) {
   assert.equal(await restarted.run(), false);
   assert.equal(sent, 6);
   assert.equal(acknowledgements, 6);
-  return current.id;
+  const linkedInId = current.id;
+  translating = true;
+  const translation = makeTranslation(adminProfile, selectionMedium, 'en', { about: 'I develop web platforms.' });
+  current = await restarted.linkedIn.translate(admin, adminProfile.id, translation);
+  assert.equal(await restarted.run(), true);
+  const translated = await restarted.linkedIn.translation(admin, adminProfile.id);
+  assert.deepEqual(translated.result, { about: linkedInAbout });
+  assert.equal((await operation(translated.id)).started_exchanges, 1);
+  assert.ok((await operation(translated.id)).agentic_acknowledged_at);
+  assert.equal(sent, 7);
+  assert.equal(acknowledgements, 7);
+  return [linkedInId, translated.id];
 }
 
 try {
@@ -1200,7 +1244,7 @@ try {
   const codexLinkedIn = await checkCodexLinkedIn(afterCrash, adminCv, selection);
   const geminiLinkedIn = await checkGemini(adminCv, ownerCv, answer);
   await db.transaction(expireRestoredCvGenerations);
-  for (const id of [codexLinkedIn, geminiLinkedIn]) {
+  for (const id of [...codexLinkedIn, ...geminiLinkedIn]) {
     const [retired] = await db.query(
       `SELECT state, profile_id, auth_session_public_id, linkedin_input, linkedin_result,
          draft, review FROM nodia_cv_generations WHERE id=$1`, [id],

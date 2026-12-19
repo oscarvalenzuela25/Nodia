@@ -7,14 +7,22 @@ import {
   NODIA_AI_RUNTIME_POLICY,
   type NodiaAiRuntimePolicy,
 } from '../../nodia-ai-runtime/config/runtime-policy.js';
-import type { StartNodiaCvLinkedInGenerationDto } from '../dto/nodia-cv-linkedin-generation.dto.js';
+import type {
+  StartNodiaCvLinkedInGenerationDto,
+  StartNodiaCvLinkedInTranslationDto,
+} from '../dto/nodia-cv-linkedin-generation.dto.js';
 import {
   CV_LINKEDIN_ABOUT_PROMPT_REVISION,
+  CV_LINKEDIN_PROMPT_VERSION,
   linkedInPromptCatalog,
   prepareLinkedInGeneration,
   projectLinkedInProfile,
   type LinkedInStoredInput,
 } from '../engine/linkedin-generation.js';
+import {
+  CV_LINKEDIN_TRANSLATION_PROMPT_VERSION,
+  prepareLinkedInTranslation,
+} from '../engine/linkedin-translation.js';
 import { CvTailoringError } from '../engine/types.js';
 import { NodiaCvGenerationScope } from '../nodia-cv-generation-scope.service.js';
 import { NodiaCvGenerationStore } from '../nodia-cv-generation.store.js';
@@ -29,10 +37,17 @@ import {
   linkedInIntent,
   visibleLinkedInGeneration,
 } from '../policies/nodia-cv-linkedin-generation.js';
+import {
+  linkedInTranslationIntent,
+  visibleLinkedInTranslation,
+} from '../policies/nodia-cv-linkedin-translation.js';
 import type { CvGenerationRow } from '../types/nodia-cv-generation.types.js';
 
 type LinkedInReference = { id: string } | { key: string };
-type LinkedInIntent = ReturnType<typeof linkedInIntent>;
+type Profile = NonNullable<Awaited<ReturnType<NodiaCvProfilesService['find']>>>;
+type StartLinkedInInput = StartNodiaCvLinkedInGenerationDto | StartNodiaCvLinkedInTranslationDto;
+type StoredInput = NonNullable<CvGenerationRow['linkedin_input']>;
+type PrepareInput = (manager: EntityManager, profile: Profile) => StoredInput | Promise<StoredInput>;
 
 function replay(row: CvGenerationRow, sessionId: string, requestHash: string) {
   if (
@@ -40,7 +55,7 @@ function replay(row: CvGenerationRow, sessionId: string, requestHash: string) {
     row.auth_session_public_id !== sessionId
   )
     cvGenerationError('request_key_conflict');
-  return visibleLinkedInGeneration(row);
+  return row;
 }
 
 @Injectable()
@@ -62,21 +77,30 @@ export class NodiaCvLinkedInGenerationsUseCase {
     });
   }
 
-  current(actor: ActorReference, profileId: string) {
-    return this.read(actor, profileId.toLowerCase());
+  async current(actor: ActorReference, profileId: string) {
+    const row = await this.read(actor, profileId.toLowerCase(), CV_LINKEDIN_PROMPT_VERSION);
+    return row ? visibleLinkedInGeneration(row) : null;
   }
 
-  status(
+  async status(
     actor: ActorReference,
     profileId: string,
     reference: LinkedInReference,
   ) {
-    return this.read(actor, profileId.toLowerCase(), reference);
+    const row = await this.read(actor, profileId.toLowerCase(), CV_LINKEDIN_PROMPT_VERSION, reference);
+    if (!row) cvGenerationError('generation_not_found', 404);
+    return visibleLinkedInGeneration(row);
+  }
+
+  async translation(actor: ActorReference, profileId: string, reference?: { key: string }) {
+    const row = await this.read(actor, profileId.toLowerCase(), CV_LINKEDIN_TRANSLATION_PROMPT_VERSION, reference);
+    return row ? visibleLinkedInTranslation(row) : null;
   }
 
   private read(
     actor: ActorReference,
     profileId: string,
+    promptVersion: string,
     reference?: LinkedInReference,
   ) {
     return this.scope.transaction(async (manager) => {
@@ -88,12 +112,14 @@ export class NodiaCvLinkedInGenerationsUseCase {
             current.actorId,
             profileId,
             reference,
+            promptVersion,
           )
         : await this.store.currentLinkedIn(
             manager,
             current.actorId,
             profileId,
             current.sessionId,
+            promptVersion,
           );
       if (row?.auth_session_public_id !== current.sessionId) {
         if (reference) cvGenerationError('generation_not_found', 404);
@@ -104,7 +130,7 @@ export class NodiaCvLinkedInGenerationsUseCase {
         (row.state === 'expired' || row.expires_at.getTime() <= Date.now())
       )
         return null;
-      return visibleLinkedInGeneration(row);
+      return row;
     });
   }
 
@@ -122,8 +148,10 @@ export class NodiaCvLinkedInGenerationsUseCase {
     manager: EntityManager,
     actor: ActorReference,
     profileId: string,
-    input: StartNodiaCvLinkedInGenerationDto,
-    intent: LinkedInIntent,
+    input: StartLinkedInInput,
+    requestHash: string,
+    promptVersion: string,
+    prepareInput: PrepareInput,
   ) {
     const current = await this.scope.authorize(manager, actor);
     const profile = await this.requireProfile(
@@ -137,6 +165,7 @@ export class NodiaCvLinkedInGenerationsUseCase {
       current.actorId,
       profileId,
       reference,
+      promptVersion,
     );
     if (
       !previous &&
@@ -152,33 +181,23 @@ export class NodiaCvLinkedInGenerationsUseCase {
         current.actorId,
         profileId,
         reference,
+        promptVersion,
       );
       if (!previous) cvGenerationError('request_key_conflict');
     }
     if (previous)
       return {
-        receipt: replay(previous, current.sessionId, intent.requestHash),
+        receipt: replay(previous, current.sessionId, requestHash),
       } as const;
 
     if (profile.revision !== input.profile_revision)
       cvGenerationError('stale_profile');
-    const promptText = linkedInEditorialText(intent);
-    const profileContext = input.include_profile
-      ? projectLinkedInProfile(profileDetail(profile), input.language)
-      : { facts: [], sourceLanguage: null };
-    if (input.prompt_mode === 'default' && profileContext.facts.length === 0)
-      cvGenerationError('linkedin_insufficient_evidence', 422);
-    const linkedinInput: LinkedInStoredInput = {
-      ...intent.stored,
-      ...profileContext,
-      promptText,
-      ...(input.target === 'about' && {
-        aboutPromptRevision: CV_LINKEDIN_ABOUT_PROMPT_REVISION,
-      }),
-    };
+    const linkedinInput = await prepareInput(manager, profile);
 
     try {
-      const prepared = prepareLinkedInGeneration(linkedinInput);
+      const prepared = linkedinInput.target === 'translation'
+        ? prepareLinkedInTranslation(linkedinInput)
+        : prepareLinkedInGeneration(linkedinInput);
       if (input.selection.mode === 'api_key') {
         const size = this.api.measure(
           prepared.systemPrompt + '\n\n' + prepared.userPrompt,
@@ -201,6 +220,47 @@ export class NodiaCvLinkedInGenerationsUseCase {
   ) {
     profileId = profileId.toLowerCase();
     const intent = linkedInIntent(profileId, input);
+    const prepareInput = (_manager: EntityManager, profile: Profile): LinkedInStoredInput => {
+      const promptText = linkedInEditorialText(intent);
+      const profileContext = input.include_profile
+        ? projectLinkedInProfile(profileDetail(profile), input.language)
+        : { facts: [], sourceLanguage: null };
+      if (input.prompt_mode === 'default' && profileContext.facts.length === 0)
+        cvGenerationError('linkedin_insufficient_evidence', 422);
+      return {
+        ...intent.stored,
+        ...profileContext,
+        promptText,
+        ...(input.target === 'about' && {
+          aboutPromptRevision: CV_LINKEDIN_ABOUT_PROMPT_REVISION,
+        }),
+      };
+    };
+    const row = await this.admit(actor, profileId, input, intent.requestHash, CV_LINKEDIN_PROMPT_VERSION, prepareInput);
+    return visibleLinkedInGeneration(row);
+  }
+
+  async translate(actor: ActorReference, profileId: string, input: StartNodiaCvLinkedInTranslationDto) {
+    profileId = profileId.toLowerCase();
+    const intent = linkedInTranslationIntent(profileId, input);
+    const prepareInput = async (manager: EntityManager, profile: Profile) => {
+      const content = await this.profiles.getLinkedInContent(manager, profile.id);
+      if ((content?.revision ?? 0) !== input.content_revision)
+        cvGenerationError('stale_linkedin_content');
+      return intent.stored;
+    };
+    const row = await this.admit(actor, profileId, input, intent.requestHash, CV_LINKEDIN_TRANSLATION_PROMPT_VERSION, prepareInput);
+    return visibleLinkedInTranslation(row);
+  }
+
+  private async admit(
+    actor: ActorReference,
+    profileId: string,
+    input: StartLinkedInInput,
+    requestHash: string,
+    promptVersion: string,
+    prepareInput: PrepareInput,
+  ) {
     const { selection } = input;
     let observation: Awaited<
       ReturnType<NodiaCvSelectionService['observeAgentic']>
@@ -209,7 +269,7 @@ export class NodiaCvLinkedInGenerationsUseCase {
     if (selection.mode === 'agentic') {
       // Discover exact capability outside the queue lock, then verify scope and revision again under it.
       const context = await this.scope.transaction((manager) =>
-        this.admissionContext(manager, actor, profileId, input, intent),
+        this.admissionContext(manager, actor, profileId, input, requestHash, promptVersion, prepareInput),
       );
       if (context.receipt) return context.receipt;
       observation = await this.selections.observeAgentic(
@@ -226,7 +286,9 @@ export class NodiaCvLinkedInGenerationsUseCase {
         actor,
         profileId,
         input,
-        intent,
+        requestHash,
+        promptVersion,
+        prepareInput,
       );
       if (context.receipt) return context.receipt;
       const { current, linkedinInput } = context;
@@ -250,10 +312,10 @@ export class NodiaCvLinkedInGenerationsUseCase {
         selection,
         config,
         scopeHash: this.selections.scopeHash(selection, config),
-        requestHash: intent.requestHash,
+        requestHash,
         waitSeconds: this.policy.queue.wait_seconds,
       });
-      if (row) return visibleLinkedInGeneration(row);
+      if (row) return row;
       // The queue lock serializes these admissions, including reuse across CV purposes.
       const previous = await this.store.linkedInStatus(
         manager,
@@ -262,9 +324,10 @@ export class NodiaCvLinkedInGenerationsUseCase {
         {
           key: input.request_key.toLowerCase(),
         },
+        promptVersion,
       );
       if (!previous) cvGenerationError('request_key_conflict');
-      return replay(previous, current.sessionId, intent.requestHash);
+      return replay(previous, current.sessionId, requestHash);
     }, true);
   }
 }

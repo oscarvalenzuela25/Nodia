@@ -4,11 +4,11 @@
   "document_id": "nodia-cv.linkedin-content",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 5,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
-    "status": "partial",
-    "notes": "V1 manual verificada en cuenta y demo. V2 por campo implementada para cuenta, con verificación controlada y 40 de 40 combinaciones reales verificadas en Medio en laboratorio."
+    "status": "implemented",
+    "notes": "V1 manual y V2 por campo se publicaron por separado el 2026-12-18. V3 traduce el borrador en el candidato verificado en laboratorio con OpenAI API key."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -18,8 +18,8 @@
   ],
   "verification": {
     "checked_on": "2026-12-18",
-    "evidence_paths": ["docs/evidence/nodia-cv-linkedin-v1-local-20261217.md", "docs/evidence/nodia-cv-linkedin-v2-local-20261217.md", "docs/evidence/nodia-cv-linkedin-v2-real-20261218.md"],
-    "notes": "LV2-02 completó 40 de 40 combinaciones en Medio en laboratorio. Incluye la corrección de Acerca de ES/EN con Luna."
+    "evidence_paths": ["docs/evidence/nodia-cv-linkedin-v1-local-20261217.md", "docs/evidence/nodia-cv-linkedin-v2-local-20261217.md", "docs/evidence/nodia-cv-linkedin-v2-real-20261218.md", "docs/evidence/nodia-cv-linkedin-delivery-20261218.md"],
+    "notes": "LV2-02 completó 40 de 40 combinaciones en Medio. V3 pasó ambos sentidos con gpt-6.1-terra en Medio por OpenAI API key, con sesión de Nodia y un intercambio cerrado por dirección."
   },
   "approval": null
 }
@@ -29,7 +29,7 @@
 
 ## Qué resuelve
 
-La V1 del candidato local permite redactar, revisar y copiar el Titular y Acerca de desde **Nodia CV → Perfiles → Contenido para LinkedIn**. Se puede agregar o quitar Español e Inglés y conservar al menos una variante. El recurso guarda todas sus variantes juntas. Acerca de admite un enlace opcional que se copia junto al cuerpo. La vista previa refleja el borrador del editor. El aviso de revisión compara con el perfil CV guardado. La persona pega los textos en LinkedIn.
+La V1 permite redactar, revisar y copiar el Titular y Acerca de desde **Nodia CV → Perfiles → Contenido para LinkedIn**. Se puede agregar o quitar Español e Inglés y conservar al menos una variante. El recurso guarda todas sus variantes juntas. Acerca de admite un enlace opcional que se copia junto al cuerpo. La vista previa refleja el borrador del editor. El aviso de revisión compara con el perfil CV guardado. La persona pega los textos en LinkedIn.
 
 ## Solicitudes en lenguaje natural
 
@@ -43,8 +43,9 @@ La V1 del candidato local permite redactar, revisar y copiar el Titular y Acerca
 
 | Operación | Efecto previsto | Estado de integración |
 | --- | --- | --- |
-| Leer, editar y copiar | Consulta privada, guardado de ambas variantes y copia local desde el editor. En demo, persistencia IndexedDB. | V1 verificada en laboratorio. Sin herramienta conversacional. |
-| Generar una sugerencia | Inferencia de un campo e idioma desde una revisión del perfil. Guardar en el diálogo de IA prepara el borrador. Guardar cambios persiste. | V2 implementada para cuenta en el candidato local. Sin herramienta conversacional. |
+| Leer, editar y copiar | Consulta privada, guardado de ambas variantes y copia local desde el editor. En demo, persistencia IndexedDB. | V1 publicada para cuenta y demo. Sin herramienta conversacional. |
+| Generar una sugerencia | Inferencia de un campo e idioma desde una revisión del perfil. Guardar en el diálogo de IA prepara el borrador. Guardar cambios persiste. | V2 publicada para cuenta. Sin herramienta conversacional. |
+| Traducir el borrador | La pestaña activa determina la dirección ES/EN. La traducción ocupa los campos correspondientes en el borrador de destino tras confirmar si ya contiene texto. Guardar cambios persiste. | Candidato V3 para el titular autenticado. |
 
 Se aplican autoridad de `/nodia-cv`, revisiones de contenido y perfil, y validación por campo. La generación usa una selección compatible elegida por la persona. El perfil guardado es opcional. El idioma de salida pertenece a la variante y el prompt editorial puede ser predeterminado, propio o mixto. La copia de un perfil arranca con contenido vacío. Eliminar el perfil retira el contenido asociado. Las variantes de demo y cuenta se almacenan en ámbitos distintos.
 
@@ -54,9 +55,17 @@ El usuario ve y copia la versión en edición del idioma elegido. Un conflicto c
 
 ## Integración y evidencia
 
+La [V3](../../../../mvp/123-nodia-cv-linkedin-content-plan.md#5-v3--traducción-esen-del-borrador)
+bloquea el editor durante la traducción. Envía el Titular, Acerca de y la
+etiqueta de enlace que estén presentes en el borrador de origen. Conserva
+la URL original y exige que la sesión y las revisiones sigan vigentes
+antes de aplicar el resultado. Se verificaron ambas direcciones con
+`gpt-6.1-terra` por OpenAI API key en Medio, desde Perfiles.
+
 - [x] Verificar CV-LI-01 a CV-LI-04, aislamiento y guardado compatible con perfiles históricos en el candidato V1.
-- [ ] Verificar la selección exacta, resultado y cierre de cada transporte aplicable.
+- [x] Verificar la selección exacta, resultado y cierre de los transportes de LV2-02 en laboratorio.
 
 [Plan123](../../../../mvp/123-nodia-cv-linkedin-content-plan.md) ·
 [Mockup](../../../../features/nodia-cv/linkedin-mockup.html) ·
-[QA y criterios](../../../../QA/nodiaCV.md#contenido-de-linkedin).
+[QA y criterios](../../../../QA/nodiaCV.md#contenido-de-linkedin) ·
+[Evidencia de entrega](../../../../evidence/nodia-cv-linkedin-delivery-20261218.md).

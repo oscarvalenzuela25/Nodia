@@ -59,7 +59,6 @@ export const linkedinGenerationReceipt = z.object({
   .refine(receipt => receipt.target === "about" || !receipt.about_link);
 
 export type LinkedInGenerationReceipt = z.infer<typeof linkedinGenerationReceipt>;
-export const linkedInActive = (receipt: LinkedInGenerationReceipt | null) => receipt?.state === "queued" || receipt?.state === "running";
 
 export function linkedInReceiptMatches(receipt: LinkedInGenerationReceipt, intent: LinkedInGenerationInput) {
   return receipt.request_key === intent.request_key && receipt.profile_revision === intent.profile_revision

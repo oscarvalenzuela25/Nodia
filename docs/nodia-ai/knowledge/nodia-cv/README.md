@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 17,
+  "revision": 18,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -115,7 +115,7 @@ revalidan en el ámbito autenticado.
 | Gestionar perfiles y copias | [Perfiles profesionales](features/profiles.md) | Implementada en la rama de CV | Sin herramientas registradas | `/nodia-cv` |
 | Preparar, revisar y guardar CV | [Generación y versiones verificadas](features/tailoring-and-verified-versions.md) | CV general desde el perfil con PDF verificado e historial. El modo para oferta adapta el CV con IA desde su interfaz. | Sin herramientas registradas | `/nodia-cv` |
 | Duplicar, editar, sincronizar y publicar | [Idiomas, edición y publicación de un CV](features/tailoring-and-verified-versions.md#idiomas-edición-y-publicación-de-un-cv) | Implementación local con ES/EN. La URL pública de un CV se mantiene al actualizar su contenido. | Sin herramientas registradas | `/nodia-cv` y `/cv/:token` |
-| Preparar contenido de LinkedIn | [Contenido de LinkedIn](features/linkedin-content.md) | V1 manual verificada para cuenta y demo. V2 implementada para cuenta con 40 de 40 combinaciones reales verificadas en Medio en laboratorio. | Sin herramientas registradas | `/nodia-cv` |
+| Preparar contenido de LinkedIn | [Contenido de LinkedIn](features/linkedin-content.md) | V1 manual publicada para cuenta y demo. V2 publicada para cuenta, con 40 combinaciones reales en Medio verificadas en laboratorio. [Recibos](../../../evidence/nodia-cv-linkedin-delivery-20261218.md). | Sin herramientas registradas | `/nodia-cv` |
 | Postular, enviar correos o automatizar portales | Exclusión de [generación y versiones](features/tailoring-and-verified-versions.md#reglas-acceso-y-restricciones) | Fuera del alcance descrito | Sin herramientas registradas | No aplica |
 
 ## Interpretación de solicitudes que combinan funciones

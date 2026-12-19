@@ -4,7 +4,6 @@ import {
   CV_LINKEDIN_MAX_PROMPT_LENGTH,
   CV_LINKEDIN_PURPOSE,
   linkedInPromptCatalog,
-  type LinkedInStoredInput,
 } from '../engine/linkedin-generation.js';
 import type { CvGenerationRow } from '../types/nodia-cv-generation.types.js';
 import { cvGenerationError } from './nodia-cv-generation-errors.js';
@@ -86,9 +85,10 @@ export function linkedInEditorialText(
 
 export function visibleLinkedInGeneration(row: CvGenerationRow) {
   const profileId = requireLiveCvGeneration(row);
-  const input: LinkedInStoredInput | null | undefined = row.linkedin_input;
-  if (row.purpose_version !== CV_LINKEDIN_PURPOSE || !input || !row.request_key)
+  const input = row.linkedin_input;
+  if (row.purpose_version !== CV_LINKEDIN_PURPOSE || !input || input.target === 'translation' || !row.request_key)
     cvGenerationError('generation_not_found', 404);
+  const result = row.linkedin_result;
   return {
     id: row.id,
     request_key: row.request_key,
@@ -102,7 +102,7 @@ export function visibleLinkedInGeneration(row: CvGenerationRow) {
     include_profile: input.includeProfile,
     source_language: input.sourceLanguage,
     about_link: input.aboutLink,
-    value: row.state === 'ready' ? (row.linkedin_result?.value ?? null) : null,
+    value: row.state === 'ready' && result && 'value' in result ? result.value : null,
     error_code: row.error_code,
     created_at: row.created_at,
     expires_at: row.expires_at,
