@@ -1,5 +1,30 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV, traducción de LinkedIn V3 — 2026-12-18.** El candidato local
+traduce el borrador entre ES y EN para el titular con sesión. Confirma si
+el destino tiene texto y bloquea el editor durante la operación.
+Chromium verificó ambos sentidos con una sesión de Nodia en laboratorio
+y OpenAI API key, `gpt-6.1-terra` en Medio. Cada solicitud consumió un
+intercambio y cerró con ACK. Pasaron también HTTP con PostgreSQL aislado
+y los transportes Agentic controlados. [Plan123 §5](123-nodia-cv-linkedin-content-plan.md#5-v3--traducción-esen-del-borrador).
+
+**Nodia CV, contenido de LinkedIn — 2026-12-18.** V1 y V2 se publicaron
+por separado, con Server antes de Client en ambas. V1 permite edición
+manual en cuenta y demo. V2 añade generación por campo para cuenta.
+LV2-02 completó 40 de 40 combinaciones de inferencia real en Medio
+en laboratorio.
+[Plan123](123-nodia-cv-linkedin-content-plan.md) · [QA V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md) ·
+[QA V2 controlado](../evidence/nodia-cv-linkedin-v2-local-20261217.md) ·
+[QA V2 real](../evidence/nodia-cv-linkedin-v2-real-20261218.md) ·
+[Evidencia de entrega](../evidence/nodia-cv-linkedin-delivery-20261218.md).
+
+**Borradores manuales de OCR — 2026-12-16.** El candidato local incorpora borradores
+con nombre y adjunto, corrección desde el punto rojo y precios en pesos enteros.
+El OCR guarda productos por fila. Las facturas se registran en su sección. La integración
+HTTP con PostgreSQL 16 aislado verificó el retiro del producto del borrador en la
+misma transacción, la idempotencia de stock y los conflictos. La adopción y
+aceptación por entorno siguen pendientes. [Plan122](122-invoice-ocr-manual-drafts-plan.md).
+
 **Nodia CV — contacto público, 2026-12-15.** El candidato local compacta la
 barra de lectura, añade copia de correo y teléfono y abre los enlaces web
 de contacto en otra pestaña. El editor reúne bandera, prefijo y número

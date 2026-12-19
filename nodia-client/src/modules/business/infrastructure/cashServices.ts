@@ -9,6 +9,7 @@ import {
   cashMovementSchema,
   cashReceiptSchema,
   cashUuidSchema,
+  cashVersionSchema,
   cashWriteResultSchema,
 } from "./cashSchemas";
 import type {
@@ -158,6 +159,19 @@ function assertReceiptIdentity(
     throw new Error("cash_receipt_mismatch");
   if (receipt.status !== "committed") return;
   const { result } = receipt;
+  if ("product_id" in result) {
+    if (command.operation !== "ocr_product_save") throw new Error("cash_receipt_mismatch");
+    const { item, draft } = command.fields;
+    if (
+      (item.kind !== "create" && item.product_id !== result.product_id) ||
+      (result.draft && (
+        !draft ||
+        result.draft.id.toLowerCase() !== draft.id.toLowerCase() ||
+        result.draft.version !== draft.version + 1
+      ))
+    ) throw new Error("cash_receipt_mismatch");
+    return;
+  }
   if ("invoice_id" in result) {
     // The receipt envelope omits business_id for invoices. The receipt read
     // itself is scoped by business and actor, and writes verify exact targets.
@@ -204,6 +218,12 @@ function requestCashMutation(
   requestKey: string,
   command: CashMutationCommand,
 ) {
+  if (command.operation === "ocr_product_save") {
+    return mainInstance.post<unknown>(
+      apiPath(`/businesses/${cashUuidSchema.parse(businessId)}/ocr-products`),
+      { ...command.fields, request_key: cashUuidSchema.parse(requestKey) },
+    );
+  }
   if (command.operation === "invoice_ocr_confirm") {
     assertInvoiceFileSize(command.file);
     if (command.fields.items.length < 1 || command.fields.items.length > 500) {
@@ -211,13 +231,21 @@ function requestCashMutation(
     }
     // The Server interprets command as UTF-8 decoded by the multipart parser.
     // Escape a literal replacement character so it remains distinct from invalid UTF-8.
-    const json = JSON.stringify({
+    const payload = {
       ...command.fields,
       business_id: businessId,
       request_key: requestKey,
-    }).replaceAll("\uFFFD", "\\uFFFD");
+      ...(command.draft && { draft_version: cashVersionSchema.parse(command.draft.version) }),
+    };
+    const json = JSON.stringify(payload).replaceAll("\uFFFD", "\\uFFFD");
     if (new TextEncoder().encode(json).byteLength > maxOcrCommandBytes) {
       throw new CashCommandValidationError(413);
+    }
+    if (command.draft) {
+      return mainInstance.post<unknown>(
+        apiPath(`/businesses/${cashUuidSchema.parse(businessId)}/ocr-drafts/${cashUuidSchema.parse(command.draft.id)}/confirm`),
+        payload,
+      );
     }
     const form = new FormData();
     form.append("command", json);

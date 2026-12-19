@@ -774,9 +774,20 @@ la lista anterior y reiniciar el API en la misma ventana de operación.
 Para la aceptación funcional, confirmar `https://nodia-tools.cv` entre
 los orígenes JavaScript autorizados del Client ID del portal. Completar un
 login de Google y verificar que se pueda recuperar su sesión tras recargar.
-El diagnóstico HTTP se ejecutó sin cuenta ni cookie. La adopción en el VPS
-y la aceptación con sesión quedan pendientes.
 [Configuración de Google Identity](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+
+**Cierre en producción, 2026-12-16.** La promoción de #229 y #230 pasó por
+CI en `c09f0c8a`. Tras cargar ambos orígenes en el VPS, el recibo
+`output/production/external-api-latest.json` del 15 de diciembre (UTC)
+registró preflight 204, CORS exacto con credenciales y refresh anónimo 401
+para ambos portales. `db.nodia-tools.cv` quedó excluido de autenticación.
+
+En el navegador integrado de Codex se cerró la sesión previa y se observó
+el portal en modo demo. Desde `https://nodia-tools.cv/login`, el operador
+completó el acceso con Google usando una cuenta autorizada. El portal mostró
+Inicio, el menú de cuenta y el enlace a Roles antes y después de recargar.
+El acceso real y la restauración de sesión pasaron en ese navegador. El
+recorrido se limitó al inicio y la recarga en el dominio principal.
 
 ## Origen HTTPS de Nodia Ecommerce
 

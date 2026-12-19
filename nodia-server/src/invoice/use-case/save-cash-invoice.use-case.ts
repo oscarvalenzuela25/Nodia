@@ -1,7 +1,12 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import type { EntityManager } from 'typeorm';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
 import { syncInvoiceCashExpense } from '../../business-cash/invoice-cash-expense.js';
+import {
+  assertCashFields,
+  normalizeCashUuid,
+  normalizeCashVersion,
+} from '../../business-cash/policies/cash-category.policy.js';
 import type { CashInvoiceResult } from '../../business-cash/types/cash.types.js';
 import {
   CashWriteRejection,
@@ -18,8 +23,10 @@ import type { CreateInvoiceDto } from '../dto/create-invoice.dto.js';
 import {
   describeInvoiceUpload,
   InvoiceCashUploadService,
+  type InvoiceCashUpload,
 } from '../invoice-cash-upload.js';
 import { InvoiceService } from '../invoice.service.js';
+import { InvoiceOcrDraftsUseCase, type InvoiceOcrDraftRef } from './invoice-ocr-drafts.use-case.js';
 
 // The native writer is reused by legacy and identified paths. Only its
 // definitive domain errors are recorded as a terminal receipt rejection.
@@ -66,6 +73,7 @@ export class SaveCashInvoiceUseCase {
     private readonly mutation: ExecuteCashMutationUseCase,
     private readonly uploads: InvoiceCashUploadService,
     private readonly products: ProductService,
+    private readonly drafts: InvoiceOcrDraftsUseCase,
   ) {}
 
   create(
@@ -151,9 +159,31 @@ export class SaveCashInvoiceUseCase {
     inputFile: Express.Multer.File,
     actor: ActorReference,
   ) {
-    const { request_key, business_id, invoice, items } =
-      normalizeOcrInvoiceConfirmation(command);
-    const file = describeInvoiceUpload(inputFile);
+    return this.confirmOcrWithOriginal(
+      normalizeOcrInvoiceConfirmation(command),
+      actor,
+      { file: describeInvoiceUpload(inputFile) },
+    );
+  }
+
+  confirmOcrDraft(businessId: string, draftId: string, body: unknown, actor: ActorReference) {
+    assertCashFields(body, ['request_key', 'business_id', 'invoice', 'items', 'draft_version']);
+    const { draft_version, ...rawCommand } = body;
+    const command = normalizeOcrInvoiceConfirmation(JSON.stringify(rawCommand));
+    if (command.business_id !== normalizeCashUuid(businessId))
+      throw new BadRequestException('business:cash_invalid_command');
+    return this.confirmOcrWithOriginal(command, actor, {
+      draft: { id: normalizeCashUuid(draftId), version: normalizeCashVersion(draft_version) },
+    });
+  }
+
+  private confirmOcrWithOriginal(
+    { request_key, business_id, invoice, items }: ReturnType<typeof normalizeOcrInvoiceConfirmation>,
+    actor: ActorReference,
+    source: { file: InvoiceCashUpload } | { draft: InvoiceOcrDraftRef },
+  ) {
+    const draft = 'draft' in source ? source.draft : undefined;
+    let file = 'file' in source ? source.file : undefined;
     return this.mutation.execute(
       {
         requestKey: request_key,
@@ -162,11 +192,27 @@ export class SaveCashInvoiceUseCase {
         intent: {
           invoice,
           items,
-          file: { sha256: file.sha256, mime_type: file.mime_type },
+          // A draft UUID binds its immutable original. Lookup follows receipt
+          // reconciliation so a retry still finds the receipt after deletion.
+          ...('file' in source
+            ? { file: { sha256: source.file.sha256, mime_type: source.file.mime_type } }
+            : { draft: source.draft }),
         },
       },
       actor,
       async (manager, businessId, attempt) => {
+        if (!file) throw new ServiceUnavailableException('business:cash_mutation_unavailable');
+        if (draft) {
+          const providerId = await this.drafts.lockVersion(manager, businessId, actor.userId, draft);
+          if (providerId !== invoice.provider_id)
+            throw new CashWriteRejection(409, 'business:invoice_provider_scope_invalid');
+          const [provider] = await manager.query<{ id: string }[]>(
+            'SELECT id::text FROM providers WHERE id = $1 AND business_id = $2 AND is_active AND use_ocr FOR SHARE',
+            [providerId, businessId],
+          );
+          if (!provider)
+            throw new CashWriteRejection(409, 'business:invoice_manual_draft.provider_unavailable');
+        }
         const key = await this.uploads.lockPrepared(manager, attempt, file);
         const saveProducts = await this.products.prepareOcrConfirmation(
           manager,
@@ -191,9 +237,14 @@ export class SaveCashInvoiceUseCase {
           invoice.cash_category_id,
         );
         await this.uploads.consume(manager, attempt, key);
+        if (draft) await this.drafts.removeLocked(manager, businessId, actor.userId, draft.id);
         return { ...receipt, products };
       },
-      (attempt) => this.uploads.stage(attempt, actor, file),
+      async (attempt) => {
+        if (!file && draft) file = await this.drafts.original(business_id, draft, actor);
+        if (!file) throw new ServiceUnavailableException('business:cash_mutation_unavailable');
+        await this.uploads.stage(attempt, actor, file);
+      },
     );
   }
 

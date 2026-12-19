@@ -6,6 +6,8 @@ import {
   type InvoiceDraftStorageScope,
 } from "./invoiceOcrDraftStorage";
 
+import { invoiceDraftFingerprint, invoiceDraftFingerprintWithoutRow, toInvoiceDraftSnapshot } from "./invoiceDrafts";
+
 export type { InvoiceDraftProvider, InvoiceDraftReview, InvoiceOcrDraft } from "./invoiceOcrDraftData";
 
 const drafts = new Map<string, InvoiceOcrDraft>();
@@ -79,11 +81,16 @@ function persistDraft(scope: CashScope, draft: InvoiceOcrDraft): Promise<boolean
   return saved;
 }
 
-export function rememberInvoiceOcrDraft(attempt: CashMutationAttempt, review: InvoiceDraftReview): Promise<boolean> {
+export function rememberInvoiceOcrDraft(
+  attempt: CashMutationAttempt, review: InvoiceDraftReview, pendingRowKey?: string,
+): Promise<boolean> {
   const { scope, requestKey, command } = attempt;
-  if (!canAccessDraft(scope) || command.operation !== "invoice_ocr_confirm" ||
-    scope.businessId !== review.provider.businessId || command.file !== review.file) return Promise.resolve(false);
-  return persistDraft(scope, { id: requestKey, review, pending: attempt });
+  if (!canAccessDraft(scope) || scope.businessId !== review.provider.businessId) return Promise.resolve(false);
+  const isLegacyConfirmation = command.operation === "invoice_ocr_confirm" && command.file === review.file;
+  const isProductSave = command.operation === "ocr_product_save" &&
+    typeof pendingRowKey === "string" && review.rows.some(row => row.row_key === pendingRowKey);
+  if (!isLegacyConfirmation && !isProductSave) return Promise.resolve(false);
+  return persistDraft(scope, { id: requestKey, review, pending: attempt, pendingRowKey });
 }
 
 export function saveInvoiceOcrReview(scope: CashScope, review: InvoiceDraftReview, rejection: string | null): Promise<boolean> {
@@ -116,12 +123,27 @@ export async function discardInvoiceOcrDraft(scope: CashScope, id: string): Prom
 
 export async function settleInvoiceOcrDraft(scope: CashScope, outcome: CashMutationOutcome): Promise<void> {
   if (outcome.status !== "committed" && outcome.status !== "rejected") return;
-  if (outcome.operation !== "invoice_ocr_confirm") return;
+  if (outcome.operation !== "invoice_ocr_confirm" && outcome.operation !== "ocr_product_save") return;
   const draft = readInvoiceOcrDraft(scope);
   if (draft?.pending?.requestKey !== outcome.request_key) return;
   if (outcome.status === "rejected") {
-    await persistDraft(scope, { ...draft, pending: undefined, rejection: outcome.error.message });
+    await persistDraft(scope, { ...draft, pending: undefined, pendingRowKey: undefined, rejection: outcome.error.message });
     return;
+  }
+  if (outcome.operation === "ocr_product_save" && draft.pendingRowKey) {
+    const rows = draft.review.rows.filter(row => row.row_key !== draft.pendingRowKey);
+    const previous = draft.review.remoteDraft;
+    const reference = outcome.result.draft;
+    const remoteDraft = previous && reference ? {
+      id: reference.id, version: reference.version, name: previous.name,
+      baseline: invoiceDraftFingerprintWithoutRow(previous.baseline, draft.pendingRowKey),
+    } : undefined;
+    const review = { ...draft.review, rows, remoteDraft };
+    if (rows.length > 0 && (!remoteDraft ||
+      invoiceDraftFingerprint(toInvoiceDraftSnapshot(review)) !== remoteDraft.baseline)) {
+      await persistDraft(scope, { id: draft.id, review });
+      return;
+    }
   }
   drafts.delete(scope.businessId);
   const origin = storageScope(scope);

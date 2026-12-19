@@ -110,6 +110,38 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
   deshabilitar **Generar borrador**. La acción **Nuevo perfil** recibe el
   foco cuando desaparece el último registro.
 
+### 2.2 Contenido de LinkedIn
+
+Perfiles incorpora un icono de LinkedIn junto a Editar, Duplicar y Eliminar.
+Abre un modal compacto con **Titular** y **Acerca de**. La barra superior
+agrupa las pestañas de idioma, el menú para agregar o quitar variantes y la
+acción de traducción en cuentas autorizadas. Quitar una variante con
+contenido abre la confirmación de retiro.
+
+A partir de 900 px, la edición ocupa la columna izquierda. A la derecha,
+una sola tarjeta reúne el titular, el resumen y la copia por campo. Ambas
+columnas comparten el desplazamiento del cuerpo. En móvil, **Editar / Vista
+previa** alterna las dos superficies sobre el mismo borrador. La barra de
+idiomas y las acciones de guardado quedan al alcance durante la lectura.
+**Enlace de Acerca de** se despliega en el editor y se incorpora al texto
+copiable cuando está habilitado.
+
+El editor manual está disponible en cuenta y demo. En cuenta,
+**Generar con IA** aparece junto a cada campo como acción secundaria.
+En ese diálogo, el prompt se puede redimensionar, **Generar** queda junto
+a **Resultado** y **Guardar** aplica el resultado editable al borrador. El
+diálogo permanece bloqueado durante la generación. Al terminar, vuelven
+los controles y aparece **Generar de nuevo** junto al resultado.
+
+**Traducir al inglés** o **Traducir al español** toma el idioma de origen
+de la pestaña activa. El primer uso abre la selección de IA. Si el idioma
+de destino tiene contenido, se confirma antes de traducir. Desde el envío
+hasta aplicar el resultado se bloquean el editor y el cierre. Después se
+abre la pestaña traducida para revisarla y guardar.
+[Diseño elegido y contrato](../../mvp/123-nodia-cv-linkedin-content-plan.md#6-ajuste-visual-del-editor--2026-12-19) ·
+[QA](../../QA/nodiaCV.md#contenido-de-linkedin) ·
+[Maqueta histórica de V1 a V3](linkedin-mockup.html).
+
 ## 3. Generar CV
 
 ### 3.1 Preparación y requisitos
@@ -476,9 +508,15 @@ PDF para el guardado corresponden a la plantilla elegida y cada idioma.
 cuál verificar y descargar. El PDF se centra en el visor y el paginador único
 queda a la derecha. La X del encabezado y Escape cierran el diálogo. La barra
 diferencia abrir el enlace público, sincronizar y despublicar por jerarquía,
-icono y color. Duplicar y sincronizar tienen confirmación. Tras duplicar,
+icono y color. En el listado, **Ver CV publicado** abre el documento de la
+fila en otra pestaña, en el idioma principal guardado. La acción aparece en
+la columna **Acciones** de la tabla y en el menú de la tarjeta móvil cuando
+la publicación está activa. Duplicar y sincronizar tienen confirmación. Tras duplicar,
 se cierra el visor y el listado vuelve a la primera página con el CV nuevo.
-Editar lleva a Generar CV. El modo edición muestra Markdown y una vista
+Editar lleva a Generar CV. Una cabecera agrupa el nombre de la versión, el
+selector compacto de idioma, la acción de IA cuando corresponde y el regreso
+a CV guardados. Los controles pasan a otra fila si el espacio es estrecho
+y ocupan todo el ancho en móvil. El modo edición muestra Markdown y una vista
 previa en dos columnas donde caben, y en una en móvil. Cambiar de idioma
 con modificaciones pendientes ofrece guardar o descartar. Si una
 sincronización concurrente retira el idioma abierto, se conserva el texto

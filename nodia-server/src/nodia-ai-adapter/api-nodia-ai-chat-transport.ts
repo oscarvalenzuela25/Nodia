@@ -233,6 +233,7 @@ export function apiChatBody(
   provider: NodiaAiApiProvider,
   request: NodiaAiAdapterRequest,
   history: Record<string, unknown>[],
+  systemInstruction?: string,
 ): Record<string, unknown> {
   const tools = request.tools ?? [];
   const effort = request.selection.effort_id;
@@ -242,6 +243,7 @@ export function apiChatBody(
         store: false,
         include: ['reasoning.encrypted_content'],
         input: history,
+        ...(systemInstruction ? { instructions: systemInstruction } : {}),
         tools: tools.map((tool) => ({
           type: 'function',
           name: tool.name,
@@ -254,6 +256,9 @@ export function apiChatBody(
       }
     : {
         contents: history,
+        ...(systemInstruction
+          ? { systemInstruction: { parts: [{ text: systemInstruction }] } }
+          : {}),
         ...(tools.length
           ? {
               tools: [
@@ -493,6 +498,7 @@ export async function executeApiChat(input: {
   policy: NodiaAiRuntimePolicy;
   signal: AbortSignal;
   beforeExchange: () => Promise<void>;
+  systemInstruction?: string;
 }): Promise<string> {
   const { provider, request, policy, signal } = input;
   const tools = request.tools ?? [];
@@ -507,7 +513,7 @@ export async function executeApiChat(input: {
     ) {
       signal.throwIfAborted();
       await request.onLeaseCheck!(signal);
-      const body = apiChatBody(provider, request, history);
+      const body = apiChatBody(provider, request, history, input.systemInstruction);
       const response = await apiPost(
         provider,
         request.selection.model_id,

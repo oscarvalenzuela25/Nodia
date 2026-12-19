@@ -68,6 +68,21 @@ describe("IconSelect", () => {
     });
   });
 
+  it.each([
+    ["Teacher", "SchoolOutlined"],
+    ["Reservas", "CalendarMonthOutlined"],
+  ])("finds and selects the demo glyph for %s", async (search, iconKey) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<IconSelect label="Ícono" onChange={onChange} />);
+
+    await user.click(screen.getByRole("button", { name: "Ícono" }));
+    await user.type(screen.getByPlaceholderText(/Buscar ícono/i), search);
+    await user.click(screen.getByTestId(`icon-select-option-${iconKey}`));
+
+    expect(onChange).toHaveBeenCalledWith(iconKey);
+  });
+
   it("displays selected value and allows clearing via clear button", async () => {
     const handleChange = vi.fn();
     const user = userEvent.setup();
