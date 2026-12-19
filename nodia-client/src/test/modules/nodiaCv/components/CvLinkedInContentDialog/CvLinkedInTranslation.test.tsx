@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosHeaders, type AxiosAdapter } from "axios";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -49,7 +49,9 @@ beforeEach(async () => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  cleanup();
+  await client.cancelQueries();
   client.clear();
   vi.unstubAllGlobals();
   useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
@@ -125,6 +127,8 @@ it("applies a translation as a draft, asks before replacement, and locks the edi
   expect(requests[1]).toMatchObject({ source_language: "en", source: { headline: "Developer" } });
   expect(screen.getByRole("textbox", { name: "Titular" })).toBeDisabled();
   expect(screen.getByRole("tab", { name: "Español" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Gestionar idiomas" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Enlace de Acerca de" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
   await user.keyboard("{Escape}");
   await act(async () => { await router.navigate("/other"); });
@@ -137,4 +141,48 @@ it("applies a translation as a draft, asks before replacement, and locks the edi
   expect(screen.getByRole("textbox", { name: "Titular" })).toHaveValue("Developer");
   expect(screen.getByRole("textbox", { name: "Titular" })).toBeEnabled();
   expect(put).not.toHaveBeenCalled();
+});
+
+it("manages languages from the toolbar and preserves the editable link when it folds", async () => {
+  const record: LinkedInContent = {
+    ...saved,
+    variants: {
+      es: { headline: "Desarrolladora", about: "Diseño interfaces.", reviewed_profile_revision: null,
+        about_link: { label: "Portafolio", url: "https://example.com/portfolio" } },
+    },
+  };
+  mainInstance.defaults.adapter = (async config => {
+    if (config.method !== "get" || !config.url?.endsWith("/linkedin-content")) throw new Error("Unexpected LinkedIn request");
+    return { status: 200, statusText: "OK", data: record, headers: new AxiosHeaders(), config };
+  }) satisfies AxiosAdapter;
+  const user = userEvent.setup();
+  const router = createMemoryRouter([
+    { path: "/", element: <CvLinkedInContentDialog profile={profile} demo={false} onClose={vi.fn()} /> },
+  ]);
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  const manageLanguages = await screen.findByRole("button", { name: "Gestionar idiomas" });
+  await waitFor(() => expect(manageLanguages).toBeEnabled());
+  await user.click(manageLanguages);
+  await user.click(await screen.findByRole("menuitem", { name: "Agregar Inglés" }));
+  expect(screen.getByRole("tab", { name: "Inglés" })).toHaveAttribute("aria-selected", "true");
+  await user.click(manageLanguages);
+  await user.click(await screen.findByRole("menuitem", { name: "Quitar Español" }));
+  const confirm = await screen.findByRole("dialog", { name: "Quitar Español" });
+  await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+  await user.click(screen.getByRole("tab", { name: "Español" }));
+  expect(screen.getByRole("textbox", { name: "Titular" })).toHaveValue("Desarrolladora");
+
+  const disclosure = screen.getByRole("button", { name: "Enlace de Acerca de" });
+  expect(disclosure).toHaveAttribute("aria-expanded", "false");
+  expect(screen.queryByRole("textbox", { name: /Etiqueta/ })).not.toBeInTheDocument();
+  await user.click(disclosure);
+  const label = screen.getByRole("textbox", { name: /Etiqueta/ });
+  await user.clear(label);
+  await user.type(label, "Proyectos");
+  await user.click(disclosure);
+  expect(label).not.toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Copiar Acerca de" }));
+  expect(await navigator.clipboard.readText()).toBe("Diseño interfaces.\n\nProyectos: https://example.com/portfolio");
+  await user.click(disclosure);
+  expect(label).toHaveValue("Proyectos");
 });
