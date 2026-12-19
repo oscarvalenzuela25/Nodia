@@ -358,8 +358,10 @@ Modificar `.github` u `ops/ci`, incluida esta guía, selecciona todos los checks
 | `production-baselines` | Solo push master, environment production | GET de Pages y SSH `status`; exporta SHA publicos y cambio de configuracion publica |
 | `changes` | Python 3.12 y Node 24.22.2; actionlint 1.7.12 descargado y comprobado por SHA-256 | `node --test ops/ci/*.test.mjs`, tests puros del updater Node/Python, actionlint, detector sobre el diff completo y `git diff --check` |
 | `production-client-config` | Sin checkout ni dependencias de la app | Sólo push master con Client seleccionado: valida/exporta VITE_API_URL y VITE_GOOGLE_CLIENT_ID públicos |
-| `client` | Node 24.22.2; `npm ci --install-links --no-audit --no-fund` | `npm run lint`, `npm run build`, `npm test -- --maxWorkers=2` |
-| `server` | Node 24.22.2; `npm ci --include=optional --no-audit --no-fund` | `context:prepare`, lint, build, lectores offline, Vitest con dos workers y fixture PostgreSQL desechable |
+| `client` | Node 24.22.2; `npm ci --install-links --no-audit --no-fund` | Lint, build y paquete Client cuando corresponde |
+| `client-unit` | Mismo checkout, lockfile y configuración de Client | Dos tareas paralelas de Vitest con `--shard=1/2` y `--shard=2/2`, cada una con `--maxWorkers=2` |
+| `server` | Node 24.22.2; `npm ci --include=optional --no-audit --no-fund` | `context:prepare`, lint, build, lectores offline e integración en PostgreSQL desechable |
+| `server-unit` | Mismo checkout y lockfile de Server; `npm run prepare:chat` | Suite Vitest completa en un runner independiente con `--maxWorkers=2` |
 | `ecommerce` | Node 24.22.2, dependencias bloqueadas de la vitrina | TypeScript, lint, pruebas del paquete, build y pruebas del runtime |
 | `ecommerce-commercial` | Node 24.22.2, dependencias bloqueadas, Chromium y builds del mismo run | Pruebas de enrutamiento local y recorrido comercial con PostgreSQL, dos tiendas y Fintoc simulado |
 | `nodia_db` | Node 24.22.2; `npm ci --install-links --no-audit --no-fund` en Nodia DB | TypeScript, lint, pruebas, build, verificación offline y paquete estático cuando corresponde |
@@ -399,6 +401,25 @@ dependencias; no hay una duración garantizada. `cargo fetch` permite descargar
 las dependencias fijadas; `--offline` en el test evita nuevas resoluciones de
 Cargo durante esa ejecución, no afirma ausencia de todo tráfico de instalación.
 
+## Duración observada — 2026-12-19
+
+En [#264](https://github.com/oscarvalenzuela25/Nodia/pull/264) pasaron 60m54s
+desde la apertura del PR de la funcionalidad hasta el fin del CD. La CI del
+PR hacia development tomó 16m06s, la promoción a master 16m27s, la CI del
+push a master 19m y el CD 7m53s. En
+[#266](https://github.com/oscarvalenzuela25/Nodia/pull/266), medidos desde
+la apertura de la promoción, transcurrieron 31m10s. Su CI del push tomó
+17m15s y el CD 1m43s. El paso más largo de Client fue Vitest, con 12m27s.
+El checkout de ese job tomó 3s.
+[CI #264](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50433863886) ·
+[CD #264](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50435738989) ·
+[CI #266](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50442459778) ·
+[CD #266](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50444105772).
+
+`ERRORES.md` tiene tratamiento documental como el README raíz. Las dependencias
+registradas conservan sus comprobaciones. Las evidencias de aprobaciones y las
+fichas consumidas por el build siguen seleccionando los checks correspondientes.
+
 ## Tipos, build, lint y pruebas son comprobaciones distintas
 
 Se fija **Node 24.22.2** y se instalan dependencias con `npm ci`, usando los
@@ -437,6 +458,12 @@ Añadir ese gate exige evaluar los errores reales y conservar sus garantías,
 sin excluir tests para fabricar un resultado verde.
 
 ### Recursos y aislamiento
+
+La CI ejecuta las unitarias en paralelo con lint, build e integraciones.
+El check `CI` exige el resultado agregado de los dos shards de Client y el
+resultado de Server cuando sus componentes están seleccionados. El staging
+comercial consume los builds del mismo SHA e intento. Los flujos de publicación
+requieren que concluya con éxito la ejecución completa de CI.
 
 Las suites Vitest usan **dos workers como máximo**. Los dos builds Node fijan
 `--max-old-space-size=4096` sólo en su etapa de compilación; ese valor es un

@@ -223,8 +223,40 @@ jobs:
               f.write('ecommerce_demo_origin='+ecommerce_demo_origin+'\n')
           PY
 
+  client-unit:
+    name: Client - unit tests (${{ matrix.shard }}/2)
+    needs: [changes, production-client-config]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.client == 'true' || needs.changes.outputs.ecommerce_commercial == 'true') && (needs.production-client-config.result == 'success' || needs.production-client-config.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: nodia-client
+    env:
+      VITE_API_URL: ${{ needs.production-client-config.outputs.api_url }}
+      VITE_GOOGLE_CLIENT_ID: ${{ needs.production-client-config.outputs.google_client_id }}
+      VITE_DEMO_MODE: ${{ needs.production-client-config.outputs.demo_mode || 'false' }}
+      VITE_ECOMMERCE_DEMO_ORIGIN: ${{ needs.production-client-config.outputs.ecommerce_demo_origin }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: nodia-client/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --install-links --no-audit --no-fund
+      - name: Run unit test shard without building
+        run: npm test -- --maxWorkers=2 --shard=${{ matrix.shard }}/2
+
   client:
-    name: Client - lint, build and unit tests
+    name: Client - lint and build
     needs: [changes, production-client-config]
     if: ${{ !cancelled() && needs.changes.result == 'success' && (needs.changes.outputs.client == 'true' || needs.changes.outputs.ecommerce_commercial == 'true') && (needs.production-client-config.result == 'success' || needs.production-client-config.result == 'skipped') }}
     runs-on: ubuntu-24.04
@@ -260,8 +292,6 @@ jobs:
         env:
           NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build
-      - name: Run unit tests without TypeScript checking
-        run: npm test -- --maxWorkers=2
       - name: Share the Market build for commercial QA
         if: needs.changes.outputs.ecommerce_commercial == 'true'
         id: commercial_market
@@ -272,7 +302,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
-      - name: Package the already validated frontend without rebuilding
+      - name: Package the compiled frontend without rebuilding
         if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.client == 'true'
         run: node ../ops/ci/artifact-release.mjs package --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-client-artifact" --component client
       - name: Verify archive contents and run identity without extracting or building
@@ -291,8 +321,36 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  server-unit:
+    name: Server - atomic unit tests
+    needs: changes
+    if: >-
+      ${{ !cancelled() && needs.changes.result == 'success' &&
+          (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true' ||
+           needs.changes.outputs.ecommerce_commercial == 'true') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: nodia-server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: nodia-server/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --include=optional --no-audit --no-fund
+      - name: Prepare generated source assets
+        run: npm run prepare:chat
+      - name: Run atomic unit tests without building
+        run: npm test -- --maxWorkers=2
+
   server:
-    name: Server and worker - build, contracts and tests
+    name: Server and worker - build, contracts and integration tests
     needs: [changes, production-baselines, ecommerce]
     if: >-
       ${{ !cancelled() && needs.changes.result == 'success' &&
@@ -338,8 +396,6 @@ jobs:
         run: npm run build
       - name: Verify the compiled assets and offline contracts
         run: bash ../ops/ci/run-server-checks.sh
-      - name: Run atomic unit tests without another build
-        run: npm test -- --maxWorkers=2
       - name: Verify clean schema installation and the Market Lists upgrade on disposable PostgreSQL
         env:
           DOTENV_CONFIG_PATH: /dev/null
@@ -752,7 +808,7 @@ jobs:
   ci:
     name: CI
     if: always()
-    needs: [changes, client, server, ecommerce, ecommerce-commercial, nodia_db, python, native]
+    needs: [changes, client, client-unit, server, server-unit, ecommerce, ecommerce-commercial, nodia_db, python, native]
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
