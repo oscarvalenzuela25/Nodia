@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare, activate or remove the reviewed Codex CV host without account access."""
+"""Prepare and manage the reviewed Codex CV host without account access."""
 import argparse
 from contextlib import ExitStack
 import hashlib
@@ -30,6 +30,14 @@ SOURCES = {
     'binary_sha512': '04b1280594776487aee50169b00055550c911a739e1d3f984f2c84bed481a04270aafe28e1f88d4e107cd521346585e34457ee269edd15e869a1e6ad44e22d2d',
     'catalog_sha512': '52f18aa24deab36a9c8f12983fac45e859710db3642b9af79544e1afb7c9c35ac978767a98b7e8481cda15e2c0d9dad787341227524adb88623cc609e087b7f6',
     'manifest_sha256': '4e2a718a42bcc1d5b584b2175a5676079db5a7cdfebff994292a349a7d3a65f9',
+}
+ROTATION_SOURCES = {
+    'schema_version': 1,
+    'source_sha': '0f1afd5ce7166c184af2ac968ecaeecc93a6f56b',
+    'source_tree_sha': 'b867a2fcb7ee7cb86c3228db1b16b56a01128eb2',
+    'binary_sha512': 'fdc16136471d2eb393650a3a12e390f46a9ddc2ffa9d48c20a43f5e295b1afac527ff48960cc8499e20531db6b7dce3316e7709c343bdf0caf9a459381ec6c44',
+    'catalog_sha512': '52f18aa24deab36a9c8f12983fac45e859710db3642b9af79544e1afb7c9c35ac978767a98b7e8481cda15e2c0d9dad787341227524adb88623cc609e087b7f6',
+    'manifest_sha256': '0d5fdb772b93c03b70448ae27e49baf7f43e74ed23cd4446fc87740e6962630f',
 }
 VERSION = '0.171.0'
 CAPABILITIES = {
@@ -79,8 +87,9 @@ def open_input(path, maximum):
     return stream
 
 
-def checked_manifest(updater, manifest, artifact, digest):
-    require(type(digest) is str and digest == SOURCES['manifest_sha256'], 'codex_cv_reviewed_manifest_required')
+def checked_manifest(updater, manifest, artifact, digest, sources=None):
+    sources = SOURCES if sources is None else sources
+    require(type(digest) is str and digest == sources['manifest_sha256'], 'codex_cv_reviewed_manifest_required')
     with open_input(manifest, MAX_MANIFEST) as stream:
         raw = stream.read(MAX_MANIFEST + 1)
     require(hashlib.sha256(raw).hexdigest() == digest, 'codex_cv_manifest_digest_mismatch')
@@ -93,7 +102,7 @@ def checked_manifest(updater, manifest, artifact, digest):
             and source.get('sdk_model_metadata_release') == VERSION, 'codex_cv_manifest_source_invalid')
     require(type(item) is dict and item.get('architecture') == 'linux-x86_64'
             and item.get('cargo_profile') == 'release' and item.get('stripped') is True
-            and item.get('sha512') == SOURCES['binary_sha512']
+            and item.get('sha512') == sources['binary_sha512']
             and type(item.get('sha256')) is str and re.fullmatch(r'[a-f0-9]{64}', item['sha256'])
             and type(item.get('bytes')) is int and 0 < item['bytes'] <= 1024 ** 3
             and item.get('filename') == artifact.name == 'nodia-cv-codex-host-' + item['sha256'][:16],
@@ -104,11 +113,12 @@ def checked_manifest(updater, manifest, artifact, digest):
     return raw, item
 
 
-def install_artifact(safe, updater, artifact, manifest, metadata):
-    target = updater.codex_cv_host_path(SOURCES)
+def install_artifact(safe, updater, artifact, manifest, metadata, sources=None):
+    sources = SOURCES if sources is None else sources
+    target = updater.codex_cv_host_path(sources)
     safe.make_directory(target.parent)
     if target.exists() or target.is_symlink():
-        updater.codex_cv_executable(SOURCES, target, 'binary_sha512')
+        updater.codex_cv_executable(sources, target, 'binary_sha512')
     else:
         with open_input(artifact, metadata['bytes']) as source:
             descriptor, temporary = tempfile.mkstemp(prefix='.codex-cv-host-', dir=target.parent)
@@ -125,7 +135,7 @@ def install_artifact(safe, updater, artifact, manifest, metadata):
                         sha512.update(block)
                         output.write(block)
                     require(size == metadata['bytes'] and sha256.hexdigest() == metadata['sha256']
-                            and sha512.hexdigest() == SOURCES['binary_sha512'], 'codex_cv_artifact_digest_mismatch')
+                            and sha512.hexdigest() == sources['binary_sha512'], 'codex_cv_artifact_digest_mismatch')
                     os.fchmod(output.fileno(), 0o755)
                     output.flush()
                     os.fsync(output.fileno())
@@ -136,7 +146,7 @@ def install_artifact(safe, updater, artifact, manifest, metadata):
                 if os.path.exists(temporary):
                     os.unlink(temporary)
     safe.install_file(target.with_suffix('.manifest.json'), manifest, 0o644)
-    return updater.codex_cv_installed_host(SOURCES)
+    return updater.codex_cv_installed_host(sources)
 
 
 def sync_parent(path):
@@ -193,10 +203,11 @@ def probe(updater, target, cli, model, effort):
     return checked
 
 
-def staged(updater, safe):
-    record = updater.unique_json(safe.read_regular(PREPARED, 0o644))
+def staged(updater, safe, sources=None, prepared_path=None):
+    sources = SOURCES if sources is None else sources
+    record = updater.unique_json(safe.read_regular(PREPARED if prepared_path is None else prepared_path, 0o644))
     require(type(record) is dict and set(record) == {'codex_cv_runtime', 'offline_selection'}
-            and record['codex_cv_runtime'] == SOURCES, 'codex_cv_prepared_receipt_invalid')
+            and record['codex_cv_runtime'] == sources, 'codex_cv_prepared_receipt_invalid')
     updater.validate_codex_cv_proof(record['codex_cv_runtime'])
     selection = record['offline_selection']
     require(type(selection) is dict and set(selection) == {'model_id', 'effort_id'}
@@ -209,14 +220,15 @@ def selection_valid(model, effort):
             and type(effort) is str and re.fullmatch(r'[a-z][a-z0-9_-]{0,62}', effort))
 
 
-def prepare(updater, safe, release, args):
+def prepare(updater, safe, release, args, sources=None, prepared_path=None):
+    sources = SOURCES if sources is None else sources
     require(selection_valid(args.model, args.effort), 'codex_cv_exact_offline_selection_required')
-    manifest, metadata = checked_manifest(updater, args.manifest, args.artifact, args.manifest_sha256)
-    cli = updater.codex_cv_executable(SOURCES, release / updater.CODEX_CV_CLI, 'catalog_sha512')
-    target = install_artifact(safe, updater, args.artifact, manifest, metadata)
+    manifest, metadata = checked_manifest(updater, args.manifest, args.artifact, args.manifest_sha256, sources)
+    cli = updater.codex_cv_executable(sources, release / updater.CODEX_CV_CLI, 'catalog_sha512')
+    target = install_artifact(safe, updater, args.artifact, manifest, metadata, sources)
     selection = probe(updater, target, cli, args.model, args.effort)
-    record = {'codex_cv_runtime': dict(SOURCES), 'offline_selection': selection}
-    safe.install_file(PREPARED, encoded(record), 0o644)
+    record = {'codex_cv_runtime': dict(sources), 'offline_selection': selection}
+    safe.install_file(PREPARED if prepared_path is None else prepared_path, encoded(record), 0o644)
     return {'status': 'codex_cv_runtime_prepared', **record, 'provider_calls': 0}
 
 
@@ -317,6 +329,132 @@ def change(updater, safe, policy, activation, registry, settings, release, remov
         raise
 
 
+def rotation_stage():
+    return PREPARED.with_name('prepared-' + ROTATION_SOURCES['source_tree_sha'] + '.json')
+
+
+def rotation_files(updater, safe):
+    paths = (
+        (updater.AI_CONSUMERS, 0o600, 'previous-registry.json'),
+        (updater.CODEX_CV_ENVIRONMENT, 0o644, 'previous-runtime.env'),
+        (updater.CODEX_CV_ACTIVE, 0o644, 'previous-active.json'),
+    )
+    return paths, tuple(safe.read_regular(path, mode) for path, mode, _ in paths)
+
+
+def check_rotation_files(updater, raw, proof):
+    registry = updater.ai_runtime_registry(updater.unique_json(raw[0]))
+    require(registry.get('codex_cv_runtime') == proof
+            and raw[1:] == (updater.codex_cv_environment_bytes(proof), encoded(proof)),
+            'codex_cv_rotation_files_changed')
+    return registry
+
+
+def rotation_change(updater, safe, policy, activation, settings, release, *, rollback=False, expected_tree=None):
+    prepared_path = rotation_stage()
+    candidate_tree = ROTATION_SOURCES['source_tree_sha']
+    previous, target = (ROTATION_SOURCES, SOURCES) if rollback else (SOURCES, ROTATION_SOURCES)
+    require(expected_tree == previous['source_tree_sha'], 'codex_cv_expected_current_tree_required')
+    ready = STATE / ('codex-cv-rotation-' + candidate_tree)
+    attempt = STATE / ('codex-cv-rotation-rollback-' + candidate_tree) if rollback else ready
+    require(not attempt.exists() and not attempt.is_symlink()
+            and not updater.MAINTENANCE.exists() and not updater.MAINTENANCE.is_symlink(),
+            'codex_cv_rotation_not_ready')
+
+    host = updater.Host(policy, None, settings)
+    host.current = host.candidate = release
+    host.groups = host.verify_writers(release)
+    require(not host.prior_updates_blocked() and host.codex_cv_attestation(release) == previous,
+            'codex_cv_current_attestation_mismatch')
+    paths, before = rotation_files(updater, safe)
+    current = check_rotation_files(updater, before, previous)
+    expected = updater.ai_runtime_registry({**current, 'codex_cv_runtime': target})
+    if rollback:
+        updater.protected(ready, mode=0o700, directory=True)
+        failure = ready / 'failure.json'
+        require(not failure.exists() and not failure.is_symlink(), 'codex_cv_rotation_requires_reconciliation')
+        completed = updater.unique_json(safe.read_regular(ready / 'complete.json', 0o600))
+        require(type(completed) is dict and completed.get('status') == 'codex_cv_runtime_ready_for_cd'
+                and completed.get('current_release') == release.name
+                and completed.get('previous_codex_cv_runtime') == target
+                and completed.get('codex_cv_runtime') == previous
+                and completed.get('current_registry_sha256') == hashlib.sha256(before[0]).hexdigest(),
+                'codex_cv_rotation_receipt_mismatch')
+        replacement = tuple(safe.read_regular(ready / backup, 0o600) for _, _, backup in paths)
+        require(check_rotation_files(updater, replacement, target) == expected
+                and completed.get('previous_registry_sha256') == hashlib.sha256(replacement[0]).hexdigest(),
+                'codex_cv_rotation_backup_changed')
+    else:
+        record = staged(updater, safe, target, prepared_path)
+        replacement = (encoded(expected), updater.codex_cv_environment_bytes(target), encoded(target))
+
+    updater.codex_cv_installed_host(target)
+    updater.codex_cv_executable(target, release / updater.CODEX_CV_CLI, 'catalog_sha512')
+    host.backup_environment(release)
+    attempt.mkdir(mode=0o700)
+    sync_parent(attempt)
+    host.attempt = attempt
+    operation_id = hashlib.sha256(attempt.name.encode()).hexdigest()[:32]
+    host.request = {'operation_id': operation_id}
+    for (_, _, backup), contents in zip(paths, before, strict=True):
+        updater.atomic_write(attempt / backup, contents)
+    updater.atomic_write(attempt / 'intent.json', encoded({
+        'action': 'rollback' if rollback else 'rotate', 'release': release.name,
+        'previous_codex_cv_runtime': previous, 'codex_cv_runtime': target,
+        'operation_id': operation_id,
+    }))
+
+    phase = 'maintenance'
+    try:
+        host.maintenance(True)
+        timers = host.pause_timers()
+        host.require_quiescent(stopped=False)
+        phase = 'stop_requested'
+        host.stop_writers()
+        host.require_quiescent(stopped=True)
+        activation.preflight()
+        require(updater.CURRENT.resolve(strict=True) == release and rotation_files(updater, safe)[1] == before,
+                'codex_cv_rotation_state_changed')
+
+        phase = 'consumer_configuration'
+        for (path, mode, _), contents in zip(paths, replacement, strict=True):
+            updater.atomic_write(path, contents, mode)
+        phase = 'restore_consumers'
+        host.command(['/usr/bin/systemctl', 'start', *updater.SERVICES], 220)
+        activation.http_smoke()
+        after = updater.Host(policy, None, settings)
+        require(after.codex_cv_attestation(release) == target
+                and rotation_files(updater, safe)[1] == replacement,
+                'codex_cv_live_attestation_mismatch')
+        phase = 'restore_timers'
+        host.restore_timers(timers)
+        receipt = {
+            'status': 'codex_cv_runtime_rotation_rolled_back' if rollback else 'codex_cv_runtime_ready_for_cd',
+            'current_release': release.name, 'previous_codex_cv_runtime': previous, 'codex_cv_runtime': target,
+            'previous_registry_sha256': hashlib.sha256(before[0]).hexdigest(),
+            'current_registry_sha256': hashlib.sha256(replacement[0]).hexdigest(),
+            'provider_calls': 0,
+        }
+        if not rollback:
+            receipt['offline_selection'] = record['offline_selection']
+        updater.atomic_write(attempt / 'verified.json', encoded(receipt))
+        phase = 'public_smoke'
+        host.maintenance(False)
+        phase = 'record_completion'
+        updater.atomic_write(attempt / 'complete.json', encoded(receipt))
+        return receipt
+    except BaseException:
+        try:
+            if phase in ('public_smoke', 'record_completion') and not updater.MAINTENANCE.exists():
+                require(not updater.MAINTENANCE.is_symlink(), 'codex_cv_maintenance_marker_changed')
+                updater.atomic_write(updater.MAINTENANCE, (operation_id + '\n').encode(), 0o644)
+        finally:
+            updater.atomic_write(attempt / 'failure.json', encoded({
+                'phase': phase, 'preserve_state': True, 'automatic_retry_allowed': False,
+            }))
+        raise
+
+
 def run(args):
     import fcntl
     require(sys.platform == 'linux' and os.geteuid() == 0, 'linux_root_required')
@@ -342,8 +480,11 @@ def run(args):
         release = updater.CURRENT.resolve(strict=True)
         require(stat.S_ISLNK(info.st_mode) and info.st_uid == info.st_gid == 0 and release.parent == updater.RELEASES
                 and release.name == expected, 'unexpected_current_backend_release')
-        if args.phase == 'prepare':
+        if args.phase in ('prepare', 'prepare-rotation'):
             require(args.artifact is not None and args.manifest is not None, 'codex_cv_artifact_and_manifest_required')
+            require(args.expected_current_runtime_tree is None, 'codex_cv_activation_arguments_invalid')
+            if args.phase == 'prepare-rotation':
+                return prepare(updater, safe, release, args, ROTATION_SOURCES, rotation_stage())
             return prepare(updater, safe, release, args)
         require(not any((args.artifact, args.manifest, args.manifest_sha256, args.model, args.effort)),
                 'codex_cv_activation_arguments_invalid')
@@ -352,15 +493,21 @@ def run(args):
         updater.protected(action, mode=0o644)
         require(updater.sha_file(action) == settings['assets'][action.name], 'codex_cv_preflight_asset_changed')
         activation = load(RUNTIME / 'activate-ai-runtime.py')
+        if args.phase in ('rotate', 'rollback-rotation'):
+            return rotation_change(updater, safe, policy, activation, settings, release,
+                                   rollback=args.phase == 'rollback-rotation',
+                                   expected_tree=args.expected_current_runtime_tree)
+        require(args.expected_current_runtime_tree is None, 'codex_cv_activation_arguments_invalid')
         registry = load(RUNTIME / 'register-consumers.py')
         return change(updater, safe, policy, activation, registry, settings, release, args.phase == 'rollback')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('phase', choices=('prepare', 'activate', 'rollback'))
+    parser.add_argument('phase', choices=('prepare', 'activate', 'rollback', 'prepare-rotation', 'rotate', 'rollback-rotation'))
     parser.add_argument('--execute', action='store_true')
     parser.add_argument('--expected-backend-release')
+    parser.add_argument('--expected-current-runtime-tree')
     parser.add_argument('--artifact', type=Path)
     parser.add_argument('--manifest', type=Path)
     parser.add_argument('--manifest-sha256')
