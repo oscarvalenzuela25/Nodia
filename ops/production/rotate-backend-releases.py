@@ -9,7 +9,9 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 from types import ModuleType
+import zipfile
 
 
 LIB = Path('/usr/local/lib/nodia')
@@ -20,6 +22,12 @@ RUNTIME_REGISTRY = Path('/etc/nodia/ai-runtime/consumers.json')
 MAX_MANIFEST = 32 * 1024 ** 2
 PRE_ACK = 'pre-migration-reconciliation.json'
 POST_ACK = 'post-migration-reconciliation.json'
+FIRST_INSTALL_RELEASE = 'backend-f01b49333688-ff33b6fdbbbc'
+FIRST_INSTALL_ADOPTION = Path('/var/lib/nodia-backend-setup/private/release-adoption-status.json')
+FIRST_INSTALL_ARCHIVE_SHA256 = 'b8ac639b2cc032839dd17769b81f1da85cb16263f39594230e06ed2e1f1b7f38'
+FIRST_INSTALL_ARCHIVE_SIZE = 210068457
+FIRST_INSTALL_MANIFEST_SHA256 = 'cf9fe8f3ac74522a60c9438ad54ebca21c2bafb2189107e15eeae7a460fc4ceb'
+PREPARATION_FAILURE = 'failed_without_effects'
 PREFIX = 'retired-backend-release-'
 OPERATION = re.compile(r'[a-f0-9]{32}')
 RELEASE = re.compile(r'backend-[a-f0-9]{12}-[a-f0-9]{12}')
@@ -112,7 +120,7 @@ def operation_history(host, archiver, receiver):
                     history = {'kind': 'complete', 'files': {}}
                 elif (phase == 'failed' and status['deployment_performed'] is False
                       and state.get('effects_started') is False and state.get('migration_requested') is False):
-                    history = {'kind': 'failed_without_effects', 'files': {}}
+                    history = {'kind': PREPARATION_FAILURE, 'files': {}}
             require(history is not None, 'release_retirement_has_protected_reference')
         dispositions[operation] = (state, state_sha, history)
         return dispositions[operation]
@@ -226,19 +234,39 @@ def check_tree_in_use(maintenance, target):
                         for dev, bound, mount in rows), 'release_retirement_tree_mounted')
 
 
+def verify_embedded_archive(host, archiver, original, original_identity, tar_name, manifest_raw):
+    descriptor = os.open(original, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, 'rb') as stream:
+        require(list(archiver.file_identity(os.fstat(stream.fileno()))) == original_identity,
+                'release_retirement_original_changed')
+        with zipfile.ZipFile(stream) as package, package.open(tar_name) as member:
+            with tarfile.open(fileobj=member, mode='r:gz') as archive:
+                plan = host.stage.read_plan(archive, allow_git_release=True)
+                require(plan['manifest_bytes'] == manifest_raw, 'release_retirement_embedded_manifest_changed')
+        require(list(archiver.file_identity(os.fstat(stream.fileno()))) == original_identity,
+                'release_retirement_original_changed')
+
+
 def reconstructible_original(host, maintenance, archiver, graph, index, inspect, release_id, current):
     matches = []
     for key, group in graph.items():
         if group['source_sha'].startswith(release_id.split('-')[1]):
             for operation in sorted(group['operations']):
                 phase, _ = archiver.state_reference(operation)
-                if phase in ('complete', 'failed'):
-                    attempt = STATE / 'attempts' / operation
-                    state, _ = archiver.read_json(attempt / 'state.json')
-                    if state.get('candidate_release') == release_id:
-                        _, _, history = inspect(operation)
-                        if history['kind'] in ('complete', POST_ACK):
-                            matches.append((key, group, operation))
+                if phase not in ('complete', 'failed'):
+                    continue
+                attempt = STATE / 'attempts' / operation
+                state, _ = archiver.read_json(attempt / 'state.json')
+                candidate = state.get('candidate_release')
+                early_failure = (phase == 'failed' and 'candidate_release' not in state
+                                 and state.get('failed_phase') == 'preparing'
+                                 and state.get('effects_started') is False and state.get('migration_requested') is False)
+                if candidate != release_id and not early_failure:
+                    continue
+                _, _, history = inspect(operation)
+                if (early_failure and history['kind'] == PREPARATION_FAILURE
+                        or candidate == release_id and history['kind'] in ('complete', PRE_ACK, POST_ACK)):
+                    matches.append((key, group, operation))
     require(len(matches) == 1, 'release_retirement_original_not_unique')
     (run, run_attempt, artifact), group, operation = matches[0]
     attempt = STATE / 'attempts' / operation
@@ -248,8 +276,11 @@ def reconstructible_original(host, maintenance, archiver, graph, index, inspect,
             and set(references) ==
             {f'requests/{operation}.json', f'submissions/{operation}.json', f'attempts/{operation}/state.json'}
             and references[f'attempts/{operation}/state.json'] == state_sha and source != current['source_sha']
-            and ((history['kind'] == 'complete' and group['complete']) or history['kind'] == POST_ACK),
+            and (group['complete'] == (history['kind'] == 'complete')),
             'release_retirement_origin_not_closed')
+    request = attempt / 'request.json'
+    request_sha = archiver.sha(archiver.read_file(request))
+    require(request_sha == references[f'requests/{operation}.json'], 'release_retirement_attempt_request_changed')
     folder, filename = f'server-{run}-{run_attempt}', f'{artifact}.zip'
     locations = [STATE / lane / folder / filename for lane in ('incoming', 'archived-incoming')]
     present = [path for path in locations if os.path.lexists(path)]
@@ -262,26 +293,81 @@ def reconstructible_original(host, maintenance, archiver, graph, index, inspect,
     original_identity = list(archiver.file_identity(archiver.protected(original, 0o600)))
     ci = {'repository': 'oscarvalenzuela25/Nodia', 'run_id': run, 'run_attempt': run_attempt,
           'event': 'push', 'ref': 'refs/heads/master'}
-    packages = maintenance.deployment_package(archiver, original, group['digest'], attempt, release_id, source, ci)
+    metadata_names = ('artifact-result.json', 'build-metadata.json', release_id + '.manifest.json')
+    retained = attempt
+    if history['kind'] == PREPARATION_FAILURE and not any(
+            os.path.lexists(attempt / name) for name in metadata_names):
+        retained = None
+    packages = maintenance.deployment_package(archiver, original, group['digest'], retained, release_id, source, ci,
+                                              include_manifest=True)
     archive_proof = maintenance.archived_original_proof(archiver, operation, original, packages['zip'],
                                                         source, references)
-    manifest_raw = archiver.read_file(attempt / (release_id + '.manifest.json'), maximum=MAX_MANIFEST)
+    manifest_raw = packages['manifest_bytes']
     identity = host.p.release_identity(archiver.unique_json(manifest_raw))
     manifest_sha = archiver.sha(manifest_raw)
     require(host.p.valid_release_identity(identity) and identity['release_id'] == release_id
-            and state['candidate_release'] == release_id and identity['source_sha'] == source,
+            and identity['source_sha'] == source
+            and (state.get('candidate_release') == release_id or history['kind'] == PREPARATION_FAILURE),
             'release_retirement_identity_invalid')
-    if history['kind'] == POST_ACK:
+    if history['kind'] in (PRE_ACK, POST_ACK):
         ack = history['receipt']
-        require(ack['current_release_id'] == release_id and ack['package_tree_sha256'] == identity['package_tree_sha256']
-                and ack['request_sha256'] == references[f'requests/{operation}.json']
-                and ack['current_manifest_sha256'] == manifest_sha,
-                'release_retirement_recovered_identity_mismatch')
+        require(ack['request_sha256'] == request_sha, 'release_retirement_recovered_identity_mismatch')
+        if history['kind'] == POST_ACK:
+            require(ack['current_release_id'] == release_id and ack['package_tree_sha256'] == identity['package_tree_sha256']
+                    and ack['current_manifest_sha256'] == manifest_sha, 'release_retirement_recovered_identity_mismatch')
+        else:
+            require(state['migration_requested'] is False and ack['current_release_id'] == state['previous_release']
+                    and state['previous_release'] != release_id, 'release_retirement_reconciled_candidate_mismatch')
+    if history['kind'] in (PRE_ACK, PREPARATION_FAILURE):
+        verify_embedded_archive(host, archiver, original, original_identity, packages['tar']['name'], manifest_raw)
+    evidence = history['files'] | {str(request.relative_to(STATE)): request_sha}
+    if retained is not None:
+        for name in metadata_names:
+            raw = archiver.read_file(retained / name, maximum=MAX_MANIFEST if name.endswith('.manifest.json') else 65536)
+            evidence[str((retained / name).relative_to(STATE))] = archiver.sha(raw)
     require(list(archiver.file_identity(original.lstat())) == original_identity, 'release_retirement_original_changed')
     return {'release': identity, 'manifest_sha256': manifest_sha, 'operation_id': operation,
+            'origin_kind': history['kind'],
             'original': str(original), 'original_identity': original_identity, 'original_size': packages['zip']['size_bytes'],
             'original_sha256': packages['zip']['sha256'], 'archive_proof': archive_proof,
-            'references': references, 'origin_evidence': history['files']}
+            'references': references, 'origin_evidence': evidence}
+
+
+def first_install_receipt(archiver, release_id):
+    receipt, digest = archiver.read_json(FIRST_INSTALL_ADOPTION)
+    require(receipt.get('schema_version') == 1 and receipt.get('phase') == 'complete' and
+            receipt.get('release_id') == release_id == FIRST_INSTALL_RELEASE and
+            receipt.get('release_path') == str(RELEASES / release_id) and
+            receipt.get('archive_sha256') == FIRST_INSTALL_ARCHIVE_SHA256 and
+            receipt.get('current_target_verified') is True, 'first_install_retirement_receipt_unverified')
+    return receipt, digest
+
+
+def reconstructible_first_install(host, archiver, release_id, current):
+    receipt, receipt_sha = first_install_receipt(archiver, release_id)
+    original = STATE / 'reviewed-first-install-original' / (release_id + '.tar.gz')
+    archiver.protected(original.parent, 0o700, directory=True)
+    info = archiver.protected(original, 0o600)
+    original_identity = archiver.file_identity(info)
+    require(info.st_size == FIRST_INSTALL_ARCHIVE_SIZE, 'first_install_retirement_archive_size_changed')
+    descriptor = os.open(original, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(descriptor, 'rb') as stream:
+        require(archiver.file_identity(os.fstat(stream.fileno())) == original_identity and
+                hashlib.file_digest(stream, 'sha256').hexdigest() == FIRST_INSTALL_ARCHIVE_SHA256,
+                'first_install_retirement_archive_changed')
+        stream.seek(0)
+        with tarfile.open(fileobj=stream, mode='r:gz') as archive:
+            plan = host.stage.read_plan(archive, allow_git_release=True)
+        require(archiver.file_identity(os.fstat(stream.fileno())) == original_identity ==
+                archiver.file_identity(original.lstat()), 'first_install_retirement_archive_changed')
+    identity = host.p.release_identity(plan['manifest'])
+    require(host.p.valid_release_identity(identity) and all(identity[key] == receipt[key] for key in identity) and
+            identity['source_sha'] != current['source_sha'] and plan['manifest_sha256'] == FIRST_INSTALL_MANIFEST_SHA256,
+            'first_install_retirement_identity_changed')
+    return {'release': identity, 'manifest_sha256': plan['manifest_sha256'], 'operation_id': None,
+            'origin_kind': 'first_install', 'original': str(original), 'original_identity': list(original_identity),
+            'original_size': info.st_size, 'original_sha256': FIRST_INSTALL_ARCHIVE_SHA256,
+            'archive_proof': {'first_install_adoption_sha256': receipt_sha}, 'references': {}, 'origin_evidence': {}}
 
 
 def retirement_scope(host, maintenance, archiver, receiver, active, release_id, settings_sha, *, verify_tree=True):
@@ -303,7 +389,12 @@ def retirement_scope(host, maintenance, archiver, receiver, active, release_id, 
     target = RELEASES / release_id
     external_tree_pins(host, maintenance, archiver, current, target)
     history = release_references(archiver, host, inspect, release_id, target)
-    origin = reconstructible_original(host, maintenance, archiver, graph, index, inspect, release_id, current)
+    if release_id == FIRST_INSTALL_RELEASE:
+        require(not any(group['source_sha'].startswith(release_id.split('-')[1]) for group in graph.values()),
+                'first_install_retirement_origin_ambiguous')
+        origin = reconstructible_first_install(host, archiver, release_id, current)
+    else:
+        origin = reconstructible_original(host, maintenance, archiver, graph, index, inspect, release_id, current)
     if verify_tree:
         host.verify_installed_release(origin['release'])
         manifest = archiver.read_file(target / 'release-manifest.json', 0o644, MAX_MANIFEST)
@@ -325,9 +416,13 @@ def verify_preserved(host, maintenance, archiver, receiver, scope, live, index, 
             'release_retirement_postcondition_failed')
     package = {'size_bytes': scope['original_size'], 'sha256': scope['original_sha256']}
     release = scope['release']['release_id']
-    require(maintenance.archived_original_proof(archiver, scope['operation_id'], original, package,
-                scope['release']['source_sha'], scope['references']) == scope['archive_proof'],
-            'release_retirement_original_changed')
+    if scope.get('origin_kind') == 'first_install':
+        _, receipt_sha = first_install_receipt(archiver, release)
+        proof = {'first_install_adoption_sha256': receipt_sha}
+    else:
+        proof = maintenance.archived_original_proof(archiver, scope['operation_id'], original, package,
+                                                    scope['release']['source_sha'], scope['references'])
+    require(proof == scope['archive_proof'], 'release_retirement_original_changed')
     for relative, digest in (scope['origin_evidence'] | scope['historical_references']).items():
         require(archiver.sha(archiver.read_file(STATE / relative, maximum=MAX_MANIFEST)) == digest,
                 'release_retirement_historical_evidence_changed')

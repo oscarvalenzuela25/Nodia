@@ -180,7 +180,8 @@ def check_references(archiver, receiver, release, target):
         require(not any(token in configuration for token in tokens), 'compaction_member_referenced_by_service')
 
 
-def deployment_package(archiver, original, expected, attempt, release, source, ci):
+def deployment_package(archiver, original, expected, attempt, release, source, ci, *, include_manifest=False):
+    """Validate the Actions ZIP. Callers prove when retained metadata can be absent."""
     info = archiver.protected(original, 0o600)
     identity = archiver.file_identity(info)
     size, digest = archiver.zip_digest(original)
@@ -196,9 +197,11 @@ def deployment_package(archiver, original, expected, attempt, release, source, c
         for name, limit in ((result_name, 65536), (metadata_name, 65536), (manifest_name, MAX_MANIFEST)):
             require(0 < archive.getinfo(name).file_size <= limit, 'compaction_original_member_size')
             raw = archive.read(name)
-            require(raw == archiver.read_file(attempt / name, 0o600, limit),
+            require(attempt is None or raw == archiver.read_file(attempt / name, 0o600, limit),
                     'compaction_retained_metadata_mismatch')
             checked[name] = archiver.unique_json(raw), archiver.sha(raw)
+            if name == manifest_name:
+                manifest_bytes = raw
         result, _ = checked[result_name]
         require(result['schema_version'] == 1 and result['component'] == 'server'
                 and result['production_eligible'] is True and result['source_sha'] == source
@@ -222,10 +225,13 @@ def deployment_package(archiver, original, expected, attempt, release, source, c
         require(tar_sha == result['archive_sha256'], 'compaction_original_tar_mismatch')
         require(archiver.file_identity(os.fstat(stream.fileno())) == identity
                 and archiver.file_identity(original.lstat()) == identity, 'compaction_original_changed')
-    return {
+    package = {
         'zip': {'name': original.name, 'size_bytes': size, 'sha256': digest},
         'tar': {'name': tar_name, 'size_bytes': tar_size, 'sha256': tar_sha},
     }
+    if include_manifest:
+        package['manifest_bytes'] = manifest_bytes
+    return package
 
 
 def archived_original_proof(archiver, operation, original, package, source, references):

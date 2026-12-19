@@ -99,3 +99,30 @@ class ReleasePolicyInstallTests(unittest.TestCase):
         self.assertEqual((self.state / ('backend-rotation-refresh-' + digest) / 'assets.json').read_bytes(), previous)
         for name in set(installer.OPERATORS) - {installer.ROTATOR}:
             self.assertEqual((self.operations / name).read_bytes(), self.new[name])
+
+    def test_rotation_refresh_updates_the_two_reviewed_retention_tools_together(self):
+        installer.adopt(io, self.bundle, self.digest, True)
+        base = installer.refresh_rotation(io, None, None, False)
+        revised = {
+            installer.ROTATOR: b'# reviewed rotation revision\n',
+            installer.COMPACTOR: b'# reviewed compaction revision\n',
+        }
+        for name, raw in revised.items():
+            (self.bundle / name).write_bytes(raw)
+        raw = installer.encode({**base, 'rotation_sha256': io.sha(revised[installer.ROTATOR]),
+                                'compaction_sha256': io.sha(revised[installer.COMPACTOR])})
+        (self.bundle / 'backend-rotation-refresh.json').write_bytes(raw)
+        digest = io.sha(raw)
+        compactor = self.bundle / installer.COMPACTOR
+        compactor.write_bytes(b'# changed after review\n')
+        with self.assertRaisesRegex(ValueError, 'release_rotation_baseline_changed'):
+            installer.refresh_rotation(io, self.bundle, digest, True)
+        for name in revised:
+            self.assertEqual((self.operations / name).read_bytes(), self.new[name])
+        compactor.write_bytes(revised[installer.COMPACTOR])
+        self.assertEqual(installer.refresh_rotation(io, self.bundle, digest, True)['status'],
+                         'rotation_refreshed')
+        journal = self.state / ('backend-rotation-refresh-' + digest)
+        for name, raw in revised.items():
+            self.assertEqual((self.operations / name).read_bytes(), raw)
+            self.assertEqual((journal / name).read_bytes(), self.new[name])

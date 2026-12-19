@@ -1831,14 +1831,26 @@ rollback reemplazado. Conserva el release activo y el anterior acreditado.
 El primer recibo habilita futuras rotaciones. El histórico existente se
 clasifica por aparte, con un alcance previsualizado por release.
 
-Para actualizar sólo el rotador en un host adoptado, obtener la base con
-`install-backend-release-policy.py --refresh-rotation --inspect`. El
-manifiesto `backend-rotation-refresh.json` añade a esa base
-`rotation_sha256` con la huella de `rotate-backend-releases.py`.
-Ejecutar la vista previa y el apply del instalador con
+Para actualizar los operadores de retención en un host adoptado, obtener la
+base con `install-backend-release-policy.py --refresh-rotation --inspect`.
+El manifiesto `backend-rotation-refresh.json` añade a esa base
+`rotation_sha256` y, si la versión revisada requiere cambiar el compactador,
+`compaction_sha256`. Ejecutar la vista previa y la adopción con
 `--refresh-rotation --bundle <directorio> --manifest-sha256 <huella>`,
-añadiendo `--apply` a la segunda ejecución. El recibo conserva el operador
+añadiendo `--apply` a la segunda ejecución. El recibo conserva los operadores
 y los pins anteriores en `backend-rotation-refresh-<huella>`.
+
+Para un intento conciliado antes de migrar, la vista previa verifica el
+cierre, la identidad candidata y el ZIP exacto. Si falló en preparación sin
+efectos, la solicitud registrada y el manifiesto del árbol deben coincidir con
+el ZIP y con el manifiesto dentro de su TAR. Para la primera instalación manual,
+se exige el recibo protegido de adopción de
+[noviembre de 2026](../../docs/evidence/production-first-install-20261111-r01.json)
+y una copia íntegra del TAR original bajo
+`/var/lib/nodia-updates/reviewed-first-install-original/`, en un directorio
+`root:root` 0700 y con modo 0600. Sólo se retira el árbol verificado. La copia de
+verificación puede descartarse tras confirmar el recibo de retiro y la
+custodia del TAR original.
 
 ### Rollback y mantenimiento
 

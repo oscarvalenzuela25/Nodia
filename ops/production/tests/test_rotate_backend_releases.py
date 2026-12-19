@@ -1,10 +1,12 @@
 """Release rotation checks on disposable data only."""
 import hashlib
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
 import sys
+import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -185,6 +187,7 @@ class HistoricalProofTests(unittest.TestCase):
         self.updater.STATE = self.state
         self.host = self.updater.Host.__new__(self.updater.Host)
         self.host.p = policy
+        self.host.stage = load('stage-backend-candidate.py')
         self.host.runtime_registry_snapshot = None
         self.host.prepare_live = Mock()
         self.host.verify_installed_release = Mock()
@@ -201,31 +204,8 @@ class HistoricalProofTests(unittest.TestCase):
         self.target.mkdir()
         self.manifest = evidence['manifest_bytes']
         self.write(self.target / 'release-manifest.json', self.manifest, mode=0o644)
-        manifest_name, tar_name = self.recovered + '.manifest.json', self.recovered + '.tar.gz'
-        self.write(self.attempt / manifest_name, self.manifest)
-        package = b'recovered deployment fixture\n'
         req = json.loads(evidence['request_bytes'])
-        self.original = self.state / 'incoming' / req['artifact_directory'] / (req['artifact_id'] + '.zip')
-        self.original.parent.mkdir(mode=0o700)
-        metadata = {'schema_version': 1, 'component': 'server', 'production_eligible': True,
-                    'release_id': self.recovered, 'source_sha': req['source_sha'],
-                    'package_tree_sha256': receipt['package_tree_sha256'], 'archive_file': tar_name,
-                    'archive_sha256': self.archiver.sha(package), 'manifest_file': manifest_name,
-                    'manifest_sha256': self.archiver.sha(self.manifest),
-                    'ci': {'repository': 'oscarvalenzuela25/Nodia', 'run_id': '123', 'run_attempt': '1',
-                           'event': 'push', 'ref': 'refs/heads/master'}}
-        metadata_raw = rotation_json(metadata)
-        result = {**metadata, 'metadata_file': 'build-metadata.json', 'metadata_sha256': self.archiver.sha(metadata_raw)}
-        result_raw = rotation_json(result)
-        self.write(self.attempt / 'artifact-result.json', result_raw)
-        self.write(self.attempt / 'build-metadata.json', metadata_raw)
-        with zipfile.ZipFile(self.original, 'w') as archive:
-            for name, raw in ((tar_name, package), (manifest_name, self.manifest),
-                              ('build-metadata.json', metadata_raw), ('artifact-result.json', result_raw)):
-                archive.writestr(name, raw)
-        self.original.chmod(0o600)
-        self.original_digest = self.archiver.sha(self.original.read_bytes())
-        req['artifact_zip_sha256'] = self.original_digest
+        self.write_actions_zip(req, b'recovered deployment fixture\n', retain=True)
         evidence['request_bytes'] = rotation_json(req)
         receipt['request_sha256'] = self.archiver.sha(evidence['request_bytes'])
         intent = json.loads(evidence['recovery_intent_bytes'])
@@ -236,15 +216,89 @@ class HistoricalProofTests(unittest.TestCase):
         self.write(self.attempt / 'request.json', evidence['request_bytes'])
         self.write(self.attempt / 'recovered-manifest.json', evidence['manifest_bytes'])
         self.write(self.state / 'BLOCKED.json', evidence['blocked_bytes'])
-        self.write(self.state / 'requests' / f'{self.operation}.json', evidence['request_bytes'])
-        message = {key: value for key, value in req.items() if key != 'artifact_directory'}
-        self.write(self.state / 'submissions' / f'{self.operation}.json', {
-            'schema_version': 1, 'message': {**message, 'command': 'deploy', 'run_id': '123', 'run_attempt': '1'},
-            'submitted_at': 'fixture'})
         for field, (name, _) in policy.POST_MIGRATION_EVIDENCE.items():
             self.write(self.attempt / name, evidence[field])
         self.ack = self.attempt / rotation.POST_ACK
         self.write(self.ack, receipt)
+
+    def write_actions_zip(self, req, tar_content, *, retain):
+        manifest_name, tar_name = self.recovered + '.manifest.json', self.recovered + '.tar.gz'
+        self.original = self.state / 'incoming' / req['artifact_directory'] / (req['artifact_id'] + '.zip')
+        self.original.parent.mkdir(mode=0o700, exist_ok=True)
+        metadata = {'schema_version': 1, 'component': 'server', 'production_eligible': True,
+                    'release_id': self.recovered, 'source_sha': req['source_sha'],
+                    'package_tree_sha256': json.loads(self.manifest)['package_tree_sha256'], 'archive_file': tar_name,
+                    'archive_sha256': self.archiver.sha(tar_content), 'manifest_file': manifest_name,
+                    'manifest_sha256': self.archiver.sha(self.manifest),
+                    'ci': {'repository': 'oscarvalenzuela25/Nodia', 'run_id': '123', 'run_attempt': '1',
+                           'event': 'push', 'ref': 'refs/heads/master'}}
+        metadata_raw = rotation_json(metadata)
+        result = {**metadata, 'metadata_file': 'build-metadata.json', 'metadata_sha256': self.archiver.sha(metadata_raw)}
+        records = ((manifest_name, self.manifest), ('build-metadata.json', metadata_raw),
+                   ('artifact-result.json', rotation_json(result)))
+        with zipfile.ZipFile(self.original, 'w') as archive:
+            archive.writestr(tar_name, tar_content)
+            for name, raw in records:
+                archive.writestr(name, raw)
+                if retain:
+                    self.write(self.attempt / name, raw)
+        self.original.chmod(0o600)
+        self.original_digest = self.archiver.sha(self.original.read_bytes())
+        req['artifact_zip_sha256'] = self.original_digest
+        self.write(self.state / 'requests' / f'{self.operation}.json', req)
+        message = {key: value for key, value in req.items() if key != 'artifact_directory'}
+        self.write(self.state / 'submissions' / f'{self.operation}.json', {
+            'schema_version': 1, 'message': {**message, 'command': 'deploy', 'run_id': '123', 'run_attempt': '1'},
+            'submitted_at': 'fixture'})
+
+    def replace_with_pre_migration_failure(self, *, reconciled, wrong_embedded_manifest=False):
+        original_request, _ = self.archiver.read_json(self.attempt / 'request.json')
+        for name in (rotation.POST_ACK, 'artifact-result.json', 'build-metadata.json', 'recovered-manifest.json',
+                     self.recovered + '.manifest.json', *(name for name, _ in policy.POST_MIGRATION_EVIDENCE.values())):
+            (self.attempt / name).unlink()
+        payload = b'archived application fixture\n'
+        files = [{'bytes': len(payload), 'mode': '0644', 'path': 'dist/main.js',
+                  'sha256': self.archiver.sha(payload), 'type': 'file'}]
+        tree = self.archiver.sha(json.dumps(files, separators=(',', ':')).encode())
+        source = original_request['source_sha']
+        self.recovered = f'backend-{source[:12]}-{tree[:12]}'
+        self.target = self.releases / self.recovered
+        self.target.mkdir()
+        stage = self.host.stage
+        identity = {'source_sha': source, 'release_id': self.recovered, 'package_tree_sha256': tree,
+                    'schema_version': 1, 'source_provenance': 'git_archive', 'deployment_eligible': True,
+                    'files': files, 'checks': {'status': 'passed', 'source_sha': source},
+                    'source': {'source_sha': source, 'archive_sha256': 'a' * 64, 'source_manifest_sha256': 'b' * 64,
+                               'snapshot_tree_sha256': 'c' * 64, 'files_verified': 1,
+                               'source_provenance': 'git_archive', 'deployment_eligible': True, 'overlay': []}}
+        self.manifest = rotation_json(dict.fromkeys(stage.MANIFEST_KEYS) | identity)
+        self.write(self.target / 'release-manifest.json', self.manifest, mode=0o644)
+        tar = io.BytesIO()
+        with tarfile.open(fileobj=tar, mode='w:gz') as archive:
+            for name in ('.', 'dist'):
+                entry = tarfile.TarInfo(name)
+                entry.type, entry.mode = tarfile.DIRTYPE, 0o755
+                archive.addfile(entry)
+            embedded = self.manifest + (b' ' if wrong_embedded_manifest else b'')
+            for name, data in (('dist/main.js', payload), ('release-manifest.json', embedded)):
+                entry = tarfile.TarInfo(name)
+                entry.mode, entry.size = 0o644, len(data)
+                archive.addfile(entry, io.BytesIO(data))
+        self.write_actions_zip(original_request, tar.getvalue(), retain=reconciled)
+        if reconciled:
+            ack, evidence = self.phase.reconciliation_fixture(
+                state_change={'candidate_release': self.recovered}, request_change=original_request)
+            self.write(self.attempt / rotation.PRE_ACK, ack)
+            self.write(self.attempt / 'recovered-manifest.json', evidence['manifest_bytes'])
+            self.write(self.state / f'same-release-recovery-{self.operation}.json', evidence['recovery_bytes'])
+            self.write(self.state / 'BLOCKED.json', evidence['blocked_bytes'])
+            self.write(self.attempt / 'state.json', evidence['state_bytes'])
+        else:
+            (self.state / 'BLOCKED.json').unlink()
+            self.write(self.attempt / 'state.json', {
+                'schema_version': 1, 'operation_id': self.operation, 'phase': 'failed', 'failed_phase': 'preparing',
+                'effects_started': False, 'migration_requested': False, 'automatic_retry_allowed': False})
+        self.write(self.attempt / 'request.json', original_request)
 
     def write(self, path, value, *, mode=0o600):
         path.write_bytes(rotation_json(value) if isinstance(value, dict) else value)
@@ -308,6 +362,66 @@ class HistoricalProofTests(unittest.TestCase):
     def test_installed_manifest_must_match_the_original(self):
         self.write(self.target / 'release-manifest.json', self.manifest + b' ', mode=0o644)
         with self.assertRaisesRegex(ValueError, 'release_retirement_installed_manifest_changed'):
+            self.scope()
+
+    def test_unpublished_candidate_has_own_original_distinct_from_the_pre_migration_ack(self):
+        self.replace_with_pre_migration_failure(reconciled=True)
+        scope = self.scope()
+        self.assertEqual(scope['origin_kind'], rotation.PRE_ACK)
+        self.assertEqual(scope['manifest_sha256'], self.archiver.sha(self.manifest))
+        ack, _ = self.archiver.read_json(self.attempt / rotation.PRE_ACK)
+        self.assertNotEqual(ack['current_release_id'], self.recovered)
+        self.assertIn(f'attempts/{self.operation}/build-metadata.json', scope['origin_evidence'])
+        self.write(self.attempt / 'build-metadata.json', {'changed': True})
+        with self.assertRaisesRegex(ValueError, 'compaction_retained_metadata_mismatch'):
+            self.scope()
+
+    def test_preparation_failure_without_candidate_or_metadata_uses_the_immutable_request_and_zip(self):
+        self.replace_with_pre_migration_failure(reconciled=False)
+        before = sorted(path.name for path in self.attempt.iterdir())
+        scope = self.scope()
+        self.assertEqual(scope['origin_kind'], rotation.PREPARATION_FAILURE)
+        self.assertEqual(scope['original_sha256'], self.original_digest)
+        self.assertEqual(scope['release']['release_id'], self.recovered)
+        self.assertEqual(sorted(path.name for path in self.attempt.iterdir()), before)
+        state, _ = self.archiver.read_json(self.attempt / 'state.json')
+        self.assertNotIn('candidate_release', state)
+        self.assertEqual(self.receiver.operation_status(self.operation)['phase'], 'failed')
+        self.write(self.attempt / 'request.json', {'changed': True})
+        with self.assertRaisesRegex(ValueError, 'release_retirement_attempt_request_changed'):
+            self.scope()
+
+    def test_manual_first_install_requires_the_exact_archive_and_adoption(self):
+        self.replace_with_pre_migration_failure(reconciled=False)
+        with zipfile.ZipFile(self.original) as archive:
+            tar = archive.read(self.recovered + '.tar.gz')
+        custody = self.state / 'reviewed-first-install-original'
+        custody.mkdir(mode=0o700)
+        raw_archive = custody / (self.recovered + '.tar.gz')
+        self.write(raw_archive, tar)
+        archive_sha = self.archiver.sha(tar)
+        record = self.state / 'first-install-adoption.json'
+        identity = self.host.p.release_identity(json.loads(self.manifest))
+        adoption = {'schema_version': 1, 'phase': 'complete', 'release_path': str(self.target),
+                    'archive_sha256': archive_sha, 'current_target_verified': True, **identity}
+        self.write(record, adoption)
+        with patch.multiple(rotation, FIRST_INSTALL_RELEASE=self.recovered, FIRST_INSTALL_ADOPTION=record,
+                            FIRST_INSTALL_ARCHIVE_SIZE=len(tar), FIRST_INSTALL_ARCHIVE_SHA256=archive_sha,
+                            FIRST_INSTALL_MANIFEST_SHA256=self.archiver.sha(self.manifest)):
+            origin = rotation.reconstructible_first_install(self.host, self.archiver, self.recovered, PREVIOUS)
+            self.assertEqual(origin['release'], identity)
+            self.assertEqual(origin['original_sha256'], archive_sha)
+            self.write(raw_archive, bytes([tar[0] ^ 1]) + tar[1:])
+            with self.assertRaisesRegex(ValueError, 'first_install_retirement_archive_changed'):
+                rotation.reconstructible_first_install(self.host, self.archiver, self.recovered, PREVIOUS)
+            self.write(raw_archive, tar)
+            self.write(record, {**adoption, 'current_target_verified': False})
+            with self.assertRaisesRegex(ValueError, 'first_install_retirement_receipt_unverified'):
+                rotation.reconstructible_first_install(self.host, self.archiver, self.recovered, PREVIOUS)
+
+    def test_outer_manifest_alone_does_not_prove_reconstruction(self):
+        self.replace_with_pre_migration_failure(reconciled=False, wrong_embedded_manifest=True)
+        with self.assertRaisesRegex(ValueError, 'release_retirement_embedded_manifest_changed'):
             self.scope()
 
 

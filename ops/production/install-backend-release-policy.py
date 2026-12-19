@@ -22,6 +22,7 @@ DESTINATION_SETTINGS = STATE / 'settings.json'
 UPDATER = ('update-backend-action.mjs', 'backend_update.py', 'update-backend.py')
 OPERATORS = ('compact-backend-attempt.py', 'rollback-backend-release.py', 'rotate-backend-releases.py')
 ROTATOR = 'rotate-backend-releases.py'
+COMPACTOR = 'compact-backend-attempt.py'
 UNITS_FILES = ('nodia-backend-release-rotation.service', 'nodia-backend-release-rotation.timer')
 ASSETS = {*UPDATER, *OPERATORS, *UNITS_FILES}
 IO = 'refresh-production-cd.py'
@@ -165,29 +166,36 @@ def refresh_rotation(io, bundle, expected, apply):
     io.require(isinstance(expected, str) and DIGEST.fullmatch(expected) and io.sha(raw) == expected,
                'release_rotation_manifest_digest_changed')
     manifest = io.unique_json(raw)
-    candidate = snapshot(bundle / ROTATOR)
-    next_sha = io.sha(candidate)
-    io.require(manifest == {**baseline, 'rotation_sha256': next_sha} and next_sha != pins[ROTATOR] and
-               b'\r' not in candidate, 'release_rotation_baseline_changed')
-    compile(candidate.decode('utf-8'), ROTATOR, 'exec')
-    target = OPERATIONS / ROTATOR
-    previous = snapshot(target)
-    io.require(io.sha(previous) == pins[ROTATOR] and verified_operators(io)[0] == pins_raw,
+    fields = {'rotation_sha256': ROTATOR}
+    if 'compaction_sha256' in manifest:
+        fields['compaction_sha256'] = COMPACTOR
+    candidates = {name: snapshot(bundle / name) for name in fields.values()}
+    reviewed = {field: io.sha(candidates[name]) for field, name in fields.items()}
+    next_pins = {**pins, **{name: reviewed[field] for field, name in fields.items()}}
+    io.require(manifest == {**baseline, **reviewed} and
+               all(b'\r' not in raw and next_pins[name] != pins[name] for name, raw in candidates.items()),
+               'release_rotation_baseline_changed')
+    for name, raw_source in candidates.items():
+        compile(raw_source.decode('utf-8'), name, 'exec')
+    previous = {name: snapshot(OPERATIONS / name) for name in candidates}
+    io.require(all(io.sha(raw_source) == pins[name] for name, raw_source in previous.items())
+               and verified_operators(io)[0] == pins_raw,
                'release_rotation_original_changed')
     journal = STATE / ('backend-rotation-refresh-' + expected)
     io.require(not os.path.lexists(journal), 'release_rotation_refresh_requires_reconciliation')
     receipt = {'status': 'rotation_refresh_preview', 'manifest_sha256': expected,
-               'rotation_sha256': next_sha, 'current': live['current'], 'deployment_requested': False}
+               **reviewed, 'current': live['current'], 'deployment_requested': False}
     if not apply:
         return receipt
 
     journal.mkdir(mode=0o700)
     io.sync_directory(STATE)
     new_file(io, journal / 'backend-rotation-refresh.json', raw)
-    new_file(io, journal / ROTATOR, previous)
     new_file(io, journal / 'assets.json', pins_raw)
-    next_pins = {**pins, ROTATOR: next_sha}
-    io.replace(target, candidate, 0o644)
+    for name, raw_source in previous.items():
+        new_file(io, journal / name, raw_source)
+    for name, raw_source in candidates.items():
+        io.replace(OPERATIONS / name, raw_source, 0o644)
     io.replace(OPERATIONS / 'assets.json', encode({'schema_version': 1, 'operators': next_pins}), 0o600)
     io.require(verified_operators(io)[1] == next_pins and installed(io)[2] == live,
                'release_rotation_refresh_status_changed')
