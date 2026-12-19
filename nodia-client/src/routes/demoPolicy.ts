@@ -14,6 +14,7 @@ export interface DemoDestination {
   group: "products" | "settings";
   preview?: "chat" | "teacher";
   localPreview?: true;
+  requiresSession?: true;
 }
 
 /** Public presentation only. Session authorization never reads this catalog. */
@@ -29,6 +30,7 @@ export const DEMO_DESTINATIONS: readonly DemoDestination[] = [
   { path: ADMIN_ROUTES.actions, key: "actions", labelKey: "modules:routes.actions", group: "settings" },
   { path: ADMIN_ROUTES.modules, key: "modules", labelKey: "modules:routes.modules", group: "settings" },
   { path: ADMIN_ROUTES.aiProviders, key: "ai_providers", labelKey: "modules:routes.ai_providers", group: "settings" },
+  { path: ADMIN_ROUTES.ecommerce, key: "ecommerce_settings", labelKey: "business:ecommerce_settings.title", group: "settings", requiresSession: true },
   { path: NOTIFICATIONS_ROUTE, key: "notifications", labelKey: "notifications:title", group: "settings" },
 ];
 

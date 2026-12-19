@@ -47,7 +47,8 @@ const invoiceMovement = z.strictObject({
   withdrawn: z.boolean(),
 });
 
-const acknowledged = cashWriteResultSchema.refine(row => row.status === "committed" && row.operation !== "invoice_ocr_confirm");
+const acknowledged = cashWriteResultSchema.refine(row =>
+  row.status === "committed" && row.operation !== "invoice_ocr_confirm" && row.operation !== "ocr_product_save");
 export const demoBusinessAccountingSchema = z.strictObject({
   lastNumber: z.union([cashCatalogIdSchema, z.literal("0")]),
   categories: z.array(cashCategorySchema),

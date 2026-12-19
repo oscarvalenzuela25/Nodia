@@ -201,6 +201,26 @@ describe('AnalyzeInvoiceUseCase with the private Gemini adapter', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('truncates provider unit prices for manual review while preserving document amounts and quantities', async () => {
+    const fetchMock = vi.fn(async () => Response.json({
+      code: '42',
+      total_amount: 1245.75,
+      data: { items: [
+        { name: 'Synthetic item', quantity: 1.25, cost_price: 1250.9, cost_price_tax: 0.5,
+          unit_price: 1251.9, total_price: 1245.75 },
+        { name: 'Missing cost', quantity: 0, cost_price: null, cost_price_tax: 2147483648 },
+      ] },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await create().execute(file, dto, undefined, undefined, actor);
+    expect(result.total_amount).toBe(1245.75);
+    expect(result.data.items).toMatchObject([
+      { quantity: 1.25, cost_price: 1250, cost_price_tax: 0, unit_price: 1251, total_price: 1245.75 },
+      { quantity: 0, cost_price: null, cost_price_tax: 2147483648, unit_price: null },
+    ]);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it.each([429, 503, 504, 422, 502])(
     'preserves HTTP %s without retrying or leaking the provider body',
     async (status) => {

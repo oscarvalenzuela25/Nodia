@@ -258,7 +258,9 @@ export async function withBusinessHttpLab(
       });
       return {
         status: response.status,
-        body: response.headers.get('content-type')?.startsWith('image/jpeg')
+        body: response.status === 204
+          ? undefined
+          : /^(?:image\/[^;]+|application\/pdf)(?:;|$)/i.test(response.headers.get('content-type') ?? '')
           ? Buffer.from(await response.arrayBuffer())
           : response.headers.get('content-type')?.startsWith('text/csv')
             ? await response.text()

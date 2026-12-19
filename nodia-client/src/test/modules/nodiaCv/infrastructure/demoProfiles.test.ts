@@ -25,13 +25,16 @@ const profileInput = profileEditorSchema.parse({
 });
 
 let persisted: unknown;
+const deleteExtraRecord = vi.fn();
 
 beforeEach(() => {
   persisted = undefined;
   vi.stubGlobal("crypto", webcrypto);
   vi.mocked(readDemoRecord).mockImplementation(async () => persisted);
   vi.mocked(writeDemoAggregate).mockImplementation(async (_store, update) => {
-    const committed = update(persisted, {} as IDBTransaction);
+    const committed = update(persisted, {
+      objectStore: vi.fn(() => ({ delete: deleteExtraRecord })),
+    } as unknown as IDBTransaction);
     persisted = committed.data;
     return committed.result;
   });
@@ -79,6 +82,7 @@ it("keeps create idempotent across retries and refuses a stale delete or replay 
   expect(await readDemoProfiles()).toEqual([profile]);
 
   await writeDemoProfile({ kind: "delete", id: profile.id, revision: profile.revision });
+  expect(deleteExtraRecord).toHaveBeenCalledExactlyOnceWith("linkedin-content:v1:" + profile.id);
   await expect(writeDemoProfile(create)).rejects.toMatchObject({ key: "nodiaCv:request_closed" });
   expect(await readDemoProfiles()).toEqual([]);
 });

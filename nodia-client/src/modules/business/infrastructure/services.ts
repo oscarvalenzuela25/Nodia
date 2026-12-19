@@ -138,6 +138,11 @@ export const getProviders = async (
   return data;
 };
 
+export async function getInvoiceDraftProvider(id: string, signal?: AbortSignal) {
+  const { data } = await mainInstance.get<import("./types").ProviderEntity>(apiPath(`/providers/${encodeURIComponent(id)}`), { signal });
+  return data;
+}
+
 export const createProvider = async (
   payload: import("./types").CreateProviderPayload
 ): Promise<import("./types").ProviderEntity> => {

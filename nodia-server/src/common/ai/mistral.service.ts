@@ -14,6 +14,7 @@ import {
   type ProviderParsedConfig,
   extractProviderConfig,
 } from './ai.types.js';
+import { truncateExtractedUnitPrice } from './invoice-unit-price.js';
 
 interface MistralOcrPage {
   index: number;
@@ -25,6 +26,12 @@ interface MistralOcrPage {
 interface MistralOcrResponse {
   pages: MistralOcrPage[];
   model: string;
+}
+
+function readMistralUnitPrice(value: unknown): number | null {
+  const numeric = typeof value === 'string' && /^\d+(\.\d+)?$/.test(value.trim()) ? Number(value) : value;
+  if (typeof numeric !== 'number' || !Number.isFinite(numeric) || numeric < 0) return null;
+  return truncateExtractedUnitPrice(numeric) ?? null;
 }
 
 @Injectable()
@@ -289,19 +296,9 @@ Para cada ítem en "items":
               : 1;
       }
 
-      let cost_price =
-        it.cost_price !== null &&
-        it.cost_price !== undefined &&
-        !isNaN(Number(it.cost_price))
-          ? Math.round(Number(it.cost_price))
-          : null;
-
-      let cost_price_tax =
-        it.cost_price_tax !== null &&
-        it.cost_price_tax !== undefined &&
-        !isNaN(Number(it.cost_price_tax))
-          ? Math.round(Number(it.cost_price_tax))
-          : null;
+      let cost_price = readMistralUnitPrice(it.cost_price);
+      let cost_price_tax = readMistralUnitPrice(it.cost_price_tax);
+      const rawUnitPrice = readMistralUnitPrice(it.unit_price);
 
       if (hasAnyConfig) {
         // 1. Regla de código estricto
@@ -311,46 +308,18 @@ Para cada ítem en "items":
 
         // 2. Reglas de costos basadas en campos configurados del proveedor
         if (hasCostPriceConfig && !hasCostPriceTaxConfig) {
-          if (
-            cost_price === null &&
-            it.unit_price !== null &&
-            it.unit_price !== undefined &&
-            !isNaN(Number(it.unit_price))
-          ) {
-            cost_price = Math.round(Number(it.unit_price));
-          }
+          cost_price ??= rawUnitPrice;
           cost_price_tax =
             cost_price !== null ? Math.round(cost_price * taxMultiplier) : null;
         } else if (!hasCostPriceConfig && hasCostPriceTaxConfig) {
-          if (
-            cost_price_tax === null &&
-            it.unit_price !== null &&
-            it.unit_price !== undefined &&
-            !isNaN(Number(it.unit_price))
-          ) {
-            cost_price_tax = Math.round(Number(it.unit_price));
-          }
+          cost_price_tax ??= rawUnitPrice;
           cost_price =
             cost_price_tax !== null
               ? Math.round(cost_price_tax / taxMultiplier)
               : null;
         } else if (hasCostPriceConfig && hasCostPriceTaxConfig) {
-          if (
-            cost_price === null &&
-            it.unit_price !== null &&
-            it.unit_price !== undefined &&
-            !isNaN(Number(it.unit_price))
-          ) {
-            cost_price = Math.round(Number(it.unit_price));
-          }
-          if (
-            cost_price_tax === null &&
-            it.unit_price !== null &&
-            it.unit_price !== undefined &&
-            !isNaN(Number(it.unit_price))
-          ) {
-            cost_price_tax = Math.round(Number(it.unit_price));
-          }
+          cost_price ??= rawUnitPrice;
+          cost_price_tax ??= rawUnitPrice;
         } else {
           cost_price = null;
           cost_price_tax = null;
@@ -380,13 +349,6 @@ Para cada ítem en "items":
           total_price,
         };
       } else {
-        const rawUnitPrice =
-          it.unit_price !== null &&
-          it.unit_price !== undefined &&
-          !isNaN(Number(it.unit_price))
-            ? Math.round(Number(it.unit_price))
-            : null;
-
         const rawTotalPrice =
           it.total_price !== null &&
           it.total_price !== undefined &&

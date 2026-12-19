@@ -15,7 +15,7 @@ import {
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import InvoiceProductMatch from "./InvoiceProductMatch";
 import PriceRuleEditor from "../PriceRuleEditor";
-import { invoicePriceUpdateNeedsReview, invoicePriceUpdatesOverlap, invoicePriceValues, prepareInvoicePriceUpdate, rememberInvoicePriceUpdate } from "./invoicePriceUpdate";
+import { invoicePriceUpdateNeedsReview, invoicePriceUpdateConflicts, invoicePriceValues, prepareInvoicePriceUpdate, rememberInvoicePriceUpdate } from "./invoicePriceUpdate";
 import PriceUpdatePreview from "../../../../../../components/PriceUpdatePreview";
 import PriceSuggestion from "../PriceSuggestion";
 import InvoiceRowActions from "./InvoiceRowActions";
@@ -26,6 +26,15 @@ import AnalysisConsole, { useAnalysisObservation } from "../../../../../../compo
 import { Workspace, WorkspaceGrid } from "../../../../../../components/AnalysisConsole/styles";
 import { getInvoiceAiModes, isInvoiceAiMode, isProviderVisibleInInvoiceImport, resolveInvoiceAiProvider, type InvoiceAiMode } from "./aiSelection";
 import { useInvoiceAiSelection } from "./hooks/useInvoiceAiSelection";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import FolderOpenOutlinedIcon from "@mui/icons-material/FolderOpenOutlined";
+import SaveOutlinedIcon from "@mui/icons-material/SaveOutlined";
+import { InvoiceDraftList, InvoiceDraftNameDialog, InvoiceDraftRouteGuard } from "./InvoiceDraftDialogs";
+import {
+  createInvoiceDraft, invoiceDraftFingerprint, invoiceDraftFingerprintWithoutRow, invoiceDraftKeys, loadInvoiceDraft, removeInvoiceDraft,
+  toInvoiceDraftSnapshot, updateInvoiceDraft, useInvoiceDrafts, type InvoiceDraftMeta,
+} from "./invoiceDrafts";
 import type { FC, ChangeEvent, DragEvent } from "react";
 import { useState, useMemo, useRef, useEffect, useLayoutEffect, useId, Fragment } from "react";
 import { useTranslation } from "react-i18next";
@@ -33,10 +42,8 @@ import {
   Alert,
   Box,
   Button,
-  Checkbox,
   Chip,
   CircularProgress,
-  FormControlLabel,
   Grid,
   IconButton,
   InputAdornment,
@@ -69,12 +76,12 @@ import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
 import SelectSingleInput from "../../../../../../../../components/inputs/SelectSingleInput";
 import QueryErrorAlert from "../../../../../../../../components/QueryErrorAlert";
-import { CashExpenseCategoryPicker, QuickCashCategoryForm, type CashCategoryOption } from "../../../../../../components/CashExpenseCategoryPicker";
 import { usePagedProviderOptions } from "../../../../../../infrastructure/usePagedOptions";
-import { getProductLogs } from "../../../../../../infrastructure/services";
+import { getInvoiceDraftProvider, getProductLogs } from "../../../../../../infrastructure/services";
+import { providerKeys } from "../../../../../../infrastructure/queryKeys";
 import type { CashMutationOutcome, CashScope } from "../../../../../../infrastructure/cashTypes";
 import { useCashMutation } from "../../../../../../infrastructure/useCashServices";
-import { formatCashAmount, isCashCivilDate } from "../../../../../../infrastructure/cashValues";
+import { formatCashAmount } from "../../../../../../infrastructure/cashValues";
 import { MEASUREMENT_UNITS, isMeasurementUnit } from "../../../../../../infrastructure/measurementUnits";
 import { CashMutationFeedback } from "../../../CashTab/CashEditors/CashMutationFeedback";
 import {
@@ -90,7 +97,6 @@ import type {
 import { DropzoneBox, ValidBadge, ErrorBadge } from "../../../../styles";
 import {
   InvoiceSectionPaper,
-  InvoiceSummaryGrid,
   InvoiceDropzoneContainer,
   FormContainer,
   SwitchWrapper,
@@ -104,6 +110,8 @@ import {
   stageInvoicePriceDivision,
   retainInvoicePriceDivision,
   invoiceRowEditPrice,
+  firstInvoiceRowIssue,
+  parseInvoiceMoneyInput,
   invoiceOptionError,
   invoicePublicationNeedsReview,
   invoiceStockUnitChanged,
@@ -120,18 +128,33 @@ import {
   calculatePriceDiff,
   normalizeVerifyProviders,
 } from "./helpers";
-import {
-  canConfirmInvoiceFile,
-  InvoiceConfirmationError,
-  isInvoiceFolio,
-  isInvoiceTotal,
-  MAX_OCR_CONFIRMATION_ROWS,
-  prepareInvoiceConfirmation,
-} from "./invoiceOcrConfirmation";
+import { InvoiceConfirmationError, invoiceConfirmationItem } from "./invoiceOcrConfirmation";
 import { evaluateInvoiceStock, invoiceStockMultiplierUpdate, invoiceStockTrackingChange, invoiceZeroSalesChange, observeInvoiceStock, setInvoiceStockTracking } from "./invoiceStock";
 
 const parseNumericInput = (value: string): number => value.trim() ? Number(value) : Number.NaN;
 const numericInputValue = (value: number | undefined): string => typeof value === "number" && Number.isFinite(value) ? String(value) : "";
+
+const editFieldIds = {
+  name: "edit-field-name",
+  code: "edit-field-code",
+  alias: "edit-field-alias",
+  barcode: "edit-field-barcode",
+  quantity: "edit-field-invoice-quantity",
+  measurement_unit: "edit-field-unit",
+  provider_id: "edit-field-provider",
+  cost_price: "edit-field-cost",
+  cost_price_tax: "edit-field-cost-tax",
+  sale_price: "edit-field-sale",
+  offer_price: "edit-field-offer-price",
+} as const;
+type EditField = keyof typeof editFieldIds;
+type EditMoney = "cost_price" | "cost_price_tax" | "sale_price" | "offer_price";
+type RemoteCheckpoint = {
+  draft: Pick<InvoiceDraftMeta, "id" | "name" | "version"> & Partial<Pick<InvoiceDraftMeta, "updated_at">>;
+  baseline?: string;
+};
+const unavailableReference = (error: unknown) => isAxiosError(error) &&
+  (error.response?.status === 404 || error.response?.status === 403);
 
 const formatFileSize = (bytes: number): string => {
   if (bytes < 1024) return `${bytes} B`;
@@ -165,7 +188,7 @@ export const ProductInvoiceImport: FC<Props> = (props) => {
   const { sessionVersion } = auth;
   const sessionId = browserSessionIdentity(auth)?.sessionId;
   const scope = useMemo(() => ({ businessId, actorId, sessionVersion }), [businessId, actorId, sessionVersion]);
-  return <ScopedProductInvoiceImport key={JSON.stringify([actorId, sessionVersion, sessionId])} {...props} cashScope={scope} active={auth.isSessionActive} />;
+  return <ScopedProductInvoiceImport key={JSON.stringify([businessId, actorId, sessionVersion, sessionId])} {...props} cashScope={scope} active={auth.isSessionActive} />;
 };
 
 function ScopedProductInvoiceImport({
@@ -177,6 +200,20 @@ function ScopedProductInvoiceImport({
 }: Props & { cashScope: CashScope; active: boolean }) {
   const { t, i18n } = useTranslation(["business", "core", "ai_providers", "product"]);
   const cashMutation = useCashMutation(cashScope);
+  const queryClient = useQueryClient();
+  const [remoteCheckpoint, setRemoteCheckpoint] = useState<RemoteCheckpoint | null>(null);
+  const [localReviewBaseline, setLocalReviewBaseline] = useState<string>();
+  const [dismissedCheckpoint, setDismissedCheckpoint] = useState<string>();
+  const [draftListOpen, setDraftListOpen] = useState(false);
+  const [draftSearch, setDraftSearch] = useState("");
+  const [draftPage, setDraftPage] = useState(0);
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftToDelete, setDraftToDelete] = useState<InvoiceDraftMeta | null>(null);
+  const [pendingReviewChange, setPendingReviewChange] = useState<(() => void) | null>(null);
+  const [draftAction, setDraftAction] = useState<"save" | "load" | "delete" | null>(null);
+  const activeDraftAction = useRef(false);
+  const requestKeys = useRef(new Map<string, { intent: string; key: string; file?: File }>());
+  const draftList = useInvoiceDrafts(cashScope, active && draftListOpen, draftSearch, draftPage);
   const [offeredDraft, setOfferedDraft] = useState(() => initialDraftOffer(cashScope));
   const [discardPendingDraftOpen, setDiscardPendingDraftOpen] = useState(false);
   const [isDiscardingDraft, setIsDiscardingDraft] = useState(false);
@@ -211,7 +248,6 @@ function ScopedProductInvoiceImport({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const dropzoneRef = useRef<HTMLDivElement | null>(null);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
-  const categoryPickerId = "ocr-cash-category";
   const shouldScrollToResults = useRef<boolean>(false);
   const analysisIntent = useRef<symbol | null>(null);
   const availabilityCheckPending = useRef(false);
@@ -222,21 +258,26 @@ function ScopedProductInvoiceImport({
   const selectedProviderTax = selectedProvider?.businessId === businessId ? selectedProvider.tax : null;
   const [file, setFile] = useState<File | null>(null);
   const [rows, setRows] = useState<InvoiceProvisionalRow[]>([]);
-  const [invoiceCode, setInvoiceCode] = useState<string>("");
-  const [invoiceTotalAmount, setInvoiceTotalAmount] = useState<number>(0);
-  const [invoiceIssueDate, setInvoiceIssueDate] = useState("");
   const [reviewSource, setReviewSource] = useState<{ file: File; providerId: string; businessId: string }>();
-  const [selectedCategory, setSelectedCategory] = useState<{ businessId: string; value: CashCategoryOption | null }>();
-  const cashCategory = selectedCategory?.businessId === businessId ? selectedCategory.value : null;
-  const setCashCategory = (value: CashCategoryOption | null) => setSelectedCategory({ businessId, value });
-  const [quickCategoryBusiness, setQuickCategoryBusiness] = useState<string>();
-  const quickCategory = quickCategoryBusiness === businessId;
+  const verifyDraftReferences = active && remoteCheckpoint !== null;
+  const draftProvider = useQuery({
+    queryKey: [...providerKeys.lists(), "draft-ref", cashScope.actorId, cashScope.sessionVersion, businessId, selectedProviderId],
+    enabled: verifyDraftReferences && !!selectedProviderId,
+    queryFn: ({ signal }) => getInvoiceDraftProvider(selectedProviderId, signal),
+  });
+  const draftProviderUnavailable = unavailableReference(draftProvider.error) || (draftProvider.isSuccess &&
+    (draftProvider.data.id !== selectedProviderId || draftProvider.data.business_id !== businessId ||
+      !draftProvider.data.is_active || !draftProvider.data.use_ocr));
+  const draftReferencesReady = !verifyDraftReferences ||
+    (draftProvider.isSuccess && !draftProvider.isFetching && !draftProviderUnavailable);
+  const [productSaveKey, setProductSaveKey] = useState<string | null>(null);
+  const [isApplyingSave, setIsApplyingSave] = useState(false);
+  const [legacyRecovery, setLegacyRecovery] = useState(false);
   const [matchingRow, setMatchingRow] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [aliasReview, setAliasReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [priceReview, setPriceReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [rowAdjustment, setRowAdjustment] = useState<{ row: InvoiceProvisionalRow; trigger: HTMLElement | null } | null>(null);
   const [priceRuleRow, setPriceRuleRow] = useState<InvoiceProvisionalRow | null>(null);
-  const [reviewedPriceRules, setReviewedPriceRules] = useState<string | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<{
     businessId: string;
     row: InvoiceProvisionalRow;
@@ -244,13 +285,17 @@ function ScopedProductInvoiceImport({
   } | null>(null);
   const removal = pendingRemoval?.businessId === businessId && rows.includes(pendingRemoval.row) ? pendingRemoval : null;
   const removalProductName = removal?.row.name.trim() || removal?.row.code.trim();
-  const [editingTarget, setEditingTarget] = useState<{ businessId: string; index: number; row: InvoiceProvisionalRow } | null>(null);
+  const [editingTarget, setEditingTarget] = useState<{
+    businessId: string; index: number; row: InvoiceProvisionalRow; field?: EditField; message?: string;
+  } | null>(null);
   const editingIndex = editingTarget?.businessId === businessId && rows[editingTarget.index] === editingTarget.row
     ? editingTarget.index : null;
   const [editFormData, setEditFormData] = useState<Partial<InvoiceProvisionalRow>>({});
+  const [rawEditPrices, setRawEditPrices] = useState<Partial<Record<EditMoney, string>>>({});
   const [editTaxRate, setEditTaxRate] = useState<number>(19);
   const [editValidationShown, setEditValidationShown] = useState(false);
   const publicationHintId = useId();
+  const editIssueId = useId();
   const editPublication = editFormData.publication;
   const publicationHint = !editFormData.id ? "business:publication.create_hint"
     : editPublication ? "business:publication.invoice_hint" : "business:publication.review_hint";
@@ -313,7 +358,7 @@ function ScopedProductInvoiceImport({
 
   // Smoothly scroll down and focus the table section when invoice analysis succeeds
   useEffect(() => {
-    if (shouldScrollToResults.current && rows.length > 0 && resultsSectionRef.current) {
+    if (shouldScrollToResults.current && resultsSectionRef.current) {
       shouldScrollToResults.current = false;
       requestAnimationFrame(() => {
         if (typeof resultsSectionRef.current?.scrollIntoView === "function") {
@@ -328,6 +373,16 @@ function ScopedProductInvoiceImport({
       });
     }
   }, [rows]);
+  useEffect(() => {
+    if (!editingTarget?.message) return;
+    const frame = requestAnimationFrame(() => {
+      const input = editingTarget.field && document.getElementById(editFieldIds[editingTarget.field]);
+      const issue = document.getElementById(editIssueId);
+      if (input) input.focus();
+      if (!input || input.ownerDocument.activeElement !== input) issue?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editingTarget, editIssueId]);
 
   const isImage = Boolean(
     file &&
@@ -393,7 +448,7 @@ function ScopedProductInvoiceImport({
   const isAnalyzing = observation.isBusy;
   const isWorking =
     isAnalyzing || isCheckingAiAvailability || isFetchingAiProviders || aiConfiguration.isFetching || isFetchingProducts || providerQuery.isFetching ||
-    cashMutation.busy || quickCategory || isDiscardingDraft;
+    cashMutation.busy || isApplyingSave || isDiscardingDraft || draftAction !== null;
   const isBusy = isWorking || cashMutation.pending || draftLoading || Boolean(draftOffer);
 
   const uploadBlockReason = !selectedProviderId
@@ -440,25 +495,35 @@ function ScopedProductInvoiceImport({
     return !!missing || invoicePriceUpdateNeedsReview(row) ||
       !!(rule && target && (target.is_active === false || (target.version && target.version > rule.target_expected_version)));
   });
-  const priceRuleOverlap = invoicePriceUpdatesOverlap(rows);
-  const preparedPriceRules = rows.flatMap(row => row.priceUpdate ? [[row.priceUpdate.rule, row.priceUpdate.reviewedSource]] : []);
-  const priceReviewKey = preparedPriceRules.length ? JSON.stringify(preparedPriceRules) : null;
-  const allPricesReviewed = !priceReviewKey || priceReviewKey === reviewedPriceRules;
-  const hasErrors = priceRuleOverlap || rows.some((row, index) => !row.isValid || rowErrors[index] || priceRuleReview[index]);
+  const priceRuleConflicts = invoicePriceUpdateConflicts(rows);
+  const staleRows = new Set(revisionsToReview.map(({ index }) => index));
+  const getRowError = (index: number) => rowErrors[index] ??
+    (priceRuleReview[index] ? "business:invoice_manual_draft.review_price_rule" :
+      priceRuleConflicts.has(index) ? "product:price_update_overlap" :
+        staleRows.has(index) ? "business:cash.ocr_review_changed_products" : undefined);
+  const productSaveIndex = rows.findIndex(row => row.row_key === productSaveKey);
+  const productToSave = rows[productSaveIndex];
   const sourceChanged = !reviewSource || reviewSource.file !== file || reviewSource.providerId !== selectedProviderId ||
     reviewSource.businessId !== businessId;
   const draftReview = useMemo<InvoiceDraftReview | undefined>(() => {
-    if (sourceChanged || !file || !invoiceProvider ||
-      (!rows.length && readInvoiceOcrDraft(cashScope)?.review.file !== file)) return;
+    if (sourceChanged || !file || !invoiceProvider) return;
     return {
-      file, provider: invoiceProvider, rows, code: invoiceCode, total: invoiceTotalAmount, issueDate: invoiceIssueDate,
-      category: cashCategory, reviewedPriceRules,
+      file, provider: invoiceProvider, rows, code: "", total: Number.NaN, issueDate: "", category: null,
+      reviewedPriceRules: null,
     };
-  }, [sourceChanged, file, invoiceProvider, rows, invoiceCode, invoiceTotalAmount, invoiceIssueDate, cashCategory, reviewedPriceRules, cashScope]);
-  const canAutosave = active && !draftLoading && !draftOffer && !cashMutation.pending && cashMutation.outcome?.status !== "committed";
+  }, [sourceChanged, file, invoiceProvider, rows]);
+  const manualSnapshot = useMemo(() => draftReview ? toInvoiceDraftSnapshot(draftReview) : undefined, [draftReview]);
+  const manualFingerprint = useMemo(() => manualSnapshot ? invoiceDraftFingerprint(manualSnapshot) : undefined, [manualSnapshot]);
+  const manualDirty = !!draftReview && manualFingerprint !== remoteCheckpoint?.baseline;
+  const reviewDirty = !!draftReview && (remoteCheckpoint ? manualDirty : manualFingerprint !== localReviewBaseline);
+  const checkpointMessage = remoteCheckpoint
+    ? `${remoteCheckpoint.draft.id}:${remoteCheckpoint.draft.version}:${manualDirty}` : undefined;
+  const canAutosave = active && !remoteCheckpoint && !draftLoading && !draftOffer && !cashMutation.pending && !isApplyingSave;
   const checkpointMatches = draftCheckpoint?.scope === cashScope && draftCheckpoint.review === draftReview
     && draftCheckpoint.rejection === confirmationRejection;
-  const savingReview = canAutosave && !!draftReview && !checkpointMatches;
+  const savingReview = canAutosave && !!draftReview?.rows.length && !checkpointMatches;
+  const unjournaledLinkedConfirmation = Boolean(remoteCheckpoint && cashMutation.pending &&
+    (isSavingAttempt || !draftCheckpoint?.saved));
   useEffect(() => {
     if (!savingReview || !draftReview) return;
     let current = true;
@@ -468,30 +533,155 @@ function ScopedProductInvoiceImport({
     return () => { current = false; };
   }, [cashScope, draftReview, confirmationRejection, savingReview]);
   useEffect(() => {
-    if (!savingReview && !isSavingAttempt && !isDiscardingDraft) return;
+    if (!savingReview && !isSavingAttempt && !isDiscardingDraft && !draftAction &&
+      !(remoteCheckpoint && manualDirty) && !unjournaledLinkedConfirmation) return;
     const beforeUnload = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
     window.addEventListener("beforeunload", beforeUnload);
     return () => window.removeEventListener("beforeunload", beforeUnload);
-  }, [savingReview, isSavingAttempt, isDiscardingDraft]);
-  const invalidFile = !file || !canConfirmInvoiceFile(file);
-  const invalidAmount = !isInvoiceTotal(invoiceTotalAmount)
-    ? "business:cash.ocr_total_range"
-    : cashCategory && invoiceTotalAmount === 0 ? "business:cash_invoice_invalid_amount" : undefined;
-  const date = invoiceIssueDate.trim();
-  const invalidDate = (cashCategory || date) && !isCashCivilDate(date)
-    ? cashCategory ? "business:cash_invoice_invalid_date" : "business:cash.ocr_invalid_date"
-    : undefined;
-  const invalidRowCount = rows.length > MAX_OCR_CONFIRMATION_ROWS;
-  const canSave = active && !isBusy && !isPlaceholderData && !productsError && rows.length > 0 &&
-    !sourceChanged && !invalidFile && !invalidAmount && !invalidDate && !invalidRowCount &&
-    isInvoiceFolio(invoiceCode) && !hasErrors && allPricesReviewed && revisionsToReview.length === 0;
+  }, [savingReview, isSavingAttempt, isDiscardingDraft, draftAction, remoteCheckpoint, manualDirty, unjournaledLinkedConfirmation]);
+  const canSaveRow = (index: number) => active && !isBusy && !isPlaceholderData && !productsError &&
+    !sourceChanged && draftReferencesReady && !!rows[index]?.row_key && rows[index].isValid && !getRowError(index);
+
+  const withReviewChange = (action: () => void) => {
+    if (reviewDirty) setPendingReviewChange(() => action);
+    else action();
+  };
+
+  const clearReview = () => {
+    setRemoteCheckpoint(null);
+    setLocalReviewBaseline(undefined);
+    setReviewSource(undefined);
+    setRows([]);
+    setConfirmationRejection(null);
+  };
+
+  const selectSourceFile = (next: File) => {
+    withReviewChange(() => {
+      clearReview();
+      setFile(next);
+    });
+  };
+
+  const draftRequestKey = (action: string, intent: string, original?: File) => {
+    const previous = requestKeys.current.get(action);
+    if (previous?.intent === intent && previous.file === original) return previous.key;
+    const key = crypto.randomUUID();
+    requestKeys.current.set(action, { intent, key, file: original });
+    return key;
+  };
+
+  const runDraftAction = async (action: NonNullable<typeof draftAction>, operation: () => Promise<void>) => {
+    if (!active || activeDraftAction.current || analysisIntent.current || cashMutation.pending) return;
+    activeDraftAction.current = true;
+    setDraftAction(action);
+    try {
+      await operation();
+    } catch (error) {
+      if (mountedScope.current === cashScope) notifyHttpError(error);
+    } finally {
+      activeDraftAction.current = false;
+      if (mountedScope.current === cashScope) setDraftAction(null);
+    }
+  };
+
+  const clearLocalReview = async () => {
+    const local = readInvoiceOcrDraft(cashScope);
+    if (!local || local.pending) return;
+    try {
+      // Serialize removal with the technical autosave already in progress.
+      await saveInvoiceOcrReview(cashScope, local.review, local.rejection ?? null);
+      await discardInvoiceOcrDraft(cashScope, local.id);
+    } catch {
+      if (mountedScope.current === cashScope) {
+        sileo.error({ title: t("business:invoice_ocr_draft.discard_failed") });
+      }
+    }
+  };
+
+  const saveManualDraft = () => {
+    if (!draftReview || (!rows.length && !remoteCheckpoint) || !manualSnapshot || !manualFingerprint || isBusy || !manualDirty) return;
+    const current = remoteCheckpoint?.draft;
+    const name = draftName?.trim() ?? current?.name;
+    if (!name || [...name].length > 100) return;
+    const original = draftReview.file;
+    void runDraftAction("save", async () => {
+      const saved = current
+        ? await updateInvoiceDraft(cashScope, {
+          id: current.id, version: current.version, snapshot: manualSnapshot,
+          requestKey: draftRequestKey("save", JSON.stringify([current.id, current.version, manualFingerprint])),
+        })
+        : await createInvoiceDraft(cashScope, {
+          file: original, name, snapshot: manualSnapshot,
+          requestKey: draftRequestKey("save", JSON.stringify([name, manualFingerprint]), original),
+        });
+      if (mountedScope.current !== cashScope) return;
+      requestKeys.current.delete("save");
+      setRemoteCheckpoint({ draft: saved, baseline: manualFingerprint });
+      setDismissedCheckpoint(undefined);
+      setDraftName(null);
+      void queryClient.invalidateQueries({ queryKey: invoiceDraftKeys.lists(cashScope) });
+      sileo.success({ title: t(current ? "business:invoice_manual_draft.updated" : "business:invoice_manual_draft.saved") });
+      await clearLocalReview();
+    });
+  };
+
+  const applyDraftReview = (review: InvoiceDraftReview) => {
+    setSelectedProvider(review.provider);
+    setFile(review.file);
+    setReviewSource({ file: review.file, providerId: review.provider.id, businessId });
+    const rows = validateInvoiceRows(review.rows.map((row, index) => ({
+      ...row, row_key: row.row_key ?? `legacy-${index}`,
+    })));
+    setRows(rows);
+    const baseline = invoiceDraftFingerprint(toInvoiceDraftSnapshot({
+      ...review, rows, code: "", total: Number.NaN, issueDate: "", category: null, reviewedPriceRules: null,
+    }));
+    setLocalReviewBaseline(baseline);
+    setOfferedDraft({ businessId, draft: undefined, loading: false, error: false });
+    shouldScrollToResults.current = true;
+    return baseline;
+  };
+
+  const requestLoadManualDraft = (entry: InvoiceDraftMeta) => {
+    const load = () => void runDraftAction("load", async () => {
+      const { draft, review } = await loadInvoiceDraft(cashScope, entry.id);
+      if (mountedScope.current !== cashScope) return;
+      await clearLocalReview();
+      if (mountedScope.current !== cashScope) return;
+      const baseline = applyDraftReview(review);
+      setRemoteCheckpoint({ draft, baseline });
+      setDismissedCheckpoint(undefined);
+      setConfirmationRejection(null);
+      setDraftListOpen(false);
+      sileo.success({ title: t("business:invoice_manual_draft.loaded") });
+    });
+    withReviewChange(load);
+  };
+
+  const deleteManualDraft = () => {
+    if (!draftToDelete) return;
+    const { id, version } = draftToDelete;
+    void runDraftAction("delete", async () => {
+      await removeInvoiceDraft(cashScope, { id, version, requestKey: draftRequestKey("delete", JSON.stringify([id, version])) });
+      if (mountedScope.current !== cashScope) return;
+      requestKeys.current.delete("delete");
+      if (remoteCheckpoint?.draft.id === id) {
+        setRemoteCheckpoint(null);
+        setLocalReviewBaseline(undefined);
+      }
+      setDraftToDelete(null);
+      if (draftPage > 0 && draftList.data?.items.length === 1) setDraftPage(draftPage - 1);
+      void queryClient.invalidateQueries({ queryKey: invoiceDraftKeys.lists(cashScope) });
+      sileo.success({ title: t("business:invoice_manual_draft.deleted") });
+    });
+  };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (isUploadDisabled || analysisIntent.current) return;
     const selectedFile = e.target.files?.[0];
     if (!selectedFile) return;
-    setFile(selectedFile);
     e.target.value = "";
+    selectSourceFile(selectedFile);
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
@@ -522,18 +712,21 @@ function ScopedProductInvoiceImport({
     setIsDragging(false);
     if (isUploadDisabled || analysisIntent.current) return;
     const dropped = e.dataTransfer.files?.[0];
-    if (dropped) {
-      setFile(dropped);
-    }
+    if (dropped) selectSourceFile(dropped);
   };
 
   const handleAnalyze = async (
     provider: VerifyIaProviderItem,
-    modeToUse?: InvoiceAiMode | null
+    modeToUse?: InvoiceAiMode | null,
+    acceptedReviewChange = false,
   ) => {
     const effectiveMode = modeToUse ?? selectedAiMode;
     const configuration = aiConfiguration;
     if (provider.id !== currentAiProvider?.id || effectiveMode !== selectedAiMode || analysisIntent.current || availabilityCheckPending.current || !file || isUploadDisabled || selectedProviderTax === null || aiProvidersError || !configuration.canAnalyze || !effectiveMode) return;
+    if (!acceptedReviewChange && reviewDirty) {
+      withReviewChange(() => void handleAnalyze(provider, modeToUse, true));
+      return;
+    }
     const intent = Symbol("invoice-analysis");
     analysisIntent.current = intent;
     const targetModel = configuration.model;
@@ -594,13 +787,17 @@ function ScopedProductInvoiceImport({
         selectedProviderTax
       );
       if (analysisIntent.current !== intent || !transport.isCurrent()) return;
-      setInvoiceCode(response.code || "");
-      setInvoiceTotalAmount(response.total_amount ?? Number.NaN);
-      setInvoiceIssueDate(response.data?.issue_date ?? "");
+      const reviewRows = mappedRows.map(row => ({
+        ...rememberInvoicePriceUpdate(row, catalog), row_key: crypto.randomUUID(),
+      }));
+      setRemoteCheckpoint(null);
+      setLocalReviewBaseline(invoiceProvider ? invoiceDraftFingerprint(toInvoiceDraftSnapshot({
+        provider: invoiceProvider, rows: reviewRows, code: "", total: Number.NaN, issueDate: "", category: null,
+        reviewedPriceRules: null,
+      })) : undefined);
       setReviewSource({ file, providerId: selectedProviderId, businessId });
       shouldScrollToResults.current = true;
-      setReviewedPriceRules(null);
-      setRows(mappedRows.map(row => rememberInvoicePriceUpdate(row, catalog)));
+      setRows(reviewRows);
       transport.emit('draft_ready');
       transport.finish();
     } catch (error) {
@@ -655,16 +852,17 @@ function ScopedProductInvoiceImport({
     ));
   };
 
-  const handleOpenEdit = (index: number) => {
+  const handleOpenEdit = (index: number, issue?: { field?: EditField; message: string }) => {
     if (isBusy || analysisIntent.current) return;
     const row = rows[index];
     if (!row) return;
-    setEditingTarget({ businessId, index, row });
+    setEditingTarget({ businessId, index, row, ...issue });
     const latest = row.id ? catalog.get(row.id) : undefined;
     const observedPublication = latest?.business_id === businessId ? observeInvoicePublication(latest) : undefined;
     const publication = row.is_publish === undefined && observedPublication &&
       (!row.publication || observedPublication.version > row.publication.version) ? observedPublication : row.publication;
     setEditFormData({ ...row, publication });
+    setRawEditPrices({});
     setEditValidationShown(false);
     productProviderQuery.setSearch("");
     if (row.cost_price > 0 && row.cost_price_tax >= row.cost_price) {
@@ -703,6 +901,46 @@ function ScopedProductInvoiceImport({
     if (!isBusy && !analysisIntent.current) setEditFormData(previous => ({ ...previous, offer_price, is_offer_enabled }));
   };
 
+  const parsedPrice = (field: EditMoney) => {
+    const raw = rawEditPrices[field];
+    const stored = field === "offer_price" ? editOfferPrice : editFormData[field];
+    return raw ?? numericInputValue(stored ?? undefined);
+  };
+
+  const changeEditPrice = (field: EditMoney, value: string) => {
+    if (isBusy || analysisIntent.current) return;
+    setRawEditPrices(previous => ({
+      ...previous, [field]: value,
+      ...(field === "cost_price" ? { cost_price_tax: undefined } : field === "cost_price_tax" ? { cost_price: undefined } : undefined),
+    }));
+    const parsed = parseInvoiceMoneyInput(value, i18n.resolvedLanguage);
+    if (field === "cost_price") handleCostPriceChange(parsed);
+    else if (field === "cost_price_tax") handleCostPriceTaxChange(parsed);
+    else if (field === "sale_price") handleSalePriceChange(parsed);
+    else editOffer(value.trim() ? parsed : null, editOfferEnabled);
+  };
+
+  const blurEditPrice = (field: EditMoney) => {
+    const raw = rawEditPrices[field];
+    if (raw === undefined) return;
+    if (!raw.trim() || Number.isFinite(parseInvoiceMoneyInput(raw, i18n.resolvedLanguage))) {
+      setRawEditPrices(previous => ({ ...previous, [field]: undefined }));
+    }
+    if (field === "sale_price") {
+      const rounded = roundSalePrice(editFormData.sale_price ?? Number.NaN);
+      if (rounded !== null) handleSalePriceChange(rounded);
+    }
+  };
+
+  const applyNetPrice = (value: number) => {
+    setRawEditPrices(previous => ({ ...previous, cost_price: undefined, cost_price_tax: undefined }));
+    handleCostPriceChange(value);
+  };
+  const applySalePrice = (value: number) => {
+    setRawEditPrices(previous => ({ ...previous, sale_price: undefined }));
+    handleSalePriceChange(value);
+  };
+
   const priceActions = (mode: "net" | "sale") => {
     const field = mode === "net" ? "cost_price" : "sale_price";
     const label = t(mode === "net" ? "business:invoice_edit_net_cost" : "business:product_sale_price");
@@ -713,7 +951,7 @@ function ScopedProductInvoiceImport({
           sx={{ width: 44, height: 44 }}><HelpOutlineOutlinedIcon fontSize="small" /></IconButton></span>
       </Tooltip>
       <PriceDivisionAction value={editFormData[field] ?? null} mode={mode} label={label} disabled={isBusy}
-        contextKey={`${businessId}:${editingIndex}`} onApply={mode === "net" ? handleCostPriceChange : handleSalePriceChange} />
+      contextKey={`${businessId}:${editingIndex}`} onApply={mode === "net" ? applyNetPrice : applySalePrice} />
     </InputAdornment>;
   };
 
@@ -774,7 +1012,17 @@ function ScopedProductInvoiceImport({
     const currentRow = rows[editingIndex];
     if (!currentRow) return;
     const reviewedPrice = invoiceRowEditPrice(currentRow, editFormData);
-    const edited = { ...editFormData, ...reviewedPrice };
+    let edited = { ...currentRow, ...editFormData, ...reviewedPrice };
+    if (currentRow.alias !== edited.alias || editingTarget?.field === "alias") {
+      try {
+        edited = { ...edited, ...reviewInvoiceAlias(edited, edited.alias ?? "") };
+      } catch (error) {
+        setEditValidationShown(true);
+        sileo.error({ title: t("business:invoice_validation_item"), description: error instanceof Error ? error.message : t("business:product_alias_invalid") });
+        document.getElementById(editFieldIds.alias)?.focus();
+        return;
+      }
+    }
     const { errors, isValid } = validateInvoiceRow(edited);
     const stockError = edited.stockReview !== currentRow.stockReview ? evaluateInvoiceStock(
       edited.stockReview, edited.quantity ?? Number.NaN, invoiceStockUnitChanged(edited),
@@ -795,10 +1043,8 @@ function ScopedProductInvoiceImport({
 
     const updatedRow: InvoiceProvisionalRow = {
       ...currentRow,
-      ...editFormData,
+      ...edited,
       id: currentRow.id,
-      alias: currentRow.alias,
-      alias_reviewed: currentRow.alias_reviewed,
       code: newCode,
       name: (editFormData.name ?? "").trim(),
       cost_price: Number(editFormData.cost_price ?? 0),
@@ -806,7 +1052,7 @@ function ScopedProductInvoiceImport({
       sale_price: newSalePrice,
       quantity: editFormData.quantity ?? Number.NaN,
       version: currentRow.version,
-      manual_match: reviewedPrice.manual_match,
+      manual_match: edited.manual_match,
       priceDivision: retainInvoicePriceDivision(currentRow, field => currentRow[field] === edited[field]),
       is_active: editFormData.is_active ?? true,
       isUpdate: Boolean(currentRow.id),
@@ -817,48 +1063,83 @@ function ScopedProductInvoiceImport({
       isValid,
     };
 
-    setRows((prev) => {
-      const copy = [...prev];
-      copy[editingIndex] = updatedRow;
-      // Strict sorting: Red/invalid rows ALWAYS at the top!
-      return validateInvoiceRows(copy).sort((a, b) => (a.isValid === b.isValid ? 0 : a.isValid ? 1 : -1));
-    });
+    const revalidated = validateInvoiceRows(rows.map((row, index) => index === editingIndex ? updatedRow : row));
+    const editedRow = revalidated[editingIndex];
+    // Strict sorting: Red/invalid rows ALWAYS at the top!
+    const sorted = revalidated.sort((a, b) => (a.isValid === b.isValid ? 0 : a.isValid ? 1 : -1));
+    const nextIndex = sorted.indexOf(editedRow);
+    setRows(sorted);
     if (currentRow.barcode !== updatedRow.barcode && confirmationRejection === "product:barcode_conflict") {
       setConfirmationRejection(null);
     }
 
     setEditingTarget(null);
+    if (editingTarget?.message) requestAnimationFrame(() => {
+      const target = document.querySelector<HTMLElement>(
+        `[data-testid="fix-row-${nextIndex}"], [data-testid="invoice-row-actions-${nextIndex}"]`,
+      );
+      (target ?? resultsSectionRef.current)?.focus({ preventScroll: true });
+    });
     sileo.success({ title: t("business:invoice_item_draft_saved") });
   };
 
   const applyConfirmation = async (outcome: CashMutationOutcome | undefined) => {
-    if (!outcome) return;
-    const settled = settleInvoiceOcrDraft(cashScope, outcome);
-    if (outcome.status === "committed" && outcome.operation === "invoice_ocr_confirm") {
-      await settled;
-      if (mountedScope.current === cashScope) onSuccess();
-    }
-    if (outcome.status === "rejected" && outcome.operation === "invoice_ocr_confirm") {
-      setConfirmationRejection(outcome.error.message);
-      if (["product:barcode_conflict", "product:version_conflict", "business:cash_version_conflict",
-        "business:resource_not_found", "product:price_update_target_conflict"].includes(outcome.error.message)) {
-        void refetchProducts();
+    if (!outcome || (outcome.status !== "committed" && outcome.status !== "rejected")) return;
+    const journal = readInvoiceOcrDraft(cashScope);
+    const rowKey = journal?.pending?.requestKey === outcome.request_key ? journal.pendingRowKey : productSaveKey;
+    await settleInvoiceOcrDraft(cashScope, outcome);
+    if (mountedScope.current !== cashScope) return;
+    if (outcome.status === "committed") {
+      if (outcome.operation === "invoice_ocr_confirm") {
+        void queryClient.invalidateQueries({ queryKey: invoiceDraftKeys.lists(cashScope) });
+        onSuccess();
+      } else if (outcome.operation === "ocr_product_save" && rowKey) {
+        const { draft } = outcome.result;
+        setRows(current => validateInvoiceRows(current.filter(row => row.row_key !== rowKey)));
+        setLocalReviewBaseline(current => invoiceDraftFingerprintWithoutRow(current, rowKey));
+        setRemoteCheckpoint(current => current && draft ? {
+          draft: { ...current.draft, ...draft },
+          baseline: invoiceDraftFingerprintWithoutRow(current.baseline, rowKey),
+        } : null);
+        setProductSaveKey(null);
+        setConfirmationRejection(null);
+        setDismissedCheckpoint(undefined);
+        const nextIndex = Math.min(rows.findIndex(row => row.row_key === rowKey), rows.length - 2);
+        requestAnimationFrame(() => {
+          const section = resultsSectionRef.current;
+          const nextRow = nextIndex >= 0
+            ? section?.querySelector<HTMLTableRowElement>(`[data-invoice-row-index="${nextIndex}"]`)
+            : undefined;
+          (nextRow ?? section)?.focus({ preventScroll: true });
+        });
       }
+      return;
     }
-    await settled;
+    setConfirmationRejection(outcome.error.message);
+    if (outcome.operation === "invoice_ocr_confirm") setLegacyRecovery(false);
+    if (["product:barcode_conflict", "product:version_conflict", "business:cash_version_conflict",
+      "business:resource_not_found", "product:price_update_target_conflict"].includes(outcome.error.message)) {
+      void refetchProducts();
+    }
+    if (outcome.error.message === "business:invoice_manual_draft.provider_unavailable") {
+      void draftProvider.refetch();
+    }
   };
 
-  const handleSubmitAll = async () => {
-    if (!canSave || analysisIntent.current || !draftReview) return;
-    let fields;
+  const reconcileSave = async (action: () => Promise<CashMutationOutcome | undefined>) => {
+    setIsApplyingSave(true);
     try {
-      fields = prepareInvoiceConfirmation(rows, businessId, {
-        providerId: selectedProviderId,
-        code: invoiceCode,
-        total: invoiceTotalAmount,
-        issueDate: invoiceIssueDate,
-        categoryId: cashCategory?.id,
-      });
+      await applyConfirmation(await action());
+    } finally {
+      if (mountedScope.current === cashScope) setIsApplyingSave(false);
+    }
+  };
+
+  const handleSaveProduct = () => {
+    if (!productToSave?.row_key || !canSaveRow(productSaveIndex) || analysisIntent.current || !draftReview) return;
+    let item;
+    try {
+      item = invoiceConfirmationItem(productToSave, businessId);
     } catch (error) {
       sileo.error({
         title: t("core:server_error_toast"),
@@ -866,10 +1147,23 @@ function ScopedProductInvoiceImport({
       });
       return;
     }
-    await applyConfirmation(await cashMutation.submit({ operation: "invoice_ocr_confirm", fields, file: draftReview.file }, async (attempt) => {
+    const rowKey = productToSave.row_key;
+    const linkedDraft = remoteCheckpoint?.draft;
+    const recoveryReview = linkedDraft ? {
+      ...draftReview,
+      remoteDraft: { id: linkedDraft.id, version: linkedDraft.version, name: linkedDraft.name, baseline: remoteCheckpoint?.baseline },
+    } : draftReview;
+    void reconcileSave(() => cashMutation.submit({
+      operation: "ocr_product_save",
+      fields: {
+        provider_id: selectedProviderId,
+        item,
+        ...(linkedDraft && { draft: { id: linkedDraft.id, version: linkedDraft.version, row_key: rowKey } }),
+      },
+    }, async attempt => {
       setIsSavingAttempt(true);
       setConfirmationRejection(null);
-      const saved = await rememberInvoiceOcrDraft(attempt, draftReview);
+      const saved = await rememberInvoiceOcrDraft(attempt, recoveryReview, rowKey);
       if (mountedScope.current === cashScope) {
         setIsSavingAttempt(false);
         setDraftCheckpoint({ scope: cashScope, review: draftReview, rejection: null, saved });
@@ -882,19 +1176,14 @@ function ScopedProductInvoiceImport({
     if (!active || !stored || stored.id !== draftOffer?.id) return;
     if (stored.pending && !cashMutation.restorePending(stored.pending)) return;
     const { review } = stored;
-    setSelectedProvider(review.provider);
-    setFile(review.file);
-    setReviewSource({ file: review.file, providerId: review.provider.id, businessId });
-    setRows(validateInvoiceRows(review.rows));
-    setInvoiceCode(review.code);
-    setInvoiceTotalAmount(review.total);
-    setInvoiceIssueDate(review.issueDate);
-    setCashCategory(review.category);
-    setReviewedPriceRules(review.reviewedPriceRules);
+    applyDraftReview(review);
+    setRemoteCheckpoint(review.remoteDraft ? { draft: review.remoteDraft, baseline: review.remoteDraft.baseline } : null);
     setConfirmationRejection(stored.rejection ?? null);
-    setOfferedDraft({ businessId, draft: undefined, loading: false, error: false });
-    shouldScrollToResults.current = true;
-    if (stored.pending) void cashMutation.recover().then(applyConfirmation);
+    if (stored.pending) {
+      setLegacyRecovery(stored.pending.command.operation === "invoice_ocr_confirm");
+      setProductSaveKey(stored.pendingRowKey ?? null);
+      void reconcileSave(cashMutation.recover);
+    }
   };
 
   const discardDraft = async () => {
@@ -916,23 +1205,71 @@ function ScopedProductInvoiceImport({
 
   const backToCatalog = async () => {
     if (isWorking || analysisIntent.current) return;
-    if (savingReview && draftReview) await saveInvoiceOcrReview(cashScope, draftReview, confirmationRejection);
-    if (mountedScope.current === cashScope) onCancel();
+    if (cashMutation.pending && !unjournaledLinkedConfirmation) {
+      onCancel();
+      return;
+    }
+    const leave = () => { void (async () => {
+      if (savingReview && draftReview) await saveInvoiceOcrReview(cashScope, draftReview, confirmationRejection);
+      if (mountedScope.current === cashScope) onCancel();
+    })(); };
+    if (unjournaledLinkedConfirmation) setPendingReviewChange(() => leave);
+    else withReviewChange(leave);
   };
 
-  const closeQuickCategory = () => {
-    setQuickCategoryBusiness(undefined);
-    requestAnimationFrame(() => document.getElementById(categoryPickerId)?.focus());
+  const focusBarcodeConflict = (rowIndex: number, noticeHeight: number) => {
+    const row = resultsSectionRef.current?.querySelector<HTMLTableRowElement>(`[data-invoice-row-index="${rowIndex}"]`);
+    if (!row) return;
+    row.style.scrollMarginBlockStart = `${noticeHeight + 8}px`;
+    row.scrollIntoView({ block: "start", inline: "start" });
+    row.focus({ preventScroll: true });
   };
 
   return (
     <BusinessWorkflow>
+      <InvoiceBarcodeConflictsAlert conflicts={sourceChanged ? [] : barcodeConflicts}
+        unresolved={!sourceChanged && !isFetchingProducts && confirmationRejection === "product:barcode_conflict"}
+        onJumpToRow={focusBarcodeConflict} />
+      <InvoiceDraftRouteGuard enabled={!!remoteCheckpoint && (manualDirty || unjournaledLinkedConfirmation)}
+        pending={unjournaledLinkedConfirmation} />
       {/* Header with back button */}
       <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
         <Button startIcon={<ArrowBackIcon />} onClick={() => void backToCatalog()} sx={{ borderRadius: 2 }} disabled={isWorking}>
           {t("business:back_to_catalog")}
         </Button>
+        <Button variant="outlined" startIcon={<FolderOpenOutlinedIcon />} disabled={!active || isWorking || cashMutation.pending || draftLoading || !!draftOffer?.pending}
+          onClick={() => { setDraftSearch(""); setDraftPage(0); setDraftListOpen(true); }}
+          sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>
+          {t("business:invoice_manual_draft.load")}
+        </Button>
       </Box>
+
+      {draftListOpen && <InvoiceDraftList items={draftList.data?.items ?? []} total={draftList.data?.total ?? 0}
+        page={draftPage} search={draftSearch} loading={draftList.isLoading} fetching={draftList.isFetching}
+        error={draftList.isError} busy={draftAction !== null} onPage={setDraftPage}
+        onSearch={value => { setDraftSearch(value); setDraftPage(0); }}
+        onClose={() => { if (!activeDraftAction.current) setDraftListOpen(false); }}
+        onRetry={() => { void draftList.refetch(); }} onLoad={requestLoadManualDraft} onDelete={setDraftToDelete} />}
+      {draftName !== null && <InvoiceDraftNameDialog name={draftName} busy={draftAction === "save"} onChange={setDraftName}
+        onClose={() => { if (!activeDraftAction.current) setDraftName(null); }} onSave={saveManualDraft} />}
+      {draftToDelete && <ConfirmDialog open autoFocusCancel closeOnEscape isLoading={draftAction === "delete"}
+        cancelDisabled={draftAction === "delete"} disableEscapeKeyDown={draftAction === "delete"}
+        title={t("business:invoice_manual_draft.delete_title")}
+        message={t("business:invoice_manual_draft.delete_description", { name: draftToDelete.name })}
+        confirmText={t("business:invoice_manual_draft.delete")}
+        onClose={() => { if (!activeDraftAction.current) setDraftToDelete(null); }}
+        onConfirm={deleteManualDraft}>
+        {remoteCheckpoint?.draft.id === draftToDelete.id && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {t("business:invoice_manual_draft.delete_open")}
+        </Typography>}
+      </ConfirmDialog>}
+      {pendingReviewChange && <ConfirmDialog open autoFocusCancel closeOnEscape
+        title={t(unjournaledLinkedConfirmation ? "business:invoice_manual_draft.pending_confirmation" : "business:invoice_manual_draft.unsaved")}
+        message={t(unjournaledLinkedConfirmation ? "business:invoice_manual_draft.pending_leave" : "business:invoice_manual_draft.replace_description")}
+        confirmText={t("business:invoice_manual_draft.replace_confirm")}
+        cancelText={t("business:invoice_manual_draft.keep_editing")}
+        onClose={() => setPendingReviewChange(null)}
+        onConfirm={() => { setPendingReviewChange(null); pendingReviewChange(); }} />}
 
       {active && offeredDraft.error && !draftReview && <Alert severity="warning" sx={{ "& .MuiAlert-message": { minWidth: 0 } }}>
         {t("business:invoice_ocr_draft.read_failed")}
@@ -1001,9 +1338,12 @@ function ScopedProductInvoiceImport({
                 onLoadMore={() => { if (!isBusy && !analysisIntent.current) void providerQuery.fetchNextPage(); }} loadingOptions={providerQuery.isFetching}
                 value={selectedProviderId || null}
                 onChange={(val) => {
-                  if (isBusy || analysisIntent.current) return;
+                  if (isBusy || analysisIntent.current || (val ?? "") === selectedProviderId) return;
                   const selected = providerQuery.providers.find(provider => provider.id === val);
-                  setSelectedProvider({ businessId, id: val ?? "", name: selected?.name, tax: selected?.tax ?? null });
+                  withReviewChange(() => {
+                    clearReview();
+                    setSelectedProvider({ businessId, id: val ?? "", name: selected?.name, tax: selected?.tax ?? null });
+                  });
                 }}
                 placeholder={t("business:select_provider_placeholder", "Seleccionar proveedor...")}
                 searchPlaceholder={t("business:search_provider_placeholder", "Buscar proveedor...")}
@@ -1391,8 +1731,8 @@ function ScopedProductInvoiceImport({
         </InvoiceDropzoneContainer>
       </InvoiceSectionPaper>
 
-      {/* Invoice Summary & Provisional Table */}
-      {rows.length > 0 && (
+      {/* Provisional Product Table */}
+      {(rows.length > 0 || draftReview) && (
         <InvoiceSectionPaper
           ref={resultsSectionRef}
           tabIndex={-1}
@@ -1401,82 +1741,35 @@ function ScopedProductInvoiceImport({
         >
           <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 2 }}>
             <Typography variant="h6" sx={{ fontWeight: 600 }}>
-              {t("business:invoice_summary_title")}
+              {t("business:ocr_product_review_title")}
             </Typography>
-            <Chip
-              label={t("business:invoice_items_count", { count: rows.length })}
-              color="primary"
-              variant="outlined"
-              size="small"
-            />
+            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, width: { xs: "100%", sm: "auto" } }}>
+              <Chip label={t("business:ocr_products_pending", { count: rows.length })} color="primary" variant="outlined" size="small" />
+              {draftReview && (rows.length > 0 || remoteCheckpoint) && active && <Button variant="outlined" startIcon={<SaveOutlinedIcon />} loading={draftAction === "save"}
+                disabled={isBusy || (remoteCheckpoint !== null && !manualDirty)}
+                onClick={() => {
+                  if (remoteCheckpoint) saveManualDraft();
+                  else setDraftName([...(invoiceProvider?.name || t("business:invoice_manual_draft.default_name"))].slice(0, 100).join(""));
+                }} sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>
+                {t(remoteCheckpoint ? "business:invoice_manual_draft.update" : "business:invoice_manual_draft.save")}
+              </Button>}
+            </Box>
           </Box>
 
-          <InvoiceSummaryGrid>
-            <TextInput
-              id="invoice-code-field"
-              name="invoice_code"
-              label={t("business:invoice_number_label")}
-              value={invoiceCode}
-              onChange={(e) => { if (!isBusy && !analysisIntent.current) setInvoiceCode(e.target.value); }}
-              error={!isInvoiceFolio(invoiceCode)}
-              helperText={t(!isInvoiceFolio(invoiceCode) ? "business:invoice_code_invalid" : "business:invoice_code_optional_helper")}
-              disabled={isBusy}
-              data-testid="invoice-code-field"
-            />
-            <TextInput
-              id="invoice-total-field"
-              name="invoice_total"
-              label={t("business:invoice_total_label")}
-              value={numericInputValue(invoiceTotalAmount)}
-              onChange={(e) => { if (!isBusy && !analysisIntent.current) setInvoiceTotalAmount(parseNumericInput(e.target.value)); }}
-              type="number"
-              disabled={isBusy}
-              error={Boolean(invalidAmount)}
-              helperText={invalidAmount ? t(invalidAmount) : undefined}
-              data-testid="invoice-total-field"
-            />
-            <TextInput
-              id="invoice-date-field"
-              name="invoice_date"
-              label={t("business:invoice_date_label")}
-              value={invoiceIssueDate}
-              onChange={(e) => { if (!isBusy && !analysisIntent.current) setInvoiceIssueDate(e.target.value); }}
-              error={Boolean(invalidDate)}
-              helperText={invalidDate ? t(invalidDate) : undefined}
-              disabled={isBusy}
-              data-testid="invoice-date-field"
-            />
-            {file && (
-              <TextInput
-                id="invoice-file-field"
-                name="invoice_file"
-                label={t("business:invoice_file_label")}
-                value={file.name}
-                onChange={() => {}}
-                disabled
-              />
-            )}
-            <CashExpenseCategoryPicker
-              id={categoryPickerId}
-              scope={cashScope}
-              selected={cashCategory}
-              onChange={setCashCategory}
-              onQuickCreate={() => {
-                if (!isBusy && !analysisIntent.current) setQuickCategoryBusiness(businessId);
-              }}
-              disabled={isBusy}
-            />
-          </InvoiceSummaryGrid>
-
-          {cashCategory && !invalidAmount && !invalidDate && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-              {t("business:cash.ocr_expense_preview", {
-                amount: formatCashAmount(String(invoiceTotalAmount), i18n.language),
-                date,
-                category: cashCategory.name,
+          {remoteCheckpoint && checkpointMessage !== dismissedCheckpoint && <Alert severity={manualDirty ? "warning" : "success"}
+            role="status" closeText={t("core:close")} onClose={() => {
+              setDismissedCheckpoint(checkpointMessage);
+              resultsSectionRef.current?.focus({ preventScroll: true });
+            }} sx={{ overflowWrap: "anywhere", "& .MuiAlert-message": { minWidth: 0 } }}>
+            <Typography variant="subtitle2">{remoteCheckpoint.draft.name}</Typography>
+            {remoteCheckpoint.draft.updated_at && <Typography variant="body2">
+              {t("business:invoice_manual_draft.updated_at", {
+                date: new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "short", timeStyle: "short" })
+                  .format(new Date(remoteCheckpoint.draft.updated_at)),
               })}
-            </Typography>
-          )}
+            </Typography>}
+            <Typography variant="body2">{t(manualDirty ? "business:invoice_manual_draft.unsaved" : "business:invoice_manual_draft.saved")}</Typography>
+          </Alert>}
 
           <Alert severity="info" sx={{ mt: 3, mb: 3, borderRadius: 2 }}>
             <Typography variant="body2">
@@ -1485,18 +1778,28 @@ function ScopedProductInvoiceImport({
           </Alert>
 
           <Box sx={{ display: "grid", gap: 1, mb: 2 }}>
+            {verifyDraftReferences && draftProviderUnavailable &&
+              <Alert severity="warning">{t("business:invoice_manual_draft.provider_unavailable")}</Alert>}
+            {verifyDraftReferences && draftProvider.isFetching &&
+              <Typography role="status" color="text.secondary" variant="body2">{t("business:invoice_manual_draft.checking_references")}</Typography>}
+            {verifyDraftReferences && <QueryErrorAlert
+              isError={draftProvider.isError && !draftProviderUnavailable}
+              isFetching={draftProvider.isFetching}
+              onRetry={draftProvider.refetch} />}
             {sourceChanged && <Alert severity="warning">{t("business:cash.ocr_source_changed")}</Alert>}
-            {priceRuleOverlap && <Alert severity="error">{t("product:price_update_overlap")}</Alert>}
-            {invalidFile && <Alert severity="error">{t("business:cash.ocr_invalid_file")}</Alert>}
-            {invalidRowCount && <Alert severity="error">{t("business:cash.ocr_max_items")}</Alert>}
-            <CashMutationFeedback
-              outcome={cashMutation.outcome}
-              busy={cashMutation.busy || !active}
-              onRecover={() => { void cashMutation.recover().then(applyConfirmation); }}
-              onRetry={() => { void cashMutation.retry().then(applyConfirmation); }}
-            />
+            {priceRuleConflicts.size > 0 && <Alert severity="error">{t("product:price_update_overlap")}</Alert>}
+            {!legacyRecovery && !productToSave && <CashMutationFeedback outcome={cashMutation.outcome}
+              busy={isWorking || !active}
+              onRecover={() => void reconcileSave(cashMutation.recover)}
+              onRetry={() => void reconcileSave(cashMutation.retry)} />}
+            {legacyRecovery && cashMutation.pending && <Alert severity="info" role="status"
+              action={<Button color="inherit" disabled={isWorking} onClick={() => void reconcileSave(cashMutation.recover)}>
+                {t("business:cash.receipt_check")}
+              </Button>}>
+              {t("business:ocr_legacy_receipt_pending")}
+            </Alert>}
             {confirmationRejection && <Alert severity="warning">{t("business:invoice_ocr_draft.saved_after_rejection")}</Alert>}
-            {draftReview && cashMutation.outcome?.status !== "committed" && (savingReview || isSavingAttempt || checkpointMatches) && (
+            {!!draftReview?.rows.length && (savingReview || isSavingAttempt || checkpointMatches) && (
               <Typography role="status" variant="body2" color={checkpointMatches && !draftCheckpoint.saved ? "warning.main" : "text.secondary"}>
                 {savingReview || isSavingAttempt
                   ? t("business:invoice_ocr_draft.saving")
@@ -1505,8 +1808,6 @@ function ScopedProductInvoiceImport({
                     : "business:invoice_ocr_draft.storage_unavailable")}
               </Typography>
             )}
-            {!sourceChanged && <InvoiceBarcodeConflictsAlert conflicts={barcodeConflicts}
-              unresolved={!isFetchingProducts && confirmationRejection === "product:barcode_conflict"} />}
             {!productsError && !isPlaceholderData && revisionsToReview.length > 0 && (
               <Alert severity="warning" sx={{ "& .MuiAlert-message": { minWidth: 0, width: "100%" } }}>
                 <Typography variant="body2">{t("business:cash.ocr_review_changed_products")}</Typography>
@@ -1555,37 +1856,6 @@ function ScopedProductInvoiceImport({
             )}
           </Box>
 
-          {/* Table Header / Save Action */}
-          {priceReviewKey && <FormControlLabel
-            label={t("business:price_update.review_invoice", { count: preparedPriceRules.length })}
-            control={<Checkbox checked={allPricesReviewed} disabled={isBusy || sourceChanged || priceRuleOverlap || priceRuleReview.some(Boolean)}
-              onChange={(_, checked) => setReviewedPriceRules(checked ? priceReviewKey : null)} />}
-          />}
-          <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 2 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-              {t("business:provisional_table_title", { count: rows.length })}
-            </Typography>
-
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2, flexWrap: "wrap", width: { xs: "100%", sm: "auto" } }}>
-              {hasErrors && (
-                <Typography variant="caption" color="error.main" sx={{ fontWeight: 600 }}>
-                  {t("business:must_fix_errors_warning")}
-                </Typography>
-              )}
-              <Button
-                variant="contained"
-                color="success"
-                disabled={!canSave}
-                onClick={handleSubmitAll}
-                startIcon={cashMutation.busy ? <CircularProgress size={18} color="inherit" /> : <ReceiptLongOutlinedIcon />}
-                sx={{ borderRadius: 2, minHeight: 44, width: { xs: "100%", sm: "auto" } }}
-                data-testid="submit-invoice-products"
-              >
-                {t("business:save_invoice_and_products_btn")}
-              </Button>
-            </Box>
-          </Box>
-
           {/* Table */}
           <TableContainer
             component={Paper}
@@ -1614,37 +1884,49 @@ function ScopedProductInvoiceImport({
                 </TableRow>
               </TableHead>
               <TableBody>
-                {rows.map((row, idx) => (
-                  <Fragment key={`${row.code}-${idx}`}>
+                {rows.length === 0 && <TableRow><TableCell colSpan={10}>
+                  <Typography color="text.secondary" role="status" sx={{ p: 1 }}>{t("business:ocr_products_empty")}</Typography>
+                </TableCell></TableRow>}
+                {rows.map((row, idx) => {
+                  const rowError = getRowError(idx);
+                  const isProblem = !row.isValid || Boolean(rowError);
+                  const rowIssue = !row.isValid ? firstInvoiceRowIssue(row, rows) : undefined;
+                  const cause = rowError ?? rowIssue?.messageKey;
+                  const openIssue = () => handleOpenEdit(idx, {
+                    field: rowError === "product:barcode_conflict" ? "barcode" : rowIssue?.field,
+                    message: reason,
+                  });
+                  const reason = cause ? t(cause) : row.errors[0] ?? t("business:invoice_validation_item");
+                  return (
+                  <Fragment key={row.row_key ?? idx}>
                     <TableRow
                       sx={{
-                        backgroundColor: !row.isValid || rowErrors[idx]
+                        backgroundColor: isProblem
                           ? "rgba(211, 47, 47, 0.05)"
                           : "inherit",
                         transition: "background-color 0.2s ease",
+                        "&:focus": { outline: "2px solid", outlineColor: "error.main", outlineOffset: -2 },
                       }}
                       data-testid={`invoice-row-${idx}`}
+                      data-invoice-row-index={idx}
+                      tabIndex={-1}
                     >
                       {/* Status Dot */}
                       <TableCell align="center">
-                        <Tooltip
-                          title={
-                            row.isValid && !rowErrors[idx]
-                              ? t("business:row_valid_tooltip")
-                              : t("business:row_error_tooltip", {
-                                  errors: [...row.errors, ...(rowErrors[idx] ? [t(rowErrors[idx])] : [])].join(", "),
-                                })
-                          }
-                        >
+                        {isProblem ? <Tooltip title={reason}>
+                          <span>
+                            <IconButton disabled={isBusy} data-testid={`fix-row-${idx}`}
+                              aria-label={t("business:invoice_manual_draft.fix_row", { row: idx + 1, problem: reason })}
+                              onClick={openIssue}
+                              sx={{ minWidth: 44, minHeight: 44, px: 0.5, gap: 0.5, fontSize: 14, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap" }}>
+                              <ErrorBadge data-testid={`error-dot-${idx}`} aria-hidden="true" />{idx + 1}
+                            </IconButton>
+                          </span>
+                        </Tooltip> : <Tooltip title={t("business:row_valid_tooltip")}>
                           <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontVariantNumeric: "tabular-nums" }}>
-                            {row.isValid && !rowErrors[idx] ? (
-                              <ValidBadge data-testid={`valid-dot-${idx}`} />
-                            ) : (
-                              <ErrorBadge data-testid={`error-dot-${idx}`} />
-                            )}
-                            {idx + 1}
+                            <ValidBadge data-testid={`valid-dot-${idx}`} />{idx + 1}
                           </Box>
-                        </Tooltip>
+                        </Tooltip>}
                       </TableCell>
 
                       {/* Action Type (Nuevo / Actualizar) */}
@@ -1664,7 +1946,10 @@ function ScopedProductInvoiceImport({
                       </TableCell>
 
                       <TableCell sx={{ fontWeight: 600, maxWidth: 240, overflowWrap: "anywhere" }}>{row.code || "-"}</TableCell>
-                      <TableCell sx={{ minWidth: 144, maxWidth: 280, overflowWrap: "anywhere" }}>{row.name}</TableCell>
+                      <TableCell sx={{ minWidth: 144, maxWidth: 280, overflowWrap: "anywhere" }}>
+                        {row.name}
+                        {isProblem && <Typography component="span" variant="caption" color="error.main" sx={{ display: "block" }}>{reason}</Typography>}
+                      </TableCell>
                       <TableCell sx={{ minWidth: 152, maxWidth: 280, overflowWrap: "anywhere" }}>
                         <Box sx={{ display: "flex", alignItems: "center", gap: 1, p: 0.5, borderRadius: 1,
                           border: "1px solid", borderColor: invoiceAliasNeedsReview(row) ? "warning.main" : "transparent",
@@ -1743,6 +2028,15 @@ function ScopedProductInvoiceImport({
                       <TableCell align="right">
                         <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
                           {row.priceDivision && <InvoicePriceDivisionBadge divisor={row.priceDivision.divisor} />}
+                          {!isProblem && <Tooltip title={t("business:ocr_product_save")}>
+                            <span>
+                              <IconButton type="button" color="success" size="small" sx={{ width: 44, height: 44 }}
+                                disabled={!canSaveRow(idx)} aria-label={t("business:ocr_product_save_named", { name: row.name })}
+                                onClick={() => { if (canSaveRow(idx)) { setConfirmationRejection(null); setProductSaveKey(row.row_key ?? null); } }}>
+                                <SaveOutlinedIcon fontSize="small" />
+                              </IconButton>
+                            </span>
+                          </Tooltip>}
                           <InvoiceRowActions index={idx} disabled={isBusy}
                             onMatch={() => { if (!isBusy && !analysisIntent.current) setMatchingRow({ businessId, row }); }}
                             onPriceRule={!sourceChanged ? () => {
@@ -1824,7 +2118,8 @@ function ScopedProductInvoiceImport({
                       </TableRow>
                     )}
                   </Fragment>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           </TableContainer>
@@ -1886,21 +2181,23 @@ function ScopedProductInvoiceImport({
         onConfirm={confirmRemoveRow}
       />}
 
-      {quickCategory && (
-        <QuickCashCategoryForm
-          scope={cashScope}
-          onCreated={(category) => { setCashCategory(category); closeQuickCategory(); }}
-          onCancel={closeQuickCategory}
-        >
-          {({ content, actions, locked, onClose }) => (
-            <BaseModal open onClose={onClose} title={t("business:cash.category_add")} size="sm"
-              showCloseButton={!locked} disableEscapeKeyDown={locked}
-              actions={<ModalActionsContainer>{actions}</ModalActionsContainer>}>
-              {content}
-            </BaseModal>
-          )}
-        </QuickCashCategoryForm>
-      )}
+      {productToSave && <ConfirmDialog open autoFocusCancel closeOnEscape
+        isLoading={isWorking} confirmDisabled={!canSaveRow(productSaveIndex)}
+        title={t("business:ocr_product_save")}
+        message={t(remoteCheckpoint ? "business:ocr_product_confirm_in_draft" : "business:ocr_product_confirm", { name: productToSave.name })}
+        confirmText={t("business:ocr_product_save")}
+        onClose={() => { if (!isWorking) setProductSaveKey(null); }}
+        onConfirm={handleSaveProduct}>
+        {productToSave.priceUpdate && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          {t("business:ocr_product_confirm_price_rule", { name: productToSave.priceUpdate.target.name })}
+        </Typography>}
+        {confirmationRejection && <Alert severity="error" sx={{ mt: 1 }}>
+          {t(confirmationRejection, { defaultValue: confirmationRejection })}
+        </Alert>}
+        <CashMutationFeedback outcome={cashMutation.outcome} busy={isWorking || !active}
+          onRecover={() => void reconcileSave(cashMutation.recover)}
+          onRetry={() => void reconcileSave(cashMutation.retry)} />
+      </ConfirmDialog>}
 
       {/* Row Edit Modal */}
       <BaseModal
@@ -1932,6 +2229,10 @@ function ScopedProductInvoiceImport({
         }
       >
         <FormContainer onSubmit={(event) => { event.preventDefault(); handleSaveEdit(); }}>
+          {editingTarget?.message && <Alert severity="warning" id={editIssueId} tabIndex={-1}>
+            {editingTarget.message}
+            {!editingTarget.field && <Typography variant="body2">{t("business:invoice_manual_draft.review_row_action")}</Typography>}
+          </Alert>}
           <Box component="section" aria-labelledby="invoice-edit-product">
             <Typography id="invoice-edit-product" component="h3" variant="subtitle2" sx={{ mb: 1.5 }}>
               {t("business:invoice_edit_product")}
@@ -1940,23 +2241,33 @@ function ScopedProductInvoiceImport({
               <Grid size={12}>
                 <TextInput id="edit-field-name" name="name" label={t("business:product_name")} disabled={isBusy}
                   value={editFormData.name ?? ""} onChange={event => updateDraftField("name", event.target.value)}
+                  aria-describedby={editingTarget?.field === "name" ? editIssueId : undefined}
                   required data-testid="edit-field-name" />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextInput id="edit-field-code" name="code" label={t("business:product_code")} disabled={isBusy}
                   value={editFormData.code ?? ""} onChange={event => updateDraftField("code", event.target.value)}
+                  aria-describedby={editingTarget?.field === "code" ? editIssueId : undefined}
                   required={!editFormData.id} data-testid="edit-field-code" />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextInput id="edit-field-barcode" name="barcode" label={t("business:pos.barcode")} disabled={isBusy}
                   value={editBarcode ?? ""} onChange={event => updateDraftField("barcode", event.target.value || null)}
                   onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }}
+                  aria-describedby={editingTarget?.field === "barcode" ? editIssueId : undefined}
                   {...editOptionFeedback("barcode")} data-testid="edit-field-barcode" />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput id="edit-field-alias" name="alias" label={t("business:product_alias")} disabled={isBusy}
+                  value={editFormData.alias ?? ""} onChange={event => updateDraftField("alias", event.target.value)}
+                  aria-describedby={editingTarget?.field === "alias" ? editIssueId : undefined}
+                  required data-testid="edit-field-alias" />
               </Grid>
               <Grid size={{ xs: 12, sm: 3 }}>
                 <TextInput id="edit-field-invoice-quantity" name="quantity" label={t("business:pos.invoice_quantity")} disabled={isBusy}
                   type="number" value={numericInputValue(editFormData.quantity)}
                   onChange={event => updateDraftField("quantity", parseNumericInput(event.target.value))}
+                  aria-describedby={editingTarget?.field === "quantity" ? editIssueId : undefined}
                   required data-testid="edit-field-invoice-quantity" />
               </Grid>
               <Grid size={{ xs: 12, sm: 3 }}>
@@ -1988,12 +2299,17 @@ function ScopedProductInvoiceImport({
             <Typography id="invoice-edit-prices" component="h3" variant="subtitle2" sx={{ mb: 1.5 }}>
               {t("business:invoice_edit_pricing")}
             </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              {t("business:invoice_manual_draft.money_hint")}
+            </Typography>
             <Grid container spacing={2}>
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextInput id="edit-field-cost" name="cost_price" label={t("business:invoice_edit_net_cost")} disabled={isBusy}
-                  type="number" value={numericInputValue(editFormData.cost_price)}
+                  type="text" inputMode="decimal" value={parsedPrice("cost_price")}
                   endAdornment={priceActions("net")}
-                  onChange={event => handleCostPriceChange(parseNumericInput(event.target.value))}
+                  onChange={event => changeEditPrice("cost_price", event.target.value)}
+                  onBlur={() => blurEditPrice("cost_price")}
+                  aria-describedby={editingTarget?.field === "cost_price" ? editIssueId : undefined}
                   required data-testid="edit-field-cost" />
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
@@ -2004,30 +2320,30 @@ function ScopedProductInvoiceImport({
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
                 <TextInput id="edit-field-cost-tax" name="cost_price_tax" label={t("business:invoice_edit_gross_cost")} disabled={isBusy}
-                  type="number" value={numericInputValue(editFormData.cost_price_tax)}
-                  onChange={event => handleCostPriceTaxChange(parseNumericInput(event.target.value))}
+                  type="text" inputMode="decimal" value={parsedPrice("cost_price_tax")}
+                  onChange={event => changeEditPrice("cost_price_tax", event.target.value)}
+                  onBlur={() => blurEditPrice("cost_price_tax")}
+                  aria-describedby={editingTarget?.field === "cost_price_tax" ? editIssueId : undefined}
                   data-testid="edit-field-cost-tax" />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextInput id="edit-field-sale" name="sale_price" label={t("business:product_sale_price")} disabled={isBusy}
-                  type="number" value={numericInputValue(editFormData.sale_price)}
+                  type="text" inputMode="decimal" value={parsedPrice("sale_price")}
                   endAdornment={priceActions("sale")}
-                  onBlur={() => {
-                    if (editFormData.manual_match && !editFormData.manual_match.fields.includes("sale_price") &&
-                      editFormData.sale_price === editingTarget?.row.sale_price) return;
-                    const rounded = roundSalePrice(editFormData.sale_price ?? Number.NaN);
-                    if (rounded !== null) handleSalePriceChange(rounded);
-                  }}
-                  onChange={event => handleSalePriceChange(parseNumericInput(event.target.value))}
+                  onBlur={() => blurEditPrice("sale_price")}
+                  onChange={event => changeEditPrice("sale_price", event.target.value)}
+                  aria-describedby={editingTarget?.field === "sale_price" ? editIssueId : undefined}
                   required data-testid="edit-field-sale" />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
-                <PriceSuggestion key={editingIndex} costPriceTax={editFormData.cost_price_tax ?? null} disabled={isBusy} onApply={handleSalePriceChange} />
+                <PriceSuggestion key={editingIndex} costPriceTax={editFormData.cost_price_tax ?? null} disabled={isBusy} onApply={applySalePrice} />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }}>
                 <TextInput id="edit-field-offer-price" name="offer_price" label={t("business:pos.alternate_price")}
-                  type="number" value={numericInputValue(editOfferPrice ?? undefined)} disabled={isBusy}
-                  onChange={event => editOffer(event.target.value.trim() ? parseNumericInput(event.target.value) : null, editOfferEnabled)}
+                  type="text" inputMode="decimal" value={parsedPrice("offer_price")} disabled={isBusy}
+                  onChange={event => changeEditPrice("offer_price", event.target.value)}
+                  onBlur={() => blurEditPrice("offer_price")}
+                  aria-describedby={editingTarget?.field === "offer_price" ? editIssueId : undefined}
                   required={editOfferEnabled} {...editOptionFeedback("offer_price")} data-testid="edit-field-offer-price" />
               </Grid>
               <Grid size={{ xs: 12, sm: 6 }} sx={{ alignSelf: "end" }}>

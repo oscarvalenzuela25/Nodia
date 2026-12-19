@@ -137,6 +137,16 @@ const nodiaCvOperations = new Set([
   'GET profiles/:id',
   'POST profiles',
   'PUT profiles/:id',
+  'GET profiles/:id/linkedin-content',
+  'PUT profiles/:id/linkedin-content',
+  'GET linkedin-generation-prompts',
+  'POST profiles/:id/linkedin-generations',
+  'GET profiles/:id/linkedin-generations/current',
+  'GET profiles/:id/linkedin-generations/requests/:key',
+  'GET profiles/:id/linkedin-generations/:generationId',
+  'POST profiles/:id/linkedin-translations',
+  'GET profiles/:id/linkedin-translations/current',
+  'GET profiles/:id/linkedin-translations/requests/:key',
   'DELETE profiles/:id',
   'GET ai-selection/catalog',
   'GET ai-selection/eligibility',
@@ -171,6 +181,16 @@ const ownWebPushOperations = new Set([
   'GET installations/:installationId',
   'PUT installations/:installationId',
   'DELETE installations/:installationId',
+]);
+
+const invoiceOcrDraftOperations = new Set([
+  'GET ',
+  'POST ',
+  'GET :id',
+  'GET :id/file',
+  'PATCH :id',
+  'DELETE :id',
+  'POST :id/confirm',
 ]);
 
 const moduleByControllerPath: Readonly<Record<string, string>> = {
@@ -268,6 +288,17 @@ function policyForPath(
   }
   if (path === 'businesses/:businessId/cash-mutation-requests') {
     return method === 'GET' && handlerPaths.length === 1 && normalize(handlerPaths[0]) === ':key'
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === 'businesses/:businessId/ocr-drafts') {
+    return handlerPaths.length === 1 &&
+      invoiceOcrDraftOperations.has(`${method} ${normalize(handlerPaths[0])}`)
+      ? { routes: [BUSINESS], match: 'all' }
+      : undefined;
+  }
+  if (path === 'businesses/:businessId/ocr-products') {
+    return method === 'POST' && handlerPaths.length === 1 && normalize(handlerPaths[0]) === ''
       ? { routes: [BUSINESS], match: 'all' }
       : undefined;
   }

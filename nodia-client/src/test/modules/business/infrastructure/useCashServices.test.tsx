@@ -20,6 +20,7 @@ import type {
 } from "../../../../modules/business/infrastructure/cashTypes";
 import {
   businessKeys,
+  businessOcrDraftListKey,
   invoiceKeys,
   productKeys,
   productLogKeys,
@@ -420,6 +421,51 @@ describe("Cash mutation recovery", () => {
       businessKeys.detail(scope.businessId),
     ]) expect(invalidate).toHaveBeenCalledWith({ queryKey });
     expect(result.current.pending).toBe(false);
+  });
+
+  it("recovers an acknowledged OCR product after a lost response without resending or refreshing accounting", async () => {
+    const { client, Wrapper } = prepare();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const product = {
+      operation: "ocr_product_save",
+      fields: {
+        provider_id: "9",
+        item: {
+          kind: "manual_match",
+          product_id: "62",
+          expected_version: 1,
+          changes: { alias: "Café" },
+          line: { invoice_code: "01", name: "Café molido", alias: "Café", alias_reviewed: true, cost_price: 1200, quantity: 1 },
+        },
+      },
+    } satisfies CashMutationCommand;
+    vi.mocked(sendCashMutation).mockRejectedValueOnce(new Error("Synthetic response lost"));
+    vi.mocked(getCashReceipt).mockImplementationOnce(async (_businessId, request_key) => ({
+      request_key,
+      status: "committed",
+      operation: product.operation,
+      result: { product_id: "62", draft: null },
+    }));
+    const { result, unmount } = renderHook(() => useCashMutation(scope), { wrapper: Wrapper });
+    try {
+      await act(async () => {
+        expect(await result.current.submit(product)).toMatchObject({ status: "committed" });
+      });
+      const [, requestKey] = vi.mocked(sendCashMutation).mock.calls[0];
+      expect(sendCashMutation).toHaveBeenCalledTimes(1);
+      expect(getCashReceipt).toHaveBeenCalledExactlyOnceWith(scope.businessId, requestKey, product);
+      expect(result.current.pending).toBe(false);
+      expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toEqual([
+        productKeys.all,
+        productLogKeys.all,
+        businessKeys.detail(scope.businessId),
+        businessOcrDraftListKey(scope),
+      ]);
+    } finally {
+      unmount();
+      await client.cancelQueries();
+      client.clear();
+    }
   });
 
   it.each([

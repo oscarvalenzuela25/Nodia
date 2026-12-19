@@ -146,9 +146,10 @@ test('the reviewed Codex CV tree and matching Gemini SDK are required even after
   const source = (...args) => execFileSync('git', ['-C', checkout, ...args]);
   f.write(gemini + '/main.py', 'old adapter\n');
   const base = f.commit();
-  // Copy the review's exact tracked hosts, including the shared Teacher inputs.
-  for (const name of source('ls-tree', '-r', '--name-only', '-z', 'HEAD', native).toString().split('\0').filter(Boolean)) {
-    f.write(name, source('show', 'HEAD:' + name));
+  // Copy the historical review, even when the current checkout changes the host.
+  const reviewedTree = '174765ff83c3820b01d4a8741f702472c0b466d6';
+  for (const name of source('ls-tree', '-r', '--name-only', '-z', reviewedTree).toString().split('\0').filter(Boolean)) {
+    f.write(native + '/' + name, source('show', reviewedTree + ':' + name));
   }
   f.write(gemini + '/main.py', 'reviewed adapter\n');
   const prepared = f.commit();
@@ -163,7 +164,7 @@ test('the reviewed Codex CV tree and matching Gemini SDK are required even after
     manifest_sha256: 'f'.repeat(64) };
   const complete = { repo: f.repo, head, clientBase: base, serverBase: base,
     geminiRuntime, geminiCvSdk, codexCvRuntime, cvAdoptionSource: head };
-  assert.equal(codexCvRuntime.source_tree_sha, '174765ff83c3820b01d4a8741f702472c0b466d6');
+  assert.equal(codexCvRuntime.source_tree_sha, reviewedTree);
   for (const [clientBase, serverBase] of [[base, base], [base, head], [prepared, head]]) {
     const plan = deploymentPlan({ ...complete, serverBase, clientBase });
     assert.deepEqual(plan.gemini_runtime, geminiRuntime);

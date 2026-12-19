@@ -5,11 +5,15 @@ import {
   type StartNodiaCvGenerationDto,
 } from '../dto/nodia-cv-generation.dto.js';
 import {
+  buildCvDraft,
   CV_EDIT_MAX_INSTRUCTIONS_BYTES,
   CV_EDIT_PURPOSE,
   type CvTailoringDraft,
   type PreparedCvTailoring,
 } from '../engine/index.js';
+import { parseLinkedInGeneration } from '../engine/linkedin-generation.js';
+import { parseLinkedInTranslation } from '../engine/linkedin-translation.js';
+import type { CvGenerationResult, PreparedCvGeneration } from '../types/nodia-cv-generation.types.js';
 import { cvGenerationError } from './nodia-cv-generation-errors.js';
 
 export const CV_PROBE_OFFER = 'Required: TypeScript. Preferred: Kubernetes.';
@@ -88,7 +92,9 @@ export function cvEditIntent(
   );
 }
 
-export function cvGenerationPrompt(prepared: PreparedCvTailoring): string {
+export function cvGenerationPrompt(
+  prepared: Pick<PreparedCvTailoring, 'systemPrompt' | 'userPrompt'>,
+): string {
   return prepared.systemPrompt + '\n\n' + prepared.userPrompt;
 }
 
@@ -96,10 +102,22 @@ export function cvExecutionHash(
   inputHash: string,
   scopeHash: string,
   prompt: string,
+  purpose = 'cv_tailoring',
 ): string {
   return digest(
-    JSON.stringify({ purpose: 'cv_tailoring', inputHash, scopeHash, prompt }),
+    JSON.stringify({ purpose, inputHash, scopeHash, prompt }),
   );
+}
+
+export function cvParseGenerationResult(
+  prepared: PreparedCvGeneration,
+  text: string,
+): CvGenerationResult {
+  return 'target' in prepared
+    ? { state: 'linkedin', result: prepared.target === 'translation'
+      ? parseLinkedInTranslation(prepared, text)
+      : parseLinkedInGeneration(prepared, text) }
+    : { state: 'draft', draft: buildCvDraft(prepared, text) };
 }
 
 export function validCvProbeDraft(draft: CvTailoringDraft): boolean {
