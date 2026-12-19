@@ -1407,7 +1407,9 @@ marca `1794550000000`. [ADR-131](../architecture/decisions/ADR-131-localized-and
   La plantilla cambia las fuentes en la web. El PDF usa el formato
   verificado asociado a la plantilla elegida. `default-language=es|en`
   abre el idioma solicitado cuando existe. El conmutador se muestra
-  con dos variantes.
+  con dos variantes. En **CV guardados**, **Ver CV publicado** abre el
+  enlace vigente de la fila en otra pestaña con el idioma principal guardado.
+  La acción se ofrece en la tabla y en las acciones de la tarjeta móvil.
 
 **Referencia Codex.** La persona aplica la selección explícita antes de
 iniciar y cada ejecución conserva el modelo y esfuerzo de su solicitud.

@@ -9,6 +9,8 @@ import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import LinkedIn from "@mui/icons-material/LinkedIn";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
+import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
+import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -33,12 +35,16 @@ import type { LinkedInLink } from "../../infrastructure/linkedinContentSchema";
 import { profileAccessDenied, useProfileScope } from "../../infrastructure/profiles";
 import type { CvContentLanguage, ProfileSummary } from "../../infrastructure/profileSchema";
 import { useCvDraftExit } from "../../infrastructure/useCvDraftExit";
+import { linkedInTranslationErrorMessage } from "../../infrastructure/useLinkedInTranslation";
+import CvLinkedInTranslationConfig from "./CvLinkedInTranslationConfig";
 import {
   linkedInFormSchema, linkedInFormSignature, linkedInFormValues, linkedInLanguages, linkedInWriteCommand,
   type LinkedInForm,
 } from "./draft";
 import { linkedInDraftTarget, linkedInSavedTarget, mergeLinkedInGenerationDraft } from "./generationDraft";
 import { EditorGrid, EditorPane, LinkedInModal } from "./styles";
+import { linkedInTranslationSource } from "./translationDraft";
+import { useLinkedInTranslationEditor } from "./useLinkedInTranslationEditor";
 
 type GenerationLaunch = {
   target: LinkedInGenerationTarget;
@@ -145,7 +151,27 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
   const dirty = linkedInFormSignature({ variants }) !== linkedInFormSignature(linkedInFormValues(base));
   const outdated = base.revision !== record.revision || base.profile_revision !== record.profile_revision;
   const conflict = linkedinContentConflict(writeError) || (dirty && outdated);
-  const busy = read.isFetching || write.isPending || reloading;
+  const localBusy = read.isFetching || write.isPending || reloading;
+  const canTranslate = !demo && authenticated && Boolean(sessionId);
+  const translationAvailable = !localBusy && !conflict && !outdated && !read.isError && !generation;
+  const translation = useLinkedInTranslationEditor({
+    profileId: profile.id,
+    scope: JSON.stringify([scope, sessionId, profile.id]),
+    enabled: canTranslate,
+    canStart: translationAvailable,
+    language: active,
+    base,
+    readDraft: getValues,
+    readCurrent: async () => (await read.refetch({ throwOnError: true })).data,
+    onStage: (locale, variant) => {
+      setValue(`variants.${locale}`, variant, { shouldValidate: true });
+      setView("edit");
+      selectLanguage(locale, true);
+    },
+  });
+  const busy = localBusy || translation.busy;
+  const translationDisabled = !translationAvailable || translation.busy || translation.eligibilityBusy
+    || translation.uncertain || !linkedInTranslationSource(current);
   const reviewRevision = base.variants[active]?.reviewed_profile_revision;
   const needsReview = reviewRevision != null && reviewRevision !== record.profile_revision && !current.reviewed;
   const linkResult = current.linkEnabled && linkedInLinkSchema.safeParse({ label: current.label, url: current.url });
@@ -210,7 +236,7 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
     }
   };
 
-  const exit = useCvDraftExit({ unsaved: dirty, save, retire: () => {} });
+  const exit = useCvDraftExit({ unsaved: dirty, locked: translation.busy, save, retire: () => {} });
   const close = () => { if (!busy && !writing.current) exit.request(onClose); };
 
   const submit = async () => {
@@ -298,14 +324,19 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
     <LinkedInModal open size="xl" title={<Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
       <LinkedIn color="primary" aria-hidden="true" />
       <span>{t("linkedin.title")}</span>
-    </Stack>} subtitle={profile.profile_name} onClose={close} disableEscapeKeyDown={busy} showCloseButton={!write.isPending}
+    </Stack>} subtitle={profile.profile_name} onClose={close} disableEscapeKeyDown={busy}
+      showCloseButton={!write.isPending && !translation.busy}
       actions={<>
         <Button type="button" variant="outlined" onClick={close} disabled={busy} sx={transientAction}>{t("core:cancel")}</Button>
         <Button type="submit" form={formId} variant="contained" startIcon={<SaveOutlined />}
           disabled={!dirty || !valid || busy || conflict} loading={write.isPending} sx={transientAction}>{t("linkedin.save")}</Button>
       </>}>
-      {read.isFetching && <LinearProgress aria-label={t("linkedin.loading")} />}
-      <Box component="form" id={formId} noValidate onSubmit={event => { event.preventDefault(); void submit(); }}
+      {translation.busy ? <Stack role="status" spacing={0.5} sx={{ px: { xs: 2, sm: 3 }, pb: 1 }}>
+        <Typography variant="body2">{t(translation.progress)}</Typography>
+        <LinearProgress aria-label={t(translation.progress)} />
+      </Stack> : read.isFetching && <LinearProgress aria-label={t("linkedin.loading")} />}
+      <Box component="form" id={formId} noValidate aria-busy={translation.busy}
+        onSubmit={event => { event.preventDefault(); void submit(); }}
         sx={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}>
         <Stack component="header" spacing={1} sx={{ px: { xs: 2, sm: 3 }, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
           <Stack direction="row" sx={{ gap: 1, alignItems: "center", justifyContent: "space-between" }}>
@@ -347,21 +378,50 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
           </Stack>}
         </Stack>
         <Box sx={{ px: { xs: 2, sm: 3 }, maxHeight: "36%", overflowY: "auto" }}>
-          <QueryErrorAlert isError={read.isError} isFetching={read.isFetching} onRetry={read.refetch} retryVariant="outlined" />
+          <QueryErrorAlert isError={read.isError} isFetching={busy} onRetry={read.refetch} retryVariant="outlined" />
           {writeError !== null && !conflict && <Alert severity="error" sx={{ my: 1 }}>{linkedinContentErrorMessage(writeError, demo)}</Alert>}
           {conflict && <Alert severity="warning" sx={{ my: 1 }} action={
             <Button type="button" color="inherit" disabled={busy} onClick={() => setReloadOpen(true)} sx={action}>
               {t("linkedin.reload")}
             </Button>}>{t("linkedin.conflict")}</Alert>}
+          {canTranslate && !translation.busy && (translation.failure || translation.uncertain || translation.applicationError) && (
+            <Alert severity={translation.uncertain ? "warning" : "error"} sx={{ my: 1 }}
+              action={(translation.uncertain || translation.failure || translation.canValidateAgain) && (
+                <Button type="button" color="inherit" disabled={busy} onClick={translation.check} sx={action}>
+                  {t("linkedin_translation.check")}
+                </Button>
+              )}>
+              {translation.uncertain ? t("linkedin_translation.uncertain")
+                : translation.applicationError ? t(`linkedin_translation.${translation.applicationError}`)
+                  : translation.failure && linkedInTranslationErrorMessage(translation.failure)}
+            </Alert>
+          )}
         </Box>
         <EditorGrid role="tabpanel" id={`${formId}-panel`} aria-labelledby={`${formId}-tab-${active}`}>
           <EditorPane aria-labelledby={`${formId}-edit`}
             sx={{ display: { xs: view === "edit" ? "block" : "none", md: "block" } }}>
             <Stack spacing={2}>
-              <Box>
-                <Typography id={`${formId}-edit`} component="h3" sx={{ fontWeight: 700 }}>{t("linkedin.edit_content")}</Typography>
-                <Typography variant="body2" color="text.secondary">{t("linkedin.edit_hint")}</Typography>
-              </Box>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1}
+                sx={{ alignItems: { sm: "flex-start" }, justifyContent: "space-between" }}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography id={`${formId}-edit`} component="h3" sx={{ fontWeight: 700 }}>{t("linkedin.edit_content")}</Typography>
+                  <Typography variant="body2" color="text.secondary">{t("linkedin.edit_hint")}</Typography>
+                </Box>
+                {canTranslate && <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
+                  <Button type="button" variant="outlined" startIcon={<TranslateOutlined />} disabled={translationDisabled}
+                    sx={{ ...transientAction, flex: { xs: 1, sm: "initial" } }} onClick={() => translation.request()}>
+                    {t(`linkedin_translation.to_${other}`)}
+                  </Button>
+                  {translation.selection && <Tooltip title={t("linkedin_translation.configure")}>
+                    <span>
+                      <IconButton type="button" aria-label={t("linkedin_translation.configure")} disabled={translationDisabled}
+                        onClick={() => translation.request(true)} sx={{ width: 44, height: 44 }}>
+                        <SettingsOutlined fontSize="small" />
+                      </IconButton>
+                    </span>
+                  </Tooltip>}
+                </Stack>}
+              </Stack>
               {(needsReview || current.reviewed) && <Alert severity={current.reviewed ? "info" : "warning"} action={
                 current.reviewed ? undefined : <Button type="button" color="inherit" disabled={busy || conflict || outdated}
                   onClick={() => setValue(`${prefix}.reviewed`, true)} sx={action}>{t("linkedin.mark_reviewed")}</Button>
@@ -431,6 +491,15 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
         </EditorGrid>
       </Box>
     </LinkedInModal>
+    {translation.dialog?.kind === "configure" && <CvLinkedInTranslationConfig initial={translation.selection}
+      language={translation.target} replace={translation.replace} disabled={!translationAvailable}
+      onClose={translation.dismiss} onStart={translation.start} />}
+    {translation.dialog?.kind === "replace" && translation.selection && <ConfirmDialog open autoFocusCancel closeOnEscape
+      onClose={translation.dismiss}
+      title={t("linkedin_translation.replace_title", { language: t(`document_language.${translation.target}`) })}
+      message={t("linkedin_translation.replace_message")} confirmText={t("linkedin_translation.replace")}
+      confirmDisabled={translationDisabled}
+      onConfirm={() => { if (translation.selection) translation.start(translation.selection); }} />}
     {removal && <ConfirmDialog open autoFocusCancel closeOnEscape onClose={() => setRemoval(null)}
       onConfirm={() => removeLanguage(removal)}
       title={t("profile_remove_language", { language: t(`document_language.${removal}`) })}

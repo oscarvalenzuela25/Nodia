@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia CV, traducción de LinkedIn V3 — 2026-12-18.** El candidato local
+traduce el borrador entre ES y EN para el titular con sesión. Confirma si
+el destino tiene texto y bloquea el editor durante la operación.
+Chromium verificó ambos sentidos con una sesión de Nodia en laboratorio
+y OpenAI API key, `gpt-6.1-terra` en Medio. Cada solicitud consumió un
+intercambio y cerró con ACK. Pasaron también HTTP con PostgreSQL aislado
+y los transportes Agentic controlados. [Plan123 §5](123-nodia-cv-linkedin-content-plan.md#5-v3--traducción-esen-del-borrador).
+
 **Nodia CV, contenido de LinkedIn — 2026-12-18.** V1 y V2 se publicaron
 por separado, con Server antes de Client en ambas. V1 permite edición
 manual en cuenta y demo. V2 añade generación por campo para cuenta.

@@ -20,11 +20,20 @@ Usar un agregado privado por perfil con una o dos variantes, revisión propia y 
 
 Mantener el mismo alcance de lectura explícita de Perfiles para `super_admin` activo. Los guardados, las ejecuciones IA y los recibos quedan en el ámbito del titular. En V2, el propósito y los artefactos nuevos reutilizan el ownership, ledger y worker de CV. La salida se entrega como propuesta temporal y editable. El idioma se fija desde la variante activa. El uso del perfil y el prompt editorial se eligen antes de despachar. Client ensambla el enlace de Acerca de con los datos autorizados por el usuario. Guardar el contenido sigue siendo una acción del titular.
 
+V3 traduce el borrador de la pestaña activa con una sola inferencia. Comparte
+cola, presupuesto, transporte y custodia con V2. La versión de prompt y las
+rutas de observación distinguen sus recibos. El destino se aplica al borrador
+si la sesión, la huella del formulario y las revisiones siguen vigentes.
+La inferencia recibe la etiqueta del enlace dentro del texto a traducir.
+Server conserva la URL original como metadato de la intención.
+
 ## Consecuencias
 
 - La referencia a una revisión permite señalar cambios en el perfil que requieren revisión humana. La señal tiene granularidad de perfil y puede incluir cambios que no afectan los textos.
 - El contenido de Nodia se copia de forma manual. Nodia carece de observación del estado remoto de LinkedIn.
 - La migración es aditiva. Una reversión deshabilita las entradas nuevas y conserva los datos guardados. En V2 se deja conciliar la custodia activa antes de retirar el worker compatible. Probar migración histórica, restore y expiración del nuevo artefacto.
+- Para revertir V3, detener admisiones y dejar conciliar al worker
+  compatible. Conservar la restricción ampliada mientras haya recibos V3.
 
 ## Referencias
 

@@ -31,7 +31,7 @@ import { NodiaCvLinkedInLinkDto } from './nodia-cv-linkedin-content.dto.js';
 
 const present = ValidateIf((_object, value: unknown) => value !== undefined);
 
-export class StartNodiaCvLinkedInGenerationDto {
+class NodiaCvLinkedInRequestDto {
   @ApiProperty({ type: String, format: 'uuid' })
   @IsUUID('4')
   request_key!: string;
@@ -42,6 +42,14 @@ export class StartNodiaCvLinkedInGenerationDto {
   @Max(2_147_483_647)
   profile_revision!: number;
 
+  @ApiProperty({ type: NodiaCvSelectionDto })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => NodiaCvSelectionDto)
+  selection!: NodiaCvSelectionDto;
+}
+
+export class StartNodiaCvLinkedInGenerationDto extends NodiaCvLinkedInRequestDto {
   @ApiProperty({ enum: CV_CONTENT_LANGUAGES })
   @IsIn(CV_CONTENT_LANGUAGES)
   language!: CvContentLanguage;
@@ -54,12 +62,6 @@ export class StartNodiaCvLinkedInGenerationDto {
   @IsString()
   @Matches(/^[a-f0-9]{64}$/)
   base_target_sha256!: string;
-
-  @ApiProperty({ type: NodiaCvSelectionDto })
-  @IsObject()
-  @ValidateNested()
-  @Type(() => NodiaCvSelectionDto)
-  selection!: NodiaCvSelectionDto;
 
   @ApiProperty({ type: Boolean })
   @IsBoolean()
@@ -96,4 +98,46 @@ export class StartNodiaCvLinkedInGenerationDto {
   @ValidateNested()
   @Type(() => NodiaCvLinkedInLinkDto)
   about_link?: NodiaCvLinkedInLinkDto | null;
+}
+
+class NodiaCvLinkedInTranslationSourceDto {
+  @ApiPropertyOptional({ maxLength: 220 })
+  @present
+  @IsString()
+  headline?: string;
+
+  @ApiPropertyOptional({ maxLength: 2600 })
+  @present
+  @IsString()
+  about?: string;
+
+  @ApiPropertyOptional({ type: NodiaCvLinkedInLinkDto })
+  @present
+  @IsObject()
+  @ValidateNested()
+  @Type(() => NodiaCvLinkedInLinkDto)
+  about_link?: NodiaCvLinkedInLinkDto;
+}
+
+export class StartNodiaCvLinkedInTranslationDto extends NodiaCvLinkedInRequestDto {
+  @ApiProperty({ minimum: 0, maximum: 2_147_483_647 })
+  @IsInt()
+  @Min(0)
+  @Max(2_147_483_647)
+  content_revision!: number;
+
+  @ApiProperty({ enum: CV_CONTENT_LANGUAGES })
+  @IsIn(CV_CONTENT_LANGUAGES)
+  source_language!: CvContentLanguage;
+
+  @ApiProperty({ type: String, minLength: 64, maxLength: 64 })
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  base_draft_sha256!: string;
+
+  @ApiProperty({ type: NodiaCvLinkedInTranslationSourceDto })
+  @IsObject()
+  @ValidateNested()
+  @Type(() => NodiaCvLinkedInTranslationSourceDto)
+  source!: NodiaCvLinkedInTranslationSourceDto;
 }

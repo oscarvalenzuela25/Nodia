@@ -39,7 +39,7 @@ export function validLinkedInText(value: string, maxLength: number, singleLine =
   return !unsafeText.test(value) && (!singleLine || !lineBreak.test(value)) && [...value].length <= maxLength;
 }
 
-function normalizeVariant(variant: NodiaCvLinkedInText): NodiaCvLinkedInText {
+export function normalizeLinkedInVariant(variant: NodiaCvLinkedInText): NodiaCvLinkedInText {
   const headline = normalizeLinkedInText(variant.headline);
   const about = normalizeLinkedInText(variant.about);
   const aboutLink = variant.about_link && normalizeLinkedInLink(variant.about_link);
@@ -69,7 +69,7 @@ export function replaceLinkedInVariants(
   for (const language of CV_CONTENT_LANGUAGES) {
     const inputVariant = input.variants[language];
     if (!inputVariant) continue;
-    const variant = normalizeVariant(inputVariant);
+    const variant = normalizeLinkedInVariant(inputVariant);
     const previousReview = previous[language]?.reviewed_profile_revision ?? null;
     const hasContent = Boolean(variant.headline || variant.about || variant.about_link);
     variants[language] = {
