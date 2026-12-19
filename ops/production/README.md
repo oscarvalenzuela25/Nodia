@@ -1772,6 +1772,19 @@ en el intento y actualiza `current-release-receipt.json`. Un lector acepta
 el recibo cuando su SHA-256 coincide, su intento está completo y el release
 coincide con `current`. Los recibos anteriores permanecen en los intentos.
 
+Para subir un release conservando las rutas de los ZIP originales, el
+transporte admite el perfil `preserve_originals` con 2,5 GiB y diez archivos
+en el inbox. El receptor conserva la verificación de reservas, espacio
+físico e índice y rechaza una carga que exceda el límite antes de mover o
+escribir archivos. El cliente CD también verifica espacio y cupos antes de
+abrir una carga nueva. Los uploads ya registrados mantienen su protocolo de
+continuación. El refresco del transporte usa el manifiesto
+`upload-transport.json` con `"retention_policy": "preserve_originals"`
+y comprueba ese perfil en el código candidato y con las capacidades del
+receptor instalado. El índice y los recibos históricos conservan su formato.
+Al completar el décimo cupo de recepción, la próxima carga queda sujeta a
+una nueva decisión de capacidad y retención.
+
 CI ensaya el par exacto de paquetes cuando cambia el esquema. Cuando cambia
 el paquete sin cambios detectados de esquema, intenta el mismo ensayo si
 existe un artefacto exacto del backend desplegado. El ensayo inicia API y
@@ -1817,6 +1830,15 @@ El timer comprueba cada diez minutos si el recibo actual identifica un
 rollback reemplazado. Conserva el release activo y el anterior acreditado.
 El primer recibo habilita futuras rotaciones. El histórico existente se
 clasifica por aparte, con un alcance previsualizado por release.
+
+Para actualizar sólo el rotador en un host adoptado, obtener la base con
+`install-backend-release-policy.py --refresh-rotation --inspect`. El
+manifiesto `backend-rotation-refresh.json` añade a esa base
+`rotation_sha256` con la huella de `rotate-backend-releases.py`.
+Ejecutar la vista previa y el apply del instalador con
+`--refresh-rotation --bundle <directorio> --manifest-sha256 <huella>`,
+añadiendo `--apply` a la segunda ejecución. El recibo conserva el operador
+y los pins anteriores en `backend-rotation-refresh-<huella>`.
 
 ### Rollback y mantenimiento
 

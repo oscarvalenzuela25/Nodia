@@ -80,3 +80,22 @@ class ReleasePolicyInstallTests(unittest.TestCase):
             self.assertEqual((self.units / name).read_bytes(), self.new[name])
         self.assertEqual(json.loads(self.settings_file.read_bytes())['assets'],
                          {name: io.sha(self.new[name]) for name in installer.UPDATER})
+
+    def test_rotation_refresh_is_exact_and_preserves_the_other_installed_tools(self):
+        installer.adopt(io, self.bundle, self.digest, True)
+        previous = io.read_private(self.operations / 'assets.json')
+        base = installer.refresh_rotation(io, None, None, False)
+        candidate = b'# reviewed rotation revision\n'
+        (self.bundle / installer.ROTATOR).write_bytes(candidate)
+        raw = installer.encode({**base, 'rotation_sha256': io.sha(candidate)})
+        (self.bundle / 'backend-rotation-refresh.json').write_bytes(raw)
+        digest = io.sha(raw)
+        self.assertEqual(installer.refresh_rotation(io, self.bundle, digest, False)['status'],
+                         'rotation_refresh_preview')
+        self.assertEqual(io.read_private(self.operations / 'assets.json'), previous)
+        self.assertEqual(installer.refresh_rotation(io, self.bundle, digest, True)['status'],
+                         'rotation_refreshed')
+        self.assertEqual((self.operations / installer.ROTATOR).read_bytes(), candidate)
+        self.assertEqual((self.state / ('backend-rotation-refresh-' + digest) / 'assets.json').read_bytes(), previous)
+        for name in set(installer.OPERATORS) - {installer.ROTATOR}:
+            self.assertEqual((self.operations / name).read_bytes(), self.new[name])

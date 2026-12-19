@@ -2,11 +2,14 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
+import zipfile
 
 
 def load(filename):
@@ -93,6 +96,8 @@ class RetirementTests(unittest.TestCase):
                       'operation_id': 'c' * 32}
         self.verify = self.enterContext(patch.object(rotation, 'retirement_scope',
                                         return_value=(self.scope, self.status, self.index, self.graph)))
+        self.preserved = self.enterContext(patch.object(rotation, 'verify_preserved'))
+        self.enterContext(patch.object(rotation, 'check_tree_in_use'))
 
     def run_mode(self, mode, **kwargs):
         return rotation.run(self.host, self.maintenance, self.archiver, object(), 'd' * 64, mode, **kwargs)
@@ -147,3 +152,164 @@ class RetirementTests(unittest.TestCase):
             self.run_mode('resume', release_id=OLDER['release_id'], approval=proof)
         self.assertTrue(self.held.is_dir())
         self.assertTrue((displaced / 'payload').exists())
+
+    def test_preservation_failure_after_quarantine_never_purges(self):
+        self.preserved.side_effect = ValueError('archive_index_changed')
+        with self.assertRaisesRegex(ValueError, 'archive_index_changed'):
+            self.run_mode('rotate')
+        self.assertTrue((self.held / 'payload').exists())
+        self.assertTrue(self.archive.exists())
+
+
+@unittest.skipUnless(sys.platform.startswith('linux') and os.geteuid() == 0, 'requires Linux root fixture')
+class HistoricalProofTests(unittest.TestCase):
+    def setUp(self):
+        work = Path(self.enterContext(tempfile.TemporaryDirectory(prefix='release-history-test-')))
+        self.state, self.releases = work / 'state', work / 'releases'
+        self.state.mkdir(mode=0o700)
+        self.releases.mkdir()
+        for name in ('attempts', 'incoming', 'archived-incoming', 'submissions', 'requests'):
+            (self.state / name).mkdir(mode=0o700)
+        self.enterContext(patch.multiple(rotation, STATE=self.state, RELEASES=self.releases))
+        self.archiver = load('archive-completed-backend-upload.py')
+        self.archiver.STATE = self.state
+        self.receiver = load('deploy-backend-receiver.py')
+        self.receiver.STATE = self.state
+        self.receiver.SUBMISSIONS = self.state / 'submissions'
+        self.maintenance = load('compact-backend-attempt.py')
+        self.maintenance.STATE = self.state
+        self.maintenance.backend_status = Mock(return_value={'current': PREVIOUS})
+        self.enterContext(patch.object(rotation, 'external_tree_pins'))
+        self.enterContext(patch.object(rotation, 'check_tree_in_use'))
+        self.updater = load('update-backend.py')
+        self.updater.STATE = self.state
+        self.host = self.updater.Host.__new__(self.updater.Host)
+        self.host.p = policy
+        self.host.runtime_registry_snapshot = None
+        self.host.prepare_live = Mock()
+        self.host.verify_installed_release = Mock()
+        self.active = ({'current': PREVIOUS, 'previous': OLDER,
+                       'rollback': {'release_id': OLDER['release_id'], 'ledger_sha256': 'e' * 64},
+                       'migration': {'after_ledger_sha256': 'e' * 64}, 'runtime_registry_sha256': None}, 'a' * 64)
+        self.phase = load('tests/test_backend_update.py')
+        receipt, evidence = self.phase.post_migration_fixture()
+        self.recovered = receipt['current_release_id']
+        self.operation = receipt['operation_id']
+        self.attempt = self.state / 'attempts' / self.operation
+        self.attempt.mkdir(mode=0o700)
+        self.target = self.releases / self.recovered
+        self.target.mkdir()
+        self.manifest = evidence['manifest_bytes']
+        self.write(self.target / 'release-manifest.json', self.manifest, mode=0o644)
+        manifest_name, tar_name = self.recovered + '.manifest.json', self.recovered + '.tar.gz'
+        self.write(self.attempt / manifest_name, self.manifest)
+        package = b'recovered deployment fixture\n'
+        req = json.loads(evidence['request_bytes'])
+        self.original = self.state / 'incoming' / req['artifact_directory'] / (req['artifact_id'] + '.zip')
+        self.original.parent.mkdir(mode=0o700)
+        metadata = {'schema_version': 1, 'component': 'server', 'production_eligible': True,
+                    'release_id': self.recovered, 'source_sha': req['source_sha'],
+                    'package_tree_sha256': receipt['package_tree_sha256'], 'archive_file': tar_name,
+                    'archive_sha256': self.archiver.sha(package), 'manifest_file': manifest_name,
+                    'manifest_sha256': self.archiver.sha(self.manifest),
+                    'ci': {'repository': 'oscarvalenzuela25/Nodia', 'run_id': '123', 'run_attempt': '1',
+                           'event': 'push', 'ref': 'refs/heads/master'}}
+        metadata_raw = rotation_json(metadata)
+        result = {**metadata, 'metadata_file': 'build-metadata.json', 'metadata_sha256': self.archiver.sha(metadata_raw)}
+        result_raw = rotation_json(result)
+        self.write(self.attempt / 'artifact-result.json', result_raw)
+        self.write(self.attempt / 'build-metadata.json', metadata_raw)
+        with zipfile.ZipFile(self.original, 'w') as archive:
+            for name, raw in ((tar_name, package), (manifest_name, self.manifest),
+                              ('build-metadata.json', metadata_raw), ('artifact-result.json', result_raw)):
+                archive.writestr(name, raw)
+        self.original.chmod(0o600)
+        self.original_digest = self.archiver.sha(self.original.read_bytes())
+        req['artifact_zip_sha256'] = self.original_digest
+        evidence['request_bytes'] = rotation_json(req)
+        receipt['request_sha256'] = self.archiver.sha(evidence['request_bytes'])
+        intent = json.loads(evidence['recovery_intent_bytes'])
+        intent['request_sha256'] = receipt['request_sha256']
+        evidence['recovery_intent_bytes'] = rotation_json(intent)
+        receipt['recovery_intent_sha256'] = self.archiver.sha(evidence['recovery_intent_bytes'])
+        self.write(self.attempt / 'state.json', evidence['state_bytes'])
+        self.write(self.attempt / 'request.json', evidence['request_bytes'])
+        self.write(self.attempt / 'recovered-manifest.json', evidence['manifest_bytes'])
+        self.write(self.state / 'BLOCKED.json', evidence['blocked_bytes'])
+        self.write(self.state / 'requests' / f'{self.operation}.json', evidence['request_bytes'])
+        message = {key: value for key, value in req.items() if key != 'artifact_directory'}
+        self.write(self.state / 'submissions' / f'{self.operation}.json', {
+            'schema_version': 1, 'message': {**message, 'command': 'deploy', 'run_id': '123', 'run_attempt': '1'},
+            'submitted_at': 'fixture'})
+        for field, (name, _) in policy.POST_MIGRATION_EVIDENCE.items():
+            self.write(self.attempt / name, evidence[field])
+        self.ack = self.attempt / rotation.POST_ACK
+        self.write(self.ack, receipt)
+
+    def write(self, path, value, *, mode=0o600):
+        path.write_bytes(rotation_json(value) if isinstance(value, dict) else value)
+        path.chmod(mode)
+
+    def scope(self):
+        return rotation.retirement_scope(self.host, self.maintenance, self.archiver, self.receiver,
+                                         self.active, self.recovered, 'f' * 64)[0]
+
+    def test_validated_recovery_names_are_historical_and_original_bytes_are_preserved(self):
+        scope = self.scope()
+        self.assertEqual(scope['release']['release_id'], self.recovered)
+        self.assertEqual(scope['original'], str(self.original))
+        self.assertEqual(scope['original_sha256'], self.original_digest)
+        self.assertEqual(scope['origin_evidence'][str(self.ack.relative_to(self.state))],
+                         self.archiver.sha(self.ack.read_bytes()))
+        self.assertIn(str(self.ack.relative_to(self.state)), scope['historical_references'])
+        self.assertEqual(self.receiver.operation_status(self.operation)['phase'], 'failed')
+        self.assertFalse(self.host.prior_updates_blocked())
+        self.assertTrue(self.target.exists())
+
+    def test_incomplete_or_changed_recovery_cannot_prove_a_tree(self):
+        receipt, _ = self.archiver.read_json(self.ack)
+        self.ack.unlink()
+        with self.assertRaisesRegex(ValueError, 'release_retirement_active_changed'):
+            self.scope()
+        self.write(self.ack, {**receipt, 'new_operation_allowed': False})
+        with self.assertRaisesRegex(ValueError, 'release_retirement_active_changed'):
+            self.scope()
+        self.assertTrue(self.target.exists())
+
+    def test_predecessor_named_by_a_valid_reconciliation_is_not_a_physical_pin(self):
+        state, _ = self.archiver.read_json(self.attempt / 'state.json')
+        predecessor = state['previous_release']
+        inspect = rotation.operation_history(self.host, self.archiver, self.receiver)
+        named = rotation.release_references(self.archiver, self.host, inspect, predecessor, self.releases / predecessor)
+        self.assertIn(f'requests/{self.operation}.json', named)
+        self.assertIn(f'attempts/{self.operation}/state.json', named)
+
+    def test_remains_blocked_if_original_is_ambiguous_or_missing(self):
+        archived = (self.state / 'archived-incoming' / self.original.parent.name / self.original.name)
+        archived.parent.mkdir(mode=0o700)
+        self.write(archived, self.original.read_bytes())
+        with self.assertRaisesRegex(ValueError, 'release_retirement_original_location_unverified'):
+            self.scope()
+        archived.unlink()
+        self.original.unlink()
+        with self.assertRaisesRegex(ValueError, 'release_retirement_original_location_unverified'):
+            self.scope()
+        self.assertTrue(self.target.exists())
+
+    def test_records_that_pin_the_physical_path_are_not_historical_names(self):
+        operation = '5' * 32
+        attempt = self.state / 'attempts' / operation
+        attempt.mkdir(mode=0o700)
+        self.write(attempt / 'state.json', {'operation_id': operation, 'phase': 'complete',
+                                           'working_directory': str(self.target)})
+        with self.assertRaisesRegex(ValueError, 'release_retirement_has_physical_reference'):
+            self.scope()
+
+    def test_installed_manifest_must_match_the_original(self):
+        self.write(self.target / 'release-manifest.json', self.manifest + b' ', mode=0o644)
+        with self.assertRaisesRegex(ValueError, 'release_retirement_installed_manifest_changed'):
+            self.scope()
+
+
+def rotation_json(value):
+    return (json.dumps(value, sort_keys=True) + '\n').encode()

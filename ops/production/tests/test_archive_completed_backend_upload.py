@@ -117,13 +117,16 @@ class ArchiveCompletedUploadTests(unittest.TestCase):
         self.write(path, data, 0o600)
         return path
 
-    def run_capacity(self, requested=10, *, maximum=None, usage_bytes=None, usage_files=None, free=10 * 1024 ** 3):
+    def run_capacity(self, requested=10, *, maximum=None, usage_bytes=None, usage_files=None, free=10 * 1024 ** 3,
+                     preserve=False):
         module, _ = self.receiver_load(self.receiver_sha)
         _, physical_bytes, physical_files = archive.incoming_files()
         host = SimpleNamespace(STATE=self.state, INCOMING=self.state / 'incoming',
             MAX_UPLOAD=768 * 1024 ** 2, MAX_INCOMING=maximum if maximum is not None else 2 * 1024 ** 3,
             deployment_status=module.deployment_status, operation_status=module.operation_status,
             validate_message=module.validate_message)
+        if preserve:
+            host.UPLOAD_RETENTION_POLICY = 'preserve_originals'
         with (self.state / 'receiver.lock').open('r+b') as lock:
             fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             with patch.object(archive.shutil, 'disk_usage', return_value=SimpleNamespace(free=free)):
@@ -312,6 +315,26 @@ class ArchiveCompletedUploadTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'reviewed_receiver_digest_required'):
             self.run_archive(apply=True)
         self.assertFalse(self.record.exists())
+
+    def test_preservation_profile_accepts_remaining_budget_without_moving_originals(self):
+        maximum = 5 * 1024 ** 3 // 2
+        result = self.run_capacity(maximum=maximum, usage_bytes=maximum - 10, usage_files=9, preserve=True)
+        self.assertEqual(result, {'archived': [], 'usage_bytes': maximum - 10, 'usage_files': 9})
+        self.assertEqual(self.source.read_bytes(), self.data)
+        self.assertFalse(self.record.exists())
+        self.assertFalse(self.destination.exists())
+        self.assert_originals()
+
+    def test_preservation_profile_fails_closed_on_byte_or_slot_overflow(self):
+        maximum = 5 * 1024 ** 3 // 2
+        for usage_bytes, usage_files in ((maximum - 9, 9), (len(self.data), 10)):
+            with self.subTest(usage_bytes=usage_bytes, usage_files=usage_files):
+                with self.assertRaisesRegex(ValueError, 'incoming_quota_reached_operator_cleanup_required'):
+                    self.run_capacity(maximum=maximum, usage_bytes=usage_bytes, usage_files=usage_files, preserve=True)
+                self.assertEqual(self.source.read_bytes(), self.data)
+                self.assertFalse(self.record.exists())
+                self.assertFalse(self.destination.exists())
+                self.assert_originals()
 
     def test_capacity_already_fits_does_not_move_or_create_records(self):
         result = self.run_capacity(maximum=len(self.data) + 10)

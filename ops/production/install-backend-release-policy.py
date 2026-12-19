@@ -21,6 +21,7 @@ OPERATIONS = LIB / 'backend-release-operations'
 DESTINATION_SETTINGS = STATE / 'settings.json'
 UPDATER = ('update-backend-action.mjs', 'backend_update.py', 'update-backend.py')
 OPERATORS = ('compact-backend-attempt.py', 'rollback-backend-release.py', 'rotate-backend-releases.py')
+ROTATOR = 'rotate-backend-releases.py'
 UNITS_FILES = ('nodia-backend-release-rotation.service', 'nodia-backend-release-rotation.timer')
 ASSETS = {*UPDATER, *OPERATORS, *UNITS_FILES}
 IO = 'refresh-production-cd.py'
@@ -141,6 +142,60 @@ def adopt(io, bundle, expected, apply):
     return receipt
 
 
+def verified_operators(io):
+    io.protected(OPERATIONS, directory=True)
+    pins_raw = io.read_private(OPERATIONS / 'assets.json')
+    pins = io.unique_json(pins_raw)
+    io.require(set(pins) == {'schema_version', 'operators'} and pins['schema_version'] == 1 and
+               set(pins['operators']) == set(OPERATORS), 'release_operator_pins_invalid')
+    for name, digest in pins['operators'].items():
+        path = OPERATIONS / name
+        io.protected(path, 0o644)
+        io.require(io.sha(snapshot(path)) == digest, 'release_operator_pin_changed')
+    return pins_raw, pins['operators']
+
+
+def refresh_rotation(io, bundle, expected, apply):
+    _, _, live = installed(io)
+    pins_raw, pins = verified_operators(io)
+    baseline = {'schema_version': 1, 'expected_current': live['current'], 'previous_operators': pins}
+    if bundle is None:
+        return baseline
+    raw = snapshot(bundle / 'backend-rotation-refresh.json', 16384)
+    io.require(isinstance(expected, str) and DIGEST.fullmatch(expected) and io.sha(raw) == expected,
+               'release_rotation_manifest_digest_changed')
+    manifest = io.unique_json(raw)
+    candidate = snapshot(bundle / ROTATOR)
+    next_sha = io.sha(candidate)
+    io.require(manifest == {**baseline, 'rotation_sha256': next_sha} and next_sha != pins[ROTATOR] and
+               b'\r' not in candidate, 'release_rotation_baseline_changed')
+    compile(candidate.decode('utf-8'), ROTATOR, 'exec')
+    target = OPERATIONS / ROTATOR
+    previous = snapshot(target)
+    io.require(io.sha(previous) == pins[ROTATOR] and verified_operators(io)[0] == pins_raw,
+               'release_rotation_original_changed')
+    journal = STATE / ('backend-rotation-refresh-' + expected)
+    io.require(not os.path.lexists(journal), 'release_rotation_refresh_requires_reconciliation')
+    receipt = {'status': 'rotation_refresh_preview', 'manifest_sha256': expected,
+               'rotation_sha256': next_sha, 'current': live['current'], 'deployment_requested': False}
+    if not apply:
+        return receipt
+
+    journal.mkdir(mode=0o700)
+    io.sync_directory(STATE)
+    new_file(io, journal / 'backend-rotation-refresh.json', raw)
+    new_file(io, journal / ROTATOR, previous)
+    new_file(io, journal / 'assets.json', pins_raw)
+    next_pins = {**pins, ROTATOR: next_sha}
+    io.replace(target, candidate, 0o644)
+    io.replace(OPERATIONS / 'assets.json', encode({'schema_version': 1, 'operators': next_pins}), 0o600)
+    io.require(verified_operators(io)[1] == next_pins and installed(io)[2] == live,
+               'release_rotation_refresh_status_changed')
+    receipt['status'] = 'rotation_refreshed'
+    new_file(io, journal / 'receipt.json', encode(receipt))
+    return receipt
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
@@ -148,6 +203,7 @@ def main():
     modes.add_argument('--apply', action='store_true')
     parser.add_argument('--bundle', type=Path)
     parser.add_argument('--manifest-sha256')
+    parser.add_argument('--refresh-rotation', action='store_true')
     args = parser.parse_args()
     if os.geteuid() != 0 or (args.inspect and args.bundle is not None) or (not args.inspect and args.bundle is None):
         raise ValueError('release_policy_operator_arguments_required')
@@ -167,7 +223,8 @@ def main():
             io.require(info.st_size == 0 and os.path.samestat(info, os.fstat(stream.fileno())),
                        'release_policy_lock_invalid')
             fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-        print(json.dumps(adopt(io, args.bundle, args.manifest_sha256, args.apply), sort_keys=True))
+        operation = refresh_rotation if args.refresh_rotation else adopt
+        print(json.dumps(operation(io, args.bundle, args.manifest_sha256, args.apply), sort_keys=True))
 
 
 if __name__ == '__main__':
