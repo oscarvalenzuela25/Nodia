@@ -2,7 +2,8 @@
 
 > Propuesta R02 · 2026-12-17 · `codex/nodia-cv-linkedin` desde `origin/development` (`3674c7320`). V1 y V2 publicadas por separado el 2026-12-18.
 
-[Maqueta interactiva](../features/nodia-cv/linkedin-mockup.html) ·
+[Maqueta histórica de V1 a V3](../features/nodia-cv/linkedin-mockup.html) ·
+[Diseño del editor](../features/nodia-cv/ui-design.md#22-contenido-de-linkedin) ·
 [Guía de Perfiles](../features/nodia-cv/ui-design.md#2-perfiles) ·
 [ADR138](../architecture/decisions/ADR-138-nodia-cv-linkedin-content.md) ·
 [QA CV-LI](../QA/nodiaCV.md#contenido-de-linkedin) ·
@@ -23,7 +24,7 @@ Trayectoria, aptitudes, tecnologías y demás información profesional siguen ma
 
 1. En **Nodia CV → Perfiles**, **Contenido para LinkedIn** abre el diálogo del perfil guardado. Mostrar Editar, Duplicar, LinkedIn y Eliminar en escritorio. En móvil, conservar Editar como acción principal y colocar LinkedIn en el menú. El icono tiene tooltip y nombre accesible con el nombre del perfil.
 2. A partir de 900 px, editor a la izquierda y vista previa a la derecha. En móvil, diálogo de pantalla completa con **Editar / Vista previa**. Mantener cabecera con nombre del perfil y cierre, pie con **Cancelar** y **Guardar cambios**, foco devuelto a la acción de apertura y borradores comunes entre vistas.
-3. Al abrir, mostrar sólo las variantes guardadas. Si es el primer uso, iniciar con el idioma principal del perfil (`es` en legados sin idioma). Con dos idiomas, cada pestaña tiene una X independiente arriba a la derecha. El subrayado activo cubre el ancho de la pestaña. **Agregar Inglés** o **Agregar Español** ocupa el extremo derecho cuando falta ese idioma y lo abre en vacío. Mantener una variante como mínimo, igual que en el perfil. Quitar una variante con contenido requiere confirmación y se persiste al guardar. Reagregarla antes de guardar restaura su borrador. Reagregarla después de guardar crea una variante vacía. Con teclado, navegar las pestañas y enfocar sus acciones de quitar y añadir por separado.
+3. Al abrir, mostrar sólo las variantes guardadas. Si es el primer uso, iniciar con el idioma principal del perfil (`es` en legados sin idioma). En la entrega V1, cada pestaña tenía una X independiente con dos idiomas y la acción de agregar quedaba al extremo derecho. El control vigente se describe en [§6](#6-ajuste-visual-del-editor--2026-12-19). Agregar un idioma faltante lo abre en vacío. Mantener una variante como mínimo, igual que en el perfil. Quitar una variante con contenido requiere confirmación y se persiste al guardar. Reagregarla antes de guardar restaura su borrador. Reagregarla después de guardar crea una variante vacía. Permitir navegar las pestañas y acceder a las acciones de idioma por teclado.
 4. Copiar cada campo como texto plano desde la vista previa, incluso antes de guardar. Ocultar copia en campos vacíos. Si el portapapeles falla, ofrecer el texto seleccionado para copia manual. Ante error de lectura, mostrar reintento. Ante error de guardado, conservar diálogo, texto, idioma y foco. Confirmar descarte al cerrar, pulsar Escape o navegar con cambios. Localizar textos y toasts con `sileo` en ES/EN. La interfaz y el contenido usan idiomas independientes.
 
 | Campo | Contrato |
@@ -149,10 +150,11 @@ El 2026-12-18 el usuario aceptó la maqueta e indicó implementar la
 traducción, confirmar si el destino tiene contenido y bloquear el editor
 desde el comienzo de la operación.
 
-En **Contenido para LinkedIn**, mostrar **Traducir al inglés** o **Traducir
-al español** junto a **Editar contenido**. El idioma de origen es la pestaña
-activa del contenido. La acción requiere sesión, titularidad del perfil y
-acceso a Nodia CV. En demo se mantiene el editor manual.
+La entrega V3 ubicó **Traducir al inglés** o **Traducir al español** junto a
+**Editar contenido**. La [revisión visual §6](#6-ajuste-visual-del-editor--2026-12-19)
+ubica la acción en la barra superior. El idioma de origen es la pestaña
+activa. La traducción requiere sesión, titularidad del perfil y acceso
+a Nodia CV. En demo se mantiene el editor manual.
 
 - Traducir los campos que tengan contenido en el borrador de origen,
   incluidos los cambios sin guardar. Usar únicamente el Titular, el
@@ -242,3 +244,27 @@ explícito. [Recibos y limpieza](../evidence/nodia-cv-linkedin-v3-real-20261218.
 autenticado. Registrar por separado la matriz de inferencia real de
 Nodia con primera ejecución por selección y la referencia del harness
 Codex. [QA](../QA/nodiaCV.md#contenido-de-linkedin).
+
+## 6. Ajuste visual del editor — 2026-12-19
+
+La opción **Edición y vista previa** elegida para el editor de LinkedIn
+dispone la edición a la izquierda y una tarjeta de vista previa a la derecha
+en escritorio. El modal comparte un desplazamiento para el cuerpo y
+mantiene accesibles la cabecera, la barra de idiomas y el guardado. **Traducir**
+queda junto a las pestañas y al menú que agrega o quita idiomas. Se
+confirma el retiro de una variante con contenido. El enlace opcional de
+**Acerca de** se edita en un bloque desplegable.
+
+En móvil, **Editar / Vista previa** alterna la presentación del mismo
+borrador. La vista previa usa el texto copiable de la variante activa.
+El guardado y la traducción se rigen por sus contratos de V1 y V3.
+[Guía de interfaz](../features/nodia-cv/ui-design.md#22-contenido-de-linkedin) ·
+[Casos de QA](../QA/nodiaCV.md#contenido-de-linkedin).
+
+**Verificación local.** Chrome recorrió Perfiles con una sesión sintética
+de Nodia y PostgreSQL y Redis desechables. A 320, 390, 899, 900 y 1.280 px
+se verificaron el desplazamiento único con texto largo, la cabecera y
+el guardado visibles, y la conservación del borrador al redimensionar.
+En claro y oscuro se comprobaron el menú de idiomas, el enlace plegable,
+el guardado, la reapertura y la copia de Acerca de con su URL. La
+configuración de traducción se abrió y canceló con cero despachos de IA.

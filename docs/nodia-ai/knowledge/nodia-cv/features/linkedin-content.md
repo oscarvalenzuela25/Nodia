@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.linkedin-content",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 8,
+  "revision": 9,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -14,7 +14,8 @@
   "maintainer": "Nodia",
   "sources": [
     { "path": "docs/mvp/123-nodia-cv-linkedin-content-plan.md", "kind": "specification" },
-    { "path": "docs/architecture/decisions/ADR-138-nodia-cv-linkedin-content.md", "kind": "specification" }
+    { "path": "docs/architecture/decisions/ADR-138-nodia-cv-linkedin-content.md", "kind": "specification" },
+    { "path": "docs/features/nodia-cv/ui-design.md", "kind": "specification" }
   ],
   "verification": {
     "checked_on": "2026-12-18",
@@ -52,6 +53,13 @@ Se aplican autoridad de `/nodia-cv`, revisiones de contenido y perfil, y validac
 ## Vista previa, confirmación y recuperación
 
 El usuario ve y copia la versión en edición del idioma elegido. Un conflicto conserva el texto pendiente para revisión. En V2, el envío de datos profesionales y el uso de la conexión requieren confirmación previa. El modal de IA queda bloqueado durante la generación. Cuando termina, se puede ajustar la configuración, generar de nuevo o editar el resultado e incorporarlo al borrador con **Guardar**. **Guardar cambios** en el editor de LinkedIn persiste el borrador. Acerca de añade al texto de copia el enlace configurado, fuera de la inferencia. Los identificadores de evidencia del modelo se validan por separado y se retiran del texto de Acerca de. Los intentos inciertos se observan por su referencia original.
+
+**Evaluación de impacto visual.** La [opción de edición y vista previa](../../../../features/nodia-cv/ui-design.md#22-contenido-de-linkedin)
+agrupa idiomas y traducción en la barra superior y reúne la vista previa
+en una tarjeta. Para orientar desde NodiaAI, el idioma, el borrador, las
+operaciones y los permisos se interpretan mediante los contratos de
+Contenido para LinkedIn. La posición de los controles sólo describe el
+recorrido dentro del editor.
 
 ## Integración y evidencia
 
