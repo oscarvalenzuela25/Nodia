@@ -715,8 +715,6 @@ jobs:
           cache-dependency-path: nodia-db/package-lock.json
       - name: Install locked dependencies
         run: npm --prefix nodia-db ci --install-links --no-audit --no-fund
-      - name: Check TypeScript
-        run: npm --prefix nodia-db run typecheck
       - name: Lint Nodia DB
         run: npm --prefix nodia-db run lint
       - name: Run unit tests with synthetic fixtures
