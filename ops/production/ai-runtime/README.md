@@ -55,6 +55,62 @@ de Gemini acreditan la instalación. La prueba de generación de CV
 se califica por separado para la conexión, el modelo, el esfuerzo y
 la sesión de cada entorno.
 
+### Rotar un host Codex CV ya registrado
+
+La rotación del registro `73` usa el binario Linux x86-64 de perfil
+`release`, su manifiesto y los hashes del commit revisado. Conserva
+el registro de Teacher y los drop-ins instalados. El CLI oficial del
+release activo debe coincidir con el SHA-512 que revisa el operador.
+
+Si el VPS conserva el operador de la activación inicial, preparar
+[el instalador de reemplazo](refresh-codex-cv-operator.py) junto a
+`upgrade-teacher-operators.py` y el nuevo `prepare-codex-cv-runtime.py`.
+Verificar sus hashes y el de la copia instalada por un canal independiente.
+Ejecutar `install` del instalador con `--source`, `--previous-sha256`,
+`--sha256` y `--expected-backend-release`. Revisar el resultado y repetir
+con `--apply --baseline-sha256` usando la huella devuelta. El instalador
+respalda la copia anterior y conserva el release y los procesos vivos.
+
+```bash
+operator=/usr/local/lib/nodia/ai-runtime/prepare-codex-cv-runtime.py
+sudo -n python3 -I -B "$operator" prepare-rotation --execute \
+  --expected-backend-release "$release" --artifact "$binario" \
+  --manifest "$manifiesto" --manifest-sha256 "$manifest_sha256" \
+  --model "$model_id" --effort "$effort_id"
+sudo -n python3 -I -B "$operator" rotate --execute \
+  --expected-backend-release "$release" --expected-current-runtime-tree "$arbol_anterior"
+```
+
+`prepare-rotation` instala el host por hash y comprueba la selección
+exacta con el catálogo local. `rotate` obtiene los locks de CD e
+instalación, activa mantenimiento, drena, y reinicia API y worker en
+el mismo release. Antes de restablecer el tráfico verifica los dos
+procesos contra el descriptor nuevo y restaura los timers. Antes de
+promover, confirmar el cierre de mantenimiento y el recibo
+`complete.json`. Verificar `codex_cv_runtime` mediante el `status`
+restringido del VPS.
+
+Para volver después de una rotación completada y antes de promover el
+backend, pasar el árbol candidato como árbol activo esperado.
+
+```bash
+sudo -n python3 -I -B "$operator" rollback-rotation --execute \
+  --expected-backend-release "$release" --expected-current-runtime-tree "$arbol_candidato"
+```
+
+`rollback-rotation` valida el recibo de ese release y restaura los bytes
+del registro, entorno y descriptor anteriores. Volver a comprobar el
+árbol anterior en `status`. Si también hay que restaurar el script,
+usar `rollback` de `refresh-codex-cv-operator.py` con el mismo release y
+los dos hashes invertidos. Repetir su comprobación previa antes de aplicar.
+Los diarios privados
+`codex-cv-rotation-<árbol>` y `codex-cv-rotation-rollback-<árbol>`
+quedan en `/var/lib/nodia-ai-runtime-setup` y reservan ese árbol en el
+entorno. Para ensayar el ciclo completo, usar un entorno desechable.
+Si queda un intento incompleto, revisar sus respaldos, el estado de los
+procesos y el marcador de mantenimiento antes de conciliarlo.
+`rollback` corresponde a la desinstalación de la activación original.
+
 ### Renovar una instalación de Gemini CV ya operativa
 
 Usar `renew-cv` cuando el perfil y el helper acreditado ya existen y

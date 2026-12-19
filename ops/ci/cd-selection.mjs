@@ -13,7 +13,7 @@ const geminiPath = 'nodia-gemini-microservice';
 const codexCvPath = 'nodia-server/native/teacher-codex-host';
 // The host directory shares sources with Teacher. Only this reviewed CV tree
 // is covered by the Codex CV release proof and the preserved Teacher artifact.
-const reviewedCodexCvTree = '174765ff83c3820b01d4a8741f702472c0b466d6';
+const reviewedCodexCvTree = 'b867a2fcb7ee7cb86c3228db1b16b56a01128eb2';
 const cvAdoption = '907407843d6c9460d80fbd2daf44665a9d6aee6c';
 
 export function ancestor(repo, base, head) {

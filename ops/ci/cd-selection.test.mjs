@@ -146,8 +146,8 @@ test('the reviewed Codex CV tree and matching Gemini SDK are required even after
   const source = (...args) => execFileSync('git', ['-C', checkout, ...args]);
   f.write(gemini + '/main.py', 'old adapter\n');
   const base = f.commit();
-  // Copy the historical review, even when the current checkout changes the host.
-  const reviewedTree = '174765ff83c3820b01d4a8741f702472c0b466d6';
+  // Copy the reviewed tree so a subsequent local host change does not affect the fixture.
+  const reviewedTree = 'b867a2fcb7ee7cb86c3228db1b16b56a01128eb2';
   for (const name of source('ls-tree', '-r', '--name-only', '-z', reviewedTree).toString().split('\0').filter(Boolean)) {
     f.write(native + '/' + name, source('show', reviewedTree + ':' + name));
   }
