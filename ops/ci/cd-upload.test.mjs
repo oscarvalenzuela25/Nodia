@@ -15,6 +15,8 @@ const caps = () => ({ schema_version: 1, status: 'upload_capabilities', protocol
   logical_incoming_bytes: 0, logical_incoming_files: 0, free_bytes: 5 * 1024 ** 3,
   retention_policy: 'archive_completed_noncurrent_on_demand', retention_deletes_files: false,
   assets_sha256: assets, deployment_requested: false, automatic_retry_allowed: false });
+const preserveCaps = changes => ({ ...caps(), incoming_limit_bytes: 2.5 * 1024 ** 3,
+  retention_policy: 'preserve_originals', ...changes });
 const failure = code => ({ code: 1, body: { schema_version: 1, status: 'failed', error_code: code, automatic_retry_allowed: false } });
 
 function fixture(t, behavior = {}) {
@@ -25,7 +27,8 @@ function fixture(t, behavior = {}) {
   const ci = { run_id: '10', run_attempt: '1', source_sha: 'a'.repeat(40) };
   const artifact = { id: '20', digest: 'sha256:' + sha(bytes) };
   const identity = uploadIdentity(artifact, ci, bytes.length), calls = [], records = [];
-  let received = Buffer.alloc(0), opened = false, renamed = false, sealed = false, injected = false;
+  let received = bytes.subarray(0, behavior.priorOffset ?? 0), opened = behavior.priorOffset !== undefined;
+  let renamed = false, sealed = false, injected = false;
   const status = () => ({ schema_version: 1, status: 'upload_status', protocol_version: 2,
     upload_id: uploadId(identity), identity, phase: !opened ? 'absent' : renamed ? 'verified' : received.length === bytes.length ? 'ready' : 'receiving',
     offset: received.length, prefix_sha256: sha(received), receipt_recorded: sealed,
@@ -94,11 +97,40 @@ test('rename-before-receipt interruption seals only the already verified destina
 });
 test('protocol or pins mismatch fails before opening or sending bytes, with no legacy downgrade', async t => {
   for (const change of [{ protocol_version: 1 }, { assets_sha256: { ...assets, extra: 'a'.repeat(64) } },
-    { retention_deletes_files: true }, { automatic_retry_allowed: true }, { max_chunk_bytes: 8 * 1024 ** 2 + 1 }]) {
+    { retention_deletes_files: true }, { automatic_retry_allowed: true }, { max_chunk_bytes: 8 * 1024 ** 2 + 1 },
+    { incoming_limit_bytes: 2.5 * 1024 ** 3 }, { retention_policy: 'preserve_originals' },
+    { retention_policy: 'unreviewed_policy' }, { incoming_limit_files: 11 }]) {
     const f = fixture(t, { capabilities: { ...caps(), ...change } });
     await assert.rejects(uploadArtifact(f), /upload_protocol_upgrade_required/);
     assert.deepEqual(f.calls, ['capabilities']);
   }
+});
+test('preservation profile accepts exact remaining capacity and refuses byte or slot overflow before opening', async t => {
+  const capabilities = preserveCaps({ logical_incoming_files: 9 });
+  const accepted = fixture(t, { capabilities });
+  const reservedBytes = capabilities.incoming_limit_bytes - accepted.zipBytes;
+  capabilities.logical_incoming_bytes = reservedBytes;
+  assert.equal((await uploadArtifact(accepted)).upload_offset, accepted.zipBytes);
+
+  for (const usage of [{ logical_incoming_bytes: reservedBytes + 1 }, { logical_incoming_files: 10 }]) {
+    const rejected = fixture(t, { capabilities: preserveCaps(usage) });
+    await assert.rejects(uploadArtifact(rejected), /incoming_quota_reached_operator_cleanup_required/);
+    assert.equal(rejected.calls.length, 2);
+    assert.ok(rejected.calls[1].startsWith('upload-status '));
+  }
+});
+test('preservation profile resumes an existing upload without counting its reserved bytes or slot twice', async t => {
+  const f = fixture(t, { priorOffset: 4, capabilities: preserveCaps({
+    logical_incoming_bytes: preserveCaps().incoming_limit_bytes, logical_incoming_files: 10,
+  }) });
+  assert.equal((await uploadArtifact(f)).upload_offset, f.zipBytes);
+  assert.ok(f.calls.every(command => !command.startsWith('upload-open ')));
+});
+test('legacy capability at capacity refuses a fresh upload before the server can archive an original', async t => {
+  const f = fixture(t, { capabilities: { ...caps(), logical_incoming_files: 10 } });
+  await assert.rejects(uploadArtifact(f), /incoming_quota_reached_operator_cleanup_required/);
+  assert.equal(f.calls.length, 2);
+  assert.ok(f.calls[1].startsWith('upload-status '));
 });
 test('conflicting remote prefix, identity and phase never reset, truncate or send another byte', async t => {
   for (const [change, expected] of [[{ identity: { artifact_id: '90' } }, /upload_status_invalid/],

@@ -26,6 +26,7 @@ RECEIVER = 'deploy-backend-receiver.py'
 GATEWAY = 'deploy-gateway.py'
 UPLOAD = 'backend_upload.py'
 ARCHIVER = 'archive-completed-backend-upload.py'
+PRESERVE_ORIGINALS = 'preserve_originals'
 LIMIT = 1000
 DIRECTORY_PATTERN = r'server-([1-9][0-9]{0,19})-([1-9][0-9]{0,5})'
 ARTIFACT_PATTERN = r'[1-9][0-9]{0,19}'
@@ -427,15 +428,18 @@ def incoming_files():
 def ensure_capacity(host, requested_bytes, usage_bytes, usage_files):
     """Prepare quota before stdin; caller holds receiver.lock and counts reservations.
 
-    Only terminal noncurrent incoming ZIPs may move. This does not reclaim disk
-    space: both locations share a filesystem. Any incomplete archive transition
-    requires reconciliation, without automatically repeating its rename.
+    Only the legacy profile can move terminal noncurrent ZIPs. Both profiles
+    reconcile incomplete archive transitions before accepting a new upload.
     """
     validate_environment()
     require(host.STATE == STATE and host.INCOMING == STATE / 'incoming', 'archive_host_path_mismatch')
     require(type(requested_bytes) is int and 0 < requested_bytes <= host.MAX_UPLOAD and
             type(usage_bytes) is int and usage_bytes >= 0 and type(usage_files) is int and usage_files >= 0 and
             type(host.MAX_INCOMING) is int and host.MAX_INCOMING > 0, 'invalid_archive_capacity')
+    policy = getattr(host, 'UPLOAD_RETENTION_POLICY', 'archive_completed_noncurrent_on_demand')
+    require(policy in (PRESERVE_ORIGINALS, 'archive_completed_noncurrent_on_demand') and
+            (policy != PRESERVE_ORIGINALS or host.MAX_INCOMING == 5 * 1024 ** 3 // 2),
+            'invalid_archive_capacity')
     require(protected(INSTALL_LOCK, 0o600).st_size == 0, 'invalid_archive_lock')
     with INSTALL_LOCK.open('r+b') as lock:
         fcntl.flock(lock.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -459,6 +463,7 @@ def ensure_capacity(host, requested_bytes, usage_bytes, usage_files):
 
         if fits(usage_bytes, usage_files):
             return result
+        require(policy != PRESERVE_ORIGINALS, 'incoming_quota_reached_operator_cleanup_required')
         candidates = []
         for key, size in files:
             group = groups.get(key)

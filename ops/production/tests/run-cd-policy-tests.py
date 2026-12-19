@@ -20,6 +20,8 @@ suite = unittest.TestSuite(loader.discover(directory, pattern=pattern) for patte
                             'test_upgrade_cv_operators.py', 'test_activate_teacher_window.py',
                             'test_capture_teacher_backup.py', 'test_refresh_post_migration_cd.py',
                             'test_post_migration_reconciliation_helper.py', 'test_refresh_backup_request_cd.py',
+                            'test_rollback_backend_release.py', 'test_compact_backend_attempt.py',
+                            'test_rotate_backend_releases.py', 'test_install_backend_release_policy.py',
                             'test_refresh_backup_failure_recovery.py', 'test_refresh_storefront.py'))
 result = unittest.TextTestRunner(verbosity=1).run(suite)
 if result.skipped:

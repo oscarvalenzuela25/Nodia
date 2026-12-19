@@ -28,6 +28,51 @@ def validate_request(value):
     return value
 
 
+def release_identity(value):
+    return {key: value.get(key) for key in ('release_id', 'source_sha', 'package_tree_sha256')}
+
+
+def valid_release_identity(identity):
+    return (type(identity) is dict and set(identity) == {'release_id', 'source_sha', 'package_tree_sha256'} and
+            valid_digest(identity['package_tree_sha256']) and type(identity['source_sha']) is str and
+            re.fullmatch(r'[a-f0-9]{40}', identity['source_sha']) is not None and
+            identity['release_id'] == f"backend-{identity['source_sha'][:12]}-{identity['package_tree_sha256'][:12]}")
+
+
+def valid_digest(value):
+    return type(value) is str and re.fullmatch(r'[a-f0-9]{64}', value) is not None
+
+
+def migration_receipt(before, result):
+    names = result.get('applied_migrations')
+    count = result.get('applied')
+    require(valid_digest(before.get('ledger_sha256')) and valid_digest(result.get('ledger_sha256')) and
+            type(count) is int and count >= 0 and type(names) is list and len(names) == count and
+            all(type(name) is str and re.fullmatch(r'[A-Za-z][A-Za-z0-9_]*[0-9]{13}', name) for name in names) and
+            len(set(names)) == count and
+            type(before.get('before')) is int and before['before'] >= 2 and
+            result.get('before') == before['before'] and result.get('target') == before['before'] + count and
+            (before['ledger_sha256'] == result['ledger_sha256']) == (count == 0),
+            'migration_receipt_invalid')
+    return {'before_ledger_sha256': before['ledger_sha256'], 'after_ledger_sha256': result['ledger_sha256'],
+            'applied_migrations': names}
+
+
+def rollback_compatibility(previous, current, migration, proof):
+    ledger = migration['after_ledger_sha256']
+    if previous['package_tree_sha256'] == current['package_tree_sha256'] and not migration['applied_migrations']:
+        return {'release_id': previous['release_id'], 'ledger_sha256': ledger, 'proof': 'identical_package'}
+    if type(proof) is not dict or type(proof.get('rollback')) is not dict:
+        return None
+    rollback = proof['rollback']
+    if (proof.get('schema_version') == 1 and proof.get('status') == 'passed' and proof.get('worker_started') is True and
+            proof.get('baseline') == previous and proof.get('candidate') == current and
+            rollback.get('ledger_sha256') == ledger and all(rollback.get(field) is True for field in
+            ('previous_api_started', 'previous_worker_started', 'representative_reads_and_writes'))):
+        return {'release_id': previous['release_id'], 'ledger_sha256': ledger, 'proof': 'migration_rehearsal'}
+    return None
+
+
 def blocked_record_bytes(state):
     """The unchanged original BLOCKED wire format, also bound by reconciliation."""
     return (json.dumps({'operation_id': state['operation_id'], 'failed_phase': state['failed_phase'],

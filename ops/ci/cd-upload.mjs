@@ -5,6 +5,11 @@ import { performance } from 'node:perf_hooks';
 import { CdRejected, isHex, numeric, requireCd, ZIP_LIMIT } from './cd-github.mjs';
 
 const CHUNK_LIMIT = 8 * 1024 * 1024;
+const PRESERVE_ORIGINALS = 'preserve_originals';
+const incomingProfiles = new Map([
+  ['archive_completed_noncurrent_on_demand', 2 * 1024 ** 3],
+  [PRESERVE_ORIGINALS, 2.5 * 1024 ** 3],
+]);
 const EMPTY_SHA = createHash('sha256').digest('hex');
 const assets = ['archive-completed-backend-upload.py', 'backend_upload.py', 'deploy-backend-receiver.py', 'deploy-gateway.py'];
 const keys = value => value && typeof value === 'object' && !Array.isArray(value) ? Object.keys(value).sort().join(',') : '';
@@ -65,9 +70,10 @@ export function validateUploadCapabilities(result) {
     'retention_policy', 'retention_deletes_files', 'assets_sha256', 'deployment_requested', 'automatic_retry_allowed']) &&
     body.schema_version === 1 && body.status === 'upload_capabilities' && body.protocol_version === 2 &&
     Number.isSafeInteger(body.max_chunk_bytes) && body.max_chunk_bytes > 0 && body.max_chunk_bytes <= CHUNK_LIMIT &&
-    body.max_upload_bytes === ZIP_LIMIT && body.incoming_limit_bytes === 2 * 1024 ** 3 && body.incoming_limit_files === 10 &&
+    body.max_upload_bytes === ZIP_LIMIT && incomingProfiles.has(body.retention_policy) &&
+    body.incoming_limit_bytes === incomingProfiles.get(body.retention_policy) && body.incoming_limit_files === 10 &&
     ['logical_incoming_bytes', 'logical_incoming_files', 'free_bytes'].every(key => Number.isSafeInteger(body[key]) && body[key] >= 0) &&
-    body.retention_policy === 'archive_completed_noncurrent_on_demand' && body.retention_deletes_files === false &&
+    body.retention_deletes_files === false &&
     sameKeys(body.assets_sha256, assets) && Object.values(body.assets_sha256).every(isHex) &&
     body.deployment_requested === false && body.automatic_retry_allowed === false, 'upload_protocol_upgrade_required');
   return body;
@@ -136,6 +142,9 @@ export async function uploadArtifact({ session, send, artifact, ci, zipFile, zip
   }
   let status = await readStatus();
   if (status.phase === 'absent') {
+    requireCd(zipBytes <= capabilities.incoming_limit_bytes - capabilities.logical_incoming_bytes &&
+      capabilities.logical_incoming_files < capabilities.incoming_limit_files,
+    'incoming_quota_reached_operator_cleanup_required');
     record({ status: 'upload_open_requested', upload_protocol_version: 2, upload_id: id,
       upload_bytes: zipBytes, deployment_requested: false });
     const opened = await mutation(`upload-open ${value}`, { timeout: 120_000 });

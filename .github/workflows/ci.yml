@@ -473,17 +473,39 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/master' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true')
         run: node ../ops/ci/artifact-release.mjs package --root "$GITHUB_WORKSPACE" --source-sha "$GITHUB_SHA" --output "$RUNNER_TEMP/nodia-server-artifact" --component server
       - name: Download and verify the exact deployed backend package
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.migration_rehearsal == 'true'
+        id: migration-baseline
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && (needs.changes.outputs.server == 'true' || needs.changes.outputs.contracts == 'true')
         working-directory: .
+        shell: bash
         env:
           GITHUB_TOKEN: ${{ github.token }}
           MIGRATION_BASELINE_SHA: ${{ needs.production-baselines.outputs.server_sha }}
           MIGRATION_BASELINE_RELEASE: ${{ needs.production-baselines.outputs.server_release_id }}
           MIGRATION_BASELINE_TREE: ${{ needs.production-baselines.outputs.server_package_tree_sha256 }}
           MIGRATION_BASELINE_DIRECTORY: ${{ runner.temp }}/nodia-migration-baseline
-        run: node ops/ci/migration-baseline.mjs
+          MIGRATION_REHEARSAL_REQUIRED: ${{ needs.changes.outputs.migration_rehearsal }}
+        run: |
+          set -euo pipefail
+          options=()
+          if [[ "$MIGRATION_REHEARSAL_REQUIRED" != true ]]; then
+            candidate_tree="$(node -p 'require(process.argv[1]).package_tree_sha256' "$RUNNER_TEMP/nodia-server-artifact/build-metadata.json")"
+            if [[ "$candidate_tree" == "$MIGRATION_BASELINE_TREE" ]]; then
+              printf 'available=false\n' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            options=(--allow-unavailable)
+          fi
+          node ops/ci/migration-baseline.mjs "${options[@]}"
+          if [[ -d "$MIGRATION_BASELINE_DIRECTORY" ]]; then
+            printf 'available=true\n' >> "$GITHUB_OUTPUT"
+          elif [[ "$MIGRATION_REHEARSAL_REQUIRED" == true ]]; then
+            printf '%s\n' '::error::Required migration rehearsal baseline is missing'
+            exit 1
+          else
+            printf 'available=false\n' >> "$GITHUB_OUTPUT"
+          fi
       - name: Rehearse the production migration with both validated releases
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && needs.changes.outputs.migration_rehearsal == 'true'
+        if: steps.migration-baseline.outputs.available == 'true'
         working-directory: .
         shell: bash
         env:

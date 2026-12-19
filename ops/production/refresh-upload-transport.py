@@ -31,6 +31,9 @@ UPDATER_ASSETS = {'update-backend.py', 'backend_update.py', 'update-backend-acti
 UNITS = ('nodia-api.service', 'nodia-ai-worker.service')
 MANIFEST = 'upload-transport.json'
 PURPOSE = 'nodia-upload-transport-v2'
+LEGACY_RETENTION_POLICY = 'archive_completed_noncurrent_on_demand'
+PRESERVE_ORIGINALS = 'preserve_originals'
+INCOMING_LIMITS = {LEGACY_RETENTION_POLICY: 2 * 1024 ** 3, PRESERVE_ORIGINALS: 5 * 1024 ** 3 // 2}
 IO_SHA256 = '857d9203ea243f2049ffbf55864f35a3853238d18b3a086b803c41989289bc97'
 SOURCE_LIMIT = 100 * 1024
 RECORD_LIMIT = 1000
@@ -122,14 +125,16 @@ def bundle_snapshot(bundle, expected):
     require(sha(raw) == expected and b'\r' not in raw and not raw.startswith(b'\xef\xbb\xbf'),
             'reviewed_transport_manifest_required')
     manifest = unique_json(raw.decode('utf-8'))
-    require(type(manifest) is dict and set(manifest) ==
-            {'schema_version', 'purpose', 'assets', 'previous_assets', 'expected_current'} and
+    fields = {'schema_version', 'purpose', 'assets', 'previous_assets', 'expected_current'}
+    require(type(manifest) is dict and set(manifest) in (fields, fields | {'retention_policy'}) and
             type(manifest['schema_version']) is int and manifest['schema_version'] == 1 and
             manifest['purpose'] == PURPOSE and type(manifest['assets']) is dict and
             set(manifest['assets']) == ASSETS and type(manifest['previous_assets']) is dict and
             set(manifest['previous_assets']) in (LEGACY_ASSETS, ASSETS) and
             all(digest(value) for assets in (manifest['assets'], manifest['previous_assets'])
                 for value in assets.values()), 'invalid_transport_manifest')
+    policy = manifest.get('retention_policy', LEGACY_RETENTION_POLICY)
+    require(type(policy) is str and policy in INCOMING_LIMITS, 'invalid_transport_manifest')
     validate_current(manifest['expected_current'])
     sources = {name: snapshot(bundle / name) for name in sorted(ASSETS)}
     # Snapshot all four files before executing any candidate bytes. Later writes
@@ -220,7 +225,25 @@ def verify_unchanged(snapshots, absent, reconciliation, io):
     require(reconciliation_files(io) == reconciliation, 'transport_refresh_reconciliation_changed')
 
 
-def validate_capabilities(receiver, assets):
+def expected_capability_profile(policy):
+    return {'max_chunk_bytes': 8 * 1024 ** 2, 'max_upload_bytes': 768 * 1024 ** 2,
+            'incoming_limit_bytes': INCOMING_LIMITS[policy], 'incoming_limit_files': 10,
+            'retention_policy': policy, 'retention_deletes_files': False}
+
+
+def validate_candidate_profile(receiver, expected):
+    profile = getattr(receiver, 'upload_capability_profile', None)
+    if profile is None and expected['retention_policy'] == LEGACY_RETENTION_POLICY:
+        return
+    require(callable(profile), 'transport_refresh_candidate_profile_unavailable')
+    value = profile()
+    require(type(value) is dict and set(value) == set(expected) and
+            all(type(value[name]) is type(wanted) and value[name] == wanted
+                for name, wanted in expected.items()),
+            'transport_refresh_candidate_profile_invalid')
+
+
+def validate_capabilities(receiver, assets, expected):
     value = receiver.upload_command({'schema_version': 1, 'command': 'capabilities'}, -1)
     require(type(value) is dict and set(value) == {'schema_version', 'status', 'protocol_version',
             'max_chunk_bytes', 'max_upload_bytes', 'incoming_limit_bytes', 'incoming_limit_files',
@@ -229,14 +252,11 @@ def validate_capabilities(receiver, assets):
             type(value['schema_version']) is int and value['schema_version'] == 1 and
             type(value['protocol_version']) is int and value['protocol_version'] == 2 and
             value['status'] == 'upload_capabilities' and
-            type(value['max_chunk_bytes']) is int and value['max_chunk_bytes'] == 8 * 1024 ** 2 and
-            type(value['max_upload_bytes']) is int and value['max_upload_bytes'] == 768 * 1024 ** 2 and
-            type(value['incoming_limit_bytes']) is int and value['incoming_limit_bytes'] == 2 * 1024 ** 3 and
-            type(value['incoming_limit_files']) is int and value['incoming_limit_files'] == 10 and
+            all(type(value[name]) is type(wanted) and value[name] == wanted
+                for name, wanted in expected.items()) and
             all(type(value[name]) is int and value[name] >= 0 for name in
                 ('logical_incoming_bytes', 'logical_incoming_files', 'free_bytes')) and
-            value['retention_policy'] == 'archive_completed_noncurrent_on_demand' and
-            value['retention_deletes_files'] is False and value['assets_sha256'] == assets and
+            value['assets_sha256'] == assets and
             value['deployment_requested'] is False and value['automatic_retry_allowed'] is False,
             'transport_refresh_capabilities_invalid')
     return sha(json_bytes(value))
@@ -247,6 +267,7 @@ def refresh(bundle, manifest_sha, expected_receiver_settings_sha, *, apply=False
     require(digest(manifest_sha) and digest(expected_receiver_settings_sha) and type(apply) is bool,
             'reviewed_transport_identity_required')
     manifest, candidates, manifest_raw = bundle_snapshot(bundle, manifest_sha)
+    capability_profile = expected_capability_profile(manifest.get('retention_policy', LEGACY_RETENTION_POLICY))
     io = io_policy()
     for directory in (LIB, STATE, INSTALL_LOCK.parent):
         for parent in reversed((directory, *directory.parents)):
@@ -280,6 +301,11 @@ def refresh(bundle, manifest_sha, expected_receiver_settings_sha, *, apply=False
             snapshots[path] = (snapshot(path, maximum=16384, io=io, mode=0o600), 0o600)
         receiver = load_receiver(snapshots[LIB / RECEIVER][0])
         candidate = load_receiver(candidates[RECEIVER])
+        validate_candidate_profile(candidate, capability_profile)
+        if capability_profile['retention_policy'] == PRESERVE_ORIGINALS:
+            archiver = load_bytes(candidates[ARCHIVER], LIB / ARCHIVER, 'reviewed_upload_transport_archiver')
+            require(getattr(archiver, 'PRESERVE_ORIGINALS', None) == PRESERVE_ORIGINALS,
+                    'transport_refresh_candidate_archiver_profile_invalid')
         before, pids = ready_status(receiver)
         candidate_before, candidate_pids = ready_status(candidate)
         require(before['current'] == manifest['expected_current'], 'transport_refresh_current_cas_mismatch')
@@ -330,7 +356,7 @@ def refresh(bundle, manifest_sha, expected_receiver_settings_sha, *, apply=False
         verify_unchanged(expected_after, set(), reconciliation, io)
         after, after_pids = ready_status(candidate)
         require(after == before and after_pids == pids, 'transport_refresh_runtime_changed')
-        capabilities_sha = validate_capabilities(candidate, manifest['assets'])
+        capabilities_sha = validate_capabilities(candidate, manifest['assets'], capability_profile)
         final_status, final_pids = ready_status(candidate)
         require(final_status == before and final_pids == pids, 'transport_refresh_runtime_changed')
         verify_unchanged(expected_after, set(), reconciliation, io)
