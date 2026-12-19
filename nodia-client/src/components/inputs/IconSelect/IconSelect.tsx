@@ -62,17 +62,23 @@ const IconSelect: FC<IconSelectProps> = ({
 
   const isOpen = Boolean(anchorEl);
 
+  const icons = useMemo(
+    () => AVAILABLE_ICONS.map((item) =>
+      item.labelKey ? { ...item, label: t(item.labelKey, item.label) } : item
+    ),
+    [t]
+  );
+
   const selectedDef = useMemo(() => {
     if (!value) return null;
-    return AVAILABLE_ICONS.find((item) => item.key === value) ?? null;
-  }, [value]);
+    return icons.find((item) => item.key === value) ?? null;
+  }, [icons, value]);
 
   const defaultDef = useMemo(() => {
     return (
-      AVAILABLE_ICONS.find((item) => item.key === defaultIconKey) ??
-      AVAILABLE_ICONS[0]
+      icons.find((item) => item.key === defaultIconKey) ?? icons[0]
     );
-  }, [defaultIconKey]);
+  }, [defaultIconKey, icons]);
 
   const SelectedIconComponent = selectedDef
     ? selectedDef.Component
@@ -83,16 +89,16 @@ const IconSelect: FC<IconSelectProps> = ({
   const DefaultIconComponent = defaultDef?.Component ?? null;
 
   const filteredIcons = useMemo(() => {
-    if (!searchTerm.trim()) return AVAILABLE_ICONS;
+    if (!searchTerm.trim()) return icons;
     const term = searchTerm.toLowerCase().trim();
-    return AVAILABLE_ICONS.filter(
+    return icons.filter(
       (item) =>
         item.key.toLowerCase().includes(term) ||
         item.label.toLowerCase().includes(term) ||
         item.category.toLowerCase().includes(term) ||
         item.keywords?.some((k) => k.toLowerCase().includes(term))
     );
-  }, [searchTerm]);
+  }, [icons, searchTerm]);
 
   const handleOpen = (e: MouseEvent<HTMLDivElement>) => {
     if (disabled) return;

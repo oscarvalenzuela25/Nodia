@@ -1,6 +1,7 @@
 import { useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { Alert, Box, Button, Paper, Stack, Typography } from "@mui/material";
 import ArrowBackOutlined from "@mui/icons-material/ArrowBackOutlined";
+import EditNoteOutlined from "@mui/icons-material/EditNoteOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
 import { useTranslation } from "react-i18next";
 import ReactMarkdown from "react-markdown";
@@ -73,19 +74,42 @@ export default function CvMarkdownEditor({
 
   return (
     <Stack spacing={3} sx={{ minWidth: 0 }}>
-      <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, justifyContent: "space-between", alignItems: { sm: "center" } }}>
-        <Box>
-          <Typography component="h2" variant="h5">{t("version_actions.edit")}</Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{title}</Typography>
+      <Paper component="header" variant="outlined" sx={{
+        display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2,
+        p: { xs: 2, sm: 2.5 }, borderRadius: 2,
+      }}>
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: "1 1 16rem", minWidth: 0 }}>
+          <Box sx={{
+            display: "grid", placeItems: "center", flexShrink: 0, width: 44, height: 44,
+            bgcolor: "action.selected", color: "primary.main", borderRadius: 1.5,
+          }}>
+            <EditNoteOutlined />
+          </Box>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography component="h2" variant="h5" sx={{ fontWeight: 650 }}>{t("version_actions.edit")}</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{title}</Typography>
+          </Box>
+        </Stack>
+        <Box sx={{
+          display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 1.5,
+          width: { xs: "100%", sm: "auto" }, maxWidth: "100%",
+        }}>
+          {languages.length > 1 && (
+            <Box sx={{ width: { xs: "100%", sm: "11rem" }, maxWidth: "100%" }}>
+              <CvVersionLanguageSelect languages={languages} value={language} disabled={disabled}
+                onChange={next => { if (next !== language) leave(() => onLanguage(next)); }} />
+            </Box>
+          )}
+          {aiAction && (
+            <Box sx={{ flexShrink: 0, width: { xs: "100%", sm: "auto" }, "& .MuiButton-root": { whiteSpace: "nowrap" } }}>
+              {aiAction(disabled || dirty)}
+            </Box>
+          )}
+          <Button variant="text" startIcon={<ArrowBackOutlined />}
+            sx={{ ...action, flexShrink: 0, whiteSpace: "nowrap" }}
+            disabled={disabled} onClick={() => leave(onBack)}>{t("versions_open_history")}</Button>
         </Box>
-        <Button variant="outlined" startIcon={<ArrowBackOutlined />} sx={action}
-          disabled={disabled} onClick={() => leave(onBack)}>{t("versions_open_history")}</Button>
-      </Stack>
-      <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, alignItems: { sm: "center" } }}>
-        <CvVersionLanguageSelect languages={languages} value={language} disabled={disabled}
-          onChange={next => { if (next !== language) leave(() => onLanguage(next)); }} />
-        {aiAction?.(disabled || dirty)}
-      </Stack>
+      </Paper>
       <Box sx={{
         display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" },
         columnGap: 2, rowGap: 3, alignItems: "start",

@@ -3,31 +3,37 @@ import { useBlocker } from "react-router";
 
 type DraftExitOptions = {
   unsaved: boolean;
+  locked?: boolean;
   save: () => Promise<boolean | null>;
   retire: (saved: boolean) => void;
 };
 
-export function useCvDraftExit({ unsaved, save, retire }: DraftExitOptions) {
+export function useCvDraftExit({ unsaved, locked = false, save, retire }: DraftExitOptions) {
   const [continueAction, setContinueAction] = useState<(() => void) | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const savingLock = useRef(false);
   const blocker = useBlocker(({ currentLocation, nextLocation }) =>
-    unsaved && currentLocation.pathname !== nextLocation.pathname,
+    locked || (unsaved && currentLocation.pathname !== nextLocation.pathname),
   );
 
   useEffect(() => {
-    if (!unsaved) return;
+    if (locked && blocker.state === "blocked") blocker.reset();
+  }, [blocker, locked]);
+
+  const shouldWarn = unsaved || locked;
+  useEffect(() => {
+    if (!shouldWarn) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [unsaved]);
+  }, [shouldWarn]);
 
   const request = (action: () => void) => {
-    if (savingLock.current || continueAction || blocker.state === "blocked") return;
+    if (locked || savingLock.current || continueAction || blocker.state === "blocked") return;
     if (!unsaved) {
       action();
       return;
@@ -37,7 +43,7 @@ export function useCvDraftExit({ unsaved, save, retire }: DraftExitOptions) {
   };
 
   const keepEditing = () => {
-    if (savingLock.current) return;
+    if (locked || savingLock.current) return;
     if (blocker.state === "blocked") blocker.reset();
     setContinueAction(null);
     setSaveFailed(false);
@@ -52,7 +58,7 @@ export function useCvDraftExit({ unsaved, save, retire }: DraftExitOptions) {
   };
 
   const saveAndLeave = async () => {
-    if (savingLock.current) return;
+    if (locked || savingLock.current) return;
     savingLock.current = true;
     setSaving(true);
     setSaveFailed(false);
@@ -69,14 +75,14 @@ export function useCvDraftExit({ unsaved, save, retire }: DraftExitOptions) {
   };
 
   return {
-    open: Boolean(continueAction) || blocker.state === "blocked",
+    open: !locked && (Boolean(continueAction) || blocker.state === "blocked"),
     request,
     saving,
     saveFailed,
     keepEditing,
     saveAndLeave,
     discard: () => {
-      if (!savingLock.current) finish(false);
+      if (!locked && !savingLock.current) finish(false);
     },
   };
 }

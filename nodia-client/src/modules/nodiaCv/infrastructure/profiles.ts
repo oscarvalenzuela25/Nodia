@@ -97,7 +97,10 @@ export function useWriteProfile() {
     onSuccess: (_result, command) => {
       if (!sameSession()) return;
       sileo.success({ title: i18n.t(command.kind === "delete" ? "nodiaCv:profile_deleted" : "nodiaCv:profile_saved") });
-      if (command.kind !== "create") void queryClient.invalidateQueries({ queryKey: [...scope, "profile", command.id] });
+      if (command.kind !== "create") {
+        void queryClient.invalidateQueries({ queryKey: [...scope, "profile", command.id] });
+        void queryClient.invalidateQueries({ queryKey: [...scope, "linkedin-content", command.id] });
+      }
       void queryClient.invalidateQueries({ queryKey: [...scope, "list"] });
       void queryClient.invalidateQueries({ queryKey: [...scope, "generation-profiles"] });
     },

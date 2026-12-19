@@ -5,6 +5,7 @@ import { ICON_REGISTRY } from "./moduleIcons";
 export interface IconDefinition {
   key: string;
   label: string;
+  labelKey?: "modules:icons.school" | "modules:icons.calendar" | "modules:icons.rental";
   category: string;
   keywords?: string[];
   Component: ComponentType<SvgIconProps>;
@@ -166,7 +167,32 @@ export const AVAILABLE_ICONS: IconDefinition[] = [
   { key: "ManageAccountsOutlined", label: "Gestión de Cuentas", category: "Seguridad", keywords: ["cuentas", "gestion", "usuarios", "administracion"], Component: ICON_REGISTRY.ManageAccountsOutlined },
   { key: "SecurityUpdateGoodOutlined", label: "Seguridad Verificada", category: "Seguridad", keywords: ["seguridad", "escudo", "verificado", "actualizado"], Component: ICON_REGISTRY.SecurityUpdateGoodOutlined },
 
+  {
+    key: "SchoolOutlined",
+    label: "Educación",
+    labelKey: "modules:icons.school",
+    category: "Sistema",
+    keywords: ["educación", "educacion", "escuela", "estudios", "school", "teacher", "graduation"],
+    Component: ICON_REGISTRY.SchoolOutlined,
+  },
+  {
+    key: "CalendarMonthOutlined",
+    label: "Calendario mensual",
+    labelKey: "modules:icons.calendar",
+    category: "Sistema",
+    keywords: ["calendario", "agenda", "mes", "reservas", "calendar", "month", "reservations"],
+    Component: ICON_REGISTRY.CalendarMonthOutlined,
+  },
+
   // Business & Commerce
+  {
+    key: "HolidayVillageOutlined",
+    label: "Alojamiento",
+    labelKey: "modules:icons.rental",
+    category: "Negocios",
+    keywords: ["arriendos", "reservas", "alojamiento", "propiedades", "rentals", "lodging"],
+    Component: ICON_REGISTRY.HolidayVillageOutlined,
+  },
   { key: "StorefrontOutlined", label: "Negocios / Tienda", category: "Negocios", keywords: ["tienda", "negocio", "sucursal", "comercio"], Component: ICON_REGISTRY.StorefrontOutlined },
   { key: "BusinessCenterOutlined", label: "Empresa", category: "Negocios", keywords: ["empresa", "maletin", "corporativo", "negocios"], Component: ICON_REGISTRY.BusinessCenterOutlined },
   { key: "ApartmentOutlined", label: "Corporativo", category: "Negocios", keywords: ["edificio", "corporativo", "oficinas", "sede"], Component: ICON_REGISTRY.ApartmentOutlined },

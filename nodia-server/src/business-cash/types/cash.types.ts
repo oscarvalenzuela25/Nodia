@@ -68,6 +68,10 @@ interface CashMutationResults {
   invoice_ocr_confirm: CashInvoiceResult & {
     products: { id: string; version: number }[];
   };
+  ocr_product_save: {
+    product_id: string;
+    draft: { id: string; version: number; product_count: number; updated_at: string } | null;
+  };
 }
 
 export type CashOperation = keyof CashMutationResults;

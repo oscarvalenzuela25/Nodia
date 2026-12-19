@@ -1,0 +1,1329 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>Contenido para LinkedIn · Nodia CV</title>
+<style>
+  :root {
+    color-scheme: light;
+    font-family: "DM Sans", "Segoe UI", sans-serif;
+    color: #181830;
+    background: #f7f9f3;
+    --paper: #fff;
+    --panel: #f7f8ff;
+    --ink: #181830;
+    --muted: #54566d;
+    --line: #daddeb;
+    --accent: #4f46e5;
+    --accent-ink: #3730a3;
+    --accent-soft: #eeedff;
+    --danger: #b42318;
+    --warning-bg: #fffaed;
+    --warning-line: #ead6ac;
+    --warning-ink: #784b08;
+    --thumb: rgb(0 0 0 / .2);
+    --thumb-hover: rgb(0 0 0 / .35);
+  }
+  [data-theme="dark"] {
+    color-scheme: dark;
+    background: #151524;
+    --paper: #202133;
+    --panel: #191a2c;
+    --ink: #f7f7ff;
+    --muted: #bfc2d8;
+    --line: #42445d;
+    --accent: #4f46e5;
+    --accent-ink: #c5caff;
+    --accent-soft: #302d56;
+    --danger: #ffb4ab;
+    --warning-bg: #33291c;
+    --warning-line: #745800;
+    --warning-ink: #ffdf99;
+    --thumb: rgb(255 255 255 / .2);
+    --thumb-hover: rgb(255 255 255 / .35);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; color: var(--ink); font-size: 15px; line-height: 1.48; }
+  h1, h2, h3, h4, p { margin: 0; }
+  svg { width: 20px; height: 20px; flex: none; }
+  button, input, textarea, select { font: inherit; }
+  button {
+    cursor: pointer;
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 8px 14px;
+    font-weight: 650;
+  }
+  button:hover:not(:disabled) { background: var(--accent-soft); }
+  button:disabled { cursor: default; opacity: .55; }
+  :focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 3px; }
+  .icon-button { min-width: 44px; height: 44px; padding: 0; border-color: transparent; background: transparent; }
+  .primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .primary:hover:not(:disabled) { background: #4338ca; }
+  .danger { color: var(--danger); }
+  .muted { color: var(--muted); }
+  .fine { font-size: .83rem; }
+  .link-icon {
+    width: 20px; height: 20px; flex: none; display: inline-grid; place-items: center;
+    color: #fff; background: #0b65a9; font: 800 14px/1 "Segoe UI", sans-serif;
+    border-radius: 3px; letter-spacing: -.04em;
+  }
+  .masthead {
+    background: #191a33; color: #f8f8ff; min-height: 64px;
+    padding: 10px max(16px, calc((100% - 1230px) / 2));
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand { font-size: 1.28rem; font-weight: 780; letter-spacing: -.04em; }
+  .brand span { color: #aeb9ff; }
+  .demo-caption { color: #daddf0; font-size: .83rem; text-align: right; }
+  main { max-width: 1230px; margin: auto; padding: 24px 32px; }
+  .scenario {
+    background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+    padding: 10px 12px; display: flex; gap: 10px; justify-content: space-between; align-items: center;
+    flex-wrap: wrap; margin-bottom: 30px;
+  }
+  .scenario-fields { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .scenario label { font-size: .87rem; font-weight: 650; }
+  select {
+    width: 100%; min-height: 44px; padding: 7px 10px; border-radius: 8px;
+    background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+  }
+  .scenario select { width: auto; max-width: 100%; }
+  .module-title {
+    font-size: clamp(1.8rem, 5vw, 2.38rem); letter-spacing: -.05em; line-height: 1.13;
+    margin: 0 0 14px; color: var(--accent-ink); font-weight: 800;
+  }
+  .sections {
+    display: flex; gap: 24px; border-bottom: 1px solid var(--line);
+    font-weight: 670; font-size: .88rem; color: var(--muted);
+  }
+  .sections span { padding: 9px 0 13px; }
+  .sections [aria-current] { color: var(--accent-ink); border-bottom: 2px solid var(--accent); }
+  .list-head { display: flex; justify-content: space-between; margin: 24px 0 12px; gap: 12px; align-items: center; }
+  h2 { font-size: 1.4rem; letter-spacing: -.035em; line-height: 1.2; }
+  .profile { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+  .row {
+    display: grid; grid-template-columns: 1fr 1fr 1.35fr max-content;
+    gap: 12px; align-items: center; padding: 12px 16px;
+  }
+  .table-head {
+    background: var(--panel); border-radius: 12px 12px 0 0; color: var(--muted); border-bottom: 1px solid var(--line);
+    font-weight: 670; font-size: .82rem; padding-block: 11px;
+  }
+  .table-head :last-child { text-align: right; }
+  .actions { display: flex; gap: 4px; }
+  .link-button { color: #0b65a9; }
+  .mobile-label, .mobile-profile-actions, .mobile-edit { display: none; }
+  dialog {
+    color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+    border-radius: 18px; padding: 0; box-shadow: 0 20px 72px rgb(11 15 44 / .27);
+  }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop { background: rgb(22 23 52 / .52); overflow: hidden; overscroll-behavior: contain; }
+  .editor-dialog {
+    width: min(1120px, calc(100% - 32px)); max-width: none; max-height: none;
+    height: min(844px, calc(100% - 44px)); height: min(844px, calc(100dvh - 44px));
+    overflow: hidden;
+  }
+  .editor-dialog[open] { display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+  .editor-header {
+    display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; padding: 18px 24px 12px;
+  }
+  .identity { display: flex; gap: 12px; align-items: center; min-width: 0; }
+  .identity h2, .field-head h4, .preview-card p, .suggestion p { overflow-wrap: anywhere; }
+  .identity .link-icon { width: 40px; height: 40px; border-radius: 9px; font-size: 25px; }
+  .identity p { margin-top: 3px; }
+  .editor-nav {
+    display: flex; justify-content: space-between; gap: 8px; align-items: flex-end; padding: 0 24px;
+    border-bottom: 1px solid var(--line);
+  }
+  .language-controls { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+  .language-list { position: relative; min-width: 0; }
+  .language-tabs { display: flex; }
+  .language-tabs button {
+    min-height: 48px; border: 0; border-radius: 0; border-bottom: 2px solid transparent;
+    background: transparent; color: var(--muted); padding-inline: 12px; white-space: nowrap;
+    font-size: .875rem; font-weight: 600;
+  }
+  .language-tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent-ink); }
+  [data-theme="dark"] .language-tabs button[aria-selected="true"] { border-color: var(--accent-ink); }
+  .language-tabs.has-removal { width: 15rem; max-width: 100%; }
+  .language-tabs.has-removal button { flex: 1 1 0; min-width: 0; padding-inline: 8px 32px; }
+  .language-removal {
+    position: absolute; inset: 0; pointer-events: none;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .language-removal > span { display: flex; justify-content: flex-end; align-items: flex-start; }
+  .language-removal button {
+    width: 32px; min-width: 32px; height: 32px; min-height: 32px;
+    border-radius: 50%; color: var(--muted); pointer-events: auto;
+  }
+  .language-removal button:hover:not(:disabled) { color: var(--danger); }
+  .language-removal svg { width: 20px; height: 20px; }
+  #add-language { color: var(--accent-ink); padding-inline: 9px; font-size: .83rem; white-space: nowrap; }
+  #add-language svg { width: 16px; height: 16px; }
+  .mobile-switch { display: none; }
+  .panes { min-height: 0; display: grid; grid-template-columns: 1.08fr 1fr; }
+  .pane {
+    overflow: auto; min-width: 0; padding: 19px 24px 24px;
+    scrollbar-color: var(--thumb) transparent; scrollbar-width: thin; overscroll-behavior: contain;
+  }
+  textarea, .small-dialog { scrollbar-width: thin; scrollbar-color: var(--thumb) transparent; }
+  :is(.pane, textarea, .small-dialog)::-webkit-scrollbar { width: 6px; height: 6px; }
+  :is(.pane, textarea, .small-dialog)::-webkit-scrollbar-track { background: transparent !important; }
+  :is(.pane, textarea, .small-dialog)::-webkit-scrollbar-button { display: none !important; width: 0; height: 0; }
+  :is(.pane, textarea, .small-dialog)::-webkit-scrollbar-thumb { border: 0; border-radius: 9999px; background: var(--thumb); }
+  :is(.pane, textarea, .small-dialog)::-webkit-scrollbar-thumb:hover { background: var(--thumb-hover); }
+  .preview-pane { border-left: 1px solid var(--line); background: var(--panel); }
+  .pane-title { font-size: 1.04rem; font-weight: 760; letter-spacing: -.02em; }
+  .pane-heading p { margin-top: 4px; }
+  .pane-heading { margin-bottom: 14px; }
+  .edit-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .translate-action { color: var(--accent-ink); font-size: .84rem; }
+  .translate-action svg { width: 18px; height: 18px; }
+  .stale {
+    background: var(--warning-bg); color: var(--warning-ink); border: 1px solid var(--warning-line);
+    border-radius: 10px; margin-bottom: 14px; padding: 11px; display: grid; gap: 7px;
+  }
+  .stale button { justify-self: start; }
+  .fields, .preview-cards { display: grid; gap: 15px; }
+  .field { min-width: 0; }
+  .field-head, .card-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .field-head { margin-bottom: 5px; }
+  .field-head label, .field-head h4, .card-head h4 { font-size: .9rem; font-weight: 730; }
+  .field-head label { display: block; }
+  .field-head .ai-button { color: var(--accent-ink); background: var(--accent-soft); border-color: transparent; white-space: nowrap; }
+  .ai-button svg, .copy-button svg { width: 17px; height: 17px; }
+  .ai-button, .copy-button { padding: 5px 10px; font-size: .8rem; }
+  .field input, .field textarea, .manual-copy textarea {
+    width: 100%; display: block; padding: 11px 12px; color: var(--ink); background: var(--paper);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  .field textarea { min-height: 86px; resize: vertical; }
+  .field textarea[data-field="about"] { min-height: 112px; }
+  .field input:disabled, .field textarea:disabled { background: var(--panel); color: var(--muted); }
+  .field [aria-invalid="true"] { border-color: var(--danger); }
+  .field-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 7px; margin-top: 4px; }
+  .counter { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .field-error { color: var(--danger); }
+  .link-options {
+    border: 1px solid var(--line); border-radius: 9px; min-width: 0;
+    display: grid; gap: 7px; padding: 8px 10px; margin: 6px 0 0;
+  }
+  .link-options legend { font-size: .83rem; font-weight: 700; padding-inline: 4px; }
+  .link-options .input-pair { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 9px; }
+  .input-pair label { display: grid; gap: 4px; min-width: 0; font-size: .84rem; }
+  .link-options input:not([type="checkbox"]), .ai-dialog textarea {
+    width: 100%; min-width: 0; display: block; padding: 10px 11px; color: var(--ink); background: var(--paper);
+    border: 1px solid var(--line); border-radius: 8px;
+  }
+  label.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: .88rem; font-weight: 650; }
+  label.check input { flex: none; inline-size: 18px; block-size: 18px; margin: 0; accent-color: var(--accent); }
+  .link-append { margin-top: 7px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .preview-card {
+    border: 1px solid var(--line); background: var(--paper); border-radius: 11px;
+    padding: 9px 13px 13px; min-width: 0;
+  }
+  .card-head { margin-bottom: 5px; }
+  .copy-button { color: var(--accent-ink); }
+  .preview-card p, .suggestion p { white-space: pre-wrap; }
+  .headline-preview { line-height: 1.4; font-size: 1rem; font-weight: 700; }
+  .editor-footer {
+    display: flex; gap: 10px; align-items: center; justify-content: space-between;
+    border-top: 1px solid var(--line); padding: 10px 24px max(10px, env(safe-area-inset-bottom));
+  }
+  .footer-actions { display: flex; gap: 9px; }
+  .feedback { color: var(--muted); overflow-wrap: anywhere; }
+  .feedback[data-kind="success"] { color: #08744c; }
+  [data-theme="dark"] .feedback[data-kind="success"] { color: #87ecb5; }
+  .spinner { width: 15px; height: 15px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: rotate .8s linear infinite; flex: none; }
+  @keyframes rotate { to { transform: rotate(360deg); } }
+  .small-dialog { width: min(520px, calc(100% - 28px)); max-width: none; padding: 19px; overflow: auto; }
+  .small-dialog h2 { margin-bottom: 7px; }
+  .small-dialog p + p { margin-top: 7px; }
+  .small-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+  .ai-dialog { width: min(800px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 42px); overflow: hidden; }
+  .ai-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .ai-header {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+  }
+  .ai-header p { margin-top: 3px; }
+  .ai-dialog form { min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+  .ai-body { display: grid; align-content: start; gap: 13px; }
+  .ai-group { margin: 0; min-width: 0; padding: 0; border: 0; }
+  .ai-group legend { font-weight: 730; padding: 0; }
+  #ai-selection { min-width: 0; }
+  .profile-choice { display: flex; align-items: center; gap: 4px; }
+  .help-anchor { position: relative; display: inline-flex; }
+  .profile-choice .help { color: var(--muted); }
+  .profile-choice .help svg { width: 18px; height: 18px; }
+  .help-tip {
+    position: absolute; inset-block-start: 100%; inset-inline-end: 0; z-index: 2;
+    width: min(14rem, calc(100vw - 52px)); padding: 8px 10px;
+    color: var(--paper); background: var(--ink); border-radius: 7px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / .16);
+  }
+  .help-tip::before {
+    content: ""; position: absolute; inset-block-end: 100%; inset-inline-end: 16px;
+    border: 6px solid transparent; border-block-start: 0; border-block-end-color: var(--ink);
+  }
+  .prompt-switch { display: flex; flex-wrap: wrap; gap: 5px; margin: 7px 0; }
+  .prompt-switch button { font-size: .84rem; }
+  .prompt-switch [aria-pressed="true"] { color: var(--accent-ink); border-color: var(--accent-ink); background: var(--accent-soft); }
+  .prompt-head { display: flex; justify-content: space-between; align-items: center; gap: 7px; margin-bottom: 4px; }
+  .ai-dialog textarea { line-height: 1.45; resize: vertical; min-height: 4rem; }
+  .ai-dialog textarea:disabled { background: var(--panel); resize: none; }
+  #prompt-text { display: block; max-height: min(50dvh, 24rem); }
+  .result-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+  .result-actions button { font-size: .85rem; padding-inline: 12px; }
+  #generate svg { width: 17px; height: 17px; }
+  .generation-note { margin-top: 6px; }
+  .ai-dialog .editor-footer { padding-inline: 20px; }
+  .ai-dialog .editor-footer .footer-actions { justify-content: flex-end; flex-wrap: wrap; }
+  .ai-dialog textarea[aria-invalid="true"], .link-options input[aria-invalid="true"] { border-color: var(--danger); }
+  .manual-copy textarea { min-height: 125px; margin-top: 8px; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  @media (max-width: 899px) {
+    main { padding-inline: 24px; }
+    .editor-dialog {
+      margin: 0; width: 100%; height: 100%; height: 100dvh; max-height: none;
+      border: 0; border-radius: 0;
+    }
+    .editor-nav { flex-wrap: wrap; padding-block: 0 8px; }
+    .mobile-switch { display: flex; gap: 2px; padding: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+    .mobile-switch button { border: 0; border-radius: 7px; background: transparent; font-size: .86rem; }
+    .mobile-switch [aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); }
+    .panes { grid-template-columns: minmax(0, 1fr); }
+    .panes[data-view="edit"] .preview-pane, .panes[data-view="preview"] .edit-pane { display: none; }
+    .preview-pane { border-left: 0; }
+  }
+  @media (max-width: 599px) {
+    main { padding: 16px; }
+    .masthead { min-height: 56px; }
+    .list-head { align-items: stretch; flex-direction: column; }
+    .sections { gap: 14px; }
+    .profile .table-head { display: none; }
+    .row { grid-template-columns: 1fr; gap: 7px; padding: 12px; }
+    .profile-name { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+    .mobile-label { display: inline; color: var(--muted); font-size: .82rem; margin-right: 4px; }
+    .actions { display: none; }
+    .mobile-edit { display: inline-flex; }
+    .mobile-profile-actions { position: relative; display: block; flex: none; }
+    .mobile-profile-actions summary { display: grid; place-items: center; cursor: pointer; list-style: none; }
+    .mobile-profile-actions summary::-webkit-details-marker { display: none; }
+    .mobile-profile-menu {
+      position: absolute; z-index: 1; inset-inline-end: 0; min-width: min(218px, 76vw);
+      display: grid; gap: 2px; padding: 5px; border: 1px solid var(--line);
+      background: var(--paper); border-radius: 9px; box-shadow: 0 8px 20px rgb(14 19 42 / .15);
+    }
+    .mobile-profile-menu button { justify-content: flex-start; text-align: start; border-color: transparent; }
+    .editor-header { padding: max(13px, env(safe-area-inset-top)) 14px 8px; gap: 4px; }
+    .identity { gap: 9px; }
+    .identity h2 { font-size: 1.18rem; }
+    .identity .link-icon { width: 36px; height: 36px; font-size: 22px; }
+    .editor-nav { padding-inline: 14px; }
+    .language-tabs.has-removal button { padding-inline-end: 44px; }
+    .language-removal button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
+    .panes .pane { padding-inline: 14px; }
+    .translate-action { width: 100%; }
+    .mobile-switch { width: 100%; }
+    .mobile-switch button { flex: 1; }
+    .editor-footer { padding-inline: 14px; flex-wrap: wrap; gap: 6px; }
+    .footer-actions { width: 100%; }
+    .footer-actions button { flex: 1; }
+    .small-actions .primary { width: 100%; }
+    .ai-dialog {
+      margin: 0; width: 100%; height: 100%; height: 100dvh; max-height: none;
+      border: 0; border-radius: 0;
+    }
+    .ai-header { padding: max(12px, env(safe-area-inset-top)) 14px 8px; }
+    .ai-dialog .editor-footer { padding-inline: 14px; }
+    .ai-dialog .editor-footer .footer-actions button { flex: 1 1 auto; }
+    .link-options .input-pair { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 359px) {
+    .field-head label { font-size: .85rem; }
+    .field-head .ai-button { font-size: .75rem; padding-inline: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+</style>
+</head>
+<body>
+<svg aria-hidden="true" class="sr-only" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="edit-icon" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l4-.9L20 7l-4-4L4.9 15z"/></symbol>
+  <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="delete-icon" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/></symbol>
+  <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="plus-icon" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
+  <symbol id="more-icon" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.65"/><circle cx="12" cy="12" r="1.65"/><circle cx="12" cy="19" r="1.65"/></symbol>
+  <symbol id="spark-icon" viewBox="0 0 24 24"><path d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9zM18 13v7m-3.5-3.5h7"/></symbol>
+  <symbol id="translate-icon" viewBox="0 0 24 24"><path d="M3 6h12M9 3v3m4 0c-.7 4.7-4.6 8.9-9 11m2-8c1.2 2.4 3.2 4.5 5.5 6M13 21l4-10 4 10m-6.7-3h5.4"/></symbol>
+</svg>
+<header class="masthead">
+  <span class="brand">Nodia<span> CV</span></span>
+  <span class="demo-caption">Maqueta interactiva · datos ficticios</span>
+</header>
+<main>
+  <div class="scenario">
+    <div class="scenario-fields">
+      <label for="scenario">Escenario</label>
+      <select id="scenario">
+        <option value="v3">V3 · Cuenta con traducción</option>
+        <option value="v2">V2 · Cuenta con IA</option>
+        <option value="v1">V1 · Cuenta</option>
+        <option value="demo">Demo · Edición manual</option>
+      </select>
+    </div>
+    <button type="button" id="theme" aria-pressed="false">Tema oscuro</button>
+  </div>
+  <h1 class="module-title">Nodia CV</h1>
+  <nav class="sections" aria-label="Secciones de Nodia CV">
+    <span aria-current="page">Perfiles</span>
+    <span>Generar CV</span>
+    <span>CV guardados</span>
+  </nav>
+  <div class="list-head">
+    <h2>Perfiles</h2>
+    <button type="button" class="primary" disabled>
+      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#plus-icon"/></svg> Nuevo perfil
+    </button>
+  </div>
+  <div class="profile">
+    <div class="row table-head" aria-hidden="true">
+      <span>Perfil</span><span>Nombre</span><span>Titular profesional</span><span>Acciones</span>
+    </div>
+    <div class="row">
+      <div class="profile-name">
+        <strong>Ingeniería de plataformas</strong>
+        <details class="mobile-profile-actions" id="mobile-profile-actions">
+          <summary class="icon-button" aria-label="Acciones de Ingeniería de plataformas">
+            <svg aria-hidden="true" fill="currentColor"><use href="#more-icon"/></svg>
+          </summary>
+          <div class="mobile-profile-menu">
+            <button type="button" disabled>Duplicar perfil</button>
+            <button type="button" id="open-mobile"><span class="link-icon" aria-hidden="true">in</span> Contenido para LinkedIn</button>
+            <button type="button" class="danger" disabled>Eliminar perfil</button>
+          </div>
+        </details>
+      </div>
+      <span><span class="mobile-label">Nombre</span>Valentina Rojas</span>
+      <span><span class="mobile-label">Cargo</span>Ingeniera de software</span>
+      <div class="actions" aria-label="Acciones del perfil">
+        <button type="button" class="icon-button" title="Editar perfil" aria-label="Editar perfil" disabled>
+          <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><use href="#edit-icon"/></svg>
+        </button>
+        <button type="button" class="icon-button" title="Duplicar perfil" aria-label="Duplicar perfil" disabled>
+          <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#copy-icon"/></svg>
+        </button>
+        <button type="button" id="open" class="icon-button link-button" aria-label="Contenido para LinkedIn de Ingeniería de plataformas" title="Contenido para LinkedIn">
+          <span class="link-icon" aria-hidden="true">in</span>
+        </button>
+        <button type="button" class="icon-button danger" title="Eliminar perfil" aria-label="Eliminar perfil" disabled>
+          <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><use href="#delete-icon"/></svg>
+        </button>
+      </div>
+      <button type="button" class="mobile-edit" disabled>Editar perfil</button>
+    </div>
+  </div>
+  <p class="fine muted" style="margin-top:12px" id="outer-status" role="status">Abre la acción de LinkedIn para probar el editor.</p>
+</main>
+
+<dialog class="editor-dialog" id="editor" aria-labelledby="editor-title">
+  <header class="editor-header">
+    <div class="identity">
+      <span class="link-icon" aria-hidden="true">in</span>
+      <div>
+        <h2 id="editor-title">Contenido para LinkedIn</h2>
+        <p class="fine muted" id="profile-context">Ingeniería de plataformas</p>
+      </div>
+    </div>
+    <button type="button" class="icon-button" id="close" aria-label="Cerrar contenido para LinkedIn" title="Cerrar" autofocus>
+      <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><use href="#close-icon"/></svg>
+    </button>
+  </header>
+  <div class="editor-nav">
+    <div class="language-controls">
+      <div class="language-list">
+        <div class="language-tabs" id="language-tabs" role="tablist" aria-label="Idioma del contenido">
+          <button type="button" role="tab" id="lang-es" aria-selected="true" aria-controls="panes" data-lang="es">Español</button>
+          <button type="button" role="tab" id="lang-en" aria-selected="false" aria-controls="panes" data-lang="en" tabindex="-1">Inglés</button>
+        </div>
+        <div class="language-removal" id="language-removal" hidden>
+          <span><button type="button" class="icon-button" data-remove="es" aria-label="Quitar Español" title="Quitar Español"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#close-icon"/></svg></button></span>
+          <span><button type="button" class="icon-button" data-remove="en" aria-label="Quitar Inglés" title="Quitar Inglés"><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#close-icon"/></svg></button></span>
+        </div>
+      </div>
+      <button type="button" id="add-language" hidden>
+        <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#plus-icon"/></svg>
+        <span></span>
+      </button>
+    </div>
+    <div class="mobile-switch" role="group" aria-label="Vista del contenido">
+      <button type="button" data-view="edit" aria-pressed="true">Editar</button>
+      <button type="button" data-view="preview" aria-pressed="false">Vista previa</button>
+    </div>
+  </div>
+  <div class="panes" id="panes" data-view="edit" role="tabpanel" aria-labelledby="lang-es">
+    <section class="pane edit-pane" aria-labelledby="edit-title">
+      <div class="pane-heading edit-heading">
+        <div>
+          <h3 class="pane-title" id="edit-title">Editar contenido</h3>
+          <p class="fine muted">Prepara el texto en el idioma seleccionado.</p>
+        </div>
+        <button type="button" class="translate-action" id="translate" hidden>
+          <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#translate-icon"/></svg>
+          <span></span>
+        </button>
+      </div>
+      <div class="stale fine" id="stale" hidden>
+        <p><strong>El perfil cambió desde la última revisión.</strong> Comprueba si el texto de este idioma sigue vigente.</p>
+        <button type="button" id="review">Marcar como revisado</button>
+      </div>
+      <div class="fields" id="fields"></div>
+    </section>
+    <section class="pane preview-pane" aria-labelledby="preview-title">
+      <div class="pane-heading">
+        <h3 class="pane-title" id="preview-title">Vista previa</h3>
+        <p class="fine muted">Copia cada bloque y pégalo en su sección de LinkedIn.</p>
+      </div>
+      <div class="preview-cards" id="preview"></div>
+    </section>
+  </div>
+  <footer class="editor-footer">
+    <span class="feedback fine" id="feedback" role="status"></span>
+    <div class="footer-actions">
+      <button type="button" id="cancel">Cancelar</button>
+      <button type="button" class="primary" id="save" disabled>Guardar cambios</button>
+    </div>
+  </footer>
+</dialog>
+
+<dialog class="ai-dialog" id="confirm-ia" aria-labelledby="confirm-ia-title">
+  <header class="ai-header">
+    <div>
+      <h2 id="confirm-ia-title">Generar con IA</h2>
+      <p class="fine muted" id="ia-target"></p>
+    </div>
+    <button type="button" class="icon-button" id="close-ia" aria-label="Cerrar generación" autofocus><svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#close-icon"/></svg></button>
+  </header>
+  <form id="ai-form" novalidate>
+    <div class="pane ai-body">
+      <div id="ai-selection"></div>
+      <p id="ai-selector-unavailable" class="fine field-error" hidden>El selector compartido requiere compilar la maqueta.</p>
+      <div class="profile-choice">
+        <label class="check"><input type="checkbox" id="ai-context" checked> Utilizar datos del perfil</label>
+        <span class="help-anchor" id="context-help-anchor">
+          <button type="button" class="icon-button help" id="context-help" aria-label="Qué datos se utilizan" aria-describedby="context-tip">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">
+              <circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path>
+            </svg>
+          </button>
+          <span id="context-tip" class="fine help-tip" role="tooltip" hidden>Usa el cargo, resumen, tecnologías y contribuciones profesionales de este perfil. Excluye datos de contacto y enlaces.</span>
+        </span>
+      </div>
+      <fieldset class="ai-group">
+        <legend>Instrucciones para la IA</legend>
+        <div class="prompt-switch" role="group" aria-label="Tipo de prompt">
+          <button type="button" data-prompt="default" aria-pressed="true">Predeterminado</button>
+          <button type="button" data-prompt="own" aria-pressed="false">Propio</button>
+          <button type="button" data-prompt="mixed" aria-pressed="false">Mixto</button>
+        </div>
+        <p class="fine muted" id="prompt-note"></p>
+        <div id="prompt-edit" hidden>
+          <label for="prompt-text" class="prompt-head fine">Prompt</label>
+          <textarea id="prompt-text" rows="3" aria-describedby="prompt-note" lang="es"></textarea>
+        </div>
+      </fieldset>
+      <div id="ai-link"></div>
+      <div class="ai-group">
+        <div class="prompt-head">
+          <label for="result-text"><strong>Resultado</strong></label>
+          <div class="result-actions">
+            <span class="fine muted" id="result-count"></span>
+            <button type="submit" id="generate" aria-describedby="generation-note" disabled>
+              <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><use href="#spark-icon"/></svg>
+              <span class="spinner" aria-hidden="true" hidden></span>
+              <span id="generate-label">Generar</span>
+            </button>
+          </div>
+        </div>
+        <textarea id="result-text" rows="3" placeholder="El resultado aparecerá después de generar." disabled></textarea>
+        <p class="fine field-error" id="result-error" hidden></p>
+        <p class="fine muted link-append" id="result-link" hidden></p>
+        <p class="fine muted generation-note" id="generation-note">Generación simulada. En el producto consume uso de la conexión.</p>
+      </div>
+    </div>
+    <div class="editor-footer">
+      <p id="ai-status" class="fine feedback" role="status" tabindex="-1"></p>
+      <div class="footer-actions">
+        <button type="button" class="primary" id="use-result" disabled>Guardar</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="small-dialog" id="replace-translation" aria-labelledby="replace-translation-title" aria-describedby="replace-translation-description">
+  <h2 id="replace-translation-title"></h2>
+  <p class="muted" id="replace-translation-description"></p>
+  <form method="dialog" class="small-actions">
+    <button type="submit" value="cancel" autofocus>Cancelar</button>
+    <button type="submit" value="replace" class="primary">Traducir y reemplazar</button>
+  </form>
+</dialog>
+
+<dialog class="small-dialog" id="remove-language" aria-labelledby="remove-language-title" aria-describedby="remove-language-description">
+  <h2 id="remove-language-title">¿Quitar este idioma?</h2>
+  <p class="muted" id="remove-language-description"></p>
+  <form method="dialog" class="small-actions">
+    <button type="submit" value="stay" autofocus>Conservar idioma</button>
+    <button type="submit" value="remove" class="danger">Quitar idioma</button>
+  </form>
+</dialog>
+
+<dialog class="small-dialog" id="discard" aria-labelledby="discard-title" aria-describedby="discard-description">
+  <h2 id="discard-title">¿Cerrar el editor?</h2>
+  <p class="muted" id="discard-description"></p>
+  <form method="dialog" class="small-actions">
+    <button type="submit" value="stay" autofocus>Seguir editando</button>
+    <button type="submit" value="discard" class="danger">Cerrar editor</button>
+  </form>
+</dialog>
+
+<dialog class="small-dialog manual-copy" id="manual-copy" aria-labelledby="copy-title">
+  <h2 id="copy-title">Copia manual</h2>
+  <p class="fine muted">Selecciona el texto y usa la opción de copiar de tu dispositivo.</p>
+  <label class="sr-only" for="copy-text">Texto listo para copiar</label>
+  <textarea id="copy-text" readonly autofocus></textarea>
+  <form method="dialog" class="small-actions"><button type="submit">Cerrar</button></form>
+</dialog>
+<script src="../../../output/linkedin-mockup/selector.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const editor = $("editor");
+  const aiDialog = $("confirm-ia");
+  const scenario = $("scenario");
+  const query = new URLSearchParams(location.search);
+  const languages = ["es", "en"];
+  const languageName = { es: "Español", en: "Inglés" };
+  const otherLanguage = (item) => item === "es" ? "en" : "es";
+  const fields = {
+    headline: { label: "Titular", limit: 220, hint: "Cargo, enfoque y tecnologías principales." },
+    about: { label: "Acerca de", limit: 2600, hint: "Resumen profesional para tu perfil." },
+  };
+  const blankLink = () => ({ enabled: false, label: "", url: "" });
+  const blankVariant = () => ({ headline: "", about: "", link: blankLink() });
+  const sample = {
+    es: {
+      headline: "Ingeniera de software | Plataformas web y APIs | TypeScript, React, PostgreSQL",
+      about: "Diseño y mantengo aplicaciones web y APIs. Trabajo con TypeScript, React y PostgreSQL en equipos que valoran los contratos claros y las entregas pequeñas.\n\nMe interesa simplificar procesos operativos con interfaces accesibles y servicios fáciles de mantener.",
+      link: { enabled: true, label: "Portafolio", url: "https://example.com/valentina" },
+    },
+    en: {
+      headline: "Software engineer | Web platforms and APIs | TypeScript, React, PostgreSQL",
+      about: "I design and maintain web applications and APIs. I work with TypeScript, React, and PostgreSQL on teams that value clear contracts and small releases.\n\nI enjoy simplifying operations through accessible interfaces and maintainable services.",
+      link: { enabled: true, label: "Portfolio", url: "https://example.com/valentina/en" },
+    },
+  };
+  const suggestions = {
+    es: {
+      headline: "Ingeniera de software · Plataformas web y APIs con TypeScript, React, NestJS y PostgreSQL",
+      about: "Construyo plataformas web para simplificar el trabajo operativo. Desarrollo flujos accesibles con React y TypeScript, y sostengo sus APIs con NestJS y PostgreSQL.\n\nUso contratos de datos claros, componentes reutilizables y pruebas de integración para entregar cambios mantenibles.",
+    },
+    en: {
+      headline: "Software engineer · Web platforms and APIs with TypeScript, React, NestJS, and PostgreSQL",
+      about: "I build web platforms that simplify operations. I develop accessible workflows with React and TypeScript and support their APIs with NestJS and PostgreSQL.\n\nI use clear data contracts, reusable components, and integration tests to deliver maintainable changes.",
+    },
+  };
+  const samplesWithoutProfile = {
+    es: { headline: "Ejemplo sin datos del perfil · [cargo] y [especialidad]", about: "Ejemplo sin datos del perfil. Describe aquí el tipo de problema que resuelves y un aporte comprobable." },
+    en: { headline: "Example without profile data · [role] and [specialty]", about: "Example without profile data. Describe the kind of problem you solve and one contribution you can verify." },
+  };
+  const prompts = {
+    headline: "Redacta un titular de LinkedIn para el idioma seleccionado. Empieza por el cargo real y concreta el tipo de trabajo y las tecnologías que la persona ha aplicado. Usa nombres precisos que un reclutador pueda buscar. Conecta cada tecnología con su ámbito de uso cuando aporte claridad. Respeta el límite de 220 caracteres. Evita saturar el titular con palabras clave. No inventes cargos, nivel, certificaciones, experiencia ni resultados. Devuelve sólo el titular.",
+    about: "Redacta un Acerca de de LinkedIn en primera persona y en el idioma seleccionado. Abre con el perfil profesional y el tipo de problema que resuelve. Resume sus contribuciones reales y vincula las tecnologías a lo que hizo en experiencias o proyectos. Usa términos de búsqueda concretos con naturalidad y evita listas de palabras clave. Omite métricas, cargos, logros y credenciales sin respaldo. No incluyas contacto ni enlaces. Respeta el límite de 2600 caracteres. Devuelve sólo el resumen.",
+  };
+  const storage = new Map();
+  const icon = (name) => '<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#' + name + '-icon"/></svg>';
+  const sourceChanged = query.get("perfil") === "actualizado";
+  const storageKey = () => "nodia-cv-linkedin-mockup:" + (
+    scenario.value === "v3" ? "r03:translation" : "r02:" + (scenario.value === "demo" ? "demo" : "account")
+  );
+  const variant = () => draft.content[language];
+  const activeLanguages = () => languages.filter((item) => draft.content[item]);
+  const visibleField = (key) => $("field-" + key);
+  const dirty = () => languages.some((item) => (
+    JSON.stringify(draft.content[item]) !== JSON.stringify(saved.content[item]) || draft.reviewed[item] !== saved.reviewed[item]
+  ));
+  const length = (text) => Array.from(text.trim()).length;
+  let language = "es";
+  let saved;
+  let draft;
+  let removed = new Map();
+  let pendingRemoval;
+  let aiDraft;
+  let helpPinned = false;
+
+  function readSaved() {
+    if (storage.has(storageKey())) return structuredClone(storage.get(storageKey()));
+    try {
+      const raw = localStorage.getItem(storageKey());
+      const data = raw && JSON.parse(raw);
+      if (data?.content && languages.some((item) => data.content[item])) return data;
+    } catch { /* keep the sample usable under file storage restrictions */ }
+    const content = structuredClone(sample);
+    if (query.get("idiomas") === "es") delete content.en;
+    else if (query.get("idiomas") === "en") delete content.es;
+    else if (scenario.value === "v3" && !query.has("idiomas")) {
+      delete content[otherLanguage(query.get("idioma") === "en" ? "en" : "es")];
+    }
+    return { content, reviewed: {} };
+  }
+
+  function message(text = "", kind = "") {
+    $("feedback").textContent = text;
+    $("feedback").dataset.kind = kind;
+  }
+
+  function hyperlinkError(link) {
+    if (!link.enabled) return "";
+    if (!link.label.trim() || !link.url.trim()) return "Ingresa la etiqueta y la URL.";
+    try {
+      const url = new URL(link.url.trim());
+      if (!/^https?:\/\//i.test(link.url.trim()) || !["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error();
+    } catch {
+      return "Usa una URL completa con http:// o https://.";
+    }
+    return "";
+  }
+
+  function hyperlinkText(link) {
+    return link.enabled && !hyperlinkError(link) ? link.label.trim() + ": " + link.url.trim() : "";
+  }
+
+  function withHyperlink(text, link) {
+    const body = text.trim();
+    const line = hyperlinkText(link);
+    if (!line || body === line || body.endsWith("\n" + line)) return body;
+    return body ? body + "\n\n" + line : line;
+  }
+
+  function contentError(item, key) {
+    const limit = fields[key].limit;
+    const value = key === "about" ? withHyperlink(item.about, item.link) : item.headline;
+    return length(value) > limit ? "Reduce el texto a " + limit.toLocaleString("es-CL") + " caracteres." : "";
+  }
+
+  function renderLink(target, id, link, onChange, disabled = false) {
+    target.innerHTML = '<fieldset class="link-options"><legend>Enlace de Acerca de</legend>' +
+      '<label class="check"><input type="checkbox"> Agregar hipervínculo</label>' +
+      '<div class="input-pair"><label>Etiqueta <input type="text" id="' + id + '-label" maxlength="80" aria-describedby="' + id + '-error"></label>' +
+      '<label>URL <input type="url" id="' + id + '-url" inputmode="url" maxlength="2048" placeholder="https://example.com" aria-describedby="' + id + '-error"></label></div>' +
+      '<p class="field-error fine" id="' + id + '-error" hidden></p></fieldset>';
+    const box = target.querySelector('input[type="checkbox"]');
+    const pair = target.querySelector(".input-pair");
+    const label = $(id + "-label");
+    const url = $(id + "-url");
+    const error = $(id + "-error");
+    box.checked = link.enabled;
+    label.value = link.label;
+    url.value = link.url;
+
+    function update() {
+      pair.hidden = !link.enabled;
+      box.disabled = disabled;
+      label.disabled = disabled || !link.enabled;
+      url.disabled = disabled || !link.enabled;
+      error.textContent = hyperlinkError(link);
+      error.hidden = !error.textContent;
+      label.setAttribute("aria-invalid", String(link.enabled && !link.label.trim()));
+      url.setAttribute("aria-invalid", String(link.enabled && !!error.textContent && !!link.label.trim()));
+    }
+
+    function change() {
+      link.enabled = box.checked;
+      link.label = label.value;
+      link.url = url.value;
+      update();
+      onChange();
+    }
+
+    box.addEventListener("change", change);
+    label.addEventListener("input", change);
+    url.addEventListener("input", change);
+    update();
+  }
+
+  function updateSave() {
+    $("save").disabled = !dirty() || Object.values(draft.content).some((item) => (
+      hyperlinkError(item.link) || contentError(item, "headline") || contentError(item, "about")
+    ));
+  }
+
+  function updateField(key) {
+    const item = variant();
+    const value = key === "about" ? withHyperlink(item.about, item.link) : item.headline;
+    const error = contentError(item, key);
+    $("count-" + key).textContent = length(value).toLocaleString("es-CL") + " / " + fields[key].limit.toLocaleString("es-CL");
+    visibleField(key).setAttribute("aria-invalid", String(Boolean(error)));
+    $("error-" + key).textContent = error;
+    $("error-" + key).hidden = !error;
+  }
+
+  function updatePreview() {
+    const item = variant();
+    for (const key of Object.keys(fields)) {
+      const text = key === "about" ? withHyperlink(item.about, item.link) : item.headline.trim();
+      const card = $("preview-" + key);
+      card.querySelector("button").hidden = !text;
+      const paragraph = card.querySelector("p");
+      paragraph.lang = text ? language : "es";
+      paragraph.className = text ? (key === "headline" ? "headline-preview" : "") : "fine muted";
+      paragraph.textContent = text || "Aún no hay texto en este idioma.";
+    }
+  }
+
+  function updateEdit(key) {
+    updateField(key);
+    updatePreview();
+    updateSave();
+    updateTranslationAction();
+    message("Cambios sin guardar");
+  }
+
+  function translationFields(item) {
+    return [
+      ...Object.keys(fields).filter((key) => item[key].trim()),
+      ...(item.link.enabled ? ["link"] : []),
+    ];
+  }
+
+  function updateTranslationAction() {
+    const button = $("translate");
+    const item = variant();
+    button.hidden = scenario.value !== "v3";
+    button.disabled = !translationFields(item).length || Boolean(
+      hyperlinkError(item.link) || contentError(item, "headline") || contentError(item, "about")
+    );
+    button.querySelector("span").textContent = "Traducir al " + languageName[otherLanguage(language)].toLowerCase();
+  }
+
+  function applyExampleTranslation() {
+    if ($("translate").hidden || $("translate").disabled) return;
+    const source = variant();
+    const target = otherLanguage(language);
+    const translated = { ...(draft.content[target] ?? blankVariant()) };
+    for (const key of translationFields(source)) {
+      translated[key] = key === "link"
+        ? { enabled: true, label: sample[target].link.label, url: source.link.url.trim() }
+        : sample[target][key];
+    }
+    if (contentError(translated, "about")) {
+      message("La traducción excede el límite de Acerca de. El borrador sigue disponible.");
+      return;
+    }
+    draft.content[target] = translated;
+    draft.reviewed[target] = false;
+    removed.delete(target);
+    changeLanguage(target);
+    $("lang-" + target).focus();
+    message("Traducción simulada al " + languageName[target].toLowerCase() + ". Revisa el borrador antes de guardar.", "success");
+  }
+
+  function requestTranslation() {
+    const target = otherLanguage(language);
+    const current = draft.content[target];
+    const occupied = current && (
+      current.headline.trim() || current.about.trim() || current.link.label.trim() || current.link.url.trim()
+    );
+    if (!occupied) {
+      applyExampleTranslation();
+      return;
+    }
+    const confirm = $("replace-translation");
+    $("replace-translation-title").textContent = "¿Reemplazar el contenido en " + languageName[target].toLowerCase() + "?";
+    $("replace-translation-description").textContent = "La traducción se aplicará a los campos correspondientes del borrador. Puedes revisarla antes de guardar.";
+    confirm.returnValue = "cancel";
+    confirm.showModal();
+  }
+
+  async function copyText(text, label) {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      message("Copiado · " + label, "success");
+    } catch {
+      $("copy-text").value = text;
+      $("manual-copy").showModal();
+      $("copy-text").select();
+    }
+  }
+
+  function renderEditor({ preserveFocus = false } = {}) {
+    const active = document.activeElement;
+    const activeId = active?.id;
+    const selection = [active?.selectionStart, active?.selectionEnd];
+    const panes = Array.from(document.querySelectorAll("#panes .pane"));
+    const scroll = panes.map((pane) => pane.scrollTop);
+    const fieldBox = $("fields");
+    const preview = $("preview");
+    const item = variant();
+    const scenarioNames = { demo: "Modo demo", v1: "Cuenta", v2: "Cuenta con IA", v3: "Cuenta · Traducción simulada" };
+    $("profile-context").textContent = "Ingeniería de plataformas · " + scenarioNames[scenario.value];
+    $("stale").hidden = !sourceChanged || Boolean(draft.reviewed[language]);
+    fieldBox.replaceChildren();
+    preview.replaceChildren();
+
+    for (const [key, field] of Object.entries(fields)) {
+      const block = document.createElement("div");
+      block.className = "field";
+      const common = ' id="field-' + key + '" aria-describedby="hint-' + key + ' count-' + key + ' error-' + key + '" lang="' + language + '"';
+      const control = key === "headline" ? '<input type="text"' + common + '>' : '<textarea rows="6"' + common + '></textarea>';
+      const generate = ["v2", "v3"].includes(scenario.value) ? '<button type="button" id="ai-' + key + '" class="ai-button">' + icon("spark") +
+        "Generar con IA</button>" : "";
+      block.innerHTML = '<div class="field-head"><label for="field-' + key + '">' + field.label + '</label>' + generate +
+        "</div>" + control + '<div class="field-meta fine muted"><span id="hint-' + key + '">' + field.hint + '</span>' +
+        '<span class="counter" id="count-' + key + '"></span></div><p class="field-error fine" id="error-' + key + '" hidden></p>';
+      const input = block.querySelector("#field-" + key);
+      input.value = item[key];
+      input.addEventListener("input", () => {
+        item[key] = input.value;
+        updateEdit(key);
+      });
+      const ai = block.querySelector(".ai-button");
+      if (ai) {
+        ai.setAttribute("aria-label", ai.textContent + " · " + field.label);
+        ai.addEventListener("click", () => openAi(key));
+      }
+      fieldBox.append(block);
+      if (key === "about") {
+        const link = document.createElement("div");
+        fieldBox.append(link);
+        renderLink(link, "profile-link", item.link, () => updateEdit("about"));
+      }
+
+      const card = document.createElement("section");
+      card.className = "preview-card";
+      card.id = "preview-" + key;
+      card.innerHTML = '<div class="card-head"><h4>' + field.label + '</h4><button type="button" class="copy-button">' +
+        icon("copy") + 'Copiar</button></div><p></p>';
+      const copy = card.querySelector("button");
+      const label = field.label + " · " + languageName[language];
+      copy.setAttribute("aria-label", "Copiar " + label);
+      copy.addEventListener("click", () => copyText(key === "about" ? withHyperlink(item.about, item.link) : item[key].trim(), label));
+      preview.append(card);
+    }
+
+    for (const key of Object.keys(fields)) updateField(key);
+    updatePreview();
+    updateSave();
+    updateTranslationAction();
+    if (preserveFocus) {
+      panes.forEach((pane, index) => { pane.scrollTop = scroll[index]; });
+      const control = activeId && $(activeId);
+      if (control && !control.disabled) {
+        control.focus({ preventScroll: true });
+        if (typeof selection[0] === "number") control.setSelectionRange(...selection);
+      }
+    }
+  }
+
+  function changeLanguage(next) {
+    language = next;
+    const items = activeLanguages();
+    $("language-tabs").classList.toggle("has-removal", items.length === 2);
+    $("language-removal").hidden = items.length !== 2;
+    for (const tab of document.querySelectorAll("[data-lang]")) {
+      const selected = tab.dataset.lang === language;
+      tab.hidden = !items.includes(tab.dataset.lang);
+      tab.setAttribute("aria-selected", String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    }
+    const missing = languages.find((item) => !items.includes(item));
+    $("add-language").hidden = !missing;
+    $("add-language").querySelector("span").textContent = missing ? "Agregar " + languageName[missing] : "";
+    $("panes").setAttribute("aria-labelledby", "lang-" + language);
+    renderEditor();
+    for (const pane of document.querySelectorAll("#panes .pane")) pane.scrollTop = 0;
+  }
+
+  function setView(view) {
+    $("panes").dataset.view = view;
+    for (const button of document.querySelectorAll(".mobile-switch button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.view === view));
+    }
+  }
+
+  function openEditor() {
+    saved = readSaved();
+    draft = structuredClone(saved);
+    removed = new Map();
+    message();
+    setView(query.get("vista") === "preview" ? "preview" : "edit");
+    const requested = query.get("idioma") === "en" ? "en" : "es";
+    changeLanguage(draft.content[requested] ? requested : activeLanguages()[0]);
+    editor.showModal();
+  }
+
+  function requestClose() {
+    if (dirty()) {
+      $("discard-description").textContent = "Perderás los cambios que aún no guardaste.";
+      $("discard").showModal();
+      return;
+    }
+    editor.close();
+  }
+
+  function requestLanguageRemoval(next) {
+    if (activeLanguages().length < 2) return;
+    pendingRemoval = next;
+    $("remove-language-description").textContent = "Si guardas, se eliminarán Titular, Acerca de y el enlace de " + languageName[next] + ".";
+    $("remove-language").showModal();
+  }
+
+  function finishLanguageRemoval() {
+    const removal = $("remove-language");
+    if (removal.returnValue === "remove" && pendingRemoval && draft.content[pendingRemoval]) {
+      const key = pendingRemoval;
+      removed.set(key, { content: draft.content[key], reviewed: draft.reviewed[key] });
+      delete draft.content[key];
+      delete draft.reviewed[key];
+      changeLanguage(language === key ? activeLanguages()[0] : language);
+      $("add-language").focus();
+      message("Idioma quitado del borrador. Guarda para confirmar.");
+    }
+    pendingRemoval = null;
+    removal.returnValue = "";
+  }
+
+  function addLanguage() {
+    const missing = languages.find((item) => !draft.content[item]);
+    if (!missing) return;
+    const previous = removed.get(missing);
+    draft.content[missing] = previous?.content || blankVariant();
+    if (previous?.reviewed) draft.reviewed[missing] = true;
+    removed.delete(missing);
+    changeLanguage(missing);
+    $("lang-" + missing).focus();
+    message(dirty() ? "Cambios sin guardar" : "");
+  }
+
+  function saveEditor() {
+    const snapshot = structuredClone(draft);
+    for (const item of Object.values(snapshot.content)) {
+      item.headline = item.headline.trim();
+      item.about = item.about.trim();
+      item.link.label = item.link.label.trim();
+      item.link.url = item.link.url.trim();
+      if (!item.link.enabled) item.link = blankLink();
+    }
+    storage.set(storageKey(), snapshot);
+    try { localStorage.setItem(storageKey(), JSON.stringify(snapshot)); } catch { /* keep the saved sample in memory */ }
+    saved = snapshot;
+    draft = structuredClone(snapshot);
+    removed.clear();
+    $("outer-status").textContent = "Cambios guardados en la maqueta.";
+    editor.close();
+  }
+
+  function selectorTheme() {
+    return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  }
+
+  let modelSelector = null;
+
+  function openAi(key) {
+    aiDraft = {
+      key, language, selection: null, selectionDirty: false,
+      useProfile: true, strategy: "default", own: "", mixed: prompts[key],
+      result: "", resultUsesProfile: true, status: "configure",
+      link: structuredClone(variant().link),
+    };
+    $("ia-target").textContent = fields[key].label + " · " + languageName[language] + " · Ingeniería de plataformas";
+    helpPinned = false;
+    showContextHelp(false);
+    $("prompt-text").style.height = "";
+    aiDialog.showModal();
+    const mountSelector = window.mountLinkedInMockupSelector;
+    $("ai-selector-unavailable").hidden = typeof mountSelector === "function";
+    if (typeof mountSelector === "function") {
+      modelSelector = mountSelector($("ai-selection"), {
+        portalContainer: aiDialog,
+        theme: selectorTheme(),
+        onApply(selection) {
+          if (!aiDraft) return;
+          aiDraft.selection = selection;
+          aiDraft.selectionDirty = false;
+          updateAiActions();
+        },
+        onDirtyChange(dirty) {
+          if (!aiDraft) return;
+          aiDraft.selectionDirty = dirty;
+          updateAiActions();
+        },
+      });
+    }
+    renderAi();
+    aiDialog.querySelector(".ai-body").scrollTop = 0;
+  }
+
+  function selectedPrompt() {
+    return aiDraft.strategy === "default" ? "" : aiDraft[aiDraft.strategy];
+  }
+
+  function renderAi() {
+    const running = aiDraft.status === "running";
+    $("ai-selection").inert = running;
+    modelSelector?.update({ selection: aiDraft.selection, locked: running, theme: selectorTheme() });
+    aiDialog.querySelector(".ai-body").setAttribute("aria-busy", String(running));
+    $("close-ia").disabled = running;
+    $("context-help").disabled = running;
+    $("ai-context").checked = aiDraft.useProfile;
+    $("ai-context").disabled = running;
+    if (running) {
+      helpPinned = false;
+      showContextHelp(false);
+    }
+    for (const button of document.querySelectorAll("[data-prompt]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.prompt === aiDraft.strategy));
+      button.disabled = running;
+    }
+    $("prompt-edit").hidden = aiDraft.strategy === "default";
+    $("prompt-note").textContent = {
+      default: "Nodia redacta con las instrucciones de este campo y el contexto profesional.",
+      own: "Escribe tus instrucciones. El resultado seguirá el idioma indicado arriba.",
+      mixed: "Ajusta las instrucciones de Nodia para este campo.",
+    }[aiDraft.strategy];
+    const prompt = $("prompt-text");
+    prompt.rows = aiDraft.strategy === "mixed" ? 6 : 3;
+    prompt.value = selectedPrompt();
+    prompt.disabled = running;
+    const result = $("result-text");
+    result.lang = aiDraft.language;
+    result.value = aiDraft.result;
+    result.disabled = aiDraft.status !== "ready";
+    result.rows = aiDraft.key === "headline" ? 2 : 4;
+    $("generate").querySelector("svg").toggleAttribute("hidden", running);
+    $("generate").querySelector(".spinner").hidden = !running;
+    $("generate-label").textContent = running ? "Generando…" : aiDraft.status === "ready" ? "Generar de nuevo" : "Generar";
+    $("ai-link").replaceChildren();
+    if (aiDraft.key === "about") renderLink($("ai-link"), "result-link-fields", aiDraft.link, updateAiActions, aiDraft.status === "running");
+    updateAiActions();
+  }
+
+  function updateAiActions() {
+    const status = aiDraft.status;
+    const defaultNeedsProfile = aiDraft.strategy === "default" && !aiDraft.useProfile;
+    const needsPrompt = aiDraft.strategy !== "default" && !selectedPrompt().trim();
+    const promptTooLong = length(selectedPrompt()) > 6000;
+    $("generate").disabled = status === "running" || defaultNeedsProfile || needsPrompt ||
+      promptTooLong || !aiDraft.selection || aiDraft.selectionDirty ||
+      (aiDraft.key === "about" && Boolean(hyperlinkError(aiDraft.link)));
+    const proposed = { [aiDraft.key]: aiDraft.result, link: aiDraft.link };
+    const error = status === "ready" ? contentError(proposed, aiDraft.key) : "";
+    $("use-result").disabled = status !== "ready" || !aiDraft.result.trim() ||
+      Boolean(error || (aiDraft.key === "about" && hyperlinkError(aiDraft.link)));
+    $("result-error").hidden = !error;
+    $("result-error").textContent = error;
+    const suffix = aiDraft.key === "about" && status === "ready" ? hyperlinkText(aiDraft.link) : "";
+    $("result-link").hidden = !suffix;
+    $("result-link").textContent = suffix;
+    const resultValue = aiDraft.key === "about" ? withHyperlink(aiDraft.result, aiDraft.link) : aiDraft.result;
+    $("result-count").textContent = status === "ready" ? length(resultValue).toLocaleString("es-CL") + " / " + fields[aiDraft.key].limit.toLocaleString("es-CL") : "";
+    $("ai-status").textContent = status === "running" ? "Generación en curso. Los controles se desbloquean al terminar." :
+      defaultNeedsProfile ? "Activa los datos del perfil o escribe tus instrucciones con Propio o Mixto." :
+      promptTooLong ? "El prompt admite hasta 6.000 caracteres." :
+      status === "ready" && !aiDraft.resultUsesProfile ? "Ejemplo simulado sin datos del perfil. Reemplázalo con tus hechos antes de guardarlo." :
+      status === "ready" ? "Puedes editar el resultado o generar de nuevo." : "";
+  }
+
+  function showContextHelp(visible) {
+    $("context-tip").hidden = !visible || aiDraft?.status === "running";
+  }
+
+  function closeAiDialog() {
+    aiDraft = null;
+    modelSelector?.destroy();
+    modelSelector = null;
+    aiDialog.close();
+  }
+
+  function requestAiClose() {
+    if (!aiDraft || aiDraft.status === "running") return;
+    const key = aiDraft.key;
+    closeAiDialog();
+    renderEditor({ preserveFocus: true });
+    $("ai-" + key).focus({ preventScroll: true });
+  }
+
+  function startGeneration(event) {
+    event.preventDefault();
+    if (!aiDraft || aiDraft.status === "running" || $("generate").disabled) return;
+    const attempt = aiDraft;
+    const useProfile = attempt.useProfile;
+    attempt.status = "running";
+    renderAi();
+    $("ai-status").focus();
+    window.setTimeout(() => {
+      if (aiDraft !== attempt || !aiDialog.open) return;
+      const samples = useProfile ? suggestions : samplesWithoutProfile;
+      attempt.result = samples[attempt.language][attempt.key];
+      attempt.resultUsesProfile = useProfile;
+      attempt.status = "ready";
+      renderAi();
+      $("result-text").focus();
+    }, 3000);
+  }
+
+  function useResult() {
+    if (!aiDraft || $("use-result").disabled) return;
+    const { key } = aiDraft;
+    const target = draft.content[aiDraft.language];
+    target[key] = aiDraft.result;
+    if (key === "about") target.link = structuredClone(aiDraft.link);
+    closeAiDialog();
+    renderEditor();
+    visibleField(key).focus();
+    message("Resultado incorporado al borrador. Guarda para conservarlo.");
+  }
+
+  $("open").addEventListener("click", openEditor);
+  $("open-mobile").addEventListener("click", () => {
+    const disclosure = $("mobile-profile-actions");
+    disclosure.open = false;
+    disclosure.querySelector("summary").focus();
+    openEditor();
+  });
+  $("mobile-profile-actions").addEventListener("keydown", (event) => {
+    const disclosure = $("mobile-profile-actions");
+    if (event.key === "Escape" && disclosure.open) {
+      disclosure.open = false;
+      disclosure.querySelector("summary").focus();
+    }
+  });
+  $("cancel").addEventListener("click", requestClose);
+  $("close").addEventListener("click", requestClose);
+  editor.addEventListener("cancel", (event) => { event.preventDefault(); requestClose(); });
+  editor.addEventListener("close", () => {
+    if (aiDialog.open) closeAiDialog();
+  });
+  $("discard").addEventListener("close", () => {
+    if ($("discard").returnValue === "discard") editor.close();
+    $("discard").returnValue = "";
+  });
+  $("remove-language").addEventListener("close", finishLanguageRemoval);
+  $("theme").addEventListener("click", () => {
+    const dark = document.documentElement.dataset.theme !== "dark";
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    $("theme").setAttribute("aria-pressed", String(dark));
+    $("theme").textContent = dark ? "Tema claro" : "Tema oscuro";
+  });
+  $("save").addEventListener("click", saveEditor);
+  $("review").addEventListener("click", () => {
+    draft.reviewed[language] = true;
+    $("stale").hidden = true;
+    visibleField("headline").focus();
+    message("Idioma marcado como revisado. Guarda los cambios para confirmar.");
+    updateSave();
+  });
+  $("add-language").addEventListener("click", addLanguage);
+  $("translate").addEventListener("click", requestTranslation);
+  $("replace-translation").addEventListener("close", (event) => {
+    if (event.currentTarget.returnValue === "replace") applyExampleTranslation();
+  });
+  for (const button of document.querySelectorAll("[data-remove]")) {
+    button.addEventListener("click", () => requestLanguageRemoval(button.dataset.remove));
+  }
+  for (const tab of document.querySelectorAll("[data-lang]")) {
+    tab.addEventListener("click", () => changeLanguage(tab.dataset.lang));
+    tab.addEventListener("keydown", (event) => {
+      if (!["Home", "End", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      const active = activeLanguages();
+      const next = event.key === "Home" ? active[0] : event.key === "End" ? active.at(-1) :
+        active.find((item) => item !== language) || language;
+      changeLanguage(next);
+      $("lang-" + language).focus();
+    });
+  }
+  for (const button of document.querySelectorAll(".mobile-switch button")) {
+    button.addEventListener("click", () => setView(button.dataset.view));
+  }
+  for (const button of document.querySelectorAll("[data-prompt]")) {
+    button.addEventListener("click", () => {
+      aiDraft.strategy = button.dataset.prompt;
+      $("prompt-text").style.height = "";
+      renderAi();
+      if (aiDraft.strategy !== "default") $("prompt-text").focus();
+    });
+  }
+  $("prompt-text").addEventListener("input", () => {
+    aiDraft[aiDraft.strategy] = $("prompt-text").value;
+    updateAiActions();
+  });
+  $("result-text").addEventListener("input", () => {
+    aiDraft.result = $("result-text").value;
+    updateAiActions();
+  });
+  $("ai-context").addEventListener("change", () => {
+    aiDraft.useProfile = $("ai-context").checked;
+    updateAiActions();
+  });
+  const help = $("context-help");
+  const helpAnchor = $("context-help-anchor");
+  helpAnchor.addEventListener("pointerenter", event => {
+    if (event.pointerType !== "touch") showContextHelp(true);
+  });
+  helpAnchor.addEventListener("pointerleave", () => {
+    if (!helpPinned && document.activeElement !== help) showContextHelp(false);
+  });
+  help.addEventListener("focus", () => showContextHelp(true));
+  help.addEventListener("blur", () => {
+    helpPinned = false;
+    showContextHelp(false);
+  });
+  help.addEventListener("click", () => {
+    helpPinned = !helpPinned;
+    showContextHelp(helpPinned);
+  });
+  aiDialog.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !$("context-tip").hidden) {
+      event.preventDefault();
+      event.stopPropagation();
+      helpPinned = false;
+      showContextHelp(false);
+    }
+  });
+  $("close-ia").addEventListener("click", requestAiClose);
+  aiDialog.addEventListener("cancel", (event) => { event.preventDefault(); requestAiClose(); });
+  $("ai-form").addEventListener("submit", startGeneration);
+  $("use-result").addEventListener("click", useResult);
+
+  const requestedScenario = query.get("escenario");
+  const explicitScenario = ["v1", "v2", "v3", "demo"].includes(requestedScenario);
+  scenario.value = explicitScenario ? requestedScenario : "v3";
+  if (query.get("tema") === "oscuro") $("theme").click();
+  if (query.get("abrir") === "1" || (!explicitScenario && !query.has("abrir"))) {
+    const mobile = window.matchMedia("(max-width: 599px)").matches;
+    const trigger = mobile ? $("mobile-profile-actions").querySelector("summary") : $("open");
+    trigger.focus({ preventScroll: true });
+    openEditor();
+  }
+</script>
+</body>
+</html>

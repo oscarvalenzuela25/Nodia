@@ -1,5 +1,19 @@
 # Especificación del MVP — Nodia
 
+**Nodia CV, contenido de LinkedIn — 2026-12-18.** V1 y V2 publicadas.
+Desde Perfiles se puede editar y copiar Titular y Acerca de en ES/EN
+en cuenta y demo. Las cuentas pueden generar por campo y editar el
+resultado antes de guardar.
+[Plan123 y maqueta](123-nodia-cv-linkedin-content-plan.md) · [QA V1](../evidence/nodia-cv-linkedin-v1-local-20261217.md) ·
+[QA V2 controlado](../evidence/nodia-cv-linkedin-v2-local-20261217.md) ·
+[QA V2 real](../evidence/nodia-cv-linkedin-v2-real-20261218.md) ·
+[Entregas](../evidence/nodia-cv-linkedin-delivery-20261218.md).
+
+**Revisión de productos con OCR — 2026-12-16.** La revisión usa borradores
+personales con nombre y confirma productos por fila. El registro manual del
+documento queda en Facturas.
+[Plan122](122-invoice-ocr-manual-drafts-plan.md).
+
 **Nodia CV — idiomas, edición y enlace público, 2026-12-10.**
 Perfiles y CV generales usan las variantes ES/EN guardadas. Las ofertas
 permiten elegir un idioma o ambos. La biblioteca duplica, edita y
@@ -780,6 +794,11 @@ despliegue por esta entrega. [Evidencia](../evidence/teacher-ai-selection-first-
 [Upgrade adaptativo101](101-nodia-teacher-adaptive-upgrade-plan.md) R05 y [plan102](102-nodia-teacher-phased-implementation-and-final-qa.md) R04: construcción F0–F9 y QA55/55 cerrados para Windows/API key exacta, con18POST reales,47ítems revisados y restore de laboratorio. [Matriz R02](../evidence/teacher-upgrade-acceptance-20261111-r02.md) y [recibo](../evidence/teacher-upgrade-local-20261111-r02.json) conservan ese alcance. Continuación: ServerR14/ClientR41 adoptados en la VM de development, con autenticación Google normal y recorrido SQL desde la UI comprobados para la selección OpenAI Agentic configurada. Diagnóstico, evidencia por objetivo, propuesta/material, ayuda anclada, práctica y final quedaron registrados; el respaldo final posterior al QA pasó restauración de DB/configuración; la comprobación operativa y recarga de UI tras reanudar servicios pasaron. [Evidencia VM](../evidence/teacher-upgrade-development-vm-20261111-r01.json). Práctica12/14 y final40/40 son resultados del programa de QA, sin eficacia humana ni55nuevos criterios VM. Sin transferencia de aceptaciones o promoción a master. ADR098 sigue propuesto; fichas draft/partial/unregistered/approval:null, sin publicación. Los gates V1/Agentic de96 conservan su alcance.
 
 ## Interfaz y rendimiento
+
+[Plan 121 · Migración editorial de Nodia DB y Nodia base](121-editorial-ui-migration-plan.md)
+documenta el sistema visual y los cambios por vista, pestaña, modal y drawer.
+El primer paso es levantar la línea base del editor de Nodia DB antes de
+migrar el tema y las superficies de Nodia base.
 
 **Evolución UX/UI de NodiaAI — implementación local2026-11-15:**
 [Plan107§11](107-nodia-ai-ux-ui-upgrade-plan.md#11-implementación-local-solicitada-en-la-misma-rama--2026-11-15)

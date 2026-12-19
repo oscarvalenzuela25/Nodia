@@ -45,7 +45,9 @@ export const MainContainer = styled("main", {
 
 export const PageContent = styled("div", { shouldForwardProp: prop => prop !== "mobileNavigation" })<{ mobileNavigation?: boolean }>(({ theme, mobileNavigation }) => ({
   flexGrow: 1,
-  padding: theme.spacing(2),
+  "--nodia-page-gutter": theme.spacing(2),
+  paddingBlock: theme.spacing(2),
+  paddingInline: "var(--nodia-page-gutter)",
   ...(mobileNavigation ? {
     paddingBottom: `calc(${theme.spacing(2)} + var(--nodia-dock-reserve, ${MOBILE_NAV_RESERVED_HEIGHT}))`,
   } : {}),
@@ -62,11 +64,9 @@ export const PageContent = styled("div", { shouldForwardProp: prop => prop !== "
     "& [data-route-guard] > :not([data-route-view])": { flexShrink: 0 },
   },
   [theme.breakpoints.up("sm")]: {
-    paddingLeft: theme.spacing(3),
-    paddingRight: theme.spacing(3),
+    "--nodia-page-gutter": theme.spacing(3),
   },
   [theme.breakpoints.up("md")]: {
-    paddingLeft: theme.spacing(4),
-    paddingRight: theme.spacing(4),
+    "--nodia-page-gutter": theme.spacing(4),
   },
 }));

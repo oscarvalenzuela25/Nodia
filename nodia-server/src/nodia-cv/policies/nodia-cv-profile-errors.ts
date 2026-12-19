@@ -8,6 +8,8 @@ const cvErrorStatuses = {
   profile_too_large: 413,
   profile_not_found: 404,
   stale_profile: 409,
+  invalid_linkedin_content: 400,
+  stale_linkedin_content: 409,
   request_key_conflict: 409,
   request_closed: 410,
 } as const;

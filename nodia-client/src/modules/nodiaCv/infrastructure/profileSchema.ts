@@ -11,7 +11,7 @@ const limitRows = "nodiaCv:validation.rows";
 const limitLines = "nodiaCv:validation.lines";
 export const profileRowLimit = 25;
 export const profilesPageSize = 10;
-const cvContentLanguageSchema = z.enum(["es", "en"]);
+export const cvContentLanguageSchema = z.enum(["es", "en"]);
 export type CvContentLanguage = z.infer<typeof cvContentLanguageSchema>;
 
 const lengthLimited = (schema: z.ZodString, max: number) =>

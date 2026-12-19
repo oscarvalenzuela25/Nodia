@@ -6,6 +6,7 @@ import { createNodiaAiConversationBodyParser } from './nodia-ai-conversation/nod
 import { NODIA_AI_RUNTIME_POLICY, type NodiaAiRuntimePolicy } from './nodia-ai-runtime/config/runtime-policy.js';
 import { providerImportBodyParser } from './provider/provider-import-body-parser.js';
 import { rentalBodyParser } from './rental-common/rental-body-parser.js';
+import { invoiceOcrDraftBodyParser, INVOICE_OCR_DRAFT_HTTP_PATH } from './invoice/invoice-ocr-draft-body-parser.js';
 import { readAuthConfig } from './auth/auth.config.js';
 import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
@@ -52,6 +53,7 @@ async function bootstrap() {
   app.use('/api/v1/rental', rentalBodyParser);
   app.use('/api/v1/teacher', teacherBodyParser);
   app.use(NODIA_CV_HTTP_PATH, nodiaCvBodyParser);
+  app.use(INVOICE_OCR_DRAFT_HTTP_PATH, invoiceOcrDraftBodyParser);
   app.use([ECOMMERCE_DRAFT_HTTP_PATH, ECOMMERCE_LISTINGS_HTTP_PATH], ecommerceDraftBodyParser);
   app.use(['/api/v1/providers/import', '/api/v1/provider/import'], providerImportBodyParser);
   app.use('/api/v1/nodia-ai', createNodiaAiConversationBodyParser(app.get<NodiaAiRuntimePolicy>(NODIA_AI_RUNTIME_POLICY).admission.http_json_bytes));
