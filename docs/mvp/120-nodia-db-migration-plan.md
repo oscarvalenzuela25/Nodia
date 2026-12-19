@@ -596,6 +596,15 @@ validaciones existentes de relaciones. Escape cancela la interacción
 y el siguiente intento empieza desde el gesto nuevo. La ayuda de la
 columna deja espacio para alcanzar los puntos al hacer zoom.
 
+### Favicon de Nodia DB — 2026-12-18
+
+La pestaña del navegador distingue Nodia DB con las letras **DB**,
+el degradado de Nodia y un fondo transparente. El PNG de 32 × 32 px
+se sirve como archivo en desarrollo y se incrusta en el HTML del build.
+La comprobación local confirmó que el archivo de salida y el icono
+incrustado coinciden con el PNG del candidato. El mockup muestra
+su lectura a 16 px en pestañas claras y oscuras.
+
 ## 6. CI/CD a Cloudflare
 
 ### 6.1. Contrato de CI y CD

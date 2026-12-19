@@ -142,3 +142,103 @@ para copiar. La publicación habilitó la generación para cuentas.
 [QA controlado](../evidence/nodia-cv-linkedin-v2-local-20261217.md) ·
 [QA real](../evidence/nodia-cv-linkedin-v2-real-20261218.md) ·
 [Publicación V2](../evidence/nodia-cv-linkedin-delivery-20261218.md#publicación-v2).
+
+## 5. V3 · Traducción ES/EN del borrador
+
+El 2026-12-18 el usuario aceptó la maqueta e indicó implementar la
+traducción, confirmar si el destino tiene contenido y bloquear el editor
+desde el comienzo de la operación.
+
+En **Contenido para LinkedIn**, mostrar **Traducir al inglés** o **Traducir
+al español** junto a **Editar contenido**. El idioma de origen es la pestaña
+activa del contenido. La acción requiere sesión, titularidad del perfil y
+acceso a Nodia CV. En demo se mantiene el editor manual.
+
+- Traducir los campos que tengan contenido en el borrador de origen,
+  incluidos los cambios sin guardar. Usar únicamente el Titular, el
+  Acerca de y la etiqueta de enlace activa. Conservar la URL original
+  fuera de la inferencia. Mantener los campos del destino sin equivalente
+  en el origen. Deshabilitar la acción si el origen está vacío o es inválido.
+- Con una conexión y selección confirmadas, un clic inicia la traducción
+  si los campos de destino están vacíos. Si el idioma falta, crearlo al
+  recibir una salida válida. Si el destino tiene contenido editado o
+  guardado, mostrar la confirmación antes del despacho. Abrir el idioma
+  destino con el resultado editable en el
+  borrador. **Guardar cambios** persiste mediante el contrato de V1.
+- La referencia de Codex es un turno que recibe el texto explícito,
+  conserva sus hechos y devuelve el idioma pedido con la selección
+  elegida. Codex 0.173.0 completó los primeros turnos de dos hilos
+  efímeros con selección exacta en Medio. `gpt-6.3-astra` tradujo
+  Titular, Acerca de y etiqueta de ES a EN, y `gpt-6.2-astra` de EN a ES.
+  Ambas selecciones se descubrieron mediante `model/list`. En Nodia V3
+  se añade un destino editable, límites por campo y
+  confirmación si se reemplaza contenido. El primer uso debe permitir
+  configurar conexión, modo, modelo y esfuerzo en el selector de CV y
+  confirmar qué texto se envía y el uso de la conexión. Aplicar esa
+  selección desde el primer intento, según [Plan91](91-ai-provider-onboarding-verification.md).
+- Ejecutar una sola inferencia estructurada para el conjunto de campos
+  presentes. Reusar autorización, presupuesto, ledger, cierre de
+  transporte y recuperación del runtime de CV. Validar el idioma solicitado,
+  la estructura y los límites de V1, incluido Acerca de con el enlace
+  adjunto. Capturar la intención y el borrador de destino en el despacho.
+  Ante error, cierre de sesión o cambio de la fuente o del destino,
+  conservar ambos borradores y gestionar resultados inciertos por la
+  referencia original. Aplicar todos los campos juntos al validar la respuesta.
+- Bloquear el modal, el cambio de idioma, el guardado y la navegación
+  interna durante preparación, admisión, observación activa y aplicación.
+  Escape, la X y el clic fuera conservan el editor abierto. Ante un
+  estado incierto, devolver el control de edición y ofrecer **Consultar
+  estado** por la clave original.
+
+### Contrato técnico
+
+El POST privado `/api/v1/nodia-cv/profiles/:id/linkedin-translations`
+recibe la selección, la revisión del perfil, la revisión guardada de
+LinkedIn, el idioma de origen, los campos presentes, la huella del
+borrador y la clave de solicitud. Server determina el idioma opuesto,
+verifica titularidad y revisiones, y admite a la cola compartida con
+presupuesto de un intercambio. La consulta privada `current` o
+`requests/:key` queda limitada al mismo perfil, titular y sesión. La
+traducción usa el contrato de transporte de LinkedIn con
+`cv-linkedin-translation/1` como revisión de instrucciones. La migración
+amplía la custodia JSONB para ese resultado sin cambiar los recibos V2.
+El navegador conserva sólo la referencia y su vencimiento para recuperar
+su propio intento después de una desconexión o reapertura. Antes de
+aplicar, relee la revisión guardada y compara ambos borradores con la
+intención original.
+
+[Maqueta interactiva](../features/nodia-cv/linkedin-mockup.html) con
+resultados de ejemplo, también en móvil. Para probar el sentido inverso
+desde una variante inicial en inglés, abrir la maqueta con
+`?escenario=v3&idioma=en&abrir=1`.
+Edge verificó la maqueta a 1.336 y 390 px, en ambos sentidos, con destino
+ausente y ocupado, cancelación por Escape, guardado y demo.
+
+### Verificación del candidato local
+
+Chromium, Nest, PostgreSQL 16 y Redis aislados recorrieron CV-LI-09 con
+respuestas controladas de OpenAI API key, usando `linkedin-qa-first`
+para ES a EN y `linkedin-qa-second` para EN a ES, ambos en Medio.
+Hubo un despacho por traducción confirmada. Pasaron demo, primer uso,
+cancelación del reemplazo, bloqueo con Escape, URL original, guardado
+explícito y presentación móvil a 390 px. Las integraciones de CV-LI-10
+comprobaron migración, guardas HTTP, aislamiento de recibos, presupuesto,
+sesión y revisión. El worker pasó ambos sentidos con API key controlada.
+En Agentic controlado pasó ES a EN con `fixture-codex-linkedin-first`
+y EN a ES con `fixture-gemini-medium`, ambos en Medio, con un intercambio,
+cierre y ACK. Se retiraron los PostgreSQL y Redis desechables tras la prueba.
+Pasaron los builds y lint de Client y Server, las 4.097 pruebas de Client
+y 70 pruebas focalizadas de Server.
+
+### Inferencia real solicitada
+
+CV-LI-09 pasó en Chrome con una cuenta de QA `super_admin`, el modelo
+`gpt-6.1-terra` y esfuerzo Medio en OpenAI API key, conexión `1`.
+Cada sentido completó un intercambio con cierre local y ACK. La ronda
+comprobó el bloqueo, la confirmación, la URL intacta y el guardado
+explícito. [Recibos y limpieza](../evidence/nodia-cv-linkedin-v3-real-20261218.md).
+
+**Aceptación por entorno.** Verificar CV-LI-09 y CV-LI-10 desde el editor
+autenticado. Registrar por separado la matriz de inferencia real de
+Nodia con primera ejecución por selección y la referencia del harness
+Codex. [QA](../QA/nodiaCV.md#contenido-de-linkedin).

@@ -188,6 +188,9 @@
   .pane-title { font-size: 1.04rem; font-weight: 760; letter-spacing: -.02em; }
   .pane-heading p { margin-top: 4px; }
   .pane-heading { margin-bottom: 14px; }
+  .edit-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+  .translate-action { color: var(--accent-ink); font-size: .84rem; }
+  .translate-action svg { width: 18px; height: 18px; }
   .stale {
     background: var(--warning-bg); color: var(--warning-ink); border: 1px solid var(--warning-line);
     border-radius: 10px; margin-bottom: 14px; padding: 11px; display: grid; gap: 7px;
@@ -338,6 +341,7 @@
     .language-tabs.has-removal button { padding-inline-end: 44px; }
     .language-removal button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
     .panes .pane { padding-inline: 14px; }
+    .translate-action { width: 100%; }
     .mobile-switch { width: 100%; }
     .mobile-switch button { flex: 1; }
     .editor-footer { padding-inline: 14px; flex-wrap: wrap; gap: 6px; }
@@ -369,6 +373,7 @@
   <symbol id="plus-icon" viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14"/></symbol>
   <symbol id="more-icon" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.65"/><circle cx="12" cy="12" r="1.65"/><circle cx="12" cy="19" r="1.65"/></symbol>
   <symbol id="spark-icon" viewBox="0 0 24 24"><path d="M10 3l1.9 5.1L17 10l-5.1 1.9L10 17l-1.9-5.1L3 10l5.1-1.9zM18 13v7m-3.5-3.5h7"/></symbol>
+  <symbol id="translate-icon" viewBox="0 0 24 24"><path d="M3 6h12M9 3v3m4 0c-.7 4.7-4.6 8.9-9 11m2-8c1.2 2.4 3.2 4.5 5.5 6M13 21l4-10 4 10m-6.7-3h5.4"/></symbol>
 </svg>
 <header class="masthead">
   <span class="brand">Nodia<span> CV</span></span>
@@ -379,6 +384,7 @@
     <div class="scenario-fields">
       <label for="scenario">Escenario</label>
       <select id="scenario">
+        <option value="v3">V3 · Cuenta con traducción</option>
         <option value="v2">V2 · Cuenta con IA</option>
         <option value="v1">V1 · Cuenta</option>
         <option value="demo">Demo · Edición manual</option>
@@ -475,9 +481,15 @@
   </div>
   <div class="panes" id="panes" data-view="edit" role="tabpanel" aria-labelledby="lang-es">
     <section class="pane edit-pane" aria-labelledby="edit-title">
-      <div class="pane-heading">
-        <h3 class="pane-title" id="edit-title">Editar contenido</h3>
-        <p class="fine muted">Prepara el texto de cada sección en el idioma seleccionado.</p>
+      <div class="pane-heading edit-heading">
+        <div>
+          <h3 class="pane-title" id="edit-title">Editar contenido</h3>
+          <p class="fine muted">Prepara el texto en el idioma seleccionado.</p>
+        </div>
+        <button type="button" class="translate-action" id="translate" hidden>
+          <svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#translate-icon"/></svg>
+          <span></span>
+        </button>
       </div>
       <div class="stale fine" id="stale" hidden>
         <p><strong>El perfil cambió desde la última revisión.</strong> Comprueba si el texto de este idioma sigue vigente.</p>
@@ -566,6 +578,15 @@
   </form>
 </dialog>
 
+<dialog class="small-dialog" id="replace-translation" aria-labelledby="replace-translation-title" aria-describedby="replace-translation-description">
+  <h2 id="replace-translation-title"></h2>
+  <p class="muted" id="replace-translation-description"></p>
+  <form method="dialog" class="small-actions">
+    <button type="submit" value="cancel" autofocus>Cancelar</button>
+    <button type="submit" value="replace" class="primary">Traducir y reemplazar</button>
+  </form>
+</dialog>
+
 <dialog class="small-dialog" id="remove-language" aria-labelledby="remove-language-title" aria-describedby="remove-language-description">
   <h2 id="remove-language-title">¿Quitar este idioma?</h2>
   <p class="muted" id="remove-language-description"></p>
@@ -600,6 +621,7 @@
   const query = new URLSearchParams(location.search);
   const languages = ["es", "en"];
   const languageName = { es: "Español", en: "Inglés" };
+  const otherLanguage = (item) => item === "es" ? "en" : "es";
   const fields = {
     headline: { label: "Titular", limit: 220, hint: "Cargo, enfoque y tecnologías principales." },
     about: { label: "Acerca de", limit: 2600, hint: "Resumen profesional para tu perfil." },
@@ -639,7 +661,9 @@
   const storage = new Map();
   const icon = (name) => '<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><use href="#' + name + '-icon"/></svg>';
   const sourceChanged = query.get("perfil") === "actualizado";
-  const storageKey = () => "nodia-cv-linkedin-mockup:r02:" + (scenario.value === "demo" ? "demo" : "account");
+  const storageKey = () => "nodia-cv-linkedin-mockup:" + (
+    scenario.value === "v3" ? "r03:translation" : "r02:" + (scenario.value === "demo" ? "demo" : "account")
+  );
   const variant = () => draft.content[language];
   const activeLanguages = () => languages.filter((item) => draft.content[item]);
   const visibleField = (key) => $("field-" + key);
@@ -664,7 +688,10 @@
     } catch { /* keep the sample usable under file storage restrictions */ }
     const content = structuredClone(sample);
     if (query.get("idiomas") === "es") delete content.en;
-    if (query.get("idiomas") === "en") delete content.es;
+    else if (query.get("idiomas") === "en") delete content.es;
+    else if (scenario.value === "v3" && !query.has("idiomas")) {
+      delete content[otherLanguage(query.get("idioma") === "en" ? "en" : "es")];
+    }
     return { content, reviewed: {} };
   }
 
@@ -775,7 +802,64 @@
     updateField(key);
     updatePreview();
     updateSave();
+    updateTranslationAction();
     message("Cambios sin guardar");
+  }
+
+  function translationFields(item) {
+    return [
+      ...Object.keys(fields).filter((key) => item[key].trim()),
+      ...(item.link.enabled ? ["link"] : []),
+    ];
+  }
+
+  function updateTranslationAction() {
+    const button = $("translate");
+    const item = variant();
+    button.hidden = scenario.value !== "v3";
+    button.disabled = !translationFields(item).length || Boolean(
+      hyperlinkError(item.link) || contentError(item, "headline") || contentError(item, "about")
+    );
+    button.querySelector("span").textContent = "Traducir al " + languageName[otherLanguage(language)].toLowerCase();
+  }
+
+  function applyExampleTranslation() {
+    if ($("translate").hidden || $("translate").disabled) return;
+    const source = variant();
+    const target = otherLanguage(language);
+    const translated = { ...(draft.content[target] ?? blankVariant()) };
+    for (const key of translationFields(source)) {
+      translated[key] = key === "link"
+        ? { enabled: true, label: sample[target].link.label, url: source.link.url.trim() }
+        : sample[target][key];
+    }
+    if (contentError(translated, "about")) {
+      message("La traducción excede el límite de Acerca de. El borrador sigue disponible.");
+      return;
+    }
+    draft.content[target] = translated;
+    draft.reviewed[target] = false;
+    removed.delete(target);
+    changeLanguage(target);
+    $("lang-" + target).focus();
+    message("Traducción simulada al " + languageName[target].toLowerCase() + ". Revisa el borrador antes de guardar.", "success");
+  }
+
+  function requestTranslation() {
+    const target = otherLanguage(language);
+    const current = draft.content[target];
+    const occupied = current && (
+      current.headline.trim() || current.about.trim() || current.link.label.trim() || current.link.url.trim()
+    );
+    if (!occupied) {
+      applyExampleTranslation();
+      return;
+    }
+    const confirm = $("replace-translation");
+    $("replace-translation-title").textContent = "¿Reemplazar el contenido en " + languageName[target].toLowerCase() + "?";
+    $("replace-translation-description").textContent = "La traducción se aplicará a los campos correspondientes del borrador. Puedes revisarla antes de guardar.";
+    confirm.returnValue = "cancel";
+    confirm.showModal();
   }
 
   async function copyText(text, label) {
@@ -799,7 +883,7 @@
     const fieldBox = $("fields");
     const preview = $("preview");
     const item = variant();
-    const scenarioNames = { demo: "Modo demo", v1: "Cuenta", v2: "Cuenta con IA" };
+    const scenarioNames = { demo: "Modo demo", v1: "Cuenta", v2: "Cuenta con IA", v3: "Cuenta · Traducción simulada" };
     $("profile-context").textContent = "Ingeniería de plataformas · " + scenarioNames[scenario.value];
     $("stale").hidden = !sourceChanged || Boolean(draft.reviewed[language]);
     fieldBox.replaceChildren();
@@ -810,7 +894,7 @@
       block.className = "field";
       const common = ' id="field-' + key + '" aria-describedby="hint-' + key + ' count-' + key + ' error-' + key + '" lang="' + language + '"';
       const control = key === "headline" ? '<input type="text"' + common + '>' : '<textarea rows="6"' + common + '></textarea>';
-      const generate = scenario.value === "v2" ? '<button type="button" id="ai-' + key + '" class="ai-button">' + icon("spark") +
+      const generate = ["v2", "v3"].includes(scenario.value) ? '<button type="button" id="ai-' + key + '" class="ai-button">' + icon("spark") +
         "Generar con IA</button>" : "";
       block.innerHTML = '<div class="field-head"><label for="field-' + key + '">' + field.label + '</label>' + generate +
         "</div>" + control + '<div class="field-meta fine muted"><span id="hint-' + key + '">' + field.hint + '</span>' +
@@ -848,6 +932,7 @@
     for (const key of Object.keys(fields)) updateField(key);
     updatePreview();
     updateSave();
+    updateTranslationAction();
     if (preserveFocus) {
       panes.forEach((pane, index) => { pane.scrollTop = scroll[index]; });
       const control = activeId && $(activeId);
@@ -1157,6 +1242,10 @@
     updateSave();
   });
   $("add-language").addEventListener("click", addLanguage);
+  $("translate").addEventListener("click", requestTranslation);
+  $("replace-translation").addEventListener("close", (event) => {
+    if (event.currentTarget.returnValue === "replace") applyExampleTranslation();
+  });
   for (const button of document.querySelectorAll("[data-remove]")) {
     button.addEventListener("click", () => requestLanguageRemoval(button.dataset.remove));
   }
@@ -1226,8 +1315,8 @@
   $("use-result").addEventListener("click", useResult);
 
   const requestedScenario = query.get("escenario");
-  const explicitScenario = ["v1", "v2", "demo"].includes(requestedScenario);
-  scenario.value = explicitScenario ? requestedScenario : "v2";
+  const explicitScenario = ["v1", "v2", "v3", "demo"].includes(requestedScenario);
+  scenario.value = explicitScenario ? requestedScenario : "v3";
   if (query.get("tema") === "oscuro") $("theme").click();
   if (query.get("abrir") === "1" || (!explicitScenario && !query.has("abrir"))) {
     const mobile = window.matchMedia("(max-width: 599px)").matches;

@@ -18,9 +18,8 @@ import type { CvTailoringDraft } from './engine/index.js';
 import {
   CV_LINKEDIN_PROMPT_VERSION,
   CV_LINKEDIN_PURPOSE,
-  type LinkedInGenerationResult,
-  type LinkedInStoredInput,
 } from './engine/linkedin-generation.js';
+import { CV_LINKEDIN_TRANSLATION_PROMPT_VERSION } from './engine/linkedin-translation.js';
 import { minimizeCvText } from './engine/evidence.js';
 import { analyzeCvTechnologies } from './engine/technologies.js';
 import type { StartNodiaCvGenerationDto } from './dto/nodia-cv-generation.dto.js';
@@ -69,7 +68,7 @@ type LinkedInAdmission = Pick<Admission,
   requestKey: string;
   profileId: string;
   profileRevision: number;
-  linkedinInput: LinkedInStoredInput;
+  linkedinInput: NonNullable<CvGenerationRow['linkedin_input']>;
   selection: AiSelection;
 };
 
@@ -157,15 +156,15 @@ export class NodiaCvGenerationStore {
     owner: string,
     profileId: string,
     reference: { id: string } | { key: string },
-    lock = false,
+    promptVersion: string = CV_LINKEDIN_PROMPT_VERSION,
   ) {
     const filter = 'id' in reference ? 'id' : 'request_key';
     const id = 'id' in reference ? reference.id : reference.key;
     const [row] = await manager.query<LinkedInReceipt[]>(
       `SELECT ${linkedInReceiptFields} FROM nodia_cv_generations g
        WHERE g.owner_user_id=$1 AND g.${filter}=$2
-         AND g.purpose_version=$3 AND g.profile_id=$4${lock ? ' FOR UPDATE OF g' : ''}`,
-      [owner, id, CV_LINKEDIN_PURPOSE, profileId],
+         AND g.purpose_version=$3 AND g.profile_id=$4 AND g.prompt_version=$5`,
+      [owner, id, CV_LINKEDIN_PURPOSE, profileId, promptVersion],
     );
     return observedLinkedInReceipt(row);
   }
@@ -175,13 +174,14 @@ export class NodiaCvGenerationStore {
     owner: string,
     profileId: string,
     sessionId: string,
+    promptVersion: string = CV_LINKEDIN_PROMPT_VERSION,
   ) {
     const [row] = await manager.query<LinkedInReceipt[]>(
       `SELECT ${linkedInReceiptFields} FROM nodia_cv_generations g
        WHERE g.owner_user_id=$1 AND g.profile_id=$2 AND g.purpose_version=$3
-         AND g.auth_session_public_id=$4 AND g.state<>'expired' AND g.expires_at>clock_timestamp()
+         AND g.auth_session_public_id=$4 AND g.prompt_version=$5 AND g.state<>'expired' AND g.expires_at>clock_timestamp()
        ORDER BY g.created_at DESC,g.id DESC LIMIT 1`,
-      [owner, profileId, CV_LINKEDIN_PURPOSE, sessionId],
+      [owner, profileId, CV_LINKEDIN_PURPOSE, sessionId, promptVersion],
     );
     return observedLinkedInReceipt(row);
   }
@@ -336,7 +336,9 @@ export class NodiaCvGenerationStore {
         a.requestHash,
         a.linkedinInput.locale,
         CV_LINKEDIN_PURPOSE,
-        CV_LINKEDIN_PROMPT_VERSION,
+        a.linkedinInput.target === 'translation'
+          ? CV_LINKEDIN_TRANSLATION_PROMPT_VERSION
+          : CV_LINKEDIN_PROMPT_VERSION,
         JSON.stringify(a.linkedinInput),
         JSON.stringify(a.selection),
         a.config.configurationGeneration,
@@ -843,7 +845,7 @@ export class NodiaCvGenerationStore {
   async publishLinkedIn(
     manager: EntityManager,
     id: string,
-    result: LinkedInGenerationResult,
+    result: NonNullable<CvGenerationRow['linkedin_result']>,
   ) {
     const [row] = await manager.query<{ id: string }[]>(
       `WITH completed AS (UPDATE nodia_cv_generations SET state='ready',linkedin_result=$2::jsonb,

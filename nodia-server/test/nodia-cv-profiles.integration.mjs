@@ -29,6 +29,7 @@ import { AttachNodiaCvAgenticCustody1794041000000 } from '../dist/migrations/179
 import { AttachNodiaCvGeminiCustody1794042000000 } from '../dist/migrations/1794042000000-AttachNodiaCvGeminiCustody.js';
 import { AddNodiaCvAiEdits1794070000000 } from '../dist/migrations/1794070000000-AddNodiaCvAiEdits.js';
 import { AddNodiaCvLinkedInGenerations1794590000000 } from '../dist/migrations/1794590000000-AddNodiaCvLinkedInGenerations.js';
+import { AddNodiaCvLinkedInTranslations1794600000000 } from '../dist/migrations/1794600000000-AddNodiaCvLinkedInTranslations.js';
 import { AllowEditingSavedNodiaCvVersions1794090000000 } from '../dist/migrations/1794090000000-AllowEditingSavedNodiaCvVersions.js';
 import { CreateNodiaCvLinkedInContents1794580000000 } from '../dist/migrations/1794580000000-CreateNodiaCvLinkedInContents.js';
 import { PrepareNodiaAiRestoreUseCase } from '../dist/nodia-ai-recovery/use-case/prepare-nodia-ai-restore.use-case.js';
@@ -177,6 +178,9 @@ async function openHttp(sessions) {
     assert.ok(detail?.get && detail?.put && detail?.delete);
     const linkedin = paths[`${profilePath}/{id}/linkedin-content`];
     assert.ok(linkedin?.get && linkedin?.put);
+    const translations = `${profilePath}/{id}/linkedin-translations`;
+    assert.ok(paths[translations]?.post && paths[`${translations}/current`]?.get);
+    assert.ok(paths[`${translations}/requests/{key}`]?.get);
     assert.ok(paths[`${NODIA_CV_HTTP_PATH}/drafts/{id}`]?.put);
 
     const authHeaders = new Map();
@@ -301,6 +305,10 @@ try {
     await new AddNodiaCvAiEdits1794070000000().up(manager);
     await new AllowEditingSavedNodiaCvVersions1794090000000().up(manager);
     await new AddNodiaCvLinkedInGenerations1794590000000().up(manager);
+    const translations = new AddNodiaCvLinkedInTranslations1794600000000();
+    await translations.up(manager);
+    await translations.down(manager);
+    await translations.up(manager);
   });
 
   const http = await openHttp(sessions);
@@ -518,6 +526,33 @@ try {
   const emptyLinkedInResponse = await readLinkedIn(role.owner);
   assert.deepEqual(expectStatus(emptyLinkedInResponse, 200), emptyLinkedIn);
   assert.equal(emptyLinkedInResponse.headers.get('cache-control'), 'private, no-store');
+  const translation = {
+    request_key: randomUUID(),
+    profile_revision: 1,
+    content_revision: 0,
+    source_language: 'es',
+    base_draft_sha256: createHash('sha256').update('draft').digest('hex'),
+    selection: { connection_id: '1', mode: 'api_key', model_id: 'synthetic', effort_id: null },
+    source: { headline: 'Desarrolladora' },
+  };
+  const translationPath = `${exact}/linkedin-translations`;
+  const requestTranslation = (user, input = translation) =>
+    request('POST', translationPath, user, input);
+  expectStatus(await requestTranslation(), 401);
+  expectStatus(await requestTranslation(role.wrongRoute), 403);
+  expectStatus(await requestTranslation(role.other), 404);
+  expectStatus(await requestTranslation(role.admin), 404);
+  for (const source of [{}, { headline: ' ' }, { headline: null }, { about: 3 }, { field: 'unexpected' }]) {
+    expectStatus(await requestTranslation(role.owner, { ...translation, source }), 400);
+  }
+  const staleTranslation = expectStatus(await requestTranslation(role.owner, {
+    ...translation, content_revision: 1,
+  }), 409);
+  assert.equal(staleTranslation.message, 'nodiaCv:stale_linkedin_content');
+  const translationHistory = await request('GET', `${translationPath}/current`, role.owner);
+  assert.equal(expectStatus(translationHistory, 200), null);
+  assert.equal(translationHistory.headers.get('cache-control'), 'private, no-store');
+  expectStatus(await request('GET', `${translationPath}/requests/${translation.request_key}`, role.owner), 404);
   assert.equal(
     expectStatus(await request('GET', `${clonePath}/linkedin-content`, role.owner), 200).primary_language,
     'en',
