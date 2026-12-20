@@ -12,6 +12,7 @@ import shutil
 MAX_CHUNK = 8 * 1024 ** 2
 MAX_LEDGERS = 1000
 MAX_FILES = 10
+PRESERVE_ORIGINALS = 'preserve_originals'
 HEADROOM = 2 * 1024 ** 3
 IDENTITY_FIELDS = ('artifact_id', 'artifact_zip_sha256', 'run_id', 'run_attempt', 'bytes')
 EMPTY_SHA256 = hashlib.sha256(b'').hexdigest()
@@ -19,6 +20,10 @@ EMPTY_SHA256 = hashlib.sha256(b'').hexdigest()
 
 def _occupied(path):
     return path.exists() or path.is_symlink()
+
+
+def _preserves_originals(host):
+    return getattr(host, 'UPLOAD_RETENTION_POLICY', None) == PRESERVE_ORIGINALS
 
 
 def _identity(host, message):
@@ -108,8 +113,10 @@ def _records(host):
     if not _occupied(root):
         return {}
     host.protect(root, 0o700, directory=True)
-    entries = list(islice(root.iterdir(), MAX_LEDGERS + 1))
-    host.require(len(entries) <= MAX_LEDGERS, 'upload_ledger_limit_reached')
+    entries = root.iterdir()
+    if not _preserves_originals(host):
+        entries = list(islice(entries, MAX_LEDGERS + 1))
+        host.require(len(entries) <= MAX_LEDGERS, 'upload_ledger_limit_reached')
     records, physical = {}, set()
     for directory in entries:
         host.require(re.fullmatch(r'[a-f0-9]{64}', directory.name), 'upload_ledger_invalid')
@@ -237,6 +244,11 @@ def _inspect(host, identity, records, *, digest):
     if found is None:
         host.require(not any(_physical(other) == _physical(identity) for other, _ in records.values()), 'upload_identity_conflict')
         host.require(not _occupied(partial) and not _occupied(complete), 'upload_requires_operator_reconciliation')
+        if _preserves_originals(host):
+            if _archive(host, identity, digest=digest, missing_ok=True):
+                return 'archived', identity['bytes'], identity['artifact_zip_sha256'], True
+            archived = host.STATE / 'archived-incoming' / directory.name / complete.name
+            host.require(not _occupied(archived), 'upload_archive_requires_reconciliation')
         return 'absent', 0, EMPTY_SHA256, False
     host.require(found[0] == identity, 'upload_identity_conflict')
     receipt = found[1]
@@ -266,22 +278,42 @@ def _status(identity, phase, offset, prefix, receipt):
             'deployment_requested': False, 'automatic_retry_allowed': False}
 
 
-def get_status(host, message):
+def get_status(host, message, records=None):
     identity = _identity(host, message)
-    return _status(identity, *_inspect(host, identity, _records(host), digest=True))
+    if records is None:
+        records = _records(host)
+    return _status(identity, *_inspect(host, identity, records, digest=True))
+
+
+def capacity_usage(host, records=None):
+    """Return quota bytes, quota slots, and bytes still to be written."""
+    preserve = _preserves_originals(host)
+    if preserve:
+        entries = host.incoming_file_sizes()
+        partials = {path: size for path, size in entries.items() if path.suffix == '.part'}
+        host.require(all(path.with_suffix('') not in entries for path in partials), 'upload_storage_conflict')
+        # A canonical legacy ZIP was published only after full size and digest
+        # verification. V2 adds a receipt, so a final path alone is insufficient.
+        usage_bytes, usage_files = sum(partials.values()), len(partials)
+    else:
+        usage_bytes, usage_files = host.incoming_inventory()
+    if records is None:
+        records = _records(host)
+    outstanding_bytes = 0
+    for identity, _ in records.values():
+        phase, size, _, receipt = _inspect(host, identity, records, digest=False)
+        if phase in ('receiving', 'ready'):
+            outstanding_bytes += identity['bytes'] - size
+            if not _occupied(_paths(host, identity)[1]):
+                usage_files += 1
+        elif preserve and phase == 'verified' and not receipt:
+            usage_bytes += size
+            usage_files += 1
+    return usage_bytes + outstanding_bytes, usage_files, outstanding_bytes
 
 
 def reservation_usage(host):
-    actual_bytes, actual_files = host.incoming_inventory()
-    usage_bytes, usage_files = actual_bytes, actual_files
-    records = _records(host)
-    for identity, _ in records.values():
-        phase, size, _, _ = _inspect(host, identity, records, digest=False)
-        if phase in ('receiving', 'ready'):
-            usage_bytes += identity['bytes'] - size
-            if not _occupied(_paths(host, identity)[1]):
-                usage_files += 1
-    return usage_bytes, usage_files
+    return capacity_usage(host)[:2]
 
 
 def open_upload(host, message, retention):
@@ -291,15 +323,16 @@ def open_upload(host, message, retention):
     if current[0] != 'absent':
         return _status(identity, *current)
     host.require(host.deployment_status().get('blocked') is False, 'prior_update_requires_reconciliation')
-    host.require(len(records) < MAX_LEDGERS, 'upload_ledger_limit_reached')
-    usage_bytes, usage_files = reservation_usage(host)
-    actual_bytes, _ = host.incoming_inventory()
-    host.require(shutil.disk_usage(host.INCOMING).free >= usage_bytes - actual_bytes + identity['bytes'] + HEADROOM,
+    preserve = _preserves_originals(host)
+    host.require(preserve or len(records) < MAX_LEDGERS, 'upload_ledger_limit_reached')
+    usage_bytes, usage_files, outstanding_bytes = capacity_usage(host, records)
+    host.require(shutil.disk_usage(host.INCOMING).free >= outstanding_bytes + identity['bytes'] + HEADROOM,
                  'insufficient_upload_headroom')
     # Even a no-move capacity check must reject a prior interrupted archive;
     # its rename may already have freed quota without a durable receipt.
     retention.ensure_capacity(host, identity['bytes'], usage_bytes, usage_files)
-    usage_bytes, usage_files = reservation_usage(host)
+    if not preserve:
+        usage_bytes, usage_files, _ = capacity_usage(host, records)
     host.require(usage_bytes + identity['bytes'] <= host.MAX_INCOMING and usage_files < MAX_FILES,
                  'incoming_quota_reached_operator_cleanup_required')
     root = host.STATE / 'uploads'
@@ -328,12 +361,15 @@ def append_upload(host, message, fd):
                  offset + length <= identity['bytes'], 'upload_chunk_size_invalid')
     for field in ('prefix_sha256', 'chunk_sha256'):
         host.require(isinstance(message.get(field), str) and re.fullmatch(r'[a-f0-9]{64}', message[field]), 'upload_chunk_digest_invalid')
-    before = get_status(host, message)
+    preserve = _preserves_originals(host)
+    records = _records(host)
+    before = get_status(host, message, records)
     host.require(before['phase'] == 'receiving', 'upload_not_receiving')
     host.require(before['offset'] == offset, 'upload_offset_conflict')
     host.require(before['prefix_sha256'] == message['prefix_sha256'], 'upload_prefix_conflict')
     host.require(host.deployment_status().get('blocked') is False, 'prior_update_requires_reconciliation')
-    host.require(shutil.disk_usage(host.INCOMING).free >= length + HEADROOM, 'insufficient_upload_headroom')
+    required_bytes = capacity_usage(host, records)[2] if preserve else length
+    host.require(shutil.disk_usage(host.INCOMING).free >= required_bytes + HEADROOM, 'insufficient_upload_headroom')
     buffer = io.BytesIO()
     host.receive_bytes(fd, buffer, length, message['chunk_sha256'])
     host.require(get_status(host, message) == before, 'upload_storage_changed')

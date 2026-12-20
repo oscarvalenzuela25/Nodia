@@ -262,7 +262,27 @@ def validate_capabilities(receiver, assets, expected):
     return sha(json_bytes(value))
 
 
-def refresh(bundle, manifest_sha, expected_receiver_settings_sha, *, apply=False):
+def verify_candidate_capacity(candidate, candidates, profile, required_bytes):
+    require(profile['retention_policy'] == PRESERVE_ORIGINALS and
+            type(required_bytes) is int and 0 < required_bytes <= profile['max_upload_bytes'] and
+            callable(getattr(candidate, 'upload_capacity_snapshot', None)),
+            'transport_refresh_capacity_profile_invalid')
+    uploads = load_bytes(candidates[UPLOAD], LIB / UPLOAD, 'reviewed_upload_capacity_preview')
+    require(callable(getattr(uploads, 'capacity_usage', None)) and
+            getattr(uploads, 'PRESERVE_ORIGINALS', None) == PRESERVE_ORIGINALS and
+            getattr(uploads, 'HEADROOM', None) == 2 * 1024 ** 3,
+            'transport_refresh_capacity_profile_invalid')
+    logical_bytes, count, outstanding, free = candidate.upload_capacity_snapshot(uploads)
+    require(all(type(value) is int and value >= 0 for value in (logical_bytes, count, outstanding, free)) and
+            outstanding <= logical_bytes, 'transport_refresh_capacity_invalid')
+    require(logical_bytes + required_bytes <= profile['incoming_limit_bytes'] and
+            count < profile['incoming_limit_files'], 'transport_refresh_insufficient_active_quota')
+    require(free > required_bytes + outstanding + uploads.HEADROOM, 'transport_refresh_insufficient_disk')
+    return {'required_bytes': required_bytes, 'logical_incoming_bytes': logical_bytes,
+            'logical_incoming_files': count, 'outstanding_bytes': outstanding, 'free_bytes': free}
+
+
+def refresh(bundle, manifest_sha, expected_receiver_settings_sha, *, apply=False, required_upload_bytes=None):
     require(sys.platform == 'linux' and os.geteuid() == 0, 'isolated_linux_root_required')
     require(digest(manifest_sha) and digest(expected_receiver_settings_sha) and type(apply) is bool,
             'reviewed_transport_identity_required')
@@ -310,6 +330,10 @@ def refresh(bundle, manifest_sha, expected_receiver_settings_sha, *, apply=False
         candidate_before, candidate_pids = ready_status(candidate)
         require(before['current'] == manifest['expected_current'], 'transport_refresh_current_cas_mismatch')
         require(candidate_before == before and candidate_pids == pids, 'transport_refresh_candidate_status_mismatch')
+        capacity = {}
+        if required_upload_bytes is not None:
+            capacity['candidate_capacity'] = verify_candidate_capacity(candidate, candidates, capability_profile,
+                                                                      required_upload_bytes)
         installed['assets'] = manifest['assets']
         next_settings = json_bytes(installed)
         require(len(next_settings) <= 16384, 'refreshed_receiver_settings_too_large')
@@ -323,7 +347,7 @@ def refresh(bundle, manifest_sha, expected_receiver_settings_sha, *, apply=False
             'deployment_performed': False, 'application_services_restarted': False, 'automatic_retry_allowed': False}
         verify_unchanged(snapshots, absent, reconciliation, io)
         if not apply:
-            return {**evidence, 'status': 'upload_transport_refresh_dry_run', 'transport_changed': False,
+            return {**evidence, **capacity, 'status': 'upload_transport_refresh_dry_run', 'transport_changed': False,
                     'capabilities_verified': False}
         # New modules first, receiver/gateway next, receiver-settings LAST. The
         # receiver lock spans all five writes, and mismatched pins fail closed.
@@ -364,7 +388,7 @@ def refresh(bundle, manifest_sha, expected_receiver_settings_sha, *, apply=False
             'capabilities_verified': True, 'capabilities_sha256': capabilities_sha,
             'completed_at': datetime.datetime.now(datetime.timezone.utc).isoformat()}
         save_new(record / 'receipt.json', json_bytes(receipt), io)
-        return receipt
+        return {**receipt, **capacity}
 
 
 def main():
@@ -373,9 +397,10 @@ def main():
     parser.add_argument('--manifest-sha256', required=True)
     parser.add_argument('--expected-receiver-settings-sha256', required=True)
     parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--required-upload-bytes', type=int)
     args = parser.parse_args()
-    print(json.dumps(refresh(args.bundle, args.manifest_sha256,
-                             args.expected_receiver_settings_sha256, apply=args.apply)))
+    print(json.dumps(refresh(args.bundle, args.manifest_sha256, args.expected_receiver_settings_sha256,
+                             apply=args.apply, required_upload_bytes=args.required_upload_bytes)))
 
 
 if __name__ == '__main__':

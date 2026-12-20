@@ -120,7 +120,10 @@ class ArchiveCompletedUploadTests(unittest.TestCase):
     def run_capacity(self, requested=10, *, maximum=None, usage_bytes=None, usage_files=None, free=10 * 1024 ** 3,
                      preserve=False):
         module, _ = self.receiver_load(self.receiver_sha)
-        _, physical_bytes, physical_files = archive.incoming_files()
+        if preserve:
+            physical_bytes, physical_files = 0, 0
+        else:
+            _, physical_bytes, physical_files = archive.incoming_files()
         host = SimpleNamespace(STATE=self.state, INCOMING=self.state / 'incoming',
             MAX_UPLOAD=768 * 1024 ** 2, MAX_INCOMING=maximum if maximum is not None else 2 * 1024 ** 3,
             deployment_status=module.deployment_status, operation_status=module.operation_status,
@@ -325,6 +328,23 @@ class ArchiveCompletedUploadTests(unittest.TestCase):
         self.assertFalse(self.destination.exists())
         self.assert_originals()
 
+    def test_preservation_profile_leaves_more_than_ten_sealed_zips_in_place(self):
+        originals = [self.source]
+        for artifact in range(601, 611):
+            path = self.source.parent / f'{artifact}.zip'
+            self.write(path, self.data, 0o600)
+            originals.append(path)
+        snapshots = {path: archive.file_identity(path.stat()) for path in originals}
+
+        with patch.object(archive, 'reference_groups', side_effect=AssertionError('legacy graph read')), \
+             patch.object(archive, 'incoming_files', side_effect=AssertionError('legacy inventory read')):
+            result = self.run_capacity(maximum=5 * 1024 ** 3 // 2, preserve=True)
+        self.assertEqual(result, {'archived': [], 'usage_bytes': 0, 'usage_files': 0})
+        self.assertEqual({path: archive.file_identity(path.stat()) for path in originals}, snapshots)
+        self.assertEqual({path.read_bytes() for path in originals}, {self.data})
+        self.assertFalse(self.record.exists())
+        self.assertFalse(self.destination.exists())
+
     def test_preservation_profile_fails_closed_on_byte_or_slot_overflow(self):
         maximum = 5 * 1024 ** 3 // 2
         for usage_bytes, usage_files in ((maximum - 9, 9), (len(self.data), 10)):
@@ -459,8 +479,10 @@ class ArchiveCompletedUploadTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'Synthetic interruption after move'):
                 self.run_capacity(usage_files=10)
         self.assertFalse(self.source.exists())
-        with self.assertRaisesRegex(ValueError, 'already_recorded_no_automatic_replay'):
-            self.run_capacity()
+        profiles = ({}, {'maximum': 5 * 1024 ** 3 // 2, 'preserve': True})
+        for options in profiles:
+            with self.subTest(**options), self.assertRaisesRegex(ValueError, 'already_recorded_no_automatic_replay'):
+                self.run_capacity(**options)
         self.assertEqual(self.destination.read_bytes(), self.data)
         self.assertEqual(len(list(self.state.glob('archive-completed-upload-*'))), 1)
 

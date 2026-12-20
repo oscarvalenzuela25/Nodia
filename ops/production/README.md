@@ -1568,13 +1568,12 @@ ACKs válidos evitan lecturas redundantes; tras incertidumbre sólo una consulta
 con evidencia exacta permite continuar bytes. No existe deploy-resume, y el ZIP
 completo no relaja la barrera de CI/CD anterior o autoriza otro submit.
 
-La cuota cuenta tamaño total y slot de cada intent activo, no sólo su parcial.
-También el upload legacy bajo assets4 respeta esas reservas. La retención siempre
-comprueba intents anteriores y, si no cabe la reserva nueva, archiva el mínimo
-de ZIPs completos/no-current con todas las referencias verificadas. No elige
-por edad ni borra failed/unknown/partial/orphan. Los archivos permanecen en
-`archived-incoming`; moverlos no libera espacio físico. Sin headroom o candidatos
-seguros, se detiene antes de nuevos bytes. No hay purga de releases/backups/secretos.
+El perfil histórico `archive_completed_noncurrent_on_demand` cuenta los ZIP
+físicos y el espacio pendiente de cada intención. Si falta cuota, puede mover
+a `archived-incoming` el mínimo de ZIP completos ajenos al release activo con
+todas las referencias verificadas. Ese traslado conserva el espacio ocupado en
+disco. El perfil de OPS-05 usa la
+[cuota de recepción activa](#recepción-activa-sin-mover-zip-originales).
 
 `refresh-upload-transport.py` adopta un bundle revisado de cuatro assets más
 `upload-transport.json`; IO857 debe estar como sibling del operador. El manifest
@@ -1772,18 +1771,74 @@ en el intento y actualiza `current-release-receipt.json`. Un lector acepta
 el recibo cuando su SHA-256 coincide, su intento está completo y el release
 coincide con `current`. Los recibos anteriores permanecen en los intentos.
 
-Para subir un release conservando las rutas de los ZIP originales, el
-transporte admite el perfil `preserve_originals` con 2,5 GiB y diez archivos
-en el inbox. El receptor conserva la verificación de reservas, espacio
-físico e índice y rechaza una carga que exceda el límite antes de mover o
-escribir archivos. El cliente CD también verifica espacio y cupos antes de
-abrir una carga nueva. Los uploads ya registrados mantienen su protocolo de
-continuación. El refresco del transporte usa el manifiesto
-`upload-transport.json` con `"retention_policy": "preserve_originals"`
-y comprueba ese perfil en el código candidato y con las capacidades del
-receptor instalado. El índice y los recibos históricos conservan su formato.
-Al completar el décimo cupo de recepción, la próxima carga queda sujeta a
-una nueva decisión de capacidad y retención.
+### Recepción activa sin mover ZIP originales
+
+El perfil `preserve_originals` admite hasta diez recepciones activas y
+2,5 GiB de reserva total. Cada intención v2 conserva su cupo y el tamaño
+declarado hasta que se guarda el recibo de verificación. Un ZIP renombrado
+cuyo recibo falta sigue reservado hasta que `upload-finish` comprueba el
+destino exacto y sella el recibo. Un parcial huérfano consume un cupo y sus
+bytes presentes. Su continuación queda sujeta a conciliación.
+
+Los ZIP v2 sellados y los ZIP finales del receptor anterior permanecen en
+su ruta canónica como originales almacenados. El receptor anterior daba al
+archivo su nombre final después de comprobar el tamaño y SHA-256 y sincronizar
+los bytes. Los comandos que consultan o continúan un upload siguen exigiendo
+su propia evidencia de identidad. Las protecciones de envío y conciliación
+siguen aplicando a cada operación.
+
+`capabilities` informa la reserva activa en `logical_incoming_bytes` y
+`logical_incoming_files`. `free_bytes` mide el espacio físico libre y refleja
+todos los ZIP, tanto en `incoming` como en `archived-incoming` si comparten
+el filesystem. Para aceptar una carga nueva, el receptor reserva sus bytes,
+los bytes pendientes de las cargas activas y el margen físico de 2 GiB.
+El índice de archivo y sus conciliaciones siguen comprobándose antes de
+abrir la carga.
+[Decisión de arquitectura](../../docs/architecture/decisions/ADR-140-backend-upload-active-quota.md).
+
+Prepara el
+[bundle revisado del transporte](#upload-v2-recuperación-y-retención-automática-del-inbox)
+con `"retention_policy": "preserve_originals"` en `upload-transport.json`.
+Usa los hashes comprobados del manifiesto y de los settings instalados.
+La vista previa y la adopción comprueban que cabe un paquete de hasta
+768 MiB con `--required-upload-bytes 805306368`.
+
+1. Registra las capacidades, el release activo, los PID de API y worker
+   y el inventario por ruta, inode, tamaño, tiempos y SHA-256. Ejecuta la
+   vista previa del mismo manifiesto que vas a adoptar.
+
+   ```bash
+   sudo python3 -I -B /ruta/revisada/refresh-upload-transport.py \
+     --bundle "$NODIA_TRANSPORT_BUNDLE" \
+     --manifest-sha256 "$NODIA_TRANSPORT_MANIFEST_SHA256" \
+     --expected-receiver-settings-sha256 "$NODIA_RECEIVER_SETTINGS_SHA256" \
+     --required-upload-bytes 805306368
+   ```
+
+2. Comprueba que las reservas propuestas correspondan a las recepciones
+   pendientes y que el paquete quepa con el margen físico. Aplica los
+   mismos hashes. El operador adquiere primero el lock del receptor y
+   luego el de instalación.
+
+   ```bash
+   sudo python3 -I -B /ruta/revisada/refresh-upload-transport.py \
+     --bundle "$NODIA_TRANSPORT_BUNDLE" \
+     --manifest-sha256 "$NODIA_TRANSPORT_MANIFEST_SHA256" \
+     --expected-receiver-settings-sha256 "$NODIA_RECEIVER_SETTINGS_SHA256" \
+     --required-upload-bytes 805306368 --apply
+   ```
+
+3. Consulta las capacidades por una conexión SSH nueva. Coteja el inventario,
+   el índice, el release y los PID con la observación inicial. Conserva el
+   recibo de adopción junto con las verificaciones.
+
+Si falta espacio físico, revisa el filesystem y la custodia existente. Si
+hay una recepción incierta, concilia su identidad y estado primero. El
+[mantenimiento de originales](#custodia-de-zip-originales-de-despliegue)
+conserva su procedimiento y requiere comprobar la recuperación antes de
+autorizar cualquier cambio de custodia.
+
+### Recibo de compatibilidad
 
 CI ensaya el par exacto de paquetes cuando cambia el esquema. Cuando cambia
 el paquete sin cambios detectados de esquema, intenta el mismo ensayo si
