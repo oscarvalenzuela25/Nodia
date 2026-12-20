@@ -39,7 +39,7 @@ class BackendUploadTests(unittest.TestCase):
                                     protect=receiver.protect, bounded_json=receiver.bounded_json,
                                     save_new=receiver.save_new, receive_bytes=receiver.receive_bytes,
                                     deployment_status=Mock(return_value={'blocked': False}),
-                                    incoming_inventory=self.inventory)
+                                    incoming_inventory=self.inventory, incoming_file_sizes=self.incoming_file_sizes)
         self.retention = SimpleNamespace(ensure_capacity=Mock())
         disk = patch.object(upload.shutil, 'disk_usage', return_value=SimpleNamespace(free=16 * 1024 ** 3))
         disk.start()
@@ -49,14 +49,17 @@ class BackendUploadTests(unittest.TestCase):
         return {'artifact_id': artifact, 'artifact_zip_sha256': hashlib.sha256(data).hexdigest(),
                 'run_id': run, 'run_attempt': '1', 'bytes': len(data)}
 
-    def inventory(self):
-        size, count = 0, 0
+    def incoming_file_sizes(self):
+        files = {}
         for directory in self.incoming.iterdir():
             receiver.protect(directory, 0o700, directory=True)
             for filename in directory.iterdir():
-                size += receiver.protect(filename, 0o600).st_size
-                count += 1
-        return size, count
+                files[filename] = receiver.protect(filename, 0o600).st_size
+        return files
+
+    def inventory(self):
+        files = self.incoming_file_sizes()
+        return sum(files.values()), len(files)
 
     def paths(self, message=None):
         return upload._paths(self.host, message or self.message)
@@ -277,6 +280,84 @@ class BackendUploadTests(unittest.TestCase):
     def test_existing_completed_upload_counts_actual_once(self):
         self.completed()
         self.assertEqual(upload.reservation_usage(self.host), (len(self.data), 1))
+
+    def test_preservation_reuses_capacity_after_sealing_with_large_history(self):
+        self.host.UPLOAD_RETENTION_POLICY = upload.PRESERVE_ORIGINALS
+        self.host.MAX_INCOMING = len(self.data)
+        for run in range(1, 12):
+            identity = self.identity(self.data, run=str(run))
+            directory, _, original = self.paths(identity)
+            directory.mkdir(mode=0o700)
+            self.write(original, self.data)
+        self.completed()
+        baseline = {path: (upload._stat_identity(path.stat()), path.read_bytes())
+                    for path in self.incoming.glob('server-*/*.zip')}
+        self.retention.ensure_capacity.reset_mock()
+        with patch.object(upload, 'MAX_LEDGERS', 1):
+            for artifact_id in ('457', '458'):
+                message = self.identity(self.data, artifact=artifact_id)
+                self.open(message)
+                self.assertEqual(upload.capacity_usage(self.host), (len(self.data), 1, len(self.data)))
+                self.append(self.data, message)
+                self.assertTrue(upload.finish_upload(self.host, message)['receipt_recorded'])
+                self.assertEqual(upload.capacity_usage(self.host), (0, 0, 0))
+        self.assertEqual(self.retention.ensure_capacity.call_count, 2)
+        for path, (metadata, raw) in baseline.items():
+            self.assertEqual(upload._stat_identity(path.stat()), metadata)
+            self.assertEqual(path.read_bytes(), raw)
+
+    def test_preservation_keeps_unsealed_rename_and_orphan_partial_in_quota(self):
+        self.host.UPLOAD_RETENTION_POLICY = upload.PRESERVE_ORIGINALS
+        directory, orphan, conflicting = self.paths(self.identity(self.data, artifact='457'))
+        directory.mkdir(mode=0o700)
+        self.write(orphan, b'abc')
+        self.open()
+        self.append(self.data[:5])
+        self.assertEqual(upload.capacity_usage(self.host), (len(self.data) + 3, 2, len(self.data) - 5))
+        self.append(self.data[5:])
+        upload.rename_noreplace(self.paths()[1], self.paths()[2])
+        self.assertEqual(upload.capacity_usage(self.host), (len(self.data) + 3, 2, 0))
+        self.assertTrue(self.finish()['receipt_recorded'])
+        self.assertEqual(upload.capacity_usage(self.host), (3, 1, 0))
+        self.write(conflicting, self.data)
+        with self.assertRaisesRegex(ValueError, '^upload_storage_conflict$'):
+            upload.capacity_usage(self.host)
+        self.assertEqual(orphan.read_bytes(), b'abc')
+        self.assertEqual(conflicting.read_bytes(), self.data)
+
+    def test_preservation_still_enforces_active_slots_and_disk_headroom(self):
+        self.host.UPLOAD_RETENTION_POLICY = upload.PRESERVE_ORIGINALS
+        self.open()
+        second = self.identity(self.data, artifact='457')
+        self.open(second)
+        third = self.identity(b'next payload', artifact='458')
+        with patch.object(upload, 'MAX_FILES', 2):
+            with self.assertRaisesRegex(ValueError, '^incoming_quota_reached_operator_cleanup_required$'):
+                self.open(third)
+        replacement = SimpleNamespace(free=upload.HEADROOM + len(self.data))
+        with patch.object(upload.shutil, 'disk_usage', return_value=replacement):
+            with self.assertRaisesRegex(ValueError, '^insufficient_upload_headroom$'):
+                self.append(self.data)
+            with self.assertRaisesRegex(ValueError, '^insufficient_upload_headroom$'):
+                self.open(third)
+        self.assertFalse(self.ledger(third).exists())
+        self.assertEqual(self.paths()[1].stat().st_size, 0)
+        self.append(self.data)
+        self.assertTrue(self.finish()['receipt_recorded'])
+        with patch.object(upload, 'MAX_FILES', 2):
+            self.assertEqual(self.open(third)['phase'], 'receiving')
+
+    def test_preservation_does_not_reopen_a_legacy_original_already_archived(self):
+        self.host.UPLOAD_RETENTION_POLICY = upload.PRESERVE_ORIGINALS
+        directory, _, original = self.paths()
+        directory.mkdir(mode=0o700)
+        self.write(original, self.data)
+        self.archive()
+        before = self.snapshot()
+        self.assertEqual(self.open()['phase'], 'archived')
+        with self.assertRaisesRegex(ValueError, '^upload_archive_requires_reconciliation$'):
+            self.open(self.identity(b'wrong bytes'))
+        self.assertEqual(before, self.snapshot())
 
     def test_headroom_includes_remaining_existing_reservations(self):
         self.open()

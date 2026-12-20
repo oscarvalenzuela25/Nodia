@@ -141,6 +141,35 @@ class UploadTransportRefreshTests(unittest.TestCase):
         self.assertEqual(self.capability_calls, [])
         self.assertNotIn('private', json.dumps(result))
 
+    def test_required_capacity_is_checked_against_the_reviewed_candidate_before_writes(self):
+        self.set_candidate_preservation_profile()
+        self.candidates[refresh.UPLOAD] = (BASE / refresh.UPLOAD).read_bytes()
+        self.write(self.bundle / refresh.UPLOAD, self.candidates[refresh.UPLOAD], 0o666)
+        self.manifest['assets'][refresh.UPLOAD] = refresh.sha(self.candidates[refresh.UPLOAD])
+        required = 768 * 1024 ** 2
+        candidate = self.candidates[refresh.RECEIVER]
+        for snapshot, expected_error in [
+                ((0, 0, 0, 4 * 1024 ** 3), None),
+                ((0, 10, 0, 4 * 1024 ** 3), 'transport_refresh_insufficient_active_quota'),
+                ((required, 1, required, 3 * 1024 ** 3), 'transport_refresh_insufficient_disk')]:
+            with self.subTest(snapshot=snapshot):
+                raw = candidate + ('def upload_capacity_snapshot(uploads):\n    return ' + repr(snapshot) + '\n').encode()
+                self.candidates[refresh.RECEIVER] = raw
+                self.write(self.bundle / refresh.RECEIVER, raw, 0o666)
+                self.manifest['assets'][refresh.RECEIVER] = refresh.sha(raw)
+                self.update_manifest()
+                before = self.original_files()
+                if expected_error:
+                    with self.assertRaisesRegex(ValueError, expected_error):
+                        self.run_refresh(apply=True, required_upload_bytes=required)
+                else:
+                    result = self.run_refresh(required_upload_bytes=required)
+                    self.assertEqual(result['candidate_capacity']['required_bytes'], required)
+                    self.assertEqual(result['candidate_capacity']['logical_incoming_files'], 0)
+                self.assertEqual(self.original_files(), before)
+                self.assertFalse(self.record.exists())
+                self.assertEqual(self.capability_calls, [])
+
     def test_apply_updates_only_four_assets_and_last_pin_preserving_all_originals(self):
         before = self.original_files()
         result = self.run_refresh(apply=True)

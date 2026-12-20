@@ -2334,10 +2334,12 @@ copia verificada en el VPS.
 Revisar tras cada intervención y en el mantenimiento mensual el espacio
 por filesystem, los inodos, el crecimiento de `attempts` y el volumen
 archivado. Usar 70 % de ocupación como aviso y 85 % como revisión prioritaria.
-Revisar también antes de agotar los 2 GiB o 10 archivos de `incoming` y el
-límite de 1 000 registros del índice o referencias por carpeta. Estos son
-avisos operativos. Cada lote reserva espacio para reconstruir sus rutas y
-el margen de 2 GiB del actualizador en el filesystem correspondiente.
+Revisar la
+[cuota de recepción activa](#ops-05--cuota-de-recepción-activa--2026-12-20)
+y el límite de 1 000 registros del índice de archivo o referencias por carpeta
+cuando corresponda al operador que se vaya a ejecutar. Cada lote reserva
+espacio para reconstruir sus rutas y el margen de 2 GiB del actualizador en
+el filesystem correspondiente.
 
 En una ejecución autorizada, validar rutas canónicas, propietarios,
 modos, identidad y hashes, montajes, ficheros en uso, espacio y referencias
@@ -3095,3 +3097,50 @@ Los 79 releases instalados conservan sus referencias durante esta etapa.
 Su retirada histórica queda pendiente del primer recibo activo que
 acredite el rollback. La sesión administrativa se cerró tras validar la
 salud del servicio y el espacio final.
+
+
+## OPS-05 — Cuota de recepción activa — 2026-12-20
+
+La [entrega anterior](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50551696860)
+conservó los 86 ZIP originales y selló el ZIP de `fcd1f208`. Con 78 GiB
+libres al terminar OPS-05, el receptor aún reportaba diez cupos ocupados.
+La cuota del perfil `preserve_originals` sumaba los ZIP que ya había
+sellado y bloqueaba una undécima entrega por el historial acumulado.
+
+La [decisión propuesta](../architecture/decisions/ADR-140-backend-upload-active-quota.md)
+aplica diez cupos y 2,5 GiB a las recepciones pendientes. Cada intención
+reserva su tamaño completo, incluidos los bytes que falten por escribir.
+El recibo durable libera la reserva. Un intento v2 con el ZIP final y su
+recibo pendiente conserva el cupo. Un parcial sin intención conserva
+su cupo y los bytes presentes hasta la conciliación. Un ZIP final
+histórico del receptor anterior se cuenta como almacenamiento físico.
+
+Conservar las rutas y los bytes de todos los originales. Su ocupación
+se refleja en el espacio físico libre. El receptor exige espacio para
+la nueva carga, los bytes aún pendientes de otras cargas y 2 GiB de
+margen. Los límites de uso real de disco y la custodia histórica se
+siguen revisando según la política de almacenamiento.
+
+El perfil y el formato de capacidades siguen siendo compatibles con el
+cliente CD existente. Adoptar los assets por separado de la aplicación,
+con vista previa del inventario y la cuota propuesta. Ambas comprobaciones
+deben acreditar espacio para el paquete máximo admitido de 768 MiB.
+Cerrar la intervención cuando una conexión nueva confirme los cupos
+disponibles y el inventario, los PID y el release activo coincidan con
+los valores previos.
+[Procedimiento de adopción](../../ops/production/README.md#recepción-activa-sin-mover-zip-originales).
+
+### Adopción verificada en producción — 2026-12-20
+
+Se adoptó el receptor revisado en [#274](https://github.com/oscarvalenzuela25/Nodia/pull/274).
+La vista previa sobre el inventario real pasó de 10 reservas contabilizadas
+a 0. Después de adoptar el cambio, el comando de capacidades del gateway
+restringido reportó 10 cupos libres, 0 bytes comprometidos y 78,01 GiB de
+disco disponible. El cliente CD validó el mismo contrato v2 y el margen para
+recibir un paquete de 768 MiB.
+
+El cotejo anterior y posterior confirmó las rutas y la identidad de los 87
+ZIP, incluidos los 77 del índice de archivo. El release activo siguió siendo
+`backend-fcd1f2084144-efa1f102051d`. La API y el worker conservaron sus PID
+y el puntero al recibo de rollback conservó su huella. La adopción verificó
+la recepción disponible sin enviar un artefacto ni iniciar un deploy.

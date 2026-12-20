@@ -742,6 +742,38 @@ class RootStateTests(PipeFixture, unittest.TestCase):
         self.assertEqual(filename.stat().st_mode & 0o777, 0o600)
         self.assertFalse(filename.with_suffix('.zip.part').exists())
 
+    def test_preserve_profile_reuses_capacity_beyond_ten_sealed_originals(self):
+        uploads = load('receiver_test_upload_ledger', 'backend_upload.py')
+        assets = {name: 'a' * 64 for name in receiver.TRANSPORT_ASSETS}
+        self.state.joinpath('receiver-settings.json').touch()
+        originals = {}
+        for run in range(1, 11):
+            directory = self.incoming / f'server-{run}-1'
+            directory.mkdir(mode=0o700)
+            path = directory / '456.zip'
+            path.write_bytes(bytes([run]))
+            path.chmod(0o600)
+            originals[path] = (path.stat().st_ino, path.stat().st_ctime_ns, path.read_bytes())
+        calls = []
+        retention = types.SimpleNamespace(ensure_capacity=lambda *arguments: calls.append(arguments[1:]))
+        with self.status(), patch.object(receiver, 'transport_assets', return_value=(assets, {})), \
+                patch.object(receiver, 'upload_modules', return_value=(assets, uploads, retention)), \
+                patch.object(receiver.shutil, 'disk_usage', return_value=types.SimpleNamespace(free=4 * 1024 ** 3)):
+            message = {'schema_version': 1, 'command': 'capabilities'}
+            before = receiver.upload_command(message, -1)
+            upload = upload_message()
+            result = receiver.upload(upload, self.pipe(b'original-actions-zip'))
+            after = receiver.upload_command(message, -1)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0], (upload['bytes'], 0, 0))
+        self.assertEqual(result['status'], 'uploaded')
+        self.assertEqual(after, before)
+        self.assertEqual(before['logical_incoming_bytes'], 0)
+        self.assertEqual(before['logical_incoming_files'], 0)
+        self.assertEqual(receiver.incoming_inventory()[1], 11)
+        for path, expected in originals.items():
+            self.assertEqual((path.stat().st_ino, path.stat().st_ctime_ns, path.read_bytes()), expected)
+
     def test_failed_upload_preserves_partial_and_never_implicitly_replays_it(self):
         with self.status(), patch.object(receiver.shutil, 'disk_usage', return_value=types.SimpleNamespace(free=4 * 1024 ** 3)):
             with self.assertRaisesRegex(ValueError, 'upload_size_or_digest_mismatch'):
