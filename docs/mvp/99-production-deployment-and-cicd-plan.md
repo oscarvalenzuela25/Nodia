@@ -3129,3 +3129,18 @@ Cerrar la intervención cuando una conexión nueva confirme los cupos
 disponibles y el inventario, los PID y el release activo coincidan con
 los valores previos.
 [Procedimiento de adopción](../../ops/production/README.md#recepción-activa-sin-mover-zip-originales).
+
+### Adopción verificada en producción — 2026-12-20
+
+Se adoptó el receptor revisado en [#274](https://github.com/oscarvalenzuela25/Nodia/pull/274).
+La vista previa sobre el inventario real pasó de 10 reservas contabilizadas
+a 0. Después de adoptar el cambio, el comando de capacidades del gateway
+restringido reportó 10 cupos libres, 0 bytes comprometidos y 78,01 GiB de
+disco disponible. El cliente CD validó el mismo contrato v2 y el margen para
+recibir un paquete de 768 MiB.
+
+El cotejo anterior y posterior confirmó las rutas y la identidad de los 87
+ZIP, incluidos los 77 del índice de archivo. El release activo siguió siendo
+`backend-fcd1f2084144-efa1f102051d`. La API y el worker conservaron sus PID
+y el puntero al recibo de rollback conservó su huella. La adopción verificó
+la recepción disponible sin enviar un artefacto ni iniciar un deploy.
