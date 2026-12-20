@@ -428,8 +428,9 @@ def incoming_files():
 def ensure_capacity(host, requested_bytes, usage_bytes, usage_files):
     """Prepare quota before stdin; caller holds receiver.lock and counts reservations.
 
-    Only the legacy profile can move terminal noncurrent ZIPs. Both profiles
-    reconcile incomplete archive transitions before accepting a new upload.
+    The preservation profile counts active reservations while sealed ZIPs stay
+    in place. Only the legacy profile can move terminal noncurrent ZIPs. Both
+    block on incomplete archive transitions before accepting a new upload.
     """
     validate_environment()
     require(host.STATE == STATE and host.INCOMING == STATE / 'incoming', 'archive_host_path_mismatch')
@@ -453,17 +454,20 @@ def ensure_capacity(host, requested_bytes, usage_bytes, usage_files):
         require(before.get('status') == 'deployment_ready' and before.get('blocked') is False and
                 before.get('application') == {'api_active': True, 'worker_active': True}, 'archive_gateway_not_ready')
         archive_records()
-        groups = reference_groups(host)
-        files, physical_bytes, physical_files = incoming_files()
-        require(usage_bytes >= physical_bytes and usage_files >= physical_files, 'archive_usage_mismatch')
         result = {'archived': [], 'usage_bytes': usage_bytes, 'usage_files': usage_files}
 
         def fits(size, count):
             return size + requested_bytes <= host.MAX_INCOMING and count + 1 <= 10
 
+        if policy == PRESERVE_ORIGINALS:
+            require(fits(usage_bytes, usage_files), 'incoming_quota_reached_operator_cleanup_required')
+            return result
+
+        groups = reference_groups(host)
+        files, physical_bytes, physical_files = incoming_files()
+        require(usage_bytes >= physical_bytes and usage_files >= physical_files, 'archive_usage_mismatch')
         if fits(usage_bytes, usage_files):
             return result
-        require(policy != PRESERVE_ORIGINALS, 'incoming_quota_reached_operator_cleanup_required')
         candidates = []
         for key, size in files:
             group = groups.get(key)

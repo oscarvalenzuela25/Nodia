@@ -128,7 +128,8 @@ def upload_modules():
         scope = {'__file__': str(LIB / filename), '__name__': 'reviewed_' + filename.replace('-', '_')}
         exec(compile(snapshots[filename], str(LIB / filename), 'exec'), scope)
         modules.append(SimpleNamespace(**scope))
-    require(getattr(modules[1], 'PRESERVE_ORIGINALS', None) == UPLOAD_RETENTION_POLICY,
+    require(callable(getattr(modules[0], 'capacity_usage', None)) and
+            all(getattr(module, 'PRESERVE_ORIGINALS', None) == UPLOAD_RETENTION_POLICY for module in modules),
             'upload_protocol_upgrade_required')
     return assets, *modules
 
@@ -139,17 +140,22 @@ def upload_capability_profile():
             'retention_policy': UPLOAD_RETENTION_POLICY, 'retention_deletes_files': False}
 
 
+def upload_capacity_snapshot(uploads):
+    size, count, outstanding = uploads.capacity_usage(SimpleNamespace(**globals()))
+    return size, count, outstanding, shutil.disk_usage(INCOMING).free
+
+
 def upload_command(message, fd):
     assets, uploads, retention = upload_modules()
     host = SimpleNamespace(**globals())
     if message['command'] == 'capabilities':
         require(deployment_status()['blocked'] is False, 'prior_update_requires_reconciliation')
-        size, count = uploads.reservation_usage(host)
+        size, count, _, free = upload_capacity_snapshot(uploads)
         return {'schema_version': 1, 'status': 'upload_capabilities', 'protocol_version': 2,
                 **upload_capability_profile(),
                 'logical_incoming_bytes': size, 'logical_incoming_files': count,
-                'free_bytes': shutil.disk_usage(INCOMING).free,
-                'assets_sha256': assets, 'deployment_requested': False, 'automatic_retry_allowed': False}
+                'free_bytes': free, 'assets_sha256': assets, 'deployment_requested': False,
+                'automatic_retry_allowed': False}
     return {'upload-status': lambda: uploads.get_status(host, message),
             'upload-open': lambda: uploads.open_upload(host, message, retention),
             'upload-append': lambda: uploads.append_upload(host, message, fd),
@@ -478,16 +484,23 @@ def deployment_status(*, reconciliation_override=None):
     return response
 
 
-def incoming_inventory():
-    size, count = 0, 0
+def incoming_file_sizes():
+    files = {}
     for directory in INCOMING.iterdir():
         protect(directory, 0o700, directory=True)
-        require(re.fullmatch(r'server-[1-9][0-9]*-[1-9][0-9]*', directory.name), 'unknown_incoming_directory')
+        require(re.fullmatch(r'server-[1-9][0-9]{0,19}-[1-9][0-9]{0,5}', directory.name), 'unknown_incoming_directory')
         for path in directory.iterdir():
             info = protect(path, 0o600)
-            require(re.fullmatch(r'[1-9][0-9]*\.zip(?:\.part)?', path.name), 'unknown_incoming_file')
-            size += info.st_size; count += 1
-    return size, count
+            require(re.fullmatch(r'[1-9][0-9]{0,19}\.zip(?:\.part)?', path.name), 'unknown_incoming_file')
+            require(0 <= info.st_size <= MAX_UPLOAD and (info.st_size > 0 or path.suffix == '.part'),
+                    'upload_file_size_invalid')
+            files[path] = info.st_size
+    return files
+
+
+def incoming_inventory():
+    files = incoming_file_sizes()
+    return sum(files.values()), len(files)
 
 
 def receive_bytes(fd, output, expected_size, expected_hash, *, total_seconds=240, idle_seconds=20):
@@ -507,18 +520,19 @@ def receive_bytes(fd, output, expected_size, expected_hash, *, total_seconds=240
 
 def upload(message, fd):
     require(not deployment_status()['blocked'], 'prior_update_requires_reconciliation')
-    size, count = incoming_inventory()
     reservations = 0
+    policy = None
     if (STATE / 'receiver-settings.json').exists():
         assets, _ = transport_assets()
         if set(assets) == TRANSPORT_ASSETS:
             _, policy, retention = upload_modules()
-            host = SimpleNamespace(**globals())
-            size, count = policy.reservation_usage(host)
-            physical, _ = incoming_inventory()
-            reservations = size - physical
-            retention.ensure_capacity(host, message['bytes'], size, count)
-            size, count = policy.reservation_usage(host)
+    if policy is None:
+        size, count = incoming_inventory()
+    else:
+        host = SimpleNamespace(**globals())
+        require(policy.get_status(host, message)['phase'] == 'absent', 'upload_already_recorded_no_automatic_replay')
+        size, count, reservations = policy.capacity_usage(host)
+        retention.ensure_capacity(host, message['bytes'], size, count)
     require(size + message['bytes'] <= MAX_INCOMING and count < 10, 'incoming_quota_reached_operator_cleanup_required')
     require(shutil.disk_usage(INCOMING).free > message['bytes'] + reservations + 2 * 1024 ** 3, 'insufficient_upload_headroom')
     directory = INCOMING / ('server-' + message['run_id'] + '-' + message['run_attempt'])
@@ -533,7 +547,10 @@ def upload(message, fd):
         os.fchmod(output.fileno(), 0o600)
         receive_bytes(fd, output, message['bytes'], message['artifact_zip_sha256'])
         output.flush(); os.fsync(output.fileno())
-    os.rename(temporary, target)
+    if policy is None:
+        os.rename(temporary, target)
+    else:
+        policy.rename_noreplace(temporary, target)
     parent = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
     try: os.fsync(parent)
     finally: os.close(parent)
