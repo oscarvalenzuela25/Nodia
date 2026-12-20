@@ -3144,3 +3144,22 @@ ZIP, incluidos los 77 del índice de archivo. El release activo siguió siendo
 `backend-fcd1f2084144-efa1f102051d`. La API y el worker conservaron sus PID
 y el puntero al recibo de rollback conservó su huella. La adopción verificó
 la recepción disponible sin enviar un artefacto ni iniciar un deploy.
+
+### Verificación de sellado y originales tras la promoción — 2026-12-20
+
+La [promoción #276](https://github.com/oscarvalenzuela25/Nodia/pull/276)
+y la [entrega a producción](https://github.com/oscarvalenzuela25/Nodia/actions/runs/50574169946)
+publicaron `backend-7cee127485e7-efa1f102051d`. El ZIP oficial
+`17343624303` midió 235.704.761 bytes y el receptor guardó el recibo durable
+de sellado. Su SHA-256 coincidió con el del artefacto de GitHub Actions.
+
+La consulta del gateway después del despliegue reportó **0 cargas activas,
+0 bytes reservados y 10 cupos libres**. Al recalcular en memoria la misma
+intención sin su recibo, con el ZIP final presente, el receptor contabilizó
+un cupo y 235.704.761 bytes reservados. La medición real corresponde al estado
+posterior al sellado.
+
+Los **87 ZIP previos** conservaron sus rutas y sus SHA-256 coincidieron con
+los registros históricos. El ZIP nuevo también coincidió con el artefacto oficial.
+El timer retiró el árbol instalado de `2bef5e587`. Quedaron `7cee127485e7`
+activo y `fcd1f2084144` como rollback compatible.
