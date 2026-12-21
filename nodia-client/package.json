@@ -36,7 +36,7 @@
     "dayjs": "^1.11.23",
     "fontkit": "3.1.1",
     "i18next": "^27.2.13",
-    "libphonenumber-js": "1.13.18",
+    "libphonenumber-js": "1.13.19",
     "mdast-util-from-markdown": "2.1.0",
     "pdfjs-dist": "6.5.438",
     "pdfkit": "0.21.0",
