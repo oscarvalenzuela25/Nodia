@@ -109,6 +109,22 @@ test('checks official ZIP size and digest before extraction, then validates tree
   assert.equal(fs.existsSync(original.out), false);
 });
 
+test('requires the corresponding license for each editorial font and retains older builds', t => {
+  const built = fixture(t);
+  const { dist } = built.options;
+  verifyStaticBuild(dist);
+
+  for (const [font, license] of [
+    ['barlow-semi-condensed-latin-600-normal', 'barlow-semi-condensed'],
+    ['ibm-plex-sans-latin-wght-normal', 'ibm-plex-sans'],
+  ]) {
+    fs.writeFileSync(path.join(dist, 'assets', font + '-Abcd_12-.woff2'), 'font fixture');
+    assert.throws(() => verifyStaticBuild(dist), /required_file_missing/);
+    fs.writeFileSync(path.join(dist, 'licenses', license + '.txt'), 'license fixture');
+    verifyStaticBuild(dist);
+  }
+});
+
 test('rejects server code, unversioned assets, changed Pages policy, hidden files and hard links', t => {
   const { directory, options, root } = fixture(t);
   for (const file of ['_worker.js', 'functions', '404.html', '_redirects', '.env', 'assets/debug.js', 'assets/main.map', 'licenses/extra.txt']) {

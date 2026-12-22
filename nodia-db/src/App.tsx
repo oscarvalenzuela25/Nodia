@@ -19,7 +19,7 @@ export default function App() {
   const search = useSyncExternalStore(router.subscribe, getSearch);
   const mode = readModeOverride(search) ?? themeType;
   const language = i18n.resolvedLanguage ?? "en";
-  const theme = useMemo(() => createNodiaTheme(themeId, mode), [themeId, mode]);
+  const theme = useMemo(() => createNodiaTheme(themeId, mode, "ltr", { editorial: true }), [themeId, mode]);
   const toastGutter = theme.spacing(1.5);
   const toastBottom = `max(${toastGutter}, env(safe-area-inset-bottom, 0px))`;
   const toastLeft = `max(${toastGutter}, env(safe-area-inset-left, 0px))`;

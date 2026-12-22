@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 19,
+  "revision": 20,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -39,7 +39,8 @@
       "docs/evidence/nodia-db-navigation-20261212.md",
       "docs/evidence/nodia-db-editor-parity-20261213.md",
       "docs/evidence/nodia-db-workspace-20261213.md",
-      "docs/evidence/nodia-db-visual-refresh-20261215.md"
+      "docs/evidence/nodia-db-visual-refresh-20261215.md",
+      "docs/evidence/nodia-db-editorial-bases-20261222.md"
     ],
     "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos. La renovación visual se recorrió en Chrome con perfiles aislados y datos sintéticos."
   },
@@ -172,3 +173,4 @@ al formato anterior en los casos de traslado.
 | 17 | [Color y arrastre de relaciones](../../../../mvp/120-nodia-db-migration-plan.md#color-y-arrastre-de-relaciones) | Selector directo y visibilidad de puntos de conexión. Se reutilizan las operaciones locales de edición de la tabla y relación. |
 | 18 | [Favicon de Nodia DB](../../../../mvp/120-nodia-db-migration-plan.md#favicon-de-nodia-db--2026-12-18) | Las letras DB identifican la pestaña. El cambio es visual y conserva el contexto funcional, las operaciones y los permisos. |
 | 19 | [Diseño editorial por componente](../../../../mvp/124-nodia-db-editorial-ui.md) | Plan pendiente de ejecución. La presentación de controles y el rendimiento del lienzo conservan el significado de diagramas, archivos, acciones y permisos. El contexto de NodiaAI conserva su alcance. |
+| 20 | [Bases editoriales y QA](../../../../evidence/nodia-db-editorial-bases-20261222.md) | Tipografía de portada verificada en laboratorio. Los conceptos, acciones y permisos del editor conservan su alcance. |

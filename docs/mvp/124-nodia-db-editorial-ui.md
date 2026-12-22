@@ -4,9 +4,9 @@
 `b5204b25d`. El piloto cubre la [aplicación pública de diagramas](https://db.nodia-tools.cv/).
 El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en Client.
 
-**Primer pendiente** · DB-UI-00. Registrar el editor actual y medir los dos
-diagramas de escala antes de tocar el tema. Los criterios y cifras objetivo
-de este documento son pruebas por ejecutar.
+**Avance local** · Línea base medida con 100 y 500 tablas. La activación
+tipográfica se limitó a la portada y pasó su comparación con el build
+anterior. [QA de bases](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
 [Controles y capas](#db-controles) · [Portada y biblioteca](#db-archivo) ·
@@ -422,8 +422,8 @@ primer pendiente verificable.
 
 ### Checklist de continuidad
 
-- [ ] DB-UI-00 · Registrar la línea base, las referencias visuales y las trazas de 100/500 tablas.
-- [ ] DB-UI-01 · Validar tokens, fuentes, consumidores y topbar protegida.
+- [x] DB-UI-00 · Registrar la línea base visual y las mediciones de 100/500 tablas. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-00--línea-base).
+- [x] DB-UI-01 · Validar fuentes en la portada, consumidores y topbar protegida en laboratorio.
 - [ ] DB-UI-02 · Verificar cada control y capa de 02.1 a 02.12.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.

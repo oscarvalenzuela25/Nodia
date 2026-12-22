@@ -1,6 +1,9 @@
 import { alpha, styled } from "@mui/material/styles";
+import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
 
 export const WelcomeLayout = styled("div")(({ theme }) => ({
+  ...editorialTypographyScope,
+  fontFamily: theme.typography.fontFamily,
   display: "grid",
   alignItems: "center",
   justifySelf: "center",
@@ -23,10 +26,11 @@ export const WelcomeContent = styled("div")(({ theme }) => ({
   "& h1": {
     margin: 0,
     maxInlineSize: "13ch",
-    fontSize: "clamp(2rem, 5.3vw, 4rem)",
-    lineHeight: 1.06,
-    fontWeight: 750,
-    letterSpacing: "-0.045em",
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "clamp(2.75rem, 5.3vw, 4.5rem)",
+    lineHeight: 1,
+    fontWeight: 600,
+    letterSpacing: "-0.035em",
     textWrap: "balance",
   },
   "& p": {

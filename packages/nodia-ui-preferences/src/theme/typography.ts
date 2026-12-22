@@ -2,9 +2,16 @@ import type { ThemeOptions } from "@mui/material/styles";
 
 type Typography = ThemeOptions["typography"];
 
-const font = '"DM Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const legacyFont = '"DM Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-const typography: Typography = {
+// Keep headers and their portals on the original typography. Each adopting
+// surface opts in by defining the editorial font variables at its root.
+export const editorialTypographyScope = {
+  "--nodia-editorial-body": '"IBM Plex Sans Variable", "DM Sans", "Segoe UI", sans-serif',
+  "--nodia-editorial-display": '"Barlow Semi Condensed", "Arial Narrow", "IBM Plex Sans Variable", "Segoe UI", sans-serif',
+} as const;
+
+const createTypography = (font: string): Typography => ({
   fontFamily: font,
   fontSize: 14,
   fontWeightLight: 300,
@@ -104,6 +111,8 @@ const typography: Typography = {
     letterSpacing: "0.08333em",
     textTransform: "uppercase",
   },
-};
+});
 
-export default typography;
+export const editorialTypography = createTypography(`var(--nodia-editorial-body, ${legacyFont})`);
+
+export default createTypography(legacyFont);

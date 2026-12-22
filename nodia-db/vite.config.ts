@@ -6,6 +6,8 @@ import { defineConfig } from "vitest/config";
 
 const require = createRequire(import.meta.url);
 const thirdPartyLicenses = {
+  "barlow-semi-condensed.txt": "@fontsource/barlow-semi-condensed/LICENSE",
+  "ibm-plex-sans.txt": "@fontsource-variable/ibm-plex-sans/LICENSE",
   "driver-js.txt": "driver.js/license",
   "dbml-parse.txt": "@dbml/parse/LICENSE",
   "lodash-es.txt": "lodash-es/LICENSE",
