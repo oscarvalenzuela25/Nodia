@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Diseño editorial de DB y Client.** El [Plan 124](124-nodia-db-editorial-ui.md)
+define el piloto por componente y la medición del lienzo. El [Plan 125](125-nodia-client-editorial-ui.md)
+empieza en Inicio, sigue por Configuraciones y después por productos.
+Ecommerce queda aplazado. La referencia de Portafolio y la conservación de
+los controles superiores quedan en las instrucciones de ambos proyectos.
+El inventario corresponde a `b5204b25d`. Implementación y QA visual pendientes.
+
 **Nodia CV, traducción de LinkedIn V3 — 2026-12-18.** El candidato local
 traduce el borrador entre ES y EN para el titular con sesión. Confirma si
 el destino tiene texto y bloquea el editor durante la operación.

@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 18,
+  "revision": 19,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/mvp/124-nodia-db-editorial-ui.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/120-nodia-db-migration-plan.md",
       "kind": "specification"
@@ -167,3 +171,4 @@ al formato anterior en los casos de traslado.
 | 16 | [Alta y acciones de Estructura](../../../../mvp/120-nodia-db-migration-plan.md#alta-de-tablas-y-acciones-de-estructura) | Clave primaria editable al crear tablas, nombre de archivo sugerido y acciones del inspector. |
 | 17 | [Color y arrastre de relaciones](../../../../mvp/120-nodia-db-migration-plan.md#color-y-arrastre-de-relaciones) | Selector directo y visibilidad de puntos de conexión. Se reutilizan las operaciones locales de edición de la tabla y relación. |
 | 18 | [Favicon de Nodia DB](../../../../mvp/120-nodia-db-migration-plan.md#favicon-de-nodia-db--2026-12-18) | Las letras DB identifican la pestaña. El cambio es visual y conserva el contexto funcional, las operaciones y los permisos. |
+| 19 | [Diseño editorial por componente](../../../../mvp/124-nodia-db-editorial-ui.md) | Plan pendiente de ejecución. La presentación de controles y el rendimiento del lienzo conservan el significado de diagramas, archivos, acciones y permisos. El contexto de NodiaAI conserva su alcance. |

@@ -4,7 +4,7 @@
   "document_id": "general-settings.interface-theme-presets",
   "product_id": "general-settings",
   "kind": "feature",
-  "revision": 2,
+  "revision": 3,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento de Client y contexto transversal conforme AGENTS",
   "sources": [
+    {
+      "path": "docs/mvp/125-nodia-client-editorial-ui.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/108-user-theme-presets.md",
       "kind": "specification"
@@ -130,5 +134,6 @@ duradera de esta entrega se conserva en
 
 | Revisión | Cambio y fuentes | Impacto |
 | --- | --- | --- |
+| 3 | [Interfaz editorial de Client](../../../../mvp/125-nodia-client-editorial-ui.md) | Plan visual pendiente. La composición y tipografía se adaptan al preset activo. Se mantienen controles, conceptos, operaciones e interpretación de resultados. El contexto de NodiaAI conserva su alcance. |
 | 2 | Aceptación humana2026-11-16 y cierre THEME-001 por plan108§9 | Actualiza estado de entrega; sin cambio funcional, herramienta, aprobación o publicación. |
 | 1 | Solicitud2026-11-16 y plan108 | Nuevo concepto de paleta local; conserva modo/paleta Nodia y contratos del dominio. No modifica propuestas ni publica herramientas. |

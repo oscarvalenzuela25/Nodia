@@ -1,5 +1,24 @@
 # AGENTS
 
+## Diseño editorial obligatorio
+
+Aplicar el [Plan 125, §§2 y 6](../docs/mvp/125-nodia-client-editorial-ui.md)
+a toda pantalla, componente o ajuste visual de Client. El recorrido de
+migración empieza por Inicio, continúa con Configuraciones y sigue por
+producto. Ecommerce queda aplazado.
+
+1. Comparar la tarea con [Casos de estudio](https://portfolio.nodia-tools.cv/)
+   y con la pantalla vigente. Definir jerarquía, retícula, densidad y acción
+   principal antes de tocar estilos. Usar títulos condensados, divisores
+   finos y los tokens del preset activo. Evitar paneles y adornos repetitivos.
+2. Reutilizar controles y variantes MUI. Mantener la barra superior tal como
+   está, incluidos orden, aspecto, posición y comportamiento de
+   `LanguageSelector`, `ThemePresetSelector` y `ThemeSelector`.
+3. Verificar cada estado de inputs, botones, modales, drawers y menús
+   afectados, incluido el retorno de foco y la recuperación del borrador.
+   Comparar ambos modos y ES/EN en móvil y escritorio. Registrar evidencia
+   de interacción, accesibilidad y coste por ruta según DESIGN §10.
+
 ## Teacher: controles y carga inicial (2026-11-06)
 
 - Las acciones `Button` de Nodia Teacher deben declarar `contained` u `outlined`; no usar `text` ni depender de su valor por defecto. En la revisión del plan se usa `contained`. Los iconos, selectores, menús y acordeones conservan su semántica propia.
