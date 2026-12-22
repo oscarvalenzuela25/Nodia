@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 20,
+  "revision": 21,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -174,3 +174,4 @@ al formato anterior en los casos de traslado.
 | 18 | [Favicon de Nodia DB](../../../../mvp/120-nodia-db-migration-plan.md#favicon-de-nodia-db--2026-12-18) | Las letras DB identifican la pestaña. El cambio es visual y conserva el contexto funcional, las operaciones y los permisos. |
 | 19 | [Diseño editorial por componente](../../../../mvp/124-nodia-db-editorial-ui.md) | Plan pendiente de ejecución. La presentación de controles y el rendimiento del lienzo conservan el significado de diagramas, archivos, acciones y permisos. El contexto de NodiaAI conserva su alcance. |
 | 20 | [Bases editoriales y QA](../../../../evidence/nodia-db-editorial-bases-20261222.md) | Tipografía de portada verificada en laboratorio. Los conceptos, acciones y permisos del editor conservan su alcance. |
+| 21 | [Botones de portada y formularios](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-021--botones) | Presentación responsive y foco. Se conservan el envío, la recuperación ante error y las operaciones del editor. |

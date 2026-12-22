@@ -1,5 +1,6 @@
 import { Dialog, DialogActions, DialogContent } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { editorialActionStyle } from "../editorialActionStyle";
 
 export const DialogShell = styled(Dialog)(({ theme }) => ({
   "& .MuiBackdrop-root": {
@@ -72,9 +73,10 @@ export const DialogFooter = styled(DialogActions)(({ theme }) => ({
   borderBlockStart: `1px solid ${theme.palette.divider}`,
   backgroundColor: alpha(theme.palette.text.primary, 0.025),
   "& > :not(:first-of-type)": { marginInlineStart: 0 },
-  "& .MuiButton-root": { minHeight: 44 },
+  "& .MuiButton-root": { ...editorialActionStyle, minHeight: 44 },
   [theme.breakpoints.down("sm")]: {
     "& > .MuiButton-root": { flex: "1 1 9rem", minInlineSize: 0 },
+    "& > .MuiButton-contained": { flexBasis: "100%" },
   },
   [theme.breakpoints.up("sm")]: { paddingInline: theme.spacing(3) },
 }));

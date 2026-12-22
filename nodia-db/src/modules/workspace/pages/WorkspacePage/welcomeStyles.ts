@@ -1,5 +1,6 @@
 import { alpha, styled } from "@mui/material/styles";
 import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
+import { editorialActionStyle } from "../../../../components/editorialActionStyle";
 
 export const WelcomeLayout = styled("div")(({ theme }) => ({
   ...editorialTypographyScope,
@@ -50,14 +51,15 @@ export const WelcomeActions = styled("div")(({ theme }) => ({
   marginBlockStart: theme.spacing(1),
   inlineSize: "min(100%, 29rem)",
   "& .MuiButton-root": {
+    ...editorialActionStyle,
     minBlockSize: 48,
     paddingInline: theme.spacing(1.5),
-    fontWeight: 650,
   },
   "& .MuiButton-outlined": {
-    borderColor: theme.palette.divider,
+    borderColor: alpha(theme.palette.text.primary, 0.55),
     color: theme.palette.text.primary,
-    backgroundColor: theme.palette.background.paper,
+    backgroundColor: theme.palette.background.default,
+    "&:hover": { borderColor: "currentColor", backgroundColor: theme.palette.background.paper },
   },
   "& .tour-trigger": { justifySelf: "center" },
   [theme.breakpoints.up("sm")]: {

@@ -187,6 +187,19 @@ dos versiones productivas en un proyecto aislado, conciliar por marcador
 y volver al ID anterior sin escribir de nuevo ante una respuesta incierta.
 [Recibo DB-06](../evidence/nodia-db-pages-20261212.md).
 
+## Regresión editorial
+
+Usar los builds base y candidato del [Plan 124](../mvp/124-nodia-db-editorial-ui.md).
+Repetir en el mismo navegador con el mismo tema, idioma y dato sintético.
+
+| Caso | Pasos | Resultado esperado |
+| --- | --- | --- |
+| Bases de portada y P11 | Abrir Inicio a 320, 390, 600 y 1440 px. Comparar cabecera cerrada y menús, alternar idioma, preset y modo con teclado. Bloquear la carga de las fuentes editoriales y volver a abrir Crear. | La cabecera conserva orden, posición y foco. La portada conserva acciones alcanzables y texto legible con las fuentes de reserva. |
+| Botones de portada y formulario | Revisar hover y foco de teclado a 320 × 568, 390 × 675 y 1440 × 900, en ambos modos e idiomas. Abrir Crear inmediatamente después de cambiar idioma. Enviar el nombre vacío, corregir y hacer doble clic en Crear. Buscar el registro en Mis diagramas. | El pie conserva foco visible, botón principal de al menos 44 px de alto y ancho completo en móvil. El aviso queda por encima de las acciones. El error mantiene el modal y sólo queda un registro tras la creación. |
+| Tiempo hasta mostrar el formulario | Alternar los builds con la portada ya lista. Enfocar Crear, pulsar Enter y medir hasta que el botón del pie esté disponible y se pinte. Hacer cinco pasadas por build y ancho. Repetir los gestos relevantes del lienzo con los fixtures de escala. | Registrar medianas y dispersión. Investigar un aumento sostenido y sus efectos antes de seguir con el componente siguiente. |
+
+[Recibo de bases y botones](../evidence/nodia-db-editorial-bases-20261222.md).
+
 ## Rendimiento y evidencia
 
 La [prueba comparativa de los sitios publicados](../evidence/nodia-db-parity-live-20261212.md)

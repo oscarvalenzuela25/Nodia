@@ -124,3 +124,34 @@ Capturas y lecturas crudas en `output/editorial-db/` del worktree.
 Las capturas son de un navegador de escritorio con tamaños emulados.
 El selector de carpeta del sistema, el lector de pantalla y el tránsito
 entre los despliegues publicados quedan pendientes en sus recorridos de aceptación.
+
+## DB-UI-02.1 · botones
+
+La primera captura del pie apilado a 390 × 675 mostró el aviso de
+idioma sobre la fila de Cancelar. La reserva móvil de 80 px
+correspondía a un pie de una sola fila. El candidato ajusta el espacio
+del aviso cuando el diálogo muestra un botón primario de ancho completo.
+
+Se comparó con el build de `8083c3f68` en `http://127.0.0.1:4186/`.
+El radio de los botones revisados es de 2,4 px. El botón primario del
+formulario midió 262 × 44 px a 320 × 568 y 332 × 44 px a 390 × 675.
+El contorno de teclado midió 2 px y se comprobó que el aviso quedaba
+por encima del pie. En ambas resoluciones y a 1440 × 900 se enviaron un
+nombre vacío y uno válido por el flujo habitual. El inválido conservó el
+modal. Hacer doble clic sobre Crear dejó un solo registro en Mis
+diagramas. Se verificaron español e inglés, claro y oscuro.
+
+El tiempo desde Enter hasta el botón de formulario pintado, con
+movimiento reducido y cinco pasadas alternadas, dio 61 a 68 ms en
+390 px y 51 a 52 ms en 1440 px para base y candidato, respectivamente.
+Los rangos fueron 53–258 y 53–145 ms en 390 px, y 49–58 y 50–54 ms en
+1440 px. La guardia de lienzo repitió zoom de 100 tablas a 390 px
+(109 a 103 ms p95) y reapertura de 500 tablas en ese ancho
+(2555 a 2472 ms). En escritorio, una pasada de paneo de 100 tablas
+llegó a 164 ms p95. La repetición alternada se mantuvo en 127 ms p95
+en las dos pasadas del candidato. Queda registrado el valor atípico.
+
+Pasaron build, lint, validación del paquete y 251 pruebas de DB. La
+verificación de esta fila cubre los botones de portada y las acciones
+del pie de los diálogos compartidos. Los botones de icono se revisan
+en la fila siguiente.

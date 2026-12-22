@@ -45,6 +45,9 @@ export default function App() {
         "body:has(.nodia-library-dialog) [data-sileo-viewport][data-position^='bottom']": {
           [theme.breakpoints.down("sm")]: { bottom: `calc(${toastBottom} + ${theme.spacing(10)})` },
         },
+        "body:has(.nodia-library-dialog .MuiDialogActions-root > .MuiButton-contained) [data-sileo-viewport][data-position^='bottom']": {
+          [theme.breakpoints.down("sm")]: { bottom: `calc(${toastBottom} + ${theme.spacing(16)})` },
+        },
         // The fixed-size SVG cannot widen or grow around wrapped text.
         "[data-sileo-viewport] [data-sileo-canvas]": { display: "none" },
         "[data-sileo-viewport] [data-sileo-toast]": {

@@ -2,9 +2,11 @@
 
 **Nodia DB · bases editoriales, 2026-12-22.** Referencia de Portafolio
 contrastada con el build de `b5204b25d` y diagramas de 100 y 500 tablas.
-El candidato activa Barlow Semi Condensed e IBM Plex Sans en contenido y
-preserva la geometría de los controles superiores. Comparación visual y
-mediciones en el [recibo del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
+El candidato activa la tipografía editorial en la portada y preserva
+la geometría de los controles superiores. Pasaron la regresión local
+los botones de portada y formularios, con la acción primaria de ancho
+completo en móvil. Comparación y mediciones en el
+[recibo del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 **Diseño editorial de DB y Client.** El [Plan 124](124-nodia-db-editorial-ui.md)
 define el piloto por componente y la medición del lienzo. El [Plan 125](125-nodia-client-editorial-ui.md)
