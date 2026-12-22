@@ -227,3 +227,80 @@ previo al ajuste de Escape con ratón, ambas diferencias iban en
 sentido contrario. Las mediciones se conservan en
 `output/editorial-db/icons-final-performance-qa/` y
 `output/editorial-db/icons-performance-qa/`.
+
+## DB-UI-02.3 · campos de texto y recuperación
+
+La referencia es el build de `f5d45e10e` en el puerto 4186. El candidato
+en 4185 sirve `index-D95YD2PS.js` y `WorkspacePage-BSHFL8Wb.js`.
+Se usaron perfiles desechables sin sesión y el preset Nodia. Las
+capturas de referencia y candidato se guardaron en
+`output/editorial-db/reference/` y `output/editorial-db/inputs-qa/`.
+
+El campo adapta el radio de 2,4 px y el contorno de foco de 2 px
+del [Portafolio](https://portfolio.nodia-tools.cv/). Las etiquetas
+siguen visibles con el campo vacío y durante la edición. El texto y
+el icono inicial parten de un inset de 12 px. Los controles de
+diálogo miden al menos 44 px de alto. Estructura conserva la altura
+compacta de escritorio y los 44 px con puntero táctil. El borde de
+error usa el tono de error del modo activo para que el mensaje
+permanezca legible sobre el panel.
+
+En Chrome se verificó la asociación del error con `aria-invalid` y
+`aria-describedby`. En Editar campo se probó nombre vacío, de 140
+caracteres y duplicado con espacios y mayúsculas. Aplicar devolvió
+primero el foco al nombre y, después de corregirlo, al tamaño con
+valor 0. El valor predeterminado 0, la expresión y el comentario
+persistieron tras confirmar y reabrir desde el autoguardado.
+El comentario de varias líneas se desplazó dentro del textarea.
+Se usaron Enter, el portapapeles en escritorio y eventos de
+composición de Chrome DevTools para escribir japonés. La edición
+compacta conservó el borrador durante la tecla de composición y
+permitió cancelarlo con Escape.
+
+Por la entrada de importación se revisó JSON inválido, se confirmó
+el foco y el texto preservado y se corrigió el mismo campo.
+Un documento con tamaño histórico 0 permitió editar otra propiedad
+y conservó ese tamaño. MAX se aceptó en SQL Server. En genérico,
+se rechazó en el campo y se recuperó con precisión `10,-2`.
+Los recortes de la topbar en 320, 390 y ambos perfiles de 1440 px
+coincidieron píxel a píxel entre builds.
+
+Se revisaron 320, 390, 599, 600, 720, 768, 900, 1200 y 1440 px
+en Chrome, con perfiles en ES y EN y en ambos modos. El caso de
+720 × 450 reproduce el espacio CSS disponible de 1440 × 900 al
+200 %. Buscar se revisó también a 1573 px. El campo en Estructura
+midió 44 px en el perfil táctil de 599 px y 34 px a 600 px con
+puntero de ratón. El formulario permitió guardar al cambiar de
+ENUM a INT después de que un área de opciones demasiado larga
+impidiera el envío. Firefox 162 y WebKit 27.2 de Playwright
+repitieron apertura, error, foco y búsqueda a 390 × 675.
+Tacto e IME se automatizaron en navegador. Quedan fuera de
+esta ronda el teclado virtual del sistema y el lector de pantalla.
+
+La instalación desde lockfile, los tipos incluidos en el build,
+el lint, las 253 pruebas y la validación del artefacto pasaron.
+El aviso de tamaño del chunk de WorkspacePage sigue presente.
+Medido con gzip nivel 9, el JavaScript de arranque pasó de 76.855
+a 76.856 bytes. WorkspacePage pasó de 154.786 a 155.175 bytes.
+
+Chrome 159.0.8154.113 en Windows, Ryzen 5700X y RTX 3060. Se
+alternaron cinco pasadas por build y perfil, con la caché HTTP
+desactivada para la reapertura y el mismo documento sintético.
+La sonda midió desde el evento DOM hasta el estado comprobable
+más dos cuadros. Apertura mide el acceso desde las propiedades,
+error mide el envío vacío hasta el foco, escritura mide una
+pulsación en Comentario y aplicar mide la confirmación corregida.
+
+| Tablas y ancho | Apertura (ms) | Error y foco (ms) | Escritura (ms) | Aplicar (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 100 · 1440 px | 251 → 239 | 48 → 31 | 29 → 29 | 224 → 196 |
+| 500 · 1440 px | 969 → 986 | 157 → 155 | 207 → 84 | 1030 → 981 |
+| 500 · 390 px | 951 → 942 | 67 → 79 | 75 → 45 | 938 → 898 |
+
+Cada par muestra la mediana de base y candidato. Se mantuvieron
+el conteo de tablas visibles y el zoom entre apertura y escritura.
+La apertura en escritorio con 500 tablas varió 17 ms y el envío
+inválido a 390 px varió 12 ms. Los rangos respectivos se
+solaparon. La apertura y la confirmación de un editor denso
+siguen cerca de un segundo. Las 30 muestras están en
+`output/editorial-db/inputs-qa/perf.json`.

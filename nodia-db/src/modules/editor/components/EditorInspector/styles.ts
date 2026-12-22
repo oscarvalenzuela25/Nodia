@@ -229,11 +229,12 @@ export const EntityDetails = styled("div")(({ theme }) => ({
 export const TableEditor = styled(EntityDetails)(({ theme }) => ({
   gap: theme.spacing(1.25),
   padding: theme.spacing(1.25, 1.5, 1.5),
+  "--field-min-height": "34px",
   "& .MuiOutlinedInput-root": {
     backgroundColor: alpha(theme.palette.text.primary, 0.075),
     borderRadius: theme.spacing(0.5),
     minBlockSize: 34,
-    "&:not(.Mui-error):not(.Mui-focused) .MuiOutlinedInput-notchedOutline": { borderColor: "transparent" },
+    "&:has(.MuiSelect-select):not(.Mui-error):not(.Mui-focused) .MuiOutlinedInput-notchedOutline": { borderColor: "transparent" },
   },
   "& .MuiOutlinedInput-input": { paddingBlock: theme.spacing(0.75) },
   "& input:not(:focus)": { textOverflow: "ellipsis" },
@@ -243,13 +244,14 @@ export const TableEditor = styled(EntityDetails)(({ theme }) => ({
     backgroundColor: alpha(theme.palette.text.primary, 0.025),
     overflow: "clip",
   },
-  "@media (pointer: coarse)": { "& .MuiOutlinedInput-root": { minBlockSize: 44 } },
+  "@media (pointer: coarse)": { "--field-min-height": "44px", "& .MuiOutlinedInput-root": { minBlockSize: 44 } },
 }));
 
 export const FieldRow = styled("li")(({ theme }) => ({
   ...rowReorderStyles(theme),
   "--field-grip-size": theme.spacing(3.25),
   "--field-action-size": theme.spacing(4),
+  "--field-compact-inset": theme.spacing(0.875),
   position: "relative",
   display: "grid",
   gridTemplateColumns: "var(--field-grip-size) minmax(0, 1fr) minmax(0, 1fr)",

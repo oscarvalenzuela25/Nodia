@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 22,
+  "revision": 23,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -176,3 +176,4 @@ al formato anterior en los casos de traslado.
 | 20 | [Bases editoriales y QA](../../../../evidence/nodia-db-editorial-bases-20261222.md) | Tipografía de portada verificada en laboratorio. Los conceptos, acciones y permisos del editor conservan su alcance. |
 | 21 | [Botones de portada y formularios](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-021--botones) | Presentación responsive y foco. Se conservan el envío, la recuperación ante error y las operaciones del editor. |
 | 22 | [Iconos y tooltips](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-022--iconos-y-tooltips) | Se ajustan las áreas activas, el foco y la prioridad de Escape. Los conceptos, las operaciones, los permisos y la interpretación de los resultados se mantienen. |
+| 23 | [Campos y recuperación](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-023--campos-de-texto-y-recuperación) | El formulario local señala el valor que exige corrección y conserva el borrador. La validación de tamaño usa las reglas del motor. Las operaciones del editor y las capacidades registradas para NodiaAI conservan su alcance. |

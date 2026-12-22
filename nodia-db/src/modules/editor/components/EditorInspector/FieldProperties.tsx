@@ -1,8 +1,9 @@
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
-import { Alert, Button, Checkbox, FormControlLabel, TextField } from "@mui/material";
+import { Alert, Button, Checkbox, FormControlLabel } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialTextField from "../../../../components/EditorialTextField";
 import type { DiagramField } from "../../../library/domain/document";
 import { canIncrement, getDialect } from "../../domain/dialects";
 import type { FieldChanges } from "../../domain/commands";
@@ -43,10 +44,10 @@ export default function FieldProperties({ field, database, update, edit, remove 
         ...(array !== (base.isArray === true) ? { isArray: array } : {}),
       })) setError(t("errors.general"));
     }}>
-      <TextField size="small" label={t("default_value")} value={defaultValue} name="defaultValue"
+      <EditorialTextField size="small" label={t("default_value")} value={defaultValue} name="defaultValue"
         slotProps={{ htmlInput: { maxLength: 4_096 } }}
         onChange={(event) => setDefaultValue(event.target.value)} />
-      <TextField size="small" label={t("check")} value={check} name="check"
+      <EditorialTextField size="small" label={t("check")} value={check} name="check"
         helperText={t("structure.check_hint")} slotProps={{ htmlInput: { maxLength: 4_096 } }}
         onChange={(event) => setCheck(event.target.value)} />
       <EditorPopoverFlags>
@@ -64,7 +65,7 @@ export default function FieldProperties({ field, database, update, edit, remove 
           } />
         )}
       </EditorPopoverFlags>
-      <TextField size="small" label={t("comment")} name="comment" value={comment} multiline minRows={2}
+      <EditorialTextField size="small" label={t("comment")} name="comment" value={comment} multiline minRows={2} maxRows={6}
         slotProps={{ htmlInput: { maxLength: 20_000 } }}
         onChange={(event) => setComment(event.target.value)} />
       {(stale || error) && <Alert severity="error">{stale ? t("errors.stale") : error}</Alert>}

@@ -1,3 +1,4 @@
+import EditorialTextField from "../../../../components/EditorialTextField";
 import ActionTooltip from "../../../../components/ActionTooltip";
 import ActionIconButton from "../../../../components/ActionIconButton";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
@@ -10,7 +11,7 @@ import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import DriveFolderUploadOutlined from "@mui/icons-material/DriveFolderUploadOutlined";
-import { Alert, Box, Button, DialogTitle, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, DialogTitle, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack, Typography } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Skeleton } from "boneyard-js/react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -351,9 +352,9 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
             </ActionTooltip>
           </Stack>
           <DrawerTools>
-            <TextField type="search" size="small" placeholder={t("search_placeholder")} value={search} disabled={busy}
+            <EditorialTextField type="search" size="small" label={t("search_placeholder")} value={search} disabled={busy}
               onChange={(event) => setSearch(event.target.value)} slotProps={{
-                htmlInput: { "aria-label": t("search") },
+                htmlInput: { "aria-description": t("search") },
                 input: { startAdornment: <InputAdornment position="start"><SearchOutlined fontSize="small" aria-hidden /></InputAdornment> },
               }} />
             <Button variant="contained" startIcon={<AddOutlined aria-hidden />} disabled={busy}

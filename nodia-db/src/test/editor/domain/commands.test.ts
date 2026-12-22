@@ -91,6 +91,26 @@ describe("editor commands", () => {
     expect(decodeLegacyDocument(encodeLegacyDocument(result, "folder")).content).toEqual(result.content);
   });
 
+  it("validates precision per dialect and preserves an unedited historical size", () => {
+    const table = baseTable("accounts", "accounts", ["balance"]);
+    const patch = (changes: Partial<typeof table.fields[number]>): EditorCommand =>
+      ({ type: "field.patch", tableId: table.id, fieldId: 0, changes });
+    const sqlServer = apply(fresh("transactsql"), { type: "table.add", table });
+    const postgres = apply(fresh(), { type: "table.add", table });
+
+    expect(apply(sqlServer, patch({ size: "MAX" })).content.tables[0].fields[0].size).toBe("MAX");
+    expect(() => apply(postgres, patch({ size: "MAX" }))).toThrowError(EditorCommandError);
+    expect(() => apply(postgres, patch({ size: "0" }))).toThrowError(EditorCommandError);
+    expect(apply(postgres, patch({ size: "10,-2", default: 0 })).content.tables[0].fields[0])
+      .toMatchObject({ size: "10,-2", default: 0 });
+
+    const historical = { ...postgres, content: { ...postgres.content, tables: [
+      { ...table, fields: [{ ...table.fields[0], size: 0 }] },
+    ] } };
+    expect(apply(historical, patch({ comment: "Revisado" })).content.tables[0].fields[0])
+      .toMatchObject({ size: 0, comment: "Revisado" });
+  });
+
   it("reorders the structure while keeping table positions and relationships intact", () => {
     const before = fixture();
     const [first, second] = before.content.tables;

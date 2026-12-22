@@ -4,6 +4,7 @@ import PlaylistAddCheckOutlined from "@mui/icons-material/PlaylistAddCheckOutlin
 import { Alert, Button, Checkbox, Chip, FormControlLabel, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialTextField from "../../../../components/EditorialTextField";
 import type { DiagramIndex, DiagramTable } from "../../../library/domain/document";
 import InspectorPopover from "./InspectorPopover";
 import { ConstraintEntry, EditorPopoverActions, EditorPopoverForm } from "./styles";
@@ -32,7 +33,7 @@ function IndexProperties({ index, names, update, remove }: {
         setError(t("errors.general"));
       }
     }}>
-      <TextField label={t("name")} name="name" value={name} size="small"
+      <EditorialTextField label={t("name")} name="name" value={name} size="small"
         slotProps={{ htmlInput: { maxLength: 120 } }} onChange={(event) => setName(event.target.value)} />
       <TextField select label={t("columns")} name="columns" value={columns} size="small"
         slotProps={{ select: { multiple: true } }} helperText={t("column_order_hint")}

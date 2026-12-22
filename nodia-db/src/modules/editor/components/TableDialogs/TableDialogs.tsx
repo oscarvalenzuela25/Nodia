@@ -11,10 +11,13 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { DialogSection } from "../../../../components/WorkspaceDialog";
 import type { DiagramDocument, DiagramField, DiagramTable } from "../../../library/domain/document";
+import { isControlCharacter } from "../../../library/domain/text";
 import { entityKey, unusedName } from "../../application/entityKeys";
 import { placeDiagramEntity } from "../../domain/geometry";
 import { createField, createTableWithPrimaryKey, type EditorCommand } from "../../domain/commands";
 import { baseDataType, canIncrement, getDialect } from "../../domain/dialects";
+import { hasName } from "../../domain/schemaUtils";
+import { isFieldSizeValid } from "../../domain/tables";
 import EditorDialog, { FormColor, FormFlag, FormInput } from "../EditorDialog";
 import { schemaName } from "../EditorDialog/formSchema";
 import { FormColumns, FormFlags } from "../EditorDialog/styles";
@@ -102,10 +105,14 @@ export function TableCommentDialog({ table, onClose, commit, error }: DialogActi
 
 const fieldForm = z.object({
   name: schemaName, type: schemaName, size: z.string().max(80), defaultValue: z.string().max(4_096),
-  check: z.string().max(4_096), comment: z.string().max(20_000), values: z.string().max(20_000),
+  check: z.string().max(4_096), comment: z.string().max(20_000), values: z.string(),
   primary: z.boolean(), unique: z.boolean(), notNull: z.boolean(), increment: z.boolean(),
   array: z.boolean(), unsigned: z.boolean(),
 });
+
+function hasFieldOptions(type: string): boolean {
+  return ["ENUM", "SET"].includes(baseDataType(type));
+}
 
 export function FieldDialog({ document, table, field, customTypes, onClose, commit, error }: DialogActions & {
   document: DiagramDocument; table: DiagramTable; field?: DiagramField; customTypes: readonly string[];
@@ -119,8 +126,20 @@ export function FieldDialog({ document, table, field, customTypes, onClose, comm
     ...customTypes,
     ...(field ? [field.type] : []),
   ])];
+  const schema = fieldForm.extend({
+    name: schemaName
+      .refine((name) => name === field?.name || ![...name].some(isControlCharacter), "errors.invalid-name")
+      .refine((name) => name === field?.name
+        || !hasName(name, table.fields.filter(({ id }) => id !== field?.id)), "errors.duplicate-name"),
+    size: fieldForm.shape.size.refine(
+      (size) => size === String(field?.size ?? "") || isFieldSizeValid(document.database, size),
+      "errors.invalid-size",
+    ),
+  }).refine(({ type, values }) => !hasFieldOptions(type) || values.length <= 20_000, {
+    path: ["values"], message: "field_too_long",
+  });
   const { control, handleSubmit } = useForm<z.infer<typeof fieldForm>>({
-    mode: "onTouched", resolver: zodResolver(fieldForm),
+    mode: "onTouched", resolver: zodResolver(schema),
     defaultValues: {
       name: field?.name ?? unusedName(table.fields.length ? "field" : "id", table.fields),
       type: field?.type ?? dialect.defaultType,
@@ -131,7 +150,7 @@ export function FieldDialog({ document, table, field, customTypes, onClose, comm
     },
   });
   const type = useWatch({ control, name: "type" });
-  const needsValues = ["ENUM", "SET"].includes(baseDataType(type));
+  const needsValues = hasFieldOptions(type);
   return (
     <EditorDialog title={t(field ? "field_edit" : "field_add")} description={t("table_context", { name: table.name })}
       icon={<ViewColumnOutlined />} onClose={onClose} error={error}
@@ -141,7 +160,7 @@ export function FieldDialog({ document, table, field, customTypes, onClose, comm
           ...(field?.size === undefined && !size ? {} : { size: field && String(field.size ?? "") === size ? field.size : size }),
           increment: canIncrement(document.database, values.type) && increment,
           ...(dialect.hasArrays ? { isArray: array } : {}),
-          ...(["ENUM", "SET"].includes(baseDataType(values.type)) ? { values: options.split(/\r?\n/).filter(Boolean) } : {}),
+          ...(hasFieldOptions(values.type) ? { values: options.split(/\r?\n/).filter(Boolean) } : {}),
           ...(dialect.hasUnsignedTypes ? { unsigned } : {}),
         };
         const next = field ?? createField(crypto.randomUUID(), values.name, values.type);
@@ -156,7 +175,8 @@ export function FieldDialog({ document, table, field, customTypes, onClose, comm
           <FormInput control={control} name="type" select label={t("data_type")}>
             {types.map((type) => <MenuItem key={type} value={type}>{type}</MenuItem>)}
           </FormInput>
-          <FormInput control={control} name="size" label={t("size")} />
+          <FormInput control={control} name="size" label={t("size")}
+            helperText={t(dialect.id === "transactsql" ? "field_size_hint_sql_server" : "field_size_hint")} />
         </FormColumns>
         {needsValues && (
           <FormInput control={control} name="values" label={t("enum_values")} multiline minRows={3} helperText={t("one_per_line")} />

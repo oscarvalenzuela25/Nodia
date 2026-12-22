@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · campos de texto, 2026-12-22.** La fila 02.3 aplica
+bordes finos, etiquetas visibles y foco editorial. Editar campo
+asocia la validación al control y conserva el borrador hasta
+corregirlo. QA local comprobó IME, texto multilínea, reapertura
+y edición con 100 y 500 tablas. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-023--campos-de-texto-y-recuperación).
+
 **Nodia DB · iconos y tooltips, 2026-12-22.** La fila 02.2 unifica
 iconos de acción en el lienzo, biblioteca y diálogos. Escape cierra
 primero la ayuda al usar teclado o ratón dentro de un diálogo.

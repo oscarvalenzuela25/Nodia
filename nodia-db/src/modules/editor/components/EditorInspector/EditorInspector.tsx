@@ -4,9 +4,10 @@ import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
-import { Button, IconButton, InputAdornment, Menu, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography } from "@mui/material";
+import { Button, IconButton, InputAdornment, Menu, MenuItem, Stack, Tab, Tabs, Tooltip, Typography } from "@mui/material";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialTextField from "../../../../components/EditorialTextField";
 import type { DiagramDocument, DiagramTable, DiagramType } from "../../../library/domain/document";
 import { entityKey } from "../../application/entityKeys";
 import { getDialect } from "../../domain/dialects";
@@ -158,8 +159,8 @@ export default function EditorInspector(props: EditorInspectorProps) {
       </Tabs>
       <StructurePanel role="tabpanel" aria-labelledby={`${panelId}-${group.kind}`}>
         <PanelActions>
-          <TextField size="small" type="search" fullWidth value={state.filter}
-            placeholder={t("filter_entities")} onChange={(event) =>
+          <EditorialTextField size="small" type="search" fullWidth value={state.filter} label={t("filter_entities")}
+            onChange={(event) =>
               onStateChange({ ...state, filter: event.target.value, reveal: false })}
             slotProps={{ htmlInput: { "aria-label": t("filter_entities") }, input: {
               startAdornment: <InputAdornment position="start"><SearchOutlined aria-hidden fontSize="small" /></InputAdornment>,

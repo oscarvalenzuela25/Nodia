@@ -12,6 +12,7 @@ import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
 import { Alert, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialTextField from "../../../components/EditorialTextField";
 import ChoiceCards from "../../../components/ChoiceCards";
 import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import type { DiagramDocument } from "../../library/domain/document";
@@ -217,7 +218,7 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
               )}
             </FileDrop>
           ) : (
-            <TextField id={id + "-input"} inputRef={textInput} multiline minRows={5} maxRows={10} dir="ltr"
+            <EditorialTextField id={id + "-input"} inputRef={textInput} multiline minRows={5} maxRows={10} dir="ltr"
               label={t("paste_text")} value={text} error={Boolean(problem)}
               onChange={(event) => { resetReview(); setText(event.target.value); }}
               helperText={issue ? <span role="status">{description}{problem?.detail ? " · " + problem.detail : ""}</span> : undefined}

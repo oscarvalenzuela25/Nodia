@@ -8,13 +8,13 @@ import Button from "@mui/material/Button";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
 import Switch from "@mui/material/Switch";
-import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { sileo } from "sileo";
+import EditorialTextField from "../../../../components/EditorialTextField";
 import { DialogSection, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
 import { WorkspaceGrid } from "../../../../components/WorkspaceGrid/styles";
 import type { WorkspaceHeaderSlots } from "../../../../layouts/WorkspaceLayout";
@@ -210,7 +210,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
                 </PanelActions>
               )}>
               <DialogSection>
-                <TextField label={t("library:name")} value={active.name} size="small" disabled={storage.busy} required
+                <EditorialTextField label={t("library:name")} value={active.name} size="small" disabled={storage.busy} required
                   onChange={(event) => storage.changeName(event.target.value)} error={active.nameError === true}
                   helperText={active.nameError ? t("library:name_error") : undefined}
                   slotProps={{ htmlInput: { maxLength: 120 } }} />

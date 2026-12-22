@@ -4,13 +4,14 @@ import CreateNewFolderOutlined from "@mui/icons-material/CreateNewFolderOutlined
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
-import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Stack, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import EditorialTextField from "../../../../components/EditorialTextField";
 import ChoiceCards from "../../../../components/ChoiceCards";
 import DatabaseEngineIcon from "../../../../components/DatabaseEngineIcon";
 import { DialogSection, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
@@ -49,6 +50,7 @@ export default function LibraryForm({
   const nameInput = useRef<HTMLInputElement>(null);
   const [filenameCleared, setFilenameCleared] = useState(false);
   const { control, handleSubmit } = useForm<LibraryFields>({
+    mode: "onTouched",
     resolver: zodResolver(formSchema),
     defaultValues: initial,
   });
@@ -79,12 +81,12 @@ export default function LibraryForm({
       {warning && <Alert severity="warning">{warning}</Alert>}
       <DialogSection>
         <Controller name="name" control={control} render={({ field: { ref, ...field }, fieldState }) => (
-          <TextField {...field} inputRef={(input: HTMLInputElement | null) => { nameInput.current = input; ref(input); }}
+          <EditorialTextField {...field} inputRef={(input: HTMLInputElement | null) => { nameInput.current = input; ref(input); }}
             label={t("name")} required fullWidth
             autoFocus={desktop} disabled={busy} error={fieldState.invalid}
             placeholder={mode === "create" ? t("name_example") : undefined}
             helperText={fieldState.invalid ? <span role="status">{t("name_error")}</span> : undefined}
-            slotProps={{ htmlInput: { maxLength: 120 }, inputLabel: { shrink: mode === "create" || undefined } }} />
+            slotProps={{ htmlInput: { maxLength: 120 } }} />
         )} />
         {mode === "create" && (
           <Controller name="database" control={control} render={({ field }) => (
@@ -130,7 +132,7 @@ export default function LibraryForm({
               )}
               {folderName && (
                 <Controller name="filename" control={control} render={({ field: { ref, ...field }, fieldState }) => (
-                  <TextField {...field} inputRef={ref} fullWidth disabled={busy} label={t("filename")}
+                  <EditorialTextField {...field} inputRef={ref} fullWidth disabled={busy} label={t("filename")}
                     value={field.value || (filenameCleared ? "" : suggestFolderFilename(name) ?? "")}
                     onChange={(event) => {
                       const value = event.target.value;

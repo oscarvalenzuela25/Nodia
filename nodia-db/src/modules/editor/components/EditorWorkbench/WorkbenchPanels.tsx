@@ -6,6 +6,7 @@ import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
 import { Alert, Autocomplete, Box, Chip, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialTextField from "../../../../components/EditorialTextField";
 import { DialogSection } from "../../../../components/WorkspaceDialog";
 import type { DiagramDocument } from "../../../library/domain/document";
 import type { CanvasEntity, CanvasField } from "../DiagramCanvas";
@@ -142,7 +143,7 @@ export function SearchPanel({ document, close, focus }: {
         }}
         noOptionsText={t("no_results")} openOnFocus autoHighlight
         onChange={(_, result) => { if (result) { close(); focus(result.target); } }}
-        renderInput={(params) => <TextField {...params} label={t("search_entities")} inputRef={input} autoFocus />} />
+        renderInput={(params) => <EditorialTextField {...params} label={t("search_entities")} inputRef={input} autoFocus />} />
     </EditorDialog>
   );
 }

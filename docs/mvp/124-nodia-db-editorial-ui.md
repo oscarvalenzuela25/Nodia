@@ -6,8 +6,9 @@ El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en 
 
 **Avance local** · Línea base medida con 100 y 500 tablas. La activación
 tipográfica se limitó a la portada y pasó su comparación con el build
-anterior. Los botones de 02.1 y los iconos y ayudas de 02.2 pasaron
-la revisión local. **Siguiente componente** · 02.3, campos de formulario.
+anterior. Los botones de 02.1, los iconos y ayudas de 02.2 y los
+campos de 02.3 pasaron la revisión local. **Siguiente componente** ·
+02.4, select simple y múltiple.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
@@ -170,6 +171,16 @@ y [Enter e IME](../../nodia-client/skills/modern-web-guidance/guides/forms/ime-s
 a través de los componentes existentes. Mantener scrollbars del proyecto
 en cada superficie desplazable, con pista transparente, sin flechas,
 indicador de 6 px redondeado y equivalente estándar.
+
+En 02.3, [EditorialTextField](../../nodia-db/src/components/EditorialTextField.tsx)
+aplica el contorno fino de Portafolio a los campos de texto y mantiene su
+etiqueta al escribir. El plano de inicio del icono coincide con el inset
+del texto de un campo sin icono. FormInput conserva el foco de React Hook
+Form y asocia los mensajes con el control. Editar campo comparte con el
+dominio la regla de tamaño por motor y admite valores históricos cuando el
+usuario edita otra propiedad. Las áreas de texto de formulario crecen
+hasta seis filas y desplazan el resto dentro del propio campo. La entrada
+de texto para importar tiene su límite de diez filas.
 
 <a id="db-archivo"></a>
 
@@ -428,7 +439,8 @@ primer pendiente verificable.
 - [x] DB-UI-01 · Validar fuentes en la portada, consumidores y topbar protegida en laboratorio.
 - [x] DB-UI-02.1 · Verificar botones de portada y acciones de formularios en laboratorio.
 - [x] DB-UI-02.2 · Verificar iconos de acción y ayudas de diálogo, biblioteca y editor en laboratorio.
-- [ ] DB-UI-02.3 a 02.12 · Verificar campos de formulario y las demás filas de controles y capas.
+- [x] DB-UI-02.3 · Verificar campos, recuperación y coste de edición. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-023--campos-de-texto-y-recuperación).
+- [ ] DB-UI-02.4 a 02.12 · Verificar selects y las demás filas de controles y capas.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.

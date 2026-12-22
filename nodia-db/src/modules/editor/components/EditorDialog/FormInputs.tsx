@@ -1,7 +1,8 @@
-import { Checkbox, InputAdornment, type TextFieldProps } from "@mui/material";
+import { Checkbox, InputAdornment, type OutlinedTextFieldProps } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { Controller, useController, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import EditorialTextField from "../../../../components/EditorialTextField";
 import { nativeColor } from "./nativeColor";
 import { ColorSwatch, EditorTextField, FlagLabel } from "./styles";
 
@@ -9,15 +10,25 @@ type InputName<T extends FieldValues> = { control: Control<T>; name: FieldPath<T
 
 export function FormInput<T extends FieldValues>({
   control, name, label, onValueChange, ...props
-}: InputName<T> & Omit<TextFieldProps, "name" | "label" | "value" | "onChange"> & { onValueChange?: (value: string) => void }) {
+}: InputName<T> & Omit<OutlinedTextFieldProps, "variant" | "name" | "label" | "value" | "onChange"> & { onValueChange?: (value: string) => void }) {
   const { t } = useTranslation("editor");
+  const Field = props.select ? EditorTextField : EditorialTextField;
   return (
-    <Controller control={control} name={name} render={({ field: { ref, ...field }, fieldState }) => (
-      <EditorTextField size="small" {...props} {...field} inputRef={ref} label={label} fullWidth
-        value={field.value ?? ""} error={fieldState.invalid}
-        onChange={(event) => { field.onChange(event); onValueChange?.(event.target.value); }}
-        helperText={fieldState.invalid ? t("invalid_field") : props.helperText} />
-    )} />
+    <Controller control={control} name={name} render={({ field: { ref, ...field }, fieldState: { error } }) => {
+      const message = props.select ? undefined : error?.type === "custom" ? error.message
+        : error?.type === "too_small" && props.required ? "field_required"
+          : error?.type === "too_big" ? "field_too_long" : undefined;
+      return (
+        <Field size="small" maxRows={props.multiline && !props.rows ? 6 : undefined} {...props} {...field}
+          inputRef={ref} label={label} fullWidth value={field.value ?? ""} error={Boolean(error)}
+          onChange={(event) => { field.onChange(event); onValueChange?.(event.target.value); }}
+          helperText={error ? t(message ?? "invalid_field") : props.helperText}
+          slotProps={props.select ? props.slotProps : {
+            ...props.slotProps,
+            formHelperText: error ? { role: "alert" } : props.slotProps?.formHelperText,
+          }} />
+      );
+    }} />
   );
 }
 
