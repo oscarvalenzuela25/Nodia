@@ -1,6 +1,7 @@
 import Button from "@mui/material/Button";
 import MenuItem from "@mui/material/MenuItem";
 import { alpha, styled } from "@mui/material/styles";
+import { iconActionStyle } from "../../../../components/ActionIconButton";
 
 export const Workbench = styled("section")(({ theme }) => ({
   minInlineSize: 0,
@@ -18,7 +19,7 @@ export const EditorToolGroups = styled("div")(({ theme }) => ({
   alignItems: "center",
   maxInlineSize: "100%",
   gap: theme.spacing(0.75),
-  "& .MuiToggleButton-root": { minBlockSize: 44, minInlineSize: 44, border: 0, borderRadius: theme.shape.borderRadius },
+  "& .MuiToggleButton-root": { ...iconActionStyle(theme), minBlockSize: 44, minInlineSize: 44, border: 0 },
   "& button[data-primary-command]": { color: theme.palette.primary.main },
   "& [aria-haspopup='menu'][aria-expanded='true']": { backgroundColor: theme.palette.action.selected, color: theme.palette.primary.main },
   "& [data-editor-command-label]": { display: "none" },

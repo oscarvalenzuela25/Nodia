@@ -26,10 +26,9 @@ export const DbmlSurface = styled("aside")(({ theme }) => ({
   padding: theme.spacing(1.5),
   overflowWrap: "anywhere",
   "&[hidden]": { display: "none" },
-  "& .MuiButton-root, & .MuiIconButton-root": { minBlockSize: 36, minInlineSize: 36 },
-  "& .MuiButton-root": { whiteSpace: "normal" },
+  "& .MuiButton-root": { minBlockSize: 36, minInlineSize: 36, whiteSpace: "normal" },
   "@media (pointer: coarse)": {
-    "& .MuiButton-root, & .MuiIconButton-root": { minBlockSize: 44, minInlineSize: 44 },
+    "& .MuiButton-root": { minBlockSize: 44, minInlineSize: 44 },
   },
 }));
 

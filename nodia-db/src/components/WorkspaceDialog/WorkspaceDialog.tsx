@@ -1,5 +1,7 @@
+import ActionTooltip from "../ActionTooltip";
+import ActionIconButton from "../ActionIconButton";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
-import { Box, DialogTitle, IconButton, Tooltip, Typography } from "@mui/material";
+import { Box, DialogTitle, Typography } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useId, type FormEventHandler, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,11 +48,11 @@ export default function WorkspaceDialog({
           <DialogTitle id={titleId} sx={{ p: 0 }}>{title}</DialogTitle>
           {description && <Typography id={descriptionId} variant="body2" color="text.secondary">{description}</Typography>}
         </Box>
-        <Tooltip title={t("close_dialog")}>
-          <IconButton type="button" onClick={onClose} disabled={busy} aria-label={t("close_dialog")} sx={{ marginInlineStart: "auto" }}>
+        <ActionTooltip title={t("close_dialog")}>
+          <ActionIconButton type="button" onClick={onClose} disabled={busy} aria-label={t("close_dialog")} sx={{ marginInlineStart: "auto" }}>
             <CloseOutlined fontSize="small" />
-          </IconButton>
-        </Tooltip>
+          </ActionIconButton>
+        </ActionTooltip>
       </DialogHeader>
       <DialogBody>{children}</DialogBody>
       {actions && <DialogFooter>{actions}</DialogFooter>}

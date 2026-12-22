@@ -1,3 +1,5 @@
+import ActionTooltip from "../../../../components/ActionTooltip";
+import ActionIconButton from "../../../../components/ActionIconButton";
 import Add from "@mui/icons-material/Add";
 import AltRouteOutlined from "@mui/icons-material/AltRouteOutlined";
 import ArrowBack from "@mui/icons-material/ArrowBack";
@@ -10,10 +12,8 @@ import PanToolOutlined from "@mui/icons-material/PanToolOutlined";
 import Remove from "@mui/icons-material/Remove";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
-import Tooltip from "@mui/material/Tooltip";
 import { useId, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
@@ -63,34 +63,34 @@ export function CanvasDock({
       {showNavigation && (
         <CanvasButtonGroup data-dock-area="pan" role="group" dir="ltr" aria-label={panLabel}>
           {compact ? (
-            <Tooltip describeChild title={shortcutsEnabled ? t("pan_keys") : panLabel}>
-              <IconButton aria-label={panLabel} aria-haspopup="menu" aria-expanded={menuOpen}
+            <ActionTooltip describeChild={shortcutsEnabled} title={shortcutsEnabled ? t("pan_keys") : panLabel}>
+              <ActionIconButton aria-label={panLabel} aria-haspopup="menu" aria-expanded={menuOpen}
                 aria-controls={menuOpen ? menuId : undefined}
                 onClick={(event) => setMenu({ anchor: event.currentTarget, kind: "pan" })}>
                 <PanToolOutlined fontSize="small" aria-hidden />
-              </IconButton>
-            </Tooltip>
+              </ActionIconButton>
+            </ActionTooltip>
           ) : directions.map((direction, index) => {
             const Icon = directionIcons[index];
             const label = t(`pan_${direction.label}`);
             return (
-              <Tooltip key={direction.shortcut} describeChild
+              <ActionTooltip key={direction.shortcut} describeChild={shortcutsEnabled}
                 title={shortcutsEnabled ? t("pan_shortcut", { action: label, key: directionKeys[index] }) : label}>
-                <IconButton aria-label={label} aria-keyshortcuts={shortcutsEnabled ? direction.shortcut : undefined}
+                <ActionIconButton aria-label={label} aria-keyshortcuts={shortcutsEnabled ? direction.shortcut : undefined}
                   onClick={() => onPan(direction)}>
                   <Icon fontSize="small" aria-hidden />
-                </IconButton>
-              </Tooltip>
+                </ActionIconButton>
+              </ActionTooltip>
             );
           })}
           {!compact && onMoveSelection && (
-            <Tooltip title={moveLabel}>
-              <IconButton aria-label={moveLabel} aria-haspopup="menu" aria-expanded={menuOpen}
+            <ActionTooltip title={moveLabel}>
+              <ActionIconButton aria-label={moveLabel} aria-haspopup="menu" aria-expanded={menuOpen}
                 aria-controls={menuOpen ? menuId : undefined}
                 onClick={(event) => setMenu({ anchor: event.currentTarget, kind: "move" })}>
                 <OpenWithOutlined fontSize="small" aria-hidden />
-              </IconButton>
-            </Tooltip>
+              </ActionIconButton>
+            </ActionTooltip>
           )}
         </CanvasButtonGroup>
       )}
@@ -99,31 +99,31 @@ export function CanvasDock({
 
       {showNavigation && (
         <CanvasButtonGroup data-dock-area="viewport" role="group" aria-label={t("viewport_group")}>
-          <Tooltip title={t("zoom_out")}>
-            <IconButton aria-label={t("zoom_out")} onClick={() => onZoom(-1)}><Remove fontSize="small" aria-hidden /></IconButton>
-          </Tooltip>
-          <Tooltip title={t("zoom_in")}>
-            <IconButton aria-label={t("zoom_in")} onClick={() => onZoom(1)}><Add fontSize="small" aria-hidden /></IconButton>
-          </Tooltip>
+          <ActionTooltip title={t("zoom_out")}>
+            <ActionIconButton aria-label={t("zoom_out")} onClick={() => onZoom(-1)}><Remove fontSize="small" aria-hidden /></ActionIconButton>
+          </ActionTooltip>
+          <ActionTooltip title={t("zoom_in")}>
+            <ActionIconButton aria-label={t("zoom_in")} onClick={() => onZoom(1)}><Add fontSize="small" aria-hidden /></ActionIconButton>
+          </ActionTooltip>
           {!editorTools && (
-            <Tooltip title={t("fit_view")}>
-              <IconButton aria-label={t("fit_view")} onClick={onFit}><FitScreenOutlined fontSize="small" aria-hidden /></IconButton>
-            </Tooltip>
+            <ActionTooltip title={t("fit_view")}>
+              <ActionIconButton aria-label={t("fit_view")} onClick={onFit}><FitScreenOutlined fontSize="small" aria-hidden /></ActionIconButton>
+            </ActionTooltip>
           )}
-          <Tooltip title={t("reset_view")}>
+          <ActionTooltip title={t("reset_view")}>
             <Button data-zoom-readout="" aria-label={t("reset_view")} onClick={onReset}>
               {t("zoom_percentage", { percent: Math.round(zoom * 100) })}
             </Button>
-          </Tooltip>
+          </ActionTooltip>
           {onSearch && (
-            <Tooltip title={t("search_diagram")}>
-              <IconButton aria-label={t("search_diagram")} onClick={onSearch}><SearchOutlined fontSize="small" aria-hidden /></IconButton>
-            </Tooltip>
+            <ActionTooltip title={t("search_diagram")}>
+              <ActionIconButton aria-label={t("search_diagram")} onClick={onSearch}><SearchOutlined fontSize="small" aria-hidden /></ActionIconButton>
+            </ActionTooltip>
           )}
           {onToggleConnector && (
-            <Tooltip title={connectorLabel}>
-              <IconButton aria-label={connectorLabel} onClick={onToggleConnector}><AltRouteOutlined fontSize="small" aria-hidden /></IconButton>
-            </Tooltip>
+            <ActionTooltip title={connectorLabel}>
+              <ActionIconButton aria-label={connectorLabel} onClick={onToggleConnector}><AltRouteOutlined fontSize="small" aria-hidden /></ActionIconButton>
+            </ActionTooltip>
           )}
         </CanvasButtonGroup>
       )}

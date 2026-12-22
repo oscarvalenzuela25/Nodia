@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · iconos y tooltips, 2026-12-22.** La fila 02.2 unifica
+iconos de acción en el lienzo, biblioteca y diálogos. Escape cierra
+primero la ayuda al usar teclado o ratón dentro de un diálogo.
+El candidato pasó cinco perfiles visuales y conserva la cabecera
+protegida. [QA de iconos](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-022--iconos-y-tooltips).
+
 **Nodia DB · bases editoriales, 2026-12-22.** Referencia de Portafolio
 contrastada con el build de `b5204b25d` y diagramas de 100 y 500 tablas.
 El candidato activa la tipografía editorial en la portada y preserva

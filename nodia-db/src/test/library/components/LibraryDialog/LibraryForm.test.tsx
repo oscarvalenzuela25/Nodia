@@ -35,6 +35,41 @@ it("shows distinct offline artwork beside the named engine options", async () =>
   expect(new Set(sources).size).toBe(engines.length);
 });
 
+it("dismisses the close hint before closing the creation dialog", async () => {
+  const translations = await testTranslations();
+  const cancel = vi.fn();
+  const user = userEvent.setup();
+  render(<I18nextProvider i18n={translations}>
+    <LibraryForm mode="create" initial={{ name: "", database: "generic", destination: "browser", filename: "" }}
+      busy={false} error={null} warning={null} onCancel={cancel} onSave={vi.fn()} />
+  </I18nextProvider>);
+
+  const close = screen.getByRole("button", { name: "Close dialog" });
+  Object.defineProperty(close, "getBoundingClientRect", { value: () => new DOMRect(16, 16, 44, 44) });
+  await user.tab({ shift: true });
+  expect(close).toHaveFocus();
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Close dialog");
+
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+  expect(cancel).not.toHaveBeenCalled();
+  expect(close).toHaveFocus();
+
+  const name = screen.getByRole("textbox", { name: "Name" });
+  await user.tab();
+  expect(name).toHaveFocus();
+  await user.hover(close);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Close dialog");
+
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+  expect(cancel).not.toHaveBeenCalled();
+  expect(name).toHaveFocus();
+
+  await user.keyboard("{Escape}");
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
 it("keeps the name, database engine and destination available after a failed write", async () => {
   const translations = await testTranslations();
   const saved = vi.fn<(fields: LibraryFields) => void>();

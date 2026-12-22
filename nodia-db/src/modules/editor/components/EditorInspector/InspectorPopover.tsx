@@ -1,8 +1,10 @@
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
-import { IconButton, Popover, Typography } from "@mui/material";
+import { Popover, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import ActionIconButton from "../../../../components/ActionIconButton";
+import ActionTooltip from "../../../../components/ActionTooltip";
 import { EditorPopoverHeader, inspectorPopoverStyles } from "./styles";
 
 export default function InspectorPopover({ id, anchor, title, close, children }: {
@@ -24,9 +26,11 @@ export default function InspectorPopover({ id, anchor, title, close, children }:
         <Typography component="h3" variant="subtitle2" id={titleId} sx={{ overflowWrap: "anywhere" }}>
           {title}
         </Typography>
-        <IconButton type="button" aria-label={t("close")} onClick={close} size="small">
-          <CloseOutlined aria-hidden fontSize="small" />
-        </IconButton>
+        <ActionTooltip title={t("close")}>
+          <ActionIconButton type="button" aria-label={t("close")} onClick={close} size="small">
+            <CloseOutlined aria-hidden fontSize="small" />
+          </ActionIconButton>
+        </ActionTooltip>
       </EditorPopoverHeader>
       {children}
     </Popover>

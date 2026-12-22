@@ -1,3 +1,5 @@
+import ActionTooltip from "../../../../components/ActionTooltip";
+import ActionIconButton from "../../../../components/ActionIconButton";
 import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
 import AutoFixHighOutlined from "@mui/icons-material/AutoFixHighOutlined";
 import BorderOuterOutlined from "@mui/icons-material/BorderOuterOutlined";
@@ -37,7 +39,7 @@ import StorageOutlined from "@mui/icons-material/StorageOutlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
 import TuneOutlined from "@mui/icons-material/TuneOutlined";
 import UndoOutlined from "@mui/icons-material/UndoOutlined";
-import { Alert, Button, Drawer, IconButton, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
+import { Alert, Button, Drawer, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
@@ -721,11 +723,11 @@ export default function EditorWorkbench({
             <CodeOutlined fontSize="small" />DBML
           </ToggleButton>
         </ToggleButtonGroup>
-        <Tooltip title={t("issues")}>
-          <IconButton aria-label={t("issues")} data-dbml-action onClick={() => open({ kind: "issues" })}>
+        <ActionTooltip title={t("issues")}>
+          <ActionIconButton aria-label={t("issues")} data-dbml-action onClick={() => open({ kind: "issues" })}>
             <RuleOutlined fontSize="small" />
-          </IconButton>
-        </Tooltip>
+          </ActionIconButton>
+        </ActionTooltip>
       </InspectorFooter>
     </>
   );
@@ -733,13 +735,13 @@ export default function EditorWorkbench({
   const sidebarExpanded = desktopSidebar || mobileDrawer;
   const sidebarToggleLabel = t(sidebarExpanded ? "sidebar_collapse" : "sidebar_show");
   const sidebarToggle = showToolbar && showSidebar && (
-    <Tooltip placement="bottom" title={sidebarToggleLabel}>
-      <IconButton type="button" aria-label={sidebarToggleLabel} aria-expanded={sidebarExpanded}
+    <ActionTooltip placement="bottom" title={sidebarToggleLabel}>
+      <ActionIconButton type="button" aria-label={sidebarToggleLabel} aria-expanded={sidebarExpanded}
         aria-controls={sidebarExpanded ? inspectorId : undefined} color={sidebarExpanded ? "primary" : "default"}
         onClick={toggleSidebar}>
         {sidebarExpanded ? <KeyboardDoubleArrowLeft fontSize="small" aria-hidden /> : <KeyboardDoubleArrowRight fontSize="small" aria-hidden />}
-      </IconButton>
-    </Tooltip>
+      </ActionIconButton>
+    </ActionTooltip>
   );
   const editorTools = (showToolbar || presentation) ? (
     <EditorToolGroups>
@@ -747,36 +749,36 @@ export default function EditorWorkbench({
         <CanvasButtonGroup role="group" aria-label={t("tools")}>
           <ToggleButtonGroup size="small" exclusive value={tool} aria-label={t("canvas_tool")}
             onChange={(_, value: Tool | null) => { if (value) setTool(value); }}>
-            <Tooltip title={t("tool_select")} placement="top">
+            <ActionTooltip title={t("tool_select")} placement="top">
               <ToggleButton value="select" aria-label={t("tool_select")}><ControlCameraOutlined fontSize="small" /></ToggleButton>
-            </Tooltip>
-            <Tooltip title={t("tool_pan_shortcut")} placement="top" describeChild>
+            </ActionTooltip>
+            <ActionTooltip title={t("tool_pan_shortcut")} placement="top" describeChild>
               <ToggleButton value="pan" aria-label={t("tool_pan")} aria-keyshortcuts="Space"><PanToolOutlined fontSize="small" /></ToggleButton>
-            </Tooltip>
-            <Tooltip title={t("tool_link")} placement="top">
+            </ActionTooltip>
+            <ActionTooltip title={t("tool_link")} placement="top">
               <ToggleButton value="link" data-tour-target="link" aria-label={t("tool_link")}><LinkOutlined fontSize="small" /></ToggleButton>
-            </Tooltip>
+            </ActionTooltip>
           </ToggleButtonGroup>
-          <Tooltip title={t("canvas:fit_view")} placement="top">
-            <IconButton aria-label={t("canvas:fit_view")} onClick={() => canvas.current?.fit()}>
+          <ActionTooltip title={t("canvas:fit_view")} placement="top">
+            <ActionIconButton aria-label={t("canvas:fit_view")} onClick={() => canvas.current?.fit()}>
               <FitScreenOutlined fontSize="small" />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={t("undo")} placement="top">
+            </ActionIconButton>
+          </ActionTooltip>
+          <ActionTooltip title={t("undo")} placement="top">
             <span>
-              <IconButton aria-label={t("undo")} disabled={!history.position} onClick={() => undo(-1)}><UndoOutlined fontSize="small" /></IconButton>
+              <ActionIconButton aria-label={t("undo")} disabled={!history.position} onClick={() => undo(-1)}><UndoOutlined fontSize="small" /></ActionIconButton>
             </span>
-          </Tooltip>
-          <Tooltip title={t("redo")} placement="top">
+          </ActionTooltip>
+          <ActionTooltip title={t("redo")} placement="top">
             <span>
-              <IconButton aria-label={t("redo")} disabled={history.position === history.entries.length} onClick={() => undo(1)}><RedoOutlined fontSize="small" /></IconButton>
+              <ActionIconButton aria-label={t("redo")} disabled={history.position === history.entries.length} onClick={() => undo(1)}><RedoOutlined fontSize="small" /></ActionIconButton>
             </span>
-          </Tooltip>
-          {!desktopSidebar && <Tooltip title="DBML" placement="top">
-            <IconButton ref={dbmlButton} data-tour-target="dbml" aria-label="DBML" aria-expanded={dbml} onClick={toggleDbml}>
+          </ActionTooltip>
+          {!desktopSidebar && <ActionTooltip title="DBML" placement="top">
+            <ActionIconButton ref={dbmlButton} data-tour-target="dbml" aria-label="DBML" aria-expanded={dbml} onClick={toggleDbml}>
               <CodeOutlined fontSize="small" />
-            </IconButton>
-          </Tooltip>}
+            </ActionIconButton>
+          </ActionTooltip>}
         </CanvasButtonGroup>
       )}
       <CanvasButtonGroup role="group" aria-label={t("document_commands")}>
@@ -790,8 +792,8 @@ export default function EditorWorkbench({
               </EditorMenuButton>
             </CommandTooltip>
             {documentActions && (
-              <Tooltip title={t("workspace:command_new_diagram_hint")} describeChild placement="top"
-                slotProps={{ popper: { modifiers: [{ name: "computeStyles", options: { adaptive: false } }] } }}>
+              <ActionTooltip title={t("workspace:command_new_diagram_hint")} describeChild placement="top"
+                popperModifiers={[{ name: "computeStyles", options: { adaptive: false } }]}>
                 <EditorMenuButton type="button" aria-label={t("library:new_diagram_title")} aria-haspopup="dialog"
                   aria-disabled={documentActions.busy}
                   onClick={() => { if (!documentActions.busy) documentActions.onCreate(); }}
@@ -799,7 +801,7 @@ export default function EditorWorkbench({
                   <NoteAddOutlined fontSize="small" aria-hidden />
                   <span data-editor-command-label>{t("workspace:command_new_diagram")}</span>
                 </EditorMenuButton>
-              </Tooltip>
+              </ActionTooltip>
             )}
             <CommandTooltip description={t("command_file_hint")}>
               <EditorMenuButton id={`${commandMenuId}-file`} aria-label={t("file_menu")} aria-haspopup="menu"
@@ -818,11 +820,11 @@ export default function EditorWorkbench({
               </EditorMenuButton>
             </CommandTooltip>
             <CommandTooltip description={t("command_more_hint")}>
-              <IconButton id={`${commandMenuId}-more`} ref={moreButton} aria-label={t("more")} aria-haspopup="menu"
+              <ActionIconButton id={`${commandMenuId}-more`} ref={moreButton} aria-label={t("more")} aria-haspopup="menu"
                 aria-expanded={menu?.kind === "other"} aria-controls={menu?.kind === "other" ? commandMenuId : undefined}
                 onClick={(event) => setMenu({ kind: "other", anchor: event.currentTarget })}>
                 <MoreHoriz fontSize="small" aria-hidden />
-              </IconButton>
+              </ActionIconButton>
             </CommandTooltip>
           </>
         )}

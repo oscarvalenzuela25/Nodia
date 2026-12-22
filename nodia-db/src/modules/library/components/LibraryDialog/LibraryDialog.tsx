@@ -1,3 +1,5 @@
+import ActionTooltip from "../../../../components/ActionTooltip";
+import ActionIconButton from "../../../../components/ActionIconButton";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import DeleteOutlineOutlined from "@mui/icons-material/DeleteOutlineOutlined";
@@ -8,7 +10,7 @@ import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import DriveFolderUploadOutlined from "@mui/icons-material/DriveFolderUploadOutlined";
-import { Alert, Box, Button, DialogTitle, IconButton, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, DialogTitle, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack, TextField, Typography } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Skeleton } from "boneyard-js/react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -342,10 +344,11 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
             }}>
               <FolderOpenOutlined color="primary" aria-hidden />{t("library_title")}
             </DialogTitle>
-            <IconButton ref={closeButton} aria-label={t("close")} disabled={busy} onClick={onClose}
-              sx={{ minWidth: 44, minHeight: 44 }}>
-              <CloseOutlined aria-hidden />
-            </IconButton>
+            <ActionTooltip title={t("close")}>
+              <ActionIconButton ref={closeButton} aria-label={t("close")} disabled={busy} onClick={onClose}>
+                <CloseOutlined aria-hidden />
+              </ActionIconButton>
+            </ActionTooltip>
           </Stack>
           <DrawerTools>
             <TextField type="search" size="small" placeholder={t("search_placeholder")} value={search} disabled={busy}
@@ -364,22 +367,22 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
                 caption={folder?.folderName} count={folderListing.list?.error ? undefined : folderListing.list?.rows.length}
                 actions={folder && supported && (
                   <Stack direction="row">
-                    <Tooltip title={t("refresh_folder")}>
+                    <ActionTooltip title={t("refresh_folder")}>
                       <span>
-                        <IconButton aria-label={t("refresh_folder")} disabled={busy || folderListing.loading || folderListing.updating}
+                        <ActionIconButton aria-label={t("refresh_folder")} disabled={busy || folderListing.loading || folderListing.updating}
                           onClick={folderListing.refresh} sx={{ minWidth: 44, minHeight: 44 }}>
                           <RefreshOutlined fontSize="small" aria-hidden />
-                        </IconButton>
+                        </ActionIconButton>
                       </span>
-                    </Tooltip>
-                    <Tooltip title={t("change_folder")}>
+                    </ActionTooltip>
+                    <ActionTooltip title={t("change_folder")}>
                       <span>
-                        <IconButton aria-label={t("change_folder")} disabled={busy} onClick={connect}
+                        <ActionIconButton aria-label={t("change_folder")} disabled={busy} onClick={connect}
                           sx={{ minWidth: 44, minHeight: 44 }}>
                           <CreateNewFolderOutlined fontSize="small" aria-hidden />
-                        </IconButton>
+                        </ActionIconButton>
                       </span>
-                    </Tooltip>
+                    </ActionTooltip>
                   </Stack>
                 )}>
                 {folderError && <Alert severity="error">{t(`errors.${folderError}`)}</Alert>}

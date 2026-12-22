@@ -16,6 +16,7 @@ import { useTheme } from "@mui/material/styles";
 import { useId, useMemo, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
+import ActionTooltip from "../../../../components/ActionTooltip";
 import type { DiagramField } from "../../../library/domain/document";
 import { directions, fieldKey, nodeKey, safeCanvasColor } from "./geometry";
 import type { Bounds, CanvasNode, Point } from "./geometry";
@@ -213,24 +214,24 @@ export function CanvasNodes({
           )}
         </NodeTitle>
         {showComments && comment && <NodeComment name={name} comment={comment} />}
-        {showTableActions && onToggleLock && <Tooltip title={lockedLabel}>
+        {showTableActions && onToggleLock && <ActionTooltip title={lockedLabel}>
           <NodeAction type="button" aria-label={lockedLabel} onClick={() => onToggleLock(node)}>
             {node.locked ? <LockOutlined aria-hidden /> : <LockOpenOutlined aria-hidden />}
           </NodeAction>
-        </Tooltip>}
-        {showTableActions && onToggleCollapse && table.record.fields.length > 0 && <Tooltip title={columnsLabel}>
+        </ActionTooltip>}
+        {showTableActions && onToggleCollapse && table.record.fields.length > 0 && <ActionTooltip title={columnsLabel}>
           <NodeAction type="button" aria-label={columnsLabel} onClick={() => onToggleCollapse(node)}>
             {table.record.collapsed === true ? <ExpandMore aria-hidden /> : <ExpandLess aria-hidden />}
           </NodeAction>
-        </Tooltip>}
+        </ActionTooltip>}
         {showTableActions && (onOpen || onDuplicate || onRemove) && (
           <>
-            <Tooltip title={actionsLabel}>
+            <ActionTooltip title={actionsLabel}>
               <NodeAction type="button" aria-label={actionsLabel} aria-haspopup="menu" aria-expanded={Boolean(actionsAnchor)}
                 aria-controls={actionsAnchor ? actionsId : undefined} onClick={(event) => setActionsAnchor(event.currentTarget)}>
                 <MoreHoriz aria-hidden />
               </NodeAction>
-            </Tooltip>
+            </ActionTooltip>
             <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(null)}
               slotProps={{ list: { id: actionsId, "aria-label": actionsLabel } }}>
               {onOpen && <MenuItem onClick={() => { setActionsAnchor(null); onOpen(node); }}>{t("edit_entity", { name })}</MenuItem>}

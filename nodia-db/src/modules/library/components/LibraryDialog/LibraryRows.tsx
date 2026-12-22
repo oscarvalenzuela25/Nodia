@@ -7,6 +7,7 @@ import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import { Chip, ListItemIcon, Menu, MenuItem, Stack, Typography } from "@mui/material";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import ActionTooltip from "../../../../components/ActionTooltip";
 import { pathForDocument, type DocumentLocation } from "../../application/documents";
 import type { DocumentSummary } from "../../domain/storage";
 import { RecordActions, RecordItem, RecordList, RecordOpen } from "./styles";
@@ -47,6 +48,7 @@ export default function LibraryRows({ rows, currentPath, busy, onOpen, onAction 
           const pathname = pathForDocument(location);
           const selected = pathname === currentPath;
           const date = summary.lastModified ? new Date(summary.lastModified) : null;
+          const actionsLabel = t("actions_named", { name: summary.name });
           return (
             <RecordItem key={pathname} data-library-record="" data-current={selected ? "" : undefined}>
               <RecordOpen disabled={busy} onClick={() => onOpen(location)}
@@ -73,17 +75,19 @@ export default function LibraryRows({ rows, currentPath, busy, onOpen, onAction 
                   </Stack>
                 </Stack>
               </RecordOpen>
-              <RecordActions
-                type="button" disabled={busy} aria-label={t("actions_named", { name: summary.name })}
-                aria-haspopup="menu" aria-expanded={menu?.row === row} aria-controls={menu?.row === row ? menuId : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  setMenu({ anchor: event.currentTarget, row });
-                }}
-              >
-                <MoreHoriz aria-hidden />
-              </RecordActions>
+              <ActionTooltip title={t("actions")}>
+                <RecordActions
+                  type="button" disabled={busy} aria-label={actionsLabel}
+                  aria-haspopup="menu" aria-expanded={menu?.row === row} aria-controls={menu?.row === row ? menuId : undefined}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setMenu({ anchor: event.currentTarget, row });
+                  }}
+                >
+                  <MoreHoriz aria-hidden />
+                </RecordActions>
+              </ActionTooltip>
             </RecordItem>
           );
         })}

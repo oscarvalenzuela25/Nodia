@@ -182,7 +182,7 @@ export const NodeAction = styled("button")(({ theme }) => ({
   blockSize: 32,
   padding: 0,
   border: 0,
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: "0.15rem",
   backgroundColor: "transparent",
   color: theme.palette.text.secondary,
   cursor: "pointer",
@@ -190,6 +190,9 @@ export const NodeAction = styled("button")(({ theme }) => ({
   "& svg": { fontSize: 17 },
   "&:hover": { backgroundColor: theme.palette.action.hover, color: theme.palette.primary.main },
   "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+  "@media (forced-colors: active)": {
+    "&:focus-visible": { outlineColor: "Highlight" },
+  },
 }));
 
 export const NodeCoordinates = styled("span")(({ theme }) => ({

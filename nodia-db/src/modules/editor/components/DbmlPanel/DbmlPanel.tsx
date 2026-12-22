@@ -1,10 +1,12 @@
+import ActionTooltip from "../../../../components/ActionTooltip";
+import ActionIconButton from "../../../../components/ActionIconButton";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
 import KeyOutlined from "@mui/icons-material/KeyOutlined";
 import StorageOutlined from "@mui/icons-material/StorageOutlined";
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
-import { Alert, Box, Button, Chip, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, Stack, Typography } from "@mui/material";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
@@ -212,16 +214,16 @@ export default function DbmlPanel({
           {t("title")}
         </Typography>
         <Stack direction="row" spacing={0.25}>
-          <Tooltip title={t("copy")}>
-            <IconButton size="small" aria-label={t("copy")} data-dbml-action onClick={() => void copyCode()}>
+          <ActionTooltip title={t("copy")}>
+            <ActionIconButton size="small" aria-label={t("copy")} data-dbml-action onClick={() => void copyCode()}>
               <ContentCopyOutlined fontSize="small" aria-hidden />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title={t("close")}>
-            <IconButton size="small" aria-label={t("close")} data-dbml-action onClick={onClose}>
+            </ActionIconButton>
+          </ActionTooltip>
+          <ActionTooltip title={t("close")}>
+            <ActionIconButton size="small" aria-label={t("close")} data-dbml-action onClick={onClose}>
               <CloseOutlined fontSize="small" aria-hidden />
-            </IconButton>
-          </Tooltip>
+            </ActionIconButton>
+          </ActionTooltip>
         </Stack>
       </Stack>
       <DbmlCode

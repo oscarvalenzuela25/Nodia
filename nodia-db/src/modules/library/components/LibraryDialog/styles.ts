@@ -1,5 +1,6 @@
-import { ButtonBase, DialogActions, DialogContent, Drawer, IconButton } from "@mui/material";
+import { ButtonBase, DialogActions, DialogContent, Drawer } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import ActionIconButton from "../../../../components/ActionIconButton";
 
 export const LibraryDrawer = styled(Drawer)(({ theme }) => ({
   "& .MuiDrawer-paper": {
@@ -137,7 +138,7 @@ export const RecordOpen = styled(ButtonBase)(({ theme }) => ({
   },
 }));
 
-export const RecordActions = styled(IconButton)(({ theme }) => ({
+export const RecordActions = styled(ActionIconButton)(({ theme }) => ({
   gridArea: "1 / 1",
   alignSelf: "center",
   justifySelf: "end",

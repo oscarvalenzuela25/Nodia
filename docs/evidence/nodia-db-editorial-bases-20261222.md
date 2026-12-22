@@ -155,3 +155,75 @@ Pasaron build, lint, validación del paquete y 251 pruebas de DB. La
 verificación de esta fila cubre los botones de portada y las acciones
 del pie de los diálogos compartidos. Los botones de icono se revisan
 en la fila siguiente.
+
+## DB-UI-02.2 · iconos y tooltips
+
+En la referencia `f139d6c70`, Escape con la ayuda de Cerrar enfocada
+cerraba también el modal Crear diagrama. MUI cierra el modal en su
+manejador de teclado, antes del listener de documento del tooltip.
+La regresión se reprodujo a 320 × 568 en Chrome.
+También se reprodujo al abrir la ayuda con el ratón mientras el foco
+permanecía en Nombre. Se protege Escape dentro del diálogo durante la
+apertura de la ayuda, con independencia del control enfocado.
+
+En la primera comparación del candidato, el tooltip de acciones de
+biblioteca excedió el borde derecho a 320 px. Se añadió un margen de
+ocho píxeles al cálculo de límites de Popper.
+La ayuda de fila usa una etiqueta breve. El nombre accesible permanece
+calificado con el documento correspondiente. Se retiró el mínimo de
+36 px del panel DBML para que prevalezca el objetivo de 44 px.
+
+La referencia visual adapta el contorno de foco, los bordes finos y
+el radio discreto del [Portafolio](https://portfolio.nodia-tools.cv/).
+El cierre de diálogo, la fila de biblioteca, Buscar, Acercar y Cerrar
+DBML se comprobaron con un área activa de 44 × 44 px y glifos de 20 px
+centrados. Las acciones dentro de nodos conservan el área compacta
+para evitar cambios en la geometría del diagrama.
+En el preset Nodia, el texto de las ayudas contrasta 21:1 en claro y
+16,2:1 en oscuro sobre la superficie. El contorno de foco contrasta
+6,3:1 en claro y 5,4:1 en oscuro sobre esa misma superficie.
+
+Se recorrieron cinco perfiles en Chrome. 320 × 568 en oscuro y ES,
+390 × 675 en claro y EN, 600 × 820 en oscuro y ES, y
+1440 × 900 en claro y EN y en oscuro y ES. Se verificaron foco,
+Escape por capas en Crear y DBML, hover en Buscar, retorno de foco
+del menú de fila y activación táctil emulada de Buscar y Acercar.
+El diálogo de propiedades de campo conservó su foco por capas
+y lo devolvió al botón de la fila al cerrarse en escritorio.
+Para aislar el lienzo se recargó el documento después de importar
+el fixture, de modo que el aviso transitorio de importación no
+interceptara los toques. El recorrido conserva el mismo documento.
+Capturas y productos de la prueba en `output/editorial-db/icons-qa/`.
+
+En la topbar, los recortes de 320, 390, 600 y 1440 px coincidieron
+píxel a píxel con la referencia. Pasaron el build, el lint, la
+validación del paquete y 252 pruebas. Se añadió la regresión que
+distingue el Escape de la ayuda del Escape del diálogo.
+El JavaScript de arranque pasó de 76.856 a 76.855 bytes en gzip.
+El chunk del espacio de trabajo sumó 84 bytes en gzip con el mismo
+método de compresión.
+
+Para rendimiento se alternaron tres pasadas por build y caso entre
+`f139d6c70` (4186) y el candidato (4185). Se usaron los mismos
+fixtures sintéticos de 100 y 500 tablas, perfiles nuevos y la vista
+ajustada del diagrama. En Buscar se midieron por separado aparición
+al posar el puntero y apertura del diálogo al activar el botón.
+El retardo de hover de las ayudas de acción es de 200 ms, incluido
+al pasar entre controles cercanos.
+
+| Caso | Base | Candidato |
+| --- | ---: | ---: |
+| Aparición de ayuda de Buscar, 100 tablas a 390 px | 213 ms | 277 ms |
+| Activar Buscar hasta ver el campo, 100 tablas a 390 px | 382 ms | 334 ms |
+| Paneo p95, 100 tablas a 1440 px | 121 ms | 127 ms |
+| Rueda p95, 500 tablas a 390 px | 642 ms | 545 ms |
+| Paneo p95, 500 tablas a 1440 px | 636 ms | 612 ms |
+| Reapertura con 500 tablas a 390 px | 2366 ms | 2427 ms |
+
+Los valores son medianas. Se mantiene el coste preexistente del
+lienzo denso. El paneo de 100 tablas varió un intervalo de refresco y
+la reapertura de 500 tablas en móvil varió 61 ms. En el ensayo
+previo al ajuste de Escape con ratón, ambas diferencias iban en
+sentido contrario. Las mediciones se conservan en
+`output/editorial-db/icons-final-performance-qa/` y
+`output/editorial-db/icons-performance-qa/`.

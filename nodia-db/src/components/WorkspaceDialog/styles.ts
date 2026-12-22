@@ -39,7 +39,6 @@ export const DialogHeader = styled("div")(({ theme }) => ({
   backgroundImage: `linear-gradient(110deg, ${alpha(theme.palette.primary.main, 0.11)}, transparent 70%)`,
   "& .MuiDialogTitle-root": { fontWeight: 750, lineHeight: 1.3, overflowWrap: "anywhere" },
   "& .MuiDialogTitle-root + p": { marginBlockStart: theme.spacing(0.375) },
-  "& .MuiIconButton-root": { flexShrink: 0, minWidth: 44, minHeight: 44, borderRadius: theme.spacing(1.25) },
   [theme.breakpoints.up("sm")]: { padding: theme.spacing(2.5, 3, 2) },
 }));
 

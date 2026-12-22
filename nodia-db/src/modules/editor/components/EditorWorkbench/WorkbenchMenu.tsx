@@ -1,10 +1,10 @@
+import ActionTooltip from "../../../../components/ActionTooltip";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import Box from "@mui/material/Box";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Menu from "@mui/material/Menu";
-import Tooltip from "@mui/material/Tooltip";
-import type { ReactElement } from "react";
+import type { ComponentProps, ReactElement } from "react";
 import { CommandItem, CommandShortcut } from "./styles";
 
 export type WorkbenchCommandId =
@@ -24,18 +24,18 @@ export type WorkbenchCommand = {
 
 export function CommandTooltip({ description, children, placement = "top" }: {
   description: string;
-  children: ReactElement;
+  children: ComponentProps<typeof ActionTooltip>["children"];
   placement?: "top" | "bottom";
 }) {
   return (
-    <Tooltip describeChild placement={placement} title={
+    <ActionTooltip describeChild placement={placement} title={
       <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
         <InfoOutlined aria-hidden sx={{ fontSize: 16 }} />
         <span>{description}</span>
       </Box>
     }>
       {children}
-    </Tooltip>
+    </ActionTooltip>
   );
 }
 

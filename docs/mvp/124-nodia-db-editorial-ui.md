@@ -6,9 +6,9 @@ El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en 
 
 **Avance local** · Línea base medida con 100 y 500 tablas. La activación
 tipográfica se limitó a la portada y pasó su comparación con el build
-anterior. Los botones de portada y formularios de 02.1 también pasaron
-la regresión local. **Siguiente componente** · 02.2, iconos y ayudas.
-[QA de bases y botones](../evidence/nodia-db-editorial-bases-20261222.md).
+anterior. Los botones de 02.1 y los iconos y ayudas de 02.2 pasaron
+la revisión local. **Siguiente componente** · 02.3, campos de formulario.
+[QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
 [Controles y capas](#db-controles) · [Portada y biblioteca](#db-archivo) ·
@@ -427,7 +427,8 @@ primer pendiente verificable.
 - [x] DB-UI-00 · Registrar la línea base visual y las mediciones de 100/500 tablas. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-00--línea-base).
 - [x] DB-UI-01 · Validar fuentes en la portada, consumidores y topbar protegida en laboratorio.
 - [x] DB-UI-02.1 · Verificar botones de portada y acciones de formularios en laboratorio.
-- [ ] DB-UI-02.2 a 02.12 · Verificar iconos, ayudas y las demás filas de controles y capas.
+- [x] DB-UI-02.2 · Verificar iconos de acción y ayudas de diálogo, biblioteca y editor en laboratorio.
+- [ ] DB-UI-02.3 a 02.12 · Verificar campos de formulario y las demás filas de controles y capas.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.
