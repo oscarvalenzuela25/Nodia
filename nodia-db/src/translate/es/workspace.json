@@ -27,6 +27,7 @@
   "app_name": "Nodia DB",
   "go_home": "Ir a inicio",
   "close_dialog": "Cerrar ventana",
+  "select_empty": "No hay opciones disponibles.",
   "skip_to_workspace": "Ir al espacio de trabajo",
   "workspace_title": "Espacio de diagramas",
   "document_details": "Detalles del diagrama",

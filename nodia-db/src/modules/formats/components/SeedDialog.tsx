@@ -1,9 +1,10 @@
 import DatasetOutlined from "@mui/icons-material/DatasetOutlined";
 import PreviewOutlined from "@mui/icons-material/PreviewOutlined";
-import { Alert, Button, Checkbox, FormControlLabel, FormGroup, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Alert, Button, Checkbox, FormControlLabel, FormGroup, MenuItem, Stack, Switch, Typography } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
+import EditorialSelectField from "../../../components/EditorialSelectField";
 import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import { download, portableName } from "../../library/application/download";
 import { diagramNotice } from "../../library/application/feedback";
@@ -97,24 +98,24 @@ export default function SeedDialog({ document, onClose }: { document: DiagramDoc
         <FormatArea>
           <Stack spacing={1.5}>
             <FormatRow>
-              <TextField select label={t("format")} value={format} onChange={(event) => { reset(); setFormat(event.target.value as SeedFormat); }}>
+              <EditorialSelectField label={t("format")} value={format} onChange={(event) => { reset(); setFormat(event.target.value as SeedFormat); }}>
                 <MenuItem value="sql">SQL</MenuItem><MenuItem value="json">JSON</MenuItem><MenuItem value="csv">CSV</MenuItem>
-              </TextField>
-              <TextField select label={t("rows_per_table")} value={count} onChange={(event) => {
+              </EditorialSelectField>
+              <EditorialSelectField label={t("rows_per_table")} value={count} onChange={(event) => {
                 reset();
                 setCount(Number(event.target.value) as SeedOptions["count"]);
               }}>
                 {seedQuantities.map((size) => <MenuItem key={size} value={size}>{size}</MenuItem>)}
-              </TextField>
+              </EditorialSelectField>
             </FormatRow>
             <FormatRow>
               {format === "sql" && (
-                <TextField select label={t("destination_dialect")} value={database} onChange={(event) => {
+                <EditorialSelectField label={t("destination_dialect")} value={database} onChange={(event) => {
                   reset();
                   setDatabase(event.target.value as SqlDialect);
                 }}>
                   {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
-                </TextField>
+                </EditorialSelectField>
               )}
               <FormControlLabel sx={{ minHeight: 44, mx: 0 }} label={t("include_nulls")}
                 control={<Switch checked={includeNulls} onChange={(_, checked) => { reset(); setIncludeNulls(checked); }} />} />

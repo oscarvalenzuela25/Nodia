@@ -9,9 +9,10 @@ import FilePresentOutlined from "@mui/icons-material/FilePresentOutlined";
 import FindInPageOutlined from "@mui/icons-material/FindInPageOutlined";
 import PublishedWithChangesOutlined from "@mui/icons-material/PublishedWithChangesOutlined";
 import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
-import { Alert, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, MenuItem, Typography } from "@mui/material";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialSelectField from "../../../components/EditorialSelectField";
 import EditorialTextField from "../../../components/EditorialTextField";
 import ChoiceCards from "../../../components/ChoiceCards";
 import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
@@ -176,12 +177,12 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
             onChange={(value) => { resetReview(); setFormat(value); }}
             options={importFormats.map(({ value, label, Icon }) => ({ value, label, icon: <Icon /> }))} />
           {format === "sql" && (
-            <TextField select label={t("source_dialect")} value={dialect} onChange={(event) => {
+            <EditorialSelectField label={t("source_dialect")} value={dialect} onChange={(event) => {
               resetReview();
               setDialect(event.target.value as SqlDialect);
             }}>
               {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
-            </TextField>
+            </EditorialSelectField>
           )}
         </DialogSection>
         <DialogSection>

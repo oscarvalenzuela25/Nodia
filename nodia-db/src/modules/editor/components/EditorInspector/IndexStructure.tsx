@@ -1,9 +1,10 @@
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import PlaylistAddCheckOutlined from "@mui/icons-material/PlaylistAddCheckOutlined";
-import { Alert, Button, Checkbox, Chip, FormControlLabel, IconButton, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, Button, Checkbox, Chip, FormControlLabel, IconButton, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialSelectField from "../../../../components/EditorialSelectField";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import type { DiagramIndex, DiagramTable } from "../../../library/domain/document";
 import InspectorPopover from "./InspectorPopover";
@@ -35,11 +36,11 @@ function IndexProperties({ index, names, update, remove }: {
     }}>
       <EditorialTextField label={t("name")} name="name" value={name} size="small"
         slotProps={{ htmlInput: { maxLength: 120 } }} onChange={(event) => setName(event.target.value)} />
-      <TextField select label={t("columns")} name="columns" value={columns} size="small"
+      <EditorialSelectField label={t("columns")} name="columns" value={columns} size="small"
         slotProps={{ select: { multiple: true } }} helperText={t("column_order_hint")}
         onChange={(event) => setColumns(typeof event.target.value === "string" ? event.target.value.split(",") : event.target.value)}>
         {names.map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
-      </TextField>
+      </EditorialSelectField>
       <FormControlLabel label={t("unique")} control={
         <Checkbox checked={unique} name="unique" onChange={(_, checked) => setUnique(checked)} size="small" />
       } />

@@ -1,10 +1,11 @@
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import PreviewOutlined from "@mui/icons-material/PreviewOutlined";
-import { Alert, Box, Button, ListSubheader, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, ListSubheader, MenuItem, Stack, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
+import EditorialSelectField from "../../../components/EditorialSelectField";
 import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import type { ViewOptions } from "../../editor/application/viewOptions";
 import { download, portableName } from "../../library/application/download";
@@ -107,7 +108,7 @@ export default function ExportDialog({ document, view, onClose }: {
       <DialogSection title={t("export_settings")}>
         <FormatArea>
           <FormatRow>
-            <TextField select label={t("format")} value={format} onChange={(event) => {
+            <EditorialSelectField label={t("format")} value={format} onChange={(event) => {
               reset();
               setFormat(event.target.value as ExportFormat);
             }}>
@@ -116,14 +117,14 @@ export default function ExportDialog({ document, view, onClose }: {
                 ...Object.entries(exportFormats).filter(([, info]) => info.group === group).map(([key, info]) =>
                   <MenuItem key={key} value={key}>{info.label}</MenuItem>),
               ])}
-            </TextField>
+            </EditorialSelectField>
             {format === "sql" && (
-              <TextField select label={t("destination_dialect")} value={dialect} onChange={(event) => {
+              <EditorialSelectField label={t("destination_dialect")} value={dialect} onChange={(event) => {
                 reset();
                 setDialect(event.target.value as SqlDialect);
               }}>
                 {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
-              </TextField>
+              </EditorialSelectField>
             )}
           </FormatRow>
         </FormatArea>

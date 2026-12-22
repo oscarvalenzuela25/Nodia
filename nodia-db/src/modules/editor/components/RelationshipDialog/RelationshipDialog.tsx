@@ -8,7 +8,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { DialogSection } from "../../../../components/WorkspaceDialog";
-import type { DiagramDocument, DiagramRelationship, RelationshipFields } from "../../../library/domain/document";
+import type { DiagramDocument, DiagramRelationship, DiagramTable, RelationshipFields } from "../../../library/domain/document";
 import { byKey, entityKey, unusedName } from "../../application/entityKeys";
 import { createRelationship, type EditorCommand } from "../../domain/commands";
 import { getDialect } from "../../domain/dialects";
@@ -55,6 +55,10 @@ export default function RelationshipDialog({ document, relationship, onClose, co
   const [sourceKey, destinationKey] = useWatch({ control, name: ["source", "destination"] });
   const source = byKey(tables, sourceKey);
   const destination = byKey(tables, destinationKey);
+  const fieldOptions = (table: DiagramTable | undefined) => table?.fields.length ? [
+    <MenuItem key="placeholder" value=""><em>{t("select_field")}</em></MenuItem>,
+    ...table.fields.map((item) => <MenuItem key={entityKey(item.id)} value={entityKey(item.id)}>{item.name}</MenuItem>),
+  ] : [];
 
   return (
     <EditorDialog title={t(relationship ? "relationship_edit" : "relationship_add")} icon={<LinkOutlined />}
@@ -100,12 +104,10 @@ export default function RelationshipDialog({ document, relationship, onClose, co
             {index > 0 && <Divider />}
             <FormColumns>
               <FormInput control={control} name={`pairs.${index}.from`} select label={t("source_field", { number: index + 1 })}>
-                <MenuItem value=""><em>{t("select_field")}</em></MenuItem>
-                {source?.fields.map((item) => <MenuItem key={entityKey(item.id)} value={entityKey(item.id)}>{item.name}</MenuItem>)}
+                {fieldOptions(source)}
               </FormInput>
               <FormInput control={control} name={`pairs.${index}.to`} select label={t("destination_field", { number: index + 1 })}>
-                <MenuItem value=""><em>{t("select_field")}</em></MenuItem>
-                {destination?.fields.map((item) => <MenuItem key={entityKey(item.id)} value={entityKey(item.id)}>{item.name}</MenuItem>)}
+                {fieldOptions(destination)}
               </FormInput>
             </FormColumns>
             {fields.length > 1 && <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>

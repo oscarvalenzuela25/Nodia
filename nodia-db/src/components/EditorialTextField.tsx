@@ -21,6 +21,16 @@ const Field = styled(TextField)(({ theme }) => ({
     "&.MuiInputBase-readOnly": { backgroundColor: theme.palette.action.hover },
   },
   "& .MuiOutlinedInput-input": { paddingInline: "var(--field-inset)" },
+  "& .MuiSelect-select.MuiOutlinedInput-input": {
+    paddingInlineEnd: "calc(var(--field-inset) + 24px)",
+    whiteSpace: "normal",
+    overflowWrap: "anywhere",
+  },
+  "& .MuiSelect-icon": {
+    fontSize: "1.25rem",
+    insetInlineEnd: "calc(var(--field-inset) - 2px)",
+    top: "calc(50% - 10px)",
+  },
   "& .MuiOutlinedInput-root.MuiInputBase-adornedStart, & .MuiOutlinedInput-root.MuiInputBase-multiline": {
     paddingInlineStart: "var(--field-inset)",
     "& .MuiOutlinedInput-input": { paddingInlineStart: 0 },

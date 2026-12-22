@@ -134,10 +134,10 @@ export default function ViewDialog({ document, existing, onClose, commit, error 
   const preview = sample ? buildViewQuery(sample, tables, dialect.id) : null;
   const inScope = new Set([draft.base, ...(draft.joins ?? []).map((join) => join?.table)]);
   const available = endpoints.filter(({ tableId }) => inScope.has(entityKey(tableId)));
-  const options = (items: typeof endpoints) => [
+  const options = (items: typeof endpoints) => items.length ? [
     <MenuItem key="" value=""><em>{t("select_field")}</em></MenuItem>,
     ...items.map(({ key, name }) => <MenuItem key={key} value={key}>{name}</MenuItem>),
-  ];
+  ] : [];
 
   return (
     <EditorDialog title={t(existing ? "view_edit" : "view_add")} icon={<ViewCompactOutlined />} onClose={onClose}

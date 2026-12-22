@@ -234,7 +234,6 @@ export const TableEditor = styled(EntityDetails)(({ theme }) => ({
     backgroundColor: alpha(theme.palette.text.primary, 0.075),
     borderRadius: theme.spacing(0.5),
     minBlockSize: 34,
-    "&:has(.MuiSelect-select):not(.Mui-error):not(.Mui-focused) .MuiOutlinedInput-notchedOutline": { borderColor: "transparent" },
   },
   "& .MuiOutlinedInput-input": { paddingBlock: theme.spacing(0.75) },
   "& input:not(:focus)": { textOverflow: "ellipsis" },
@@ -260,7 +259,7 @@ export const FieldRow = styled("li")(({ theme }) => ({
   paddingBlock: theme.spacing(0.25),
   minInlineSize: 0,
   "& .MuiInputBase-input": { paddingInline: theme.spacing(0.875) },
-  "& .MuiSelect-select.MuiOutlinedInput-input": { paddingInline: theme.spacing(0.875, 3) },
+  "& .MuiSelect-select.MuiOutlinedInput-input": { whiteSpace: "nowrap", textOverflow: "ellipsis" },
   "& > .MuiTextField-root": { minInlineSize: 0 },
   "& > .MuiTextField-root:first-of-type": { gridColumn: 2 },
   "& > [data-field-grip]": {

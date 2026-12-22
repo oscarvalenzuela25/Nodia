@@ -1,6 +1,7 @@
 import LinkOutlined from "@mui/icons-material/LinkOutlined";
-import { Box, Button, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Box, Button, MenuItem, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import EditorialSelectField from "../../../../components/EditorialSelectField";
 import type { DiagramDocument, DiagramRelationship } from "../../../library/domain/document";
 import { getDialect } from "../../domain/dialects";
 import { cardinalities } from "../../domain/relationships";
@@ -46,20 +47,20 @@ export default function RelationshipStructure({ document, relation, actions }: R
           );
         })}
       </Box>
-      <TextField select fullWidth size="small" disabled={readOnly} label={t("cardinality")} value={relation.cardinality}
+      <EditorialSelectField fullWidth size="small" disabled={readOnly} label={t("cardinality")} value={relation.cardinality}
         onChange={(event) => update({ cardinality: event.target.value })}>
         {[...new Set([relation.cardinality, ...cardinalities])].map((value) => (
           <MenuItem key={value} value={value}>{t(`cardinalities.${value}`, { defaultValue: value })}</MenuItem>
         ))}
-      </TextField>
+      </EditorialSelectField>
       {([["updateConstraint", "on_update", updateActions], ["deleteConstraint", "on_delete", deleteActions]] as const)
         .map(([key, label, choices]) => (
-          <TextField select fullWidth size="small" disabled={readOnly} label={t(label)} key={key} value={relation[key]}
+          <EditorialSelectField fullWidth size="small" disabled={readOnly} label={t(label)} key={key} value={relation[key]}
             onChange={(event) => update({ [key]: event.target.value })}>
             {[...new Set([relation[key], ...choices])].map((value) => (
               <MenuItem key={value} value={value}>{t(`reference_actions.${value}`, { defaultValue: value })}</MenuItem>
             ))}
-          </TextField>
+          </EditorialSelectField>
         ))}
       <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: "wrap" }}>
         <Button size="small" onClick={() => locate(entity)}>{t("structure.locate")}</Button>

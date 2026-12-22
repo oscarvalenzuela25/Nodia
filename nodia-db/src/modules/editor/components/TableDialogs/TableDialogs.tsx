@@ -5,7 +5,7 @@ import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
 import ViewColumnOutlined from "@mui/icons-material/ViewColumnOutlined";
 import VpnKeyOutlined from "@mui/icons-material/VpnKeyOutlined";
-import { Box, Button, Chip, MenuItem, Typography } from "@mui/material";
+import { Button, MenuItem, Typography } from "@mui/material";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -258,16 +258,7 @@ export function ConstraintDialog({ table, add, onClose, commit, error }: DialogA
             <FormInput control={control} name={`entries.${index}.name`} label={t("name")} />
           </FormColumns>
           <FormInput control={control} name={`entries.${index}.columns`} select label={t("columns")}
-            slotProps={{ select: {
-              multiple: true,
-              renderValue: (value) => Array.isArray(value) && (
-                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                  {value.map((column: string) => (
-                    <Chip key={column} label={column} size="small" sx={{ maxWidth: "100%" }} />
-                  ))}
-                </Box>
-              ),
-            } }} helperText={t("column_order_hint")}>
+            slotProps={{ select: { multiple: true } }} helperText={t("column_order_hint")}>
             {table.fields.map((field) => <MenuItem key={entityKey(field.id)} value={field.name}>{field.name}</MenuItem>)}
           </FormInput>
           {!add && (

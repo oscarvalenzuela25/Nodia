@@ -13,9 +13,10 @@ import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import MyLocationOutlined from "@mui/icons-material/MyLocationOutlined";
 import QuestionMarkOutlined from "@mui/icons-material/QuestionMarkOutlined";
 import VpnKeyOutlined from "@mui/icons-material/VpnKeyOutlined";
-import { Box, Button, Chip, IconButton, ListItemIcon, Menu, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, IconButton, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialSelectField from "../../../../components/EditorialSelectField";
 import type { DiagramDocument, DiagramField, DiagramTable, DiagramUniqueConstraint } from "../../../library/domain/document";
 import { entityKey } from "../../application/entityKeys";
 import type { EditorOverlay } from "../../application/editorOverlay";
@@ -87,16 +88,15 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
       )}
       <InlineValue name={t("structure.field_name", { name: field.name })} value={field.name} readOnly={readOnly}
         commit={(name) => update({ name })} />
-      <TextField select fullWidth size="small" value={field.type} disabled={readOnly}
+      <EditorialSelectField fullWidth size="small" value={field.type} disabled={readOnly}
         slotProps={{ select: {
           SelectDisplayProps: { "aria-label": t("structure.field_type", { name: field.name }), title: field.type },
         } }}
-        onChange={(event) => update({ type: event.target.value, increment: canIncrement(database, event.target.value) && field.increment })}
-        sx={{ "& .MuiSelect-select": { textOverflow: "ellipsis" } }}>
+        onChange={(event) => update({ type: event.target.value, increment: canIncrement(database, event.target.value) && field.increment })}>
         {(types.includes(field.type) ? types : [field.type, ...types]).map((type) => (
           <MenuItem value={type} key={type}>{type}</MenuItem>
         ))}
-      </TextField>
+      </EditorialSelectField>
       <Box data-field-actions="">
         <Tooltip describeChild title={t(field.notNull ? "not_null" : "structure.nullable")}>
           <IconButton size="small" aria-label={t("not_null")} aria-pressed={field.notNull} disabled={readOnly}

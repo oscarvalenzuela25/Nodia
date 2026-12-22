@@ -1,7 +1,8 @@
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import RestoreOutlined from "@mui/icons-material/RestoreOutlined";
-import { Alert, Button, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Button, Chip, MenuItem, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import EditorialSelectField from "../../../../components/EditorialSelectField";
 import { WorkspaceDialog } from "../../../../components/WorkspaceDialog";
 import type { ConflictChoice, TransferPreview } from "../../application/transfer";
 import type { RestoreReceipt, StorageErrorCode } from "../../domain/storage";
@@ -90,8 +91,8 @@ export default function TransferReview({
                     )}
                   </Stack>
                   {entry.status === "conflict" && (
-                    <TextField
-                      select size="small" label={t("decision")} disabled={busy}
+                    <EditorialSelectField
+                      size="small" label={t("decision")} disabled={busy}
                       value={choices.get(entry.path) ?? "skip"}
                       onChange={(event) => onChoice(entry.path, event.target.value as ConflictChoice)}
                       sx={{ minWidth: { sm: 172 }, "& .MuiSelect-select": { minHeight: 28 } }}
@@ -99,7 +100,7 @@ export default function TransferReview({
                       <MenuItem value="skip">{t("decision_skip")}</MenuItem>
                       <MenuItem value="copy">{t("decision_copy")}</MenuItem>
                       <MenuItem value="replace">{t("decision_replace")}</MenuItem>
-                    </TextField>
+                    </EditorialSelectField>
                   )}
                 </RecordBody>
               </RecordItem>

@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · selects, 2026-12-22.** La fila 02.4 integra contorno
+editorial, opciones largas con reflujo y selección visible. Se
+verificaron teclado, foco, orden persistido y límites de la lista.
+La comparación de 100 y 500 tablas cerró en laboratorio.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-024--selects-simples-y-múltiples).
+
 **Nodia DB · campos de texto, 2026-12-22.** La fila 02.3 aplica
 bordes finos, etiquetas visibles y foco editorial. Editar campo
 asocia la validación al control y conserva el borrador hasta

@@ -2,6 +2,7 @@ import { Checkbox, InputAdornment, type OutlinedTextFieldProps } from "@mui/mate
 import { useTheme } from "@mui/material/styles";
 import { Controller, useController, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import EditorialSelectField from "../../../../components/EditorialSelectField";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import { nativeColor } from "./nativeColor";
 import { ColorSwatch, EditorTextField, FlagLabel } from "./styles";
@@ -12,7 +13,7 @@ export function FormInput<T extends FieldValues>({
   control, name, label, onValueChange, ...props
 }: InputName<T> & Omit<OutlinedTextFieldProps, "variant" | "name" | "label" | "value" | "onChange"> & { onValueChange?: (value: string) => void }) {
   const { t } = useTranslation("editor");
-  const Field = props.select ? EditorTextField : EditorialTextField;
+  const Field = props.select ? EditorialSelectField : EditorialTextField;
   return (
     <Controller control={control} name={name} render={({ field: { ref, ...field }, fieldState: { error } }) => {
       const message = props.select ? undefined : error?.type === "custom" ? error.message
@@ -23,7 +24,7 @@ export function FormInput<T extends FieldValues>({
           inputRef={ref} label={label} fullWidth value={field.value ?? ""} error={Boolean(error)}
           onChange={(event) => { field.onChange(event); onValueChange?.(event.target.value); }}
           helperText={error ? t(message ?? "invalid_field") : props.helperText}
-          slotProps={props.select ? props.slotProps : {
+          slotProps={{
             ...props.slotProps,
             formHelperText: error ? { role: "alert" } : props.slotProps?.formHelperText,
           }} />

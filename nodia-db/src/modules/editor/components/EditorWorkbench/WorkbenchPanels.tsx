@@ -6,6 +6,7 @@ import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
 import { Alert, Autocomplete, Box, Chip, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialSelectField from "../../../../components/EditorialSelectField";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import { DialogSection } from "../../../../components/WorkspaceDialog";
 import type { DiagramDocument } from "../../../library/domain/document";
@@ -60,11 +61,11 @@ export function OptionsPanel({ value, onChange, close }: {
           </FormColumns>
         </Stack>
         <FormColumns>
-          <TextField select label={t("connector_style")} value={next.connector}
+          <EditorialSelectField label={t("connector_style")} value={next.connector}
             onChange={(event) => setNext({ ...next, connector: event.target.value === "orthogonal" ? "orthogonal" : "curved" })}>
             <MenuItem value="curved">{t("curved")}</MenuItem>
             <MenuItem value="orthogonal">{t("orthogonal")}</MenuItem>
-          </TextField>
+          </EditorialSelectField>
           <TextField label={t("table_width")} type="number" value={next.tableWidth}
             onChange={(event) => setNext({ ...next, tableWidth: Number(event.target.value) })}
             slotProps={{ htmlInput: { min: 160, max: 640 } }} helperText={t("table_width_hint")} />
@@ -86,11 +87,11 @@ export function EnginePanel({ document, catalog, close, onChange, error }: {
       if (engine === document.database || onChange(engine)) close();
     }}>
       <DialogSection>
-        <TextField select label={t("library:engine")} value={engine} onChange={(event) => setEngine(event.target.value)}>
+        <EditorialSelectField label={t("library:engine")} value={engine} onChange={(event) => setEngine(event.target.value)}>
           {[...new Set([document.database, ...dialectIds.filter((id) => id !== "oraclesql")])].map((value) => <MenuItem key={value} value={value}>
             {t(`library:dialects.${value}`, { defaultValue: value })}
           </MenuItem>)}
-        </TextField>
+        </EditorialSelectField>
       </DialogSection>
       {profile && (
         <DialogSection>

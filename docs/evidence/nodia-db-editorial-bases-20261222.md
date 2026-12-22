@@ -304,3 +304,73 @@ inválido a 390 px varió 12 ms. Los rangos respectivos se
 solaparon. La apertura y la confirmación de un editor denso
 siguen cerca de un segundo. Las 30 muestras están en
 `output/editorial-db/inputs-qa/perf.json`.
+
+## DB-UI-02.4 · selects simples y múltiples
+
+Base `136842b3e` en el puerto 4186 y candidato en el puerto 4185.
+El candidato usa `index-owIUuY0u.js` y `WorkspacePage-DNg9BcDA.js`.
+La referencia de [Portafolio](https://portfolio.nodia-tools.cv/)
+guía el radio de 2,4 px, el borde sutil y el tratamiento de la
+selección. Los campos de texto y los selects comparten contorno
+y etiqueta. La lista parte del borde del disparador, se ajusta
+a la ventana y reserva un espacio para la marca aparte del texto.
+Los nombres sin espacios se muestran en varias líneas. En el
+inspector compacto el valor conserva una línea y se puede leer
+completo al abrir la lista.
+
+Se importó un documento PostgreSQL con un tipo histórico, nombres
+largos y una tabla sin columnas. Tipo de dato enfocó la opción
+histórica al abrir. Se comprobó Espacio, Enter, flechas, Inicio,
+Fin, Tab, Shift+Tab y Escape. El primer Escape devolvió el foco
+al select y el segundo cerró el diálogo. Al agregar una relación,
+la tabla vacía mostró un mensaje descriptivo asociado con la
+lista. Índice y Hereda de conservaron el orden al elegir opciones
+fuera del orden del catálogo y reabrir después del autoguardado.
+
+La prueba cambió la ventana de 320 × 568 a 390 × 480 con Hereda
+de abierto y desplazó el cuerpo del diálogo. El panel se movió
+con el disparador y se mantuvo dentro de la ventana. El ajuste
+de ancho limita a 34 rem la expansión por contenido y permite
+que una lista cubra el ancho de su disparador. La escucha de
+scroll actúa con la lista abierta y agrupa las solicitudes
+de posición en un cuadro. La primera variante desmontaba el
+menú de inmediato y retrasó el retorno de foco con 499 opciones.
+El candidato conserva el cierre de MUI y actualiza la posición
+sin renderizar el select al añadir o retirar el listener.
+
+Chrome 159.0.8154.113 completó los recorridos a 320, 390, 600 y
+1440 px en ES y EN, con el preset Nodia en claro y oscuro. La
+topbar coincidió píxel a píxel en los cuatro perfiles. Firefox
+162 y WebKit 27.2 repitieron la apertura del tipo histórico,
+su lectura y el retorno de foco con teclado a 390 × 675.
+El tacto se emuló en navegador. Capturas y datos de la ronda
+en `output/editorial-db/selects-qa/`. Se verificaron tipos, lint,
+build, artefacto estático y 254 pruebas.
+
+En gzip nivel 9, `index` pasó de 76.856 a 76.857 bytes,
+`WorkspacePage` de 155.175 a 155.045, `FormatDialogs` de
+11.989 a 12.000 e `importPlan` de 27.429 a 28.287.
+
+En Chrome con la caché HTTP desactivada se alternaron cinco
+pasadas por build y perfil tras un calentamiento. Los documentos
+sintéticos tenían 100 y 500 tablas. La lista Hereda de ofrecía
+99 y 499 opciones respectivamente. Apertura, Fin, Espacio y
+retorno de foco se midieron desde el evento hasta el resultado
+observado más dos cuadros. El cierre total mide hasta que la
+lista sale del DOM. Los pares son medianas de base y candidato
+en milisegundos.
+
+| Tablas y ancho | Abrir | Fin | Espacio | Retorno de foco | Cierre total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 100 · 1440 px | 40 → 46 | 31 → 28 | 35 → 41 | 43 → 43 | 437 → 351 |
+| 500 · 1440 px | 197 → 199 | 297 → 244 | 170 → 138 | 113 → 115 | 516 → 438 |
+| 500 · 390 px | 124 → 123 | 77 → 76 | 132 → 108 | 74 → 75 | 445 → 394 |
+
+La apertura y el retorno de foco quedaron en rangos comparables
+con 500 tablas. El cierre total se redujo en los tres perfiles.
+Con 499 opciones, la pulsación de Espacio mostró dispersión
+entre pasadas y llegó a 256 ms en una ejecución móvil del candidato.
+La vista y el conteo de tablas permanecieron estables en cada
+perfil. Las 30 muestras crudas se guardaron en
+`output/editorial-db/selects-qa/perf.json`. La ronda inicial
+se conserva en `perf-initial.json` en esa misma carpeta.
