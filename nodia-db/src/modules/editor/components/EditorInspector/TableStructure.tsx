@@ -1,3 +1,4 @@
+import { EditorialMenu } from "../../../../components/EditorialOverlay";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowDownward from "@mui/icons-material/ArrowDownward";
 import ArrowUpward from "@mui/icons-material/ArrowUpward";
@@ -13,7 +14,7 @@ import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import MyLocationOutlined from "@mui/icons-material/MyLocationOutlined";
 import QuestionMarkOutlined from "@mui/icons-material/QuestionMarkOutlined";
 import VpnKeyOutlined from "@mui/icons-material/VpnKeyOutlined";
-import { Box, Button, Chip, IconButton, ListItemIcon, Menu, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, IconButton, ListItemIcon, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import EditorialSelectField from "../../../../components/EditorialSelectField";
@@ -134,15 +135,15 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
             remove={remove} />
         </InspectorPopover>
       )}
-      <Menu id={menuId} anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}
-        slotProps={{ list: { "aria-labelledby": menu?.id } }}>
+      <EditorialMenu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}
+        slotProps={{ list: { id: menuId, "aria-labelledby": menu?.id } }}>
         <MenuItem disabled={index === 0} onClick={() => move(index - 1)}>
           <ListItemIcon><ArrowUpward fontSize="small" /></ListItemIcon>{t("move_named_up", { name: field.name })}
         </MenuItem>
         <MenuItem disabled={index === table.fields.length - 1} onClick={() => move(index + 1)}>
           <ListItemIcon><ArrowDownward fontSize="small" /></ListItemIcon>{t("move_named_down", { name: field.name })}
         </MenuItem>
-      </Menu>
+      </EditorialMenu>
     </FieldRow>
   );
 }
@@ -275,7 +276,7 @@ export default function TableStructure({ document, table, customTypes, actions }
             onClick={(event) => remove(entity, event.currentTarget)}><DeleteOutlined aria-hidden fontSize="small" /></IconButton>
         </Tooltip>
       </TableActions>
-      <Menu anchorEl={addMenu} open={Boolean(addMenu)} onClose={() => setAddMenu(null)}
+      <EditorialMenu anchorEl={addMenu} open={Boolean(addMenu)} onClose={() => setAddMenu(null)}
         anchorOrigin={tableMenuOrigin} transformOrigin={tableMenuTarget}
         slotProps={{ list: { id: addMenuId, "aria-labelledby": addMenuTrigger } }}>
         <MenuItem onClick={() => runTableAction({ kind: "table-comment", tableId: table.id })}>
@@ -300,7 +301,7 @@ export default function TableStructure({ document, table, customTypes, actions }
           <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
           {t("table_edit")}
         </MenuItem>
-      </Menu>
+      </EditorialMenu>
     </TableEditor>
   );
 }

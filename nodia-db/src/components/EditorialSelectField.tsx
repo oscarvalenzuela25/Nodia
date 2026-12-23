@@ -6,6 +6,7 @@ import type { OutlinedTextFieldProps } from "@mui/material/TextField";
 import { Children, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import EditorialTextField from "./EditorialTextField";
+import { observeOverlayAnchor } from "./observeOverlayAnchor";
 
 const menuPaper = (theme: Theme) => {
   const scrollColor = theme.palette.mode === "dark" ? "#fff" : "#000";
@@ -60,26 +61,6 @@ const menuPaper = (theme: Theme) => {
 
 type SelectFieldProps = Omit<OutlinedTextFieldProps, "variant" | "select">;
 
-function trackAnchorScroll(trigger: HTMLElement, update: () => void) {
-  const owner = trigger.ownerDocument;
-  const view = owner.defaultView;
-  if (!view) return;
-
-  let frame = 0;
-  const onScroll = (event: Event) => {
-    if (frame || !(event.target instanceof Node) || !event.target.contains(trigger)) return;
-    frame = view.requestAnimationFrame(() => {
-      frame = 0;
-      update();
-    });
-  };
-  owner.addEventListener("scroll", onScroll, { capture: true, passive: true });
-  return () => {
-    owner.removeEventListener("scroll", onScroll, true);
-    if (frame) view.cancelAnimationFrame(frame);
-  };
-}
-
 export default function EditorialSelectField({ children, slotProps, ...props }: SelectFieldProps) {
   const { t } = useTranslation("workspace");
   const menu = useRef<PopoverActions>(null);
@@ -101,7 +82,7 @@ export default function EditorialSelectField({ children, slotProps, ...props }: 
           onOpen: (event) => {
             stopTracking.current?.();
             stopTracking.current = event.currentTarget instanceof HTMLElement
-              ? trackAnchorScroll(event.currentTarget, () => menu.current?.updatePosition())
+              ? observeOverlayAnchor(event.currentTarget, () => menu.current?.updatePosition())
               : undefined;
             select?.onOpen?.(event);
           },

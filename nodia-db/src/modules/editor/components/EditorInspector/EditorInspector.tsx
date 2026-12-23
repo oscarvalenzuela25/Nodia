@@ -1,10 +1,11 @@
+import { EditorialMenu } from "../../../../components/EditorialOverlay";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import DragIndicatorOutlined from "@mui/icons-material/DragIndicatorOutlined";
 import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
-import { Button, IconButton, InputAdornment, Menu, MenuItem, Stack, Tab, Tabs, Tooltip, Typography } from "@mui/material";
+import { Button, IconButton, InputAdornment, MenuItem, Stack, Tab, Tabs, Tooltip, Typography } from "@mui/material";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import EditorialTextField from "../../../../components/EditorialTextField";
@@ -234,13 +235,13 @@ export default function EditorInspector(props: EditorInspectorProps) {
           </Typography>
         )}
       </StructurePanel>
-      <Menu id={reorderMenuId} anchorEl={dragMenu?.anchor} open={Boolean(dragMenu)} onClose={() => setDragMenu(undefined)}
-        slotProps={{ list: { "aria-labelledby": dragMenu?.anchor.id } }}>
+      <EditorialMenu anchorEl={dragMenu?.anchor} open={Boolean(dragMenu)} onClose={() => setDragMenu(undefined)}
+        slotProps={{ list: { id: reorderMenuId, "aria-labelledby": dragMenu?.anchor.id } }}>
         <MenuItem disabled={menuIndex < 1} onClick={() => moveTable(-1)}>{t("move_named_up", { name: dragMenu?.item.name ?? "" })}</MenuItem>
         <MenuItem disabled={menuIndex < 0 || menuIndex >= content.tables.length - 1} onClick={() => moveTable(1)}>
           {t("move_named_down", { name: dragMenu?.item.name ?? "" })}
         </MenuItem>
-      </Menu>
+      </EditorialMenu>
       <ScreenReaderStatus role="status" aria-live="polite">{announcement}</ScreenReaderStatus>
     </InspectorBody>
   );

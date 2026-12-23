@@ -1,10 +1,11 @@
+import { EditorialMenu } from "../../../../components/EditorialOverlay";
 import StorageOutlined from "@mui/icons-material/StorageOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import FileCopyOutlined from "@mui/icons-material/FileCopyOutlined";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
-import { Chip, ListItemIcon, Menu, MenuItem, Stack, Typography } from "@mui/material";
+import { Chip, ListItemIcon, MenuItem, Stack, Typography } from "@mui/material";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import ActionTooltip from "../../../../components/ActionTooltip";
@@ -92,12 +93,12 @@ export default function LibraryRows({ rows, currentPath, busy, onOpen, onAction 
           );
         })}
       </RecordList>
-      <Menu
+      <EditorialMenu
         open={Boolean(menu)} anchorEl={menu?.anchor} onClose={() => setMenu(null)}
         slotProps={{ list: { id: menuId, "aria-label": t("actions") } }}
       >
         {actions.map(({ key, Icon }) => (
-          <MenuItem key={key} sx={{ minHeight: 44 }} onClick={() => {
+          <MenuItem key={key} divider={key === "download"} data-destructive={key === "remove" ? "" : undefined} onClick={() => {
             if (!menu) return;
             const { row, anchor } = menu;
             setMenu(null);
@@ -107,7 +108,7 @@ export default function LibraryRows({ rows, currentPath, busy, onOpen, onAction 
             {t(key)}
           </MenuItem>
         ))}
-      </Menu>
+      </EditorialMenu>
     </>
   );
 }

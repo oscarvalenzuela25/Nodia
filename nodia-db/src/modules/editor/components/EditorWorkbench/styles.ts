@@ -36,9 +36,6 @@ export const EditorMenuButton = styled(Button)(({ theme }) => ({
 }));
 
 export const CommandItem = styled(MenuItem)(({ theme }) => ({
-  minBlockSize: 44,
-  whiteSpace: "normal",
-  "& .MuiListItemIcon-root": { minInlineSize: 32, color: theme.palette.text.secondary },
   "& .MuiListItemText-root": { minInlineSize: 0 },
   "& .MuiListItemText-primary": { fontSize: theme.typography.pxToRem(14), fontWeight: 500 },
   "& .MuiListItemText-secondary": { fontSize: theme.typography.pxToRem(12), lineHeight: 1.35 },
@@ -46,11 +43,11 @@ export const CommandItem = styled(MenuItem)(({ theme }) => ({
 
 export const CommandShortcut = styled("kbd")(({ theme }) => ({
   ...theme.typography.caption,
-  marginInlineStart: theme.spacing(1.5),
+  marginInlineStart: theme.spacing(1),
   paddingInline: theme.spacing(0.625),
   color: theme.palette.text.secondary,
-  borderRadius: theme.shape.borderRadius,
-  backgroundColor: theme.palette.action.hover,
+  border: `1px solid ${theme.palette.divider}`,
+  borderRadius: "0.15rem",
   whiteSpace: "nowrap",
   flexShrink: 0,
 }));

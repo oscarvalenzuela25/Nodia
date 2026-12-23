@@ -1,9 +1,9 @@
+import { EditorialMenu } from "../../../../components/EditorialOverlay";
 import ActionTooltip from "../../../../components/ActionTooltip";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import Box from "@mui/material/Box";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
 import type { ComponentProps, ReactElement } from "react";
 import { CommandItem, CommandShortcut } from "./styles";
 
@@ -48,7 +48,7 @@ export function WorkbenchMenu({ id, anchor, commands, reducedMotion, close, onCo
   onCommand(command: WorkbenchCommandId): void;
 }) {
   return (
-    <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={close}
+    <EditorialMenu anchorEl={anchor} open={Boolean(anchor)} onClose={close}
       anchorOrigin={{ vertical: "top", horizontal: "left" }}
       transformOrigin={{ vertical: "bottom", horizontal: "left" }}
       transitionDuration={reducedMotion ? 0 : undefined}
@@ -60,6 +60,7 @@ export function WorkbenchMenu({ id, anchor, commands, reducedMotion, close, onCo
         const descriptionId = `${id}-${command}-description`;
         return (
           <CommandItem key={command} disabled={disabled} divider={divider} aria-label={label}
+            data-destructive={command === "remove" ? "" : undefined}
             aria-describedby={description ? descriptionId : undefined} aria-keyshortcuts={shortcut?.keys}
             onClick={() => { close(); onCommand(command); }}>
             <ListItemIcon aria-hidden>{icon}</ListItemIcon>
@@ -68,6 +69,6 @@ export function WorkbenchMenu({ id, anchor, commands, reducedMotion, close, onCo
           </CommandItem>
         );
       })}
-    </Menu>
+    </EditorialMenu>
   );
 }

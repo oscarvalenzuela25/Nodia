@@ -102,6 +102,17 @@ desaparecer cuando la preparación termine correctamente.
 
 ### Regresión de modales y editor
 
+- P02/P03/P04/P07. Abrir Más acciones con Enter y recorrer con flechas,
+  Inicio y Fin. Comprobar icono, atajo y salto de acciones deshabilitadas.
+  Probar la primera y última fila de Biblioteca con scroll y cambio de
+  ancho. Cerrar con Escape y comprobar el retorno del foco. Un clic
+  fuera cierra el menú sin activar un control del fondo.
+- P04/P07. En Buscar, verificar el nombre de campo completo con una opción
+  larga, una consulta sin resultados y Enter sobre un resultado. Comprobar
+  que la selección enfoca el campo en el lienzo. Escape cierra primero
+  la lista y luego el diálogo. En el popover de un campo, probar descarte
+  con Escape y volver a abrir para aplicar un cambio.
+
 - P02/P04/P07/P08. Abrir Estructura por teclado a 599 × 675. Filtrar
   tablas, desplazar la lista y seleccionar texto en el filtro. Pasar
   a 600 px y volver a 599 px con el panel abierto. Comprobar la misma

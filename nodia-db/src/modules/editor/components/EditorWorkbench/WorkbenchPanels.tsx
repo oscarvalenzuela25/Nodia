@@ -3,12 +3,13 @@ import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
-import { Alert, Autocomplete, Box, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Alert, Autocomplete, Box, Chip, MenuItem, Stack, TextField, Typography, type AutocompleteProps } from "@mui/material";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { EditorialSwitch } from "../../../../components/EditorialBooleanControls";
 import EditorialSelectField from "../../../../components/EditorialSelectField";
 import EditorialTextField from "../../../../components/EditorialTextField";
+import { overlayOption, overlayPaper, overlayScrollbar } from "../../../../components/editorialOverlayStyles";
 import { DialogSection } from "../../../../components/WorkspaceDialog";
 import type { DiagramDocument } from "../../../library/domain/document";
 import type { CanvasEntity, CanvasField } from "../DiagramCanvas";
@@ -110,6 +111,37 @@ export function EnginePanel({ document, catalog, close, onChange, error }: {
 }
 
 type SearchTarget = CanvasEntity | CanvasField;
+type SearchOption = { label: string; term: string; target: SearchTarget };
+
+function searchOption(label: string, target: SearchTarget): SearchOption {
+  return { label, term: label.toLowerCase(), target };
+}
+
+const searchSlots: AutocompleteProps<SearchOption, false, false, false>["slotProps"] = {
+  popper: {
+    placement: "bottom-start",
+    modifiers: [
+      { name: "offset", options: { offset: [0, 4] } },
+      { name: "flip", options: { padding: 16 } },
+      { name: "preventOverflow", options: { padding: 16 } },
+    ],
+    sx: (theme) => ({
+      "& .MuiAutocomplete-paper": overlayPaper(theme),
+      "& .MuiAutocomplete-listbox": {
+        ...overlayScrollbar(theme),
+        maxBlockSize: "min(17rem, 36dvh)",
+        padding: theme.spacing(0.5),
+        "& .MuiAutocomplete-option": {
+          ...overlayOption(theme),
+          minInlineSize: 0,
+          display: "block",
+          "&.Mui-focused": { backgroundColor: theme.palette.action.hover },
+        },
+      },
+      "& .MuiAutocomplete-noOptions": { padding: theme.spacing(1, 1.5) },
+    }),
+  },
+};
 
 export function SearchPanel({ document, close, focus }: {
   document: DiagramDocument; close: () => void; focus: (target: SearchTarget) => void;
@@ -120,24 +152,31 @@ export function SearchPanel({ document, close, focus }: {
   const targets = useMemo(() => {
     const visibleTables = tables.filter(({ hidden }) => hidden !== true);
     const named = [
-      ...visibleTables.map(({ id, name }) => ({ label: name, target: { kind: "table" as const, id } })),
-      ...notes.map(({ id, title }) => ({ label: title, target: { kind: "note" as const, id } })),
-      ...areas.map(({ id, name }) => ({ label: name, target: { kind: "area" as const, id } })),
-      ...views.map(({ id, name }) => ({ label: name, target: { kind: "view" as const, id } })),
-      ...relationships.map(({ id, name }) => ({ label: name, target: { kind: "relationship" as const, id } })),
+      ...visibleTables.map(({ id, name }) => searchOption(name, { kind: "table", id })),
+      ...notes.map(({ id, title }) => searchOption(title, { kind: "note", id })),
+      ...areas.map(({ id, name }) => searchOption(name, { kind: "area", id })),
+      ...views.map(({ id, name }) => searchOption(name, { kind: "view", id })),
+      ...relationships.map(({ id, name }) => searchOption(name, { kind: "relationship", id })),
     ];
-    return [...named, ...visibleTables.flatMap((table) => table.fields.map((field) => ({
-      label: table.name + "." + field.name, target: { tableId: table.id, fieldId: field.id },
-    })))];
+    return [...named, ...visibleTables.flatMap((table) => table.fields.map((field) =>
+      searchOption(table.name + "." + field.name, { tableId: table.id, fieldId: field.id }),
+    ))];
   }, [tables, notes, areas, views, relationships]);
   return (
     <EditorDialog title={t("search")} icon={<SearchOutlined />} onClose={close} initialFocusRef={input}>
       <Autocomplete options={targets} getOptionLabel={({ label }) => label}
         getOptionKey={({ target }) => "kind" in target ? target.kind + ":" + entityKey(target.id)
           : JSON.stringify([target.tableId, target.fieldId])}
+        slotProps={searchSlots}
         filterOptions={(options, state) => {
           const query = state.inputValue.trim().toLowerCase();
-          return options.filter(({ label }) => label.toLowerCase().includes(query)).slice(0, 30);
+          if (!query) return options.slice(0, 30);
+          const matches: SearchOption[] = [];
+          for (const option of options) {
+            if (option.term.includes(query)) matches.push(option);
+            if (matches.length === 30) break;
+          }
+          return matches;
         }}
         noOptionsText={t("no_results")} openOnFocus autoHighlight
         onChange={(_, result) => { if (result) { close(); focus(result.target); } }}

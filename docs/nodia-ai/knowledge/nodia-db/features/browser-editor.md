@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 30,
+  "revision": 31,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -184,3 +184,4 @@ al formato anterior en los casos de traslado.
 | 28 | [Diálogos y secciones](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-028--workspacedialog-y-dialogsection) | Los diálogos mantienen el foco y las acciones durante el desplazamiento y el teclado móvil. Durante el guardado impiden otro envío y el cierre accidental. Se mantienen las capacidades de NodiaAI. |
 | 29 | [Editor y confirmaciones](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-029--editordialog-y-confirmaciones) | El editor conserva el borrador si un comando falla. La persona confirma de forma explícita el borrado, reemplazo o descarte local. Se mantienen las capacidades de NodiaAI. |
 | 30 | [Biblioteca y Estructura](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente) | Estructura conserva filtro, foco, scroll y borrador DBML cuando se acopla o pasa a hoja inferior. Biblioteca conserva acceso a cabecera y acciones durante el scroll. Se mantienen las capacidades de NodiaAI. |
+| 31 | [Menús, popovers y Buscar](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0211--menú-popover-y-autocompletado) | Los menús siguen el disparador durante el scroll. Buscar muestra etiquetas largas y permite cerrar la lista por teclado antes de cerrar el diálogo. Se mantienen las capacidades de NodiaAI. |

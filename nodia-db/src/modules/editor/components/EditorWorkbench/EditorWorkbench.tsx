@@ -484,7 +484,7 @@ export default function EditorWorkbench({
     }
     if (modifier && key === "k" && !typing) {
       event.preventDefault();
-      open({ kind: "search" });
+      open({ kind: "search" }, event.target instanceof HTMLElement ? event.target : null);
       return;
     }
     if (typing) return;
@@ -874,7 +874,7 @@ export default function EditorWorkbench({
               onToggleCollapse={(entity) => toggleTableFlag(entity, "collapsed")}
               onDuplicateEntity={duplicateEntity}
               onRemoveEntity={(entity) => confirmRemove(removeCommands([entity]), entityName(entity))}
-              onFocusSearch={() => open({ kind: "search" })}
+              onFocusSearch={(trigger) => open({ kind: "search" }, trigger)}
               onToggleConnector={() => changeOptions({ ...options, connector: options.connector === "orthogonal" ? "curved" : "orthogonal" })}
               onMove={(changes) => execute([{ type: "entities.move", positions: changes.map(({ entity, x, y }) => ({ ...entity, x, y })) }])}
               onResize={({ entity, width, height }) => resize(entity, width, height)}

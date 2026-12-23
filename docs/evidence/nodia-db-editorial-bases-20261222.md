@@ -780,3 +780,52 @@ montaje diferido, la primera apertura móvil pasó de 958,4 a
 preparada en el drawer. Queda pendiente el perfilado del lienzo
 denso de DB-UI-04. Las muestras están en `perf.json` (36) y
 `resize-perf.json` (12), en el directorio local de QA.
+
+## DB-UI-02.11 · Menú, popover y autocompletado
+
+Comparación local del 23 de diciembre contra `974f5d625`. Se
+revisó la paleta abierta de Portafolio (`989c8a7`) a 390 y 1440 px.
+Los menús del editor y Biblioteca usan el fondo del preset, el
+borde fino y los estados de foco de la referencia. Los atajos
+tienen espacio propio. Las acciones destructivas se distinguen
+cuando están disponibles.
+
+| Caso | Resultado observado |
+| --- | --- |
+| Más acciones | Enter abrió el menú. Inicio, Fin y flechas recorrieron las acciones disponibles. El menú conservó nombre y atajo accesible. Escape devolvió el foco. Un clic sobre la posición de un control de fondo sólo cerró el menú. |
+| Biblioteca | Primera y última fila se mantuvieron dentro del viewport. Al desplazar 28 px una fila intermedia, el menú siguió al disparador y conservó su ancho dentro de 1 px. A 320 px los cuatro rótulos cupieron en una línea, con margen derecho de 16 px. |
+| Buscar | La opción con nombre largo se envolvió sin desbordar. La base tenía 781 px de desbordamiento interno a 390 px. El primer Escape cerró las sugerencias y conservó la consulta. El segundo devolvió el foco a Buscar. Enter sobre una coincidencia enfocó el campo del lienzo. |
+| Propiedades | Escape conservó el campo original y devolvió el foco. Reabrir, cambiar el comentario y aplicar confirmó el cambio en Estructura. |
+
+Pasaron 16 recorridos Chrome 159.0.8154.113 a 320, 390 y 1440 px,
+en claro y oscuro, ES/EN. Biblioteca pasó también a 390 px en
+Firefox 162.0 y WebKit 27.2. Los perfiles y documentos fueron
+sintéticos. Las capturas y resultados quedan en
+`output/editorial-db/overlays-qa/`, fuera de Git.
+
+En Chrome se alternaron cinco pasadas útiles por build, después de
+una de calentamiento. Los contextos usaron caché HTTP inhabilitada,
+movimiento reducido y el mismo fixture en tema claro. Se midió
+desde Enter hasta que apareció el menú o la lista de Buscar, más
+dos cuadros. El filtrado partió de una consulta sin coincidencias.
+Retroceso quitó el último carácter y dejó visible un campo de la
+última tabla del fixture, más dos cuadros. Se repitió el perfil
+de 500 tablas a 1440 px tras coincidir con el inicio de otro
+recorrido local. La tabla usa esa repetición aislada.
+
+| Tablas y viewport | Abrir menú | Abrir Buscar | Mostrar coincidencia |
+| --- | ---: | ---: | ---: |
+| 100 · 1440 × 900 | 131,3 (129,1–146,0) → 137,5 (124,1–164,9) | 140,1 (128,2–147,3) → 136,8 (127,7–153,3) | 15,0 (13,8–15,8) → 13,9 (12,7–16,6) |
+| 500 · 1440 × 900 | 601,2 (577,4–703,6) → 614,2 (589,6–672,3) | 639,4 (591,9–718,4) → 615,2 (568,9–688,0) | 28,3 (25,2–29,3) → 25,0 (21,4–32,0) |
+| 500 · 390 × 675 | 705,4 (581,5–759,7) → 618,2 (573,0–819,9) | 662,1 (611,0–722,1) → 621,2 (606,9–818,5) | 25,6 (21,0–31,2) → 27,5 (21,1–29,3) |
+
+Mediana (mínimo–máximo) en ms, base seguida del candidato. Los
+rangos de las aperturas se solapan. Las medianas con 500 tablas
+siguen por encima de 200 ms. Filtrar con Buscar ya abierto tardó
+hasta 32,0 ms en el candidato. Muestras en `perf.json` (36) y
+`repeat-500-1440.json` (12).
+
+Con gzip de nivel 9, `WorkspacePage` pasó de 156.099 a 156.853
+bytes y el chunk de controles de 28.491 a 28.536. `index` mantuvo
+76.887 bytes y `FormatDialogs` 11.662. Pasaron build, lint y dos
+regresiones de seguimiento de ancla.

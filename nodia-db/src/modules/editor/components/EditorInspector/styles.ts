@@ -328,41 +328,27 @@ export const TableAddActions = styled("div")(({ theme }) => ({
   "& > .MuiButton-root": { flex: "1 1 auto", backgroundColor: theme.palette.action.hover },
 }));
 
-export const inspectorPopoverStyles = (theme: Theme) => {
-  const color = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
-  const thumb = alpha(color, 0.2);
-  return {
-    width: "min(21rem, calc(100vw - 32px))",
-    maxHeight: "calc(100dvh - 32px)",
-    border: "1px solid " + theme.palette.divider,
-    borderRadius: theme.spacing(1.5),
-    backgroundImage: "none",
-    boxShadow: theme.shadows[8],
-    overscrollBehavior: "contain",
-    scrollbarWidth: "thin",
-    scrollbarColor: thumb + " transparent",
-    "&::-webkit-scrollbar": { width: 6, height: 6 },
-    "&::-webkit-scrollbar-track": { background: "transparent !important" },
-    "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
-    "&::-webkit-scrollbar-thumb": { background: thumb, borderRadius: 9999 },
-    "&::-webkit-scrollbar-thumb:hover": { background: alpha(color, 0.35) },
-    "@media (pointer: coarse)": {
-      "& .MuiIconButton-root, & .MuiButton-root, & .MuiInputBase-root, & .MuiFormControlLabel-root": {
-        minBlockSize: 44,
-      },
-      "& .MuiIconButton-root": { minInlineSize: 44 },
+export const inspectorPopoverStyles = {
+  inlineSize: "min(21rem, calc(100vw - 32px))",
+  "@media (pointer: coarse)": {
+    "& .MuiIconButton-root, & .MuiButton-root, & .MuiInputBase-root, & .MuiFormControlLabel-root": {
+      minBlockSize: 44,
     },
-  } as const;
-};
+    "& .MuiIconButton-root": { minInlineSize: 44 },
+  },
+} as const;
 
 export const EditorPopoverHeader = styled("div")(({ theme }) => ({
+  position: "sticky",
+  zIndex: 1,
+  insetBlockStart: 0,
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",
   gap: theme.spacing(1),
   padding: theme.spacing(0.75, 0.75, 0.75, 1.5),
   borderBlockEnd: "1px solid " + theme.palette.divider,
-  backgroundColor: alpha(theme.palette.primary.main, 0.075),
+  backgroundColor: theme.palette.background.paper,
   "& .MuiIconButton-root": { flexShrink: 0 },
 }));
 

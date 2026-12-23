@@ -1,10 +1,11 @@
+import { EditorialPopover } from "../../../../components/EditorialOverlay";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
-import { Popover, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import ActionIconButton from "../../../../components/ActionIconButton";
 import ActionTooltip from "../../../../components/ActionTooltip";
+import PanelTitle from "../../../../components/PanelTitle";
 import { EditorPopoverHeader, inspectorPopoverStyles } from "./styles";
 
 export default function InspectorPopover({ id, anchor, title, close, children }: {
@@ -18,14 +19,12 @@ export default function InspectorPopover({ id, anchor, title, close, children }:
   const titleId = useId();
   const { direction } = useTheme();
   return (
-    <Popover anchorEl={anchor} open={Boolean(anchor)} onClose={close}
+    <EditorialPopover anchorEl={anchor} open={Boolean(anchor)} onClose={close}
       anchorOrigin={{ vertical: "top", horizontal: direction === "rtl" ? "left" : "right" }}
       transformOrigin={{ vertical: "top", horizontal: direction === "rtl" ? "right" : "left" }}
       slotProps={{ paper: { id, role: "dialog", "aria-modal": true, "aria-labelledby": titleId, sx: inspectorPopoverStyles } }}>
       <EditorPopoverHeader>
-        <Typography component="h3" variant="subtitle2" id={titleId} sx={{ overflowWrap: "anywhere" }}>
-          {title}
-        </Typography>
+        <PanelTitle as="h3" id={titleId} sx={{ fontSize: "1.25rem" }}>{title}</PanelTitle>
         <ActionTooltip title={t("close")}>
           <ActionIconButton type="button" aria-label={t("close")} onClick={close} size="small">
             <CloseOutlined aria-hidden fontSize="small" />
@@ -33,6 +32,6 @@ export default function InspectorPopover({ id, anchor, title, close, children }:
         </ActionTooltip>
       </EditorPopoverHeader>
       {children}
-    </Popover>
+    </EditorialPopover>
   );
 }

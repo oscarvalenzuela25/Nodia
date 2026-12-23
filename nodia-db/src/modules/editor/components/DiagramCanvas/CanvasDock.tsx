@@ -1,3 +1,4 @@
+import { EditorialMenu } from "../../../../components/EditorialOverlay";
 import ActionTooltip from "../../../../components/ActionTooltip";
 import ActionIconButton from "../../../../components/ActionIconButton";
 import Add from "@mui/icons-material/Add";
@@ -12,7 +13,7 @@ import PanToolOutlined from "@mui/icons-material/PanToolOutlined";
 import Remove from "@mui/icons-material/Remove";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import Button from "@mui/material/Button";
-import Menu from "@mui/material/Menu";
+import ListItemIcon from "@mui/material/ListItemIcon";
 import MenuItem from "@mui/material/MenuItem";
 import { useId, useState } from "react";
 import type { ReactNode, Ref } from "react";
@@ -36,7 +37,7 @@ type CanvasDockProps = {
   onZoom(step: number): void;
   onFit(): void;
   onReset(): void;
-  onSearch?(): void;
+  onSearch?(trigger: HTMLButtonElement): void;
   onToggleConnector?(): void;
 };
 
@@ -56,6 +57,18 @@ export function CanvasDock({
     setMenu(undefined);
     if (kind === "pan") onPan(direction);
     else onMoveSelection?.(direction);
+  }
+
+  function renderDirections(kind: "pan" | "move") {
+    return directions.map((direction, index) => {
+      const Icon = directionIcons[index];
+      return (
+        <MenuItem key={kind + direction.label} onClick={() => chooseDirection(kind, direction)}>
+          <ListItemIcon><Icon fontSize="small" aria-hidden /></ListItemIcon>
+          {t(`${kind}_${direction.label}`)}
+        </MenuItem>
+      );
+    });
   }
 
   return (
@@ -117,7 +130,9 @@ export function CanvasDock({
           </ActionTooltip>
           {onSearch && (
             <ActionTooltip title={t("search_diagram")}>
-              <ActionIconButton aria-label={t("search_diagram")} onClick={onSearch}><SearchOutlined fontSize="small" aria-hidden /></ActionIconButton>
+              <ActionIconButton aria-label={t("search_diagram")} onClick={(event) => onSearch(event.currentTarget)}>
+                <SearchOutlined fontSize="small" aria-hidden />
+              </ActionIconButton>
             </ActionTooltip>
           )}
           {onToggleConnector && (
@@ -128,15 +143,11 @@ export function CanvasDock({
         </CanvasButtonGroup>
       )}
 
-      <Menu open={menuOpen} anchorEl={menu?.anchor} onClose={() => setMenu(undefined)}
+      <EditorialMenu open={menuOpen} anchorEl={menu?.anchor} onClose={() => setMenu(undefined)}
         slotProps={{ list: { id: menuId, "aria-label": menu?.kind === "move" ? moveLabel : panLabel } }}>
-        {menu?.kind === "pan" && directions.map((direction) => (
-          <MenuItem key={direction.shortcut} onClick={() => chooseDirection("pan", direction)}>{t(`pan_${direction.label}`)}</MenuItem>
-        ))}
-        {onMoveSelection && directions.map((direction) => (
-          <MenuItem key={direction.label} onClick={() => chooseDirection("move", direction)}>{t(`move_${direction.label}`)}</MenuItem>
-        ))}
-      </Menu>
+        {menu?.kind === "pan" && renderDirections("pan")}
+        {onMoveSelection && renderDirections("move")}
+      </EditorialMenu>
     </CanvasActions>
   );
 }

@@ -1,3 +1,4 @@
+import { EditorialMenu, EditorialPopover } from "../../../../components/EditorialOverlay";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import ChatBubbleOutlined from "@mui/icons-material/ChatBubbleOutlined";
 import ExpandLess from "@mui/icons-material/ExpandLess";
@@ -11,7 +12,7 @@ import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import StickyNote2Outlined from "@mui/icons-material/StickyNote2Outlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
-import { Menu, MenuItem, Popover, Tooltip, Typography } from "@mui/material";
+import { MenuItem, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useId, useMemo, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from "react";
@@ -137,14 +138,14 @@ function NodeComment({ name, comment }: { name: string; comment: string }) {
       >
         <ChatBubbleOutlined fontSize="small" aria-hidden />
       </NodeControl>
-      <Popover
+      <EditorialPopover
         id={id} open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} disableScrollLock
         anchorOrigin={{ horizontal: "center", vertical: "bottom" }}
         transformOrigin={{ horizontal: "center", vertical: "top" }}
         slotProps={{ paper: { role: "region", "aria-label": label, sx: { maxWidth: "min(24rem, calc(100vw - 2rem))", p: 1.5 } } }}
       >
         <Typography variant="body2" sx={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}><bdi>{comment}</bdi></Typography>
-      </Popover>
+      </EditorialPopover>
     </>
   );
 }
@@ -232,12 +233,12 @@ export function CanvasNodes({
                 <MoreHoriz aria-hidden />
               </NodeAction>
             </ActionTooltip>
-            <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(null)}
+            <EditorialMenu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(null)}
               slotProps={{ list: { id: actionsId, "aria-label": actionsLabel } }}>
               {onOpen && <MenuItem onClick={() => { setActionsAnchor(null); onOpen(node); }}>{t("edit_entity", { name })}</MenuItem>}
-              {onDuplicate && <MenuItem onClick={() => { setActionsAnchor(null); onDuplicate(node); }}>{t("duplicate_table")}</MenuItem>}
-              {onRemove && <MenuItem onClick={() => { setActionsAnchor(null); onRemove(node); }}>{t("remove_table")}</MenuItem>}
-            </Menu>
+              {onDuplicate && <MenuItem divider={Boolean(onRemove)} onClick={() => { setActionsAnchor(null); onDuplicate(node); }}>{t("duplicate_table")}</MenuItem>}
+              {onRemove && <MenuItem data-destructive onClick={() => { setActionsAnchor(null); onRemove(node); }}>{t("remove_table")}</MenuItem>}
+            </EditorialMenu>
           </>
         )}
       </NodeHeader>
