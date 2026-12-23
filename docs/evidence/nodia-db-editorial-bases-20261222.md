@@ -710,3 +710,73 @@ están en `output/editorial-db/confirmations-qa/perf.json`.
 
 Pasaron instalación desde lockfile, tipos, lint, 261 pruebas, build,
 verificación del artefacto estático y validación de la ficha de NodiaAI.
+
+## DB-UI-02.10 · Drawer y panel persistente
+
+Candidato local de `codex/editorial-db-client` comparado con el
+build de `1f54a3e06`. El 23 de diciembre se contrastaron los
+títulos, reglas y superficies con Portafolio a 390 y 1440 px.
+Biblioteca se abre a la derecha. Estructura aparece desde abajo
+hasta 599 px y se acopla al lienzo desde 600 px. El mismo contenido
+se mueve entre las dos superficies.
+
+| Caso | Resultado observado |
+| --- | --- |
+| Estructura · 599 ↔ 600 px | El mismo campo mantuvo el filtro, el foco, la selección y el scroll de la lista en ambos sentidos. Sólo hubo un panel activo. En escritorio Tab pudo salir del panel y el scroll del documento quedó desbloqueado. |
+| Teclado y vuelta al editor | Escape cerró la hoja móvil, devolvió el foco al botón de Estructura y conservó el filtro al reabrir. Cancelar Editar tabla devolvió el foco a Más acciones. Al mover DBML se conservaron el mismo textarea, el borrador y la selección. |
+| Viewport visual emulado | Con 599 × 675 de layout y 340 px de altura visible a partir de y=12, la hoja móvil dejó a la vista el filtro y el pie. Se usó emulación de viewport visual en Chrome. |
+| Biblioteca | Con 24 documentos adicionales de laboratorio se desplazó la lista por gesto táctil a 390 px y por rueda a 1440 px. Cabecera y pie conservaron su posición. Cambiar nombre dejó un solo fondo pintado. Cancelar devolvió el foco a la fila. La búsqueda conservó valor y foco al cambiar entre 599 y 600 px. Escape devolvió el foco a Mis diagramas. |
+| Transiciones activas | Tab permaneció dentro de Estructura móvil. Cerrar la hoja y ampliar a 600 px conservó el panel cerrado y liberó el scroll. Editar y guardar un comentario devolvió el foco a Más acciones. El valor se comprobó al reabrir el formulario. Centrar una tabla con Enter cerró la hoja y enfocó la tabla en el lienzo. |
+
+Se probaron Chrome 159.0.8154.113, Firefox 162.0 y WebKit 27.2
+en Windows, con perfiles desechables en ES/EN y claro/oscuro.
+El teclado del teléfono se representó por la reducción del área
+visible. El gesto táctil se ejecutó con emulación de Chrome.
+La topbar coincidió píxel a píxel con la base en cuatro perfiles
+de Chrome. Las capturas quedan en
+`output/editorial-db/panels-qa/`, fuera de Git.
+
+Pasaron instalación por lockfile, tipos, lint, 261 pruebas, build,
+verificación del artefacto y validación de la ficha de NodiaAI.
+En gzip de nivel 9, `index` pasó de 76.885 a 76.887 bytes,
+`WorkspacePage` de 155.404 a 156.099 y el chunk de controles
+compartidos de 28.440 a 28.491. `FormatDialogs` mantuvo 11.662 bytes.
+El aviso de tamaño de Vite para `WorkspacePage` sigue vigente.
+
+Se midieron los builds estáticos por loopback en Chrome 159 sin
+interfaz, Windows 10 Pro (19045), Ryzen 7 5700X y RTX 3060. El
+perfil usó tema claro, EN, DPR 1, plan de energía Equilibrado,
+movimiento reducido y caché HTTP inhabilitada. Se usaron los
+fixtures del plan con 100 y 500 tablas y 24 documentos adicionales
+en Biblioteca. Se alternaron cinco pasadas por build y perfil tras
+una de calentamiento.
+
+El cronómetro de apertura parte de Enter y llega a la lista de
+Estructura o al primer documento visible en Biblioteca, más dos
+cuadros. La rueda parte del evento de entrada y llega a su primer
+desplazamiento observable, más dos cuadros. Las celdas muestran
+mediana (mínimo–máximo) en ms, base seguida del candidato.
+
+| Tablas y viewport | Abrir Estructura | Rueda en Estructura | Abrir Biblioteca |
+| --- | ---: | ---: | ---: |
+| 100 · 1440 × 900 | 281,9 (265,5–306,1) → 231,1 (219,7–267,5) | 27,6 (26,5–33,2) → 25,3 (23,7–37,7) | 185,4 (174,1–210,3) → 177,1 (166,5–230,4) |
+| 500 · 1440 × 900 | 1.300,4 (1.237,3–1.680,5) → 1.070,6 (1.044,7–1.098,9) | 98,6 (58,4–123,2) → 74,3 (49,6–110,4) | 787,7 (736,0–962,2) → 751,4 (720,4–831,1) |
+| 500 · 390 × 675 | 825,4 (703,4–1.108,0) → 822,0 (743,6–1.138,6) | 30,2 (25,6–34,1) → 32,8 (27,0–57,0) | 731,9 (685,6–758,4) → 727,5 (696,5–900,3) |
+
+Con 500 tablas, pasar de 599 a 600 px tardó 2.273,8 ms
+(2.246,6–2.477,2) en la base y 2.367,2 ms (2.027,3–2.618,8) en
+el candidato. La medida abarca desde el cambio de la media query
+hasta que el panel acoplado tiene altura y el cuerpo deja de estar
+bloqueado, más dos cuadros. La mediana subió un 4,1 % y los rangos
+se solapan. Se conserva el recálculo normal del lienzo al cambiar
+el ancho disponible.
+
+El candidato mejora la apertura de Estructura en escritorio. En
+móvil, las medianas de apertura son cercanas y el peor tiempo de
+la rueda pasó de 34,1 a 57,0 ms. Con 500 tablas, las aperturas
+siguen sobre el objetivo de 200 ms del plan. En una prueba de
+montaje diferido, la primera apertura móvil pasó de 958,4 a
+1.674,5 ms. Se descartó esa variante y se conservó la instancia
+preparada en el drawer. Queda pendiente el perfilado del lienzo
+denso de DB-UI-04. Las muestras están en `perf.json` (36) y
+`resize-perf.json` (12), en el directorio local de QA.

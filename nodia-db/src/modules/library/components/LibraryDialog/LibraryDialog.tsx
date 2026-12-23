@@ -11,13 +11,15 @@ import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import DriveFolderUploadOutlined from "@mui/icons-material/DriveFolderUploadOutlined";
-import { Alert, Box, Button, DialogTitle, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack } from "@mui/material";
+import { Alert, Box, Button, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Skeleton } from "boneyard-js/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import { ConfirmDialog, restoreDialogFocus } from "../../../../components/WorkspaceDialog";
+import { followDrawerViewport } from "../../../../components/observeOverlayViewport";
+import PanelTitle from "../../../../components/PanelTitle";
 import {
   browserRepository, editedTitle, openDocument, requireFolder, saveDocument, useFolder,
   type Destination, type DocumentLocation,
@@ -34,7 +36,7 @@ import LibraryForm, { type LibraryFields } from "./LibraryForm";
 import LibraryRows, { type LibraryRow, type RowAction } from "./LibraryRows";
 import TransferReview from "./TransferReview";
 import LibrarySection from "./LibrarySection";
-import { DrawerActions, DrawerContent, DrawerTools, FileInput, LibraryDrawer, NoticePanel } from "./styles";
+import { DrawerActions, DrawerContent, DrawerHeader, DrawerTools, FileInput, LibraryDrawer, NoticePanel } from "./styles";
 import useLibraryListing from "./useLibraryListing";
 
 export type LibraryIntent =
@@ -70,7 +72,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
   const input = useRef<HTMLInputElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const removeTrigger = useRef<HTMLElement | null>(null);
+  const rowTrigger = useRef<HTMLElement | null>(null);
   const actionInProgress = useRef(false);
   const [screen, setScreen] = useState<Screen>(intent);
   const [destination, setDestination] = useState<Destination>(
@@ -90,10 +92,6 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
   const supported = isFolderPickerSupported();
   const folderError = folderListing.list?.error ?? (!folder ? rememberedError?.code : null);
   const filter = searchText(search.trim());
-
-  useEffect(() => {
-    if (listOpen) closeButton.current?.focus({ preventScroll: true });
-  }, [listOpen]);
 
   function renderRows(listing: typeof browserListing, emptyKey: "empty_browser" | "empty_folder") {
     const { list, loading, updating } = listing;
@@ -132,7 +130,10 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
   }
 
   function backToList() {
+    const trigger = rowTrigger.current;
+    rowTrigger.current = null;
     openScreen({ kind: "list" });
+    if (trigger) restoreDialogFocus(() => [trigger, searchInput.current, closeButton.current]);
   }
 
   const cancelForm = intent.kind === "list" || screen.kind === "rename" || screen.kind === "duplicate"
@@ -207,7 +208,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
       });
       return;
     }
-    removeTrigger.current = action === "remove" ? anchor : null;
+    rowTrigger.current = anchor;
     openScreen({ kind: action, row });
   }
 
@@ -256,10 +257,9 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
   }
 
   function leaveRemoval(removed: boolean) {
-    const trigger = removeTrigger.current;
-    removeTrigger.current = null;
+    if (removed) rowTrigger.current = null;
     backToList();
-    restoreDialogFocus(() => [removed ? null : trigger, searchInput.current, closeButton.current]);
+    if (removed) restoreDialogFocus(() => [searchInput.current, closeButton.current]);
   }
 
   function handleRemove() {
@@ -339,27 +339,21 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
 
   return (
     <>
-      {listOpen && <LibraryDrawer open anchor="right" className="nodia-library-dialog"
-          slotProps={{ paper: { "aria-labelledby": dialogTitle } }}
+      {listOpen && <LibraryDrawer open anchor="right" className="nodia-library-dialog" hideBackdrop={screen.kind !== "list"}
+          slotProps={{ paper: { "aria-labelledby": dialogTitle, ref: screen.kind === "list" ? followDrawerViewport : undefined } }}
           onClose={() => { if (!busy) onClose(); }}
           transitionDuration={motionReduced ? 0 : undefined}
         >
-          <Stack direction="row" sx={{
-            alignItems: "center", justifyContent: "space-between", gap: 1,
-            px: { xs: 2, sm: 3 }, py: { xs: 1, sm: 1.5 },
-          }}>
-            <DialogTitle id={dialogTitle} component="h2" sx={{
-              display: "flex", alignItems: "center", gap: 1.25, p: 0, minWidth: 0, overflowWrap: "anywhere",
-              fontWeight: 750, letterSpacing: "-0.025em", fontSize: { xs: "1.25rem", sm: "1.5rem" },
-            }}>
+          <DrawerHeader>
+            <PanelTitle id={dialogTitle}>
               <FolderOpenOutlined color="primary" aria-hidden />{t("library_title")}
-            </DialogTitle>
+            </PanelTitle>
             <ActionTooltip title={t("close")}>
-              <ActionIconButton ref={closeButton} aria-label={t("close")} disabled={busy} onClick={onClose}>
+              <ActionIconButton autoFocus ref={closeButton} aria-label={t("close")} disabled={busy} onClick={onClose}>
                 <CloseOutlined aria-hidden />
               </ActionIconButton>
             </ActionTooltip>
-          </Stack>
+          </DrawerHeader>
           <DrawerTools>
             <EditorialTextField type="search" size="small" label={t("search_placeholder")} value={search} disabled={busy} inputRef={searchInput}
               onChange={(event) => setSearch(event.target.value)} slotProps={{
@@ -370,7 +364,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
               onClick={() => openScreen({ kind: "create" })}>{t("create_title")}</Button>
           </DrawerTools>
           {busy && <LinearProgress aria-label={t("loading")} />}
-          <DrawerContent>
+          <DrawerContent data-overlay-scroll>
             <Stack spacing={1.5}>
               {error && screen.kind === "list" && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
               <LibrarySection title={t("folder")} icon={<FolderOpenOutlined fontSize="small" aria-hidden />}
@@ -409,7 +403,10 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
                         <bdi>{filename}</bdi> · {t(`errors.${code}`)}
                         {empty && revision && (
                           <Button disabled={busy || folderListing.updating} sx={{ minHeight: 44 }}
-                            onClick={() => openScreen({ kind: "remove_empty", filename, revision })}>{t("remove")}</Button>
+                            onClick={(event) => {
+                              rowTrigger.current = event.currentTarget;
+                              openScreen({ kind: "remove_empty", filename, revision });
+                            }}>{t("remove")}</Button>
                         )}
                       </Alert>
                     ))}

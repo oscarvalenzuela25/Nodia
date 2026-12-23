@@ -9,8 +9,8 @@ export const DialogShell = styled(Dialog)(({ theme }) => ({
   },
   "& .MuiDialog-container": {
     boxSizing: "border-box",
-    paddingBlockStart: "var(--dialog-viewport-top, 0px)",
-    paddingBlockEnd: "var(--dialog-viewport-bottom, 0px)",
+    paddingBlockStart: "var(--overlay-viewport-top, 0px)",
+    paddingBlockEnd: "var(--overlay-viewport-bottom, 0px)",
     container: "workspace-dialog / size",
   },
   "& .MuiDialog-paper": {

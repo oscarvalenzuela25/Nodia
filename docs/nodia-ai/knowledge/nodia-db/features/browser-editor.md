@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 29,
+  "revision": 30,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -183,3 +183,4 @@ al formato anterior en los casos de traslado.
 | 27 | [Controles de color](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-027--formcolor-y-tablecolorpicker) | El editor local valida colores nuevos en hexadecimal, conserva valores históricos al editar otros atributos y aplica el color de Estructura en un solo cambio de historial. Se mantienen las capacidades de NodiaAI. |
 | 28 | [Diálogos y secciones](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-028--workspacedialog-y-dialogsection) | Los diálogos mantienen el foco y las acciones durante el desplazamiento y el teclado móvil. Durante el guardado impiden otro envío y el cierre accidental. Se mantienen las capacidades de NodiaAI. |
 | 29 | [Editor y confirmaciones](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-029--editordialog-y-confirmaciones) | El editor conserva el borrador si un comando falla. La persona confirma de forma explícita el borrado, reemplazo o descarte local. Se mantienen las capacidades de NodiaAI. |
+| 30 | [Biblioteca y Estructura](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente) | Estructura conserva filtro, foco, scroll y borrador DBML cuando se acopla o pasa a hoja inferior. Biblioteca conserva acceso a cabecera y acciones durante el scroll. Se mantienen las capacidades de NodiaAI. |

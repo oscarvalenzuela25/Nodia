@@ -174,7 +174,7 @@ export default function EditorInspector(props: EditorInspectorProps) {
           </Tooltip>
         </PanelActions>
         {items.length ? (
-          <EntityList ref={list} data-reorder-scroll>
+          <EntityList ref={list} data-reorder-scroll data-overlay-scroll>
             {items.map((item) => {
               const entity = "entity" in item ? item.entity : undefined;
               const key = entity ? entityKey(entity.id) : item.name;

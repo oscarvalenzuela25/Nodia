@@ -102,6 +102,21 @@ desaparecer cuando la preparación termine correctamente.
 
 ### Regresión de modales y editor
 
+- P02/P04/P07/P08. Abrir Estructura por teclado a 599 × 675. Filtrar
+  tablas, desplazar la lista y seleccionar texto en el filtro. Pasar
+  a 600 px y volver a 599 px con el panel abierto. Comprobar la misma
+  selección, foco y scroll. En escritorio, Tab puede salir del panel.
+  En móvil, Escape devuelve el foco al disparador y libera el scroll
+  de la página. Repetir el cruce con un borrador DBML sin aplicar y
+  con un viewport visual reducido para el teclado. Identificar la
+  emulación en los resultados.
+- P02/P03. En Mis diagramas, filtrar y desplazar una biblioteca de
+  laboratorio con rueda en escritorio y gesto táctil en móvil.
+  Comprobar que cabecera y pie permanecen disponibles. Abrir Cambiar
+  nombre y verificar una sola atenuación visible. Cancelar y comprobar
+  foco en la acción de la fila y búsqueda conservada. Cambiar entre
+  599 y 600 px con el buscador enfocado y cerrar con Escape.
+
 - P02/P03/P04/P10. Abrir Crear diagrama, Renombrar, Editar campo
   y Generar datos de prueba. Verificar los anchos pequeño, medio
   y grande. A 320 × 568 y 390 × 675, desplazar el cuerpo con

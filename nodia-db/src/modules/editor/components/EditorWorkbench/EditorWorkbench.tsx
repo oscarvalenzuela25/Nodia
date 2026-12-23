@@ -39,13 +39,16 @@ import StorageOutlined from "@mui/icons-material/StorageOutlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
 import TuneOutlined from "@mui/icons-material/TuneOutlined";
 import UndoOutlined from "@mui/icons-material/UndoOutlined";
-import { Alert, Button, Drawer, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import { ConfirmDialog, restoreDialogFocus } from "../../../../components/WorkspaceDialog";
+import PanelTitle from "../../../../components/PanelTitle";
+import { followDrawerViewport } from "../../../../components/observeOverlayViewport";
 import DeferredFormatDialog from "../../../formats/components/DeferredFormatDialog";
 import { diagramNotice } from "../../../library/application/feedback";
 import type { DiagramDocument, DiagramViewport } from "../../../library/domain/document";
@@ -74,10 +77,11 @@ import WorkspaceTour from "../WorkspaceTour/WorkspaceTour";
 import DeferredDbml from "./DeferredDbml";
 import {
   CanvasSlot, CodePane, EditorColumns, EditorMenuButton, EditorSurfaces, EditorToolGroups,
-  Inspector, InspectorFooter, InspectorHeading, Workbench,
+  Inspector, InspectorFooter, InspectorHeading, StructureDrawer, Workbench,
 } from "./styles";
 import { EnginePanel, IssuesPanel, OptionsPanel, SearchPanel, TimelinePanel } from "./WorkbenchPanels";
 import { CommandTooltip, WorkbenchMenu, type WorkbenchCommand, type WorkbenchCommandId } from "./WorkbenchMenu";
+import { useInspectorMount } from "./useInspectorMount";
 
 interface EditorWorkbenchProps {
   document: DiagramDocument;
@@ -122,6 +126,8 @@ export default function EditorWorkbench({
   const dbmlButton = useRef<HTMLButtonElement>(null);
   const structureCodeButton = useRef<HTMLButtonElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
+  const sidebarButton = useRef<HTMLButtonElement>(null);
+  const returnFromDrawer = useRef(false);
   const structureFilter = useRef<HTMLInputElement>(null);
   const overlayTrigger = useRef<HTMLElement | null>(null);
   const clipboardRequest = useRef(0);
@@ -129,8 +135,8 @@ export default function EditorWorkbench({
   const inspectorTitleId = useId();
   const commandMenuId = useId();
   const [selected, setSelected] = useState<CanvasEntity[]>([]);
-  const [inspect, setInspect] = useState(true);
-  const [mobileInspect, setMobileInspect] = useState(false);
+  const [inspect, setInspect] = useState(desktop);
+  const { host: inspectorHost, attach: attachInspector } = useInspectorMount();
   const [structure, setStructure] = useState<StructureState>({ kind: "table", filter: "" });
   const [history, setHistory] = useState(emptyHistory);
   const [options, setOptions] = useState(readViewOptions);
@@ -155,11 +161,18 @@ export default function EditorWorkbench({
   }), [content]);
   const selection = selected.filter(({ kind, id }) => resourceIds[kind].has(id));
   const copyable = selection.filter(({ kind }) => kind !== "relationship");
-  const blockingOverlay = navigationModal || Boolean(overlay || menu) || (mobileInspect && !desktop);
-  const blockShortcuts = blockingOverlay || presenting;
   const desktopSidebar = desktop && showSidebar && inspect;
-  const mobileSidebar = !desktop && showSidebar && mobileInspect;
+  const mobileSidebar = !desktop && showSidebar && inspect;
+  const blockingOverlay = navigationModal || Boolean(overlay || menu) || mobileSidebar;
+  const blockShortcuts = blockingOverlay || presenting;
   const codeInSidebar = dbml && (desktopSidebar || mobileSidebar);
+
+  useEffect(() => {
+    if (desktop && returnFromDrawer.current) {
+      returnFromDrawer.current = false;
+      restoreDialogFocus(() => [sidebarButton.current]);
+    }
+  }, [desktop]);
 
   function open(value: EditorOverlay, trigger?: HTMLElement | null) {
     overlayTrigger.current = trigger ?? null;
@@ -232,8 +245,7 @@ export default function EditorWorkbench({
     if (showSidebar) {
       setDbml(false);
       setStructure({ kind: entity.kind, expanded: entityKey(entity.id), filter: "", reveal });
-      if (desktop) setInspect(true);
-      else setMobileInspect(true);
+      setInspect(true);
     } else if (!presenting) {
       open({ ...entity });
     }
@@ -248,7 +260,7 @@ export default function EditorWorkbench({
   }
 
   function locate(entity: CanvasEntity) {
-    if (mobileSidebar) setMobileInspect(false);
+    if (mobileSidebar) setInspect(false);
     focus(entity);
   }
 
@@ -427,23 +439,21 @@ export default function EditorWorkbench({
     }
   }
 
-  function toggleSidebar() {
-    if (desktop) setInspect(!inspect);
-    else setMobileInspect(!mobileInspect);
-    if (desktopSidebar || mobileSidebar) setDbml(false);
+  function closeInspector() {
+    returnFromDrawer.current = mobileSidebar;
+    setInspect(false);
+    setDbml(false);
+    if (!mobileSidebar) restoreDialogFocus(() => [sidebarButton.current]);
   }
 
-  function closeDrawer() {
-    setMobileInspect(false);
-    setDbml(false);
+  function toggleSidebar() {
+    if (inspect) closeInspector();
+    else setInspect(true);
   }
 
   function changeSurface(next: boolean) {
     setDbml(next);
-    if (next && showSidebar) {
-      if (desktop) setInspect(true);
-      else setMobileInspect(true);
-    }
+    if (next && showSidebar) setInspect(true);
   }
 
   function toggleDbml() {
@@ -711,13 +721,17 @@ export default function EditorWorkbench({
   }
 
   const codePanel = (
-    <CodePane data-dbml-panel>
+    <CodePane data-dbml-panel data-overlay-scroll>
       <DeferredDbml document={document} draftKey={draftKey}
         onApply={(expected, next) => change(expected, next, "dbml")} onSave={onSave} onClose={closeDbml} />
     </CodePane>
   );
   const inspector = (
     <>
+      <InspectorHeading>
+        <PanelTitle id={inspectorTitleId}>{t("structure.title")}</PanelTitle>
+        <Button onClick={closeInspector}>{t("close")}</Button>
+      </InspectorHeading>
       {codeInSidebar && !presenting ? codePanel : (
         <EditorInspector document={document} customTypes={types} selection={selection} readOnly={navigationModal} filterRef={structureFilter}
           state={structure} onStateChange={setStructure} add={addStructure} toggleVisibility={toggleVisibility}
@@ -747,7 +761,7 @@ export default function EditorWorkbench({
   const sidebarToggleLabel = t(sidebarExpanded ? "sidebar_collapse" : "sidebar_show");
   const sidebarToggle = showToolbar && showSidebar && (
     <ActionTooltip placement="bottom" title={sidebarToggleLabel}>
-      <ActionIconButton type="button" aria-label={sidebarToggleLabel} aria-expanded={sidebarExpanded}
+      <ActionIconButton ref={sidebarButton} type="button" aria-label={sidebarToggleLabel} aria-expanded={sidebarExpanded}
         aria-controls={sidebarExpanded ? inspectorId : undefined} color={sidebarExpanded ? "primary" : "default"}
         onClick={toggleSidebar}>
         {sidebarExpanded ? <KeyboardDoubleArrowLeft fontSize="small" aria-hidden /> : <KeyboardDoubleArrowRight fontSize="small" aria-hidden />}
@@ -849,9 +863,8 @@ export default function EditorWorkbench({
       {error && !overlay && <Alert severity="error" onClose={() => setError(undefined)}>{error}</Alert>}
       <EditorColumns data-structure={desktopSidebar}>
         {desktopSidebar && (
-          <Inspector id={inspectorId} aria-label={t("structure.title")} data-code={codeInSidebar}>
-            {inspector}
-          </Inspector>
+          <Inspector ref={attachInspector} id={inspectorId} aria-labelledby={inspectorTitleId}
+            className="nodia-structure-panel" data-code={codeInSidebar} />
         )}
         <CanvasSlot>
           <EditorSurfaces data-dbml-open={dbml && !codeInSidebar && !presenting}>
@@ -871,20 +884,26 @@ export default function EditorWorkbench({
           </EditorSurfaces>
         </CanvasSlot>
       </EditorColumns>
-      {!desktop && showSidebar && <Drawer open={mobileDrawer} anchor="bottom" onClose={closeDrawer}
+      {!desktop && showSidebar && <StructureDrawer open={mobileDrawer} anchor="bottom" onClose={closeInspector}
         transitionDuration={reduceMotion ? 0 : undefined}
-        ModalProps={{ keepMounted: true }}
-        slotProps={{ paper: {
-          id: inspectorId, role: "dialog", "aria-modal": true, "aria-labelledby": inspectorTitleId,
-          elevation: 0,
-          sx: { blockSize: "min(75dvh, 42rem)", overflow: "visible", pb: "env(safe-area-inset-bottom, 0px)" },
-        } }}>
-        <InspectorHeading>
-          <Typography component="h2" variant="subtitle1" id={inspectorTitleId} sx={{ fontWeight: 700 }}>{t("structure.title")}</Typography>
-          <Button sx={{ minHeight: 44 }} onClick={closeDrawer}>{t("close")}</Button>
-        </InspectorHeading>
-        {inspector}
-      </Drawer>}
+        ModalProps={{ keepMounted: true, disableRestoreFocus: true }}
+        slotProps={{
+          paper: {
+            id: inspectorId, role: "dialog", "aria-modal": true, "aria-labelledby": inspectorTitleId,
+            elevation: 0, ref: mobileDrawer ? followDrawerViewport : undefined,
+            className: "nodia-structure-panel",
+            onKeyDown: (event: ReactKeyboardEvent) => { if (event.key === "Escape") event.preventDefault(); },
+          },
+          transition: { onExited: () => {
+            if (returnFromDrawer.current) {
+              returnFromDrawer.current = false;
+              restoreDialogFocus(() => [sidebarButton.current]);
+            }
+          } },
+        }}>
+        <div ref={attachInspector} style={{ display: "contents" }} />
+      </StructureDrawer>}
+      {showSidebar && createPortal(inspector, inspectorHost)}
       <WorkbenchMenu id={commandMenuId} anchor={menu?.anchor} commands={commands}
         reducedMotion={reduceMotion} close={() => setMenu(null)} onCommand={runCommand} />
       {renderOverlay()}

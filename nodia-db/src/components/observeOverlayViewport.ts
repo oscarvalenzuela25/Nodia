@@ -1,9 +1,8 @@
-export function followDialogViewport(body: HTMLDivElement | null) {
-  const container = body?.closest<HTMLElement>(".MuiDialog-container");
-  const document = body?.ownerDocument;
-  const view = document?.defaultView;
+export function observeOverlayViewport(container: HTMLElement, scrollBody: () => HTMLElement | null) {
+  const document = container.ownerDocument;
+  const view = document.defaultView;
   const viewport = view?.visualViewport;
-  if (!body || !container || !document || !view || !viewport) return;
+  if (!view || !viewport) return;
 
   let frame = 0;
   let insets = "0:0";
@@ -15,12 +14,13 @@ export function followDialogViewport(body: HTMLDivElement | null) {
     const bottom = viewport.scale === 1 ? Math.max(0, layoutHeight - top - Math.round(viewport.height)) : 0;
     const nextInsets = `${top}:${bottom}`;
     if (nextInsets === insets) return;
-    container.style.setProperty("--dialog-viewport-top", `${top}px`);
-    container.style.setProperty("--dialog-viewport-bottom", `${bottom}px`);
+    container.style.setProperty("--overlay-viewport-top", `${top}px`);
+    container.style.setProperty("--overlay-viewport-bottom", `${bottom}px`);
     insets = nextInsets;
 
     const focused = document.activeElement;
-    if ((top || bottom) && focused && body.contains(focused)) {
+    const body = (top || bottom) && focused && scrollBody();
+    if (body && focused && body.contains(focused)) {
       const scrollport = body.getBoundingClientRect();
       const control = (focused.closest(".MuiInputBase-root") ?? focused).getBoundingClientRect();
       const field = control.height + 8 <= scrollport.height ? control : focused.getBoundingClientRect();
@@ -39,7 +39,11 @@ export function followDialogViewport(body: HTMLDivElement | null) {
     viewport.removeEventListener("resize", schedule);
     viewport.removeEventListener("scroll", schedule);
     view.cancelAnimationFrame(frame);
-    container.style.removeProperty("--dialog-viewport-top");
-    container.style.removeProperty("--dialog-viewport-bottom");
+    container.style.removeProperty("--overlay-viewport-top");
+    container.style.removeProperty("--overlay-viewport-bottom");
   };
+}
+
+export function followDrawerViewport(paper: unknown) {
+  if (paper instanceof HTMLElement) return observeOverlayViewport(paper, () => paper.querySelector("[data-overlay-scroll]"));
 }

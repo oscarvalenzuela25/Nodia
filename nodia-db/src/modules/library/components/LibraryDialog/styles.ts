@@ -4,17 +4,37 @@ import ActionIconButton from "../../../../components/ActionIconButton";
 
 export const LibraryDrawer = styled(Drawer)(({ theme }) => ({
   "& .MuiDrawer-paper": {
+    boxSizing: "border-box",
     inlineSize: "min(100%, 33rem)",
-    blockSize: "100vh",
-    "@supports (height: 100dvh)": { blockSize: "100dvh" },
+    top: "var(--overlay-viewport-top, 0px)",
+    blockSize: "calc(100vh - var(--overlay-viewport-top, 0px) - var(--overlay-viewport-bottom, 0px))",
+    "@supports (height: 100dvh)": {
+      blockSize: "calc(100dvh - var(--overlay-viewport-top, 0px) - var(--overlay-viewport-bottom, 0px))",
+    },
     overflow: "hidden",
     paddingBlockStart: "env(safe-area-inset-top, 0px)",
+    paddingInlineStart: "env(safe-area-inset-left, 0px)",
+    paddingInlineEnd: "env(safe-area-inset-right, 0px)",
     borderInlineStart: `1px solid ${theme.palette.divider}`,
     backgroundColor: theme.palette.background.paper,
     backgroundImage: "none",
     [theme.breakpoints.down("sm")]: { borderInlineStart: 0 },
   },
-  "& .MuiBackdrop-root": { backdropFilter: "blur(2px)" },
+  "& .MuiBackdrop-root": {
+    backgroundColor: alpha("#080e18", theme.palette.mode === "dark" ? 0.72 : 0.46),
+  },
+}));
+
+export const DrawerHeader = styled("div")(({ theme }) => ({
+  display: "flex",
+  flex: "0 0 auto",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: theme.spacing(1),
+  padding: theme.spacing(1.5, 2, 1),
+  "& h2": { display: "flex", alignItems: "center", gap: theme.spacing(1) },
+  "& h2 > svg": { flexShrink: 0 },
+  [theme.breakpoints.up("sm")]: { paddingInline: theme.spacing(3) },
 }));
 
 export const DrawerContent = styled(DialogContent)(({ theme }) => {
@@ -50,9 +70,11 @@ export const DrawerActions = styled(DialogActions)(({ theme }) => ({
 
 export const DrawerTools = styled("div")(({ theme }) => ({
   display: "grid",
+  flex: "0 0 auto",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1),
   padding: theme.spacing(0.5, 2, 2),
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
   "& .MuiButton-root": { minBlockSize: 44 },
   "& .MuiInputBase-root": { minBlockSize: 44 },
   [theme.breakpoints.up("sm")]: {
@@ -64,7 +86,7 @@ export const DrawerTools = styled("div")(({ theme }) => ({
 export const SourceCard = styled("section")(({ theme }) => ({
   minInlineSize: 0,
   border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(2),
+  borderRadius: "0.15rem",
   backgroundColor: alpha(theme.palette.text.primary, 0.025),
 }));
 
@@ -83,7 +105,7 @@ export const SourceToggle = styled(ButtonBase)(({ theme }) => ({
   justifyContent: "flex-start",
   gap: theme.spacing(0.75),
   padding: theme.spacing(0.5, 0.75),
-  borderRadius: theme.spacing(1),
+  borderRadius: "0.15rem",
   color: theme.palette.text.primary,
   textAlign: "start",
   fontSize: theme.typography.pxToRem(14),
@@ -123,7 +145,7 @@ export const RecordOpen = styled(ButtonBase)(({ theme }) => ({
   paddingInlineEnd: theme.spacing(6.5),
   minBlockSize: 64,
   textAlign: "start",
-  borderRadius: theme.spacing(1.25),
+  borderRadius: "0.15rem",
   "&:hover": { backgroundColor: theme.palette.action.hover },
   "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
   "& .record-icon": {
@@ -132,7 +154,7 @@ export const RecordOpen = styled(ButtonBase)(({ theme }) => ({
     flexShrink: 0,
     inlineSize: 36,
     blockSize: 36,
-    borderRadius: theme.spacing(1.25),
+    borderRadius: "0.15rem",
     color: theme.palette.primary.main,
     backgroundColor: alpha(theme.palette.primary.main, 0.13),
   },
@@ -158,7 +180,7 @@ export const RecordItem = styled("li")(({ theme }) => ({
   containerType: "inline-size",
   minInlineSize: 0,
   border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.5),
+  borderRadius: "0.15rem",
   padding: theme.spacing(1.25, 1.5),
   backgroundColor: theme.palette.background.paper,
   "& .MuiButton-root, & .MuiIconButton-root": { minHeight: 44, minWidth: 44 },

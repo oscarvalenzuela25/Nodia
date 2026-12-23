@@ -95,6 +95,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
 
   function closeLibrary() {
     setLibrary(null);
+    if (library?.kind === "list") restoreDialogFocus(() => [libraryTrigger.current]);
     if (storage.readError === "permission") storage.refresh();
   }
 

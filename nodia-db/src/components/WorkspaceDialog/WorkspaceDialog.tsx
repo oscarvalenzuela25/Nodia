@@ -5,7 +5,7 @@ import { Typography } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useId, type FormEventHandler, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { followDialogViewport } from "./followDialogViewport";
+import { observeOverlayViewport } from "../observeOverlayViewport";
 import { DialogBody, DialogFooter, DialogHeader, DialogHeading, DialogMark, DialogShell, DialogText, FormLayout } from "./styles";
 
 interface WorkspaceDialogProps {
@@ -25,6 +25,11 @@ interface WorkspaceDialogProps {
 }
 
 const widths = { small: "xs", medium: "sm", large: "md" } as const;
+
+function followDialogViewport(body: HTMLDivElement | null) {
+  const container = body?.closest<HTMLElement>(".MuiDialog-container");
+  if (body && container) return observeOverlayViewport(container, () => body);
+}
 
 export default function WorkspaceDialog({
   open,

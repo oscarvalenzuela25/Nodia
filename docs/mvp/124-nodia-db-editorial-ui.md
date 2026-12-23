@@ -9,9 +9,10 @@ tipográfica se limitó a la portada y pasó su comparación con el build
 anterior. Los botones de 02.1, los iconos y ayudas de 02.2 y los
 campos de 02.3 pasaron la revisión local. Los selects de 02.4,
 las tarjetas de 02.5, los controles booleanos de 02.6, los controles
-de color de 02.7, los diálogos compartidos de 02.8 y las
-confirmaciones de 02.9 tienen QA visual y de rendimiento registrado.
-**Siguiente componente** · 02.10, Drawer y panel persistente.
+de color de 02.7, los diálogos compartidos de 02.8, las
+confirmaciones de 02.9 y los paneles de 02.10 tienen QA visual
+y de rendimiento registrado.
+**Siguiente componente** · 02.11, menú, popover y autocompletado.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
@@ -241,6 +242,15 @@ segura recibe el foco inicial y confirmar requiere activar su
 botón. Al cancelar se recupera el disparador. Si la operación
 quita ese control, el foco pasa al filtro o a una acción disponible.
 El historial sólo registra comandos aceptados.
+
+En 02.10, Biblioteca conserva el acceso lateral derecho y Estructura
+usa una hoja inferior hasta 599 px. Desde 600 px, Estructura se acopla
+junto al lienzo. La misma instancia del panel conserva búsqueda,
+selección de texto, scroll y edición DBML durante el traslado. La
+hoja móvil libera el bloqueo de scroll al acoplarse o cerrarse.
+Biblioteca desplaza su lista entre la búsqueda y el pie. Al abrir
+un formulario desde Biblioteca, la capa superior aplica el fondo
+atenuado. Los dos paneles aprovechan el viewport visual con teclado.
 
 <a id="db-archivo"></a>
 
@@ -506,7 +516,8 @@ primer pendiente verificable.
 - [x] DB-UI-02.7 · Verificar FormColor y TableColorPicker con validación, vista previa, historial, recarga y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-027--formcolor-y-tablecolorpicker).
 - [x] DB-UI-02.8 · Verificar WorkspaceDialog y DialogSection con teclado, scroll, foco, bloqueo de guardado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-028--workspacedialog-y-dialogsection).
 - [x] DB-UI-02.9 · Verificar EditorDialog y confirmaciones con foco, borrador, reintento, borrado explícito y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-029--editordialog-y-confirmaciones).
-- [ ] DB-UI-02.10 a 02.12 · Verificar Drawer, panel persistente y las demás filas de capas.
+- [x] DB-UI-02.10 · Verificar Biblioteca y Estructura con teclado, retorno del foco, scroll y cambio de 599 a 600 px. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente).
+- [ ] DB-UI-02.11 y 02.12 · Verificar menú, popover, autocompletado, mensajes y progreso.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.

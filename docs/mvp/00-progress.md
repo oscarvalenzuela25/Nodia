@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · Biblioteca y Estructura, 2026-12-23.** La fila
+02.10 alinea cabeceras, pie y reglas con Portafolio. Estructura
+conserva su instancia, filtro, foco, scroll y DBML al cruzar
+599/600 px. Biblioteca mantiene las acciones y deja un fondo
+atenuado cuando se abre un diálogo encima.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente).
+
 **Nodia DB · confirmaciones y reintento, 2026-12-22.** La fila
 02.9 presenta el error junto a las acciones y conserva el
 borrador. Las confirmaciones nombran el objeto, enfocan la
