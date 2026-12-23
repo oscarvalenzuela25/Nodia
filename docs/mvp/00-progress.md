@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · lienzo editorial DB-UI-04, 2026-12-23.** El candidato alinea
+tablas, campos y relaciones con Portafolio. Se verificaron paneo,
+zoom, encuadre, gestos, recarga y salidas a 390 y 1440 px. La prueba
+con 100 y 500 tablas confirma menos trabajo al mover la cámara.
+El encuadre completo de 500 conserva margen de mejora. DB-UI-05
+queda pendiente. [QA del lienzo](../evidence/nodia-db-editorial-canvas-20261223.md).
+
 **Nodia DB · cierre local de DB-UI-03, 2026-12-23.** Pasaron
 portada, tour, acceso directo, Biblioteca y recuperación. Reabrir el
 archivo activo conserva su historial y evita reconstruir el lienzo.

@@ -4,13 +4,14 @@
 `b5204b25d`. El piloto cubre la [aplicación pública de diagramas](https://db.nodia-tools.cv/).
 El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en Client.
 
-**Avance local** · Línea base medida con 100 y 500 tablas. Las bases de
-portada pasaron su comparación con el build anterior. DB-UI-02 y
-DB-UI-03 quedan verificadas localmente, con QA visual, funcional y
-de rendimiento.
-**Siguiente etapa** · DB-UI-04, lienzo y rendimiento con muchas tablas.
+**Avance local** · DB-UI-02, DB-UI-03 y DB-UI-04 tienen QA visual,
+funcional y de rendimiento. El paneo y el zoom en la vista ampliada
+de 500 tablas cumplen el objetivo de fluidez en laboratorio. El encuadre completo de 500
+todavía supera 33,4 ms de p95 en las secuencias medidas.
+**Siguiente etapa del plan** · DB-UI-05, comandos, inspector y edición.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 [QA de acceso, biblioteca y archivo activo](../evidence/nodia-db-editorial-access-20261223.md).
+[QA del lienzo editorial](../evidence/nodia-db-editorial-canvas-20261223.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
 [Controles y capas](#db-controles) · [Portada y biblioteca](#db-archivo) ·
@@ -396,6 +397,24 @@ la geometría de los mismos datos con la cámara idéntica antes y después.
   de listeners, workers y URLs de descarga. Probar cierre mientras carga,
   reintento local y navegación a otro documento.
 
+### 6.4. Cambios del candidato local
+
+- El lienzo mantiene el recorte por cámara y la geometría compartida con
+  exportación. Reutiliza la representación de las tablas y las conexiones
+  que siguen visibles. La fila calcula el margen de su tooltip al
+  colocarlo. El recorte conserva la entidad que tiene el foco.
+- El trazado consulta un índice de obstáculos. Conserva las intersecciones
+  estrictas, el orden de carriles, los candidatos a ruta y las cotas usadas
+  por el exportador. Las salidas de puerto bloqueadas se descartan antes
+  de combinar recorridos. Se cotejan segmentos y etiquetas con la base.
+- Cabeceras condensadas, filas alineadas, bordes finos y acento por entidad.
+  La cuadrícula agrupa pasos por potencias de dos al alejar la cámara,
+  conservando el origen y el paso del ajuste de edición. Las notas admiten
+  desplazamiento local. En paisaje de poca altura, el lienzo usa un mínimo
+  menor para que el dock quede visible.
+- Los casos funcionales y las mediciones por escala quedan en el
+  [recibo DB-UI-04](../evidence/nodia-db-editorial-canvas-20261223.md).
+
 <a id="db-editor"></a>
 
 ## 7. DB-UI-05 · comandos, inspector y edición
@@ -546,7 +565,7 @@ primer pendiente verificable.
 - [x] DB-UI-02.11 · Verificar menú, popover y autocompletado con teclado, retorno del foco, scroll y límites. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0211--menú-popover-y-autocompletado).
 - [x] DB-UI-02.12 · Verificar mensajes y progreso con carga inicial, refresco y recuperación. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0212--mensajes-y-progreso).
 - [x] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación. [Recibo](../evidence/nodia-db-editorial-access-20261223.md).
-- [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
+- [x] DB-UI-04 · Validar geometría y medir interacción por escala y perfil. El presupuesto pendiente de 500 tablas encuadradas queda registrado en el recibo.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.
 - [ ] DB-UI-06 · Verificar formatos, lectores, reintentos y trabajo offline.
 - [ ] DB-UI-07 · Consolidar P01–P13, rendimiento, accesibilidad, preview y reversión. Registrar por separado revisión visual y adopción por entorno.

@@ -100,6 +100,24 @@ desaparecer cuando la preparación termine correctamente.
 
 [Verificación del candidato](../evidence/nodia-db-editor-parity-20261213.md).
 
+### Regresión del lienzo editorial
+
+- Ejecutar el [procedimiento de DB-UI-04](../mvp/124-nodia-db-editorial-ui.md#db-lienzo)
+  con 100 y 500 tablas, en ajuste completo y recorte de detalle. Repetir
+  desplazamiento por ambos ejes, zoom y movimiento de una tabla con FK
+  desde el mismo punto de cámara. Registrar tareas largas, intervalos entre
+  cuadros y entidades montadas frente al total del documento.
+- Probar una nota larga con rueda y teclado. La nota recibe el
+  desplazamiento mientras tiene contenido desplazable o foco. El fondo
+  del lienzo conserva el zoom con rueda. Retener el foco de un nodo o
+  vínculo al cambiar el recorte y conservar las conexiones que lo crucen.
+- Girar de 390 px en retrato a 675 × 390 px. Verificar el dock completo,
+  incluyendo búsquedas, niveles de zoom y encuadre. Repetir el cambio de
+  composición a 479 y 480 px de lienzo con y sin Estructura.
+- Comparar JSON, SVG, PNG, JPEG y PDF con una entidad fuera de cámara.
+  Verificar coordenadas, campos, FK compuesta y color histórico. Política
+  de medida y resultados en el [QA editorial](../evidence/nodia-db-editorial-canvas-20261223.md).
+
 ### Regresión de modales y editor
 
 - P01/P11. Desde Mantenimiento, fallar la precarga y la descarga

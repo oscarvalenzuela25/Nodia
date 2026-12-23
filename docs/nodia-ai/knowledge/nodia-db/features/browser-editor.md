@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 33,
+  "revision": 34,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -40,7 +40,8 @@
       "docs/evidence/nodia-db-editor-parity-20261213.md",
       "docs/evidence/nodia-db-workspace-20261213.md",
       "docs/evidence/nodia-db-visual-refresh-20261215.md",
-      "docs/evidence/nodia-db-editorial-bases-20261222.md"
+      "docs/evidence/nodia-db-editorial-bases-20261222.md",
+      "docs/evidence/nodia-db-editorial-canvas-20261223.md"
     ],
     "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos. La renovación visual se recorrió en Chrome con perfiles aislados y datos sintéticos."
   },
@@ -172,7 +173,8 @@ al formato anterior en los casos de traslado.
 | 16 | [Alta y acciones de Estructura](../../../../mvp/120-nodia-db-migration-plan.md#alta-de-tablas-y-acciones-de-estructura) | Clave primaria editable al crear tablas, nombre de archivo sugerido y acciones del inspector. |
 | 17 | [Color y arrastre de relaciones](../../../../mvp/120-nodia-db-migration-plan.md#color-y-arrastre-de-relaciones) | Selector directo y visibilidad de puntos de conexión. Se reutilizan las operaciones locales de edición de la tabla y relación. |
 | 18 | [Favicon de Nodia DB](../../../../mvp/120-nodia-db-migration-plan.md#favicon-de-nodia-db--2026-12-18) | Las letras DB identifican la pestaña. El cambio es visual y conserva el contexto funcional, las operaciones y los permisos. |
-| 19 | [Diseño editorial por componente](../../../../mvp/124-nodia-db-editorial-ui.md) | Plan pendiente de ejecución. La presentación de controles y el rendimiento del lienzo conservan el significado de diagramas, archivos, acciones y permisos. El contexto de NodiaAI conserva su alcance. |
+| 19 | [Diseño editorial por componente](../../../../mvp/124-nodia-db-editorial-ui.md) | La renovación se verifica por etapa en el candidato local. La representación editorial y el recorte al mover la cámara conservan el contenido del diagrama, la geometría persistida, las acciones y los permisos. NodiaAI conserva el alcance declarado en esta ficha. |
+| 20 | [Lienzo editorial](../../../../evidence/nodia-db-editorial-canvas-20261223.md) | Verificación local de zoom, desplazamiento, accesibilidad, geometría y exportación con datos sintéticos. |
 | 20 | [Bases editoriales y QA](../../../../evidence/nodia-db-editorial-bases-20261222.md) | Tipografía de portada verificada en laboratorio. Los conceptos, acciones y permisos del editor conservan su alcance. |
 | 21 | [Botones de portada y formularios](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-021--botones) | Presentación responsive y foco. Se conservan el envío, la recuperación ante error y las operaciones del editor. |
 | 22 | [Iconos y tooltips](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-022--iconos-y-tooltips) | Se ajustan las áreas activas, el foco y la prioridad de Escape. Los conceptos, las operaciones, los permisos y la interpretación de los resultados se mantienen. |

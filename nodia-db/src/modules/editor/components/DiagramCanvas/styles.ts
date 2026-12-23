@@ -1,9 +1,12 @@
 import { alpha, styled } from "@mui/material/styles";
+import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
+import { overlayScrollbar } from "../../../../components/editorialOverlayStyles";
 import { fieldHeight, headerHeight } from "./geometry";
 
 export const CanvasViewport = styled("section")(({ theme }) => ({
   minInlineSize: 0,
   minBlockSize: "clamp(21rem, 55dvh, 46rem)",
+  "@media (orientation: landscape) and (max-height: 500px)": { minBlockSize: "min(21rem, 60dvh)" },
   flex: "1 1 auto",
   position: "relative",
   containerType: "inline-size",
@@ -39,6 +42,7 @@ export const World = styled("div")({
   position: "absolute",
   inset: 0,
   pointerEvents: "none",
+  willChange: "transform",
 });
 
 export const WireLayer = styled("svg")({
@@ -47,7 +51,12 @@ export const WireLayer = styled("svg")({
   width: "100%",
   height: "100%",
   pointerEvents: "none",
-  "& [data-wire-state=muted]": { opacity: 0.16 },
+  overflow: "visible",
+  willChange: "transform",
+  "& [data-wire-line]": { strokeWidth: 1.5 },
+  "& [data-wire-state=related] [data-wire-line]": { strokeWidth: 2 },
+  "& [data-wire-state=selected] [data-wire-line]": { strokeWidth: 2.65 },
+  "& [data-wire-state=muted]": { opacity: 0.28 },
   "& [data-wire-state=muted]:hover, & [data-wire-state=muted]:focus-within": { opacity: 1 },
   "& [data-wire-hit]": {
     fill: "none",
@@ -69,13 +78,14 @@ const wireText = {
 
 export const WireName = styled("g")(({ theme }) => ({
   "& rect": { fill: theme.palette.background.paper, stroke: "currentColor", strokeOpacity: 0.66, pointerEvents: "all", cursor: "pointer" },
+  "[data-wire-state=selected] & rect": { strokeOpacity: 1 },
   "& text": { ...wireText, fill: theme.palette.text.primary, fontSize: 12, fontWeight: 600 },
   fontFamily: theme.typography.fontFamily,
 }));
 
 export const WireMarker = styled("g")(({ theme }) => ({
-  "& rect": { fill: theme.palette.background.paper, stroke: "currentColor" },
-  "& text": { ...wireText, fill: "currentColor", fontSize: 13, fontWeight: 700 },
+  "& rect": { fill: theme.palette.background.paper, stroke: "currentColor", strokeOpacity: 0.8 },
+  "& text": { ...wireText, fill: theme.palette.text.primary, fontSize: 12, fontWeight: 600 },
   fontFamily: theme.typography.fontFamily,
 }));
 
@@ -84,54 +94,73 @@ export const DiagramNode = styled("article")(({ theme }) => ({
   display: "flex",
   minWidth: 0,
   flexDirection: "column",
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: "0.15rem",
   outline: `1px solid ${theme.palette.divider}`,
   backgroundColor: theme.palette.background.paper,
   color: theme.palette.text.primary,
-  boxShadow: theme.shadows[1],
+  pointerEvents: "none",
   "&[data-selected=true]": {
-    outline: `2px dashed ${theme.palette.primary.main}`,
+    outline: `2px solid ${theme.palette.primary.main}`,
     outlineOffset: 2,
     zIndex: 1,
   },
   "&[data-kind=area]": {
-    outline: "1px dashed var(--diagram-node-color)",
+    outline: `1px dashed color-mix(in srgb, var(--diagram-node-color), ${theme.palette.divider})`,
     backgroundColor: "transparent",
-    boxShadow: "none",
     "&[data-selected=true]": { outline: `2px dashed ${theme.palette.primary.main}` },
   },
-  "&[data-kind=table]": { boxShadow: `inset 0 3px var(--diagram-node-color), ${theme.shadows[1]}` },
-  "&[data-kind=area] header": { alignSelf: "flex-start", maxWidth: "100%", width: "max-content", borderRadius: theme.shape.borderRadius },
 }));
 
 export const NodeHeader = styled("header")(({ theme }) => ({
+  position: "relative",
   display: "flex",
   alignItems: "center",
   flex: `0 0 ${headerHeight}px`,
   minHeight: headerHeight,
-  borderStartStartRadius: theme.shape.borderRadius,
-  borderStartEndRadius: theme.shape.borderRadius,
-  backgroundColor: theme.palette.action.hover,
-  backgroundImage: "linear-gradient(color-mix(in srgb, var(--diagram-node-color) 12%, transparent), color-mix(in srgb, var(--diagram-node-color) 12%, transparent))",
+  boxSizing: "border-box",
+  borderStartStartRadius: "inherit",
+  borderStartEndRadius: "inherit",
+  backgroundColor: `color-mix(in srgb, var(--diagram-node-color) 10%, ${theme.palette.background.paper})`,
   pointerEvents: "auto",
+  "[data-kind=table] &::before": {
+    content: '""',
+    position: "absolute",
+    insetBlockStart: 0,
+    insetInline: 0,
+    blockSize: 2,
+    borderStartStartRadius: "inherit",
+    borderStartEndRadius: "inherit",
+    backgroundColor: "var(--diagram-node-color)",
+    pointerEvents: "none",
+  },
+  "[data-kind=note] &, [data-kind=view] &": { borderBlockEnd: `1px solid ${theme.palette.divider}` },
+  "[data-kind=area] &": {
+    alignSelf: "flex-start",
+    maxInlineSize: "100%",
+    inlineSize: "max-content",
+    borderRadius: "inherit",
+    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+    borderInlineEnd: `1px solid ${theme.palette.divider}`,
+  },
 }));
 
 export const NodeTitle = styled("button")(({ theme }) => ({
   display: "flex",
   alignItems: "center",
-  gap: theme.spacing(0.75),
+  gap: theme.spacing(1),
   flex: "1 1 0",
   minInlineSize: 0,
   alignSelf: "stretch",
   color: theme.palette.text.primary,
   font: "inherit",
-  fontWeight: 700,
-  fontSize: theme.typography.pxToRem(14),
+  fontFamily: editorialTypographyScope["--nodia-editorial-display"],
+  fontWeight: 600,
+  fontSize: theme.typography.pxToRem(17),
   textAlign: "start",
-  paddingInline: theme.spacing(1),
+  paddingInline: theme.spacing(1.25, 0.75),
   border: 0,
   background: "transparent",
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: "0.15rem",
   cursor: "pointer",
   "&[data-movable=true]": {
     cursor: "grab",
@@ -141,6 +170,7 @@ export const NodeTitle = styled("button")(({ theme }) => ({
     "&:active": { cursor: "grabbing" },
   },
   "&:hover": { backgroundColor: theme.palette.action.hover },
+  "& [data-node-icon]": { fontSize: 16, color: theme.palette.text.secondary, flexShrink: 0 },
   "& bdi": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
   "&:focus-visible": {
     outline: `2px solid ${theme.palette.primary.main}`,
@@ -215,6 +245,8 @@ export const FieldRows = styled("ul")({
   margin: 0,
   minWidth: 0,
   pointerEvents: "auto",
+  "&[data-with-types=true]": { "--diagram-field-type-width": "44%" },
+  "&[data-with-comments=true]": { "--diagram-field-comment-width": "20px" },
 });
 
 export const FieldRow = styled("li")(({ theme }) => ({
@@ -274,14 +306,31 @@ export const FieldGrip = styled("button")(({ theme }) => ({
 }));
 
 export const FieldContents = styled("span")(({ theme }) => ({
-  display: "flex",
+  display: "grid",
+  gridTemplateColumns: "16px minmax(0, 1fr) var(--diagram-field-type-width, 0px) var(--diagram-field-comment-width, 0px)",
   alignItems: "center",
-  justifyContent: "space-between",
-  gap: theme.spacing(0.75),
   flex: "1 1 0",
   minInlineSize: 0,
-  paddingInline: theme.spacing(1),
+  paddingInline: theme.spacing(1.25),
   "& bdi": { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+  "& [data-field-key]": { gridColumn: 1, fontSize: 14, color: theme.palette.text.secondary },
+  "& [data-field-key=primary]": { color: theme.palette.mode === "dark" ? theme.palette.warning.light : theme.palette.warning.dark },
+  "& [data-field-name]": { gridColumn: 2, marginInlineStart: theme.spacing(1), fontSize: theme.typography.pxToRem(14), lineHeight: 1.4 },
+  "& [data-field-type]": {
+    gridColumn: 3,
+    marginInlineStart: theme.spacing(0.375),
+    fontSize: theme.typography.pxToRem(12),
+    fontVariantNumeric: "tabular-nums",
+    color: theme.palette.text.secondary,
+    textAlign: "end",
+  },
+  "& [data-field-comment]": { gridColumn: 4, justifySelf: "end", fontSize: 14, color: theme.palette.text.secondary },
+  "& [data-field-empty]": {
+    gridColumn: "2 / -1",
+    marginInlineStart: theme.spacing(1),
+    fontSize: theme.typography.pxToRem(12),
+    color: theme.palette.text.secondary,
+  },
 }));
 
 export const FieldLink = styled("button")(({ theme }) => ({
@@ -292,6 +341,7 @@ export const FieldLink = styled("button")(({ theme }) => ({
   gap: theme.spacing(0.5),
   color: theme.palette.text.primary,
   font: "inherit",
+  paddingInlineStart: 0,
   paddingInlineEnd: theme.spacing(1),
   border: 0,
   background: "transparent",
@@ -305,14 +355,17 @@ export const FieldLink = styled("button")(({ theme }) => ({
 }));
 
 export const NoteBody = styled("div")(({ theme }) => ({
+  ...overlayScrollbar(theme),
   fontSize: theme.typography.pxToRem(13),
-  padding: theme.spacing(1),
+  lineHeight: 1.45,
+  padding: theme.spacing(1, 1.25),
   whiteSpace: "pre-wrap",
   overflow: "auto",
   overflowWrap: "anywhere",
   minBlockSize: 0,
   maxBlockSize: `calc(100% - ${headerHeight}px)`,
   pointerEvents: "auto",
+  "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
   "[data-kind=note][data-locked=false] &": { paddingInlineEnd: theme.spacing(5.5) },
 }));
 
@@ -390,10 +443,9 @@ export const CanvasButtonGroup = styled("div")(({ theme }) => ({
   flexWrap: "wrap",
   maxInlineSize: "100%",
   pointerEvents: "auto",
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: "0.15rem",
   border: `1px solid ${theme.palette.divider}`,
   backgroundColor: theme.palette.background.paper,
-  boxShadow: theme.shadows[3],
   "&[data-dock-area=pan]": { gridArea: "pan", justifySelf: "start" },
   "&[data-dock-area=viewport]": { gridArea: "viewport", justifySelf: "end", justifyContent: "flex-end" },
   "& .MuiIconButton-root, & .MuiButton-root": { minWidth: 44, minHeight: 44 },

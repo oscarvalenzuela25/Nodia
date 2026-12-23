@@ -5,7 +5,7 @@ import {
   fieldHeight, fitViewport, headerHeight, intersects, moveNodes, nodeKey, relationshipWires, resizeNode,
   safeCanvasColor, sceneFor, worldBounds, worldPoint, zoomAt,
 } from "../../../modules/editor/components/DiagramCanvas/geometry";
-import { clearRoute, relationshipLabelBounds, routeConnector } from "../../../modules/editor/components/DiagramCanvas/wireRouting";
+import { clearRoute, relationshipLabelBounds, routeConnector, routeObstacles } from "../../../modules/editor/components/DiagramCanvas/wireRouting";
 
 const empty = createEmptyDiagram({ id: "geometry", name: "Geometry", database: "generic" });
 const field = (id: string | number): DiagramField => ({
@@ -124,11 +124,12 @@ describe("diagram geometry", () => {
   });
 
   it("routes around an intervening table without moving either field anchor", () => {
-    const obstacles = [
+    const obstacles = routeObstacles([
       { x: 0, y: 0, width: 220, height: 131 },
       { x: 300, y: -70, width: 220, height: 230 },
       { x: 630, y: 0, width: 220, height: 131 },
-    ];
+      ...Array.from({ length: 12 }, (_, index) => ({ x: -1000, y: 400 * index - 2400, width: 220, height: 131 })),
+    ]);
     const from = { x: 220, y: 68, side: 1 } as const;
     const to = { x: 630, y: 68, side: -1 } as const;
     const points = routeConnector(from, to, obstacles, new Map())!;
@@ -137,6 +138,8 @@ describe("diagram geometry", () => {
     expect(points.length).toBeGreaterThanOrEqual(6);
     expect(clearRoute(points, obstacles)).toBe(true);
     expect(points.some(({ y }) => y < -70 || y > 160)).toBe(true);
+    expect(clearRoute([from, to], obstacles)).toBe(false);
+    expect(clearRoute([{ x: 300, y: -85 }, { x: 300, y: 165 }], obstacles)).toBe(true);
   });
 
   it("uses exposed edges for overlapped tables and follows moved or resized tables during a preview", () => {

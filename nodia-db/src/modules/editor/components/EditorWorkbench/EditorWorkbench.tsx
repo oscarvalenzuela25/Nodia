@@ -142,6 +142,7 @@ export default function EditorWorkbench({
   const [history, setHistory] = useState(emptyHistory);
   const [options, setOptions] = useState(readViewOptions);
   const [tool, setTool] = useState<Tool>("select");
+  const canvasOptions = useMemo(() => ({ ...options, tool, showControls: showToolbar }), [options, tool, showToolbar]);
   const [catalog, setCatalog] = useState(readCustomTypes);
   const [dbml, setDbml] = useState(false);
   const [placementViewport, setPlacementViewport] = useState<DiagramViewport>();
@@ -884,7 +885,7 @@ export default function EditorWorkbench({
               onMove={(changes) => execute([{ type: "entities.move", positions: changes.map(({ entity, x, y }) => ({ ...entity, x, y })) }])}
               onResize={({ entity, width, height }) => resize(entity, width, height)}
               gridHost={gridHost} cornerControls={sidebarToggle} editorTools={editorTools} shortcutsEnabled={!blockingOverlay}
-              options={{ ...options, tool, showControls: showToolbar }} />
+              options={canvasOptions} />
             {dbml && !codeInSidebar && !presenting && codePanel}
           </EditorSurfaces>
         </CanvasSlot>
