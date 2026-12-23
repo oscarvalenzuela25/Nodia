@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 36,
+  "revision": 37,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -43,7 +43,8 @@
       "docs/evidence/nodia-db-editorial-bases-20261222.md",
       "docs/evidence/nodia-db-editorial-canvas-20261223.md",
       "docs/evidence/nodia-db-editorial-workbench-20261223.md",
-      "docs/evidence/nodia-db-editorial-formats-20261223.md"
+      "docs/evidence/nodia-db-editorial-formats-20261223.md",
+      "docs/evidence/nodia-db-editorial-delivery-20261223.md"
     ],
     "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos. La renovación visual se recorrió en Chrome con perfiles aislados y datos sintéticos."
   },
@@ -74,6 +75,11 @@ reintentar la preparación offline desde la pestaña abierta.
 La [evaluación de DB-UI-06](../../../../evidence/nodia-db-editorial-formats-20261223.md)
 cubre presentación, foco y recuperación local. El alcance de integración
 en NodiaAI figura como `unregistered`.
+
+La [verificación de DB-UI-07](../../../../evidence/nodia-db-editorial-delivery-20261223.md)
+cubre la preparación y descarga de JSON con esquemas densos,
+accesibilidad y reversión local. La vista previa emplea el mismo
+contrato de intercambio y la descarga conserva todos los datos.
 
 ## Solicitudes en lenguaje natural
 

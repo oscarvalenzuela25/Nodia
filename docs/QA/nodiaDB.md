@@ -75,6 +75,30 @@ desaparecer cuando la preparación termine correctamente.
   teclado con el mismo perfil. Medir la precarga offline aparte en
   contextos limpios con el worker activo.
 
+### DB-UI-07 · comparación y reversión de la entrega
+
+- En P10, partir con el editor reabierto y el lienzo estabilizado.
+  Medir por separado la apertura, el primer estado visible de
+  preparación y el JSON pintado. Registrar estilos, cantidad
+  de tablas y cámara. Comprobar que el texto es prefijo del
+  archivo y que las acciones de salida quedan fuera de Tab
+  hasta que existe un resultado válido.
+- En P01, retrasar el módulo y abortar la primera solicitud.
+  Comprobar que el marco de recuperación a dos líneas conserva
+  su posición cuando cambia de error a reintento. Salir con otra
+  solicitud pendiente y confirmar que el resultado tardío queda
+  descartado.
+- En P03, servir el candidato, su base y el candidato de nuevo
+  en el mismo origen aislado. Reabrir las mismas copias por
+  URL. Cotejar revisión, ID, referencias, cámara, preferencias
+  y bytes del archivo. Confirmar también que reaparece lo
+  editado durante la reversión.
+- Probar el artefacto empaquetado, con su marcador y MIME. Separar
+  los resultados del transporte HTTPS local, la emulación de las
+  reglas de Pages y el proveedor real. El recibo identifica qué
+  variantes de accesibilidad usan árbol AX, zoom de navegador,
+  dispositivo o lector interactivo.
+
 ### Regresión de paridad del lienzo
 
 1. Abrir un JSON histórico con coordenadas negativas, decimales y

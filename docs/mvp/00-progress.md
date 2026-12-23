@@ -1,12 +1,19 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · QA y entrega local DB-UI-07, 2026-12-23.** Se consolidaron
+P01–P13, foco, accesibilidad automatizada, zoom al 200 % y reversión
+en el mismo origen. Con 500 tablas la mediana de vista previa JSON
+pasó de 911 a 336 ms en móvil y de 930 a 287 ms en escritorio.
+La respuesta visible del build final quedó entre 46 y 70 ms.
+La adopción y la comprobación con lector interactivo siguen en
+el [recibo de entrega](../evidence/nodia-db-editorial-delivery-20261223.md).
+
 **Nodia DB · formatos y trabajo sin conexión DB-UI-06, 2026-12-23.**
 El candidato aplica el diseño editorial a importación, exportación y
 datos de prueba. Se verificaron reintentos, foco, 17 exportaciones,
 y edición, guardado, reapertura y respaldo sin red en una pestaña
 preparada. Con 500 tablas, la apertura y la vista previa de
-exportación aún superan el objetivo de respuesta. DB-UI-07 queda
-pendiente de consolidación. [QA de formatos](../evidence/nodia-db-editorial-formats-20261223.md).
+exportación superaban el objetivo en este corte. [QA de formatos](../evidence/nodia-db-editorial-formats-20261223.md).
 
 **Nodia DB · comandos, inspector y edición DB-UI-05, 2026-12-23.**
 El candidato aplica el acabado editorial a comandos, estructura,
