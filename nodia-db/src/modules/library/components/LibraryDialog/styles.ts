@@ -1,6 +1,7 @@
 import { ButtonBase, DialogActions, DialogContent, Drawer } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 import ActionIconButton from "../../../../components/ActionIconButton";
+import EditorialAlert from "../../../../components/EditorialAlert";
 
 export const LibraryDrawer = styled(Drawer)(({ theme }) => ({
   "& .MuiDrawer-paper": {
@@ -200,10 +201,37 @@ export const RecordBody = styled("div")(({ theme }) => ({
 }));
 
 export const NoticePanel = styled("div")(({ theme }) => ({
-  padding: theme.spacing(1.5, 1),
+  display: "grid",
+  alignItems: "center",
+  minBlockSize: theme.spacing(8.5),
+  padding: theme.spacing(1.25, 1.5),
+  border: `1px dashed ${theme.palette.divider}`,
+  borderRadius: "0.15rem",
+  backgroundColor: theme.palette.background.paper,
   color: theme.palette.text.secondary,
   fontSize: theme.typography.pxToRem(14),
-  textAlign: "center",
+  lineHeight: 1.45,
+  overflowWrap: "anywhere",
+}));
+
+export const ListingArea = styled("div")(({ theme }) => ({
+  minInlineSize: 0,
+  minBlockSize: theme.spacing(8.5),
+}));
+
+export const ProgressTrack = styled("div")({
+  blockSize: 2,
+  flexShrink: 0,
+  "& .MuiLinearProgress-root": { blockSize: "100%" },
+});
+
+export const ListingAlert = styled(EditorialAlert)(({ theme }) => ({
+  "& .MuiAlert-action": { flexShrink: 0, marginInlineEnd: 0, paddingBlockStart: 0 },
+  [theme.breakpoints.down("sm")]: {
+    display: "grid",
+    gridTemplateColumns: "auto minmax(0, 1fr)",
+    "& .MuiAlert-action": { gridColumn: 2, justifySelf: "start", margin: 0, padding: 0 },
+  },
 }));
 
 export const FileInput = styled("input")({

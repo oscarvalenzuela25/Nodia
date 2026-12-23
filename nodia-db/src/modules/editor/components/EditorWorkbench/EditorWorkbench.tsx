@@ -39,7 +39,7 @@ import StorageOutlined from "@mui/icons-material/StorageOutlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
 import TuneOutlined from "@mui/icons-material/TuneOutlined";
 import UndoOutlined from "@mui/icons-material/UndoOutlined";
-import { Alert, Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
@@ -47,6 +47,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import { ConfirmDialog, restoreDialogFocus } from "../../../../components/WorkspaceDialog";
+import EditorialAlert from "../../../../components/EditorialAlert";
 import PanelTitle from "../../../../components/PanelTitle";
 import { followDrawerViewport } from "../../../../components/observeOverlayViewport";
 import DeferredFormatDialog from "../../../formats/components/DeferredFormatDialog";
@@ -211,18 +212,22 @@ export default function EditorWorkbench({
     try {
       const next = compute(commands);
       if (!change(document, next, label)) {
-        setError(t("errors.stale"));
-        if (!overlay) sileo.error(diagramNotice(t("errors.stale")));
+        commandFailed(t("errors.stale"));
         return false;
       }
+      setError(undefined);
       if (next !== document && label !== "viewport.set") sileo.success(diagramNotice(t("change_applied")));
       return true;
     } catch (failure) {
       const message = failure instanceof EditorCommandError ? t(`errors.${failure.code}`) : t("errors.general");
-      setError(message);
-      if (!overlay) sileo.error(diagramNotice(message));
+      commandFailed(message);
       return false;
     }
+  }
+
+  function commandFailed(message: string) {
+    setError(message);
+    if (!overlay && mobileSidebar) sileo.error(diagramNotice(message));
   }
 
   function undo(direction: -1 | 1) {
@@ -860,7 +865,7 @@ export default function EditorWorkbench({
 
   return (
     <Workbench aria-label={t("editor_label")} data-diagram-workbench>
-      {error && !overlay && <Alert severity="error" onClose={() => setError(undefined)}>{error}</Alert>}
+      {error && !overlay && <EditorialAlert severity="error" closeText={t("close")} onClose={() => setError(undefined)}>{error}</EditorialAlert>}
       <EditorColumns data-structure={desktopSidebar}>
         {desktopSidebar && (
           <Inspector ref={attachInspector} id={inspectorId} aria-labelledby={inspectorTitleId}

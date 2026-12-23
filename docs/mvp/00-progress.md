@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · cierre local de DB-UI-02, 2026-12-23.** Las doce
+filas de controles y capas tienen QA registrado. El refresco de
+Biblioteca conserva filas y posición. Los fallos de guardado
+mantienen el borrador y ofrecen reintento. El primer pendiente
+es DB-UI-03, acceso, biblioteca y archivo activo.
+[Cierre local](../evidence/nodia-db-editorial-bases-20261222.md#cierre-local-de-db-ui-02).
+
 **Nodia DB · Biblioteca y Estructura, 2026-12-23.** La fila
 02.10 alinea cabeceras, pie y reglas con Portafolio. Estructura
 conserva su instancia, filtro, foco, scroll y DBML al cruzar

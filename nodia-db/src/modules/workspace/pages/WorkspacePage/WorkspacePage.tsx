@@ -2,16 +2,16 @@ import AccountTreeOutlined from "@mui/icons-material/AccountTreeOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import RestoreOutlined from "@mui/icons-material/RestoreOutlined";
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { createPortal } from "react-dom";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { sileo } from "sileo";
+import EditorialAlert from "../../../../components/EditorialAlert";
 import { EditorialSwitch } from "../../../../components/EditorialBooleanControls";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import { ConfirmDialog, DialogSection, restoreDialogFocus, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
@@ -53,7 +53,12 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const navigate = useNavigate();
   const folder = useFolder((value) => value.folder);
   const [library, setLibrary] = useState<LibraryIntent | null>(null);
-  const storage = useWorkspaceDocument(kind, library?.kind === "save_copy");
+  const writeNoticeSlot = useRef<HTMLDivElement>(null);
+  const hasInlineWriteFeedback = useCallback(() => {
+    const slot = writeNoticeSlot.current;
+    return Boolean(slot?.isConnected && !slot.closest("[hidden], [inert], [aria-hidden='true']"));
+  }, []);
+  const storage = useWorkspaceDocument(kind, library?.kind === "save_copy", hasInlineWriteFeedback);
   const [discard, setDiscard] = useState(false);
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const [tour, setTour] = useState(false);
@@ -166,9 +171,13 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
     </Button>
   );
   const saveStatus = showTools ? (storage.busy ? "saving" : storage.dirty ? "unsaved" : "saved") : undefined;
-  const writeAlert = <WorkspaceWriteAlert error={storage.writeNotice} folder={resource?.source === "folder"}
-    busy={storage.busy} onDismiss={storage.dismissWriteNotice} onSave={saveActive}
-    onDownload={exportActive} onReload={askDiscard} />;
+  const writeAlert = (
+    <div ref={writeNoticeSlot} style={{ display: "contents" }}>
+      <WorkspaceWriteAlert error={storage.writeNotice} folder={resource?.source === "folder"}
+        busy={storage.busy} onDismiss={storage.dismissWriteNotice} onSave={saveActive}
+        onDownload={exportActive} onReload={askDiscard} />
+    </div>
+  );
 
   return (
     <>
@@ -202,7 +211,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
               title={t("document_details")} icon={<DescriptionOutlined />} busy={storage.busy}
               onSubmit={(event) => { event.preventDefault(); saveActive(); }}
               actions={(
-                <PanelActions>
+                <PanelActions data-workspace-details-actions>
                   <Button onClick={() => setDetailsFor(null)} disabled={storage.busy}>{t("editor:close")}</Button>
                   <Button disabled={storage.busy} onClick={openSaveAs}>{t("library:save_copy_title")}</Button>
                   <Button disabled={storage.busy} onClick={exportActive}>{t("library:download")}</Button>
@@ -234,18 +243,26 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
                 <Typography component="h1" variant="h4" id={canvasTitleId}>{t(sharing ? "share.title" : titles[kind])}</Typography>
                 {sharing && <SharedDiagram key={location.search} search={location.search} onImport={openImport}
                   onCopy={(document) => setLibrary({ kind: "create_import", document, fromShare: true })} />}
-                {storage.loading && <Typography role="status" color="text.secondary">{t("library:loading_document")}</Typography>}
-                {storage.readError && (
-                  <Stack spacing={1} sx={{ width: "100%" }}>
-                    <Alert severity="error">{t(`library:errors.${storage.readError}`)}</Alert>
-                    {storage.readError === "permission" && resource?.source === "folder" ? (
-                      <Button variant="outlined" sx={{ minHeight: 44 }} onClick={() => openLibrary({ kind: "list", destination: "folder" })}>
-                        {t("library:folder_access")}
-                      </Button>
-                    ) : storage.readError !== "invalid" && (
-                      <Button variant="outlined" sx={{ minHeight: 44 }} onClick={storage.refresh}>{t("library:retry")}</Button>
+                {(storage.loading || storage.readError) && (
+                  <Stack spacing={1} sx={{ width: "100%", minBlockSize: 152, justifyContent: "center" }}>
+                    {storage.loading && (
+                      <Typography role="status" color="text.secondary">{t("library:loading_document")}</Typography>
                     )}
-                    <Button component={Link} to="/" sx={{ minHeight: 44 }}>{t("back_to_workspace")}</Button>
+                    {storage.readError && (
+                      <>
+                        <EditorialAlert severity="error" sx={{ textAlign: "start" }}>
+                          {t(`library:errors.${storage.readError}`)}
+                        </EditorialAlert>
+                        {storage.readError === "permission" && resource?.source === "folder" ? (
+                          <Button variant="outlined" sx={{ minHeight: 44 }} onClick={() => openLibrary({ kind: "list", destination: "folder" })}>
+                            {t("library:folder_access")}
+                          </Button>
+                        ) : storage.readError !== "invalid" && (
+                          <Button variant="outlined" sx={{ minHeight: 44 }} onClick={storage.refresh}>{t("library:retry")}</Button>
+                        )}
+                        <Button component={Link} to="/" sx={{ minHeight: 44 }}>{t("back_to_workspace")}</Button>
+                      </>
+                    )}
                   </Stack>
                 )}
               </CanvasContent>

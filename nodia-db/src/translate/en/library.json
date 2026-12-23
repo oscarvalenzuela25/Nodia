@@ -11,6 +11,8 @@
   "search_placeholder": "Search diagrams",
   "close": "Close",
   "loading": "Loading diagrams",
+  "refreshing": "Refreshing diagrams",
+  "working": "Processing library action",
   "loading_document": "Loading document",
   "empty_browser": "This browser has no saved diagrams yet.",
   "empty_folder": "This folder has no available diagrams.",

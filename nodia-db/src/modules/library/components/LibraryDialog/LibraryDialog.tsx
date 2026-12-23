@@ -11,7 +11,7 @@ import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import DriveFolderUploadOutlined from "@mui/icons-material/DriveFolderUploadOutlined";
-import { Alert, Box, Button, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack } from "@mui/material";
+import { Button, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Skeleton } from "boneyard-js/react";
 import { useId, useRef, useState } from "react";
@@ -36,7 +36,10 @@ import LibraryForm, { type LibraryFields } from "./LibraryForm";
 import LibraryRows, { type LibraryRow, type RowAction } from "./LibraryRows";
 import TransferReview from "./TransferReview";
 import LibrarySection from "./LibrarySection";
-import { DrawerActions, DrawerContent, DrawerHeader, DrawerTools, FileInput, LibraryDrawer, NoticePanel } from "./styles";
+import {
+  DrawerActions, DrawerContent, DrawerHeader, DrawerTools, FileInput, LibraryDrawer,
+  ListingAlert, ListingArea, NoticePanel, ProgressTrack,
+} from "./styles";
 import useLibraryListing from "./useLibraryListing";
 
 export type LibraryIntent =
@@ -63,6 +66,27 @@ interface LibraryDialogProps {
 
 function searchText(value: string) {
   return value.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+function measureDrawerFooter(footer: HTMLElement | null) {
+  if (!footer) return;
+  const root = footer.ownerDocument.documentElement;
+  const property = "--nodia-library-footer-size";
+  let measured = 0;
+  const publish = () => {
+    const height = footer.offsetHeight;
+    if (height !== measured) {
+      root.style.setProperty(property, `${height}px`);
+      measured = height;
+    }
+  };
+  publish();
+  const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(publish) : undefined;
+  observer?.observe(footer);
+  return () => {
+    observer?.disconnect();
+    root.style.removeProperty(property);
+  };
 }
 
 export default function LibraryDialog({ intent, currentPath, onClose, onOpen, onChanged }: LibraryDialogProps) {
@@ -95,26 +119,29 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
 
   function renderRows(listing: typeof browserListing, emptyKey: "empty_browser" | "empty_folder") {
     const { list, loading, updating } = listing;
-    const rows = (list?.rows ?? []).filter(({ location, summary }) => {
+    const allRows = list?.rows ?? [];
+    const rows = filter ? allRows.filter(({ location, summary }) => {
       const filename = location.source === "folder" ? location.filename : "";
       const engine = t(`dialects.${summary.database}`, { defaultValue: summary.database });
       return searchText(`${summary.name} ${summary.database} ${engine} ${filename}`).includes(filter);
-    });
+    }) : allRows;
     return (
-      <>
-        {updating && <LinearProgress aria-label={t("loading")} />}
+      <ListingArea>
+        <ProgressTrack>
+          {updating && <LinearProgress aria-label={t("refreshing")} />}
+        </ProgressTrack>
         <Skeleton loading={loading} fallback={
-          <Box aria-label={t("loading")} role="status"><MuiSkeleton variant="rounded" height={68} /></Box>
+          <MuiSkeleton variant="rounded" height={68} role="status" aria-label={t("loading")} />
         }>
           {rows.length > 0 && (
             <LibraryRows rows={rows} currentPath={currentPath} busy={busy || updating || Boolean(list?.error)}
               onOpen={(location) => onOpen(location, false)} onAction={handleRowAction} />
           )}
           {!loading && !list?.error && !rows.length && (
-            <NoticePanel>{t(filter ? "no_results" : emptyKey)}</NoticePanel>
+            <NoticePanel>{t(allRows.length ? "no_results" : emptyKey)}</NoticePanel>
           )}
         </Skeleton>
-      </>
+      </ListingArea>
     );
   }
 
@@ -153,10 +180,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
         setWarning(t("folder_conflict_created", { name: failure.filename, filename: failure.filename }));
         revalidate("folder");
       }
-      if (code !== "cancelled") {
-        setError(code);
-        sileo.error(diagramNotice(t(`errors.${code}`)));
-      }
+      if (code !== "cancelled") setError(code);
     } finally {
       actionInProgress.current = false;
       setBusy(false);
@@ -310,7 +334,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
         if (entry.address && entry.outcome === "replaced") onChanged({ source: "browser", address: entry.address }, false);
       });
       revalidate("browser");
-      sileo.success(diagramNotice(t(result.replayed ? "restore_replayed" : "restore_completed")));
+      if (!result.replayed) sileo.success(diagramNotice(t("restore_completed")));
     });
   }
 
@@ -363,17 +387,23 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
             <Button variant="contained" startIcon={<AddOutlined aria-hidden />} disabled={busy}
               onClick={() => openScreen({ kind: "create" })}>{t("create_title")}</Button>
           </DrawerTools>
-          {busy && <LinearProgress aria-label={t("loading")} />}
+          <ProgressTrack>
+            {busy && <LinearProgress aria-label={t("working")} />}
+          </ProgressTrack>
           <DrawerContent data-overlay-scroll>
             <Stack spacing={1.5}>
-              {error && screen.kind === "list" && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
+              {error && screen.kind === "list" && error !== folderError && (
+                <ListingAlert severity="error">{t(`errors.${error}`)}</ListingAlert>
+              )}
               <LibrarySection title={t("folder")} icon={<FolderOpenOutlined fontSize="small" aria-hidden />}
                 caption={folder?.folderName} count={folderListing.list?.error ? undefined : folderListing.list?.rows.length}
+                busy={folderListing.loading || folderListing.updating}
                 actions={folder && supported && (
                   <Stack direction="row">
                     <ActionTooltip title={t("refresh_folder")}>
                       <span>
-                        <ActionIconButton aria-label={t("refresh_folder")} disabled={busy || folderListing.loading || folderListing.updating}
+                        <ActionIconButton aria-label={t("refresh_folder")}
+                          disabled={busy || folderListing.loading || folderListing.updating || Boolean(folderError)}
                           onClick={folderListing.refresh} sx={{ minWidth: 44, minHeight: 44 }}>
                           <RefreshOutlined fontSize="small" aria-hidden />
                         </ActionIconButton>
@@ -389,17 +419,19 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
                     </ActionTooltip>
                   </Stack>
                 )}>
-                {folderError && <Alert severity="error">{t(`errors.${folderError}`)}</Alert>}
+                {folderError && (
+                  <ListingAlert severity="error" action={folder && (
+                    <Button color="inherit" onClick={folderError === "permission" ? authorizeRead : folderListing.refresh}
+                      disabled={busy || folderListing.updating} sx={{ minHeight: 44 }}>
+                      {t(folderError === "permission" ? "reauthorize_folder" : "retry")}
+                    </Button>
+                  )}>{t(`errors.${folderError}`)}</ListingAlert>
+                )}
                 {folder ? (
                   <>
-                    {folderError === "permission" && (
-                      <Button variant="outlined" disabled={busy} onClick={authorizeRead} sx={{ minHeight: 44 }}>
-                        {t("reauthorize_folder")}
-                      </Button>
-                    )}
                     {renderRows(folderListing, "empty_folder")}
                     {folderListing.list?.issues.map(({ filename, code, empty, revision }) => (
-                      <Alert key={filename} severity="warning">
+                      <ListingAlert key={filename} severity="warning">
                         <bdi>{filename}</bdi> · {t(`errors.${code}`)}
                         {empty && revision && (
                           <Button disabled={busy || folderListing.updating} sx={{ minHeight: 44 }}
@@ -408,7 +440,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
                               openScreen({ kind: "remove_empty", filename, revision });
                             }}>{t("remove")}</Button>
                         )}
-                      </Alert>
+                      </ListingAlert>
                     ))}
                   </>
                 ) : supported ? (
@@ -419,19 +451,20 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
                 ) : <NoticePanel>{t("folder_unavailable")}</NoticePanel>}
               </LibrarySection>
               <LibrarySection title={t("browser_storage")} icon={<LanguageOutlined fontSize="small" aria-hidden />}
+                busy={browserListing.loading || browserListing.updating}
                 count={browserListing.list?.error ? undefined : browserListing.list?.rows.length}>
                 {browserListing.list?.error && (
-                  <Alert severity="error" action={
-                    <Button onClick={browserListing.refresh} disabled={busy || browserListing.updating} sx={{ minHeight: 44 }}>
+                  <ListingAlert severity="error" action={
+                    <Button color="inherit" onClick={browserListing.refresh} disabled={busy || browserListing.updating} sx={{ minHeight: 44 }}>
                       {t("retry")}
                     </Button>
-                  }>{t(`errors.${browserListing.list.error}`)}</Alert>
+                  }>{t(`errors.${browserListing.list.error}`)}</ListingAlert>
                 )}
                 {renderRows(browserListing, "empty_browser")}
               </LibrarySection>
             </Stack>
           </DrawerContent>
-          <DrawerActions disableSpacing>
+          <DrawerActions ref={measureDrawerFooter} disableSpacing>
             <Button disabled={busy} onClick={() => input.current?.click()} startIcon={<DriveFolderUploadOutlined aria-hidden />}>
               {t("import")}
             </Button>

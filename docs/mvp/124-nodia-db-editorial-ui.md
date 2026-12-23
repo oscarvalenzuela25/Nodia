@@ -4,15 +4,10 @@
 `b5204b25d`. El piloto cubre la [aplicación pública de diagramas](https://db.nodia-tools.cv/).
 El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en Client.
 
-**Avance local** · Línea base medida con 100 y 500 tablas. La activación
-tipográfica se limitó a la portada y pasó su comparación con el build
-anterior. Los botones de 02.1, los iconos y ayudas de 02.2 y los
-campos de 02.3 pasaron la revisión local. Los selects de 02.4,
-las tarjetas de 02.5, los controles booleanos de 02.6, los controles
-de color de 02.7, los diálogos compartidos de 02.8, las
-confirmaciones de 02.9, los paneles de 02.10 y los menús y
-autocompletado de 02.11 tienen QA visual y de rendimiento registrado.
-**Siguiente componente** · 02.12, mensajes y progreso.
+**Avance local** · Línea base medida con 100 y 500 tablas. Las bases de
+portada pasaron su comparación con el build anterior. DB-UI-02 queda
+verificada en sus doce filas, con QA visual, funcional y de rendimiento.
+**Siguiente etapa** · DB-UI-03, acceso, biblioteca y archivo activo.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
@@ -259,6 +254,15 @@ scroll de sus antecesores. Buscar conserva su lista en el portal,
 limita a 30 coincidencias ordenadas y mantiene la etiqueta completa.
 Escape cierra primero la lista. Elegir un resultado enfoca su entidad
 o campo en el lienzo.
+
+En 02.12, cada origen de Biblioteca reserva una pista de progreso.
+Durante el refresco conserva las filas y marca el origen ocupado.
+El vacío se determina con el total de la fuente. El aviso de
+búsqueda aparece cuando existen diagramas y el filtro no coincide.
+El fallo de lectura tiene un reintento en la superficie afectada.
+El fallo de guardado conserva el borrador y un aviso con salida
+en el mismo flujo. Sileo presenta las confirmaciones y el feedback
+cuando falta una superficie contextual.
 
 <a id="db-archivo"></a>
 
@@ -526,7 +530,7 @@ primer pendiente verificable.
 - [x] DB-UI-02.9 · Verificar EditorDialog y confirmaciones con foco, borrador, reintento, borrado explícito y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-029--editordialog-y-confirmaciones).
 - [x] DB-UI-02.10 · Verificar Biblioteca y Estructura con teclado, retorno del foco, scroll y cambio de 599 a 600 px. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente).
 - [x] DB-UI-02.11 · Verificar menú, popover y autocompletado con teclado, retorno del foco, scroll y límites. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0211--menú-popover-y-autocompletado).
-- [ ] DB-UI-02.12 · Verificar mensajes y progreso con carga inicial, refresco y recuperación.
+- [x] DB-UI-02.12 · Verificar mensajes y progreso con carga inicial, refresco y recuperación. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0212--mensajes-y-progreso).
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.

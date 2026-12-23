@@ -24,7 +24,7 @@ function nameForWrite(value: WorkspaceDraft): string | undefined {
   return documentName.safeParse(value.name).data;
 }
 
-export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
+export function useWorkspaceDocument(kind: ResourceKind, copying: boolean, hasInlineWriteFeedback?: () => boolean) {
   const { pathname } = useLocation();
   const { t } = useTranslation("library");
   const { folder, ready } = useFolder();
@@ -125,7 +125,7 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
       },
       (error: unknown) => {
         const { code } = storageError(error);
-        if (changeOpened((value) => ({ ...value, writeError: { code } }))) {
+        if (changeOpened((value) => ({ ...value, writeError: { code } })) && !hasInlineWriteFeedback?.()) {
           const message = code === "permission" && resource.source === "folder"
             ? t("file_write_permission")
             : t(`errors.${code}`);
@@ -139,7 +139,7 @@ export function useWorkspaceDocument(kind: ResourceKind, copying: boolean) {
     });
     write.current = { key, promise };
     return promise;
-  }, [key, currentDraft, resource, changeOpened, folderForResource, t]);
+  }, [key, currentDraft, resource, changeOpened, folderForResource, hasInlineWriteFeedback, t]);
 
   async function flushBeforeLeave({ requestWritePermission = false } = {}) {
     let value = currentDraft();

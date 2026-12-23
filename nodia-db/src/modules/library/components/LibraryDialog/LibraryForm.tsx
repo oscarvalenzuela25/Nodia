@@ -4,7 +4,7 @@ import CreateNewFolderOutlined from "@mui/icons-material/CreateNewFolderOutlined
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
-import { Alert, Button, Stack, Typography } from "@mui/material";
+import { Button, Stack, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useRef, useState } from "react";
@@ -12,6 +12,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import EditorialTextField from "../../../../components/EditorialTextField";
+import EditorialAlert from "../../../../components/EditorialAlert";
 import ChoiceCards from "../../../../components/ChoiceCards";
 import DatabaseEngineIcon from "../../../../components/DatabaseEngineIcon";
 import { DialogSection, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
@@ -77,8 +78,8 @@ export default function LibraryForm({
           </Button>
         </>
       }>
-      {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
-      {warning && <Alert severity="warning">{warning}</Alert>}
+      {error && <EditorialAlert severity="error">{t(`errors.${error}`)}</EditorialAlert>}
+      {warning && <EditorialAlert severity="warning">{warning}</EditorialAlert>}
       <DialogSection>
         <Controller name="name" control={control} render={({ field: { ref, ...field }, fieldState }) => (
           <EditorialTextField {...field} inputRef={(input: HTMLInputElement | null) => { nameInput.current = input; ref(input); }}

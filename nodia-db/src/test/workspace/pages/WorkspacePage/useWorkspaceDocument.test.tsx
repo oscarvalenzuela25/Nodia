@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter } from "react-router";
@@ -11,10 +11,12 @@ import { useWorkspaceDocument } from "../../../../modules/workspace/pages/Worksp
 import WorkspaceWriteAlert from "../../../../modules/workspace/pages/WorkspacePage/WorkspaceWriteAlert";
 import library from "../../../../translate/en/library.json";
 
-const { open, save, permission } = vi.hoisted(() => ({
+const { open, save, permission, errorToast, successToast } = vi.hoisted(() => ({
   open: vi.fn<() => Promise<SavedDocument>>(),
   save: vi.fn<(resource: unknown, folder: unknown, document: DiagramDocument, revision: string) => Promise<SavedDocument>>(),
   permission: vi.fn<(mode: "readwrite") => Promise<PermissionState>>(),
+  errorToast: vi.fn(),
+  successToast: vi.fn(),
 }));
 
 vi.mock("../../../../modules/library/application/documents", async (importOriginal) => {
@@ -29,10 +31,11 @@ vi.mock("../../../../modules/library/application/documents", async (importOrigin
   };
 });
 
-vi.mock("sileo", () => ({ sileo: { error: vi.fn(), success: vi.fn() } }));
+vi.mock("sileo", () => ({ sileo: { error: errorToast, success: successToast } }));
 
-function Fixture() {
-  const storage = useWorkspaceDocument("file", false);
+function Fixture({ inlineFeedback }: { inlineFeedback: boolean }) {
+  const hasInlineWriteFeedback = useCallback(() => inlineFeedback, [inlineFeedback]);
+  const storage = useWorkspaceDocument("file", false, hasInlineWriteFeedback);
   const [creating, setCreating] = useState(false);
   const current = storage.opened;
   if (!current) return null;
@@ -50,7 +53,7 @@ function Fixture() {
         void storage.flushBeforeLeave({ requestWritePermission: true }).then((saved) => setCreating(saved));
       }}>Create another diagram</button>
       {creating && <p>Creation ready</p>}
-      <WorkspaceWriteAlert
+      {inlineFeedback && <WorkspaceWriteAlert
         error={storage.writeNotice}
         folder
         busy={storage.busy}
@@ -58,7 +61,7 @@ function Fixture() {
         onSave={() => { void storage.flush(); }}
         onDownload={() => undefined}
         onReload={() => undefined}
-      />
+      />}
     </>
   );
 }
@@ -66,10 +69,13 @@ function Fixture() {
 beforeEach(() => vi.resetAllMocks());
 afterEach(() => vi.useRealTimers());
 
-async function renderFileWorkspace() {
+async function renderFileWorkspace(inlineFeedback = true) {
   const i18n = createInstance();
   await i18n.init({ lng: "en", resources: { en: { library } }, ns: ["library"], defaultNS: "library" });
-  const router = createMemoryRouter([{ path: "/diagrams/file/sample.json", element: <Fixture /> }], {
+  const router = createMemoryRouter([{
+    path: "/diagrams/file/sample.json",
+    element: <Fixture inlineFeedback={inlineFeedback} />,
+  }], {
     initialEntries: ["/diagrams/file/sample.json"],
   });
   render(<I18nextProvider i18n={i18n}><RouterProvider router={router} /></I18nextProvider>);
@@ -90,6 +96,7 @@ it("keeps a rejected folder write pending until a manual retry is authorized", a
   expect(save).toHaveBeenCalledTimes(1);
   expect(permission).not.toHaveBeenCalled();
   expect(screen.getByRole("alert")).toHaveTextContent("Your changes are still in the editor.");
+  expect(errorToast).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Dismiss save notice" }));
   fireEvent.click(screen.getByRole("button", { name: "Rename draft" }));
@@ -112,8 +119,24 @@ it("keeps a rejected folder write pending until a manual retry is authorized", a
   );
   expect(screen.getByText("Draft saved")).toBeInTheDocument();
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(successToast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: library.saved }));
 });
 
+it("notifies once of a quiet write failure when inline feedback is unavailable", async () => {
+  const document = createEmptyDiagram({ id: "diagram", name: "Folder draft", database: "generic" });
+  open.mockResolvedValue({ document, revision: "1" });
+  save.mockRejectedValueOnce(new DiagramStorageError("permission"));
+  await renderFileWorkspace(false);
+  vi.useFakeTimers();
+
+  fireEvent.click(screen.getByRole("button", { name: "Edit schema" }));
+  await act(() => vi.advanceTimersByTimeAsync(650));
+
+  expect(screen.getByText("Draft pending")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(permission).not.toHaveBeenCalled();
+  expect(errorToast).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ title: library.file_write_permission }));
+});
 
 it("requires the active folder draft to save before creation even with automatic saving off", async () => {
   const document = createEmptyDiagram({ id: "diagram", name: "Folder draft", database: "generic" });

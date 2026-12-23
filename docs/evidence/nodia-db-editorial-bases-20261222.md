@@ -829,3 +829,78 @@ Con gzip de nivel 9, `WorkspacePage` pasó de 156.099 a 156.853
 bytes y el chunk de controles de 28.491 a 28.536. `index` mantuvo
 76.887 bytes y `FormatDialogs` 11.662. Pasaron build, lint y dos
 regresiones de seguimiento de ancla.
+
+## DB-UI-02.12 · Mensajes y progreso
+
+Comparación local del 23 de diciembre contra `b873d323b`.
+Portafolio (`989c8a7`) usa un espacio estable para los resultados
+y borde discontinuo para una búsqueda sin coincidencias. Biblioteca
+aplica ese tratamiento al estado vacío y mantiene el área inicial
+durante lectura. Una pista reservada por origen permite indicar
+refresco sin desplazar las filas.
+
+| Caso | Resultado observado |
+| --- | --- |
+| Vacío y búsqueda | Con un origen vacío se mostró su estado inicial incluso con filtro. Con documentos y una consulta sin coincidencias apareció el aviso de búsqueda. |
+| Fallos de lectura | Se forzó un fallo en la lista IndexedDB y otro al abrir un documento. El reintento desde la superficie afectada recuperó ambos. Un fallo de carpeta conservó las 24 filas y se recuperó con su propio botón. |
+| Refresco en curso | Se retuvo la enumeración de carpeta con 24 archivos. Cabecera, filtro, primera fila y pie conservaron posición. La lista anterior permaneció montada y se deshabilitaron sus acciones durante la lectura. |
+| Guardado | Un fallo forzado de escritura mantuvo el diálogo y el borrador. Se presentó un aviso contextual. Reintentar persistió el nombre y conservó las tablas al recargar. El aviso de éxito se comprobó fuera de las acciones del diálogo y del dock. |
+
+Recorridos con Chrome 159.0.8154.113 a 320 × 568 (oscuro, ES) y
+1440 × 900 (claro, EN). El perfil móvil usó emulación táctil. Se
+inyectó un fallo por operación en perfiles desechables. La carpeta
+de prueba usó OPFS y un selector de laboratorio. Las capturas
+quedan en `output/editorial-db/messages-qa/`, fuera de Git.
+
+El toast de éxito de Biblioteca quedó por encima del pie, incluso
+con sus acciones en dos filas a 320 px. El de Detalles quedó fuera
+del pie del diálogo y, al cerrar, fuera del dock. Se midieron los
+rectángulos con el toast visible.
+
+El refresco se midió en Chrome con los builds estáticos, 24
+archivos de laboratorio en carpeta y un diagrama activo de 100 o
+500 tablas. La enumeración se demoró 240 ms por prueba para poder
+observar el estado intermedio. Se alternaron cinco medidas por
+build y perfil tras un calentamiento. El total termina dos cuadros
+después de reactivar el disparador y ocultar el progreso. La
+medida tras la espera todavía incluye lectura y renderizado.
+
+| Tablas y viewport | Mostrar progreso (ms) | Completar refresco (ms) | Completar tras la espera (ms) | Salto máximo de primera fila |
+| --- | ---: | ---: | ---: | ---: |
+| 100 · 1440 × 900 | 17,2 (14,3–22,6) → 18,2 (16,5–21,0) | 312,3 (305,8–344,8) → 317,9 (314,3–329,7) | 45,9 (39,4–74,1) → 46,9 (45,5–57,1) | 14 → 0 px |
+| 500 · 320 × 568 | 26,2 (23,6–31,2) → 37,3 (31,0–57,2) | 1.261,6 (1.206,8–1.438,8) → 1.309,8 (1.245,0–1.616,3) | 955,5 (888,6–1.110,8) → 990,4 (922,3–1.270,3) | 14 → 0 px |
+| 500 · 1440 × 900 | 29,6 (26,2–30,9) → 39,5 (35,8–47,3) | 1.500,4 (1.485,4–1.515,3) → 1.564,5 (1.501,8–1.674,3) | 1.173,0 (1.157,5–1.194,1) → 1.224,4 (1.162,5–1.346,4) | 14 → 0 px |
+
+Mediana (mínimo–máximo), base seguida del candidato. En ambos
+builds se mantuvieron montados los 25 registros, incluidos el
+documento local y los 24 de carpeta. Las dos rondas del candidato
+mostraron que la pista elimina el salto. En la ronda final con 500
+tablas, el indicador apareció unos 10–11 ms más tarde en mediana.
+El tiempo total también subió en los perfiles densos. La espera
+controlada se excluye de la tercera medición de tiempo. Muestras de
+cierre en `refresh-perf-100.json` (12) y `refresh-perf-500.json` (24).
+
+En gzip nivel 9, `index` cambió de 76.887 a 77.023 bytes,
+`WorkspacePage` de 156.853 a 157.413, el chunk de controles de
+28.536 a 28.625 y `FormatDialogs` de 11.662 a 11.664. Se conserva
+el aviso de tamaño de `WorkspacePage`.
+
+## Cierre local de DB-UI-02
+
+Se repitió un recorrido por cada fila 02.1 a 02.10 sobre el
+candidato de cierre. Pasaron botones, iconos y tooltips, campos de
+texto, selects, ChoiceCards, booleanos, color, diálogos,
+confirmaciones y el cruce de 599 a 600 px de Estructura. Se hizo
+otro recorrido de menú, Buscar, Biblioteca y propiedades tras
+integrar mensajes y progreso. La barra superior de la portada se
+comparó píxel a píxel con `974f5d625` en 320 oscuro ES, 390 claro EN,
+1440 claro ES y 1440 oscuro EN. Coincidió en los cuatro perfiles.
+Los resultados del recorrido quedan en
+`output/editorial-db/stage-02-smoke/`, fuera de Git.
+
+Pasaron tipos y build, lint, 264 pruebas, verificación del
+artefacto estático y el catálogo de NodiaAI en modo de comprobación.
+
+La etapa 02 queda verificada localmente. El perfilado profundo
+del lienzo con 500 tablas sigue en DB-UI-04 y el QA de entrega
+en DB-UI-07.

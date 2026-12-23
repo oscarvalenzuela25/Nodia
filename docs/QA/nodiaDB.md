@@ -102,6 +102,16 @@ desaparecer cuando la preparación termine correctamente.
 
 ### Regresión de modales y editor
 
+- P02/P03. En Biblioteca, comprobar el vacío real con el buscador activo.
+  Con documentos guardados, una consulta sin resultados muestra su aviso.
+  Simular un fallo de lectura en el origen local. Reintentar y comprobar
+  que se recupera el listado o el documento. Retener un refresco de
+  carpeta y verificar que las filas conservan posición y siguen montadas.
+- P04. Desde Detalles del documento, forzar un fallo de escritura local.
+  Comprobar un aviso de error, el nombre pendiente intacto y las acciones
+  alcanzables. Reintentar, recargar y comparar nombre, tablas y relaciones.
+  Revisar los mensajes en ES y EN a 320 y 1440 px.
+
 - P02/P03/P04/P07. Abrir Más acciones con Enter y recorrer con flechas,
   Inicio y Fin. Comprobar icono, atajo y salto de acciones deshabilitadas.
   Probar la primera y última fila de Biblioteca con scroll y cambio de

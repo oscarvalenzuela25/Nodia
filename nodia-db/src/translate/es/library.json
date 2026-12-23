@@ -11,6 +11,8 @@
   "search_placeholder": "Buscar diagramas",
   "close": "Cerrar",
   "loading": "Cargando diagramas",
+  "refreshing": "Actualizando diagramas",
+  "working": "Procesando acción de biblioteca",
   "loading_document": "Cargando documento",
   "empty_browser": "Todavía no hay diagramas guardados en este navegador.",
   "empty_folder": "Esta carpeta no contiene diagramas disponibles.",

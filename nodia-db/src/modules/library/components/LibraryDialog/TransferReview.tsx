@@ -1,8 +1,9 @@
 import FactCheckOutlined from "@mui/icons-material/FactCheckOutlined";
 import RestoreOutlined from "@mui/icons-material/RestoreOutlined";
-import { Alert, Button, Chip, MenuItem, Stack, Typography } from "@mui/material";
+import { Button, Chip, MenuItem, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import EditorialSelectField from "../../../../components/EditorialSelectField";
+import EditorialAlert from "../../../../components/EditorialAlert";
 import { WorkspaceDialog } from "../../../../components/WorkspaceDialog";
 import type { ConflictChoice, TransferPreview } from "../../application/transfer";
 import type { RestoreReceipt, StorageErrorCode } from "../../domain/storage";
@@ -42,8 +43,8 @@ export default function TransferReview({
         </>
       }>
       <Stack spacing={2}>
-        {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
-        {replayed && <Alert severity="info">{t("restore_replayed")}</Alert>}
+        {error && <EditorialAlert severity="error">{t(`errors.${error}`)}</EditorialAlert>}
+        {replayed && <EditorialAlert severity="info" role="status">{t("restore_replayed")}</EditorialAlert>}
         {receipt ? (
           <>
             <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }} role="status">

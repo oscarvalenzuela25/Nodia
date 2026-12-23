@@ -139,6 +139,9 @@ export default function DiagramCanvas({
   useEffect(() => {
     const node = frame.current;
     if (!node) return;
+    const root = node.ownerDocument.documentElement;
+    const toastDockInset = "--nodia-canvas-dock-inset";
+    let publishedInset = 0;
     const measure = () => {
       const measured = measuredSize(node);
       const dockBounds = dockNode?.getBoundingClientRect();
@@ -149,6 +152,15 @@ export default function DiagramCanvas({
       const bottomInset = dockBounds?.height
         ? Math.max(0, Math.min(measured.height - 2, canvasBounds.bottom - dockBounds.top))
         : 0;
+      if (dockBounds?.height) {
+        // Use the document bottom so the toast clears the dock even after scrolling.
+        const nextInset = Math.max(0, Math.ceil(root.scrollHeight - (dockBounds.top + window.scrollY)));
+        if (nextInset !== publishedInset) {
+          if (nextInset) root.style.setProperty(toastDockInset, `${nextInset}px`);
+          else root.style.removeProperty(toastDockInset);
+          publishedInset = nextInset;
+        }
+      }
       setSize((previous) => (
         previous.width === measured.width && previous.height === measured.height && previous.bottomInset === bottomInset
           && previous.gridX === gridX && previous.gridY === gridY
@@ -156,19 +168,24 @@ export default function DiagramCanvas({
           : { ...measured, bottomInset, gridX, gridY }
       ));
     };
+    const clearToastInset = () => { if (publishedInset) root.style.removeProperty(toastDockInset); };
     if (typeof ResizeObserver === "undefined") {
       window.addEventListener("resize", measure);
       const initial = requestAnimationFrame(measure);
       return () => {
         cancelAnimationFrame(initial);
         window.removeEventListener("resize", measure);
+        clearToastInset();
       };
     }
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     if (dockNode) observer.observe(dockNode);
     if (gridHost) observer.observe(gridHost);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      clearToastInset();
+    };
   }, [dockNode, gridHost]);
 
   const live = gestures.viewport;

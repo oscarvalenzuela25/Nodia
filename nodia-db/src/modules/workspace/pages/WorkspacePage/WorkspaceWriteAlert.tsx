@@ -1,10 +1,10 @@
-import Close from "@mui/icons-material/Close";
-import Alert from "@mui/material/Alert";
+import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import Button from "@mui/material/Button";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
+import ActionIconButton from "../../../../components/ActionIconButton";
+import EditorialAlert from "../../../../components/EditorialAlert";
 import type { StorageErrorCode } from "../../../library/domain/storage";
 
 interface WorkspaceWriteAlertProps {
@@ -28,17 +28,17 @@ export default function WorkspaceWriteAlert({
   const message = needsPermission ? t("file_write_permission") : t(`errors.${error}`);
 
   return (
-    <Alert
+    <EditorialAlert
       severity="error"
       action={(
-        <IconButton aria-label={t("dismiss_write_error")} color="inherit" onClick={onDismiss}
-          sx={{ width: 44, height: 44 }}>
-          <Close fontSize="small" />
-        </IconButton>
+        <ActionIconButton aria-label={t("dismiss_write_error")} onClick={onDismiss} disabled={busy}>
+          <CloseOutlined fontSize="small" aria-hidden />
+        </ActionIconButton>
       )}
       sx={{
-        "& .MuiAlert-message": { flex: 1, minWidth: 0, py: 0 },
-        "& .MuiAlert-action": { alignSelf: "flex-start", pt: 0, ml: 0.5 },
+        textAlign: "start",
+        "& .MuiAlert-message": { flex: 1, py: 0 },
+        "& .MuiAlert-action": { alignSelf: "flex-start", padding: 0, marginInlineEnd: 0 },
       }}
     >
       <Stack direction={{ xs: "column", md: "row" }} spacing={0.5} useFlexGap
@@ -55,6 +55,6 @@ export default function WorkspaceWriteAlert({
           </Button>
         </Stack>
       </Stack>
-    </Alert>
+    </EditorialAlert>
   );
 }
