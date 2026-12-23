@@ -1,9 +1,10 @@
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import PlaylistAddCheckOutlined from "@mui/icons-material/PlaylistAddCheckOutlined";
-import { Alert, Button, Checkbox, Chip, FormControlLabel, IconButton, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
+import { Alert, Button, Chip, IconButton, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EditorialCheckbox } from "../../../../components/EditorialBooleanControls";
 import EditorialSelectField from "../../../../components/EditorialSelectField";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import type { DiagramIndex, DiagramTable } from "../../../library/domain/document";
@@ -41,9 +42,7 @@ function IndexProperties({ index, names, update, remove }: {
         onChange={(event) => setColumns(typeof event.target.value === "string" ? event.target.value.split(",") : event.target.value)}>
         {names.map((item) => <MenuItem key={item} value={item}>{item}</MenuItem>)}
       </EditorialSelectField>
-      <FormControlLabel label={t("unique")} control={
-        <Checkbox checked={unique} name="unique" onChange={(_, checked) => setUnique(checked)} size="small" />
-      } />
+      <EditorialCheckbox label={t("unique")} checked={unique} name="unique" onChange={setUnique} />
       {(stale || error) && <Alert severity="error">{stale ? t("errors.stale") : error}</Alert>}
       <EditorPopoverActions>
         <Button type="button" color="error" startIcon={<DeleteOutlined aria-hidden />} disabled={stale} onClick={remove}>

@@ -1,8 +1,9 @@
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
-import { Alert, Button, Checkbox, FormControlLabel } from "@mui/material";
+import { Alert, Button } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { EditorialCheckbox } from "../../../../components/EditorialBooleanControls";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import type { DiagramField } from "../../../library/domain/document";
 import { canIncrement, getDialect } from "../../domain/dialects";
@@ -51,18 +52,13 @@ export default function FieldProperties({ field, database, update, edit, remove 
         helperText={t("structure.check_hint")} slotProps={{ htmlInput: { maxLength: 4_096 } }}
         onChange={(event) => setCheck(event.target.value)} />
       <EditorPopoverFlags>
-        <FormControlLabel label={t("unique")} control={
-          <Checkbox checked={unique} name="unique" onChange={(_, checked) => setUnique(checked)} size="small" />
-        } />
+        <legend>{t("field_properties")}</legend>
+        <EditorialCheckbox list label={t("unique")} checked={unique} name="unique" onChange={setUnique} />
         {(incrementAvailable || base.increment) && (
-          <FormControlLabel label={t("increment")} control={
-            <Checkbox checked={increment} name="increment" onChange={(_, checked) => setIncrement(checked)} size="small" />
-          } />
+          <EditorialCheckbox list label={t("increment")} checked={increment} name="increment" onChange={setIncrement} />
         )}
         {arraysAvailable && (
-          <FormControlLabel label={t("array")} control={
-            <Checkbox checked={array} name="array" onChange={(_, checked) => setArray(checked)} size="small" />
-          } />
+          <EditorialCheckbox list label={t("array")} checked={array} name="array" onChange={setArray} />
         )}
       </EditorPopoverFlags>
       <EditorialTextField size="small" label={t("comment")} name="comment" value={comment} multiline minRows={2} maxRows={6}

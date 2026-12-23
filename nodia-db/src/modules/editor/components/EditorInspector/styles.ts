@@ -391,18 +391,17 @@ export const EditorPopoverForm = styled("form")(({ theme }) => ({
   "& .MuiOutlinedInput-root": { backgroundColor: theme.palette.action.hover },
 }));
 
-export const EditorPopoverFlags = styled("div")(({ theme }) => ({
+export const EditorPopoverFlags = styled("fieldset")(({ theme }) => ({
   display: "grid",
-  border: "1px solid " + theme.palette.divider,
-  borderRadius: theme.spacing(0.75),
-  paddingInline: theme.spacing(1),
-  "& .MuiFormControlLabel-root": {
-    flexDirection: "row-reverse",
-    justifyContent: "space-between",
-    margin: 0,
-    "&:not(:last-of-type)": { borderBlockEnd: "1px solid " + theme.palette.divider },
+  border: 0,
+  minInlineSize: 0,
+  margin: 0,
+  padding: 0,
+  "& > legend": {
+    ...theme.typography.subtitle2,
+    padding: 0,
+    marginBlockEnd: theme.spacing(0.25),
   },
-  "& .MuiFormControlLabel-label": { fontSize: theme.typography.pxToRem(13) },
 }));
 
 export const EditorPopoverActions = styled("div")(({ theme }) => ({

@@ -5,15 +5,14 @@ import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import FormControlLabel from "@mui/material/FormControlLabel";
 import Stack from "@mui/material/Stack";
-import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router";
 import { sileo } from "sileo";
+import { EditorialSwitch } from "../../../../components/EditorialBooleanControls";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import { DialogSection, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
 import { WorkspaceGrid } from "../../../../components/WorkspaceGrid/styles";
@@ -217,8 +216,8 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
                 {resource?.source === "folder" && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
                   {t("file_name")} · <bdi>{resource.filename}</bdi>
                 </Typography>}
-                <FormControlLabel sx={{ minHeight: 44, alignSelf: "flex-start", m: 0 }} label={t("library:autosave")}
-                  control={<Switch checked={storage.autosave} disabled={storage.busy} onChange={(_, checked) => storage.changeAutosave(checked)} />} />
+                <EditorialSwitch label={t("library:autosave")} checked={storage.autosave} disabled={storage.busy}
+                  onChange={storage.changeAutosave} />
               </DialogSection>
               {detailsOpen && writeAlert}
             </WorkspaceDialog>

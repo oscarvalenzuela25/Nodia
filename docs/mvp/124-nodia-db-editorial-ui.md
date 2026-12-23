@@ -8,9 +8,9 @@ El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en 
 tipográfica se limitó a la portada y pasó su comparación con el build
 anterior. Los botones de 02.1, los iconos y ayudas de 02.2 y los
 campos de 02.3 pasaron la revisión local. Los selects de 02.4,
-ChoiceCards y los iconos de motor de 02.5 tienen QA visual y
-de rendimiento registrado. **Siguiente componente** · 02.6,
-FormFlag, checkbox y switch.
+las tarjetas de 02.5 y los controles booleanos de 02.6 tienen QA
+visual y de rendimiento registrado. **Siguiente componente** ·
+02.7, FormColor y TableColorPicker.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
@@ -200,6 +200,15 @@ Las alternativas de almacenamiento forman filas que permiten
 envolver sus nombres y explicaciones. DatabaseEngineIcon mantiene
 los SVG locales en una caja fija y usa un símbolo genérico para
 motores sin marca incorporada.
+
+En 02.6, [los controles booleanos](../../nodia-db/src/components/EditorialBooleanControls.tsx)
+comparten etiqueta pulsable, borde fino y contorno de foco. Las
+propiedades de un campo y la selección de tablas usan casillas.
+Opciones del lienzo, guardado automático y la inclusión de NULL
+usan interruptores con el indicador a la derecha. La lista de
+tablas usa una fila ligera por casilla. Los controles toman Tab
+y Espacio del navegador y la vista previa conserva el borrador
+hasta Aplicar donde el flujo lo requiere.
 
 <a id="db-archivo"></a>
 
@@ -461,7 +470,8 @@ primer pendiente verificable.
 - [x] DB-UI-02.3 · Verificar campos, recuperación y coste de edición. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-023--campos-de-texto-y-recuperación).
 - [x] DB-UI-02.4 · Verificar selects, foco, opciones largas y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-024--selects-simples-y-múltiples).
 - [x] DB-UI-02.5 · Verificar ChoiceCards, iconos de motor, teclado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-025--choicecards-e-iconos-de-motor).
-- [ ] DB-UI-02.6 a 02.12 · Verificar casillas, switches y las demás filas de controles y capas.
+- [x] DB-UI-02.6 · Verificar FormFlag, casillas e interruptores con teclado, guardado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-026--formflag-checkbox-y-switch).
+- [ ] DB-UI-02.7 a 02.12 · Verificar FormColor, TableColorPicker y las demás filas de controles y capas.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.

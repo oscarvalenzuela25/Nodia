@@ -3,9 +3,10 @@ import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import SettingsOutlined from "@mui/icons-material/SettingsOutlined";
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
-import { Alert, Autocomplete, Box, Chip, FormControlLabel, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
+import { Alert, Autocomplete, Box, Chip, MenuItem, Stack, TextField, Typography } from "@mui/material";
 import { useMemo, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { EditorialSwitch } from "../../../../components/EditorialBooleanControls";
 import EditorialSelectField from "../../../../components/EditorialSelectField";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import { DialogSection } from "../../../../components/WorkspaceDialog";
@@ -40,12 +41,9 @@ export function OptionsPanel({ value, onChange, close }: {
     <EditorDialog title={t("options")} icon={<SettingsOutlined />} onClose={close} onSubmit={submit}>
       <DialogSection title={t("canvas_interaction")}>
         <FormColumns>
-          <FormControlLabel label={t("snap")} sx={{ minHeight: 44, m: 0 }}
-            control={<Switch checked={next.snap} onChange={(_, snap) => setNext({ ...next, snap })} />} />
-          <FormControlLabel label={t("show_grid")} sx={{ minHeight: 44, m: 0 }}
-            control={<Switch checked={next.showGrid} onChange={(_, showGrid) => setNext({ ...next, showGrid })} />} />
-          <FormControlLabel label={t("multi_select")} sx={{ minHeight: 44, m: 0 }}
-            control={<Switch checked={next.multiSelect} onChange={(_, multiSelect) => setNext({ ...next, multiSelect })} />} />
+          <EditorialSwitch label={t("snap")} checked={next.snap} onChange={(snap) => setNext({ ...next, snap })} />
+          <EditorialSwitch label={t("show_grid")} checked={next.showGrid} onChange={(showGrid) => setNext({ ...next, showGrid })} />
+          <EditorialSwitch label={t("multi_select")} checked={next.multiSelect} onChange={(multiSelect) => setNext({ ...next, multiSelect })} />
         </FormColumns>
       </DialogSection>
       <DialogSection>
@@ -55,8 +53,7 @@ export function OptionsPanel({ value, onChange, close }: {
           </Typography>
           <FormColumns>
             {visibleDetails.map(([key, label]) => (
-              <FormControlLabel key={key} label={t(label)} sx={{ minHeight: 44, m: 0 }}
-                control={<Switch checked={next[key]} onChange={(_, checked) => setNext({ ...next, [key]: checked })} />} />
+              <EditorialSwitch key={key} label={t(label)} checked={next[key]} onChange={(checked) => setNext({ ...next, [key]: checked })} />
             ))}
           </FormColumns>
         </Stack>

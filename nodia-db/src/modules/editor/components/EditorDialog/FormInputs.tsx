@@ -1,11 +1,12 @@
-import { Checkbox, InputAdornment, type OutlinedTextFieldProps } from "@mui/material";
+import { InputAdornment, type OutlinedTextFieldProps } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { Controller, useController, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { EditorialCheckbox } from "../../../../components/EditorialBooleanControls";
 import EditorialSelectField from "../../../../components/EditorialSelectField";
 import EditorialTextField from "../../../../components/EditorialTextField";
 import { nativeColor } from "./nativeColor";
-import { ColorSwatch, EditorTextField, FlagLabel } from "./styles";
+import { ColorSwatch, EditorTextField } from "./styles";
 
 type InputName<T extends FieldValues> = { control: Control<T>; name: FieldPath<T>; label: string };
 
@@ -61,10 +62,8 @@ export function FormColor<T extends FieldValues>({ control, name, label }: Input
 export function FormFlag<T extends FieldValues>({ control, name, label }: InputName<T>) {
   return (
     <Controller control={control} name={name} render={({ field }) => (
-      <FlagLabel label={label} control={
-        <Checkbox checked={Boolean(field.value)} onChange={(_, checked) => field.onChange(checked)}
-          onBlur={field.onBlur} name={field.name} slotProps={{ input: { ref: field.ref } }} />
-      } />
+      <EditorialCheckbox label={label} checked={Boolean(field.value)} disabled={field.disabled} onChange={field.onChange}
+        onBlur={field.onBlur} name={field.name} ref={field.ref} />
     )} />
   );
 }

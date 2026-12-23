@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · casillas e interruptores, 2026-12-22.** La fila
+02.6 alinea los booleanos con Portafolio. Se verificaron foco,
+teclado, cancelación, cuadrícula, guardado automático y
+bloqueo durante una escritura. El generador redujo el DOM de
+la selección de tablas y mejoró los tiempos de cambiar una
+casilla y quitar toda la selección.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-026--formflag-checkbox-y-switch).
+
 **Nodia DB · ChoiceCards e iconos de motor, 2026-12-22.** La fila
 02.5 integra radios visibles, retícula de motores y filas de
 destino con texto adaptable. Se verificaron teclado, estados

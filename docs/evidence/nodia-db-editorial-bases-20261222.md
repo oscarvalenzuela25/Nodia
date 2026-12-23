@@ -451,3 +451,71 @@ mientras la apertura total fue de 723 y 781 ms. El coste de
 apertura densa sigue registrado para la fila de rendimiento del
 lienzo. Las mediciones están en `perf.json`,
 `perf-diagnostic.json` y `perf-profile.json` de la carpeta de QA.
+
+## DB-UI-02.6 · FormFlag, checkbox y switch
+
+Base `9f5a45a34` en el puerto 4186 y candidato en 4185.
+El candidato sirve `index-Cw9gLaa8.js` y
+`WorkspacePage-Du0zcdXZ.js`.
+Se adaptó el tratamiento del filtro de [Portafolio](https://portfolio.nodia-tools.cv/)
+a los booleanos de Nodia DB. Las etiquetas son pulsables en
+todo el control, el borde mide un píxel y el radio es de
+2,4 px. La casilla nativa conserva su marca. El interruptor
+combina el color activo con el desplazamiento del indicador
+16 px. El foco de teclado dibuja un contorno de 2 px en la
+etiqueta. Las filas de tablas del generador usan una casilla
+nativa con separación baja y foco dentro de la lista.
+
+Chrome verificó PK, nulabilidad y Único con teclado y toque
+emulado. Espacio cambió el control con la cámara en reposo.
+Cancelar conservó el modelo. Aplicar Único y reabrir después
+del autoguardado mantuvo la selección. Arreglo apareció en
+PostgreSQL y Sin signo en MySQL. En Opciones del lienzo,
+Cancelar conservó la cuadrícula y Aplicar persistió su cambio
+al recargar. Se verificó el efecto de Incluir NULL y el bloqueo
+de Generar con una selección vacía en la interfaz de datos de
+prueba.
+
+En Detalles del diagrama se alternó Guardado automático, se
+recargó la preferencia y se demoró la notificación de una
+transacción de IndexedDB en un perfil desechable. Mientras el
+guardado estuvo pendiente, el interruptor deshabilitado conservó
+su valor y su etiqueta siguió legible. Se comprobó el bloqueo
+con el valor activo e inactivo. Liberar la transacción restauró
+la interacción y confirmó el nombre guardado.
+
+Los cuatro perfiles de Chrome fueron 320, 390, 600 y 1440 px,
+con el preset Nodia en claro y oscuro y en ambos idiomas.
+La topbar de Inicio coincidió píxel a píxel con la base. Firefox
+162 y WebKit 27.2 repitieron el foco por Tab y la activación con
+Espacio a 390 × 675. Chrome verificó también el interruptor
+activo y bloqueado con colores forzados. Las capturas están
+en `output/editorial-db/flags-qa/`. Pasaron la instalación desde
+lockfile, tipos, lint, las 257 pruebas, build y verificación
+del artefacto estático.
+
+En gzip nivel 9, `index` pasó de 76.856 a 76.867 bytes,
+`WorkspacePage` de 155.097 a 154.891 y `FormatDialogs`
+de 11.999 a 11.660. El chunk compartido que incluía
+`importPlan` pasó de 28.116 a 27.449 bytes y el build
+candidato lo nombró `EditorialBooleanControls`.
+
+En Chrome 159.0.8154.113 se alternaron cinco pasadas por build
+y perfil, con una pasada de calentamiento y caché HTTP
+desactivada. Se midió desde la tecla hasta el resultado
+observable y dos cuadros. Las opciones y la selección de datos
+de prueba se probaron sin aplicar cambios al diagrama.
+
+| Tablas y ancho | Abrir Opciones (ms) | Cambiar cuadrícula (ms) | Abrir generador (ms) | Cambiar una casilla (ms) | Quitar toda la selección (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 100 · 1440 px | 144 → 147 | 31 → 21 | 173 → 151 | 33 → 22 | 43 → 31 |
+| 500 · 1440 px | 647 → 666 | 40 → 32 | 794 → 690 | 134 → 73 | 189 → 81 |
+| 500 · 390 px | 642 → 641 | 61 → 28 | 709 → 670 | 117 → 57 | 131 → 76 |
+
+Los pares son medianas de base y candidato. La lista con 500
+tablas pasó de 3.501 a 2.000 elementos DOM. Se conservaron
+el conteo de tablas visibles y el zoom correspondiente a cada
+perfil. La apertura de Opciones con 500 tablas en escritorio
+se solapó entre 619–695 ms y 585–705 ms. La apertura del
+generador llegó a 995 ms en una pasada del candidato. Se
+conservaron las 30 muestras en `output/editorial-db/flags-qa/perf.json`.

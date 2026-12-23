@@ -1,9 +1,10 @@
 import DatasetOutlined from "@mui/icons-material/DatasetOutlined";
 import PreviewOutlined from "@mui/icons-material/PreviewOutlined";
-import { Alert, Button, Checkbox, FormControlLabel, FormGroup, MenuItem, Stack, Switch, Typography } from "@mui/material";
+import { Alert, Button, MenuItem, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
+import { EditorialCheckbox, EditorialSwitch } from "../../../components/EditorialBooleanControls";
 import EditorialSelectField from "../../../components/EditorialSelectField";
 import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import { download, portableName } from "../../library/application/download";
@@ -117,8 +118,8 @@ export default function SeedDialog({ document, onClose }: { document: DiagramDoc
                   {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
                 </EditorialSelectField>
               )}
-              <FormControlLabel sx={{ minHeight: 44, mx: 0 }} label={t("include_nulls")}
-                control={<Switch checked={includeNulls} onChange={(_, checked) => { reset(); setIncludeNulls(checked); }} />} />
+              <EditorialSwitch label={t("include_nulls")} checked={includeNulls}
+                onChange={(checked) => { reset(); setIncludeNulls(checked); }} />
             </FormatRow>
           </Stack>
         </FormatArea>
@@ -132,13 +133,11 @@ export default function SeedDialog({ document, onClose }: { document: DiagramDoc
               <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set()); }}>{t("select_none")}</Button>
             </Stack>
             <FormatScroll role="region" tabIndex={0} aria-label={t("table_selection")} sx={{ maxBlockSize: 180, py: 0.5 }}>
-              <FormGroup>
-                {tables.map((table) => (
-                  <FormControlLabel key={JSON.stringify(table.id)} sx={{ minHeight: 44, mx: 0, overflowWrap: "anywhere" }}
-                    label={<bdi>{typeof table.schemaName === "string" && table.schemaName ? table.schemaName + "." : ""}{table.name}</bdi>}
-                    control={<Checkbox checked={selection.has(table.id)} onChange={(_, checked) => select(table.id, checked)} />} />
-                ))}
-              </FormGroup>
+              {tables.map((table) => (
+                <EditorialCheckbox list key={JSON.stringify(table.id)} checked={selection.has(table.id)}
+                  label={<bdi>{typeof table.schemaName === "string" && table.schemaName ? table.schemaName + "." : ""}{table.name}</bdi>}
+                  onChange={(checked) => select(table.id, checked)} />
+              ))}
             </FormatScroll>
           </Stack>
         </DialogSection>
