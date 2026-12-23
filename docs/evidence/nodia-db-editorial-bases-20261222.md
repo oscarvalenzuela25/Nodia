@@ -374,3 +374,80 @@ La vista y el conteo de tablas permanecieron estables en cada
 perfil. Las 30 muestras crudas se guardaron en
 `output/editorial-db/selects-qa/perf.json`. La ronda inicial
 se conserva en `perf-initial.json` en esa misma carpeta.
+
+## DB-UI-02.5 · ChoiceCards e iconos de motor
+
+Base `cc77da7ba` en el puerto 4186 y candidato en 4185.
+El candidato sirve `index-CTHtDSnD.js` y
+`WorkspacePage-C3T3bN41.js`.
+
+Las tarjetas adaptan el borde de 2,4 px y el acento del filtro de
+[Portafolio](https://portfolio.nodia-tools.cv/). El radio nativo
+es visible y dibuja la marca de selección. La tarjeta completa
+activa el radio y muestra el contorno de foco. Los motores
+ocupan dos columnas a 320 y 390 px y tres a 600 y 1440 px.
+El destino conserva una fila por opción. Su nombre y descripción
+envuelven dentro de la columna de texto y el destino deshabilitado
+mantiene su explicación legible.
+
+Los cinco logotipos se cargan desde SVG locales en cajas de
+26 × 26 px. Genérico presenta el glifo de almacenamiento dentro
+de la misma caja. La ficha del documento conserva la caja de
+18 × 18 px. La topbar de Inicio coincidió píxel a píxel con la
+base en los cuatro perfiles de Chrome, en claro y oscuro y en ES
+y EN.
+
+Se comprobó el foco con Tab, la selección con flechas y Espacio,
+y el clic o toque en el área libre de la etiqueta. El destino
+local sin soporte de carpetas conservó su descripción, quedó
+fuera del recorrido por teclado y mantuvo seleccionado Navegador
+al tocarlo. En Firefox y WebKit se repitió el recorrido principal
+a 390 × 675. WebKit detiene las flechas en el último motor,
+igual que el build base.
+
+En Chrome se creó y reabrió un documento PostgreSQL en el
+navegador. Para comprobar el destino local se usó una carpeta
+aislada del navegador con un nombre largo, devuelta al formulario
+desde el selector simulado. El nombre se leyó completo y el JSON
+guardado conservó el título y el motor después de recargar. El
+tacto se emuló en el navegador. Las capturas se conservaron
+en `output/editorial-db/choices-qa/`. Pasaron la instalación
+desde lockfile, los tipos, el lint, las 255 pruebas, el build
+y la validación del artefacto.
+
+En gzip nivel 9, `index` pasó de 76.857 a 76.856 bytes,
+`WorkspacePage` de 155.045 a 155.097, `FormatDialogs` de
+12.000 a 11.999 e `importPlan` de 28.287 a 28.116.
+
+Chrome 159.0.8154.113 en Windows. Cinco pasadas por build y
+perfil, alternando el orden tras un calentamiento y con la caché
+HTTP desactivada. Se midió desde la tecla hasta el resultado
+observable y dos cuadros. En Inicio el resultado fue el
+formulario con los logotipos decodificados. En el editor se
+midieron los radios de Importar esquema, el cambio de JSON a DBML
+y el cambio de archivo a texto. Cada recorrido conservó el zoom
+y el conteo de tablas y canceló la importación antes de aplicarla.
+
+| Caso | Apertura (ms) | Motor o formato (ms) | Archivo a texto (ms) |
+| --- | ---: | ---: | ---: |
+| Crear · 1440 px | 23 → 23 | 13 → 13 | — |
+| Importar · 100 tablas · 1440 px | 153 → 164 | 30 → 21 | 35 → 21 |
+| Importar · 500 tablas · 1440 px | 688 → 745 | 46 → 73 | 37 → 34 |
+| Importar · 500 tablas · 390 px | 693 → 695 | 61 → 78 | 37 → 33 |
+
+Los pares son medianas de base y candidato. Con 500 tablas, los
+rangos de apertura se solaparon en ambas anchuras. El candidato
+tuvo una mediana superior en escritorio y episodios de más de
+800 ms en móvil. Se repitió el ensayo con contadores de Chrome
+para distinguir la actividad de JavaScript, estilos y layout.
+El recálculo de estilos al abrir en escritorio pasó de 7 a
+6 ms de mediana y el layout se mantuvo en 1 ms. Elegir el
+formato consumió 4 ms de JavaScript en ambos builds de escritorio.
+La apertura completa siguió dominada por actividad de JavaScript.
+Una tercera pasada con el orden inicial invertido y muestreo CPU
+registró el render de nodos y campos del lienzo en ambos builds.
+En esa pasada, la mediana de JavaScript fue de 559 y 551 ms
+mientras la apertura total fue de 723 y 781 ms. El coste de
+apertura densa sigue registrado para la fila de rendimiento del
+lienzo. Las mediciones están en `perf.json`,
+`perf-diagnostic.json` y `perf-profile.json` de la carpeta de QA.

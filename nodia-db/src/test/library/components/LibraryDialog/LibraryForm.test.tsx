@@ -35,6 +35,28 @@ it("shows distinct offline artwork beside the named engine options", async () =>
   expect(new Set(sources).size).toBe(engines.length);
 });
 
+it("keeps an unavailable destination explained and skips it with the radio keys", async () => {
+  const translations = await testTranslations();
+  const user = userEvent.setup();
+  render(<I18nextProvider i18n={translations}>
+    <LibraryForm mode="create" initial={{ name: "Field journal", database: "generic", destination: "browser", filename: "" }}
+      busy={false} error={null} warning={null} onCancel={vi.fn()} onSave={vi.fn()} />
+  </I18nextProvider>);
+
+  const browser = screen.getByRole("radio", { name: library.browser_storage });
+  const local = screen.getByRole("radio", { name: library.local_file });
+  expect(local).toBeDisabled();
+  expect(local).toHaveAccessibleDescription(library.folder_unavailable);
+  await user.click(screen.getByText(library.local_file));
+  expect(browser).toBeChecked();
+
+  await user.click(screen.getByText(library.browser_storage));
+  await user.keyboard("{ArrowDown}");
+  expect(browser).toHaveFocus();
+  expect(browser).toBeChecked();
+  expect(local).not.toBeChecked();
+});
+
 it("dismisses the close hint before closing the creation dialog", async () => {
   const translations = await testTranslations();
   const cancel = vi.fn();

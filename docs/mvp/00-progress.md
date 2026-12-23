@@ -1,5 +1,13 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · ChoiceCards e iconos de motor, 2026-12-22.** La fila
+02.5 integra radios visibles, retícula de motores y filas de
+destino con texto adaptable. Se verificaron teclado, estados
+deshabilitados, carpeta de nombre largo y los iconos locales.
+El QA registró tiempos de selección y apertura con 100 y 500
+tablas y la variación del importador en el editor denso.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-025--choicecards-e-iconos-de-motor).
+
 **Nodia DB · selects, 2026-12-22.** La fila 02.4 integra contorno
 editorial, opciones largas con reflujo y selección visible. Se
 verificaron teclado, foco, orden persistido y límites de la lista.

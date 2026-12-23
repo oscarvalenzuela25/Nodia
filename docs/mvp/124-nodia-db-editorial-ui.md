@@ -7,9 +7,10 @@ El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en 
 **Avance local** · Línea base medida con 100 y 500 tablas. La activación
 tipográfica se limitó a la portada y pasó su comparación con el build
 anterior. Los botones de 02.1, los iconos y ayudas de 02.2 y los
-campos de 02.3 pasaron la revisión local. Los selects de 02.4
-pasaron la comparación visual y de rendimiento. **Siguiente
-componente** · 02.5, ChoiceCards e iconos de motor.
+campos de 02.3 pasaron la revisión local. Los selects de 02.4,
+ChoiceCards y los iconos de motor de 02.5 tienen QA visual y
+de rendimiento registrado. **Siguiente componente** · 02.6,
+FormFlag, checkbox y switch.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
@@ -190,6 +191,15 @@ selección. Los índices y la herencia presentan nombres en el orden
 de elección. La lista usa el foco y los comandos de MUI. Mientras
 está abierta, sigue al disparador cuando se desplaza su contenedor
 y limita su tamaño al espacio de la ventana.
+
+En 02.5, ChoiceCards conserva la agrupación nativa con `fieldset`,
+`legend` y radios. Cada etiqueta completa activa la opción y la
+tarjeta muestra su foco. Los motores se distribuyen en una
+retícula con espacio reservado para el distintivo y el radio.
+Las alternativas de almacenamiento forman filas que permiten
+envolver sus nombres y explicaciones. DatabaseEngineIcon mantiene
+los SVG locales en una caja fija y usa un símbolo genérico para
+motores sin marca incorporada.
 
 <a id="db-archivo"></a>
 
@@ -450,7 +460,8 @@ primer pendiente verificable.
 - [x] DB-UI-02.2 · Verificar iconos de acción y ayudas de diálogo, biblioteca y editor en laboratorio.
 - [x] DB-UI-02.3 · Verificar campos, recuperación y coste de edición. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-023--campos-de-texto-y-recuperación).
 - [x] DB-UI-02.4 · Verificar selects, foco, opciones largas y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-024--selects-simples-y-múltiples).
-- [ ] DB-UI-02.5 a 02.12 · Verificar ChoiceCards y las demás filas de controles y capas.
+- [x] DB-UI-02.5 · Verificar ChoiceCards, iconos de motor, teclado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-025--choicecards-e-iconos-de-motor).
+- [ ] DB-UI-02.6 a 02.12 · Verificar casillas, switches y las demás filas de controles y capas.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.

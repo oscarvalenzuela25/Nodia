@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 24,
+  "revision": 25,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -178,3 +178,4 @@ al formato anterior en los casos de traslado.
 | 22 | [Iconos y tooltips](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-022--iconos-y-tooltips) | Se ajustan las áreas activas, el foco y la prioridad de Escape. Los conceptos, las operaciones, los permisos y la interpretación de los resultados se mantienen. |
 | 23 | [Campos y recuperación](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-023--campos-de-texto-y-recuperación) | El formulario local señala el valor que exige corrección y conserva el borrador. La validación de tamaño usa las reglas del motor. Las operaciones del editor y las capacidades registradas para NodiaAI conservan su alcance. |
 | 24 | [Selects y teclado](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-024--selects-simples-y-múltiples) | Rendimiento y presentación verificados en la interfaz local. La opción histórica y el orden de los nombres seleccionados conservan su significado para el documento. Las capacidades registradas para NodiaAI conservan su alcance. |
+| 25 | [Tarjetas e iconos de motor](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-025--choicecards-e-iconos-de-motor) | Los radios y sus leyendas presentan los motores y destinos disponibles. Se verificaron el almacenamiento local y la reapertura en el navegador. Las capacidades registradas para NodiaAI conservan su alcance. |

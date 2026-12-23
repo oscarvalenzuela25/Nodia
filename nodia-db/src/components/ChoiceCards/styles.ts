@@ -7,91 +7,89 @@ export const Legend = styled("legend")(({ theme }) => ({
   padding: 0,
   marginBlockEnd: theme.spacing(1),
   color: theme.palette.text.primary,
+  overflowWrap: "anywhere",
 }));
 
 export const CardGrid = styled("div")(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 6.75rem), 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, max(6.5rem, 27%)), 1fr))",
   gap: theme.spacing(1),
-  "&[data-layout='rows']": {
-    gridTemplateColumns: "minmax(0, 1fr)",
-    "& label": {
-      display: "grid",
-      gridTemplateColumns: "auto minmax(0, 1fr) auto",
-      alignItems: "center",
-      textAlign: "start",
-      "& > :last-child": { position: "static" },
-    },
-  },
+  "&[data-layout='rows']": { gridTemplateColumns: "minmax(0, 1fr)" },
 }));
 
-export const RadioInput = styled("input")({
-  position: "absolute",
-  inlineSize: 1,
-  blockSize: 1,
-  clipPath: "inset(50%)",
-  overflow: "hidden",
-});
+export const RadioInput = styled("input")(({ theme }) => ({
+  gridArea: "indicator",
+  inlineSize: 16,
+  blockSize: 16,
+  margin: 0,
+  accentColor: theme.palette.primary.main,
+  cursor: "inherit",
+}));
 
 export const Card = styled("label")(({ theme }) => ({
-  "--choice-accent": theme.palette.primary.main,
-  position: "relative",
-  display: "flex",
-  flexDirection: "column",
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) auto",
+  gridTemplateAreas: '"icon indicator" "label label"',
   alignItems: "center",
-  justifyContent: "center",
-  textAlign: "center",
+  alignContent: "start",
   minBlockSize: 72,
   minInlineSize: 0,
-  gap: theme.spacing(0.75),
+  gap: theme.spacing(0.75, 1),
   padding: theme.spacing(1.25),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.5),
+  border: `1px solid ${alpha(theme.palette.text.primary, 0.43)}`,
+  borderRadius: "0.15rem",
   backgroundColor: theme.palette.background.paper,
   cursor: "pointer",
-  "&[data-selected='true']": {
-    borderColor: "var(--choice-accent)",
-    backgroundColor: alpha(theme.palette.primary.main, 0.09),
+  "[data-layout='rows'] &": {
+    minBlockSize: 44,
+    alignContent: "center",
+    gridTemplateColumns: "auto minmax(0, 1fr) auto",
+    gridTemplateAreas: '"icon label indicator"',
   },
-  "&[data-disabled='true']": { cursor: "default", opacity: 0.55 },
+  "&&:not(:has([data-choice-icon]))": {
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    gridTemplateAreas: '"label indicator"',
+  },
+  "&:has(input:checked)": {
+    borderColor: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.08),
+  },
+  "&:has(input:disabled)": {
+    cursor: "default",
+    borderColor: theme.palette.divider,
+    backgroundColor: alpha(theme.palette.text.primary, 0.035),
+    color: theme.palette.text.secondary,
+  },
   "@media (hover: hover)": {
-    "&:hover:not([data-disabled='true'])": { borderColor: "var(--choice-accent)" },
+    "&:hover:has(input:enabled)": { borderColor: theme.palette.primary.main },
   },
-  "&:has(input:focus-visible)": { outline: "2px solid var(--choice-accent)", outlineOffset: 2 },
+  "&:has(input:focus-visible)": {
+    outline: `2px solid ${theme.palette.primary.main}`,
+    outlineOffset: 2,
+    "& input": { outline: "none" },
+  },
   "@media (forced-colors: active)": {
-    "&[data-selected='true']": { borderColor: "Highlight" },
+    "&:has(input:checked)": { borderColor: "Highlight" },
     "&:has(input:focus-visible)": { outlineColor: "Highlight" },
   },
 }));
 
 export const CardIcon = styled("span")(({ theme }) => ({
+  gridArea: "icon",
   display: "grid",
   placeItems: "center",
-  inlineSize: 34,
-  blockSize: 34,
-  borderRadius: theme.spacing(1),
-  backgroundColor: alpha(theme.palette.primary.main, 0.1),
-  color: "var(--choice-accent)",
-  "& svg": { fontSize: 19 },
+  inlineSize: 26,
+  blockSize: 26,
+  color: theme.palette.text.secondary,
 }));
 
 export const CardLabel = styled("span")(({ theme }) => ({
   ...theme.typography.body2,
+  gridArea: "label",
   display: "grid",
   gap: theme.spacing(0.25),
   minInlineSize: 0,
   overflowWrap: "anywhere",
-  fontWeight: 700,
-  "& .choice-description": { ...theme.typography.caption, color: theme.palette.text.secondary },
-}));
-
-export const CheckedIcon = styled("span")(({ theme }) => ({
-  position: "absolute",
-  display: "flex",
-  insetBlockStart: theme.spacing(0.75),
-  insetInlineEnd: theme.spacing(0.75),
-  color: theme.palette.text.secondary,
-  pointerEvents: "none",
-  "& svg": { fontSize: 16 },
-  "[data-selected='true'] &": { color: "var(--choice-accent)" },
+  fontWeight: 600,
+  "& .choice-description": { ...theme.typography.caption, color: theme.palette.text.secondary, lineHeight: 1.4 },
 }));

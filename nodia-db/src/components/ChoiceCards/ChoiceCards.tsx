@@ -1,7 +1,5 @@
 import { useId, type ReactNode } from "react";
-import CheckCircleOutlined from "@mui/icons-material/CheckCircleOutlined";
-import RadioButtonUncheckedOutlined from "@mui/icons-material/RadioButtonUncheckedOutlined";
-import { Card, CardGrid, CardIcon, CardLabel, CheckedIcon, Fieldset, Legend, RadioInput } from "./styles";
+import { Card, CardGrid, CardIcon, CardLabel, Fieldset, Legend, RadioInput } from "./styles";
 
 interface Choice<T extends string> {
   value: T;
@@ -30,21 +28,19 @@ export default function ChoiceCards<T extends string>({
     <Fieldset disabled={disabled}>
       <Legend>{legend}</Legend>
       <CardGrid data-layout={layout}>
-        {options.map((option) => {
-          const key = id + "-" + option.value;
-          const selected = option.value === value;
+        {options.map((option, index) => {
+          const key = `${id}-${index}`;
           return (
-            <Card key={option.value} htmlFor={key} data-selected={selected} data-disabled={disabled || option.disabled}>
-              <RadioInput id={key} type="radio" name={name} value={option.value} checked={selected}
+            <Card key={option.value} htmlFor={key}>
+              <RadioInput id={key} type="radio" name={name} value={option.value} checked={option.value === value}
                 disabled={option.disabled} aria-labelledby={key + "-label"}
                 aria-describedby={option.description ? key + "-description" : undefined}
                 onBlur={onBlur} onChange={() => onChange(option.value)} />
-              {option.icon && <CardIcon aria-hidden>{option.icon}</CardIcon>}
+              {option.icon && <CardIcon data-choice-icon aria-hidden>{option.icon}</CardIcon>}
               <CardLabel>
                 <span id={key + "-label"}>{option.label}</span>
                 {option.description && <span className="choice-description" id={key + "-description"}>{option.description}</span>}
               </CardLabel>
-              <CheckedIcon aria-hidden>{selected ? <CheckCircleOutlined /> : <RadioButtonUncheckedOutlined />}</CheckedIcon>
             </Card>
           );
         })}
