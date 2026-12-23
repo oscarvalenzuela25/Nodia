@@ -33,24 +33,27 @@ export function TextPreview({ text }: { text: string }) {
       <FormatScroll aria-labelledby={label} aria-describedby={truncated ? hint : undefined} role="region" tabIndex={0} dir="ltr">
         <Box component="pre" sx={{ m: 0, fontSize: "0.8125rem", lineHeight: 1.6, tabSize: 2 }}>{text.slice(0, maxPreview)}</Box>
       </FormatScroll>
-      {truncated && <Typography id={hint} variant="caption" color="text.secondary">{t("preview_truncated")}</Typography>}
+      <Typography id={hint} hidden={!truncated} variant="caption" color="text.secondary">{t("preview_truncated")}</Typography>
     </Stack>
   );
 }
 
-export function OutputActions({ copy, copyPending, download }: {
+export function OutputActions({ copy, copyPending, download, hidden }: {
   copy?: () => void;
   copyPending?: boolean;
   download: () => void;
+  hidden?: boolean;
 }) {
   const { t } = useTranslation("formats");
   return (
     <>
-      {copy && <Button variant="outlined" aria-disabled={copyPending || undefined}
+      {copy && <Button variant="outlined" hidden={hidden} style={hidden ? { display: "none" } : undefined}
+        aria-disabled={copyPending || undefined}
         sx={{ "&[aria-disabled=true]": { color: "text.secondary", cursor: "wait" } }}
         onClick={() => { if (!copyPending) copy(); }}
         startIcon={<ContentCopyOutlined aria-hidden />}>{t("copy")}</Button>}
-      <Button variant="contained" onClick={download} startIcon={<DownloadOutlined aria-hidden />}>{t("download")}</Button>
+      <Button variant="contained" hidden={hidden} style={hidden ? { display: "none" } : undefined}
+        onClick={download} startIcon={<DownloadOutlined aria-hidden />}>{t("download")}</Button>
     </>
   );
 }

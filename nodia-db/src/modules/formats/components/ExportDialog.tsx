@@ -50,6 +50,7 @@ export default function ExportDialog({ document, view, onClose }: {
   const job = useFormatJob();
   const clipboard = useOutputCopy();
   const previewUrl = prepared?.previewUrl;
+  const supportsCopy = exportFormats[format].group !== "visual" || format === "png";
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   function reset() {
@@ -116,11 +117,14 @@ export default function ExportDialog({ document, view, onClose }: {
           <DialogError message={error ? t(error) : undefined} />
           <Button onClick={close}>{t("library:close")}</Button>
           <Button variant={prepared ? "text" : "contained"} aria-disabled={job.busy || undefined} onClick={generate}
-            startIcon={job.busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : <PreviewOutlined aria-hidden />}>
+            startIcon={<>
+              <PreviewOutlined aria-hidden style={job.busy ? { display: "none" } : undefined} />
+              <CircularProgress size={16} color="inherit" aria-hidden style={job.busy ? undefined : { display: "none" }} />
+            </>}>
             {t("prepare_export")}
           </Button>
-          {prepared && <OutputActions download={() => save(prepared)} copyPending={clipboard.pending}
-            copy={prepared.text !== undefined || prepared.blob.type === "image/png" ? () => copy(prepared) : undefined} />}
+          <OutputActions hidden={!prepared} download={() => { if (prepared) save(prepared); }} copyPending={clipboard.pending}
+            copy={supportsCopy ? () => { if (prepared) copy(prepared); } : undefined} />
         </>
       }>
       <DialogSection title={t("export_settings")}>
@@ -149,20 +153,21 @@ export default function ExportDialog({ document, view, onClose }: {
         {format === "dbml" && <EditorialAlert severity="info">{t("dbml_scope")}</EditorialAlert>}
       </DialogSection>
       {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("preparing")}</Typography>}
-      {prepared && (
+      {/* Register preview styles with the dialog, before the worker returns. */}
+      <div hidden={!prepared}>
         <DialogSection>
           <Stack spacing={1.25}>
             <Typography role="status" variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-              <bdi>{prepared.fileName}</bdi>
+              <bdi>{prepared?.fileName}</bdi>
             </Typography>
-            <FormatWarnings warnings={prepared.warnings} />
-            {prepared.text !== undefined && <TextPreview text={prepared.text} />}
-            {prepared.previewUrl && <Box component="img" src={prepared.previewUrl} alt={t("image_preview")}
+            {prepared && <FormatWarnings warnings={prepared.warnings} />}
+            <div hidden={prepared?.text === undefined}><TextPreview text={prepared?.text ?? ""} /></div>
+            {previewUrl && <Box component="img" src={previewUrl} alt={t("image_preview")}
               sx={{ display: "block", maxWidth: "100%", maxHeight: "min(38dvh, 26rem)", objectFit: "contain",
                 alignSelf: "center", borderRadius: 1, border: "1px solid", borderColor: "divider" }} />}
           </Stack>
         </DialogSection>
-      )}
+      </div>
     </WorkspaceDialog>
   );
 }
