@@ -250,7 +250,7 @@ export default function DiagramCanvas({
   }
 
   function nudge(node: CanvasNode, direction: Point, accelerated = false) {
-    if (node.locked) return;
+    if (node.locked || !shortcutsEnabled) return;
     const nodes = selectedKeys.has(nodeKey(node)) ? movable : [node];
     const step = stepSize(accelerated);
     const moves = moveNodes(nodes, node, { x: direction.x * step, y: direction.y * step }, snap);
@@ -261,7 +261,7 @@ export default function DiagramCanvas({
   }
 
   function nudgeResize(node: CanvasNode, direction: Point, accelerated: boolean) {
-    if (node.locked) return;
+    if (node.locked || !shortcutsEnabled) return;
     const step = stepSize(accelerated);
     const next = resizeNode(node, { x: direction.x * step, y: direction.y * step }, snap);
     if (next.width === node.width && next.height === node.height) return;
@@ -468,7 +468,7 @@ export default function DiagramCanvas({
         linkedField={node.kind === "table" && linkStart?.tableId === node.id ? linkStart : null}
         showLinkTargets={linkDraft ? linkDraft.targetTable === key : Boolean(start)}
         linkDragging={Boolean(linkDraft)} foreignKeys={foreignKeys} options={options}
-        moveHintId={shortcutsEnabled ? moveHintId : undefined}
+        moveHintId={moveHintId}
         onSelect={sceneActions.selectNode}
         onOpen={onActivate ? sceneActions.openEntity : undefined}
         onToggleLock={onToggleLock && sceneActions.toggleLock} onToggleCollapse={onToggleCollapse && sceneActions.toggleCollapse}
@@ -572,7 +572,7 @@ export default function DiagramCanvas({
           onZoom={zoom} onFit={fit} onReset={reset} onSearch={onFocusSearch} onToggleConnector={onToggleConnector}
         />
       )}
-      {shortcutsEnabled && <span id={moveHintId} hidden>{t("move_keys")}</span>}
+      <span id={moveHintId} hidden>{t("move_keys")}</span>
       <VisuallyHidden role="status" aria-live="polite">
         <span key={announcement.revision}>{announcement.text}</span>
       </VisuallyHidden>

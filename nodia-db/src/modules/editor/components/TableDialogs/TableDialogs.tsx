@@ -1,11 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import AddOutlined from "@mui/icons-material/AddOutlined";
 import CommentOutlined from "@mui/icons-material/CommentOutlined";
-import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
 import ViewColumnOutlined from "@mui/icons-material/ViewColumnOutlined";
 import VpnKeyOutlined from "@mui/icons-material/VpnKeyOutlined";
-import { Button, MenuItem, Typography } from "@mui/material";
+import { MenuItem, Typography } from "@mui/material";
+import { useMemo } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -19,11 +18,11 @@ import { baseDataType, canIncrement, getDialect } from "../../domain/dialects";
 import { hasName } from "../../domain/schemaUtils";
 import { isFieldSizeValid } from "../../domain/tables";
 import EditorDialog, { FormColor, FormFlag, FormInput } from "../EditorDialog";
+import { AddEntityFormRow, EntityFormRow, EntityFormRows, RemoveEntityFormRow } from "../EditorDialog/EntityFormRows";
 import { colorDraft, schemaName } from "../EditorDialog/formSchema";
 import { FormColumns, FormFlags } from "../EditorDialog/styles";
 
 type DialogActions = { onClose: () => void; commit: (command: EditorCommand) => boolean; error?: string };
-
 
 const tableForm = z.object({
   name: schemaName, comment: z.string().max(20_000),
@@ -120,13 +119,13 @@ export function FieldDialog({ document, table, field, customTypes, onClose, comm
 }) {
   const { t } = useTranslation("editor");
   const dialect = getDialect(document.database);
-  const types = [...new Set([
+  const types = useMemo(() => [...new Set([
     ...dialect.types,
     ...document.content.enums.map(({ name }) => name),
     ...document.content.types.map(({ name }) => name),
     ...customTypes,
     ...(field ? [field.type] : []),
-  ])];
+  ])], [dialect, document.content.enums, document.content.types, customTypes, field]);
   const schema = fieldForm.extend({
     name: schemaName
       .refine((name) => name === field?.name || ![...name].some(isControlCharacter), "errors.invalid-name")
@@ -241,37 +240,34 @@ export function ConstraintDialog({ table, add, onClose, commit, error }: DialogA
           : { indices, uniqueConstraints };
         if (commit({ type: "table.patch", id: table.id, changes })) onClose();
       })(event); }}>
-      {fields.length === 0 && (
-        <DialogSection>
-          <Typography color="text.secondary" variant="body2">{t("structure.no_indexes")}</Typography>
-        </DialogSection>
-      )}
-      {fields.map((item, index) => (
-        <DialogSection key={item.id}>
-          <FormColumns sx={add === "unique_constraint" ? { gridTemplateColumns: "minmax(0, 1fr)" } : undefined}>
-            {add !== "unique_constraint" && (
-              <FormInput control={control} name={`entries.${index}.kind`} select label={t("constraint_kind")}>
-                <MenuItem value="index">{t("index")}</MenuItem>
-                <MenuItem value="unique_index">{t("unique_index")}</MenuItem>
-                {!add && <MenuItem value="unique_constraint">{t("unique_constraint")}</MenuItem>}
-              </FormInput>
-            )}
-            <FormInput control={control} name={`entries.${index}.name`} label={t("name")} />
-          </FormColumns>
-          <FormInput control={control} name={`entries.${index}.columns`} select label={t("columns")}
-            slotProps={{ select: { multiple: true } }} helperText={t("column_order_hint")}>
-            {table.fields.map((field) => <MenuItem key={entityKey(field.id)} value={field.name}>{field.name}</MenuItem>)}
-          </FormInput>
-          {!add && (
-            <Button color="error" startIcon={<DeleteOutlined />} sx={{ minHeight: 44, justifySelf: "start" }}
-              onClick={() => remove(index)}>{t("remove_constraint")}</Button>
+      <DialogSection>
+        <EntityFormRows>
+          {fields.length === 0 && (
+            <Typography color="text.secondary" variant="body2">{t("structure.no_indexes")}</Typography>
           )}
-        </DialogSection>
-      ))}
-      {!add && (
-        <Button variant="outlined" startIcon={<AddOutlined />} sx={{ minHeight: 44 }}
-          onClick={() => append({ kind: "index", name: "", columns: [], old: -1 })}>{t("constraint_add")}</Button>
-      )}
+          {fields.map((item, index) => (
+            <EntityFormRow key={item.id}>
+              <FormColumns sx={add === "unique_constraint" ? { gridTemplateColumns: "minmax(0, 1fr)" } : undefined}>
+                {add !== "unique_constraint" && (
+                  <FormInput control={control} name={`entries.${index}.kind`} select label={t("constraint_kind")}>
+                    <MenuItem value="index">{t("index")}</MenuItem>
+                    <MenuItem value="unique_index">{t("unique_index")}</MenuItem>
+                    {!add && <MenuItem value="unique_constraint">{t("unique_constraint")}</MenuItem>}
+                  </FormInput>
+                )}
+                <FormInput control={control} name={`entries.${index}.name`} label={t("name")} />
+              </FormColumns>
+              <FormInput control={control} name={`entries.${index}.columns`} select label={t("columns")}
+                slotProps={{ select: { multiple: true } }} helperText={t("column_order_hint")}>
+                {table.fields.map((field) => <MenuItem key={entityKey(field.id)} value={field.name}>{field.name}</MenuItem>)}
+              </FormInput>
+              {!add && <RemoveEntityFormRow label={t("remove_constraint")} onRemove={() => remove(index)} />}
+            </EntityFormRow>
+          ))}
+          {!add && <AddEntityFormRow label={t("constraint_add")}
+            onAdd={() => append({ kind: "index", name: "", columns: [], old: -1 })} />}
+        </EntityFormRows>
+      </DialogSection>
     </EditorDialog>
   );
 }

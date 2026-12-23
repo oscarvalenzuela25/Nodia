@@ -1,9 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
-import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import LinkOutlined from "@mui/icons-material/LinkOutlined";
-import { Button, Divider, MenuItem, Stack } from "@mui/material";
+import { Button, MenuItem, Stack } from "@mui/material";
+import { useMemo } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
@@ -14,6 +13,7 @@ import { byKey, entityKey, unusedName } from "../../application/entityKeys";
 import { createRelationship, type EditorCommand } from "../../domain/commands";
 import { getDialect } from "../../domain/dialects";
 import EditorDialog, { FormColor, FormInput } from "../EditorDialog";
+import { AddEntityFormRow, EntityFormRow, EntityFormRows, RemoveEntityFormRow } from "../EditorDialog/EntityFormRows";
 import { FormColumns } from "../EditorDialog/styles";
 
 const cardinalities = ["one_to_one", "one_to_many", "many_to_one", "many_to_many"] as const;
@@ -39,7 +39,7 @@ export default function RelationshipDialog({ document, relationship, onClose, co
   const initialSource = relationship ? tables.find((table) => table.id === relationship.startTableId) : tables[0];
   const initialDestination = relationship ? tables.find((table) => table.id === relationship.endTableId) : tables[1] ?? tables[0];
   const color = typeof relationship?.color === "string" ? relationship.color : "";
-  const { control, handleSubmit, setValue, setError, getValues } = useForm({
+  const { control, handleSubmit, setValue, setError, setFocus } = useForm({
     mode: "onTouched", resolver: zodResolver(linkForm.extend({ color: colorDraft(color) })),
     defaultValues: {
       name: relationship?.name || unusedName("fk", relationships), color,
@@ -60,6 +60,15 @@ export default function RelationshipDialog({ document, relationship, onClose, co
     <MenuItem key="placeholder" value=""><em>{t("select_field")}</em></MenuItem>,
     ...table.fields.map((item) => <MenuItem key={entityKey(item.id)} value={entityKey(item.id)}>{item.name}</MenuItem>),
   ] : [];
+  const tableOptions = useMemo(() => tables.map((table) => (
+    <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}>{table.name}</MenuItem>
+  )), [tables]);
+  const sourceOptions = fieldOptions(source);
+  const destinationOptions = fieldOptions(destination);
+
+  function clearEndpoint(side: "from" | "to") {
+    for (const index of fields.keys()) setValue(`pairs.${index}.${side}`, "");
+  }
 
   return (
     <EditorDialog title={t(relationship ? "relationship_edit" : "relationship_add")} icon={<LinkOutlined />}
@@ -70,7 +79,7 @@ export default function RelationshipDialog({ document, relationship, onClose, co
           const left = byKey(source.fields, from);
           const right = byKey(destination.fields, to);
           if (!left || !right) {
-            setError(`pairs.${index}.${left ? "to" : "from"}`, { type: "validate" });
+            setError(`pairs.${index}.${left ? "to" : "from"}`, { type: "validate" }, { shouldFocus: true });
             return;
           }
           const existing = relationship?.fields.find(({ startFieldId, endFieldId }) =>
@@ -90,37 +99,38 @@ export default function RelationshipDialog({ document, relationship, onClose, co
         <FormInput control={control} name="name" label={t("name")} required />
         <FormColumns>
           <FormInput control={control} name="source" select label={t("source_table")}
-            onValueChange={() => setValue("pairs", getValues("pairs").map(({ to }) => ({ from: "", to })))}>
-            {tables.map((table) => <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}>{table.name}</MenuItem>)}
+            onValueChange={() => clearEndpoint("from")}>
+            {tableOptions}
           </FormInput>
           <FormInput control={control} name="destination" select label={t("destination_table")}
-            onValueChange={() => setValue("pairs", getValues("pairs").map(({ from }) => ({ from, to: "" })))}>
-            {tables.map((table) => <MenuItem key={entityKey(table.id)} value={entityKey(table.id)}>{table.name}</MenuItem>)}
+            onValueChange={() => clearEndpoint("to")}>
+            {tableOptions}
           </FormInput>
         </FormColumns>
       </DialogSection>
       <DialogSection title={t("field_pairs")}>
-        {fields.map((field, index) => (
-          <Stack key={field.id} spacing={1.25}>
-            {index > 0 && <Divider />}
-            <FormColumns>
-              <FormInput control={control} name={`pairs.${index}.from`} select label={t("source_field", { number: index + 1 })}>
-                {fieldOptions(source)}
-              </FormInput>
-              <FormInput control={control} name={`pairs.${index}.to`} select label={t("destination_field", { number: index + 1 })}>
-                {fieldOptions(destination)}
-              </FormInput>
-            </FormColumns>
-            {fields.length > 1 && <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
-              <Button startIcon={<ArrowUpwardOutlined />} sx={{ minHeight: 44 }} disabled={index === 0}
-                onClick={() => move(index, index - 1)}>{t("move_up")}</Button>
-              <Button startIcon={<DeleteOutlined />} sx={{ minHeight: 44 }} color="error"
-                onClick={() => remove(index)}>{t("remove_pair")}</Button>
-            </Stack>}
-          </Stack>
-        ))}
-        <Button variant="outlined" startIcon={<AddOutlined />} sx={{ minHeight: 44, justifySelf: "start" }}
-          onClick={() => append({ from: "", to: "" })}>{t("add_pair")}</Button>
+        <EntityFormRows>
+          {fields.map((field, index) => (
+            <EntityFormRow key={field.id} label={t("pair_number", { number: index + 1 })}>
+              <FormColumns>
+                <FormInput control={control} name={`pairs.${index}.from`} select label={t("source_field", { number: index + 1 })}>
+                  {sourceOptions}
+                </FormInput>
+                <FormInput control={control} name={`pairs.${index}.to`} select label={t("destination_field", { number: index + 1 })}>
+                  {destinationOptions}
+                </FormInput>
+              </FormColumns>
+              {fields.length > 1 && <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
+                <Button type="button" startIcon={<ArrowUpwardOutlined />} disabled={index === 0} onClick={() => {
+                  setFocus(`pairs.${index}.from`);
+                  move(index, index - 1);
+                }}>{t("move_up")}</Button>
+                <RemoveEntityFormRow label={t("remove_pair")} onRemove={() => remove(index)} />
+              </Stack>}
+            </EntityFormRow>
+          ))}
+          <AddEntityFormRow label={t("add_pair")} onAdd={() => append({ from: "", to: "" })} />
+        </EntityFormRows>
       </DialogSection>
       <DialogSection title={t("relationship_rules")}>
         <FormColumns>

@@ -1,12 +1,14 @@
 import ActionTooltip from "../../../../components/ActionTooltip";
 import ActionIconButton from "../../../../components/ActionIconButton";
+import EditorialAlert from "../../../../components/EditorialAlert";
+import PanelTitle from "../../../../components/PanelTitle";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
 import KeyOutlined from "@mui/icons-material/KeyOutlined";
 import StorageOutlined from "@mui/icons-material/StorageOutlined";
 import WarningAmberOutlined from "@mui/icons-material/WarningAmberOutlined";
-import { Alert, Box, Button, Chip, Stack, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
@@ -17,13 +19,14 @@ import { printDbml } from "../../dbml/projectDbml";
 import { reconcileDbml } from "../../dbml/reconcileDbml";
 import { maxDbmlBytes, type DbmlProblem, type DbmlSite } from "../../dbml/types";
 import DbmlCode from "./DbmlCode";
-import { DbmlSurface, ProblemDisclosure, Problems } from "./styles";
+import { DbmlFacts, DbmlHeader, DbmlSurface, ProblemDisclosure, Problems } from "./styles";
 
 export interface DbmlPanelProps {
   document: DiagramDocument;
   draftKey?: string;
   open?: boolean;
   readOnly?: boolean;
+  focusOnOpen?: boolean;
   onApply: (expected: DiagramDocument, next: DiagramDocument) => boolean;
   onClose: () => void;
   onSave?: () => void;
@@ -53,7 +56,7 @@ function cacheDraft(key: string, draft: Draft | null) {
 }
 
 export default function DbmlPanel({
-  document, draftKey, open = true, readOnly = false, onApply, onClose, onSave,
+  document, draftKey, open = true, readOnly = false, focusOnOpen = true, onApply, onClose, onSave,
 }: DbmlPanelProps) {
   const { t } = useTranslation("dbml");
   const titleId = useId();
@@ -81,11 +84,13 @@ export default function DbmlPanel({
   const problems: DbmlProblem[] = evaluation?.review.ok === false ? evaluation.review.problems : [];
   const workerProblem = problems.some(({ code }) => code === "worker");
 
-  useEffect(() => {
-    if (!open) return;
+  const focusSurface = useEffectEvent(() => {
+    if (!open || readOnly || !focusOnOpen) return;
     if (window.matchMedia?.("(pointer: fine)").matches) editor.current?.focus();
     else heading.current?.focus();
-  }, [open, key]);
+  });
+
+  useEffect(() => { focusSurface(); }, [open, key]);
 
   function saveDraft(next: Draft | null) {
     cacheDraft(key, next);
@@ -209,11 +214,9 @@ export default function DbmlPanel({
 
   return (
     <DbmlSurface hidden={!open} aria-labelledby={titleId} onKeyDown={handleKeys}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: "center", justifyContent: "space-between" }}>
-        <Typography component="h2" variant="h6" id={titleId} tabIndex={-1} ref={heading}>
-          {t("title")}
-        </Typography>
-        <Stack direction="row" spacing={0.25}>
+      <DbmlHeader>
+        <PanelTitle id={titleId} tabIndex={-1} ref={heading}>{t("title")}</PanelTitle>
+        <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
           <ActionTooltip title={t("copy")}>
             <ActionIconButton size="small" aria-label={t("copy")} data-dbml-action onClick={() => void copyCode()}>
               <ContentCopyOutlined fontSize="small" aria-hidden />
@@ -225,7 +228,11 @@ export default function DbmlPanel({
             </ActionIconButton>
           </ActionTooltip>
         </Stack>
-      </Stack>
+      </DbmlHeader>
+      <DbmlFacts>
+        <li><StorageOutlined aria-hidden />{t("tableCount", { count: schema.tables.length })}</li>
+        <li><KeyOutlined aria-hidden />{t("relationshipCount", { count: schema.relationships.length })}</li>
+      </DbmlFacts>
       <DbmlCode
         id={inputId}
         ref={editor}
@@ -252,13 +259,7 @@ export default function DbmlPanel({
           validate("blur");
         }}
       />
-      <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
-        <Chip size="small" variant="outlined" icon={<StorageOutlined aria-hidden />}
-          label={t("tableCount", { count: schema.tables.length })} />
-        <Chip size="small" variant="outlined" icon={<KeyOutlined aria-hidden />}
-          label={t("relationshipCount", { count: schema.relationships.length })} />
-      </Stack>
-      <Typography variant="caption" color="text.secondary" role="status">
+      <Typography id={problemId} variant="caption" color="text.secondary" role="status">
         {problems.length ? t("problemCount", { count: problems.length }) + " · " + t(status) : t(status)}
       </Typography>
       <ProblemDisclosure open={problems.length > 0}>
@@ -267,20 +268,22 @@ export default function DbmlPanel({
           <WarningAmberOutlined aria-hidden fontSize="small" color={problems.length ? "warning" : "disabled"} />
           {t("problems")}
           {status !== "checking" && status !== "outdated" && (
-            <Chip size="small" color={problems.length ? "warning" : "default"} label={problems.length} />
+            <span aria-hidden data-problem-count>{problems.length}</span>
           )}
           <ExpandMoreOutlined aria-hidden fontSize="small" />
         </summary>
         {problems.length > 0 ? (
-          <Problems id={problemId} aria-label={t("problemCount", { count: problems.length })}>
+          <Problems aria-label={t("problemCount", { count: problems.length })}>
             {problems.map((problem, index) => (
               <li key={problem.code + ":" + problem.offset + ":" + index}>
-                <Button data-dbml-action size="small" color="error" onClick={() => goTo(problem)}>
+                {problem.code === "worker" ? (
+                  <Typography variant="body2" sx={{ py: 0.75 }}>{t("problem.worker")}</Typography>
+                ) : <Button data-dbml-action size="small" color="error" onClick={() => goTo(problem)}>
                   <Box component="span">
                     {t("position", { line: problem.line, column: problem.column }) + " · " + t("problem." + problem.code)}
                     {problem.detail && <> <bdi>{problem.detail}</bdi></>}
                   </Box>
-                </Button>
+                </Button>}
               </li>
             ))}
           </Problems>
@@ -294,7 +297,10 @@ export default function DbmlPanel({
             <Button data-dbml-action onClick={() => setReload(draft)}>{t("reload")}</Button>
           )}
           {workerProblem && (
-            <Button data-dbml-action variant="outlined" onClick={() => validate("check")}>{t("retry")}</Button>
+            <Button data-dbml-action variant="outlined" onClick={() => {
+              editor.current?.focus({ preventScroll: true });
+              validate("check");
+            }}>{t("retry")}</Button>
           )}
           <Button
             data-dbml-action
@@ -306,23 +312,23 @@ export default function DbmlPanel({
           </Button>
         </Stack>
       )}
-      {pending?.entry.review.ok && !isOutdated && (
-        <Alert severity="warning">
+      {!readOnly && pending?.entry.review.ok && !isOutdated && (
+        <EditorialAlert severity="warning">
           {t("confirmRemove", { count: pending.entry.review.removed })}
           <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
             <Button data-dbml-action onClick={() => setConfirmation(null)}>{t("cancel")}</Button>
             <Button data-dbml-action color="error" onClick={() => accept(pending.entry, pending.save, true)}>{t("confirmApply")}</Button>
           </Stack>
-        </Alert>
+        </EditorialAlert>
       )}
-      {confirmReload && (
-        <Alert severity="warning">
+      {!readOnly && confirmReload && (
+        <EditorialAlert severity="warning">
           {t("reloadConfirm")}
           <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
             <Button data-dbml-action onClick={() => setReload(null)}>{t("keep")}</Button>
             <Button data-dbml-action color="error" onClick={() => saveDraft(null)}>{t("reload")}</Button>
           </Stack>
-        </Alert>
+        </EditorialAlert>
       )}
     </DbmlSurface>
   );

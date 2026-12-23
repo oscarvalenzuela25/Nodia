@@ -3,7 +3,7 @@ import type { PopperProps } from "@mui/material/Popper";
 import { cloneElement, useEffect, useRef, useState, type MouseEventHandler, type KeyboardEventHandler, type ReactElement } from "react";
 import { tooltipSurface } from "./styles";
 
-type ActionTooltipProps = Pick<TooltipProps, "title" | "placement" | "describeChild"> & {
+type ActionTooltipProps = Pick<TooltipProps, "title" | "placement" | "describeChild" | "disableInteractive"> & {
   popperModifiers?: PopperProps["modifiers"];
   children: ReactElement<{
     disabled?: boolean;
@@ -17,7 +17,7 @@ const viewportModifiers = [
   { name: "flip", options: { padding: 8 } },
 ] satisfies NonNullable<PopperProps["modifiers"]>;
 
-export default function ActionTooltip({ children, title, placement = "top", describeChild, popperModifiers }: ActionTooltipProps) {
+export default function ActionTooltip({ children, title, placement = "top", describeChild, disableInteractive, popperModifiers }: ActionTooltipProps) {
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<Element | null>(null);
   const visible = open && !children.props.disabled && Boolean(title);
@@ -40,7 +40,7 @@ export default function ActionTooltip({ children, title, placement = "top", desc
   }, [visible]);
 
   return (
-    <Tooltip title={title} describeChild={describeChild} placement={placement}
+    <Tooltip title={title} describeChild={describeChild} disableInteractive={disableInteractive} placement={placement}
       open={visible} onOpen={(event) => {
         dialogRef.current = event.target instanceof Element ? event.target.closest('[role="dialog"]') : null;
         setOpen(true);

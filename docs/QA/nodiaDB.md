@@ -120,6 +120,30 @@ desaparecer cuando la preparación termine correctamente.
 
 ### Regresión de modales y editor
 
+- DB-UI-05. Medir desde Enter hasta la primera pintura de Más acciones,
+  Opciones, Buscar y Añadir tabla. Usar el mismo diagrama con 100 y
+  500 tablas a 390 y 1440 px en ambos builds. Verificar límite de
+  30 resultados y foco en el campo elegido. Las descripciones del dock
+  conservan su relación accesible y dejan pasar el puntero hacia los
+  controles vecinos.
+- DB-UI-05. Desde Opciones, guardar un ancho de tabla fuera de 160–640 px.
+  Comprobar foco, borrador y mensaje. Corregir, fallar una escritura de
+  preferencias y reintentar en el mismo diálogo. Desde Más, cancelar
+  distribución y corte, confirmar uno y volver con Deshacer. Si se elimina
+  el elemento que abrió el diálogo, probar Deshacer desde el control que
+  recibió el foco. Rechazar el portapapeles del navegador y pegar desde el
+  portapapeles interno.
+- DB-UI-05. Diferenciar carga fría y reapertura de DBML. Bloquear el
+  módulo, reintentar por teclado y descartar una respuesta tardía tras
+  salir. Probar error de parser y recuperación conservando el borrador.
+  Abrir Biblioteca con DBML activo y verificar sólo lectura y retorno.
+  Probar guardado manual, deshacer, rehacer y recargar.
+- DB-UI-05. En relación, vista y tipo compuesto, quitar una fila central
+  con teclado. Verificar el foco en una fila vecina y los valores
+  asociados a cada identidad. En el catálogo, fallar su escritura y
+  reintentar. Comparar resultados por ventana en el
+  [recibo del editor](../evidence/nodia-db-editorial-workbench-20261223.md).
+
 - P01/P11. Desde Mantenimiento, fallar la precarga y la descarga
   inicial del chunk de Workspace en el preview estático. Reintentar
   por teclado y retener la respuesta. Comprobar que el panel conserva

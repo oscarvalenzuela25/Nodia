@@ -1,28 +1,15 @@
-import { alpha, styled, type Theme } from "@mui/material/styles";
-
-const scrollStyles = (theme: Theme) => {
-  const color = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
-  const thumb = alpha(color, 0.2);
-  return {
-    scrollbarWidth: "thin",
-    scrollbarColor: thumb + " transparent",
-    "&::-webkit-scrollbar": { width: 6, height: 6 },
-    "&::-webkit-scrollbar-track": { background: "transparent !important" },
-    "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
-    "&::-webkit-scrollbar-thumb": { background: thumb, borderRadius: 9999 },
-    "&::-webkit-scrollbar-thumb:hover": { background: alpha(color, 0.35) },
-  } as const;
-};
+import { alpha, styled } from "@mui/material/styles";
+import { overlayScrollbar } from "../../../../components/editorialOverlayStyles";
 
 export const DbmlSurface = styled("aside")(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
-  gap: theme.spacing(1.25),
+  gap: theme.spacing(1),
   minInlineSize: 0,
   minBlockSize: "100%",
   border: "1px solid " + theme.palette.divider,
   background: theme.palette.background.paper,
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: "0.15rem",
   padding: theme.spacing(1.5),
   overflowWrap: "anywhere",
   "&[hidden]": { display: "none" },
@@ -30,6 +17,34 @@ export const DbmlSurface = styled("aside")(({ theme }) => ({
   "@media (pointer: coarse)": {
     "& .MuiButton-root": { minBlockSize: 44, minInlineSize: 44 },
   },
+}));
+
+export const DbmlHeader = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: theme.spacing(1),
+  minInlineSize: 0,
+  "& > h2:focus-visible": {
+    outline: "2px solid " + theme.palette.primary.main,
+    outlineOffset: 2,
+  },
+}));
+
+export const DbmlFacts = styled("ul")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: theme.spacing(0.5, 1.5),
+  margin: 0,
+  padding: theme.spacing(0, 0, 0.75),
+  listStyle: "none",
+  borderBlockEnd: "1px solid " + theme.palette.divider,
+  color: theme.palette.text.secondary,
+  fontSize: theme.typography.pxToRem(12),
+  fontVariantNumeric: "tabular-nums",
+  "& > li": { display: "inline-flex", alignItems: "center", gap: theme.spacing(0.5) },
+  "& svg": { fontSize: "1rem" },
 }));
 
 export const CodeViewport = styled("div")(({ theme }) => ({
@@ -42,7 +57,7 @@ export const CodeViewport = styled("div")(({ theme }) => ({
   inlineSize: "100%",
   minBlockSize: "clamp(12rem, 44dvh, 34rem)",
   border: "1px solid " + theme.palette.divider,
-  borderRadius: theme.spacing(1),
+  borderRadius: "0.15rem",
   background: theme.palette.background.default,
   isolation: "isolate",
   overflow: "hidden",
@@ -54,11 +69,12 @@ export const CodeViewport = styled("div")(({ theme }) => ({
   tabSize: 2,
   "&:focus-within": { borderColor: theme.palette.primary.main, outline: "1px solid " + theme.palette.primary.main },
   "&:has(textarea[aria-invalid=true])": { borderColor: theme.palette.error.main },
+  "&:has(textarea[aria-invalid=true]):focus-within": { outlineColor: theme.palette.error.main },
   [theme.breakpoints.down("sm")]: { minBlockSize: "clamp(10rem, 32dvh, 23rem)" },
 }));
 
 export const CodeArea = styled("textarea")(({ theme }) => ({
-  ...scrollStyles(theme),
+  ...overlayScrollbar(theme),
   position: "relative",
   display: "block",
   flex: 1,
@@ -125,8 +141,8 @@ export const CodeGutter = styled("div")(({ theme }) => ({
 }));
 
 export const ProblemDisclosure = styled("details")(({ theme }) => ({
-  border: "1px solid " + theme.palette.divider,
-  borderRadius: theme.spacing(1),
+  borderBlockStart: "1px solid " + theme.palette.divider,
+  borderBlockEnd: "1px solid " + theme.palette.divider,
   "& > summary": {
     display: "flex",
     alignItems: "center",
@@ -141,14 +157,15 @@ export const ProblemDisclosure = styled("details")(({ theme }) => ({
     "&::-webkit-details-marker": { display: "none" },
     "&:focus-visible": { outline: "2px solid " + theme.palette.primary.main, outlineOffset: -2 },
     "&:hover": { backgroundColor: theme.palette.action.hover },
-    "& > svg:last-child": { marginInlineStart: "auto" },
+    "& > svg:last-child": { marginInlineStart: "auto", flexShrink: 0 },
+    "& > [data-problem-count]": { color: theme.palette.text.secondary, fontVariantNumeric: "tabular-nums" },
     "@media (pointer: coarse)": { minBlockSize: 44 },
   },
   "&[open] > summary > svg:last-child": { transform: "rotate(180deg)" },
 }));
 
 export const Problems = styled("ul")(({ theme }) => ({
-  ...scrollStyles(theme),
+  ...overlayScrollbar(theme),
   display: "grid",
   gap: theme.spacing(0.25),
   margin: 0,

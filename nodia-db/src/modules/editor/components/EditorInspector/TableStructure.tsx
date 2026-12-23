@@ -73,7 +73,7 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
   return (
     <FieldRow {...reorder.row(field.id)}>
       {canReorder ? (
-        <Tooltip describeChild title={t("structure.field_drag_hint", { name: field.name })}>
+        <Tooltip describeChild disableInteractive placement="right" title={t("structure.field_drag_hint", { name: field.name })}>
           <IconButton id={dragButtonId} data-field-grip="" size="small"
             aria-label={t("structure.reorder_named", { name: field.name })}
             aria-haspopup="menu" aria-expanded={menu?.id === dragButtonId}
@@ -135,7 +135,7 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
             remove={remove} />
         </InspectorPopover>
       )}
-      <EditorialMenu anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}
+      {menu && <EditorialMenu anchorEl={menu} open onClose={() => setMenu(null)}
         slotProps={{ list: { id: menuId, "aria-labelledby": menu?.id } }}>
         <MenuItem disabled={index === 0} onClick={() => move(index - 1)}>
           <ListItemIcon><ArrowUpward fontSize="small" /></ListItemIcon>{t("move_named_up", { name: field.name })}
@@ -143,7 +143,7 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
         <MenuItem disabled={index === table.fields.length - 1} onClick={() => move(index + 1)}>
           <ListItemIcon><ArrowDownward fontSize="small" /></ListItemIcon>{t("move_named_down", { name: field.name })}
         </MenuItem>
-      </EditorialMenu>
+      </EditorialMenu>}
     </FieldRow>
   );
 }
@@ -240,7 +240,8 @@ export default function TableStructure({ document, table, customTypes, actions }
                 table={table} index={index} position={position} actions={actions} />
             ))}
           </ConstraintList>
-          {!readOnly && <Button size="small" sx={{ m: 0.5 }} onClick={() => open({ kind: "constraints", tableId: table.id })}>
+          {!readOnly && <Button size="small" sx={{ m: 0.5 }}
+            onClick={(event) => open({ kind: "constraints", tableId: table.id }, event.currentTarget)}>
             {t("constraints")}
           </Button>}
         </Box>
@@ -265,7 +266,7 @@ export default function TableStructure({ document, table, customTypes, actions }
             </IconButton>
           </Tooltip>
           <Button size="small" variant="outlined" disabled={readOnly}
-            onClick={() => open({ kind: "field", tableId: table.id })}>{t("field_add")}</Button>
+            onClick={(event) => open({ kind: "field", tableId: table.id }, event.currentTarget)}>{t("field_add")}</Button>
         </TableAddActions>
         <Tooltip title={t("duplicate")}>
           <IconButton size="small" disabled={readOnly} aria-label={t("duplicate")}

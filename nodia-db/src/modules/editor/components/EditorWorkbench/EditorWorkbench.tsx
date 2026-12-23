@@ -42,7 +42,7 @@ import UndoOutlined from "@mui/icons-material/UndoOutlined";
 import { Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
@@ -161,7 +161,7 @@ export default function EditorWorkbench({
     note: new Set(content.notes.map(({ id }) => id)), area: new Set(content.areas.map(({ id }) => id)),
     view: new Set(content.views.map(({ id }) => id)),
   }), [content]);
-  const selection = selected.filter(({ kind, id }) => resourceIds[kind].has(id));
+  const selection = useMemo(() => selected.filter(({ kind, id }) => resourceIds[kind].has(id)), [selected, resourceIds]);
   const copyable = selection.filter(({ kind }) => kind !== "relationship");
   const desktopSidebar = desktop && showSidebar && inspect;
   const mobileSidebar = !desktop && showSidebar && inspect;
@@ -177,7 +177,8 @@ export default function EditorWorkbench({
   }, [desktop]);
 
   function open(value: EditorOverlay, trigger?: HTMLElement | null) {
-    overlayTrigger.current = trigger ?? null;
+    const active = window.document.activeElement;
+    overlayTrigger.current = trigger ?? (active instanceof HTMLElement && active !== window.document.body ? active : null);
     const placing = (value.kind === "table" || value.kind === "view" || value.kind === "note" || value.kind === "area")
       && value.id === undefined;
     setPlacementViewport(placing && document.viewport.fitOnOpen ? canvas.current?.getViewport() : undefined);
@@ -191,7 +192,7 @@ export default function EditorWorkbench({
     overlayTrigger.current = null;
     setError(undefined);
     setOverlay(null);
-    if (trigger) restoreDialogFocus(() => [trigger, structureFilter.current, moreButton.current]);
+    if (trigger) restoreDialogFocus(() => [trigger, moreButton.current, structureFilter.current, sidebarButton.current]);
   }
 
   function change(expected: DiagramDocument, next: DiagramDocument, label: string) {
@@ -270,9 +271,9 @@ export default function EditorWorkbench({
     focus(entity);
   }
 
-  function addStructure(kind: StructureKind) {
+  function addStructure(kind: StructureKind, trigger?: HTMLElement) {
     if (kind !== "table") {
-      open({ kind });
+      open({ kind }, trigger);
       return;
     }
     const name = unusedName("table", [...content.tables, ...content.views]);
@@ -330,7 +331,9 @@ export default function EditorWorkbench({
     open({
       kind: "confirm", commands, destructive: true, cut,
       title: t(cut ? "cut" : "remove"), label: t(cut ? "cut" : "remove"),
-      message: name ? t("remove_confirmation", { name }) : t("remove_selection_confirmation"),
+      message: cut
+        ? (name ? t("cut_confirmation", { name }) : t("cut_selection_confirmation"))
+        : (name ? t("remove_confirmation", { name }) : t("remove_selection_confirmation")),
     }, origin);
   }
 
@@ -385,7 +388,7 @@ export default function EditorWorkbench({
     }
   }
 
-  function discover() {
+  function discover(trigger: HTMLElement | undefined) {
     const commands = [{ type: "relationship.detect" }] as const;
     try {
       const count = compute(commands).content.relationships.length - content.relationships.length;
@@ -393,8 +396,8 @@ export default function EditorWorkbench({
         sileo.info(diagramNotice(t("no_relations_detected")));
         return;
       }
-      open({ kind: "confirm", commands, title: t("detect"), label: t("apply"),
-        message: t("detect_confirmation", { count }) });
+      open({ kind: "confirm", commands, title: t("detect"), label: t("detect_apply"),
+        message: t("detect_confirmation", { count }) }, trigger);
     } catch {
       sileo.error(diagramNotice(t("errors.general")));
     }
@@ -439,9 +442,13 @@ export default function EditorWorkbench({
     try {
       storeViewOptions(settings);
       setOptions(settings);
+      setError(undefined);
       sileo.success(diagramNotice(t("change_applied")));
+      return true;
     } catch {
-      sileo.error(diagramNotice(t("errors.general")));
+      if (overlay?.kind === "options") setError(t("errors.general"));
+      else sileo.error(diagramNotice(t("errors.general")));
+      return false;
     }
   }
 
@@ -478,7 +485,7 @@ export default function EditorWorkbench({
     const target = event.target instanceof HTMLElement ? event.target : null;
     const typing = isTypingTarget(target);
     if (target?.closest("[data-dbml-panel],[role='menu'],[role='listbox']")) return;
-    if (event.altKey && !modifier && key === "e") {
+    if (event.altKey && !modifier && key === "e" && !typing) {
       event.preventDefault();
       toggleDbml();
       return;
@@ -562,7 +569,7 @@ export default function EditorWorkbench({
       case "search": return <SearchPanel document={document} focus={focus} close={close} />;
       case "engine": return <EnginePanel document={document} catalog={catalog} error={error} close={close}
         onChange={(database) => execute([{ type: "database.change", database }])} />;
-      case "options": return <OptionsPanel value={options} onChange={changeOptions} close={close} />;
+      case "options": return <OptionsPanel value={options} onChange={changeOptions} error={error} close={close} />;
       case "issues": return <IssuesPanel issues={diagnostics} strictMode={options.strictMode} close={close} />;
       case "timeline": return <TimelinePanel history={history} close={close} />;
       case "import": return <DeferredFormatDialog kind="import" document={document} onClose={close} onApply={(next) => {
@@ -594,7 +601,8 @@ export default function EditorWorkbench({
         }} />;
       case "confirm":
         return <ConfirmDialog title={overlay.title} description={overlay.message}
-          icon={overlay.cut ? <ContentCutOutlined /> : overlay.destructive ? <DeleteOutlined /> : <AccountTreeOutlined />}
+          icon={overlay.cut ? <ContentCutOutlined /> : overlay.destructive ? <DeleteOutlined />
+            : overlay.commands[0]?.type === "layout.arrange" ? <AutoFixHighOutlined /> : <AccountTreeOutlined />}
           onCancel={close} error={error} destructive={overlay.destructive === true}
           cancelLabel={t("cancel")} confirmLabel={overlay.label} onConfirm={() => {
             if (execute(overlay.commands)) {
@@ -661,7 +669,10 @@ export default function EditorWorkbench({
       commands.push(
         { id: "engine", label: t("engine_change"), icon: <StorageOutlined fontSize="small" /> },
         { id: "detect", label: t("detect"), icon: <AccountTreeOutlined fontSize="small" /> },
-        { id: "arrange", label: t("arrange"), icon: <AutoFixHighOutlined fontSize="small" /> },
+        {
+          id: "arrange", label: t("arrange"), icon: <AutoFixHighOutlined fontSize="small" />,
+          disabled: !content.tables.some(({ hidden, locked }) => hidden !== true && locked !== true),
+        },
         { id: "options", label: t("options"), icon: <TuneOutlined fontSize="small" /> },
         { id: "catalog", label: t("catalog"), icon: <DataObjectOutlined fontSize="small" /> },
         { id: "issues", label: t("issues"), icon: <RuleOutlined fontSize="small" /> },
@@ -693,6 +704,7 @@ export default function EditorWorkbench({
   }
 
   function runCommand(command: WorkbenchCommandId) {
+    const trigger = menu?.anchor;
     switch (command) {
       case "relationship":
       case "view":
@@ -708,13 +720,16 @@ export default function EditorWorkbench({
       case "catalog":
       case "issues":
       case "timeline":
-      case "tour": return open({ kind: command });
+      case "tour": return open({ kind: command }, trigger);
       case "save": return onSave();
       case "save-as": return documentActions?.onSaveAs();
       case "download": return documentActions?.onDownload();
       case "details": return documentActions?.onDetails();
-      case "detect": return discover();
-      case "arrange": return execute([{ type: "layout.arrange" }]);
+      case "detect": return discover(trigger);
+      case "arrange": return open({
+        kind: "confirm", commands: [{ type: "layout.arrange" }],
+        title: t("arrange"), label: t("arrange_apply"), message: t("arrange_confirmation"),
+      }, trigger);
       case "duplicate": return duplicate();
       case "copy": return copy();
       case "cut": return confirmRemove(removeCommands(copyable), copyable.length === 1 ? entityName(copyable[0]) : undefined, true, menu?.anchor);
@@ -726,9 +741,31 @@ export default function EditorWorkbench({
     }
   }
 
+  // Keep the inspector's callbacks stable while opening menus and dialogs.
+  const inspectorHandlers = {
+    add: addStructure, toggleVisibility, locate, open, duplicate: duplicateEntity,
+    commit: (command: EditorCommand) => execute([command]),
+    remove: (entity: CanvasEntity, trigger?: HTMLElement | null) => confirmRemove(removeCommands([entity]), entityName(entity), false, trigger),
+    confirmRemove: (commands: readonly EditorCommand[], name?: string, trigger?: HTMLElement | null) =>
+      confirmRemove(commands, name, false, trigger),
+  };
+  const latestInspectorHandlers = useRef(inspectorHandlers);
+  useLayoutEffect(() => { latestInspectorHandlers.current = inspectorHandlers; });
+  const [inspectorActions] = useState(() => ({
+    add: (...args: Parameters<typeof addStructure>) => latestInspectorHandlers.current.add(...args),
+    toggleVisibility: (entity: CanvasEntity) => latestInspectorHandlers.current.toggleVisibility(entity),
+    locate: (entity: CanvasEntity) => latestInspectorHandlers.current.locate(entity),
+    open: (...args: Parameters<typeof open>) => latestInspectorHandlers.current.open(...args),
+    select: (entity: CanvasEntity) => setSelected([entity]),
+    commit: (command: EditorCommand) => latestInspectorHandlers.current.commit(command),
+    duplicate: (entity: CanvasEntity) => latestInspectorHandlers.current.duplicate(entity),
+    remove: (...args: Parameters<typeof inspectorHandlers.remove>) => latestInspectorHandlers.current.remove(...args),
+    confirmRemove: (...args: Parameters<typeof inspectorHandlers.confirmRemove>) => latestInspectorHandlers.current.confirmRemove(...args),
+  }));
+
   const codePanel = (
     <CodePane data-dbml-panel data-overlay-scroll>
-      <DeferredDbml document={document} draftKey={draftKey}
+      <DeferredDbml document={document} draftKey={draftKey} readOnly={navigationModal}
         onApply={(expected, next) => change(expected, next, "dbml")} onSave={onSave} onClose={closeDbml} />
     </CodePane>
   );
@@ -740,10 +777,7 @@ export default function EditorWorkbench({
       </InspectorHeading>
       {codeInSidebar && !presenting ? codePanel : (
         <EditorInspector document={document} customTypes={types} selection={selection} readOnly={navigationModal} filterRef={structureFilter}
-          state={structure} onStateChange={setStructure} add={addStructure} toggleVisibility={toggleVisibility}
-          select={(entity) => setSelected([entity])} locate={locate} open={open} commit={(command) => execute([command])}
-          duplicate={duplicateEntity} remove={(entity, trigger) => confirmRemove(removeCommands([entity]), entityName(entity), false, trigger)}
-          confirmRemove={(commands, name, trigger) => confirmRemove(commands, name, false, trigger)} />
+          state={structure} onStateChange={setStructure} {...inspectorActions} />
       )}
       <InspectorFooter>
         <ToggleButtonGroup size="small" exclusive value={codeInSidebar ? "code" : "structure"}

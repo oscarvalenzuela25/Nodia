@@ -4,14 +4,15 @@
 `b5204b25d`. El piloto cubre la [aplicación pública de diagramas](https://db.nodia-tools.cv/).
 El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en Client.
 
-**Avance local** · DB-UI-02, DB-UI-03 y DB-UI-04 tienen QA visual,
-funcional y de rendimiento. El paneo y el zoom en la vista ampliada
-de 500 tablas cumplen el objetivo de fluidez en laboratorio. El encuadre completo de 500
-todavía supera 33,4 ms de p95 en las secuencias medidas.
-**Siguiente etapa del plan** · DB-UI-05, comandos, inspector y edición.
+**Avance local** · DB-UI-02 a DB-UI-05 cuentan con QA visual,
+funcional y de rendimiento. El encuadre completo de 500 tablas
+todavía supera 33,4 ms de p95 en el lienzo. El primer acceso a
+Buscar y DBML en diagramas densos conserva trabajo pendiente.
+**Siguiente etapa del plan** · DB-UI-06, formatos y trabajo sin conexión.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 [QA de acceso, biblioteca y archivo activo](../evidence/nodia-db-editorial-access-20261223.md).
 [QA del lienzo editorial](../evidence/nodia-db-editorial-canvas-20261223.md).
+[QA de comandos, inspector y edición](../evidence/nodia-db-editorial-workbench-20261223.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
 [Controles y capas](#db-controles) · [Portada y biblioteca](#db-archivo) ·
@@ -481,6 +482,15 @@ historial del documento cuando aplique.
 | [Catálogo](../../nodia-db/src/modules/editor/components/CustomTypeDialog/) | Filas de tipo y color, agregar y retirar. Cambiar de motor y volver. Simular rechazo de almacenamiento y verificar borrador recuperable. |
 | Confirmaciones de EditorWorkbench | Revisar por acción el título, efecto y verbo final. Probar cancelar y aplicar sobre una y varias entidades, incluidos corte, baja, detección y ordenación según el comando. |
 
+### 7.4. Cierre local
+
+El candidato conserva el foco al abrir y cerrar capas, recupera
+el borrador de opciones y DBML y mantiene el mismo inspector al
+cambiar de superficie. Distribución, corte y baja tienen confirmación.
+Se midieron comandos, filtro, apertura de DBML y diálogo de Vista con
+100 y 500 tablas. Resultados y límites en el
+[recibo DB-UI-05](../evidence/nodia-db-editorial-workbench-20261223.md).
+
 <a id="db-formatos"></a>
 
 ## 8. DB-UI-06 · formatos y trabajo sin conexión
@@ -566,6 +576,6 @@ primer pendiente verificable.
 - [x] DB-UI-02.12 · Verificar mensajes y progreso con carga inicial, refresco y recuperación. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0212--mensajes-y-progreso).
 - [x] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación. [Recibo](../evidence/nodia-db-editorial-access-20261223.md).
 - [x] DB-UI-04 · Validar geometría y medir interacción por escala y perfil. El presupuesto pendiente de 500 tablas encuadradas queda registrado en el recibo.
-- [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.
+- [x] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad. Los costes pendientes en diagramas densos están registrados en el recibo.
 - [ ] DB-UI-06 · Verificar formatos, lectores, reintentos y trabajo offline.
 - [ ] DB-UI-07 · Consolidar P01–P13, rendimiento, accesibilidad, preview y reversión. Registrar por separado revisión visual y adopción por entorno.

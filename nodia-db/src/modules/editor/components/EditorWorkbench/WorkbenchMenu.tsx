@@ -28,7 +28,7 @@ export function CommandTooltip({ description, children, placement = "top" }: {
   placement?: "top" | "bottom";
 }) {
   return (
-    <ActionTooltip describeChild placement={placement} title={
+    <ActionTooltip describeChild disableInteractive placement={placement} title={
       <Box component="span" sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
         <InfoOutlined aria-hidden sx={{ fontSize: 16 }} />
         <span>{description}</span>

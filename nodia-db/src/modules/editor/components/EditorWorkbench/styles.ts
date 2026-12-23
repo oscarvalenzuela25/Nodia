@@ -3,6 +3,7 @@ import Drawer from "@mui/material/Drawer";
 import MenuItem from "@mui/material/MenuItem";
 import { alpha, styled } from "@mui/material/styles";
 import { iconActionStyle } from "../../../../components/ActionIconButton";
+import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
 
 export const Workbench = styled("section")(({ theme }) => ({
   minInlineSize: 0,
@@ -21,7 +22,16 @@ export const EditorToolGroups = styled("div")(({ theme }) => ({
   maxInlineSize: "100%",
   gap: theme.spacing(0.75),
   "& .MuiToggleButton-root": { ...iconActionStyle(theme), minBlockSize: 44, minInlineSize: 44, border: 0 },
-  "& button[data-primary-command]": { color: theme.palette.primary.main },
+  "& .MuiToggleButton-root.Mui-selected": {
+    color: theme.palette.primary.main,
+    backgroundColor: alpha(theme.palette.primary.main, 0.12),
+    boxShadow: "inset 0 -2px currentColor",
+  },
+  "& button[data-primary-command]": {
+    color: theme.palette.primary.main, fontWeight: 700,
+    backgroundColor: alpha(theme.palette.primary.main, 0.075),
+    "&:hover": { backgroundColor: alpha(theme.palette.primary.main, 0.14) },
+  },
   "& [aria-haspopup='menu'][aria-expanded='true']": { backgroundColor: theme.palette.action.selected, color: theme.palette.primary.main },
   "& [data-editor-command-label]": { display: "none" },
   "@container (min-width: 50rem)": {
@@ -37,8 +47,12 @@ export const EditorMenuButton = styled(Button)(({ theme }) => ({
 
 export const CommandItem = styled(MenuItem)(({ theme }) => ({
   "& .MuiListItemText-root": { minInlineSize: 0 },
-  "& .MuiListItemText-primary": { fontSize: theme.typography.pxToRem(14), fontWeight: 500 },
-  "& .MuiListItemText-secondary": { fontSize: theme.typography.pxToRem(12), lineHeight: 1.35 },
+  "& .MuiListItemText-primary": {
+    fontSize: theme.typography.pxToRem(14), fontWeight: 600, lineHeight: 1.35,
+  },
+  "& .MuiListItemText-secondary": {
+    fontSize: theme.typography.pxToRem(12), lineHeight: 1.4, maxInlineSize: "32ch",
+  },
 }));
 
 export const CommandShortcut = styled("kbd")(({ theme }) => ({
@@ -50,6 +64,28 @@ export const CommandShortcut = styled("kbd")(({ theme }) => ({
   borderRadius: "0.15rem",
   whiteSpace: "nowrap",
   flexShrink: 0,
+}));
+
+export const PanelLedger = styled("ul")(({ theme }) => ({
+  ...theme.typography.body2,
+  listStyle: "none",
+  padding: 0,
+  margin: 0,
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  "& > li": {
+    display: "flex",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    gap: theme.spacing(0.5, 1.5),
+    minInlineSize: 0,
+    padding: theme.spacing(1.25, 0.5),
+    overflowWrap: "anywhere",
+    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  },
+  "& time": { color: theme.palette.text.secondary, fontVariantNumeric: "tabular-nums" },
+  "& [data-entry-title]": { fontFamily: editorialTypographyScope["--nodia-editorial-display"], fontWeight: 600 },
+  "& [data-state=undone]": { color: theme.palette.text.secondary },
 }));
 
 export const EditorColumns = styled("div")(({ theme }) => ({

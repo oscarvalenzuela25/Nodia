@@ -143,8 +143,9 @@ describe("diagram structure", () => {
 
     await user.click(screen.getByText("Indexes (1)"));
     expect(screen.getByText("idx_customer")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: en.constraints }));
-    expect(open).toHaveBeenLastCalledWith({ kind: "constraints", tableId: child.id });
+    const constraints = screen.getByRole("button", { name: en.constraints });
+    await user.click(constraints);
+    expect(open).toHaveBeenLastCalledWith({ kind: "constraints", tableId: child.id }, constraints);
   });
 
   it("reorders a field from its keyboard-accessible grip menu", async () => {
