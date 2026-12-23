@@ -5,10 +5,12 @@
 El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en Client.
 
 **Avance local** · Línea base medida con 100 y 500 tablas. Las bases de
-portada pasaron su comparación con el build anterior. DB-UI-02 queda
-verificada en sus doce filas, con QA visual, funcional y de rendimiento.
-**Siguiente etapa** · DB-UI-03, acceso, biblioteca y archivo activo.
+portada pasaron su comparación con el build anterior. DB-UI-02 y
+DB-UI-03 quedan verificadas localmente, con QA visual, funcional y
+de rendimiento.
+**Siguiente etapa** · DB-UI-04, lienzo y rendimiento con muchas tablas.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
+[QA de acceso, biblioteca y archivo activo](../evidence/nodia-db-editorial-access-20261223.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
 [Controles y capas](#db-controles) · [Portada y biblioteca](#db-archivo) ·
@@ -294,6 +296,18 @@ Probar cada acción desde biblioteca y desde el documento cuando existan ambas e
 | [WorkspacePage](../../nodia-db/src/modules/workspace/pages/WorkspacePage/WorkspacePage.tsx) | Detalles agrupa nombre, archivo, guardado automático, copia y descarga. Coordinar cambio de destino con el aviso de guardado. | Autosave activo e inactivo, guardado manual y preventivo antes de Nuevo diagrama. Verificar que un fallo bloquea el cambio, mantiene el documento y permite reintento. |
 | [WorkspaceWriteAlert](../../nodia-db/src/modules/workspace/pages/WorkspacePage/WorkspaceWriteAlert.tsx) y descarte | Aviso multilínea con acciones visibles según el fallo y confirmación diferenciada para perder cambios. | Denegar y reautorizar lectura y escritura por gesto, forzar cambio externo y fallo de IndexedDB. Cerrar aviso, descargar borrador y cancelar descarte antes de probar recarga confirmada en una copia. |
 
+En 03, la portada deja las acciones antes del esquema en móvil.
+El resumen del archivo usa un estado de guardado breve en pantallas
+estrechas y conserva el texto completo para tecnologías de asistencia.
+Elegir el archivo ya activo en Biblioteca conserva su sesión y su
+historial. Guardar copia mantiene la carpeta elegida dentro del
+formulario hasta completar la escritura. Actualizar una revisión
+obsoleta pide elegir de nuevo la decisión de cada conflicto.
+
+Las rutas de documentos se resuelven en el navegador. Se comprueba
+el estado ausente desde la SPA y el 404 HTTP con un recurso estático
+inexistente, conforme al fallback de Pages del Plan 120.
+
 <a id="db-lienzo"></a>
 
 ## 6. DB-UI-04 · lienzo y rendimiento con muchas tablas
@@ -531,7 +545,7 @@ primer pendiente verificable.
 - [x] DB-UI-02.10 · Verificar Biblioteca y Estructura con teclado, retorno del foco, scroll y cambio de 599 a 600 px. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente).
 - [x] DB-UI-02.11 · Verificar menú, popover y autocompletado con teclado, retorno del foco, scroll y límites. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0211--menú-popover-y-autocompletado).
 - [x] DB-UI-02.12 · Verificar mensajes y progreso con carga inicial, refresco y recuperación. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0212--mensajes-y-progreso).
-- [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
+- [x] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación. [Recibo](../evidence/nodia-db-editorial-access-20261223.md).
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.
 - [ ] DB-UI-06 · Verificar formatos, lectores, reintentos y trabajo offline.

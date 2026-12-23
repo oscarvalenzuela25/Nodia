@@ -35,6 +35,7 @@ interface LibraryFormProps {
   folderName?: string;
   folderReady?: boolean;
   onConnectFolder?: () => void;
+  connecting?: boolean;
   busy: boolean;
   error: StorageErrorCode | null;
   warning: string | null;
@@ -43,7 +44,7 @@ interface LibraryFormProps {
 }
 
 export default function LibraryForm({
-  mode, initial, folderName, folderReady, onConnectFolder, busy, error, warning, onCancel, onSave,
+  mode, initial, folderName, folderReady, onConnectFolder, connecting, busy, error, warning, onCancel, onSave,
 }: LibraryFormProps) {
   const { t } = useTranslation("library");
   const theme = useTheme();
@@ -72,7 +73,7 @@ export default function LibraryForm({
       actions={
         <>
           <Button disabled={busy} onClick={onCancel}>{t("cancel")}</Button>
-          <Button type="submit" variant="contained" loading={busy && !needsFolder} disabled={busy || needsFolder}
+          <Button type="submit" variant="contained" loading={busy && !connecting && !needsFolder} disabled={busy || needsFolder}
             startIcon={creating ? <AddOutlined aria-hidden /> : undefined}>
             {t(creating ? "create" : "save")}
           </Button>
@@ -122,10 +123,12 @@ export default function LibraryForm({
                   <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
                     <bdi>{t("folder_name", { name: folderName })}</bdi>
                   </Typography>
-                  {onConnectFolder && <Button disabled={busy} onClick={onConnectFolder}>{t("change_folder")}</Button>}
+                  {onConnectFolder && <Button disabled={busy} loading={connecting} onClick={onConnectFolder} sx={{ minHeight: 44 }}>
+                    {t("change_folder")}
+                  </Button>}
                 </Stack>
               ) : (
-                onConnectFolder && <Button variant="outlined" disabled={busy || !folderReady}
+                onConnectFolder && <Button variant="outlined" disabled={busy || !folderReady} loading={connecting}
                   startIcon={<CreateNewFolderOutlined aria-hidden />} onClick={onConnectFolder}
                   sx={{ alignSelf: { xs: "stretch", sm: "flex-start" }, minHeight: 44 }}>
                   {t("connect_folder")}

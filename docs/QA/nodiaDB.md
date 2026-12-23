@@ -102,6 +102,26 @@ desaparecer cuando la preparación termine correctamente.
 
 ### Regresión de modales y editor
 
+- P01/P11. Desde Mantenimiento, fallar la precarga y la descarga
+  inicial del chunk de Workspace en el preview estático. Reintentar
+  por teclado y retener la respuesta. Comprobar que el panel conserva
+  posición y alto. Volver a Mantenimiento antes de recibir la respuesta.
+  Adelante abre la portada con la preferencia anterior.
+- P02/P04. Fallar un guardado preventivo antes de Nuevo diagrama.
+  Reintentar y abrir Biblioteca. Elegir la fila del archivo activo y
+  comprobar que conserva la misma instancia, Deshacer y el foco al
+  salir. Recargar después de guardar, con autosave activo e inactivo,
+  y verificar nombre, contenido y preferencia.
+- P03/P09. Desde Guardar copia, elegir otra carpeta y cancelar.
+  Comprobar que siguen activos el archivo y el borrador anteriores.
+  Al actualizar una revisión de respaldo tras un conflicto, elegir
+  de nuevo antes de aplicar. Probar plantilla entre orígenes y que
+  el aviso de éxito mantiene libres las acciones.
+- P12. En el build sin broker, registrar que no se solicita un gist.
+  Importar la copia de recuperación y reabrir sin el identificador
+  histórico en la URL. Simular el broker en un perfil separado para
+  comprobar reintento, timeout y procedencia exportada.
+
 - P02/P03. En Biblioteca, comprobar el vacío real con el buscador activo.
   Con documentos guardados, una consulta sin resultados muestra su aviso.
   Simular un fallo de lectura en el origen local. Reintentar y comprobar

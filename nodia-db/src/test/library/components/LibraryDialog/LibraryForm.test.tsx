@@ -132,7 +132,7 @@ it("connects the selected folder before creating a local JSON without losing for
     const [folderName, setFolderName] = useState<string>();
     return (
       <LibraryForm mode="create" initial={{ name: "", database: "generic", destination: "browser", filename: "" }}
-        folderName={folderName} folderReady onConnectFolder={() => setFolderName("Schemas")}
+        folderName={folderName} folderReady onConnectFolder={() => setFolderName((current) => current ? "Destination" : "Schemas")}
         busy={false} error={null} warning={null} onCancel={vi.fn()}
         onSave={async (fields) => { saved(fields); }} />
     );
@@ -149,6 +149,10 @@ it("connects the selected folder before creating a local JSON without losing for
   expect(filename).toHaveValue("Local schema.json");
   await user.clear(filename);
   await user.type(filename, "local.json");
+  await user.click(screen.getByRole("button", { name: library.change_folder }));
+  expect(screen.getByText("Connected folder · Destination")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: library.name })).toHaveValue("Local schema");
+  expect(filename).toHaveValue("local.json");
   await user.click(create);
   await waitFor(() => expect(saved).toHaveBeenCalledWith({
     name: "Local schema", database: "generic", destination: "folder", filename: "local.json",

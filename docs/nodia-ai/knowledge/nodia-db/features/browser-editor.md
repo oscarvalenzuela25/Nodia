@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 32,
+  "revision": 33,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -186,3 +186,4 @@ al formato anterior en los casos de traslado.
 | 30 | [Biblioteca y Estructura](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente) | Estructura conserva filtro, foco, scroll y borrador DBML cuando se acopla o pasa a hoja inferior. Biblioteca conserva acceso a cabecera y acciones durante el scroll. Se mantienen las capacidades de NodiaAI. |
 | 31 | [Menús, popovers y Buscar](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0211--menú-popover-y-autocompletado) | Los menús siguen el disparador durante el scroll. Buscar muestra etiquetas largas y permite cerrar la lista por teclado antes de cerrar el diálogo. Se mantienen las capacidades de NodiaAI. |
 | 32 | [Mensajes y progreso](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0212--mensajes-y-progreso) | Biblioteca conserva filas durante el refresco. Los fallos de lectura y escritura ofrecen recuperación contextual. El borrador local permanece disponible al reintentar. Se mantienen las capacidades de NodiaAI. |
+| 33 | [Acceso, biblioteca y archivo activo](../../../../evidence/nodia-db-editorial-access-20261223.md) | Reabrir el archivo activo desde Biblioteca conserva la sesión de edición. La carpeta elegida para una copia se aplica al guardarla. Actualizar una revisión de respaldo pide elegir de nuevo. La recuperación del enlace desactivado permite importar un archivo. Se mantienen las capacidades de NodiaAI. |

@@ -14,6 +14,7 @@ import { sileo } from "sileo";
 import EditorialAlert from "../../../../components/EditorialAlert";
 import { EditorialSwitch } from "../../../../components/EditorialBooleanControls";
 import EditorialTextField from "../../../../components/EditorialTextField";
+import PanelTitle from "../../../../components/PanelTitle";
 import { ConfirmDialog, DialogSection, restoreDialogFocus, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
 import { WorkspaceGrid } from "../../../../components/WorkspaceGrid/styles";
 import type { WorkspaceHeaderSlots } from "../../../../layouts/WorkspaceLayout";
@@ -31,7 +32,7 @@ import WorkspaceWelcome from "./WorkspaceWelcome";
 import WorkspaceWriteAlert from "./WorkspaceWriteAlert";
 import SharedDiagram from "../../../legacyShare/SharedDiagram";
 import OfflineTools from "../../offline/OfflineTools";
-import { Canvas, CanvasContent, CanvasSymbol, PanelActions, WorkspaceActions, WorkspaceFrame } from "./styles";
+import { Canvas, CanvasContent, CanvasHeading, CanvasSymbol, PanelActions, WorkspaceActions, WorkspaceFrame } from "./styles";
 import { useWorkspaceDocument } from "./useWorkspaceDocument";
 
 const titles = {
@@ -106,11 +107,12 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
 
   function openStored(target: DocumentLocation, fromCopy: boolean) {
     const pathname = pathForDocument(target);
-    setLibrary(null);
     if (pathname === location.pathname) {
-      storage.refresh();
+      closeLibrary();
+      if (!active && storage.readError !== "permission") storage.refresh();
       return;
     }
+    setLibrary(null);
     if (fromCopy) storage.allowNextPath(pathname);
     const nextSearch = new URLSearchParams(search);
     nextSearch.delete("shareId");
@@ -223,9 +225,14 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
                   onChange={(event) => storage.changeName(event.target.value)} error={active.nameError === true}
                   helperText={active.nameError ? t("library:name_error") : undefined}
                   slotProps={{ htmlInput: { maxLength: 120 } }} />
-                {resource?.source === "folder" && <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
-                  {t("file_name")} · <bdi>{resource.filename}</bdi>
-                </Typography>}
+                <Stack direction="row" spacing={0.75} sx={{ minInlineSize: 0, alignItems: "baseline" }}>
+                  <Typography variant="caption" color="text.secondary">{t(resource?.source === "folder" ? "file_name" : "library:destination")}</Typography>
+                  <Typography variant="body2" sx={{ minInlineSize: 0, fontWeight: 600, overflowWrap: "anywhere" }}>
+                    <bdi>{resource?.source === "folder" ? resource.filename : t("library:browser_storage")}</bdi>
+                  </Typography>
+                </Stack>
+              </DialogSection>
+              <DialogSection>
                 <EditorialSwitch label={t("library:autosave")} checked={storage.autosave} disabled={storage.busy}
                   onChange={storage.changeAutosave} />
               </DialogSection>
@@ -239,8 +246,10 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
                 onCreate={() => openLibrary({ kind: "create" })} onImport={openImport} onTour={() => setTour(true)} />
             ) : (
               <CanvasContent>
-                <CanvasSymbol aria-hidden><AccountTreeOutlined fontSize="large" /></CanvasSymbol>
-                <Typography component="h1" variant="h4" id={canvasTitleId}>{t(sharing ? "share.title" : titles[kind])}</Typography>
+                <CanvasHeading>
+                  <CanvasSymbol aria-hidden><AccountTreeOutlined fontSize="small" /></CanvasSymbol>
+                  <PanelTitle as="h1" id={canvasTitleId}>{t(sharing ? "share.title" : titles[kind])}</PanelTitle>
+                </CanvasHeading>
                 {sharing && <SharedDiagram key={location.search} search={location.search} onImport={openImport}
                   onCopy={(document) => setLibrary({ kind: "create_import", document, fromShare: true })} />}
                 {(storage.loading || storage.readError) && (

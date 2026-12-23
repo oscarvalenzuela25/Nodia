@@ -34,6 +34,7 @@
   "command_new_diagram": "Nuevo diagrama",
   "command_new_diagram_hint": "Guarda los cambios del diagrama abierto y abre el formulario de creación.",
   "last_saved": "Último guardado {{date}}",
+  "save_pending": "Pendiente",
   "workspace_empty": "Aquí se muestran las tablas y relaciones del diagrama activo.",
   "workspace_panels": "Paneles del espacio de trabajo",
   "library": "Biblioteca",

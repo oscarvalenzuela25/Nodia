@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · cierre local de DB-UI-03, 2026-12-23.** Pasaron
+portada, tour, acceso directo, Biblioteca y recuperación. Reabrir el
+archivo activo conserva su historial y evita reconstruir el lienzo.
+Se verificaron persistencia, conflicto y traslado en perfiles locales.
+El siguiente alcance es DB-UI-04.
+[QA de acceso y biblioteca](../evidence/nodia-db-editorial-access-20261223.md).
+
 **Nodia DB · cierre local de DB-UI-02, 2026-12-23.** Las doce
 filas de controles y capas tienen QA registrado. El refresco de
 Biblioteca conserva filas y posición. Los fallos de guardado

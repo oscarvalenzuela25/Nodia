@@ -1,5 +1,6 @@
 import { ButtonBase, DialogActions, DialogContent, Drawer } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
 import ActionIconButton from "../../../../components/ActionIconButton";
 import EditorialAlert from "../../../../components/EditorialAlert";
 
@@ -177,6 +178,15 @@ export const RecordList = styled("ul")(({ theme }) => ({
   gap: theme.spacing(1),
 }));
 
+export const RecordTitle = styled("span")(({ theme }) => ({
+  minInlineSize: 0,
+  fontFamily: editorialTypographyScope["--nodia-editorial-display"],
+  fontSize: theme.typography.pxToRem(17),
+  fontWeight: 600,
+  lineHeight: 1.2,
+  overflowWrap: "anywhere",
+}));
+
 export const RecordItem = styled("li")(({ theme }) => ({
   containerType: "inline-size",
   minInlineSize: 0,
@@ -193,13 +203,27 @@ export const RecordBody = styled("div")(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1),
-  alignItems: "center",
+  alignItems: "start",
   "& bdi": { overflowWrap: "anywhere" },
   "@container (min-width: 24rem)": {
     gridTemplateColumns: "minmax(0, 1fr) auto",
   },
 }));
 
+export const TransferVersions = styled("dl")(({ theme }) => ({
+  margin: 0,
+  "& > div": {
+    display: "grid",
+    gridTemplateColumns: "minmax(5rem, 0.42fr) minmax(0, 1fr)",
+    gap: theme.spacing(0.75),
+    borderBlockStart: `1px solid ${theme.palette.divider}`,
+    paddingBlock: theme.spacing(0.625),
+    fontSize: theme.typography.pxToRem(13),
+    lineHeight: 1.45,
+  },
+  "& dt": { color: theme.palette.text.secondary },
+  "& dd": { margin: 0, overflowWrap: "anywhere" },
+}));
 export const NoticePanel = styled("div")(({ theme }) => ({
   display: "grid",
   alignItems: "center",

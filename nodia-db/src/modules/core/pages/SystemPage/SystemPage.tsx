@@ -5,7 +5,7 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { StatusCard, StatusFrame, StatusIcon } from "./styles";
+import { StatusActions, StatusCard, StatusFrame, StatusHeading, StatusIcon } from "./styles";
 
 const statuses = {
   maintenance: {
@@ -34,13 +34,11 @@ export default function SystemPage({ kind }: SystemPageProps) {
     <StatusFrame>
       <StatusCard>
         <StatusIcon aria-hidden><Icon /></StatusIcon>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 700, textWrap: "balance" }}>
-          {t(title)}
-        </Typography>
+        <StatusHeading as="h1">{t(title)}</StatusHeading>
         {"description" in status && <Typography color="text.secondary">{t(status.description)}</Typography>}
-        <Button component={Link} to="/" variant="contained" sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>
-          {t("back_to_workspace")}
-        </Button>
+        <StatusActions>
+          <Button component={Link} to="/" variant="contained">{t("back_to_workspace")}</Button>
+        </StatusActions>
       </StatusCard>
     </StatusFrame>
   );
