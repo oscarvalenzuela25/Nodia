@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 35,
+  "revision": 36,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -27,7 +27,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-15",
+    "checked_on": "2026-12-23",
     "evidence_paths": [
       "docs/evidence/nodia-db-legacy-baseline-20261212.md",
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
@@ -42,7 +42,8 @@
       "docs/evidence/nodia-db-visual-refresh-20261215.md",
       "docs/evidence/nodia-db-editorial-bases-20261222.md",
       "docs/evidence/nodia-db-editorial-canvas-20261223.md",
-      "docs/evidence/nodia-db-editorial-workbench-20261223.md"
+      "docs/evidence/nodia-db-editorial-workbench-20261223.md",
+      "docs/evidence/nodia-db-editorial-formats-20261223.md"
     ],
     "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos. La renovación visual se recorrió en Chrome con perfiles aislados y datos sintéticos."
   },
@@ -64,7 +65,15 @@ DBML válido se aplica al modelo en un lote reversible. El borrador
 inválido conserva texto y diagnóstico para su corrección. Archivo
 permite revisar antes de anexar o reemplazar. El editor prepara
 descargas de esquema, documentación, código, imagen y datos de prueba.
+El candidato de DB-UI-06 conserva el archivo o texto al repetir el
+análisis de importación. La vista previa extensa limita el texto mostrado
+y conserva completa la salida al copiar o descargar. El editor puede
+reintentar la preparación offline desde la pestaña abierta.
 [Inventario y alcance](../../../../mvp/120-nodia-db-migration-plan.md#2-inventario-de-paridad).
+
+La [evaluación de DB-UI-06](../../../../evidence/nodia-db-editorial-formats-20261223.md)
+cubre presentación, foco y recuperación local. El alcance de integración
+en NodiaAI figura como `unregistered`.
 
 ## Solicitudes en lenguaje natural
 

@@ -50,6 +50,31 @@ descargar formatos y respaldo. Repetir con un recurso alterado durante
 la preparación. El fallo debe mostrar un reintento y el aviso debe
 desaparecer cuando la preparación termine correctamente.
 
+### DB-UI-06 · formatos y recuperación offline
+
+- P09. Desde portada y Archivo, bloquear el recurso diferido de Formatos
+  en un perfil limpio. Comprobar posición y título de la ventana durante
+  carga, error y reintento. Usar Escape y volver a la portada con otra
+  carga pendiente. Soltar la respuesta y comprobar que no aparece otro
+  diálogo. Repetir a 390 y 1440 px y comprobar el ajuste a 320 px.
+- P09. Usar archivo y texto, error del worker y SQL corregido. La revisión
+  recibe el foco si sigue en el envío, y conserva el foco que la persona
+  haya movido. Confirmar anexar y reemplazar por separado. Cerrar durante
+  el análisis y comprobar que se conserva el esquema activo.
+- P10. Recorrer las cuatro familias de exportación y los tres formatos de
+  datos de prueba. Desplazar una vista previa larga mediante teclado y
+  comparar el texto completo copiado y descargado. Forzar rechazo de copia
+  de PNG y comprobar una sola descarga alternativa. Repetir tras cambiar
+  de formato mientras la escritura sigue pendiente.
+- P13. Verificar preparación silenciosa en la primera visita. Ante
+  un recurso de prueba truncado, comprobar el aviso, el foco, el estado
+  anunciado y el reintento por teclado. Confirmar el control del worker
+  y la presencia de sus recursos antes de cortar la red en la pestaña.
+- Rendimiento. Alternar base y candidato a 390 y 1440 px con 100 y 500
+  tablas. Registrar apertura, revisión, vista previa y selección por
+  teclado con el mismo perfil. Medir la precarga offline aparte en
+  contextos limpios con el worker activo.
+
 ### Regresión de paridad del lienzo
 
 1. Abrir un JSON histórico con coordenadas negativas, decimales y

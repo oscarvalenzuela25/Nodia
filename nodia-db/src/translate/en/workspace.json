@@ -1,6 +1,8 @@
 {
   "offline": {
-    "failed": "Some offline tools are missing."
+    "failed": "Some offline tools are missing.",
+    "retrying": "Preparing offline tools…",
+    "recovered": "Offline tools are ready."
   },
   "welcome": {
     "title": "Design your databases",

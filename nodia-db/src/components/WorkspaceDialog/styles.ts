@@ -126,6 +126,7 @@ export const DialogFooter = styled(DialogActions)(({ theme }) => ({
 export const Section = styled("div")(({ theme }) => ({
   minInlineSize: 0,
   display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   alignContent: "start",
   gap: theme.spacing(1.5),
   padding: theme.spacing(1.5),

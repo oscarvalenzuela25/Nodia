@@ -17,7 +17,7 @@ interface ChoiceCardsProps<T extends string> {
   onChange: (value: T) => void;
   onBlur?: () => void;
   disabled?: boolean;
-  layout?: "tiles" | "rows";
+  layout?: "tiles" | "compact" | "rows";
 }
 
 export default function ChoiceCards<T extends string>({

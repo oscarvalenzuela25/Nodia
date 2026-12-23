@@ -16,6 +16,7 @@ interface WorkspaceDialogProps {
   descriptionPlacement?: "header" | "body";
   icon?: ReactNode;
   width?: "small" | "medium" | "large";
+  placement?: "start";
   busy?: boolean;
   children?: ReactNode;
   actions?: ReactNode;
@@ -39,6 +40,7 @@ export default function WorkspaceDialog({
   descriptionPlacement = "header",
   icon,
   width = "medium",
+  placement,
   busy = false,
   children,
   actions,
@@ -85,15 +87,19 @@ export default function WorkspaceDialog({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       transitionDuration={reducedMotion ? 0 : undefined}
-      slotProps={{ paper: { "aria-busy": busy || undefined }, transition: {
-        onEntered: () => {
-          const target = initialFocusRef?.current;
-          const active = target?.ownerDocument.activeElement;
-          if (target && active?.getAttribute("role") === "dialog" && active.contains(target)) {
-            target.focus({ preventScroll: true });
-          }
+      slotProps={{
+        container: placement === "start" ? { sx: { alignItems: "flex-start" } } : undefined,
+        paper: { "aria-busy": busy || undefined },
+        transition: {
+          onEntered: () => {
+            const target = initialFocusRef?.current;
+            const active = target?.ownerDocument.activeElement;
+            if (target && active?.getAttribute("role") === "dialog" && active.contains(target)) {
+              target.focus({ preventScroll: true });
+            }
+          },
         },
-      } }}
+      }}
       fullWidth
       maxWidth={widths[width]}
     >

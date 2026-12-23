@@ -4,15 +4,16 @@
 `b5204b25d`. El piloto cubre la [aplicación pública de diagramas](https://db.nodia-tools.cv/).
 El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en Client.
 
-**Avance local** · DB-UI-02 a DB-UI-05 cuentan con QA visual,
+**Avance local** · DB-UI-02 a DB-UI-06 cuentan con QA visual,
 funcional y de rendimiento. El encuadre completo de 500 tablas
 todavía supera 33,4 ms de p95 en el lienzo. El primer acceso a
-Buscar y DBML en diagramas densos conserva trabajo pendiente.
-**Siguiente etapa del plan** · DB-UI-06, formatos y trabajo sin conexión.
+Buscar, DBML y Exportar en diagramas densos conserva trabajo pendiente.
+**Siguiente etapa del plan** · DB-UI-07, QA y entrega.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 [QA de acceso, biblioteca y archivo activo](../evidence/nodia-db-editorial-access-20261223.md).
 [QA del lienzo editorial](../evidence/nodia-db-editorial-canvas-20261223.md).
 [QA de comandos, inspector y edición](../evidence/nodia-db-editorial-workbench-20261223.md).
+[QA de formatos y trabajo sin conexión](../evidence/nodia-db-editorial-formats-20261223.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
 [Controles y capas](#db-controles) · [Portada y biblioteca](#db-archivo) ·
@@ -509,6 +510,13 @@ Cubrir P09, P10 y P13.
 | FormatPreview y avisos | Separar advertencias del contenido, permitir lectura y copia de texto largo. Validar tipo MIME, nombre y archivo descargado. Probar copia de PNG y descarga alternativa ante fallo. |
 | [OfflineTools](../../nodia-db/src/modules/workspace/offline/OfflineTools.tsx) | Preparación silenciosa y aviso recuperable ante recurso alterado. Verificar [worker](../../nodia-db/public/offline.js) y huellas del manifiesto. Tras preparar y antes de abrir herramientas por primera vez, cortar red en esa pestaña. Editar, abrir DBML y recorrido, importar, corregir SQL inválido, aplicar, deshacer, rehacer, guardar, reabrir, exportar y respaldar. Repetir preparación fallida y reintento. |
 
+La implementación local mantiene título, icono y posición de las
+herramientas al cargar. La revisión de importación lleva al diagnóstico
+o al resumen con el foco. La salida extensa se desplaza dentro de su
+área y la copia de imagen descarta respuestas obsoletas. La preparación
+offline se recupera desde un aviso en la misma pestaña.
+[Recibo de QA y rendimiento](../evidence/nodia-db-editorial-formats-20261223.md).
+
 <a id="db-qa"></a>
 
 ## 9. DB-UI-07 · QA y entrega
@@ -577,5 +585,5 @@ primer pendiente verificable.
 - [x] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación. [Recibo](../evidence/nodia-db-editorial-access-20261223.md).
 - [x] DB-UI-04 · Validar geometría y medir interacción por escala y perfil. El presupuesto pendiente de 500 tablas encuadradas queda registrado en el recibo.
 - [x] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad. Los costes pendientes en diagramas densos están registrados en el recibo.
-- [ ] DB-UI-06 · Verificar formatos, lectores, reintentos y trabajo offline.
+- [x] DB-UI-06 · Verificar formatos, lectores, reintentos y trabajo offline. [Recibo](../evidence/nodia-db-editorial-formats-20261223.md).
 - [ ] DB-UI-07 · Consolidar P01–P13, rendimiento, accesibilidad, preview y reversión. Registrar por separado revisión visual y adopción por entorno.

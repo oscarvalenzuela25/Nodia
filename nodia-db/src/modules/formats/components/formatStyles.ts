@@ -1,4 +1,5 @@
 import { alpha, styled } from "@mui/material/styles";
+import { overlayScrollbar } from "../../../components/editorialOverlayStyles";
 
 export const FormatArea = styled("div")({ minWidth: 0, containerType: "inline-size" });
 
@@ -15,9 +16,9 @@ export const FileDrop = styled("div")(({ theme }) => ({
   justifyItems: "center",
   gap: theme.spacing(1),
   padding: theme.spacing(2.5, 1.5),
-  border: `1px dashed ${alpha(theme.palette.primary.main, 0.55)}`,
-  borderRadius: theme.spacing(1.5),
-  backgroundColor: alpha(theme.palette.primary.main, 0.045),
+  border: `1px dashed ${alpha(theme.palette.text.primary, 0.45)}`,
+  borderRadius: "0.15rem",
+  backgroundColor: alpha(theme.palette.text.primary, 0.025),
   textAlign: "center",
   overflowWrap: "anywhere",
   "&:focus-within, &[data-active='true']": {
@@ -29,7 +30,8 @@ export const FileDrop = styled("div")(({ theme }) => ({
     placeItems: "center",
     inlineSize: 44,
     blockSize: 44,
-    borderRadius: theme.spacing(1.25),
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: "0.15rem",
     color: theme.palette.primary.main,
     backgroundColor: alpha(theme.palette.primary.main, 0.13),
   },
@@ -39,27 +41,19 @@ export const ReviewCard = styled("div")(({ theme }) => ({
   minInlineSize: 0,
   padding: theme.spacing(1.5),
   border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.25),
-  backgroundColor: theme.palette.background.paper,
+  borderRadius: "0.15rem",
+  backgroundColor: alpha(theme.palette.text.primary, 0.025),
   overflowWrap: "anywhere",
 }));
 
-export const FormatScroll = styled("div")(({ theme }) => {
-  const color = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
-  return {
-    maxBlockSize: "min(40dvh, 24rem)",
-    overflow: "auto",
-    padding: theme.spacing(1.5),
-    border: "1px solid " + theme.palette.divider,
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: theme.palette.background.default,
-    scrollbarWidth: "thin",
-    scrollbarColor: alpha(color, 0.2) + " transparent",
-    "&::-webkit-scrollbar": { width: 6, height: 6 },
-    "&::-webkit-scrollbar-track": { background: "transparent !important" },
-    "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
-    "&::-webkit-scrollbar-thumb": { background: alpha(color, 0.2), borderRadius: 9999 },
-    "&::-webkit-scrollbar-thumb:hover": { background: alpha(color, 0.35) },
-    "&:focus-visible": { outline: "2px solid " + theme.palette.primary.main, outlineOffset: 2 },
-  };
-});
+export const FormatScroll = styled("div")(({ theme }) => ({
+  maxBlockSize: "min(40dvh, 24rem)",
+  minInlineSize: 0,
+  overflow: "auto",
+  padding: theme.spacing(1.5),
+  border: `1px solid ${theme.palette.divider}`,
+  borderRadius: "0.15rem",
+  backgroundColor: theme.palette.background.default,
+  ...overlayScrollbar(theme),
+  "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+}));

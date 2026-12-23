@@ -1,12 +1,20 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · formatos y trabajo sin conexión DB-UI-06, 2026-12-23.**
+El candidato aplica el diseño editorial a importación, exportación y
+datos de prueba. Se verificaron reintentos, foco, 17 exportaciones,
+y edición, guardado, reapertura y respaldo sin red en una pestaña
+preparada. Con 500 tablas, la apertura y la vista previa de
+exportación aún superan el objetivo de respuesta. DB-UI-07 queda
+pendiente de consolidación. [QA de formatos](../evidence/nodia-db-editorial-formats-20261223.md).
+
 **Nodia DB · comandos, inspector y edición DB-UI-05, 2026-12-23.**
 El candidato aplica el acabado editorial a comandos, estructura,
 DBML y modales de entidad. Pasaron teclado, foco al cruzar 599/600,
 reintento de DBML, borradores inválidos y guardado. Las aperturas
 repetidas de comandos mejoraron con 500 tablas. Los costes pendientes
 de primer acceso y listas densas quedan en la evidencia.
-DB-UI-06 queda pendiente. [QA del editor](../evidence/nodia-db-editorial-workbench-20261223.md).
+[QA del editor](../evidence/nodia-db-editorial-workbench-20261223.md).
 
 **Nodia DB · lienzo editorial DB-UI-04, 2026-12-23.** El candidato alinea
 tablas, campos y relaciones con Portafolio. Se verificaron paneo,

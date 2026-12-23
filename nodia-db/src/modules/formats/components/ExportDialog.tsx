@@ -1,12 +1,14 @@
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import PreviewOutlined from "@mui/icons-material/PreviewOutlined";
-import { Alert, Box, Button, ListSubheader, MenuItem, Stack, Typography } from "@mui/material";
-import { useTheme } from "@mui/material/styles";
+import { Box, Button, CircularProgress, ListSubheader, MenuItem, Stack, Typography } from "@mui/material";
+import { styled, useTheme } from "@mui/material/styles";
+import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
+import EditorialAlert from "../../../components/EditorialAlert";
 import EditorialSelectField from "../../../components/EditorialSelectField";
-import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
+import { DialogError, DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import type { ViewOptions } from "../../editor/application/viewOptions";
 import { download, portableName } from "../../library/application/download";
 import { diagramNotice } from "../../library/application/feedback";
@@ -16,9 +18,23 @@ import { isSqlDialect, sqlDialects, type SqlDialect } from "../application/forma
 import { FormatWarnings, OutputActions, TextPreview } from "./FormatPreview";
 import { FormatArea, FormatRow } from "./formatStyles";
 import { useFormatJob } from "./useFormatJob";
+import { useOutputCopy } from "./useOutputCopy";
 
 type Prepared = Awaited<ReturnType<typeof prepareExport>> & { previewUrl?: string; fileName: string };
 const groups = ["schema", "docs", "visual", "code"] as const;
+const formatsByGroup = groups.map((group) => ({
+  group,
+  formats: Object.entries(exportFormats).filter(([, info]) => info.group === group),
+}));
+
+const FormatGroup = styled(ListSubheader)(({ theme }) => ({
+  paddingInline: theme.spacing(1),
+  backgroundColor: theme.palette.background.paper,
+  fontFamily: editorialTypographyScope["--nodia-editorial-display"],
+  fontWeight: 600,
+  lineHeight: "2rem",
+  "&:not(:first-child)": { borderBlockStart: "1px solid " + theme.palette.divider },
+}));
 
 export default function ExportDialog({ document, view, onClose }: {
   document: DiagramDocument;
@@ -32,18 +48,20 @@ export default function ExportDialog({ document, view, onClose }: {
   const [prepared, setPrepared] = useState<Prepared>();
   const [error, setError] = useState<"export_error" | "output_limit">();
   const job = useFormatJob();
+  const clipboard = useOutputCopy();
   const previewUrl = prepared?.previewUrl;
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
 
   function reset() {
     job.cancel();
+    clipboard.reset();
     setPrepared(undefined);
     setError(undefined);
   }
 
   function generate() {
-    setError(undefined);
-    setPrepared(undefined);
+    if (job.busy) return;
+    reset();
     const { palette, direction } = theme;
     const visual: VisualOptions = {
       background: palette.background.default, paper: palette.background.paper, text: palette.text.primary,
@@ -66,10 +84,9 @@ export default function ExportDialog({ document, view, onClose }: {
     );
   }
 
-  function save(fromClipboard = false) {
-    if (!prepared) return;
+  function save(output: Prepared, fromClipboard = false) {
     try {
-      download(prepared.blob, prepared.fileName);
+      download(output.blob, output.fileName);
       if (fromClipboard) sileo.info(diagramNotice(t("clipboard_image_fallback")));
       else sileo.success(diagramNotice(t("library:download_started")));
     } catch {
@@ -77,32 +94,33 @@ export default function ExportDialog({ document, view, onClose }: {
     }
   }
 
-  async function copy() {
-    if (!prepared) return;
-    try {
-      if (prepared.text !== undefined) await navigator.clipboard.writeText(prepared.text);
-      else if (prepared.blob.type === "image/png") {
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": prepared.blob })]);
-      }
-      sileo.success(diagramNotice(t("copied")));
-    } catch {
-      if (prepared.blob.type === "image/png") {
-        save(true);
-      } else sileo.error(diagramNotice(t("clipboard_error")));
-    }
+  function copy(output: Prepared) {
+    void clipboard.copy(
+      () => output.text !== undefined
+        ? navigator.clipboard.writeText(output.text)
+        : navigator.clipboard.write([new ClipboardItem({ "image/png": output.blob })]),
+      () => sileo.success(diagramNotice(t("copied"))),
+      () => {
+        if (output.blob.type === "image/png") save(output, true);
+        else sileo.error(diagramNotice(t("clipboard_error")));
+      },
+    );
   }
 
-  const close = () => { job.cancel(); onClose(); };
+  const close = () => { reset(); onClose(); };
   return (
     <WorkspaceDialog open title={t("export_title")} description={t("export_description")}
-      icon={<DownloadOutlined />} onClose={close} width="large"
+      icon={<DownloadOutlined />} onClose={close} width="large" placement="start" descriptionPlacement="body"
       actions={
         <>
+          <DialogError message={error ? t(error) : undefined} />
           <Button onClick={close}>{t("library:close")}</Button>
-          <Button variant={prepared ? "text" : "contained"} loading={job.busy} onClick={generate}
-            startIcon={<PreviewOutlined aria-hidden />}>{t("prepare_export")}</Button>
-          {prepared && <OutputActions download={() => save()}
-            copy={prepared.text !== undefined || prepared.blob.type === "image/png" ? () => { void copy(); } : undefined} />}
+          <Button variant={prepared ? "text" : "contained"} aria-disabled={job.busy || undefined} onClick={generate}
+            startIcon={job.busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : <PreviewOutlined aria-hidden />}>
+            {t("prepare_export")}
+          </Button>
+          {prepared && <OutputActions download={() => save(prepared)} copyPending={clipboard.pending}
+            copy={prepared.text !== undefined || prepared.blob.type === "image/png" ? () => copy(prepared) : undefined} />}
         </>
       }>
       <DialogSection title={t("export_settings")}>
@@ -112,9 +130,9 @@ export default function ExportDialog({ document, view, onClose }: {
               reset();
               setFormat(event.target.value as ExportFormat);
             }}>
-              {groups.flatMap((group) => [
-                <ListSubheader key={group}>{t("group." + group)}</ListSubheader>,
-                ...Object.entries(exportFormats).filter(([, info]) => info.group === group).map(([key, info]) =>
+              {formatsByGroup.flatMap(({ group, formats }) => [
+                <FormatGroup key={group} aria-hidden>{t("group." + group)}</FormatGroup>,
+                ...formats.map(([key, info]) =>
                   <MenuItem key={key} value={key}>{info.label}</MenuItem>),
               ])}
             </EditorialSelectField>
@@ -128,14 +146,15 @@ export default function ExportDialog({ document, view, onClose }: {
             )}
           </FormatRow>
         </FormatArea>
-        {format === "dbml" && <Alert severity="info">{t("dbml_scope")}</Alert>}
+        {format === "dbml" && <EditorialAlert severity="info">{t("dbml_scope")}</EditorialAlert>}
       </DialogSection>
       {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("preparing")}</Typography>}
-      {error && <Alert severity="error">{t(error)}</Alert>}
       {prepared && (
         <DialogSection>
           <Stack spacing={1.25}>
-            <Typography role="status" variant="body2" color="text.secondary"><bdi>{prepared.fileName}</bdi></Typography>
+            <Typography role="status" variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+              <bdi>{prepared.fileName}</bdi>
+            </Typography>
             <FormatWarnings warnings={prepared.warnings} />
             {prepared.text !== undefined && <TextPreview text={prepared.text} />}
             {prepared.previewUrl && <Box component="img" src={prepared.previewUrl} alt={t("image_preview")}

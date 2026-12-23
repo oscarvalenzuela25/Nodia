@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 export function useFormatJob() {
   const job = useRef<AbortController>(null);
   const [busy, setBusy] = useState(false);
-  useEffect(() => () => job.current?.abort(), []);
+  useLayoutEffect(() => () => job.current?.abort(), []);
 
   async function run<T>(read: (signal: AbortSignal) => Promise<T>, complete: (value: T) => void, fail: (error: unknown) => void) {
     job.current?.abort();
@@ -20,11 +20,11 @@ export function useFormatJob() {
     }
   }
 
-  function cancel() {
+  const cancel = useCallback(() => {
     job.current?.abort();
     job.current = null;
     setBusy(false);
-  }
+  }, []);
 
   return { run, cancel, busy };
 }

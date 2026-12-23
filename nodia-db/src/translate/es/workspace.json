@@ -1,6 +1,8 @@
 {
   "offline": {
-    "failed": "Faltan herramientas para trabajar sin conexión."
+    "failed": "Faltan herramientas para trabajar sin conexión.",
+    "retrying": "Preparando herramientas sin conexión…",
+    "recovered": "Herramientas sin conexión disponibles."
   },
   "welcome": {
     "title": "Diseña tus bases de datos",

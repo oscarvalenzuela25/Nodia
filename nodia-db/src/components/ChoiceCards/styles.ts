@@ -14,6 +14,7 @@ export const CardGrid = styled("div")(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, max(6.5rem, 27%)), 1fr))",
   gap: theme.spacing(1),
+  "&[data-layout='compact']": { gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, max(5.75rem, 27%)), 1fr))" },
   "&[data-layout='rows']": { gridTemplateColumns: "minmax(0, 1fr)" },
 }));
 
@@ -40,6 +41,7 @@ export const Card = styled("label")(({ theme }) => ({
   borderRadius: "0.15rem",
   backgroundColor: theme.palette.background.paper,
   cursor: "pointer",
+  "[data-layout='compact'] &": { padding: theme.spacing(1), gap: theme.spacing(0.5, 1) },
   "[data-layout='rows'] &": {
     minBlockSize: 44,
     alignContent: "center",
