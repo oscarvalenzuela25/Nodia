@@ -93,7 +93,7 @@
   "download_draft": "Descargar borrador",
   "dismiss_write_error": "Cerrar aviso de guardado",
   "discard_title": "¿Descartar los cambios?",
-  "discard_description": "El borrador local se descartará y se abrirá la última versión guardada.",
+  "discard_description": "Se descartarán los cambios locales de «{{name}}» y se abrirá su última versión guardada.",
   "discard_confirm": "Descartar y recargar",
   "discard_cancel": "Conservar el borrador",
   "preview": {

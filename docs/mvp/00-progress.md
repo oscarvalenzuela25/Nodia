@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · confirmaciones y reintento, 2026-12-22.** La fila
+02.9 presenta el error junto a las acciones y conserva el
+borrador. Las confirmaciones nombran el objeto, enfocan la
+acción segura y requieren activación expresa para borrar,
+reemplazar o descartar.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-029--editordialog-y-confirmaciones).
+
 **Nodia DB · diálogos compartidos, 2026-12-22.** La fila 02.8
 aplica los títulos y las reglas de Portafolio. El cuerpo se
 desplaza entre el título y las acciones. El QA verificó el

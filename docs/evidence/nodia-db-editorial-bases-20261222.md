@@ -653,3 +653,60 @@ Pasaron instalación desde lockfile, tipos, lint, 260 pruebas, build,
 verificación del artefacto estático y validación de la ficha de
 NodiaAI. La prueba nueva comprueba que el formulario común rechaza
 el envío al guardar y vuelve a admitirlo al salir de `busy`.
+
+## DB-UI-02.9 · EditorDialog y confirmaciones
+
+Candidato local de `codex/editorial-db-client` comparado con el build
+de `0f409b87b`. Los títulos condensados, la separación de acciones
+y las líneas finas se contrastaron con Portafolio a 390 y 1440 px.
+El aviso de error mantiene el texto del preset activo y una línea
+de color de estado junto a las acciones. Los botones destructivos
+seleccionan un color de texto con contraste suficiente para los
+fondos normal y hover.
+
+| Caso | Resultado observado |
+| --- | --- |
+| Editar tabla y corregir | El comando rechazó el nombre de otra tabla. El aviso apareció junto a Aplicar, con el foco en el botón. Nombre, comentario y color conservaron el borrador y el modelo no cambió. Al corregir el nombre se aplicaron los tres valores y se verificaron al reabrir. |
+| Borrado en el editor | La confirmación nombró la tabla e indicó que se puede deshacer en la sesión. Tab y Mayús+Tab permanecieron en el diálogo. Enter sobre Cancelar devolvió el foco al disparador. Eliminar quitó la tabla, dejó el foco en el filtro de Estructura y un único Deshacer la recuperó con su color. |
+| Conflicto y descarte | Dos pestañas abrieron la misma revisión de un documento de laboratorio. Por el cambio guardado en una pestaña se rechazó el guardado de la otra. Conservar el borrador volvió al control de origen con el nombre pendiente intacto. Descartar y recargar recuperó la versión guardada y persistió al recargar otra vez. |
+| Reemplazo | Cancelar conservó el archivo y la revisión. Reemplazar de forma explícita cambió el esquema y un Deshacer recuperó el anterior. Una prueba de componente verificó que, si se rechaza una aplicación, la confirmación permanece abierta y reenvía el mismo esquema al reintentar. |
+| Borrado de biblioteca | La confirmación identificó el documento y el carácter permanente del borrado. Un fallo de laboratorio en IndexedDB conservó el documento y presentó el error. Reintentar quitó el documento elegido y devolvió el foco al buscador. |
+
+El recorrido de tabla pasó en Chrome 159.0.8154.113 a 320, 390
+y 1440 px, en claro y oscuro, ES/EN. Pasó también a 390 y 1440 px
+en Firefox 162.0 y WebKit 27.2. El contraste de la acción destructiva
+en reposo superó 4,5:1 en esos perfiles. Los casos de conflicto,
+reemplazo y biblioteca se ejecutaron en Chrome con datos locales
+sintéticos. A 390 px con transiciones activas, cancelar la baja de
+un campo devolvió el foco a sus acciones. Confirmar movió el foco
+al filtro y Deshacer recuperó el campo. La topbar permaneció
+idéntica píxel a píxel en los cuatro perfiles de Chrome. Las capturas
+quedaron en `output/editorial-db/confirmations-qa/`, fuera de Git.
+
+En gzip nivel 9, `index` pasó de 76.874 a 76.885 bytes,
+`WorkspacePage` de 155.022 a 155.404, el chunk de controles
+compartidos de 27.987 a 28.440 y `FormatDialogs` de 11.660
+a 11.662. Se conserva el aviso de tamaño de Vite para
+`WorkspacePage`.
+
+En Chrome se alternaron cinco mediciones por build y perfil tras un
+calentamiento, con movimiento reducido y caché HTTP inhabilitada. Se midió desde Enter hasta
+que apareció el campo, el aviso, la confirmación o el cambio de
+conteo, según el caso, y dos cuadros. Cada borrado se revirtió con
+un Deshacer. Se conservaron el conteo inicial y el zoom tras la
+reversión. Las celdas muestran mediana (mínimo–máximo) en ms,
+referencia seguido de candidato.
+
+| Tablas y viewport | Abrir edición | Rechazo | Abrir confirmación | Confirmar y quitar tabla |
+| --- | ---: | ---: | ---: | ---: |
+| 100 · 1440 × 900 | 148,8 (148,2–155,8) → 147,3 (142,5–160,2) | 153,9 (147,6–156,6) → 151,3 (146,0–176,6) | 148,8 (147,4–164,4) → 148,6 (139,0–173,7) | 163,8 (144,8–185,8) → 157,2 (136,2–164,6) |
+| 500 · 1440 × 900 | 639,1 (620,7–839,1) → 649,7 (611,0–654,2) | 611,4 (598,5–716,7) → 616,7 (604,2–680,0) | 730,8 (671,6–775,6) → 685,8 (670,1–718,6) | 841,3 (748,6–872,3) → 841,2 (790,4–913,3) |
+| 500 · 390 × 675 | 559,6 (540,7–582,9) → 547,2 (533,2–582,8) | 582,7 (563,7–590,3) → 568,2 (552,2–598,6) | 554,4 (520,1–561,3) → 569,8 (511,8–655,8) | 769,0 (713,2–874,7) → 731,1 (709,1–957,6) |
+
+Con 500 tablas, abrir la confirmación y aplicar la baja siguen por
+encima del objetivo de 200 ms en ambos builds. Los rangos se solapan
+y un borrado móvil del candidato llegó a 957,6 ms. Las 30 muestras
+están en `output/editorial-db/confirmations-qa/perf.json`.
+
+Pasaron instalación desde lockfile, tipos, lint, 261 pruebas, build,
+verificación del artefacto estático y validación de la ficha de NodiaAI.

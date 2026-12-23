@@ -66,7 +66,7 @@ export default function RelationshipStructure({ document, relation, actions }: R
         <Button size="small" onClick={() => locate(entity)}>{t("structure.locate")}</Button>
         <Button size="small" disabled={readOnly} onClick={() => open({ kind: "relationship", id: relation.id })}>{t("relationship_edit")}</Button>
         <Button size="small" disabled={readOnly} onClick={() => commit({ type: "relationship.flip", id: relation.id })}>{t("flip")}</Button>
-        <Button size="small" color="error" disabled={readOnly} onClick={() => remove(entity)}>{t("remove")}</Button>
+        <Button size="small" color="error" disabled={readOnly} onClick={(event) => remove(entity, event.currentTarget)}>{t("remove")}</Button>
       </Stack>
     </EntityDetails>
   );

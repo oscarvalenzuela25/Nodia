@@ -24,7 +24,7 @@ interface LibraryRowsProps {
   currentPath: string;
   busy: boolean;
   onOpen: (location: DocumentLocation) => void;
-  onAction: (action: RowAction, row: LibraryRow) => void;
+  onAction: (action: RowAction, row: LibraryRow, anchor: HTMLElement) => void;
 }
 
 const actions = [
@@ -99,9 +99,9 @@ export default function LibraryRows({ rows, currentPath, busy, onOpen, onAction 
         {actions.map(({ key, Icon }) => (
           <MenuItem key={key} sx={{ minHeight: 44 }} onClick={() => {
             if (!menu) return;
-            const row = menu.row;
+            const { row, anchor } = menu;
             setMenu(null);
-            onAction(key, row);
+            onAction(key, row, anchor);
           }}>
             <ListItemIcon><Icon fontSize="small" aria-hidden /></ListItemIcon>
             {t(key)}

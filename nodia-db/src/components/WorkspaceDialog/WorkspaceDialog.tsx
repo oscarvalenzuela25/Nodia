@@ -13,11 +13,13 @@ interface WorkspaceDialogProps {
   onClose: () => void;
   title: string;
   description?: string;
+  descriptionPlacement?: "header" | "body";
   icon?: ReactNode;
   width?: "small" | "medium" | "large";
   busy?: boolean;
-  children: ReactNode;
+  children?: ReactNode;
   actions?: ReactNode;
+  feedback?: ReactNode;
   onSubmit?: FormEventHandler<HTMLFormElement>;
   initialFocusRef?: RefObject<HTMLElement | null>;
 }
@@ -29,17 +31,24 @@ export default function WorkspaceDialog({
   onClose,
   title,
   description,
+  descriptionPlacement = "header",
   icon,
   width = "medium",
   busy = false,
   children,
   actions,
+  feedback,
   onSubmit,
   initialFocusRef,
 }: WorkspaceDialogProps) {
   const { t } = useTranslation("workspace");
   const titleId = useId();
   const descriptionId = useId();
+  const details = description && (
+    <Typography id={descriptionId} variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+      {description}
+    </Typography>
+  );
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const contents = (
     <>
@@ -47,7 +56,7 @@ export default function WorkspaceDialog({
         {icon && <DialogMark aria-hidden>{icon}</DialogMark>}
         <DialogText>
           <DialogHeading id={titleId}>{title}</DialogHeading>
-          {description && <Typography id={descriptionId} variant="body2" color="text.secondary">{description}</Typography>}
+          {descriptionPlacement === "header" && details}
         </DialogText>
         <ActionTooltip title={t("close_dialog")}>
           <ActionIconButton type="button" onClick={onClose} disabled={busy} aria-label={t("close_dialog")} sx={{ flexShrink: 0 }}>
@@ -55,8 +64,11 @@ export default function WorkspaceDialog({
           </ActionIconButton>
         </ActionTooltip>
       </DialogHeader>
-      <DialogBody ref={open ? followDialogViewport : undefined}>{children}</DialogBody>
-      {actions && <DialogFooter>{actions}</DialogFooter>}
+      <DialogBody ref={open ? followDialogViewport : undefined}>
+        {descriptionPlacement === "body" && details}
+        {children}
+      </DialogBody>
+      {(actions || feedback) && <DialogFooter>{feedback}{actions}</DialogFooter>}
     </>
   );
 

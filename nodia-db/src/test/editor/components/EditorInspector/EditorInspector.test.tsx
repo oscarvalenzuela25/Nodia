@@ -119,7 +119,7 @@ describe("diagram structure", () => {
     expect(trigger).toHaveFocus();
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: en.index_add }));
-    expect(open).toHaveBeenCalledExactlyOnceWith({ kind: "constraints", tableId: parent.id, add: "index" });
+    expect(open).toHaveBeenCalledExactlyOnceWith({ kind: "constraints", tableId: parent.id, add: "index" }, trigger);
   });
 
   it("keeps a rejected field-name draft local and applies the correct field by identity", async () => {

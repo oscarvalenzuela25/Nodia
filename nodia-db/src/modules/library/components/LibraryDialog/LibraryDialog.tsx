@@ -11,13 +11,13 @@ import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import DriveFolderUploadOutlined from "@mui/icons-material/DriveFolderUploadOutlined";
-import { Alert, Box, Button, DialogTitle, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, DialogTitle, InputAdornment, LinearProgress, Skeleton as MuiSkeleton, Stack } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { Skeleton } from "boneyard-js/react";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
-import { WorkspaceDialog } from "../../../../components/WorkspaceDialog";
+import { ConfirmDialog, restoreDialogFocus } from "../../../../components/WorkspaceDialog";
 import {
   browserRepository, editedTitle, openDocument, requireFolder, saveDocument, useFolder,
   type Destination, type DocumentLocation,
@@ -69,7 +69,8 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
   const dialogTitle = useId();
   const input = useRef<HTMLInputElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const cancelRemoveButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const removeTrigger = useRef<HTMLElement | null>(null);
   const actionInProgress = useRef(false);
   const [screen, setScreen] = useState<Screen>(intent);
   const [destination, setDestination] = useState<Destination>(
@@ -198,7 +199,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
     return saved;
   }
 
-  function handleRowAction(action: RowAction, row: LibraryRow) {
+  function handleRowAction(action: RowAction, row: LibraryRow, anchor: HTMLElement) {
     if (action === "download") {
       void perform(async () => {
         downloadDiagram((await openDocument(row.location, folder)).document);
@@ -206,6 +207,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
       });
       return;
     }
+    removeTrigger.current = action === "remove" ? anchor : null;
     openScreen({ kind: action, row });
   }
 
@@ -253,6 +255,13 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
     });
   }
 
+  function leaveRemoval(removed: boolean) {
+    const trigger = removeTrigger.current;
+    removeTrigger.current = null;
+    backToList();
+    restoreDialogFocus(() => [removed ? null : trigger, searchInput.current, closeButton.current]);
+  }
+
   function handleRemove() {
     if (screen.kind === "remove_empty") {
       const { filename, revision } = screen;
@@ -260,7 +269,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
         await permitWrite("folder");
         await requireFolder(folder).remove(filename, revision);
         revalidate("folder");
-        backToList();
+        leaveRemoval(true);
         sileo.success(diagramNotice(t("removed")));
       });
       return;
@@ -272,7 +281,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
       if (location.source === "folder") await requireFolder(folder).remove(location.filename, summary.revision);
       else await browserRepository.remove(location.address, summary.revision);
       revalidate(location.source);
-      backToList();
+      leaveRemoval(true);
       onChanged(location, true);
       sileo.success(diagramNotice(t("removed")));
     });
@@ -352,7 +361,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
             </ActionTooltip>
           </Stack>
           <DrawerTools>
-            <EditorialTextField type="search" size="small" label={t("search_placeholder")} value={search} disabled={busy}
+            <EditorialTextField type="search" size="small" label={t("search_placeholder")} value={search} disabled={busy} inputRef={searchInput}
               onChange={(event) => setSearch(event.target.value)} slotProps={{
                 htmlInput: { "aria-description": t("search") },
                 input: { startAdornment: <InputAdornment position="start"><SearchOutlined fontSize="small" aria-hidden /></InputAdornment> },
@@ -363,7 +372,7 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
           {busy && <LinearProgress aria-label={t("loading")} />}
           <DrawerContent>
             <Stack spacing={1.5}>
-              {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
+              {error && screen.kind === "list" && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
               <LibrarySection title={t("folder")} icon={<FolderOpenOutlined fontSize="small" aria-hidden />}
                 caption={folder?.folderName} count={folderListing.list?.error ? undefined : folderListing.list?.rows.length}
                 actions={folder && supported && (
@@ -451,17 +460,10 @@ export default function LibraryDialog({ intent, currentPath, onClose, onOpen, on
         />
       )}
       {(screen.kind === "remove" || screen.kind === "remove_empty") && (
-        <WorkspaceDialog open title={t("remove_title")} onClose={backToList} busy={busy} width="small" icon={<DeleteOutlineOutlined />}
-          initialFocusRef={cancelRemoveButton}
-          actions={
-            <>
-              <Button autoFocus ref={cancelRemoveButton} onClick={backToList} disabled={busy}>{t("cancel")}</Button>
-              <Button onClick={handleRemove} color="error" variant="contained" loading={busy}>{t("remove")}</Button>
-            </>
-          }>
-          <Typography>{t("remove_description", { name: screen.kind === "remove" ? screen.row.summary.name : screen.filename })}</Typography>
-          {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
-        </WorkspaceDialog>
+        <ConfirmDialog title={t("remove_title")} icon={<DeleteOutlineOutlined />} busy={busy}
+          description={t("remove_description", { name: screen.kind === "remove" ? screen.row.summary.name : screen.filename })}
+          cancelLabel={t("cancel")} confirmLabel={t("remove")} onCancel={() => leaveRemoval(false)}
+          onConfirm={handleRemove} error={error ? t(`errors.${error}`) : undefined} />
       )}
       {screen.kind === "review" && <TransferReview
         preview={screen.preview} choices={choices} receipt={receipt} replayed={replayed}

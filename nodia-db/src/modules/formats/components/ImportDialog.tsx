@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import EditorialSelectField from "../../../components/EditorialSelectField";
 import EditorialTextField from "../../../components/EditorialTextField";
 import ChoiceCards from "../../../components/ChoiceCards";
-import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
+import { ConfirmDialog, DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import type { DiagramDocument } from "../../library/domain/document";
 import { importByteLimits, isSqlDialect, sqlDialects, type ImportFormat, type ImportProblem, type SqlDialect } from "../application/formatTypes";
 import { readImport } from "../application/readImport";
@@ -74,7 +74,6 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
   const fileInput = useRef<HTMLInputElement>(null);
   const fileButton = useRef<HTMLButtonElement>(null);
   const textInput = useRef<HTMLTextAreaElement>(null);
-  const cancelReplaceButton = useRef<HTMLButtonElement>(null);
   const job = useFormatJob();
 
   const stale = review?.target && (!document || review.target.id !== document.id ||
@@ -133,7 +132,6 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
 
   function apply() {
     if (next && !onApply(next)) {
-      setConfirm(false);
       setWriteError(true);
     }
   }
@@ -239,7 +237,7 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
         )}
         {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("analyzing")}</Typography>}
         {stale && <Alert severity="warning">{t("stale")}</Alert>}
-        {writeError && <Alert severity="error">{t("stale")}</Alert>}
+        {writeError && !confirm && <Alert severity="error">{t("stale")}</Alert>}
         {plan?.conflict && <Alert severity="error">{t("conflict." + plan.conflict.code, { name: plan.conflict.name })}</Alert>}
         {review && !stale && (
           <DialogSection title={t("review_summary")}>
@@ -279,18 +277,10 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
           </DialogSection>
         )}
       </WorkspaceDialog>
-      {confirm && (
-        <WorkspaceDialog open title={t("confirm_replace")} icon={<FactCheckOutlined />} onClose={() => setConfirm(false)} width="small"
-          initialFocusRef={cancelReplaceButton}
-          actions={
-            <>
-              <Button autoFocus ref={cancelReplaceButton} onClick={() => setConfirm(false)}>{t("library:cancel")}</Button>
-              <Button color="error" variant="contained" onClick={apply} disabled={!next}>{t("replace")}</Button>
-            </>
-          }>
-          <Typography>{t("confirm_replace_description")}</Typography>
-          {!next && <Alert severity="warning">{t("stale")}</Alert>}
-        </WorkspaceDialog>
+      {confirm && document && (
+        <ConfirmDialog title={t("confirm_replace")} description={t("confirm_replace_description", { name: document.name })}
+          icon={<FactCheckOutlined />} cancelLabel={t("library:cancel")} confirmLabel={t("replace")}
+          onCancel={() => setConfirm(false)} onConfirm={apply} disabled={!next} error={writeError || !next ? t("stale") : undefined} />
       )}
     </>
   );

@@ -66,7 +66,7 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
 
   function remove() {
     setProperties(null);
-    confirmRemove([{ type: "field.remove", tableId: table.id, fieldId: field.id }], field.name);
+    confirmRemove([{ type: "field.remove", tableId: table.id, fieldId: field.id }], field.name, properties);
   }
 
   return (
@@ -129,7 +129,7 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
             }}
             edit={() => {
               setProperties(null);
-              open({ kind: "field", tableId: table.id, id: field.id });
+              open({ kind: "field", tableId: table.id, id: field.id }, properties);
             }}
             remove={remove} />
         </InspectorPopover>
@@ -196,7 +196,7 @@ export default function TableStructure({ document, table, customTypes, actions }
 
   function runTableAction(overlay: EditorOverlay) {
     setAddMenu(null);
-    open(overlay);
+    open(overlay, addMenu);
   }
 
   return (
@@ -272,7 +272,7 @@ export default function TableStructure({ document, table, customTypes, actions }
         </Tooltip>
         <Tooltip title={t("remove")}>
           <IconButton size="small" color="error" disabled={readOnly} aria-label={t("remove")}
-            onClick={() => remove(entity)}><DeleteOutlined aria-hidden fontSize="small" /></IconButton>
+            onClick={(event) => remove(entity, event.currentTarget)}><DeleteOutlined aria-hidden fontSize="small" /></IconButton>
         </Tooltip>
       </TableActions>
       <Menu anchorEl={addMenu} open={Boolean(addMenu)} onClose={() => setAddMenu(null)}

@@ -8,7 +8,7 @@
   "seed_description": "Genera filas de ejemplo para las tablas que selecciones.",
   "seed_settings": "Ajustes de generación",
   "confirm_replace": "¿Reemplazar el esquema?",
-  "confirm_replace_description": "Esto reemplaza el esquema de este diagrama. Puedes recuperar el esquema anterior con Deshacer.",
+  "confirm_replace_description": "Se reemplazará el esquema de «{{name}}». Puedes recuperar el esquema anterior con Deshacer.",
   "replace": "Reemplazar",
   "append": "Anexar",
   "continue": "Continuar",

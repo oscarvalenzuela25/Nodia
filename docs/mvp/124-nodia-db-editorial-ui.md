@@ -9,9 +9,9 @@ tipográfica se limitó a la portada y pasó su comparación con el build
 anterior. Los botones de 02.1, los iconos y ayudas de 02.2 y los
 campos de 02.3 pasaron la revisión local. Los selects de 02.4,
 las tarjetas de 02.5, los controles booleanos de 02.6, los controles
-de color de 02.7 y los diálogos compartidos de 02.8 tienen QA visual
-y de rendimiento registrado.
-**Siguiente componente** · 02.9, EditorDialog y confirmaciones.
+de color de 02.7, los diálogos compartidos de 02.8 y las
+confirmaciones de 02.9 tienen QA visual y de rendimiento registrado.
+**Siguiente componente** · 02.10, Drawer y panel persistente.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
@@ -232,6 +232,15 @@ y desplaza el último campo enfocado dentro del cuerpo. Los márgenes
 respetan los cuatro insets. Durante `busy` se indica el estado, se
 bloquea el envío y se rechaza el cierre por icono, Escape y fondo.
 El foco y su retorno siguen a cargo del diálogo de MUI.
+
+En 02.9, EditorDialog conserva el formulario y presenta el error
+junto a las acciones, incluso cuando el cuerpo está desplazado.
+La confirmación compartida de borrado, corte, reemplazo y descarte
+nombra la operación, el objeto y sus consecuencias. La acción
+segura recibe el foco inicial y confirmar requiere activar su
+botón. Al cancelar se recupera el disparador. Si la operación
+quita ese control, el foco pasa al filtro o a una acción disponible.
+El historial sólo registra comandos aceptados.
 
 <a id="db-archivo"></a>
 
@@ -496,7 +505,8 @@ primer pendiente verificable.
 - [x] DB-UI-02.6 · Verificar FormFlag, casillas e interruptores con teclado, guardado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-026--formflag-checkbox-y-switch).
 - [x] DB-UI-02.7 · Verificar FormColor y TableColorPicker con validación, vista previa, historial, recarga y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-027--formcolor-y-tablecolorpicker).
 - [x] DB-UI-02.8 · Verificar WorkspaceDialog y DialogSection con teclado, scroll, foco, bloqueo de guardado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-028--workspacedialog-y-dialogsection).
-- [ ] DB-UI-02.9 a 02.12 · Verificar EditorDialog, confirmaciones y las demás filas de capas.
+- [x] DB-UI-02.9 · Verificar EditorDialog y confirmaciones con foco, borrador, reintento, borrado explícito y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-029--editordialog-y-confirmaciones).
+- [ ] DB-UI-02.10 a 02.12 · Verificar Drawer, panel persistente y las demás filas de capas.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.

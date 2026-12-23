@@ -107,7 +107,7 @@ export default function IndexStructure({ table, index, position, actions }: {
                   actions.confirmRemove([{
                     type: "table.patch", id: table.id,
                     changes: { indices: table.indices.filter((_, itemPosition) => itemPosition !== position) },
-                  }], label);
+                  }], label, anchor);
                 }} />
             </InspectorPopover>
           )}

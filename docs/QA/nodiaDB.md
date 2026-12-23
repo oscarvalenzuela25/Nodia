@@ -118,6 +118,21 @@ desaparecer cuando la preparación termine correctamente.
   cierre y segundo envío por teclado, puntero y formulario.
   Comprobar una sola escritura y reabrir el documento guardado.
 
+- P03/P04/P07/P09. Editar una tabla, conservar un comentario y un
+  color de prueba y escribir el nombre de otra tabla. Aplicar y verificar
+  el error visible junto al pie, el foco y el borrador intacto. Corregir
+  el nombre, aplicar de nuevo y reabrir para comprobar los valores.
+  Abrir Eliminar, revisar objeto y consecuencia y pulsar Enter con
+  Cancelar enfocado. Repetir activando Eliminar de forma explícita.
+  Verificar el foco posterior y un único Deshacer. Repetir en la
+  biblioteca con un fallo temporal y reintentar sobre el mismo documento.
+- P03/P09. Provocar un conflicto de guardado entre dos pestañas del
+  laboratorio. Conservar el borrador desde la confirmación y comprobar
+  el retorno al diálogo de origen. Confirmar después Descartar y
+  recargar y comprobar la versión guardada. En una importación sobre
+  un diagrama, cancelar Reemplazar y confirmar que sigue disponible
+  la revisión. Reemplazar explícitamente y comprobar Deshacer.
+
 - P04/P05/P07. Abrir una tabla en Estructura y verificar la separación
   de nombre, campos y acciones. Verificar el borde de la muestra con
   un color igual al fondo en ambos temas. Abrir un JSON con `#AbC` y

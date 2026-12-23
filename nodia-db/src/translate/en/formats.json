@@ -8,7 +8,7 @@
   "seed_description": "Generate sample rows for the tables you select.",
   "seed_settings": "Data settings",
   "confirm_replace": "Replace the schema?",
-  "confirm_replace_description": "This replaces the schema in this diagram. Use Undo to recover the previous schema.",
+  "confirm_replace_description": "This replaces the schema in “{{name}}”. Use Undo to recover the previous schema.",
   "replace": "Replace",
   "append": "Append",
   "continue": "Continue",

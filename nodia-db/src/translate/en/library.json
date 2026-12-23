@@ -93,7 +93,7 @@
   "download_draft": "Download draft",
   "dismiss_write_error": "Dismiss save notice",
   "discard_title": "Discard changes?",
-  "discard_description": "The local draft will be discarded and the latest saved version will open.",
+  "discard_description": "This discards the local changes to “{{name}}” and opens its latest saved version.",
   "discard_confirm": "Discard and reload",
   "discard_cancel": "Keep the draft",
   "preview": {

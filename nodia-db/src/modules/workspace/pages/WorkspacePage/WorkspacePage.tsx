@@ -14,7 +14,7 @@ import { Link, useLocation, useNavigate, useOutletContext, useSearchParams } fro
 import { sileo } from "sileo";
 import { EditorialSwitch } from "../../../../components/EditorialBooleanControls";
 import EditorialTextField from "../../../../components/EditorialTextField";
-import { DialogSection, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
+import { ConfirmDialog, DialogSection, restoreDialogFocus, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
 import { WorkspaceGrid } from "../../../../components/WorkspaceGrid/styles";
 import type { WorkspaceHeaderSlots } from "../../../../layouts/WorkspaceLayout";
 import EditorWorkbench from "../../../editor/components/EditorWorkbench";
@@ -61,7 +61,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const [gridHost, setGridHost] = useState<HTMLDivElement | null>(null);
   const canvasTitleId = useId();
   const tourButton = useRef<HTMLButtonElement>(null);
-  const keepDraftButton = useRef<HTMLButtonElement>(null);
+  const libraryTrigger = useRef<HTMLButtonElement>(null);
 
   useEffect(() => { void restoreFolderConnection(); }, []);
 
@@ -119,6 +119,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
     }
     setLibrary(null);
     void navigate({ pathname: "/", search: location.search }, { replace: true });
+    restoreDialogFocus(() => [libraryTrigger.current]);
   }
 
   function openSaveAs() {
@@ -134,7 +135,6 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   }
 
   function askDiscard() {
-    setDetailsFor(null);
     setDiscard(true);
   }
 
@@ -150,7 +150,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   }
 
   const libraryButton = showPanels && showTools && (
-    <Button variant="contained" startIcon={<FolderOutlined aria-hidden />} data-tour-target="library"
+    <Button variant="contained" ref={libraryTrigger} startIcon={<FolderOutlined aria-hidden />} data-tour-target="library"
       aria-haspopup="dialog" aria-expanded={Boolean(library)} aria-label={t("library:library_title")}
       title={t("library:library_title")} disabled={storage.busy}
       onClick={() => openLibrary({ kind: "list", destination: resource?.source })}
@@ -264,18 +264,17 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
           <LibraryDialog intent={library} currentPath={location.pathname} onClose={closeLibrary}
             onChanged={onLibraryChanged} onOpen={openStored} />
         )}
-        <WorkspaceDialog open={discard} onClose={() => setDiscard(false)} width="small"
-          title={t("library:discard_title")} icon={<RestoreOutlined />} initialFocusRef={keepDraftButton}
-          actions={(
-            <>
-              <Button ref={keepDraftButton} autoFocus onClick={() => setDiscard(false)}>{t("library:discard_cancel")}</Button>
-              <Button variant="contained" color="error" onClick={() => { setDiscard(false); storage.refresh(); }}>
-                {t("library:discard_confirm")}
-              </Button>
-            </>
-          )}>
-          <Typography>{t("library:discard_description")}</Typography>
-        </WorkspaceDialog>
+        {discard && active && (
+          <ConfirmDialog title={t("library:discard_title")} icon={<RestoreOutlined />}
+            description={t("library:discard_description", { name: active.name })}
+            cancelLabel={t("library:discard_cancel")} confirmLabel={t("library:discard_confirm")}
+            onCancel={() => setDiscard(false)} onConfirm={() => {
+              setDiscard(false);
+              setDetailsFor(null);
+              storage.refresh();
+              restoreDialogFocus(() => [libraryTrigger.current]);
+            }} />
+        )}
       </WorkspaceFrame>
     </>
   );
