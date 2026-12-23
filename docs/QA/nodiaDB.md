@@ -103,9 +103,22 @@ desaparecer cuando la preparación termine correctamente.
 ### Regresión de modales y editor
 
 - P04/P05/P07. Abrir una tabla en Estructura y verificar la separación
-  de nombre, campos y acciones. Cambiar el color desde la muestra y
-  comprobar un único deshacer, el color exacto anterior y la reapertura.
-  Arrastrar desde un punto de una columna hasta el encabezado de otra
+  de nombre, campos y acciones. Verificar el borde de la muestra con
+  un color igual al fondo en ambos temas. Abrir un JSON con `#AbC` y
+  comprobar que la muestra proyecta `#aabbcc`. Durante la vista previa,
+  comprobar que el lienzo y el historial conservan el valor anterior.
+  Confirmar el nuevo color en la muestra y comprobar un único Deshacer,
+  el color histórico exacto y su recuperación al recargar. Registrar
+  por separado los eventos automatizados y las acciones en la paleta
+  nativa.
+- P04/P05/P06. En un diálogo con FormColor, introducir `#12z` y
+  pulsar Aplicar. Verificar el mensaje asociado, el foco y el borrador.
+  Corregir a `#1a2b3c80`, revisar la muestra RGB y cancelar. Repetir
+  con Aplicar y recargar para comprobar el valor con transparencia.
+  Al editar otro atributo, conservar un token histórico sin cambiarlo.
+  Vaciar el campo para recuperar el color del tema. En el catálogo de
+  tipos, repetir con la eliminación de una fila anterior a la histórica.
+- P05/P07. Arrastrar desde un punto de una columna hasta el encabezado de otra
   tabla. Comprobar ambas puntas de cada fila de destino, salir, volver
   y soltar en un punto. Repetir con Escape y comprobar que no quede
   armado el origen. Verificar el ciclo de dos activaciones y el tooltip

@@ -50,6 +50,8 @@
   "close": "Cerrar",
   "collapsed": "Plegada",
   "color": "Color",
+  "color_hint": "Hexadecimal con #. Vacío para usar el tema.",
+  "color_invalid": "Usa #RGB, #RGBA, #RRGGBB o #RRGGBBAA.",
   "column": "Columna",
   "column_order_hint": "Selecciona las columnas en el orden en que deben formar el índice o la restricción.",
   "columns": "Columnas",

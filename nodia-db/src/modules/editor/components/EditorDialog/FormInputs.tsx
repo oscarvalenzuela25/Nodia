@@ -3,10 +3,10 @@ import { useTheme } from "@mui/material/styles";
 import { Controller, useController, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { EditorialCheckbox } from "../../../../components/EditorialBooleanControls";
+import EditorialColorSwatch from "../../../../components/EditorialColorSwatch";
 import EditorialSelectField from "../../../../components/EditorialSelectField";
 import EditorialTextField from "../../../../components/EditorialTextField";
-import { nativeColor } from "./nativeColor";
-import { ColorSwatch, EditorTextField } from "./styles";
+import { nativeColor } from "../../domain/diagramColor";
 
 type InputName<T extends FieldValues> = { control: Control<T>; name: FieldPath<T>; label: string };
 
@@ -41,15 +41,16 @@ export function FormColor<T extends FieldValues>({ control, name, label }: Input
   const value = typeof field.value === "string" ? field.value : "";
 
   return (
-    <EditorTextField {...field} size="small" inputRef={ref} label={label} value={value} fullWidth
-      error={fieldState.invalid} helperText={fieldState.invalid ? t("invalid_field") : undefined}
+    <EditorialTextField {...field} size="small" inputRef={ref} label={label} value={value} fullWidth
+      sx={{ "--field-min-height": "52px" }} error={fieldState.invalid}
+      helperText={t(fieldState.invalid ? "color_invalid" : "color_hint")}
       slotProps={{
-        inputLabel: { shrink: true },
-        htmlInput: { dir: "ltr", spellCheck: false, autoComplete: "off" },
+        htmlInput: { dir: "ltr", spellCheck: false, autoComplete: "off", autoCapitalize: "none" },
+        formHelperText: fieldState.invalid ? { role: "alert" } : undefined,
         input: {
           startAdornment: (
             <InputAdornment position="start">
-              <ColorSwatch type="color" aria-label={t("choose_color")} title={t("choose_color")}
+              <EditorialColorSwatch type="color" aria-label={t("choose_color")} title={t("choose_color")} disabled={field.disabled}
                 value={nativeColor(value) ?? nativeColor(palette.primary.main) ?? "#000000"}
                 onChange={(event) => field.onChange(event.currentTarget.value)} onBlur={field.onBlur} />
             </InputAdornment>

@@ -1,5 +1,11 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · controles de color, 2026-12-22.** La fila 02.7
+adopta el borde y el foco de Portafolio. Se verificaron la
+entrada hexadecimal, la recuperación tras un valor inválido,
+la vista previa local y el retorno al valor histórico tras
+Deshacer y recargar. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-027--formcolor-y-tablecolorpicker).
+
 **Nodia DB · casillas e interruptores, 2026-12-22.** La fila
 02.6 alinea los booleanos con Portafolio. Se verificaron foco,
 teclado, cancelación, cuadrícula, guardado automático y

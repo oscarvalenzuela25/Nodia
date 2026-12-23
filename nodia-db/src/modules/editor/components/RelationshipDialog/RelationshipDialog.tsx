@@ -8,6 +8,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { DialogSection } from "../../../../components/WorkspaceDialog";
+import { colorDraft } from "../EditorDialog/formSchema";
 import type { DiagramDocument, DiagramRelationship, DiagramTable, RelationshipFields } from "../../../library/domain/document";
 import { byKey, entityKey, unusedName } from "../../application/entityKeys";
 import { createRelationship, type EditorCommand } from "../../domain/commands";
@@ -20,7 +21,6 @@ const linkForm = z.object({
   name: z.string().trim().min(1).max(120),
   source: z.string().min(1), destination: z.string().min(1),
   cardinality: z.string().min(1), updateAction: z.string().min(1), deleteAction: z.string().min(1),
-  color: z.string().max(64),
   pairs: z.array(z.object({ from: z.string().min(1), to: z.string().min(1) })).min(1),
 });
 
@@ -38,10 +38,11 @@ export default function RelationshipDialog({ document, relationship, onClose, co
   const dialect = getDialect(document.database);
   const initialSource = relationship ? tables.find((table) => table.id === relationship.startTableId) : tables[0];
   const initialDestination = relationship ? tables.find((table) => table.id === relationship.endTableId) : tables[1] ?? tables[0];
-  const { control, handleSubmit, setValue, setError, getValues } = useForm<z.infer<typeof linkForm>>({
-    mode: "onTouched", resolver: zodResolver(linkForm),
+  const color = typeof relationship?.color === "string" ? relationship.color : "";
+  const { control, handleSubmit, setValue, setError, getValues } = useForm({
+    mode: "onTouched", resolver: zodResolver(linkForm.extend({ color: colorDraft(color) })),
     defaultValues: {
-      name: relationship?.name || unusedName("fk", relationships), color: typeof relationship?.color === "string" ? relationship.color : "",
+      name: relationship?.name || unusedName("fk", relationships), color,
       source: initialSource ? entityKey(initialSource.id) : "",
       destination: initialDestination ? entityKey(initialDestination.id) : "",
       cardinality: relationship?.cardinality || "many_to_one",

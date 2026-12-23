@@ -9,19 +9,26 @@ import { z } from "zod";
 import { DialogSection } from "../../../../components/WorkspaceDialog";
 import type { CustomType } from "../../application/customTypes";
 import EditorDialog, { FormColor, FormInput } from "../EditorDialog";
-import { schemaName } from "../EditorDialog/formSchema";
+import { isColorDraft, schemaName } from "../EditorDialog/formSchema";
 import { FormColumns } from "../EditorDialog/styles";
 
 const catalogForm = z.object({ entries: z.array(z.object({
-  type: schemaName, color: z.string().trim().max(64),
+  type: schemaName, color: z.string(), originalIndex: z.number().optional(),
 })).max(300) });
 
 export default function CustomTypeDialog({ types, onClose, onSave, error }: {
   types: readonly CustomType[]; onClose: () => void; onSave: (entries: CustomType[]) => boolean; error?: string;
 }) {
   const { t } = useTranslation("editor");
-  const { control, handleSubmit, setError } = useForm<z.infer<typeof catalogForm>>({
-    mode: "onTouched", resolver: zodResolver(catalogForm), defaultValues: { entries: [...types] },
+  const schema = catalogForm.superRefine(({ entries }, ctx) => {
+    entries.forEach(({ color, originalIndex }, index) => {
+      const original = originalIndex === undefined ? undefined : types[originalIndex]?.color;
+      if (!isColorDraft(color, original)) ctx.addIssue({ code: "custom", path: ["entries", index, "color"] });
+    });
+  });
+  const { control, handleSubmit, setError } = useForm({
+    mode: "onTouched", resolver: zodResolver(schema),
+    defaultValues: { entries: types.map((entry, originalIndex) => ({ ...entry, originalIndex })) },
   });
   const { fields, append, remove } = useFieldArray({ control, name: "entries" });
   return (
@@ -36,7 +43,7 @@ export default function CustomTypeDialog({ types, onClose, onSave, error }: {
           }
           seen.add(type);
         }
-        if (onSave(entries)) onClose();
+        if (onSave(entries.map(({ type, color }) => ({ type, color })))) onClose();
       })(event);
     }}>
       {fields.length === 0 && (

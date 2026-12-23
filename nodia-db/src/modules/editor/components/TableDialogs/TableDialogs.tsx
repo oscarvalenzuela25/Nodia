@@ -19,14 +19,14 @@ import { baseDataType, canIncrement, getDialect } from "../../domain/dialects";
 import { hasName } from "../../domain/schemaUtils";
 import { isFieldSizeValid } from "../../domain/tables";
 import EditorDialog, { FormColor, FormFlag, FormInput } from "../EditorDialog";
-import { schemaName } from "../EditorDialog/formSchema";
+import { colorDraft, schemaName } from "../EditorDialog/formSchema";
 import { FormColumns, FormFlags } from "../EditorDialog/styles";
 
 type DialogActions = { onClose: () => void; commit: (command: EditorCommand) => boolean; error?: string };
 
 
 const tableForm = z.object({
-  name: schemaName, comment: z.string().max(20_000), color: z.string().max(64),
+  name: schemaName, comment: z.string().max(20_000),
   collapsed: z.boolean(), locked: z.boolean(), hidden: z.boolean(),
   inherits: z.array(z.string()),
 });
@@ -36,11 +36,12 @@ export function TableDialog({ document, table, onClose, commit, error }: DialogA
 }) {
   const { t } = useTranslation("editor");
   const dialect = getDialect(document.database);
-  const { control, handleSubmit } = useForm<z.infer<typeof tableForm>>({
-    mode: "onTouched", resolver: zodResolver(tableForm),
+  const color = table?.color ?? "";
+  const { control, handleSubmit } = useForm({
+    mode: "onTouched", resolver: zodResolver(tableForm.extend({ color: colorDraft(color) })),
     defaultValues: {
       name: table?.name ?? unusedName("table", document.content.tables),
-      comment: table?.comment ?? "", color: table?.color ?? "",
+      comment: table?.comment ?? "", color,
       collapsed: table?.collapsed === true, locked: table?.locked === true, hidden: table?.hidden === true,
       inherits: [...(table?.inherits ?? [])],
     },

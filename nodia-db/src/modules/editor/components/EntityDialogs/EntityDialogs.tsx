@@ -18,13 +18,13 @@ import { placeDiagramEntity } from "../../domain/geometry";
 import { createArea, createNote, type EditorCommand } from "../../domain/commands";
 import { getDialect } from "../../domain/dialects";
 import EditorDialog, { FormColor, FormInput } from "../EditorDialog";
-import { schemaName } from "../EditorDialog/formSchema";
+import { colorDraft, schemaName } from "../EditorDialog/formSchema";
 import { FormColumns } from "../EditorDialog/styles";
 
 type Actions = { onClose: () => void; commit: (command: EditorCommand) => boolean; error?: string };
 const dimension = z.string().refine((value) => Number.isFinite(Number(value)) && Number(value) >= 72 && Number(value) <= 10000);
 const annotationForm = z.object({
-  name: schemaName, content: z.string().max(20_000), color: z.string().max(64), width: dimension, height: dimension,
+  name: schemaName, content: z.string().max(20_000), width: dimension, height: dimension,
 });
 
 type AnnotationProps = Actions & { document: DiagramDocument } & (
@@ -38,11 +38,12 @@ export function AnnotationDialog(props: AnnotationProps) {
   const defaultLabel = kind === "note"
     ? unusedName(t("note_name"), document.content.notes.map(({ title }) => ({ name: title })))
     : unusedName(t("area_name"), document.content.areas);
-  const { control, handleSubmit } = useForm<z.infer<typeof annotationForm>>({
-    mode: "onTouched", resolver: zodResolver(annotationForm), defaultValues: {
+  const color = item?.color ?? "";
+  const { control, handleSubmit } = useForm({
+    mode: "onTouched", resolver: zodResolver(annotationForm.extend({ color: colorDraft(color) })), defaultValues: {
       name: props.kind === "note" ? props.item?.title ?? defaultLabel : props.item?.name ?? defaultLabel,
       content: props.kind === "note" ? props.item?.content ?? "" : "",
-      color: item?.color ?? "", width: String(item?.width ?? (kind === "note" ? 240 : 420)),
+      color, width: String(item?.width ?? (kind === "note" ? 240 : 420)),
       height: String(item?.height ?? (kind === "note" ? 140 : 280)),
     },
   });

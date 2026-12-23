@@ -1,33 +1,4 @@
-import { TextField } from "@mui/material";
 import { styled } from "@mui/material/styles";
-
-export const EditorTextField = styled(TextField)(({ theme }) => ({
-  minWidth: 0,
-  "& .MuiOutlinedInput-root": {
-    minHeight: 44,
-    backgroundColor: theme.palette.background.paper,
-  },
-}));
-
-export const ColorSwatch = styled("input")(({ theme }) => ({
-  width: 44,
-  height: 44,
-  padding: theme.spacing(0.75),
-  border: 0,
-  borderRadius: theme.shape.borderRadius,
-  background: "transparent",
-  cursor: "pointer",
-  "&::-webkit-color-swatch-wrapper": { padding: 0 },
-  "&::-webkit-color-swatch": {
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-  },
-  "&::-moz-color-swatch": {
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.shape.borderRadius,
-  },
-  "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -3 },
-}));
 
 export const FormColumns = styled("div")(({ theme }) => ({
   display: "grid",

@@ -8,9 +8,9 @@ El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en 
 tipográfica se limitó a la portada y pasó su comparación con el build
 anterior. Los botones de 02.1, los iconos y ayudas de 02.2 y los
 campos de 02.3 pasaron la revisión local. Los selects de 02.4,
-las tarjetas de 02.5 y los controles booleanos de 02.6 tienen QA
-visual y de rendimiento registrado. **Siguiente componente** ·
-02.7, FormColor y TableColorPicker.
+las tarjetas de 02.5, los controles booleanos de 02.6 y los controles
+de color de 02.7 tienen QA visual y de rendimiento registrado.
+**Siguiente componente** · 02.8, WorkspaceDialog y DialogSection.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
@@ -209,6 +209,17 @@ usan interruptores con el indicador a la derecha. La lista de
 tablas usa una fila ligera por casilla. Los controles toman Tab
 y Espacio del navegador y la vista previa conserva el borrador
 hasta Aplicar donde el flujo lo requiere.
+
+En 02.7, [la muestra editorial](../../nodia-db/src/components/EditorialColorSwatch.ts)
+usa borde exterior, un borde de contraste sobre la muestra y foco de
+teclado. FormColor permite escribir hexadecimal de izquierda a derecha
+y muestra un error junto al valor nuevo inválido. El campo vacío
+recupera el color del tema. Los valores históricos se conservan al
+editar otros atributos, incluidos los que el lienzo representa con
+el color del tema. La paleta RGB proyecta los colores con transparencia
+y el texto conserva su valor exacto. En Estructura, la vista previa
+queda dentro de la muestra. El evento de confirmación aplica un
+comando y Deshacer recupera el valor original.
 
 <a id="db-archivo"></a>
 
@@ -471,7 +482,8 @@ primer pendiente verificable.
 - [x] DB-UI-02.4 · Verificar selects, foco, opciones largas y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-024--selects-simples-y-múltiples).
 - [x] DB-UI-02.5 · Verificar ChoiceCards, iconos de motor, teclado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-025--choicecards-e-iconos-de-motor).
 - [x] DB-UI-02.6 · Verificar FormFlag, casillas e interruptores con teclado, guardado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-026--formflag-checkbox-y-switch).
-- [ ] DB-UI-02.7 a 02.12 · Verificar FormColor, TableColorPicker y las demás filas de controles y capas.
+- [x] DB-UI-02.7 · Verificar FormColor y TableColorPicker con validación, vista previa, historial, recarga y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-027--formcolor-y-tablecolorpicker).
+- [ ] DB-UI-02.8 a 02.12 · Verificar WorkspaceDialog, DialogSection y las demás filas de capas.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.

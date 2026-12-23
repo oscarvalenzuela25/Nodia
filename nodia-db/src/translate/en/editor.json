@@ -50,6 +50,8 @@
   "close": "Close",
   "collapsed": "Collapsed",
   "color": "Color",
+  "color_hint": "Hex with #. Leave empty to use the theme.",
+  "color_invalid": "Use #RGB, #RGBA, #RRGGBB, or #RRGGBBAA.",
   "column": "Column",
   "column_order_hint": "Select columns in the order they should appear in the index or constraint.",
   "columns": "Columns",

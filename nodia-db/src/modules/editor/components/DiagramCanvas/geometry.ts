@@ -12,6 +12,7 @@ import {
 } from "./wireRouting";
 
 export const gridSize = 24;
+export { safeCanvasColor } from "../../domain/diagramColor";
 export { fieldHeight, headerHeight, tableBottomInset } from "../../domain/nodeDimensions";
 export const directions = [
   { label: "left", shortcut: "ArrowLeft", x: -1, y: 0 },
@@ -55,12 +56,6 @@ export function nodeKey({ kind, id }: CanvasEntity) {
 
 export function fieldKey({ tableId, fieldId }: CanvasField) {
   return JSON.stringify([tableId, fieldId]);
-}
-
-export function safeCanvasColor(value: unknown): string | undefined {
-  return typeof value === "string" && /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value)
-    ? value
-    : undefined;
 }
 
 function visible(record: LegacyJsonObject) {

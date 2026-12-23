@@ -519,3 +519,71 @@ perfil. La apertura de Opciones con 500 tablas en escritorio
 se solapó entre 619–695 ms y 585–705 ms. La apertura del
 generador llegó a 995 ms en una pasada del candidato. Se
 conservaron las 30 muestras en `output/editorial-db/flags-qa/perf.json`.
+
+## DB-UI-02.7 · FormColor y TableColorPicker
+
+Candidato local de `codex/editorial-db-client` comparado con el build
+de `80ac89de0`. El campo y la muestra toman el borde de 1 px, el
+radio de 0,15 rem y el foco de 2 px de los controles de Portafolio.
+El radio y el foco se contrastaron con la búsqueda de proyectos de
+Portafolio a 390 y 1440 px. En Estructura, la muestra mide 32 px con
+puntero fino y 44 px con puntero grueso. En el formulario mide 44 px.
+Las capturas muestran el borde aun con el mismo color que el fondo
+del campo. El foco de Estructura conserva 4 px de separación con la
+acción vecina. Los cuatro perfiles de Chrome conservaron la cabecera
+píxel a píxel.
+
+| Caso | Resultado observado |
+| --- | --- |
+| Color histórico | El JSON con `#AbC` carga la muestra `#aabbcc`. Confirmar ese mismo RGB conserva `#AbC` y el historial. Al renombrar una tabla con un token anterior se conserva su texto tras recargar y el lienzo toma el color del tema. Vaciar el campo recupera ese mismo color. |
+| FormColor | `#12z` muestra el error vinculado al campo, mantiene el foco y conserva el borrador. Al corregirlo, la muestra cambia en el formulario. Escape descarta el borrador. Aplicar `#1a2b3c80` actualiza el nodo y conserva el valor con transparencia tras recargar. La paleta nativa muestra su proyección RGB. |
+| Relación, nota y área | Editar cada entidad desde Estructura. El formulario señala el texto inválido, admite corregirlo y conserva el nuevo color al reabrir tras recargar. |
+| Estructura | Los eventos de prueba `input` cambian la muestra sin mutaciones en el subárbol de los nodos ni entradas de historial. Un `change` actualiza tabla e inspector. Un Deshacer recupera `#AbC`, incluso después de recargar. |
+| Catálogo | Quitar la fila anterior y renombrar la histórica preserva su color. Una fila nueva rechaza el mismo token histórico y permite corregirlo a `#c3f8`. La configuración guardada contiene sólo tipo y color. |
+| Interacción nativa | En Chrome se verificó clic de navegador seguido de Escape, con el diagrama intacto. El recorrido de selección y confirmación usó eventos automatizados del control. El arrastre y la elección de color dentro de la paleta del sistema quedan sin medición. |
+
+El recorrido de tabla pasó en Chrome 159.0.8154.113 a 320, 390,
+600 y 1440 px en español e inglés y tema claro y oscuro. También
+pasó a 390 px en Firefox 162.0 y WebKit 27.2. La importación, el
+guardado y la reapertura se hicieron desde las entradas normales
+con perfiles locales aislados. Las capturas quedan fuera del repo
+en `output/editorial-db/colors-qa/`.
+
+Pasaron instalación desde lockfile, tipos, lint, 259 pruebas, build
+y verificación del artefacto estático. En gzip nivel 9 se midieron
+76.867 y 76.866 bytes para `index`, 154.891 y 155.016 bytes para
+`WorkspacePage`, 16.246 y 16.337 bytes para traducciones y 4.028
+y 4.090 bytes para geometría. Se mantiene el aviso de Vite para
+`WorkspacePage` por superar 500 kB antes de comprimir.
+
+En Chrome 159.0.8154.113 se alternaron cinco pasadas por build y
+perfil tras una de calentamiento, con caché HTTP desactivada. En
+Estructura se midió un evento `input` hasta el cuadro siguiente,
+`change` hasta el color observable y dos cuadros, y Deshacer desde
+Espacio hasta el retorno del color y dos cuadros. Las celdas muestran
+mediana (mínimo–máximo) en ms, de base a candidato.
+
+| Tablas y ancho | Vista previa en Estructura | Confirmar | Deshacer |
+| --- | ---: | ---: | ---: |
+| 100 · 1440 px | 6,0 (5,2–6,1) → 5,9 (5,6–6,1) | 156,5 (152,9–194,7) → 158,6 (146,6–161,0) | 182,4 (173,0–190,4) → 180,2 (171,5–182,4) |
+| 500 · 1440 px | 9,3 (7,7–13,4) → 8,4 (8,2–17,8) | 1.110,6 (790,7–1.165,7) → 808,4 (780,6–1.062,5) | 863,0 (791,0–970,7) → 885,4 (797,4–986,9) |
+| 500 · 390 px | 6,0 (4,3–6,1) → 6,1 (5,5–7,2) | 829,1 (693,3–833,7) → 707,0 (690,7–826,5) | 738,9 (703,9–800,0) → 737,9 (719,5–780,6) |
+
+Treinta eventos de vista previa consecutivos ocuparon hasta 1,1 ms
+síncronos en el candidato. Se conservaron el número de nodos,
+el zoom y el historial durante la vista previa. Con 500 tablas,
+confirmar y deshacer siguen sobre el objetivo propuesto de 200 ms
+en ambos builds. Los rangos de ambos builds se solapan. Las muestras
+están en `output/editorial-db/colors-qa/swatch-perf.json` para vista
+previa y en `output/editorial-db/colors-qa/perf.json` para confirmación,
+deshacer y la ráfaga de 30 eventos.
+
+En FormColor se midió la escritura de la última cifra de un
+hexadecimal válido hasta el cambio de muestra y dos cuadros,
+con el diálogo abierto. La mediana a 100 tablas y 1440 px fue
+22,9 → 24,3 ms (19,3–25,8 → 19,5–25,9). Para 500 tablas fue
+71,4 → 72,1 ms (69,5–76,1 → 70,0–75,8) a 1440 px y
+38,4 → 34,0 ms (34,7–40,1 → 33,5–39,3) a 390 px. El
+color del diagrama y el historial se mantuvieron durante la
+escritura. Las muestras están en
+`output/editorial-db/colors-qa/form-perf.json`.

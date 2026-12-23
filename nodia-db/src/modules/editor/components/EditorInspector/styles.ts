@@ -1,6 +1,5 @@
 import IconButton from "@mui/material/IconButton";
 import { alpha, styled, type Theme } from "@mui/material/styles";
-import { ColorSwatch } from "../EditorDialog/styles";
 
 const rowReorderStyles = (theme: Theme) => ({
   "& [data-reorder-handle]": {
@@ -302,7 +301,7 @@ export const FieldRow = styled("li")(({ theme }) => ({
 }));
 
 export const TableActions = styled("div")(({ theme }) => ({
-  "--table-color-size": theme.spacing(4),
+  "--color-swatch-size": theme.spacing(4),
   marginBlockStart: theme.spacing(1),
   display: "flex",
   gap: theme.spacing(0.5),
@@ -313,9 +312,9 @@ export const TableActions = styled("div")(({ theme }) => ({
     backgroundColor: theme.palette.action.hover,
     "&:hover, &[aria-expanded=true]": { backgroundColor: theme.palette.action.selected },
   },
-  "@media (pointer: coarse)": { "--table-color-size": "44px" },
+  "@media (pointer: coarse)": { "--color-swatch-size": "44px" },
   "@container (max-width: 19rem)": {
-    "& > [data-table-add-actions]": { flexBasis: `calc(100% - var(--table-color-size) - ${theme.spacing(0.5)})` },
+    "& > [data-table-add-actions]": { flexBasis: `calc(100% - var(--color-swatch-size) - ${theme.spacing(0.5)})` },
   },
 }));
 
@@ -327,22 +326,6 @@ export const TableAddActions = styled("div")(({ theme }) => ({
   gap: theme.spacing(0.5),
   "& > .MuiIconButton-root": { flexShrink: 0, inlineSize: theme.spacing(4) },
   "& > .MuiButton-root": { flex: "1 1 auto", backgroundColor: theme.palette.action.hover },
-}));
-
-export const TableColor = styled(ColorSwatch)(({ theme }) => ({
-  boxSizing: "border-box",
-  flex: "0 0 auto",
-  inlineSize: "var(--table-color-size)",
-  blockSize: "var(--table-color-size)",
-  padding: theme.spacing(0.25),
-  "&:not(:disabled):hover": { backgroundColor: theme.palette.action.hover },
-  "&:not(:disabled):hover::-webkit-color-swatch": { borderColor: theme.palette.text.secondary },
-  "&:not(:disabled):hover::-moz-color-swatch": { borderColor: theme.palette.text.secondary },
-  "&:focus-visible": { outlineColor: theme.palette.text.primary, outlineOffset: 1 },
-  "&:disabled": { cursor: "default", opacity: theme.palette.action.disabledOpacity },
-  "@media (pointer: coarse)": {
-    padding: theme.spacing(0.75),
-  },
 }));
 
 export const inspectorPopoverStyles = (theme: Theme) => {
