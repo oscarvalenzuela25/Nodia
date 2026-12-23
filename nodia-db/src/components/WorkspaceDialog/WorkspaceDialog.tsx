@@ -1,11 +1,12 @@
 import ActionTooltip from "../ActionTooltip";
 import ActionIconButton from "../ActionIconButton";
 import CloseOutlined from "@mui/icons-material/CloseOutlined";
-import { Box, DialogTitle, Typography } from "@mui/material";
+import { Typography } from "@mui/material";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useId, type FormEventHandler, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { DialogBody, DialogFooter, DialogHeader, DialogMark, DialogShell, FormLayout } from "./styles";
+import { followDialogViewport } from "./followDialogViewport";
+import { DialogBody, DialogFooter, DialogHeader, DialogHeading, DialogMark, DialogShell, DialogText, FormLayout } from "./styles";
 
 interface WorkspaceDialogProps {
   open: boolean;
@@ -44,17 +45,17 @@ export default function WorkspaceDialog({
     <>
       <DialogHeader>
         {icon && <DialogMark aria-hidden>{icon}</DialogMark>}
-        <Box sx={{ minWidth: 0 }}>
-          <DialogTitle id={titleId} sx={{ p: 0 }}>{title}</DialogTitle>
+        <DialogText>
+          <DialogHeading id={titleId}>{title}</DialogHeading>
           {description && <Typography id={descriptionId} variant="body2" color="text.secondary">{description}</Typography>}
-        </Box>
+        </DialogText>
         <ActionTooltip title={t("close_dialog")}>
-          <ActionIconButton type="button" onClick={onClose} disabled={busy} aria-label={t("close_dialog")} sx={{ marginInlineStart: "auto" }}>
+          <ActionIconButton type="button" onClick={onClose} disabled={busy} aria-label={t("close_dialog")} sx={{ flexShrink: 0 }}>
             <CloseOutlined fontSize="small" />
           </ActionIconButton>
         </ActionTooltip>
       </DialogHeader>
-      <DialogBody>{children}</DialogBody>
+      <DialogBody ref={open ? followDialogViewport : undefined}>{children}</DialogBody>
       {actions && <DialogFooter>{actions}</DialogFooter>}
     </>
   );
@@ -67,7 +68,7 @@ export default function WorkspaceDialog({
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       transitionDuration={reducedMotion ? 0 : undefined}
-      slotProps={{ transition: {
+      slotProps={{ paper: { "aria-busy": busy || undefined }, transition: {
         onEntered: () => {
           const target = initialFocusRef?.current;
           const active = target?.ownerDocument.activeElement;
@@ -79,7 +80,12 @@ export default function WorkspaceDialog({
       fullWidth
       maxWidth={widths[width]}
     >
-      {onSubmit ? <FormLayout noValidate onSubmit={onSubmit}>{contents}</FormLayout> : contents}
+      {onSubmit ? (
+        <FormLayout noValidate onSubmit={(event) => {
+          if (busy) event.preventDefault();
+          else onSubmit(event);
+        }}>{contents}</FormLayout>
+      ) : contents}
     </DialogShell>
   );
 }

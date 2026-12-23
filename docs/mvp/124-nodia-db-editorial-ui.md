@@ -8,9 +8,10 @@ El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en 
 tipográfica se limitó a la portada y pasó su comparación con el build
 anterior. Los botones de 02.1, los iconos y ayudas de 02.2 y los
 campos de 02.3 pasaron la revisión local. Los selects de 02.4,
-las tarjetas de 02.5, los controles booleanos de 02.6 y los controles
-de color de 02.7 tienen QA visual y de rendimiento registrado.
-**Siguiente componente** · 02.8, WorkspaceDialog y DialogSection.
+las tarjetas de 02.5, los controles booleanos de 02.6, los controles
+de color de 02.7 y los diálogos compartidos de 02.8 tienen QA visual
+y de rendimiento registrado.
+**Siguiente componente** · 02.9, EditorDialog y confirmaciones.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
@@ -220,6 +221,17 @@ el color del tema. La paleta RGB proyecta los colores con transparencia
 y el texto conserva su valor exacto. En Estructura, la vista previa
 queda dentro de la muestra. El evento de confirmación aplica un
 comando y Deshacer recupera el valor original.
+
+En 02.8, WorkspaceDialog adopta los títulos condensados de Portafolio
+y deja el encabezado, el cuerpo y las acciones entre reglas finas.
+DialogSection conserva su agrupación y nombra cada sección con su
+título cuando lo hay. El cuerpo contiene el scroll mientras que el
+cierre y las acciones conservan su posición. Con zoom normal, el
+modal usa el viewport visual si el teclado reduce el espacio visible
+y desplaza el último campo enfocado dentro del cuerpo. Los márgenes
+respetan los cuatro insets. Durante `busy` se indica el estado, se
+bloquea el envío y se rechaza el cierre por icono, Escape y fondo.
+El foco y su retorno siguen a cargo del diálogo de MUI.
 
 <a id="db-archivo"></a>
 
@@ -483,7 +495,8 @@ primer pendiente verificable.
 - [x] DB-UI-02.5 · Verificar ChoiceCards, iconos de motor, teclado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-025--choicecards-e-iconos-de-motor).
 - [x] DB-UI-02.6 · Verificar FormFlag, casillas e interruptores con teclado, guardado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-026--formflag-checkbox-y-switch).
 - [x] DB-UI-02.7 · Verificar FormColor y TableColorPicker con validación, vista previa, historial, recarga y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-027--formcolor-y-tablecolorpicker).
-- [ ] DB-UI-02.8 a 02.12 · Verificar WorkspaceDialog, DialogSection y las demás filas de capas.
+- [x] DB-UI-02.8 · Verificar WorkspaceDialog y DialogSection con teclado, scroll, foco, bloqueo de guardado y rendimiento. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-028--workspacedialog-y-dialogsection).
+- [ ] DB-UI-02.9 a 02.12 · Verificar EditorDialog, confirmaciones y las demás filas de capas.
 - [ ] DB-UI-03 · Comparar portada, rutas, biblioteca, persistencia y recuperación.
 - [ ] DB-UI-04 · Validar geometría y medir interacción por escala y perfil.
 - [ ] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad.

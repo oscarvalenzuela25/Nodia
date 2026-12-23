@@ -102,6 +102,22 @@ desaparecer cuando la preparación termine correctamente.
 
 ### Regresión de modales y editor
 
+- P02/P03/P04/P10. Abrir Crear diagrama, Renombrar, Editar campo
+  y Generar datos de prueba. Verificar los anchos pequeño, medio
+  y grande. A 320 × 568 y 390 × 675, desplazar el cuerpo con
+  gesto táctil y repetir con rueda en escritorio. Confirmar que
+  el encabezado y el pie permanecen accesibles, que los títulos
+  nombran las secciones y que el lienzo conserva su posición.
+  Reducir sólo el viewport visual con el último campo de Editar
+  campo enfocado. Comprobar el borrador, el anillo de foco, el
+  espacio seguro y las acciones. Registrar si se usa emulación
+  o teclado del dispositivo.
+- P02/P03. Recorrer el modal con Tab y Mayús+Tab. Probar botón de
+  cierre, Escape y fondo con retorno al disparador. Retener una
+  escritura de laboratorio durante Crear diagrama. Intentar
+  cierre y segundo envío por teclado, puntero y formulario.
+  Comprobar una sola escritura y reabrir el documento guardado.
+
 - P04/P05/P07. Abrir una tabla en Estructura y verificar la separación
   de nombre, campos y acciones. Verificar el borde de la muestra con
   un color igual al fondo en ambos temas. Abrir un JSON con `#AbC` y

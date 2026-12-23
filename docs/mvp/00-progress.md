@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · diálogos compartidos, 2026-12-22.** La fila 02.8
+aplica los títulos y las reglas de Portafolio. El cuerpo se
+desplaza entre el título y las acciones. El QA verificó el
+último campo con teclado móvil emulado, la vuelta al foco y
+un solo guardado bajo intentos repetidos.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-028--workspacedialog-y-dialogsection).
+
 **Nodia DB · controles de color, 2026-12-22.** La fila 02.7
 adopta el borde y el foco de Portafolio. Se verificaron la
 entrada hexadecimal, la recuperación tras un valor inválido,

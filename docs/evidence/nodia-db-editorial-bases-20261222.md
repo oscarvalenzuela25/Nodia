@@ -587,3 +587,69 @@ con el diálogo abierto. La mediana a 100 tablas y 1440 px fue
 color del diagrama y el historial se mantuvieron durante la
 escritura. Las muestras están en
 `output/editorial-db/colors-qa/form-perf.json`.
+
+## DB-UI-02.8 · WorkspaceDialog y DialogSection
+
+Candidato local de `codex/editorial-db-client` comparado con el build
+de `7e8e8f962`. Se contrastó con Casos de estudio de Portafolio a 390
+y 1440 px. El título usa Barlow Semi Condensed y las reglas de 1 px
+delimitan el encabezado, el cuerpo y el pie. Con el preset Nodia, las
+secciones usan el radio de 0,15 rem de los controles editoriales.
+Los cuatro perfiles de Chrome conservaron la topbar píxel a píxel.
+
+| Caso | Resultado observado |
+| --- | --- |
+| Tamaños y jerarquía | Cambiar nombre, Editar campo y Generar datos mantuvieron máximos MUI de 444, 600 y 900 px. Se comprobó la etiqueta accesible de las secciones con título. |
+| Scroll y foco | La rueda y el gesto táctil mueven sólo el cuerpo en Editar campo. El encabezado y el pie permanecen en su sitio. Tab y Mayús+Tab mantienen el foco en el modal. El icono, Escape y el fondo cierran Crear diagrama y devuelven el foco al disparador. |
+| Teclado móvil emulado | A 320 × 568 y 390 × 675 se redujo el viewport visual a 276 y 320 px, con desplazamiento de 11 px e insets de 16 arriba, 13 a la derecha, 20 abajo y 18 a la izquierda. El último campo conservó foco y texto. Los pies quedaron por encima del área obstruida y Aplicar siguió alcanzable. En el build de referencia, el pie quedó fuera del viewport visual reducido. Fue una emulación de geometría, foco y gesto táctil en Chrome, sin medición del teclado de un teléfono físico. |
+| Escritura retenida | Se retuvo la confirmación de IndexedDB al crear a 320 y 1440 px. El modal expuso `aria-busy`. Escape, fondo, los botones y el envío directo del formulario conservaron un solo guardado. Tras liberarlo se abrió el diagrama y el nombre persistió al recargar. |
+
+Se usaron perfiles aislados en Windows. El recorrido pasó en Chrome
+159.0.8154.113 a 320, 390 y 1440 px, con ES/EN y claro/oscuro.
+También pasó a 390 y 1440 px en Firefox 162.0 y WebKit 27.2.
+Firefox sin interfaz ocultó la barra incluso en un control de
+referencia con `scrollbar-width: thin`. El desplazamiento por rueda
+siguió operativo. Las capturas se guardaron en
+`output/editorial-db/dialogs-qa/`, fuera de Git. Las doce combinaciones
+de perfil y build tienen sus medidas de geometría en `visual.json`.
+
+En gzip de nivel 9, `index` pasó de 76.866 a 76.874 bytes y
+`WorkspacePage` de 155.016 a 155.022. El chunk compartido de
+controles pasó de 27.449 a 27.987 bytes. `workspacePresentation`
+y `CheckOutlined` se redistribuyeron entre ambos chunks, con
+65.566 bytes combinados en la referencia y 65.358 en el candidato.
+Vite mantiene el aviso de tamaño previo de `WorkspacePage`.
+
+Se alternaron cinco pasadas por build y perfil tras un calentamiento,
+con caché HTTP desactivada. Las aperturas se midieron desde Enter hasta
+el formulario o la lista de tablas visibles y dos cuadros. El scroll
+se midió desde la rueda hasta el desplazamiento del cuerpo y dos
+cuadros con la misma automatización en ambos builds. Permanecieron
+montados los nodos muestreados, se conservaron conteo, zoom e historial
+y el scroll no desplazó ni el lienzo ni las acciones del modal.
+
+| Tablas y viewport | Abrir Editar campo (ms) | Scroll del cuerpo (ms) | Abrir Generar datos (ms) |
+| --- | ---: | ---: | ---: |
+| 100 · 1440 × 640 | 173,8 (166,2–198,2) → 167,7 (159,6–197,4) | 33,9 (31,7–38,2) → 35,2 (25,5–37,7) | 197,6 (192,0–217,0) → 214,3 (196,6–233,0) |
+| 500 · 1440 × 640 | 723,6 (681,3–808,6) → 718,9 (682,5–754,9) | 79,0 (53,8–116,4) → 82,1 (54,5–110,6) | 826,9 (765,0–845,2) → 868,3 (811,8–934,3) |
+| 500 · 390 × 675 | 726,3 (629,6–755,5) → 669,7 (628,4–719,7) | 57,2 (50,4–84,5) → 82,6 (60,6–84,8) | 749,4 (730,1–870,7) → 759,7 (732,3–821,4) |
+
+Cada celda contiene mediana (mínimo–máximo) de referencia y
+candidato. Abrir diálogos con 500 tablas sigue por encima del
+objetivo propuesto de 200 ms en ambos builds. Los datos integrales
+están en `output/editorial-db/dialogs-qa/perf.json`.
+
+Para examinar el aumento de la mediana móvil, se alternaron doce
+gestos por build con el mismo diálogo abierto y 500 tablas a 390 px.
+La medición se registró dentro del navegador. La rueda hasta el
+primer `scroll` pasó de 9,9 ms (9,1–19,6) a 10,5 ms (8,7–14,1).
+Hasta dos cuadros pasó de 35,1 ms (34,0–50,5) a 36,2 ms (34,4–40,3).
+El primer ensayo incluye detección externa tras abrir el modal.
+Los gestos consecutivos del segundo ensayo dieron medianas cercanas
+entre builds. Las muestras están en
+`output/editorial-db/dialogs-qa/scroll-perf.json`.
+
+Pasaron instalación desde lockfile, tipos, lint, 260 pruebas, build,
+verificación del artefacto estático y validación de la ficha de
+NodiaAI. La prueba nueva comprueba que el formulario común rechaza
+el envío al guardar y vuelve a admitirlo al salir de `busy`.
