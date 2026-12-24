@@ -31,13 +31,21 @@ SOURCES = {
     'catalog_sha512': '52f18aa24deab36a9c8f12983fac45e859710db3642b9af79544e1afb7c9c35ac978767a98b7e8481cda15e2c0d9dad787341227524adb88623cc609e087b7f6',
     'manifest_sha256': '4e2a718a42bcc1d5b584b2175a5676079db5a7cdfebff994292a349a7d3a65f9',
 }
-ROTATION_SOURCES = {
+ROTATION_PREVIOUS_SOURCES = {
     'schema_version': 1,
     'source_sha': '0f1afd5ce7166c184af2ac968ecaeecc93a6f56b',
     'source_tree_sha': 'b867a2fcb7ee7cb86c3228db1b16b56a01128eb2',
     'binary_sha512': 'fdc16136471d2eb393650a3a12e390f46a9ddc2ffa9d48c20a43f5e295b1afac527ff48960cc8499e20531db6b7dce3316e7709c343bdf0caf9a459381ec6c44',
     'catalog_sha512': '52f18aa24deab36a9c8f12983fac45e859710db3642b9af79544e1afb7c9c35ac978767a98b7e8481cda15e2c0d9dad787341227524adb88623cc609e087b7f6',
     'manifest_sha256': '0d5fdb772b93c03b70448ae27e49baf7f43e74ed23cd4446fc87740e6962630f',
+}
+ROTATION_SOURCES = {
+    'schema_version': 1,
+    'source_sha': '4174fbdca8ecbc614d386e700fa883f035f6a732',
+    'source_tree_sha': '8ff410c73b419c9cfbd805822f97ca99f2c905fd',
+    'binary_sha512': '0209e0d4ae7374a539dc60fbd5f383381836e4c18328e00d05faf0a8c016ea98905003ebb79080d8837baf7ba54ca30df501aced8d2e2f161104b89503b9e2b9',
+    'catalog_sha512': '52f18aa24deab36a9c8f12983fac45e859710db3642b9af79544e1afb7c9c35ac978767a98b7e8481cda15e2c0d9dad787341227524adb88623cc609e087b7f6',
+    'manifest_sha256': 'f669c7f85a0c7c71877fd43ba792dc94f16351e4353ad7c5854a1a2e735cc1db',
 }
 VERSION = '0.171.0'
 CAPABILITIES = {
@@ -353,7 +361,8 @@ def check_rotation_files(updater, raw, proof):
 def rotation_change(updater, safe, policy, activation, settings, release, *, rollback=False, expected_tree=None):
     prepared_path = rotation_stage()
     candidate_tree = ROTATION_SOURCES['source_tree_sha']
-    previous, target = (ROTATION_SOURCES, SOURCES) if rollback else (SOURCES, ROTATION_SOURCES)
+    previous, target = (ROTATION_SOURCES, ROTATION_PREVIOUS_SOURCES) if rollback else (
+        ROTATION_PREVIOUS_SOURCES, ROTATION_SOURCES)
     require(expected_tree == previous['source_tree_sha'], 'codex_cv_expected_current_tree_required')
     ready = STATE / ('codex-cv-rotation-' + candidate_tree)
     attempt = STATE / ('codex-cv-rotation-rollback-' + candidate_tree) if rollback else ready

@@ -67,8 +67,10 @@ class CodexCvRotationTests(unittest.TestCase):
         self.old = self.install_fixture_host('1', catalog)
         self.new = self.install_fixture_host('2', catalog)
         self.rotation_attempt = state / ('codex-cv-rotation-' + self.new['source_tree_sha'])
-        resources.enter_context(patch.multiple(operator, SOURCES=self.old, ROTATION_SOURCES=self.new,
-                                               PREPARED=host_root / 'prepared.json'))
+        resources.enter_context(patch.multiple(
+            operator, ROTATION_PREVIOUS_SOURCES=self.old, ROTATION_SOURCES=self.new,
+            PREPARED=host_root / 'prepared.json',
+        ))
         self.selection = {'model_id': 'fixture-model', 'effort_id': 'medium'}
         self.prepared = operator.rotation_stage()
         updater.atomic_write(self.prepared, operator.encoded({
