@@ -249,6 +249,13 @@ export const FieldRows = styled("ul")({
   "&[data-with-comments=true]": { "--diagram-field-comment-width": "20px" },
 });
 
+export const FieldOverview = styled("div")(({ theme }) => ({
+  flexShrink: 0,
+  pointerEvents: "auto",
+  backgroundImage: `repeating-linear-gradient(to bottom, ${theme.palette.divider} 0 1px, transparent 1px ${fieldHeight}px)`,
+  "&[data-selectable=true]": { cursor: "pointer" },
+}));
+
 export const FieldRow = styled("li")(({ theme }) => ({
   position: "relative",
   display: "flex",

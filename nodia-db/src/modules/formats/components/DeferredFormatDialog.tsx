@@ -1,23 +1,20 @@
 import DatasetOutlined from "@mui/icons-material/DatasetOutlined";
-import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
 import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
 import { Button, LinearProgress, Typography } from "@mui/material";
 import { useEffect, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import EditorialAlert from "../../../components/EditorialAlert";
 import { WorkspaceDialog } from "../../../components/WorkspaceDialog";
-import type { ViewOptions } from "../../editor/application/viewOptions";
 import type { DiagramDocument } from "../../library/domain/document";
 
 type Shared = { onClose(): void };
 export type FormatDialogProps = Shared & (
   | { kind: "import"; document?: DiagramDocument; onApply(next: DiagramDocument): boolean }
-  | { kind: "export" | "seeds"; document: DiagramDocument; view?: ViewOptions }
+  | { kind: "seeds"; document: DiagramDocument }
 );
 
 const frames = {
   import: { title: "import_command", Icon: UploadFileOutlined, width: "medium" },
-  export: { title: "export_command", Icon: DownloadOutlined, width: "large" },
   seeds: { title: "seed_command", Icon: DatasetOutlined, width: "large" },
 } as const;
 

@@ -23,7 +23,7 @@ import type { DiagramField } from "../../../library/domain/document";
 import { directions, fieldHeight, fieldKey, nodeKey, safeCanvasColor } from "./geometry";
 import type { Bounds, CanvasNode, Point } from "./geometry";
 import {
-  DiagramNode, FieldContents, FieldGrip, FieldLink, FieldRow, FieldRows, NodeAction, NodeControl, NodeCoordinates, fieldGripSize,
+  DiagramNode, FieldContents, FieldGrip, FieldLink, FieldOverview, FieldRow, FieldRows, NodeAction, NodeControl, NodeCoordinates, fieldGripSize,
   NodeHeader, NodeTitle, NoteBody, VisuallyHidden,
 } from "./styles";
 import type { CanvasEntity, CanvasField, CanvasOptions } from "./types";
@@ -39,6 +39,7 @@ type CanvasNodesProps = {
   node: CanvasNode;
   bounds: Bounds;
   selected: boolean;
+  overview: boolean;
   tool: NonNullable<CanvasOptions["tool"]>;
   options?: CanvasOptions;
   moveHintId?: string;
@@ -166,7 +167,7 @@ const fieldTooltipSlots: TooltipProps["slotProps"] = {
 };
 
 export function CanvasNodes({
-  node, bounds, selected, tool, options, moveHintId, linkedField, showLinkTargets, linkDragging, foreignKeys,
+  node, bounds, selected, overview, tool, options, moveHintId, linkedField, showLinkTargets, linkDragging, foreignKeys,
   onSelect, onBeginMove, onBeginResize, onBeginLink,
   onLinkClick, onMove, onResize, onOpen, onToggleLock, onToggleCollapse, onDuplicate, onRemove,
 }: CanvasNodesProps) {
@@ -251,7 +252,14 @@ export function CanvasNodes({
           </>
         )}
       </NodeHeader>
-      {table && (
+      {table && (overview ? (
+        <FieldOverview
+          aria-hidden
+          style={{ height: fieldHeight * Math.max(table.record.collapsed === true ? 0 : 1, table.visibleFields.length) }}
+          data-selectable={tool === "select"}
+          onClick={tool === "select" ? (event) => onSelect(node, event) : undefined}
+        />
+      ) : (
         <FieldRows aria-label={t("columns")} data-with-types={showDataTypes} data-with-comments={showComments}>
           {table.record.collapsed !== true && !table.record.fields.length && (
             <FieldRow><FieldContents><span data-field-empty>{t("no_columns")}</span></FieldContents></FieldRow>
@@ -303,7 +311,7 @@ export function CanvasNodes({
             );
           })}
         </FieldRows>
-      )}
+      ))}
       {node.kind === "note" && <NoteBody data-canvas-note tabIndex={node.record.content ? 0 : undefined}><bdi>{node.record.content}</bdi></NoteBody>}
       {node.kind === "view" && (
         <NoteBody>{t("view_summary", { columns: node.record.columns.length, joins: node.record.joins.length })}</NoteBody>

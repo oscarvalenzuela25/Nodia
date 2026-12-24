@@ -21,6 +21,7 @@ import { relationshipLabelBounds } from "./wireRouting";
 
 const MemoCanvasNodes = memo(CanvasNodes);
 const MemoCanvasRelationship = memo(CanvasRelationship);
+const minimumDetailedFieldHeight = 10;
 
 const keyboardWidgets = [
   "input", "textarea", "select", "[contenteditable]:not([contenteditable='false'])",
@@ -211,11 +212,11 @@ export default function DiagramCanvas({
     backgroundSize: `${grid}px ${grid}px`,
     backgroundPosition: `${size.gridX + origin.x - grid / 2}px ${size.gridY + origin.y - grid / 2}px`,
   };
-  const focusedKey = focusedEntity ?? (focusRequest && nodeKey(focusRequest.entity));
+  const requestedKey = focusRequest && nodeKey(focusRequest.entity);
   const measured = size.width > 0 && size.height > 0;
   const visibleNodes = measured ? scene.nodes.filter((node) => {
     const key = nodeKey(node);
-    return key === focusedKey || selectedKeys.has(key) || intersects(positions?.get(key) ?? node, overscan);
+    return key === focusedEntity || key === requestedKey || selectedKeys.has(key) || intersects(positions?.get(key) ?? node, overscan);
   }) : [];
   const wires = useMemo(() => positions ? relationshipWires(relationships, scene, connector, positions) : baseWires,
     [relationships, scene, connector, positions, baseWires]);
@@ -374,6 +375,7 @@ export default function DiagramCanvas({
     if (!node?.contains(target)) return;
     const article = target.closest("article[data-kind]");
     const entity = article?.querySelector("[data-diagram-entity]") ?? target.closest("[data-diagram-entity]");
+    if (focusRequest) setFocusRequest(undefined);
     setFocusedEntity(entity?.getAttribute("data-diagram-entity") ?? undefined);
     if (!article || !target.matches(":focus-visible")) return;
     const frameRect = node.getBoundingClientRect();
@@ -459,12 +461,17 @@ export default function DiagramCanvas({
   const linkY = linkDraft && linkAnchor ? fieldCenter(linkAnchor, linkDraft.start.fieldId) : null;
   const linkFromLeft = linkDraft && linkAnchor && (linkDraft.side === -1 ||
     (linkDraft.side === undefined && linkDraft.end.x < linkAnchor.x + linkAnchor.width / 2));
+  // At diagram scale, keep node and wire geometry while the fields are too small to read.
+  const overview = fieldHeight * live.zoom < minimumDetailedFieldHeight && tool !== "link" && !linkStart;
 
   function nodeView(node: CanvasNode) {
     const key = nodeKey(node);
+    const selected = selectedKeys.has(key);
     return (
       <MemoCanvasNodes
-        key={key} node={node} bounds={positions?.get(key) ?? node} selected={selectedKeys.has(key)} tool={tool}
+        key={key} node={node} bounds={positions?.get(key) ?? node} selected={selected} tool={tool}
+        overview={node.kind === "table" && overview && key !== focusedEntity && key !== requestedKey
+          && !(selected && selectedKeys.size === 1)}
         linkedField={node.kind === "table" && linkStart?.tableId === node.id ? linkStart : null}
         showLinkTargets={linkDraft ? linkDraft.targetTable === key : Boolean(start)}
         linkDragging={Boolean(linkDraft)} foreignKeys={foreignKeys} options={options}
@@ -521,7 +528,7 @@ export default function DiagramCanvas({
           const selected = selectedKeys.has(key);
           const label = segments[0].label;
           const labelVisible = showLabels && label.text && intersects(relationshipLabelBounds(label), overscan);
-          const visibleSegments = selected || key === focusedKey ? segments : segments.filter((segment, index) =>
+          const visibleSegments = selected || key === focusedEntity || key === requestedKey ? segments : segments.filter((segment, index) =>
             intersects(segment.bounds, overscan) || (index === 0 && labelVisible),
           );
           if (!visibleSegments.length) return null;
