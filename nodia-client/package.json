@@ -56,7 +56,7 @@
     "@babel/core": "^8.1.8",
     "@eslint/js": "^10.0.1",
     "@rolldown/plugin-babel": "^0.3.2",
-    "@tanstack/eslint-plugin-query": "^5.108.7",
+    "@tanstack/eslint-plugin-query": "^5.108.8",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
