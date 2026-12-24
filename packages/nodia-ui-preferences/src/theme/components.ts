@@ -1,7 +1,19 @@
-import type { ThemeOptions } from "@mui/material/styles";
+import type { Theme, ThemeOptions } from "@mui/material/styles";
 import { alpha } from "@mui/material/styles";
 
 type Components = ThemeOptions["components"];
+
+const buttonRoot = {
+  boxShadow: "none",
+  letterSpacing: 0,
+  "&:hover": { boxShadow: "none" },
+};
+
+const menuPaperStyle = ({ theme }: { theme: Theme }) => ({
+  boxShadow: `0 0 0 1px ${theme.palette.divider}, 0 10px 28px ${alpha(theme.palette.common.black, theme.palette.mode === "dark" ? 0.35 : 0.14)}`,
+});
+const menuListStyle = ({ theme }: { theme: Theme }) => ({ paddingInline: theme.spacing(0.5) });
+const menuItemFocus = { "&.Mui-focusVisible": { outlineOffset: -2 } };
 
 const components: Components = {
   MuiCssBaseline: {
@@ -60,30 +72,22 @@ const components: Components = {
     },
   },
   MuiButton: {
-    styleOverrides: {
-      root: {
-        boxShadow: "none",
-        letterSpacing: 0,
-        "&:hover": {
-          boxShadow: "none",
-        },
-      },
-    },
+    styleOverrides: { root: buttonRoot },
   },
   MuiMenu: {
     styleOverrides: {
       paper: ({ theme }) => ({
         borderRadius: 12,
-        boxShadow: `0 0 0 1px ${theme.palette.divider}, 0 10px 28px ${alpha(theme.palette.common.black, theme.palette.mode === "dark" ? 0.35 : 0.14)}`,
+        ...menuPaperStyle({ theme }),
       }),
-      list: ({ theme }) => ({ paddingInline: theme.spacing(0.5) }),
+      list: menuListStyle,
     },
   },
   MuiMenuItem: {
     styleOverrides: {
       root: ({ theme }) => ({
         borderRadius: theme.shape.borderRadius,
-        "&.Mui-focusVisible": { outlineOffset: -2 },
+        ...menuItemFocus,
       }),
     },
   },
@@ -207,6 +211,38 @@ const components: Components = {
       },
     },
   },
+};
+
+export const editorialBorderRadius = 0;
+const squareCorners = { borderRadius: editorialBorderRadius };
+
+export const editorialComponents: Components = {
+  ...components,
+  MuiButton: {
+    styleOverrides: { root: { ...buttonRoot, ...squareCorners } },
+  },
+  MuiDialog: {
+    styleOverrides: {
+      paper: ({ theme }) => ({
+        ...squareCorners,
+        border: `1px solid ${theme.palette.divider}`,
+      }),
+    },
+  },
+  MuiDrawer: { styleOverrides: { paper: squareCorners } },
+  MuiPopover: { styleOverrides: { paper: squareCorners } },
+  MuiMenu: {
+    styleOverrides: {
+      paper: (props) => ({ ...menuPaperStyle(props), ...squareCorners }),
+      list: menuListStyle,
+    },
+  },
+  MuiMenuItem: {
+    styleOverrides: { root: { ...menuItemFocus, ...squareCorners } },
+  },
+  MuiAutocomplete: { styleOverrides: { paper: squareCorners, option: squareCorners } },
+  MuiOutlinedInput: { styleOverrides: { root: squareCorners } },
+  MuiAlert: { styleOverrides: { root: squareCorners } },
 };
 
 export default components;

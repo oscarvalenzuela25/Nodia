@@ -2,11 +2,13 @@
 
 ## Diseño editorial obligatorio
 
-Aplicar [StyleDesign.md](../StyleDesign.md) y el
-[Plan 125, §§2 y 6](../docs/mvp/125-nodia-client-editorial-ui.md) a toda
-pantalla, componente o ajuste visual de Client. El recorrido de migración
-empieza por Inicio, continúa con Configuraciones y sigue por producto.
-Ecommerce queda aplazado.
+Antes de crear o modificar una pantalla o un componente, leer y aplicar
+[StyleDesign de Client](StyleDesign.md), la [guía común](../StyleDesign.md)
+y el [Plan 125, §§2 y 6](../docs/mvp/125-nodia-client-editorial-ui.md).
+Revisar [@nodia/ui-preferences](../packages/nodia-ui-preferences/README.md)
+para reutilizar el tema, los tokens y los componentes que Client comparte
+con DB. La adopción empieza por Inicio, continúa con Configuraciones y
+sigue por producto. Ecommerce queda aplazado.
 
 1. Comparar la tarea con [Casos de estudio](https://portfolio.nodia-tools.cv/)
    y con la pantalla vigente. Definir jerarquía, retícula, densidad y acción

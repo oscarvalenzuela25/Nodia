@@ -71,6 +71,7 @@ export default function LanguageSelector({
             fontWeight: "bold",
             minWidth: 0,
             minHeight: { xs: 44, sm: 0 },
+            borderRadius: 1,
             "@media (pointer: coarse)": { minHeight: 44 },
             px: 1,
           }}
@@ -83,6 +84,7 @@ export default function LanguageSelector({
         open={Boolean(menu)}
         onClose={() => setMenu(null)}
         slotProps={{
+          paper: { sx: { borderRadius: "12px" } },
           list: { id: menuId, "aria-label": menuLabel, "aria-busy": isPending || undefined },
         }}
       >
@@ -93,6 +95,7 @@ export default function LanguageSelector({
             selected={selected?.id === id}
             aria-current={selected?.id === id || undefined}
             aria-disabled={isPending || undefined}
+            sx={{ borderRadius: 1 }}
           >
             {label}
           </MenuItem>

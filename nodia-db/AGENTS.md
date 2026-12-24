@@ -2,9 +2,12 @@
 
 ## Diseño editorial obligatorio
 
-Aplicar [StyleDesign.md](../StyleDesign.md) y el
-[Plan 124](../docs/mvp/124-nodia-db-editorial-ui.md) a todo desarrollo
-frontend del editor, incluidos nuevos componentes y correcciones.
+Antes de crear o modificar cualquier componente del editor, leer y aplicar
+[StyleDesign de DB](StyleDesign.md), la [guía común](../StyleDesign.md) y el
+[Plan 124](../docs/mvp/124-nodia-db-editorial-ui.md).
+Revisar [@nodia/ui-preferences](../packages/nodia-ui-preferences/README.md)
+para reutilizar componentes y tokens compartidos. Las variantes comunes
+viven en el tema MUI del paquete.
 
 1. Contrastar la superficie actual con [Casos de estudio](https://portfolio.nodia-tools.cv/).
    Alinear títulos condensados, divisores finos y campos sobre el preset

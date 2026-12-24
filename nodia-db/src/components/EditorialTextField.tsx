@@ -7,7 +7,6 @@ const Field = styled(TextField)(({ theme }) => ({
   "--field-inset": `var(--field-compact-inset, ${theme.spacing(1.5)})`,
   "& .MuiOutlinedInput-root": {
     minBlockSize: "var(--field-min-height, 44px)",
-    borderRadius: "0.15rem",
     backgroundColor: theme.palette.background.paper,
     "& .MuiOutlinedInput-notchedOutline": {
       borderColor: alpha(theme.palette.text.primary, 0.43),

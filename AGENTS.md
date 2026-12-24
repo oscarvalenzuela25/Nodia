@@ -2,12 +2,20 @@
 
 ## Diseño editorial para desarrollo frontend
 
-Leer y aplicar [StyleDesign.md](StyleDesign.md) antes de cualquier cambio
-frontend. La guía consolida la referencia de Portafolio y las reglas de
-composición, tema, interacción y QA. Para adoptar el estilo por producto,
-seguir el [Plan 124 de DB](docs/mvp/124-nodia-db-editorial-ui.md) y el
-[Plan 125 de Client](docs/mvp/125-nodia-client-editorial-ui.md). La fase
-editorial de Ecommerce queda aplazada.
+Antes de crear o modificar frontend, leer y aplicar
+[StyleDesign.md](StyleDesign.md) y la guía local del destino.
+
+- [Nodia DB](nodia-db/StyleDesign.md) aplica el
+  [Plan 124](docs/mvp/124-nodia-db-editorial-ui.md).
+- [Nodia Client](nodia-client/StyleDesign.md) adopta el diseño por bloques
+  del [Plan 125](docs/mvp/125-nodia-client-editorial-ui.md).
+- [Paquete UI](packages/nodia-ui-preferences/StyleDesign.md) mantiene los
+  componentes, tokens y configuración MUI compartidos.
+
+Todo frontend MUI que se incorpore al monorepo debe documentar cómo aplica
+la guía común, consumir las bases compartidas y verificar los patrones en
+su producto. Seguir el [flujo de adopción MUI](StyleDesign.md#tema-mui-y-paquete-compartido).
+La fase editorial de Ecommerce queda aplazada.
 
 ## Errores, regresiones y promoción
 
