@@ -13,7 +13,7 @@ httpx==0.29.0
 idna==3.22
 jeepney==0.9.0; sys_platform == "linux"
 loguru==0.8.0
-opentelemetry-api==1.46.1
+opentelemetry-api==1.46.2
 pillow==13.0.0
 pydantic==2.14.4
 pydantic_core==2.50.5
