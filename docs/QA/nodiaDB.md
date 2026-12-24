@@ -99,6 +99,13 @@ desaparecer cuando la preparación termine correctamente.
   variantes de accesibilidad usan árbol AX, zoom de navegador,
   dispositivo o lector interactivo.
 
+En la [ronda de adopción](../evidence/nodia-db-editorial-adoption-20261223.md)
+se contrastó el marcador de Pages con el SHA, run e intento de CI.
+La prueba de lector registró por separado locuciones y foco.
+El ensayo de reversión alternó los dos paquetes de CI en el
+mismo origen. Para Exportar con 500 tablas se midieron el primer
+cuadro, la disponibilidad de Formato y la reapertura.
+
 ### Regresión de paridad del lienzo
 
 1. Abrir un JSON histórico con coordenadas negativas, decimales y

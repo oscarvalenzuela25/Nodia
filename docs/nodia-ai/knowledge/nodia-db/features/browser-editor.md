@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 37,
+  "revision": 38,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -44,7 +44,8 @@
       "docs/evidence/nodia-db-editorial-canvas-20261223.md",
       "docs/evidence/nodia-db-editorial-workbench-20261223.md",
       "docs/evidence/nodia-db-editorial-formats-20261223.md",
-      "docs/evidence/nodia-db-editorial-delivery-20261223.md"
+      "docs/evidence/nodia-db-editorial-delivery-20261223.md",
+      "docs/evidence/nodia-db-editorial-adoption-20261223.md"
     ],
     "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos. La renovación visual se recorrió en Chrome con perfiles aislados y datos sintéticos."
   },
@@ -80,6 +81,12 @@ La [verificación de DB-UI-07](../../../../evidence/nodia-db-editorial-delivery-
 cubre la preparación y descarga de JSON con esquemas densos,
 accesibilidad y reversión local. La vista previa emplea el mismo
 contrato de intercambio y la descarga conserva todos los datos.
+
+La [validación de adopción](../../../../evidence/nodia-db-editorial-adoption-20261223.md)
+documenta el editor en preview de Pages, la lectura con Orca,
+la reversión de artefactos y el tiempo de primera apertura
+de Exportar. Estas observaciones corresponden a la interfaz
+y al procesamiento local del editor.
 
 ## Solicitudes en lenguaje natural
 

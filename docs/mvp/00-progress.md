@@ -1,12 +1,19 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · adopción en preview del Plan 124, 2026-12-23.** El
+[PR 292](https://github.com/oscarvalenzuela25/Nodia/pull/292) pasó
+CI y se integró en `development` con `528804424`. Se verificaron
+CI de la rama, Pages, lectura con Orca y reversión con los
+paquetes de ambos builds. Exportar con 500 tablas tarda 912 ms
+en móvil y 859 ms en escritorio en la primera apertura.
+[Recibo de adopción](../evidence/nodia-db-editorial-adoption-20261223.md).
+
 **Nodia DB · QA y entrega local DB-UI-07, 2026-12-23.** Se consolidaron
 P01–P13, foco, accesibilidad automatizada, zoom al 200 % y reversión
 en el mismo origen. Con 500 tablas la mediana de vista previa JSON
 pasó de 911 a 336 ms en móvil y de 930 a 287 ms en escritorio.
 La respuesta visible del build final quedó entre 46 y 70 ms.
-La adopción y la comprobación con lector interactivo siguen en
-el [recibo de entrega](../evidence/nodia-db-editorial-delivery-20261223.md).
+[Recibo de entrega local](../evidence/nodia-db-editorial-delivery-20261223.md).
 
 **Nodia DB · formatos y trabajo sin conexión DB-UI-06, 2026-12-23.**
 El candidato aplica el diseño editorial a importación, exportación y

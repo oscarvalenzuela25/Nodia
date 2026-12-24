@@ -4,18 +4,20 @@
 `b5204b25d`. El piloto cubre la [aplicación pública de diagramas](https://db.nodia-tools.cv/).
 El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en Client.
 
-**Avance local** · DB-UI-02 a DB-UI-07 cuentan con QA de laboratorio.
-La vista previa JSON responde visualmente dentro de 200 ms con 500
-tablas. El encuadre completo y las primeras aperturas sobre diagramas
+**Adopción en preview** · DB-UI-02 a DB-UI-07 cuentan con QA de
+laboratorio. CI y Pages verificaron el candidato de `development`
+`528804424`. Se probó Orca y se ensayó la reversión con los
+paquetes de CI en un mismo origen aislado.
+**Pendientes registrados** · aceptación visual y comprobación física.
+El encuadre completo y la primera apertura de Exportar en esquemas
 densos conservan trabajo de rendimiento.
-**Siguiente pendiente** · revisión visual de adopción, comprobación
-con lector interactivo y validación del artefacto en CI y Pages.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 [QA de acceso, biblioteca y archivo activo](../evidence/nodia-db-editorial-access-20261223.md).
 [QA del lienzo editorial](../evidence/nodia-db-editorial-canvas-20261223.md).
 [QA de comandos, inspector y edición](../evidence/nodia-db-editorial-workbench-20261223.md).
 [QA de formatos y trabajo sin conexión](../evidence/nodia-db-editorial-formats-20261223.md).
 [QA y entrega local](../evidence/nodia-db-editorial-delivery-20261223.md).
+[CI, Pages, lector de pantalla y reversión](../evidence/nodia-db-editorial-adoption-20261223.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
 [Controles y capas](#db-controles) · [Portada y biblioteca](#db-archivo) ·
@@ -571,6 +573,9 @@ primer pendiente verificable.
 La ronda local consolidó P01–P13, perfiles visuales, teclado y
 reversión en el mismo origen. La entrega local y sus límites
 constan en el [recibo de DB-UI-07](../evidence/nodia-db-editorial-delivery-20261223.md).
+La [verificación de preview](../evidence/nodia-db-editorial-adoption-20261223.md)
+registra la CI del PR y de `development`, el artefacto de Pages,
+las locuciones de Orca y la reversión con paquetes verificados.
 
 ### Checklist de continuidad
 
@@ -593,4 +598,5 @@ constan en el [recibo de DB-UI-07](../evidence/nodia-db-editorial-delivery-20261
 - [x] DB-UI-05 · Recorrer comandos, inspector, DBML y cada modal de entidad. Los costes pendientes en diagramas densos están registrados en el recibo.
 - [x] DB-UI-06 · Verificar formatos, lectores, reintentos y trabajo offline. [Recibo](../evidence/nodia-db-editorial-formats-20261223.md).
 - [x] DB-UI-07 · Consolidar P01–P13, rendimiento, accesibilidad, preview y reversión local. [Recibo](../evidence/nodia-db-editorial-delivery-20261223.md).
-- [ ] Aceptación visual y adopción · Comprobar lector interactivo y dispositivo, CI del candidato y entrega o reversión en el entorno de Pages autorizado.
+- [x] Adopción en preview · Verificar CI, Pages, lector interactivo y reversión con los paquetes publicados. [Recibo](../evidence/nodia-db-editorial-adoption-20261223.md).
+- [ ] Aceptación visual y comprobación en dispositivo físico.
