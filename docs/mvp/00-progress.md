@@ -1,5 +1,12 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · cierre del Plan 124 para preparar release.** El lienzo
+reduce el trabajo al encuadrar esquemas densos y recupera el detalle
+al ampliar o interactuar con una tabla. Exportar abre en un solo
+modal. Pasaron la comparación visual con Portafolio, el QA de
+escritorio y móvil emulado, y la descarga completa con 100 y
+500 tablas. [Recibo de cierre](../evidence/nodia-db-editorial-dense-canvas-20261223.md).
+
 **Nodia DB · adopción en preview del Plan 124, 2026-12-23.** El
 [PR 292](https://github.com/oscarvalenzuela25/Nodia/pull/292) pasó
 CI y se integró en `development` con `528804424`. Se verificaron

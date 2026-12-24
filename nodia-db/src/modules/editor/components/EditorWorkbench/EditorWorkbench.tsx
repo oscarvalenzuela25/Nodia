@@ -51,6 +51,7 @@ import EditorialAlert from "../../../../components/EditorialAlert";
 import PanelTitle from "../../../../components/PanelTitle";
 import { followDrawerViewport } from "../../../../components/observeOverlayViewport";
 import DeferredFormatDialog from "../../../formats/components/DeferredFormatDialog";
+import ExportDialog from "../../../formats/components/ExportDialog";
 import { diagramNotice } from "../../../library/application/feedback";
 import type { DiagramDocument, DiagramViewport } from "../../../library/domain/document";
 import {
@@ -581,8 +582,13 @@ export default function EditorWorkbench({
         return true;
       }} />;
       case "export":
-      case "seeds": return <DeferredFormatDialog kind={overlay.kind} onClose={close} view={options}
-        document={exportName?.trim() ? { ...document, name: exportName.trim() } : document} />;
+      case "seeds": {
+        const name = exportName?.trim();
+        const outputDocument = name ? { ...document, name } : document;
+        return overlay.kind === "export"
+          ? <ExportDialog document={outputDocument} view={options} onClose={close} />
+          : <DeferredFormatDialog kind="seeds" document={outputDocument} onClose={close} />;
+      }
       case "tour": return showToolbar && !navigationModal && (
         <WorkspaceTour surface="editor" initialStep={initialTourStep} onClose={close} returnFocus={moreButton} />
       );

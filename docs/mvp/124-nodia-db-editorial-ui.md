@@ -1,16 +1,18 @@
 # Plan 124 — Nodia DB · diseño editorial por componente
 
-**Estado** · Especificación para revisión. Inventario sobre `development` en
+**Estado de implementación** · Cierre técnico y visual para preparar
+release. El inventario inicial se levantó sobre `development` en
 `b5204b25d`. El piloto cubre la [aplicación pública de diagramas](https://db.nodia-tools.cv/).
 El [plan del portal](125-nodia-client-editorial-ui.md) organiza la adopción en Client.
 
-**Adopción en preview** · DB-UI-02 a DB-UI-07 cuentan con QA de
+**Primera adopción en preview** · DB-UI-02 a DB-UI-07 cuentan con QA de
 laboratorio. CI y Pages verificaron el candidato de `development`
 `528804424`. Se probó Orca y se ensayó la reversión con los
 paquetes de CI en un mismo origen aislado.
-**Pendientes registrados** · aceptación visual y comprobación física.
-El encuadre completo y la primera apertura de Exportar en esquemas
-densos conservan trabajo de rendimiento.
+El cierre para el candidato de release usa QA visual en escritorio
+y móvil emulado, según el alcance acordado. El presupuesto del
+lienzo encuadrado y de la primera apertura de Exportar se comprueba
+con el mismo fixture de 500 tablas.
 [QA del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
 [QA de acceso, biblioteca y archivo activo](../evidence/nodia-db-editorial-access-20261223.md).
 [QA del lienzo editorial](../evidence/nodia-db-editorial-canvas-20261223.md).
@@ -18,6 +20,7 @@ densos conservan trabajo de rendimiento.
 [QA de formatos y trabajo sin conexión](../evidence/nodia-db-editorial-formats-20261223.md).
 [QA y entrega local](../evidence/nodia-db-editorial-delivery-20261223.md).
 [CI, Pages, lector de pantalla y reversión](../evidence/nodia-db-editorial-adoption-20261223.md).
+[Cierre para diagramas densos](../evidence/nodia-db-editorial-dense-canvas-20261223.md).
 
 [Referencia](#db-referencia) · [Bases y topbar](#db-bases) ·
 [Controles y capas](#db-controles) · [Portada y biblioteca](#db-archivo) ·
@@ -599,4 +602,6 @@ las locuciones de Orca y la reversión con paquetes verificados.
 - [x] DB-UI-06 · Verificar formatos, lectores, reintentos y trabajo offline. [Recibo](../evidence/nodia-db-editorial-formats-20261223.md).
 - [x] DB-UI-07 · Consolidar P01–P13, rendimiento, accesibilidad, preview y reversión local. [Recibo](../evidence/nodia-db-editorial-delivery-20261223.md).
 - [x] Adopción en preview · Verificar CI, Pages, lector interactivo y reversión con los paquetes publicados. [Recibo](../evidence/nodia-db-editorial-adoption-20261223.md).
-- [ ] Aceptación visual y comprobación en dispositivo físico.
+- [x] Aceptación del cierre visual en escritorio y móvil emulado
+  según el alcance acordado para el candidato de release.
+  [Matriz del cierre](../evidence/nodia-db-editorial-dense-canvas-20261223.md).

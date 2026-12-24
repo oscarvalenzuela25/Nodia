@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 38,
+  "revision": 39,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -45,7 +45,8 @@
       "docs/evidence/nodia-db-editorial-workbench-20261223.md",
       "docs/evidence/nodia-db-editorial-formats-20261223.md",
       "docs/evidence/nodia-db-editorial-delivery-20261223.md",
-      "docs/evidence/nodia-db-editorial-adoption-20261223.md"
+      "docs/evidence/nodia-db-editorial-adoption-20261223.md",
+      "docs/evidence/nodia-db-editorial-dense-canvas-20261223.md"
     ],
     "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos. La renovación visual se recorrió en Chrome con perfiles aislados y datos sintéticos."
   },
@@ -67,6 +68,10 @@ DBML válido se aplica al modelo en un lote reversible. El borrador
 inválido conserva texto y diagnóstico para su corrección. Archivo
 permite revisar antes de anexar o reemplazar. El editor prepara
 descargas de esquema, documentación, código, imagen y datos de prueba.
+Al encuadrar esquemas densos, el lienzo mantiene las tablas,
+sus relaciones y su posición. Los campos se muestran en detalle al
+ampliar, enfocar o seleccionar una tabla. Esto cambia la presentación,
+y la exportación sigue usando el documento completo.
 El candidato de DB-UI-06 conserva el archivo o texto al repetir el
 análisis de importación. La vista previa extensa limita el texto mostrado
 y conserva completa la salida al copiar o descargar. El editor puede

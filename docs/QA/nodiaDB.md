@@ -106,6 +106,25 @@ El ensayo de reversión alternó los dos paquetes de CI en el
 mismo origen. Para Exportar con 500 tablas se midieron el primer
 cuadro, la disponibilidad de Formato y la reapertura.
 
+### Cierre de diagramas densos
+
+- En P07, encuadrar 100 y 500 tablas. Comprobar que la vista general
+  conserva su posición, títulos y trayectorias de FK. Ampliar hasta
+  leer los campos y volver a encuadrar. Comprobar que seleccionar,
+  enfocar y localizar una tabla permite inspeccionar sus campos.
+  Seleccionar varias y entrar en el modo de relación para comprobar
+  que aparecen los puntos de enlace. Guardar, recargar y cotejar
+  la cámara y el contenido.
+- En P10, abrir Exportar por teclado después de recargar el fixture de
+  500 tablas. Medir la primera apertura y la reapertura por separado.
+  Preparar JSON, desplazar la vista previa, descargar el documento
+  completo y comprobar el retorno del foco a Archivo. Repetir a 390
+  y 1440 px con la misma cámara y el mismo número de relaciones.
+- Comparar el lienzo y las capas con la referencia de Portafolio.
+  Revisar claro y oscuro, etiquetas largas, contraste, recorte y
+  posición de modo, idioma y paleta. El cierre visual de este plan
+  usa Chrome de escritorio y un viewport móvil con tacto emulado.
+
 ### Regresión de paridad del lienzo
 
 1. Abrir un JSON histórico con coordenadas negativas, decimales y
