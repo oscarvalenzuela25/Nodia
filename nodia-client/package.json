@@ -26,7 +26,7 @@
     "@hookform/resolvers": "^7.0.20",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
-    "@mui/x-date-pickers": "^9.19.0",
+    "@mui/x-date-pickers": "^9.20.0",
     "@nodia/ui-preferences": "file:../packages/nodia-ui-preferences",
     "@react-oauth/google": "^0.13.5",
     "@tanstack/react-query": "^5.108.7",
