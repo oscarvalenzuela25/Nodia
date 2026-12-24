@@ -1,3 +1,4 @@
+import { EditorialMenu } from "../../../../components/EditorialOverlay";
 import CheckOutlined from "@mui/icons-material/CheckOutlined";
 import DesktopWindowsOutlined from "@mui/icons-material/DesktopWindowsOutlined";
 import PresentToAllOutlined from "@mui/icons-material/PresentToAllOutlined";
@@ -6,7 +7,6 @@ import ViewSidebarOutlined from "@mui/icons-material/ViewSidebarOutlined";
 import Button from "@mui/material/Button";
 import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
-import Menu from "@mui/material/Menu";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
@@ -122,7 +122,7 @@ export default function PresentationMenu({ canPresent = false, floating = false 
           <span data-editor-command-label={floating ? "" : undefined}>{label}</span>
         </Button>
       </CommandTooltip>
-      <Menu
+      <EditorialMenu
         anchorEl={anchor}
         open={open}
         onClose={() => setAnchor(null)}
@@ -156,7 +156,7 @@ export default function PresentationMenu({ canPresent = false, floating = false 
             </CommandItem>
           );
         })}
-      </Menu>
+      </EditorialMenu>
     </>
   );
 }

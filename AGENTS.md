@@ -1,5 +1,14 @@
 # Instrucciones del proyecto: Nodia
 
+## Diseño editorial para desarrollo frontend
+
+Leer y aplicar [StyleDesign.md](StyleDesign.md) antes de cualquier cambio
+frontend. La guía consolida la referencia de Portafolio y las reglas de
+composición, tema, interacción y QA. Para adoptar el estilo por producto,
+seguir el [Plan 124 de DB](docs/mvp/124-nodia-db-editorial-ui.md) y el
+[Plan 125 de Client](docs/mvp/125-nodia-client-editorial-ui.md). La fase
+editorial de Ecommerce queda aplazada.
+
 ## Errores, regresiones y promoción
 
 - Consultar [ERRORES.md](ERRORES.md) antes de tocar un flujo con fallos registrados. Aplicar las reglas de prevención del área.

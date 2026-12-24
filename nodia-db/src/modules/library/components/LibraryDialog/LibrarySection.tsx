@@ -8,17 +8,18 @@ interface LibrarySectionProps {
   icon: ReactNode;
   count?: number;
   caption?: string;
+  busy?: boolean;
   actions?: ReactNode;
   children: ReactNode;
 }
 
-export default function LibrarySection({ title, icon, count, caption, actions, children }: LibrarySectionProps) {
+export default function LibrarySection({ title, icon, count, caption, busy, actions, children }: LibrarySectionProps) {
   const headingId = useId();
   const contentId = useId();
   const [expanded, setExpanded] = useState(true);
 
   return (
-    <SourceCard aria-labelledby={headingId}>
+    <SourceCard aria-labelledby={headingId} aria-busy={busy || undefined}>
       <SourceHeading>
         <Box component="h3" sx={{ m: 0, minWidth: 0 }}>
           <SourceToggle

@@ -62,7 +62,11 @@ La rotación del registro `73` usa el binario Linux x86-64 de perfil
 el registro de Teacher y los drop-ins instalados. El CLI oficial del
 release activo debe coincidir con el SHA-512 que revisa el operador.
 
-Si el VPS conserva el operador de la activación inicial, preparar
+Para el candidato del 2026-12-24, cotejar el recibo de
+[preparación del host](../../../docs/evidence/codex-cv-host-release-20261224.md)
+y confirmar el árbol predecesor del recibo mediante `status`.
+
+Si el operador instalado conserva los pines de un corte anterior, preparar
 [el instalador de reemplazo](refresh-codex-cv-operator.py) junto a
 `upgrade-teacher-operators.py` y el nuevo `prepare-codex-cv-runtime.py`.
 Verificar sus hashes y el de la copia instalada por un canal independiente.

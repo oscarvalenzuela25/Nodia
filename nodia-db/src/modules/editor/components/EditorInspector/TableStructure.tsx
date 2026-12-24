@@ -1,3 +1,4 @@
+import { EditorialMenu } from "../../../../components/EditorialOverlay";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowDownward from "@mui/icons-material/ArrowDownward";
 import ArrowUpward from "@mui/icons-material/ArrowUpward";
@@ -13,9 +14,10 @@ import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import MyLocationOutlined from "@mui/icons-material/MyLocationOutlined";
 import QuestionMarkOutlined from "@mui/icons-material/QuestionMarkOutlined";
 import VpnKeyOutlined from "@mui/icons-material/VpnKeyOutlined";
-import { Box, Button, Chip, IconButton, ListItemIcon, Menu, MenuItem, Stack, TextField, Tooltip, Typography } from "@mui/material";
+import { Box, Button, Chip, IconButton, ListItemIcon, MenuItem, Stack, Tooltip, Typography } from "@mui/material";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialSelectField from "../../../../components/EditorialSelectField";
 import type { DiagramDocument, DiagramField, DiagramTable, DiagramUniqueConstraint } from "../../../library/domain/document";
 import { entityKey } from "../../application/entityKeys";
 import type { EditorOverlay } from "../../application/editorOverlay";
@@ -65,13 +67,13 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
 
   function remove() {
     setProperties(null);
-    confirmRemove([{ type: "field.remove", tableId: table.id, fieldId: field.id }], field.name);
+    confirmRemove([{ type: "field.remove", tableId: table.id, fieldId: field.id }], field.name, properties);
   }
 
   return (
     <FieldRow {...reorder.row(field.id)}>
       {canReorder ? (
-        <Tooltip describeChild title={t("structure.field_drag_hint", { name: field.name })}>
+        <Tooltip describeChild disableInteractive placement="right" title={t("structure.field_drag_hint", { name: field.name })}>
           <IconButton id={dragButtonId} data-field-grip="" size="small"
             aria-label={t("structure.reorder_named", { name: field.name })}
             aria-haspopup="menu" aria-expanded={menu?.id === dragButtonId}
@@ -87,16 +89,15 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
       )}
       <InlineValue name={t("structure.field_name", { name: field.name })} value={field.name} readOnly={readOnly}
         commit={(name) => update({ name })} />
-      <TextField select fullWidth size="small" value={field.type} disabled={readOnly}
+      <EditorialSelectField fullWidth size="small" value={field.type} disabled={readOnly}
         slotProps={{ select: {
           SelectDisplayProps: { "aria-label": t("structure.field_type", { name: field.name }), title: field.type },
         } }}
-        onChange={(event) => update({ type: event.target.value, increment: canIncrement(database, event.target.value) && field.increment })}
-        sx={{ "& .MuiSelect-select": { textOverflow: "ellipsis" } }}>
+        onChange={(event) => update({ type: event.target.value, increment: canIncrement(database, event.target.value) && field.increment })}>
         {(types.includes(field.type) ? types : [field.type, ...types]).map((type) => (
           <MenuItem value={type} key={type}>{type}</MenuItem>
         ))}
-      </TextField>
+      </EditorialSelectField>
       <Box data-field-actions="">
         <Tooltip describeChild title={t(field.notNull ? "not_null" : "structure.nullable")}>
           <IconButton size="small" aria-label={t("not_null")} aria-pressed={field.notNull} disabled={readOnly}
@@ -129,20 +130,20 @@ function FieldStructure({ field, table, index, types, database, actions, reorder
             }}
             edit={() => {
               setProperties(null);
-              open({ kind: "field", tableId: table.id, id: field.id });
+              open({ kind: "field", tableId: table.id, id: field.id }, properties);
             }}
             remove={remove} />
         </InspectorPopover>
       )}
-      <Menu id={menuId} anchorEl={menu} open={Boolean(menu)} onClose={() => setMenu(null)}
-        slotProps={{ list: { "aria-labelledby": menu?.id } }}>
+      {menu && <EditorialMenu anchorEl={menu} open onClose={() => setMenu(null)}
+        slotProps={{ list: { id: menuId, "aria-labelledby": menu?.id } }}>
         <MenuItem disabled={index === 0} onClick={() => move(index - 1)}>
           <ListItemIcon><ArrowUpward fontSize="small" /></ListItemIcon>{t("move_named_up", { name: field.name })}
         </MenuItem>
         <MenuItem disabled={index === table.fields.length - 1} onClick={() => move(index + 1)}>
           <ListItemIcon><ArrowDownward fontSize="small" /></ListItemIcon>{t("move_named_down", { name: field.name })}
         </MenuItem>
-      </Menu>
+      </EditorialMenu>}
     </FieldRow>
   );
 }
@@ -196,7 +197,7 @@ export default function TableStructure({ document, table, customTypes, actions }
 
   function runTableAction(overlay: EditorOverlay) {
     setAddMenu(null);
-    open(overlay);
+    open(overlay, addMenu);
   }
 
   return (
@@ -239,7 +240,8 @@ export default function TableStructure({ document, table, customTypes, actions }
                 table={table} index={index} position={position} actions={actions} />
             ))}
           </ConstraintList>
-          {!readOnly && <Button size="small" sx={{ m: 0.5 }} onClick={() => open({ kind: "constraints", tableId: table.id })}>
+          {!readOnly && <Button size="small" sx={{ m: 0.5 }}
+            onClick={(event) => open({ kind: "constraints", tableId: table.id }, event.currentTarget)}>
             {t("constraints")}
           </Button>}
         </Box>
@@ -264,7 +266,7 @@ export default function TableStructure({ document, table, customTypes, actions }
             </IconButton>
           </Tooltip>
           <Button size="small" variant="outlined" disabled={readOnly}
-            onClick={() => open({ kind: "field", tableId: table.id })}>{t("field_add")}</Button>
+            onClick={(event) => open({ kind: "field", tableId: table.id }, event.currentTarget)}>{t("field_add")}</Button>
         </TableAddActions>
         <Tooltip title={t("duplicate")}>
           <IconButton size="small" disabled={readOnly} aria-label={t("duplicate")}
@@ -272,10 +274,10 @@ export default function TableStructure({ document, table, customTypes, actions }
         </Tooltip>
         <Tooltip title={t("remove")}>
           <IconButton size="small" color="error" disabled={readOnly} aria-label={t("remove")}
-            onClick={() => remove(entity)}><DeleteOutlined aria-hidden fontSize="small" /></IconButton>
+            onClick={(event) => remove(entity, event.currentTarget)}><DeleteOutlined aria-hidden fontSize="small" /></IconButton>
         </Tooltip>
       </TableActions>
-      <Menu anchorEl={addMenu} open={Boolean(addMenu)} onClose={() => setAddMenu(null)}
+      <EditorialMenu anchorEl={addMenu} open={Boolean(addMenu)} onClose={() => setAddMenu(null)}
         anchorOrigin={tableMenuOrigin} transformOrigin={tableMenuTarget}
         slotProps={{ list: { id: addMenuId, "aria-labelledby": addMenuTrigger } }}>
         <MenuItem onClick={() => runTableAction({ kind: "table-comment", tableId: table.id })}>
@@ -300,7 +302,7 @@ export default function TableStructure({ document, table, customTypes, actions }
           <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
           {t("table_edit")}
         </MenuItem>
-      </Menu>
+      </EditorialMenu>
     </TableEditor>
   );
 }

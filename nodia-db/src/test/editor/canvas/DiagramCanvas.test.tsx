@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createInstance } from "i18next";
 import { createRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -47,7 +47,7 @@ async function setup(options?: CanvasOptions, {
   const onViewportChange = vi.fn();
   const onActivate = vi.fn();
   const canvas = createRef<DiagramCanvasHandle>();
-  function CanvasFixture({ options }: { options?: CanvasOptions }) {
+  function CanvasFixture({ options, viewport }: { options?: CanvasOptions; viewport: DiagramViewport }) {
     const [selection, setSelection] = useState<CanvasEntity[]>([]);
     return (
       <section data-diagram-workbench="">
@@ -64,15 +64,47 @@ async function setup(options?: CanvasOptions, {
       </section>
     );
   }
-  const view = (options?: CanvasOptions) => <I18nextProvider i18n={i18n}><CanvasFixture options={options} /></I18nextProvider>;
+  const view = (options?: CanvasOptions, nextViewport = viewport) => (
+    <I18nextProvider i18n={i18n}><CanvasFixture options={options} viewport={nextViewport} /></I18nextProvider>
+  );
   const { container, rerender } = render(view(options));
   await screen.findByRole("button", { name: "Select orders" });
   return { canvas, onMove, onConnect, onResize, onViewportChange, onActivate, container,
-    setOptions: (options: CanvasOptions) => rerender(view(options)) };
+    setOptions: (options: CanvasOptions) => rerender(view(options)),
+    setViewport: (nextViewport: DiagramViewport) => rerender(view(options, nextViewport)) };
 }
 
 // jsdom registers one active mouse pointer. Dispatch the synthetic gesture on that pointer.
 const mousePointerId = 1;
+
+it("keeps table geometry in the overview and expands detail on focus, search or zoom", async () => {
+  const nodes = [tables[0], { ...tables[1], collapsed: true, fields: [tables[1].fields[0], { ...field, id: 2 }] }];
+  const { canvas, container, setViewport } = await setup(undefined, { nodes, viewport: { ...document.viewport, zoom: 0.1 } });
+  const ordersTitle = screen.getByRole("button", { name: "Select orders" });
+  const accountsTitle = screen.getByRole("button", { name: "Select accounts" });
+  const orders = ordersTitle.closest("article")!;
+  const accounts = accountsTitle.closest("article")!;
+  const accountBounds = accounts.getAttribute("style");
+  const accountWire = container.querySelector("[data-wire-hit]")?.getAttribute("d");
+  expect(within(orders).queryByText("account_id")).toBeNull();
+  expect(within(accounts).queryByText("id")).toBeNull();
+
+  act(() => ordersTitle.focus());
+  expect(ordersTitle).toHaveFocus();
+  expect(within(orders).getByText("account_id")).toBeVisible();
+
+  act(() => canvas.current!.focus({ tableId: "1", fieldId: 1 }));
+  expect(accounts.querySelector("[data-diagram-field]")).toHaveFocus();
+  expect(accounts.getAttribute("style")).toBe(accountBounds);
+  expect(container.querySelector("[data-wire-hit]")).toHaveAttribute("d", accountWire);
+  expect(within(orders).queryByText("account_id")).toBeNull();
+  expect(within(accounts).queryByText("account_id")).toBeNull();
+
+  setViewport({ ...document.viewport, zoom: 0.5 });
+  expect(within(orders).getByText("account_id")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Select accounts" })).toBe(accountsTitle);
+  expect(accounts.querySelector("[data-diagram-field]")).toHaveFocus();
+});
 
 it("drags from the table title and commits one move after release", async () => {
   const { onMove } = await setup();
@@ -237,8 +269,10 @@ it("reveals the hovered table's endpoints during a captured connection drag", as
   }
 });
 
-it("links from the chosen source field to the referenced field through two button activations", async () => {
-  const { onConnect } = await setup({ tool: "link" });
+it("links from the chosen source field in the overview through two button activations", async () => {
+  const { onConnect, setOptions } = await setup(undefined, { viewport: { ...document.viewport, zoom: 0.1 } });
+  expect(screen.queryByText("account_id")).toBeNull();
+  setOptions({ tool: "link" });
   const source = screen.getByRole("button", { name: "Link account_id in orders" });
   const target = screen.getByRole("button", { name: "Link id in accounts" });
   fireEvent.click(source);

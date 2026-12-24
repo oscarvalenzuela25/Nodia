@@ -119,11 +119,31 @@ describe("DBML draft and revision isolation", () => {
     }));
     expect(editor).toHaveValue(validSource);
     fireEvent.click(screen.getByRole("button", { name: "Retry validation" }));
+    expect(editor).toHaveFocus();
     await waitFor(() => expect(queued.jobs).toHaveLength(2));
     await act(async () => queued.jobs[1].resolve(parseDbml(validSource)));
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Apply DBML" }));
     expect(onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it("pauses DBML mutation behind navigation and preserves the draft on return", async () => {
+    const onApply = vi.fn(() => true);
+    const props = { document: docA, draftKey: "navigation", onApply, onClose: vi.fn() };
+    const { rerender } = render(<Panel {...props} />);
+    const editor = screen.getByRole("textbox", { name: "DBML code" });
+    fireEvent.change(editor, { target: { value: validSource } });
+    fireEvent.blur(editor);
+    await waitFor(() => expect(queued.jobs).toHaveLength(1));
+    rerender(<Panel {...props} readOnly />);
+    expect(queued.jobs[0].cancel).toHaveBeenCalledTimes(1);
+    await act(async () => queued.jobs[0].resolve(parseDbml(validSource)));
+    expect(onApply).not.toHaveBeenCalled();
+    expect(editor).toHaveAttribute("readonly");
+    expect(editor).toHaveValue(validSource);
+    rerender(<Panel {...props} />);
+    expect(editor).not.toHaveAttribute("readonly");
+    expect(editor).toHaveValue(validSource);
   });
 
   it("applies a valid text only once when blurring and clicking Apply without requesting a save", async () => {

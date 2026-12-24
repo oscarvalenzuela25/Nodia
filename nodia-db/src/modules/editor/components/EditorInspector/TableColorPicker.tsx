@@ -1,8 +1,8 @@
 import { useTheme } from "@mui/material/styles";
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { nativeColor } from "../EditorDialog/nativeColor";
-import { TableColor } from "./styles";
+import EditorialColorSwatch from "../../../../components/EditorialColorSwatch";
+import { nativeColor } from "../../domain/diagramColor";
 
 export default function TableColorPicker({ color, disabled, commit }: {
   color: string;
@@ -16,7 +16,7 @@ export default function TableColorPicker({ color, disabled, commit }: {
 
   useLayoutEffect(() => {
     if (inputRef.current) inputRef.current.value = swatch;
-  }, [swatch]);
+  }, [swatch, color, disabled]);
 
   const commitSelection = useEffectEvent((input: HTMLInputElement) => {
     const next = nativeColor(input.value);
@@ -33,6 +33,6 @@ export default function TableColorPicker({ color, disabled, commit }: {
     return () => input.removeEventListener("change", accept);
   }, []);
 
-  return <TableColor ref={inputRef} type="color" name="tableColor" defaultValue={swatch} disabled={disabled}
+  return <EditorialColorSwatch ref={inputRef} type="color" name="tableColor" defaultValue={swatch} disabled={disabled}
     aria-label={t("choose_color")} title={t("choose_color")} />;
 }

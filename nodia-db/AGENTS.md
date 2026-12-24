@@ -1,5 +1,25 @@
 # Instrucciones para Nodia DB
 
+## Diseño editorial obligatorio
+
+Aplicar [StyleDesign.md](../StyleDesign.md) y el
+[Plan 124](../docs/mvp/124-nodia-db-editorial-ui.md) a todo desarrollo
+frontend del editor, incluidos nuevos componentes y correcciones.
+
+1. Contrastar la superficie actual con [Casos de estudio](https://portfolio.nodia-tools.cv/).
+   Alinear títulos condensados, divisores finos y campos sobre el preset
+   activo. Priorizar la lectura de tablas y relaciones y el espacio de trabajo.
+2. Resolver primero las bases compartidas y luego cada control. Preservar
+   la barra superior y el aspecto, posición, orden y comportamiento de
+   `LanguageSelector`, `ThemePresetSelector` y `ThemeModeToggle`.
+3. Verificar los estados de botones, inputs, modales, drawers y menús
+   afectados en ambos modos, ES/EN, móvil y escritorio. Comprobar foco,
+   borrador, zoom y persistencia. Si se afecta el render del lienzo, medir
+   la misma interacción antes y después con 100 y 500 tablas y registrar
+   la fluidez, el coste de actualización y la integridad del documento.
+
+## Contratos y verificación
+
 Leer las [reglas raíz](../AGENTS.md), el [Plan 120](../docs/mvp/120-nodia-db-migration-plan.md)
 y su [suite de QA](../docs/QA/nodiaDB.md). El editor se entrega como SPA
 estática. Los datos se procesan en el navegador y los permisos de carpeta

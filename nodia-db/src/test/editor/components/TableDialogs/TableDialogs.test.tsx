@@ -24,13 +24,18 @@ function setupDiagram() {
   return { document: { ...document, content: { ...document.content, tables: [table] } }, table, field };
 }
 
-it("keeps custom width and exact historical color when the table is renamed", async () => {
+it.each([
+  ["#125689cc", "#125689"],
+  ["#AbC", "#aabbcc"],
+  ["legacy-color-token", "#1976d2"],
+])("keeps custom width and historical color %s when a table is renamed", async (color, swatch) => {
   const user = userEvent.setup();
   const { document, table } = setupDiagram();
+  table.color = color;
   const onClose = vi.fn();
   const commit = vi.fn((command: EditorCommand) => {
     expect(applyEditorCommand(document, command).content.tables[0]).toMatchObject({
-      name: "invoices", color: "#125689cc", width: 340,
+      name: "invoices", color, width: 340,
     });
     return true;
   });
@@ -43,8 +48,8 @@ it("keeps custom width and exact historical color when the table is renamed", as
   const dialog = within(screen.getByRole("dialog", { name: editor.table_edit }));
   const name = dialog.getByRole("textbox", { name: editor.name });
   expect(dialog.queryByRole("spinbutton", { name: editor.width })).toBeNull();
-  expect(dialog.getByRole("textbox", { name: editor.color })).toHaveValue("#125689cc");
-  expect(dialog.getByLabelText(editor.choose_color)).toHaveValue("#125689");
+  expect(dialog.getByRole("textbox", { name: editor.color })).toHaveValue(color);
+  expect(dialog.getByLabelText(editor.choose_color)).toHaveValue(swatch);
   await user.clear(name);
   await user.type(name, "invoices");
   await user.click(dialog.getByRole("button", { name: editor.apply }));
@@ -66,9 +71,18 @@ it("syncs the native picker and typed color while preserving a rejected draft", 
   const picker = dialog.getByLabelText(editor.choose_color);
   expect(picker).toHaveAttribute("type", "color");
   const text = dialog.getByRole("textbox", { name: editor.color });
+  expect(text).toHaveAttribute("dir", "ltr");
+  await user.clear(text);
+  await user.type(text, "#f3z");
+  await user.click(dialog.getByRole("button", { name: editor.apply }));
+  expect(await dialog.findByRole("alert")).toHaveTextContent(editor.color_invalid);
+  expect(text).toHaveFocus();
+  expect(text).toHaveValue("#f3z");
+  expect(commit).not.toHaveBeenCalled();
   await user.clear(text);
   await user.type(text, "#f30");
   expect(picker).toHaveValue("#ff3300");
+  await waitFor(() => expect(text).not.toHaveAttribute("aria-invalid", "true"));
 
   fireEvent.change(picker, { target: { value: "#14a26b" } });
   expect(text).toHaveValue("#14a26b");

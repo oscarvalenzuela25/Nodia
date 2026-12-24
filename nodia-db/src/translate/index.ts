@@ -7,6 +7,8 @@ import dbmlEn from "../modules/editor/dbml/locales/en.json";
 import dbmlEs from "../modules/editor/dbml/locales/es.json";
 import editorEn from "./en/editor.json";
 import editorEs from "./es/editor.json";
+import formatsEn from "./en/formats.json";
+import formatsEs from "./es/formats.json";
 import libraryEn from "./en/library.json";
 import layoutEn from "./en/layout.json";
 import workspaceEn from "./en/workspace.json";
@@ -18,8 +20,8 @@ import { defaultLanguage, languageCodes, languageStorageKey, readLanguage, type 
 export const dbTranslations = createInstance();
 
 const resources = {
-  es: { layout: layoutEs, workspace: workspaceEs, library: libraryEs, editor: editorEs, canvas: canvasEs, dbml: dbmlEs },
-  en: { layout: layoutEn, workspace: workspaceEn, library: libraryEn, editor: editorEn, canvas: canvasEn, dbml: dbmlEn },
+  es: { layout: layoutEs, workspace: workspaceEs, library: libraryEs, editor: editorEs, canvas: canvasEs, dbml: dbmlEs, formats: formatsEs },
+  en: { layout: layoutEn, workspace: workspaceEn, library: libraryEn, editor: editorEn, canvas: canvasEn, dbml: dbmlEn, formats: formatsEn },
 };
 
 interface LanguagePreferences {
@@ -43,7 +45,7 @@ export async function initializeTranslations() {
     lng: useLanguage.getState().language,
     fallbackLng: defaultLanguage,
     supportedLngs: [...languageCodes],
-    ns: ["workspace", "layout", "library", "editor", "canvas", "dbml"],
+    ns: ["workspace", "layout", "library", "editor", "canvas", "dbml", "formats"],
     defaultNS: "workspace",
     interpolation: { escapeValue: false },
     resources,

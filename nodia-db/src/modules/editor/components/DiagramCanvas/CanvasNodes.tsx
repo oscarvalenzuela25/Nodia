@@ -1,3 +1,4 @@
+import { EditorialMenu, EditorialPopover } from "../../../../components/EditorialOverlay";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import ChatBubbleOutlined from "@mui/icons-material/ChatBubbleOutlined";
 import ExpandLess from "@mui/icons-material/ExpandLess";
@@ -11,16 +12,18 @@ import MoreHoriz from "@mui/icons-material/MoreHoriz";
 import OpenInFullOutlined from "@mui/icons-material/OpenInFullOutlined";
 import StickyNote2Outlined from "@mui/icons-material/StickyNote2Outlined";
 import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
-import { Menu, MenuItem, Popover, Tooltip, Typography } from "@mui/material";
+import { MenuItem, Tooltip, Typography } from "@mui/material";
+import type { TooltipProps } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent, PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
+import ActionTooltip from "../../../../components/ActionTooltip";
 import type { DiagramField } from "../../../library/domain/document";
-import { directions, fieldKey, nodeKey, safeCanvasColor } from "./geometry";
+import { directions, fieldHeight, fieldKey, nodeKey, safeCanvasColor } from "./geometry";
 import type { Bounds, CanvasNode, Point } from "./geometry";
 import {
-  DiagramNode, FieldContents, FieldGrip, FieldLink, FieldRow, FieldRows, NodeAction, NodeControl, NodeCoordinates, fieldGripSize,
+  DiagramNode, FieldContents, FieldGrip, FieldLink, FieldOverview, FieldRow, FieldRows, NodeAction, NodeControl, NodeCoordinates, fieldGripSize,
   NodeHeader, NodeTitle, NoteBody, VisuallyHidden,
 } from "./styles";
 import type { CanvasEntity, CanvasField, CanvasOptions } from "./types";
@@ -36,13 +39,13 @@ type CanvasNodesProps = {
   node: CanvasNode;
   bounds: Bounds;
   selected: boolean;
+  overview: boolean;
   tool: NonNullable<CanvasOptions["tool"]>;
   options?: CanvasOptions;
   moveHintId?: string;
   linkedField?: CanvasField | null;
   showLinkTargets: boolean;
   linkDragging: boolean;
-  zoom: number;
   foreignKeys: ReadonlyMap<string, readonly string[]>;
   onSelect(entity: CanvasEntity, event: MouseEvent<Element>): void;
   onBeginMove(event: PointerEvent<HTMLButtonElement>, node: CanvasNode): void;
@@ -82,19 +85,13 @@ function DiagramFieldContents({ field, foreign, showDataTypes, showComments }: {
   const { t } = useTranslation("canvas");
   return (
     <FieldContents>
-      {field.primary && <KeyOutlined sx={{ fontSize: 15, color: "warning.main", flexShrink: 0 }} aria-hidden />}
-      {!field.primary && foreign && <LinkOutlined sx={{ fontSize: 15, color: "text.secondary", flexShrink: 0 }} aria-hidden />}
+      {field.primary && <KeyOutlined data-field-key="primary" aria-hidden />}
+      {!field.primary && foreign && <LinkOutlined data-field-key="foreign" aria-hidden />}
       {field.primary && <VisuallyHidden>{t("primary_key")}</VisuallyHidden>}
       {foreign && <VisuallyHidden>{t("foreign_key")}</VisuallyHidden>}
-      <Typography component="span" variant="body2" sx={{ minWidth: 0, display: "flex", flex: 1 }}>
-        <bdi>{field.name}</bdi>
-      </Typography>
-      {showDataTypes && (
-        <Typography component="span" variant="caption" sx={{ minWidth: 0, maxWidth: "45%", display: "flex", color: "text.secondary" }}>
-          <bdi>{fieldType(field)}</bdi>
-        </Typography>
-      )}
-      {showComments && field.comment && <ChatBubbleOutlined sx={{ fontSize: 15, flexShrink: 0 }} aria-hidden />}
+      <bdi data-field-name>{field.name}</bdi>
+      {showDataTypes && <bdi data-field-type>{fieldType(field)}</bdi>}
+      {showComments && field.comment && <ChatBubbleOutlined data-field-comment aria-hidden />}
     </FieldContents>
   );
 }
@@ -136,22 +133,41 @@ function NodeComment({ name, comment }: { name: string; comment: string }) {
       >
         <ChatBubbleOutlined fontSize="small" aria-hidden />
       </NodeControl>
-      <Popover
+      <EditorialPopover
         id={id} open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)} disableScrollLock
         anchorOrigin={{ horizontal: "center", vertical: "bottom" }}
         transformOrigin={{ horizontal: "center", vertical: "top" }}
         slotProps={{ paper: { role: "region", "aria-label": label, sx: { maxWidth: "min(24rem, calc(100vw - 2rem))", p: 1.5 } } }}
       >
         <Typography variant="body2" sx={{ overflowWrap: "anywhere", whiteSpace: "pre-wrap" }}><bdi>{comment}</bdi></Typography>
-      </Popover>
+      </EditorialPopover>
     </>
   );
 }
 
 const gripSides = [{ side: -1, message: "link_from_left" }, { side: 1, message: "link_from_right" }] as const;
 
+const fieldTooltipSlots: TooltipProps["slotProps"] = {
+  popper: {
+    modifiers: [
+      { name: "flip", options: { fallbackPlacements: ["left", "top", "bottom"], padding: 8 } },
+      { name: "preventOverflow", options: { padding: 8 } },
+      {
+        name: "offset",
+        options: {
+          offset: ({ reference }: { reference: { height: number } }): [number, number] => {
+            const scale = reference.height / fieldHeight;
+            return [0, fieldGripSize * scale / 2 + 4];
+          },
+        },
+      },
+    ],
+  },
+  tooltip: { sx: { overflowWrap: "anywhere", whiteSpace: "pre-wrap" } },
+};
+
 export function CanvasNodes({
-  node, bounds, selected, tool, options, moveHintId, linkedField, showLinkTargets, linkDragging, zoom, foreignKeys,
+  node, bounds, selected, overview, tool, options, moveHintId, linkedField, showLinkTargets, linkDragging, foreignKeys,
   onSelect, onBeginMove, onBeginResize, onBeginLink,
   onLinkClick, onMove, onResize, onOpen, onToggleLock, onToggleCollapse, onDuplicate, onRemove,
 }: CanvasNodesProps) {
@@ -159,10 +175,6 @@ export function CanvasNodes({
   const theme = useTheme();
   const [actionsAnchor, setActionsAnchor] = useState<HTMLButtonElement | null>(null);
   const actionsId = useId();
-  const fieldTooltipSlots = useMemo(() => ({
-    popper: { modifiers: [{ name: "offset", options: { offset: [0, fieldGripSize * zoom / 2 + 4] } }] },
-    tooltip: { sx: { overflowWrap: "anywhere", whiteSpace: "pre-wrap" } },
-  }), [zoom]);
   const name = node.kind === "note" ? node.record.title || t("untitled_note") : node.record.name;
   const Icon = icons[node.kind];
   const style = {
@@ -206,44 +218,51 @@ export function CanvasNodes({
           onClick={(event) => onSelect(node, event)}
           onDoubleClick={onOpen ? () => onOpen(node) : undefined}
         >
-          <Icon sx={{ fontSize: 16, color: "text.secondary", flexShrink: 0 }} aria-hidden />
+          <Icon data-node-icon aria-hidden />
           <bdi>{name}</bdi>
           {node.locked && !showTableActions && (
             <LockOutlined sx={{ fontSize: 14, color: "text.secondary", flexShrink: 0 }} aria-label={t("locked")} />
           )}
         </NodeTitle>
         {showComments && comment && <NodeComment name={name} comment={comment} />}
-        {showTableActions && onToggleLock && <Tooltip title={lockedLabel}>
+        {showTableActions && onToggleLock && <ActionTooltip title={lockedLabel}>
           <NodeAction type="button" aria-label={lockedLabel} onClick={() => onToggleLock(node)}>
             {node.locked ? <LockOutlined aria-hidden /> : <LockOpenOutlined aria-hidden />}
           </NodeAction>
-        </Tooltip>}
-        {showTableActions && onToggleCollapse && table.record.fields.length > 0 && <Tooltip title={columnsLabel}>
+        </ActionTooltip>}
+        {showTableActions && onToggleCollapse && table.record.fields.length > 0 && <ActionTooltip title={columnsLabel}>
           <NodeAction type="button" aria-label={columnsLabel} onClick={() => onToggleCollapse(node)}>
             {table.record.collapsed === true ? <ExpandMore aria-hidden /> : <ExpandLess aria-hidden />}
           </NodeAction>
-        </Tooltip>}
+        </ActionTooltip>}
         {showTableActions && (onOpen || onDuplicate || onRemove) && (
           <>
-            <Tooltip title={actionsLabel}>
+            <ActionTooltip title={actionsLabel}>
               <NodeAction type="button" aria-label={actionsLabel} aria-haspopup="menu" aria-expanded={Boolean(actionsAnchor)}
                 aria-controls={actionsAnchor ? actionsId : undefined} onClick={(event) => setActionsAnchor(event.currentTarget)}>
                 <MoreHoriz aria-hidden />
               </NodeAction>
-            </Tooltip>
-            <Menu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(null)}
+            </ActionTooltip>
+            <EditorialMenu anchorEl={actionsAnchor} open={Boolean(actionsAnchor)} onClose={() => setActionsAnchor(null)}
               slotProps={{ list: { id: actionsId, "aria-label": actionsLabel } }}>
               {onOpen && <MenuItem onClick={() => { setActionsAnchor(null); onOpen(node); }}>{t("edit_entity", { name })}</MenuItem>}
-              {onDuplicate && <MenuItem onClick={() => { setActionsAnchor(null); onDuplicate(node); }}>{t("duplicate_table")}</MenuItem>}
-              {onRemove && <MenuItem onClick={() => { setActionsAnchor(null); onRemove(node); }}>{t("remove_table")}</MenuItem>}
-            </Menu>
+              {onDuplicate && <MenuItem divider={Boolean(onRemove)} onClick={() => { setActionsAnchor(null); onDuplicate(node); }}>{t("duplicate_table")}</MenuItem>}
+              {onRemove && <MenuItem data-destructive onClick={() => { setActionsAnchor(null); onRemove(node); }}>{t("remove_table")}</MenuItem>}
+            </EditorialMenu>
           </>
         )}
       </NodeHeader>
-      {table && (
-        <FieldRows aria-label={t("columns")}>
+      {table && (overview ? (
+        <FieldOverview
+          aria-hidden
+          style={{ height: fieldHeight * Math.max(table.record.collapsed === true ? 0 : 1, table.visibleFields.length) }}
+          data-selectable={tool === "select"}
+          onClick={tool === "select" ? (event) => onSelect(node, event) : undefined}
+        />
+      ) : (
+        <FieldRows aria-label={t("columns")} data-with-types={showDataTypes} data-with-comments={showComments}>
           {table.record.collapsed !== true && !table.record.fields.length && (
-            <FieldRow><FieldContents><Typography variant="caption" color="text.secondary">{t("no_columns")}</Typography></FieldContents></FieldRow>
+            <FieldRow><FieldContents><span data-field-empty>{t("no_columns")}</span></FieldContents></FieldRow>
           )}
           {table.visibleFields.map((field) => {
             const reference = { tableId: table.id, fieldId: field.id };
@@ -292,8 +311,8 @@ export function CanvasNodes({
             );
           })}
         </FieldRows>
-      )}
-      {node.kind === "note" && <NoteBody tabIndex={node.record.content ? 0 : undefined}><bdi>{node.record.content}</bdi></NoteBody>}
+      ))}
+      {node.kind === "note" && <NoteBody data-canvas-note tabIndex={node.record.content ? 0 : undefined}><bdi>{node.record.content}</bdi></NoteBody>}
       {node.kind === "view" && (
         <NoteBody>{t("view_summary", { columns: node.record.columns.length, joins: node.record.joins.length })}</NoteBody>
       )}

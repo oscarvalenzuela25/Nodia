@@ -21,5 +21,7 @@ it("shows the active document and its pending save status without a disclosure",
   expect(container.querySelector("img")).toHaveAttribute("alt", "");
   expect(screen.queryByRole("img")).not.toBeInTheDocument();
   expect(screen.getByRole("status")).toHaveTextContent(library.unsaved);
+  expect(screen.getByRole("status")).toHaveAttribute("data-save-state", "unsaved");
+  expect(screen.getByRole("status").querySelector(".save-status-compact")).toHaveTextContent(workspace.save_pending);
   expect(screen.queryByRole("button")).not.toBeInTheDocument();
 });

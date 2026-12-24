@@ -35,6 +35,63 @@ it("shows distinct offline artwork beside the named engine options", async () =>
   expect(new Set(sources).size).toBe(engines.length);
 });
 
+it("keeps an unavailable destination explained and skips it with the radio keys", async () => {
+  const translations = await testTranslations();
+  const user = userEvent.setup();
+  render(<I18nextProvider i18n={translations}>
+    <LibraryForm mode="create" initial={{ name: "Field journal", database: "generic", destination: "browser", filename: "" }}
+      busy={false} error={null} warning={null} onCancel={vi.fn()} onSave={vi.fn()} />
+  </I18nextProvider>);
+
+  const browser = screen.getByRole("radio", { name: library.browser_storage });
+  const local = screen.getByRole("radio", { name: library.local_file });
+  expect(local).toBeDisabled();
+  expect(local).toHaveAccessibleDescription(library.folder_unavailable);
+  await user.click(screen.getByText(library.local_file));
+  expect(browser).toBeChecked();
+
+  await user.click(screen.getByText(library.browser_storage));
+  await user.keyboard("{ArrowDown}");
+  expect(browser).toHaveFocus();
+  expect(browser).toBeChecked();
+  expect(local).not.toBeChecked();
+});
+
+it("dismisses the close hint before closing the creation dialog", async () => {
+  const translations = await testTranslations();
+  const cancel = vi.fn();
+  const user = userEvent.setup();
+  render(<I18nextProvider i18n={translations}>
+    <LibraryForm mode="create" initial={{ name: "", database: "generic", destination: "browser", filename: "" }}
+      busy={false} error={null} warning={null} onCancel={cancel} onSave={vi.fn()} />
+  </I18nextProvider>);
+
+  const close = screen.getByRole("button", { name: "Close dialog" });
+  Object.defineProperty(close, "getBoundingClientRect", { value: () => new DOMRect(16, 16, 44, 44) });
+  await user.tab({ shift: true });
+  expect(close).toHaveFocus();
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Close dialog");
+
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+  expect(cancel).not.toHaveBeenCalled();
+  expect(close).toHaveFocus();
+
+  const name = screen.getByRole("textbox", { name: "Name" });
+  await user.tab();
+  expect(name).toHaveFocus();
+  await user.hover(close);
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("Close dialog");
+
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+  expect(cancel).not.toHaveBeenCalled();
+  expect(name).toHaveFocus();
+
+  await user.keyboard("{Escape}");
+  expect(cancel).toHaveBeenCalledOnce();
+});
+
 it("keeps the name, database engine and destination available after a failed write", async () => {
   const translations = await testTranslations();
   const saved = vi.fn<(fields: LibraryFields) => void>();
@@ -75,7 +132,7 @@ it("connects the selected folder before creating a local JSON without losing for
     const [folderName, setFolderName] = useState<string>();
     return (
       <LibraryForm mode="create" initial={{ name: "", database: "generic", destination: "browser", filename: "" }}
-        folderName={folderName} folderReady onConnectFolder={() => setFolderName("Schemas")}
+        folderName={folderName} folderReady onConnectFolder={() => setFolderName((current) => current ? "Destination" : "Schemas")}
         busy={false} error={null} warning={null} onCancel={vi.fn()}
         onSave={async (fields) => { saved(fields); }} />
     );
@@ -92,6 +149,10 @@ it("connects the selected folder before creating a local JSON without losing for
   expect(filename).toHaveValue("Local schema.json");
   await user.clear(filename);
   await user.type(filename, "local.json");
+  await user.click(screen.getByRole("button", { name: library.change_folder }));
+  expect(screen.getByText("Connected folder · Destination")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: library.name })).toHaveValue("Local schema");
+  expect(filename).toHaveValue("local.json");
   await user.click(create);
   await waitFor(() => expect(saved).toHaveBeenCalledWith({
     name: "Local schema", database: "generic", destination: "folder", filename: "local.json",

@@ -90,6 +90,12 @@ function validateInheritance(table: DiagramTable, tables: readonly DiagramTable[
   }
 }
 
+export function isFieldSizeValid(database: string, size: NonNullable<DiagramField["size"]>): boolean {
+  if (typeof size === "number") return Number.isInteger(size) && size > 0;
+  return size === "" || /^[1-9]\d*(?:\s*,\s*-?\d+)?$/.test(size)
+    || (getDialect(database).id === "transactsql" && /^max$/i.test(size));
+}
+
 function validateField(
   document: DiagramDocument, field: DiagramField, existing: readonly DiagramField[],
   options: EditorDomainOptions, previous?: DiagramField,
@@ -99,9 +105,7 @@ function validateField(
   if (name !== previous?.name) requireUniqueName(name, existing.filter((item) => item.id !== field.id));
   const type = field.type.trim();
   if (field.type !== previous?.type && (!type || !isKnownDataType(document, type, options))) editorError("invalid-type", field.type);
-  if (field.size !== undefined && field.size !== previous?.size && field.size !== ""
-    && !(typeof field.size === "number" ? Number.isInteger(field.size) && field.size > 0
-      : /^[1-9]\d*(?:\s*,\s*-?\d+)?$/.test(field.size) || (getDialect(document.database).id === "transactsql" && /^max$/i.test(field.size)))) {
+  if (field.size !== undefined && field.size !== previous?.size && !isFieldSizeValid(document.database, field.size)) {
     editorError("invalid-size");
   }
   if (typeof field.default === "number" && !Number.isFinite(field.default)) editorError("invalid-value");

@@ -1,4 +1,5 @@
 import Typography from "@mui/material/Typography";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import DatabaseEngineIcon from "../../../../components/DatabaseEngineIcon";
 import type { WorkspaceDraft } from "./documentDraft";
@@ -20,13 +21,16 @@ export default function WorkspaceDocumentHeader({ active, saveStatus }: {
     t("library:relationships", { count: diagram.content.relationships.length }),
   ].join(" · ");
   const lastModified = saved.document.metadata.lastModified;
-  const lastSavedDate = lastModified ? new Date(lastModified) : undefined;
-  let status = saveStatus ? t(`library:${saveStatus}`) : undefined;
-  if (saveStatus === "saved" && lastSavedDate && Number.isFinite(lastSavedDate.getTime())) {
-    const date = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "short", timeStyle: "short" }).format(lastSavedDate);
-    status = t("last_saved", { date });
-  }
-  const dirty = saveStatus === "unsaved";
+  const language = i18n.resolvedLanguage;
+  const date = useMemo(() => {
+    if (!lastModified) return undefined;
+    const savedAt = new Date(lastModified);
+    if (!Number.isFinite(savedAt.getTime())) return undefined;
+    return new Intl.DateTimeFormat(language, { dateStyle: "short", timeStyle: "short" }).format(savedAt);
+  }, [language, lastModified]);
+  const status = saveStatus === "saved" && date ? t("last_saved", { date })
+    : saveStatus && t(`library:${saveStatus}`);
+  const compactStatus = saveStatus === "unsaved" ? t("save_pending") : saveStatus && t(`library:${saveStatus}`);
 
   return (
     <DocumentSummary>
@@ -35,10 +39,15 @@ export default function WorkspaceDocumentHeader({ active, saveStatus }: {
       </Typography>
       <DocumentMetadata>
         <DatabaseEngineIcon database={diagram.database} size={18} />
-        <Typography component="span" variant="caption" color="text.secondary" noWrap title={meta}>
+        <Typography component="span" className="document-meta-text" variant="caption" color="text.secondary" noWrap title={meta}>
           {meta}
         </Typography>
-        {status && <DocumentSaveStatus role="status" data-dirty={dirty} title={status}>{status}</DocumentSaveStatus>}
+        {status && (
+          <DocumentSaveStatus role="status" data-save-state={saveStatus} data-dirty={saveStatus === "unsaved"} title={status}>
+            <span className="save-status-full">{status}</span>
+            <span className="save-status-compact" aria-hidden="true">{compactStatus}</span>
+          </DocumentSaveStatus>
+        )}
       </DocumentMetadata>
     </DocumentSummary>
   );

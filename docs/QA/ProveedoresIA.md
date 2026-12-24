@@ -34,6 +34,22 @@ bloqueado. Al incorporar o cambiar un adaptador, ejecuta también P01–P16
 y, para chat API, A01–A08 según corresponda. Los casos funcionales de este
 archivo se complementan con esa aceptación técnica por transporte.
 
+### Rotación Hydrogen a Helium
+
+Ejecutar PROV-02 con una conexión Gemini Agentic de laboratorio que
+tuviera Hydrogen activo y principal. Aplicar la migración, sincronizar
+y reabrir Ajustes. Confirmar que los IDs exactos de Helium aparecen
+cuando el catálogo vivo los anuncia, que Hydrogen queda excluido
+y que se conserva el nivel asociado a la nueva variante. Comprobar
+una conexión con Neon o Carbon como principal y un selector que
+reciba una selección Hydrogen histórica. La versión API key de la
+conexión tiene su propio catálogo.
+
+Para PROV-06 usar Helium Medio con un mensaje sintético y registrar
+el ID, la variante, el terminal y la reapertura. Separar los
+resultados de CLI de los obtenidos por las rutas de Nodia.
+[Evidencia de esta ronda](../evidence/gemini-helium-agentic-20261224.md).
+
 ## Fuentes
 
 - [Contrato de Proveedores de IA](../mvp/ai-provider-feature-contract.md) · [Modos operativos](../architecture/decisions/ADR-083-agentic-and-api-only-ai-modes.md) · [Indicadores de estado](../features/ai-providers/topbar-mode-health.md).

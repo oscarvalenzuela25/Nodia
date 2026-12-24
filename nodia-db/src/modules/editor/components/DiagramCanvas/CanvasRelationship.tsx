@@ -36,8 +36,9 @@ export function CanvasRelationship({ relationship, segments, label, state, optio
   const { t } = useTranslation("canvas");
   const theme = useTheme();
   const entity: CanvasEntity = { kind: "relationship", id: relationship.id };
-  const emphasized = state === "selected" || state === "related";
-  const color = emphasized ? theme.palette.primary.main : safeCanvasColor(relationship.color) ?? theme.palette.text.secondary;
+  const color = state === "selected" || state === "related"
+    ? theme.palette.primary.main
+    : safeCanvasColor(relationship.color) ?? theme.palette.text.secondary;
   const name = relationship.name || t("unnamed_relationship", { id: relationship.id });
   const cardinality = cardinalityLabels(relationship);
   const paths = segments.map(({ path }) => path).join(" ");
@@ -45,7 +46,7 @@ export function CanvasRelationship({ relationship, segments, label, state, optio
     <g data-wire-state={state} color={color} fill="none" strokeLinecap="round" strokeLinejoin="round"
       onClick={(event) => onSelect(entity, event)} onDoubleClick={() => onOpen(entity)}>
       <title>{name}</title>
-      <path d={paths} stroke="currentColor" vectorEffect="non-scaling-stroke" strokeWidth={emphasized ? 2.3 : 1.4} aria-hidden />
+      <path d={paths} data-wire-line stroke="currentColor" vectorEffect="non-scaling-stroke" aria-hidden />
       {options?.showCardinality !== false && segments.map(({ markers }, index) => markers && (
         <g key={index}>
           <Cardinality at={markers.start} label={shorten(cardinality.start, 6)} />

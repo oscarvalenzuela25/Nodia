@@ -1,5 +1,5 @@
 import { BadGatewayException } from '@nestjs/common';
-import { allowedAgenticModelIds, restrictAgenticModelFields } from './agentic-model-policy.helper.js';
+import { restrictAgenticModelFields } from './agentic-model-policy.helper.js';
 
 /** Saved selector options are advisory metadata, never live capability evidence. */
 function configuredReasoningEfforts(value: unknown): string[] | undefined {
@@ -43,7 +43,7 @@ export function configuredModelFields(
 ) {
     const result = {
         ...(defaultMode === 'agentic'
-            ? restrictAgenticModelFields(fields, allowedAgenticModelIds(fields.agentic))
+            ? restrictAgenticModelFields(fields, fields.agentic ?? {})
             : fields),
     };
     for (const key of ['quota', 'quotas', 'usage_info', 'usage_percentage', 'remaining_credits', 'total_credits', 'rateLimits'])
