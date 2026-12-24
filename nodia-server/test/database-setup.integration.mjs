@@ -72,23 +72,33 @@ async function verifyAgenticModelRotation(db) {
         }],
         thinking_level: 'medium', thinking_levels: { [sol]: 'high', [luna]: 'low' },
       } }],
+      ['openai', 'agentic', { agentic: {
+        selected_model: oldSol,
+        available_models: [{ id: sol, supportedReasoningEfforts: ['medium', 'high'] }],
+        thinking_level: 'high', thinking_levels: { [sol]: null },
+      } }],
+      ['openai', 'agentic', { agentic: {
+        selected_model: oldSol,
+        available_models: [{ id: sol, supportedReasoningEfforts: ['medium', 'high'] }],
+        thinking_level: 'high', thinking_levels: { [oldSol]: 'medium' },
+      } }],
       ['gemini', 'api_key', api],
     ];
     for (const [key] of rows) {
       await runner.query(`INSERT INTO ai_provider_catalog (key, name)
         VALUES ($1, $1) ON CONFLICT (key) DO NOTHING`, [key]);
     }
-    const names = rows.map(([key, mode]) => `fixture-rotation-${key}-${mode}`);
+    const names = rows.map(([key, mode], index) => `fixture-rotation-${key}-${mode}-${index}`);
     for (const [index, [key, mode, fields]] of rows.entries()) {
       await runner.query(`INSERT INTO ai_providers (catalog_id, name, default_mode, use_agentic, use_api_key, fields)
-        SELECT id, $2, $3, $3 = 'agentic', $3 = 'api_key', $4::jsonb
-        FROM ai_provider_catalog WHERE key = $1`, [key, names[index], mode, JSON.stringify(fields)]);
+        SELECT id, $2, $3, $4, $5, $6::jsonb FROM ai_provider_catalog WHERE key = $1`,
+      [key, names[index], mode, mode === 'agentic', mode === 'api_key', JSON.stringify(fields)]);
     }
     const snapshot = () => runner.query(`SELECT fields FROM ai_providers WHERE name = ANY($1::text[]) ORDER BY id`, [names]);
     const rotation = new Rotation();
     await rotation.up(runner);
     const rotated = await snapshot();
-    const [gemini, gpt, apiOnly] = rotated.map(row => row.fields);
+    const [gemini, gpt, explicitNull, priorEffort, apiOnly] = rotated.map(row => row.fields);
     assert.deepEqual(gemini.agentic.allowed_model_ids, [helium, neon]);
     assert.equal(gemini.agentic.selected_model, helium);
     assert.equal(gemini.agentic.ocr_focus_model, null);
@@ -103,6 +113,10 @@ async function verifyAgenticModelRotation(db) {
     assert.equal(gpt.agentic.selected_model, sol);
     assert.equal(gpt.agentic.thinking_level, 'high');
     assert.equal(gpt.agentic.ocr_model, null);
+    assert.deepEqual(explicitNull.agentic.thinking_levels, { [sol]: null });
+    assert.equal(Object.hasOwn(explicitNull.agentic, 'thinking_level'), false);
+    assert.equal(priorEffort.agentic.thinking_level, 'medium');
+    assert.deepEqual(priorEffort.agentic.thinking_levels, { [sol]: 'medium' });
     await rotation.up(runner);
     assert.deepEqual(await snapshot(), rotated);
     check(true, 'Agentic model rotation keeps modes independent and is idempotent on existing rows');

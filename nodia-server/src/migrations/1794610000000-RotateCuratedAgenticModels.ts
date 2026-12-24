@@ -92,13 +92,19 @@ function rotateAgenticFields(fields: Fields, codex: boolean): Fields {
     delete next.enable_extended_thinking;
   }
   if (successor) {
-    const savedEffort = levels[successor.id] ?? fields.thinking_level;
+    const savedEffort = Object.hasOwn(levels, successor.id) ? levels[successor.id]
+      : typeof previous === 'string' && Object.hasOwn(levelsBefore, previous)
+        ? levelsBefore[previous] : fields.thinking_level;
     const supported = active.get(successor.id)?.supportedReasoningEfforts;
     const effort = successor.level ?? (typeof savedEffort === 'string'
       && Array.isArray(supported) && supported.includes(savedEffort) ? savedEffort : undefined);
     if (effort) {
       next.thinking_level = effort;
       levels[successor.id] = effort;
+    } else if (savedEffort === null) {
+      levels[successor.id] = null;
+    } else {
+      delete levels[successor.id];
     }
   }
   if (Object.hasOwn(fields, 'thinking_levels') || Object.keys(levels).length > 0) next.thinking_levels = levels;

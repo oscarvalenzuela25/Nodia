@@ -31,3 +31,9 @@ la observación de `gemini-helium-medium` con esfuerzo `medium`,
 sesión ligada y soporte de herramientas anunciado. La opción
 `gemini-helium` sin variante devolvió `model_unavailable` en
 esa sesión. Esta observación no despachó una inferencia.
+
+En un clon de PostgreSQL del piloto se aplicó la migración compilada.
+El principal y la lista permitida pasaron de `gemini-4-hydrogen-medium`
+a `gemini-helium-medium`. La selección conservó Medio y el ID
+anterior salió de la lista. Esta prueba usó el build anterior al
+ajuste de precedencia de preferencias de Codex.

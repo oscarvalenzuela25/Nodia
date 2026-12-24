@@ -26,6 +26,14 @@
 
 ## Cobertura por proveedor
 
+El inventario observado del entorno determina las filas de esta suite.
+Una propuesta, una entrada de catálogo y una integración adoptada tienen
+evidencias distintas. Consulta OpenCode y FreeLLMAPI en sus planes y usa
+la [matriz de IA](README.md#matriz-de-ia) para declarar lo soportado o
+bloqueado. Al incorporar o cambiar un adaptador, ejecuta también P01–P16
+y, para chat API, A01–A08 según corresponda. Los casos funcionales de este
+archivo se complementan con esa aceptación técnica por transporte.
+
 ### Rotación Hydrogen a Helium
 
 Ejecutar PROV-02 con una conexión Gemini Agentic de laboratorio que
@@ -41,14 +49,6 @@ Para PROV-06 usar Helium Medio con un mensaje sintético y registrar
 el ID, la variante, el terminal y la reapertura. Separar los
 resultados de CLI de los obtenidos por las rutas de Nodia.
 [Evidencia de esta ronda](../evidence/gemini-helium-agentic-20261224.md).
-
-El inventario observado del entorno determina las filas de esta suite.
-Una propuesta, una entrada de catálogo y una integración adoptada tienen
-evidencias distintas. Consulta OpenCode y FreeLLMAPI en sus planes y usa
-la [matriz de IA](README.md#matriz-de-ia) para declarar lo soportado o
-bloqueado. Al incorporar o cambiar un adaptador, ejecuta también P01–P16
-y, para chat API, A01–A08 según corresponda. Los casos funcionales de este
-archivo se complementan con esa aceptación técnica por transporte.
 
 ## Fuentes
 
