@@ -1,25 +1,57 @@
 import DatasetOutlined from "@mui/icons-material/DatasetOutlined";
 import PreviewOutlined from "@mui/icons-material/PreviewOutlined";
-import { Alert, Button, Checkbox, FormControlLabel, FormGroup, MenuItem, Stack, Switch, TextField, Typography } from "@mui/material";
-import { useState } from "react";
+import { Button, CircularProgress, MenuItem, Stack, Typography } from "@mui/material";
+import { memo, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
-import { DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
+import EditorialAlert from "../../../components/EditorialAlert";
+import { EditorialCheckbox, EditorialSwitch } from "../../../components/EditorialBooleanControls";
+import EditorialSelectField from "../../../components/EditorialSelectField";
+import { DialogError, DialogSection, WorkspaceDialog } from "../../../components/WorkspaceDialog";
 import { download, portableName } from "../../library/application/download";
 import { diagramNotice } from "../../library/application/feedback";
-import type { DiagramDocument, DiagramEntityId } from "../../library/domain/document";
+import type { DiagramDocument, DiagramEntityId, DiagramTable } from "../../library/domain/document";
 import { isSqlDialect, sqlDialects, type SqlDialect } from "../application/formatTypes";
 import { workerJob } from "../application/workerJob";
 import { seedQuantities, type SeedFormat, type SeedOptions, type SeedResult } from "../data/seedData";
 import { FormatWarnings, OutputActions, TextPreview } from "./FormatPreview";
 import { FormatArea, FormatRow, FormatScroll } from "./formatStyles";
 import { useFormatJob } from "./useFormatJob";
+import { useOutputCopy } from "./useOutputCopy";
 
 const mime = { sql: "text/plain;charset=utf-8", json: "application/json;charset=utf-8", csv: "text/csv;charset=utf-8" };
 
+const SeedTableRow = memo(function SeedTableRow({ table, checked, onSelect }: {
+  table: DiagramTable;
+  checked: boolean;
+  onSelect(id: DiagramEntityId, checked: boolean): void;
+}) {
+  return (
+    <EditorialCheckbox list checked={checked}
+      label={<bdi>{typeof table.schemaName === "string" && table.schemaName ? table.schemaName + "." : ""}{table.name}</bdi>}
+      onChange={(selected) => onSelect(table.id, selected)} />
+  );
+});
+
+const SeedTableList = memo(function SeedTableList({ tables, selection, onSelect }: {
+  tables: readonly DiagramTable[];
+  selection: ReadonlySet<DiagramEntityId>;
+  onSelect(id: DiagramEntityId, checked: boolean): void;
+}) {
+  const { t } = useTranslation("formats");
+  return (
+    <FormatScroll role="region" tabIndex={0} aria-label={t("table_selection")}
+      sx={{ maxBlockSize: "min(17rem, 34dvh)", py: 0.5, px: 0.75 }}>
+      {tables.map((table) => (
+        <SeedTableRow key={JSON.stringify(table.id)} table={table} checked={selection.has(table.id)} onSelect={onSelect} />
+      ))}
+    </FormatScroll>
+  );
+});
+
 export default function SeedDialog({ document, onClose }: { document: DiagramDocument; onClose(): void }) {
   const { t } = useTranslation(["formats", "library"]);
-  const tables = document.content.tables.filter(({ fields }) => fields.length > 0);
+  const tables = useMemo(() => document.content.tables.filter(({ fields }) => fields.length > 0), [document.content.tables]);
   const [selection, setSelection] = useState<ReadonlySet<DiagramEntityId>>(() => new Set(tables.map(({ id }) => id)));
   const [count, setCount] = useState<SeedOptions["count"]>(10);
   const [format, setFormat] = useState<SeedFormat>("sql");
@@ -27,25 +59,30 @@ export default function SeedDialog({ document, onClose }: { document: DiagramDoc
   const [includeNulls, setIncludeNulls] = useState(true);
   const [result, setResult] = useState<SeedResult>();
   const [failed, setFailed] = useState(false);
-  const job = useFormatJob();
+  const { run, cancel, busy } = useFormatJob();
+  const { copy, pending: copyPending, reset: resetCopy } = useOutputCopy();
 
-  function reset() {
-    job.cancel();
+  const reset = useCallback(() => {
+    cancel();
+    resetCopy();
     setFailed(false);
     setResult(undefined);
-  }
+  }, [cancel, resetCopy]);
 
-  function select(id: DiagramEntityId, checked: boolean) {
+  const select = useCallback((id: DiagramEntityId, checked: boolean) => {
     reset();
-    const next = new Set(selection);
-    if (checked) next.add(id);
-    else next.delete(id);
-    setSelection(next);
-  }
+    setSelection((previous) => {
+      const next = new Set(previous);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, [reset]);
 
   function generate() {
-    setFailed(false);
-    void job.run(
+    if (busy || !selection.size) return;
+    reset();
+    void run(
       (signal) => workerJob<{ document: DiagramDocument; options: SeedOptions }, SeedResult>(
         () => new Worker(new URL("../data/seed.worker.ts", import.meta.url), { type: "module" }),
         { document, options: {
@@ -60,7 +97,7 @@ export default function SeedDialog({ document, onClose }: { document: DiagramDoc
 
   const ready = result?.ok ? result : undefined;
   const problem = failed ? "seed_error" : result?.ok === false ? result.code === "size" ? "output_limit" : "seed_empty" : undefined;
-  const close = () => { job.cancel(); onClose(); };
+  const close = () => { reset(); onClose(); };
 
   function save() {
     if (!ready) return;
@@ -72,79 +109,75 @@ export default function SeedDialog({ document, onClose }: { document: DiagramDoc
     }
   }
 
-  async function copy() {
-    if (!ready) return;
-    try {
-      await navigator.clipboard.writeText(ready.text);
-      sileo.success(diagramNotice(t("copied")));
-    } catch {
-      sileo.error(diagramNotice(t("clipboard_error")));
-    }
+  function copySample(text: string) {
+    void copy(
+      () => navigator.clipboard.writeText(text),
+      () => sileo.success(diagramNotice(t("copied"))),
+      () => sileo.error(diagramNotice(t("clipboard_error"))),
+    );
   }
 
   return (
     <WorkspaceDialog open title={t("seed_title")} description={t("seed_description")}
-      icon={<DatasetOutlined />} width="large" onClose={close}
+      icon={<DatasetOutlined />} width="large" placement="start" descriptionPlacement="body" onClose={close}
       actions={
         <>
+          <DialogError message={problem ? t(problem) : undefined} />
           <Button onClick={close}>{t("library:close")}</Button>
-          <Button variant={ready ? "text" : "contained"} disabled={!selection.size} loading={job.busy} onClick={generate}
-            startIcon={<PreviewOutlined aria-hidden />}>{t(ready ? "regenerate" : "generate")}</Button>
-          {ready && !job.busy && <OutputActions download={save} copy={() => { void copy(); }} />}
+          <Button variant={ready ? "text" : "contained"} disabled={!selection.size} aria-disabled={busy || undefined} onClick={generate}
+            startIcon={busy ? <CircularProgress size={16} color="inherit" aria-hidden /> : <PreviewOutlined aria-hidden />}>
+            {t(ready ? "regenerate" : "generate")}
+          </Button>
+          {ready && <OutputActions download={save} copyPending={copyPending} copy={() => copySample(ready.text)} />}
         </>
       }>
       <DialogSection title={t("seed_settings")}>
         <FormatArea>
           <Stack spacing={1.5}>
             <FormatRow>
-              <TextField select label={t("format")} value={format} onChange={(event) => { reset(); setFormat(event.target.value as SeedFormat); }}>
+              <EditorialSelectField label={t("format")} value={format} onChange={(event) => { reset(); setFormat(event.target.value as SeedFormat); }}>
                 <MenuItem value="sql">SQL</MenuItem><MenuItem value="json">JSON</MenuItem><MenuItem value="csv">CSV</MenuItem>
-              </TextField>
-              <TextField select label={t("rows_per_table")} value={count} onChange={(event) => {
+              </EditorialSelectField>
+              <EditorialSelectField label={t("rows_per_table")} value={count} onChange={(event) => {
                 reset();
                 setCount(Number(event.target.value) as SeedOptions["count"]);
               }}>
                 {seedQuantities.map((size) => <MenuItem key={size} value={size}>{size}</MenuItem>)}
-              </TextField>
+              </EditorialSelectField>
             </FormatRow>
             <FormatRow>
               {format === "sql" && (
-                <TextField select label={t("destination_dialect")} value={database} onChange={(event) => {
+                <EditorialSelectField label={t("destination_dialect")} value={database} onChange={(event) => {
                   reset();
                   setDatabase(event.target.value as SqlDialect);
                 }}>
                   {sqlDialects.map((engine) => <MenuItem key={engine} value={engine}>{t("library:dialects." + engine)}</MenuItem>)}
-                </TextField>
+                </EditorialSelectField>
               )}
-              <FormControlLabel sx={{ minHeight: 44, mx: 0 }} label={t("include_nulls")}
-                control={<Switch checked={includeNulls} onChange={(_, checked) => { reset(); setIncludeNulls(checked); }} />} />
+              <EditorialSwitch label={t("include_nulls")} checked={includeNulls}
+                onChange={(checked) => { reset(); setIncludeNulls(checked); }} />
             </FormatRow>
           </Stack>
         </FormatArea>
       </DialogSection>
       {tables.length ? (
-        <DialogSection>
+        <DialogSection title={t("table_selection")}>
           <Stack spacing={0.5}>
             <Stack direction="row" sx={{ alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
-              <Typography variant="subtitle2" sx={{ flex: "1 1 auto" }}>{t("selected_tables", { selected: selection.size, total: tables.length })}</Typography>
-              <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set(tables.map(({ id }) => id))); }}>{t("select_all")}</Button>
-              <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set()); }}>{t("select_none")}</Button>
+              <Typography variant="body2" color="text.secondary" sx={{ flex: "1 1 9rem", fontVariantNumeric: "tabular-nums" }}>
+                {t("selected_tables", { selected: selection.size, total: tables.length })}
+              </Typography>
+              <Stack direction="row" sx={{ flexShrink: 0, gap: 0.5, marginInlineStart: "auto" }}>
+                <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set(tables.map(({ id }) => id))); }}>{t("select_all")}</Button>
+                <Button sx={{ minHeight: 44 }} onClick={() => { reset(); setSelection(new Set()); }}>{t("select_none")}</Button>
+              </Stack>
             </Stack>
-            <FormatScroll role="region" tabIndex={0} aria-label={t("table_selection")} sx={{ maxBlockSize: 180, py: 0.5 }}>
-              <FormGroup>
-                {tables.map((table) => (
-                  <FormControlLabel key={JSON.stringify(table.id)} sx={{ minHeight: 44, mx: 0, overflowWrap: "anywhere" }}
-                    label={<bdi>{typeof table.schemaName === "string" && table.schemaName ? table.schemaName + "." : ""}{table.name}</bdi>}
-                    control={<Checkbox checked={selection.has(table.id)} onChange={(_, checked) => select(table.id, checked)} />} />
-                ))}
-              </FormGroup>
-            </FormatScroll>
+            <SeedTableList tables={tables} selection={selection} onSelect={select} />
           </Stack>
         </DialogSection>
-      ) : <Alert severity="info">{t("seed_empty")}</Alert>}
-      {job.busy && <Typography role="status" variant="body2" color="text.secondary">{t("preparing")}</Typography>}
-      {problem && <Alert severity="error">{t(problem)}</Alert>}
-      {ready && !job.busy && (
+      ) : <EditorialAlert severity="info">{t("seed_empty")}</EditorialAlert>}
+      {busy && <Typography role="status" variant="body2" color="text.secondary">{t("preparing")}</Typography>}
+      {ready && (
         <DialogSection>
           <Typography role="status" variant="body2" color="text.secondary">{t("rows_generated", { count: ready.rowCount })}</Typography>
           <FormatWarnings warnings={ready.warnings.map(({ code, name }) => t("seed_warning." + code, { name }))} />

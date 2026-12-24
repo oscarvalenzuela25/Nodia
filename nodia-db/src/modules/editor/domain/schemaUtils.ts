@@ -15,7 +15,12 @@ export function requireName(value: string): string {
 }
 
 export function requireUniqueName(name: string, records: readonly { readonly name: string }[]): void {
-  if (records.some((record) => nameKey(record.name) === nameKey(name))) editorError("duplicate-name", name);
+  if (hasName(name, records)) editorError("duplicate-name", name);
+}
+
+export function hasName(name: string, records: readonly { readonly name: string }[]): boolean {
+  const key = nameKey(name);
+  return records.some((record) => nameKey(record.name) === key);
 }
 
 export function isEntityId(value: unknown): value is DiagramEntityId {

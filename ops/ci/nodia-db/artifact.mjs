@@ -12,9 +12,12 @@ const markerName = 'nodia-db-build.json';
 const publicRoot = fileURLToPath(new URL('../../../nodia-db/public/', import.meta.url));
 const required = ['index.html', '_headers', 'offline.js', 'favicon-32x32.png', 'assets/404.html',
   'licenses/tweakcn.txt', 'licenses/dbml-parse.txt', 'licenses/lodash-es.txt', 'licenses/luxon.txt', 'licenses/pathe.txt'];
-const tourLicense = 'licenses/driver-js.txt';
-const optionalLicenses = [tourLicense, 'licenses/devicon.txt'];
-const tourScript = /^assets\/driver\.js-[\w-]{8}\.js$/;
+const licensedAssets = [
+  [/^assets\/driver\.js-[\w-]{8}\.js$/, 'licenses/driver-js.txt'],
+  [/^assets\/barlow-semi-condensed-latin-600-normal-[\w-]{8}\.woff2?$/, 'licenses/barlow-semi-condensed.txt'],
+  [/^assets\/ibm-plex-sans-latin-wght-normal-[\w-]{8}\.woff2$/, 'licenses/ibm-plex-sans.txt'],
+];
+const optionalLicenses = [...licensedAssets.map(([, license]) => license), 'licenses/devicon.txt'];
 const asset = /^assets\/[\w-][\w.-]*-[\w-]{8}\.(?:js|css|woff2?)$/;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const encode = value => JSON.stringify(value) + '\n';
@@ -75,7 +78,9 @@ function inventory(directory, { copyTo, packaged = false } = {}) {
   visit('');
   requireCd(required.every(file => paths.has(file)) && (!packaged || paths.has(markerName)) &&
     files.some(file => file.path.endsWith('.css')), 'nodia_db_required_file_missing');
-  requireCd(!files.some(file => tourScript.test(file.path)) || paths.has(tourLicense), 'nodia_db_required_file_missing');
+  for (const [pattern, license] of licensedAssets) {
+    requireCd(!files.some(file => pattern.test(file.path)) || paths.has(license), 'nodia_db_required_file_missing');
+  }
   const html = fs.readFileSync(path.join(directory, 'index.html'), 'utf8');
   const entry = html.match(/<script[^>]+type="module"[^>]+src="\/(assets\/[^"\s]+\.js)"/)?.[1];
   requireCd(files.some(file => file.path === entry), 'nodia_db_spa_entry_invalid');

@@ -1,11 +1,11 @@
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import Typography from "@mui/material/Typography";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useTranslation } from "react-i18next";
+import { StatusActions, StatusCard, StatusFrame, StatusHeading } from "../../modules/core/pages/SystemPage/styles";
 import type { WorkspacePageProps } from "../../modules/workspace/pages/WorkspacePage";
 import { getWorkspacePage, loadWorkspacePage } from "./loadWorkspacePage";
-import { LoadFrame } from "./styles";
+import { LoadMessage } from "./styles";
 
 type LoadedWorkspace = ComponentType<WorkspacePageProps>;
 type LoadState =
@@ -20,6 +20,7 @@ type WorkspaceRouteProps = WorkspacePageProps & {
 export default function WorkspaceRoute({ kind, loadPage = loadWorkspacePage }: WorkspaceRouteProps) {
   const { t } = useTranslation("workspace");
   const isRetry = useRef(false);
+  const frame = useRef<HTMLElement>(null);
   const retryButton = useRef<HTMLButtonElement>(null);
   const [state, setState] = useState<LoadState>(() => {
     const Page = loadPage === loadWorkspacePage ? getWorkspacePage() : undefined;
@@ -41,12 +42,12 @@ export default function WorkspaceRoute({ kind, loadPage = loadWorkspacePage }: W
   }, [loadPage, state.kind]);
 
   useEffect(() => {
-    if (!isRetry.current) return;
-    if (state.kind === "error") retryButton.current?.focus();
-    if (state.kind === "ready") {
-      document.getElementById("workspace-content")?.focus({ preventScroll: true });
-      isRetry.current = false;
-    }
+    if (!isRetry.current || state.kind === "pending") return;
+    isRetry.current = false;
+    const activeElement = document.activeElement;
+    if (activeElement !== document.body && !frame.current?.contains(activeElement)) return;
+    const target = state.kind === "error" ? retryButton.current : document.getElementById("workspace-content");
+    target?.focus({ preventScroll: true });
   }, [state.kind]);
 
   if (state.kind === "ready") {
@@ -56,34 +57,23 @@ export default function WorkspaceRoute({ kind, loadPage = loadWorkspacePage }: W
 
   function retry() {
     isRetry.current = true;
+    frame.current?.focus({ preventScroll: true });
     setState({ kind: "pending" });
   }
 
   return (
-    <LoadFrame>
-      {state.kind === "error" ? (
-        <>
-          <div role="alert">
-            <Typography component="h1" variant="h5">{t("chunk_error")}</Typography>
-          </div>
-          <Button variant="contained" onClick={retry} ref={retryButton} sx={{ minHeight: 44 }}>
-            {t("retry")}
-          </Button>
-        </>
-      ) : (
-        <Typography component="div" role="status" sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
-          <CircularProgress
-            size={20}
-            aria-hidden
-            sx={{
-              "@media (prefers-reduced-motion: reduce)": {
-                "&, & .MuiCircularProgress-circle": { animation: "none" },
-              },
-            }}
-          />
-          {t("loading_workspace")}
-        </Typography>
-      )}
-    </LoadFrame>
+    <StatusFrame>
+      <StatusCard ref={frame} tabIndex={-1}>
+        <LoadMessage role={state.kind === "error" ? "alert" : "status"}>
+          {state.kind === "pending" && <CircularProgress size={20} aria-hidden />}
+          <StatusHeading as="h1">{t(state.kind === "error" ? "chunk_error" : "loading_workspace")}</StatusHeading>
+        </LoadMessage>
+        <StatusActions>
+          {state.kind === "error" && (
+            <Button variant="contained" onClick={retry} ref={retryButton}>{t("retry")}</Button>
+          )}
+        </StatusActions>
+      </StatusCard>
+    </StatusFrame>
   );
 }

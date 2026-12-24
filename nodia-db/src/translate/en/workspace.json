@@ -1,6 +1,8 @@
 {
   "offline": {
-    "failed": "Some offline tools are missing."
+    "failed": "Some offline tools are missing.",
+    "retrying": "Preparing offline tools…",
+    "recovered": "Offline tools are ready."
   },
   "welcome": {
     "title": "Design your databases",
@@ -27,12 +29,14 @@
   "app_name": "Nodia DB",
   "go_home": "Go to home",
   "close_dialog": "Close dialog",
+  "select_empty": "No options available.",
   "skip_to_workspace": "Skip to workspace",
   "workspace_title": "Diagram workspace",
   "document_details": "Diagram details",
   "command_new_diagram": "New diagram",
   "command_new_diagram_hint": "Saves changes to the open diagram and opens the creation form.",
   "last_saved": "Last saved {{date}}",
+  "save_pending": "Pending",
   "workspace_empty": "Tables and relationships from the active diagram appear here.",
   "workspace_panels": "Workspace panels",
   "library": "Library",

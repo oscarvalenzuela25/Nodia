@@ -53,7 +53,7 @@ it("opens the selected document from its native card button and keeps the menu i
   expect(onBubble).not.toHaveBeenCalled();
   expect(actions).toHaveAttribute("aria-expanded", "true");
   await user.click(screen.getByRole("menuitem", { name: library.rename }));
-  expect(onAction).toHaveBeenCalledExactlyOnceWith("rename", row);
+  expect(onAction).toHaveBeenCalledExactlyOnceWith("rename", row, actions);
   expect(onOpen).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
 

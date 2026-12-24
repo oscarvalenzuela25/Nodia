@@ -13,11 +13,11 @@ export interface StructureState {
 
 export interface StructureActions {
   readOnly: boolean;
-  open(overlay: EditorOverlay): void;
+  open(overlay: EditorOverlay, trigger?: HTMLElement | null): void;
   commit(command: EditorCommand): boolean;
   select(entity: CanvasEntity): void;
   locate(entity: CanvasEntity): void;
   duplicate(entity: CanvasEntity): void;
-  remove(entity: CanvasEntity): void;
-  confirmRemove(commands: readonly EditorCommand[], name: string): void;
+  remove(entity: CanvasEntity, trigger?: HTMLElement): void;
+  confirmRemove(commands: readonly EditorCommand[], name: string, trigger?: HTMLElement | null): void;
 }

@@ -4,13 +4,15 @@ import CreateNewFolderOutlined from "@mui/icons-material/CreateNewFolderOutlined
 import FolderOutlined from "@mui/icons-material/FolderOutlined";
 import LanguageOutlined from "@mui/icons-material/LanguageOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
-import { Alert, Button, Stack, TextField, Typography } from "@mui/material";
+import { Button, Stack, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
+import EditorialTextField from "../../../../components/EditorialTextField";
+import EditorialAlert from "../../../../components/EditorialAlert";
 import ChoiceCards from "../../../../components/ChoiceCards";
 import DatabaseEngineIcon from "../../../../components/DatabaseEngineIcon";
 import { DialogSection, WorkspaceDialog } from "../../../../components/WorkspaceDialog";
@@ -33,6 +35,7 @@ interface LibraryFormProps {
   folderName?: string;
   folderReady?: boolean;
   onConnectFolder?: () => void;
+  connecting?: boolean;
   busy: boolean;
   error: StorageErrorCode | null;
   warning: string | null;
@@ -41,7 +44,7 @@ interface LibraryFormProps {
 }
 
 export default function LibraryForm({
-  mode, initial, folderName, folderReady, onConnectFolder, busy, error, warning, onCancel, onSave,
+  mode, initial, folderName, folderReady, onConnectFolder, connecting, busy, error, warning, onCancel, onSave,
 }: LibraryFormProps) {
   const { t } = useTranslation("library");
   const theme = useTheme();
@@ -49,6 +52,7 @@ export default function LibraryForm({
   const nameInput = useRef<HTMLInputElement>(null);
   const [filenameCleared, setFilenameCleared] = useState(false);
   const { control, handleSubmit } = useForm<LibraryFields>({
+    mode: "onTouched",
     resolver: zodResolver(formSchema),
     defaultValues: initial,
   });
@@ -69,22 +73,22 @@ export default function LibraryForm({
       actions={
         <>
           <Button disabled={busy} onClick={onCancel}>{t("cancel")}</Button>
-          <Button type="submit" variant="contained" loading={busy && !needsFolder} disabled={busy || needsFolder}
+          <Button type="submit" variant="contained" loading={busy && !connecting && !needsFolder} disabled={busy || needsFolder}
             startIcon={creating ? <AddOutlined aria-hidden /> : undefined}>
             {t(creating ? "create" : "save")}
           </Button>
         </>
       }>
-      {error && <Alert severity="error">{t(`errors.${error}`)}</Alert>}
-      {warning && <Alert severity="warning">{warning}</Alert>}
+      {error && <EditorialAlert severity="error">{t(`errors.${error}`)}</EditorialAlert>}
+      {warning && <EditorialAlert severity="warning">{warning}</EditorialAlert>}
       <DialogSection>
         <Controller name="name" control={control} render={({ field: { ref, ...field }, fieldState }) => (
-          <TextField {...field} inputRef={(input: HTMLInputElement | null) => { nameInput.current = input; ref(input); }}
+          <EditorialTextField {...field} inputRef={(input: HTMLInputElement | null) => { nameInput.current = input; ref(input); }}
             label={t("name")} required fullWidth
             autoFocus={desktop} disabled={busy} error={fieldState.invalid}
             placeholder={mode === "create" ? t("name_example") : undefined}
             helperText={fieldState.invalid ? <span role="status">{t("name_error")}</span> : undefined}
-            slotProps={{ htmlInput: { maxLength: 120 }, inputLabel: { shrink: mode === "create" || undefined } }} />
+            slotProps={{ htmlInput: { maxLength: 120 } }} />
         )} />
         {mode === "create" && (
           <Controller name="database" control={control} render={({ field }) => (
@@ -119,10 +123,12 @@ export default function LibraryForm({
                   <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
                     <bdi>{t("folder_name", { name: folderName })}</bdi>
                   </Typography>
-                  {onConnectFolder && <Button disabled={busy} onClick={onConnectFolder}>{t("change_folder")}</Button>}
+                  {onConnectFolder && <Button disabled={busy} loading={connecting} onClick={onConnectFolder} sx={{ minHeight: 44 }}>
+                    {t("change_folder")}
+                  </Button>}
                 </Stack>
               ) : (
-                onConnectFolder && <Button variant="outlined" disabled={busy || !folderReady}
+                onConnectFolder && <Button variant="outlined" disabled={busy || !folderReady} loading={connecting}
                   startIcon={<CreateNewFolderOutlined aria-hidden />} onClick={onConnectFolder}
                   sx={{ alignSelf: { xs: "stretch", sm: "flex-start" }, minHeight: 44 }}>
                   {t("connect_folder")}
@@ -130,7 +136,7 @@ export default function LibraryForm({
               )}
               {folderName && (
                 <Controller name="filename" control={control} render={({ field: { ref, ...field }, fieldState }) => (
-                  <TextField {...field} inputRef={ref} fullWidth disabled={busy} label={t("filename")}
+                  <EditorialTextField {...field} inputRef={ref} fullWidth disabled={busy} label={t("filename")}
                     value={field.value || (filenameCleared ? "" : suggestFolderFilename(name) ?? "")}
                     onChange={(event) => {
                       const value = event.target.value;

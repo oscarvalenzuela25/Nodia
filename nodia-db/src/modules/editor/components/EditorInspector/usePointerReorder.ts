@@ -12,6 +12,7 @@ type DragLayout = {
   scroller: HTMLElement;
   rows: PositionedRow[];
   source: number;
+  target: number;
   scrollTop: number;
   maxScroll: number;
 };
@@ -49,7 +50,8 @@ function measureDrag(list: HTMLUListElement, item: SortableItem): DragLayout | u
     return { node, top, bottom };
   });
   const scroller = scrollerFor(list);
-  return { list, scroller, rows, source, scrollTop: scroller.scrollTop, maxScroll: scroller.scrollHeight - scroller.clientHeight };
+  return { list, scroller, rows, source, target: source, scrollTop: scroller.scrollTop,
+    maxScroll: scroller.scrollHeight - scroller.clientHeight };
 }
 
 function destination({ rows, source }: DragLayout, offset: number) {
@@ -92,11 +94,16 @@ function drawDrag(active: Drag, layout: DragLayout, inside: boolean) {
   const { source, rows } = layout;
   const offset = offsetFor(active, layout);
   const target = inside ? destination(layout, offset) : source;
+  shiftRow(rows[source].node, offset);
+  if (layout.target === target) return;
   const shift = target > source ? rows[source].top - rows[source + 1].top
     : target < source ? rows[source].bottom - rows[source - 1].bottom : 0;
   const first = Math.min(source, target);
   const last = Math.max(source, target);
-  rows.forEach(({ node }, index) => shiftRow(node, index === source ? offset : index >= first && index <= last ? shift : 0));
+  for (let index = Math.min(first, layout.target); index <= Math.max(last, layout.target); index++) {
+    if (index !== source) shiftRow(rows[index].node, index >= first && index <= last ? shift : 0);
+  }
+  layout.target = target;
 }
 
 function paintDrag(current: Drag, layout: DragLayout) {

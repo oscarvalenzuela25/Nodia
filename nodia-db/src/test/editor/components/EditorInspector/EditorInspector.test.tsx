@@ -119,7 +119,7 @@ describe("diagram structure", () => {
     expect(trigger).toHaveFocus();
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: en.index_add }));
-    expect(open).toHaveBeenCalledExactlyOnceWith({ kind: "constraints", tableId: parent.id, add: "index" });
+    expect(open).toHaveBeenCalledExactlyOnceWith({ kind: "constraints", tableId: parent.id, add: "index" }, trigger);
   });
 
   it("keeps a rejected field-name draft local and applies the correct field by identity", async () => {
@@ -143,8 +143,9 @@ describe("diagram structure", () => {
 
     await user.click(screen.getByText("Indexes (1)"));
     expect(screen.getByText("idx_customer")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: en.constraints }));
-    expect(open).toHaveBeenLastCalledWith({ kind: "constraints", tableId: child.id });
+    const constraints = screen.getByRole("button", { name: en.constraints });
+    await user.click(constraints);
+    expect(open).toHaveBeenLastCalledWith({ kind: "constraints", tableId: child.id }, constraints);
   });
 
   it("reorders a field from its keyboard-accessible grip menu", async () => {

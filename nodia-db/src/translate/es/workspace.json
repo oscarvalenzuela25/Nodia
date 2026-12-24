@@ -1,6 +1,8 @@
 {
   "offline": {
-    "failed": "Faltan herramientas para trabajar sin conexión."
+    "failed": "Faltan herramientas para trabajar sin conexión.",
+    "retrying": "Preparando herramientas sin conexión…",
+    "recovered": "Herramientas sin conexión disponibles."
   },
   "welcome": {
     "title": "Diseña tus bases de datos",
@@ -27,12 +29,14 @@
   "app_name": "Nodia DB",
   "go_home": "Ir a inicio",
   "close_dialog": "Cerrar ventana",
+  "select_empty": "No hay opciones disponibles.",
   "skip_to_workspace": "Ir al espacio de trabajo",
   "workspace_title": "Espacio de diagramas",
   "document_details": "Detalles del diagrama",
   "command_new_diagram": "Nuevo diagrama",
   "command_new_diagram_hint": "Guarda los cambios del diagrama abierto y abre el formulario de creación.",
   "last_saved": "Último guardado {{date}}",
+  "save_pending": "Pendiente",
   "workspace_empty": "Aquí se muestran las tablas y relaciones del diagrama activo.",
   "workspace_panels": "Paneles del espacio de trabajo",
   "library": "Biblioteca",

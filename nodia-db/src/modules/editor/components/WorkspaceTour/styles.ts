@@ -1,4 +1,5 @@
 import { type Theme } from "@mui/material/styles";
+import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
 
 export function tourStyles(theme: Theme) {
   return {
@@ -9,15 +10,17 @@ export function tourStyles(theme: Theme) {
       inlineSize: "min(22rem, calc(100vw - 24px))",
       maxInlineSize: "none",
       padding: theme.spacing(2),
-      borderRadius: theme.spacing(2),
+      borderRadius: "0.15rem",
       border: `1px solid ${theme.palette.divider}`,
       backgroundColor: theme.palette.background.paper,
       boxShadow: theme.shadows[12],
       "& .driver-popover-title": {
-        fontSize: "1.125rem",
-        fontWeight: 750,
-        lineHeight: 1.3,
-        paddingInlineEnd: 36,
+        fontFamily: editorialTypographyScope["--nodia-editorial-display"],
+        fontSize: "clamp(1.375rem, 1.15rem + 0.6vw, 1.625rem)",
+        fontWeight: 600,
+        lineHeight: 1.1,
+        overflowWrap: "anywhere",
+        paddingInlineEnd: 44,
         textWrap: "balance",
       },
       "& .driver-popover-description": {
@@ -30,7 +33,7 @@ export function tourStyles(theme: Theme) {
         insetBlockStart: 3,
         inlineSize: 44,
         blockSize: 44,
-        borderRadius: theme.spacing(1),
+        borderRadius: "0.15rem",
         color: theme.palette.text.secondary,
         fontSize: "1.5rem",
         "&:hover": { color: theme.palette.text.primary, backgroundColor: theme.palette.action.hover },
@@ -39,15 +42,18 @@ export function tourStyles(theme: Theme) {
         flexWrap: "wrap",
         gap: theme.spacing(1),
         marginBlockStart: theme.spacing(1.5),
+        paddingBlockStart: theme.spacing(1.25),
+        borderBlockStart: `1px solid ${theme.palette.divider}`,
       },
       "& .driver-popover-progress-text": {
         color: theme.palette.text.secondary,
         fontSize: "0.8125rem",
+        fontVariantNumeric: "tabular-nums",
       },
       "& .driver-popover-footer-btn": {
         minBlockSize: 44,
         paddingInline: theme.spacing(1.25),
-        borderRadius: theme.spacing(1),
+        borderRadius: "0.15rem",
         fontSize: "0.875rem",
         fontWeight: 650,
         color: theme.palette.text.primary,
@@ -60,6 +66,11 @@ export function tourStyles(theme: Theme) {
         borderColor: theme.palette.primary.main,
         backgroundColor: theme.palette.primary.main,
         "&:hover": { backgroundColor: theme.palette.primary.dark },
+      },
+      "& .driver-popover-navigation-btns": {
+        flexWrap: "wrap",
+        gap: theme.spacing(0.5),
+        "& button + button": { marginInlineStart: 0 },
       },
       "& button:focus-visible": {
         outline: `2px solid ${theme.palette.primary.main}`,

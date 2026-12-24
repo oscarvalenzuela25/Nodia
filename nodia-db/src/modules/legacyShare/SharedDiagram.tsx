@@ -1,11 +1,10 @@
 import UploadFileOutlined from "@mui/icons-material/UploadFileOutlined";
-import { Alert, Button, Stack, Typography } from "@mui/material";
+import { Box, Button, Stack, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { sileo } from "sileo";
-import { diagramNotice } from "../library/application/feedback";
+import EditorialAlert from "../../components/EditorialAlert";
 import type { DiagramDocument } from "../library/domain/document";
 import { readLegacyShare, type ShareResult } from "./reader";
 
@@ -19,7 +18,7 @@ interface Props {
 }
 
 export default function SharedDiagram({ search, onCopy, onImport }: Props) {
-  const { t, i18n } = useTranslation(["workspace", "library"]);
+  const { t } = useTranslation(["workspace", "library"]);
   const [result, setResult] = useState<ShareResult>();
   const [attempt, setAttempt] = useState(0);
   const back = new URLSearchParams(search);
@@ -32,14 +31,14 @@ export default function SharedDiagram({ search, onCopy, onImport }: Props) {
       .then((value) => {
         if (controller.signal.aborted) return;
         setResult(value);
-        if (!value.ok && brokerOrigin) sileo.error(diagramNotice(i18n.t("workspace:share.error")));
       });
     return () => controller.abort();
-  }, [attempt, search, i18n]);
+  }, [attempt, search]);
 
   return (
     <>
-      <div aria-live="polite" aria-atomic="true" style={{ minWidth: 0 }}>
+      <Box role="status" aria-atomic="true" aria-busy={!result || undefined}
+        sx={{ minInlineSize: 0, inlineSize: "100%", minBlockSize: 64 }}>
         {!result ? (
           <Skeleton loading><Typography>{t("share.loading")}</Typography></Skeleton>
         ) : result.ok ? (
@@ -53,28 +52,34 @@ export default function SharedDiagram({ search, onCopy, onImport }: Props) {
             <Typography>{t("share.review")}</Typography>
           </Stack>
         ) : (
-          <Alert role="presentation" severity={result.problem === "disabled" ? "info" : "warning"}
-            sx={{ textAlign: "start" }}>{t(`share.${result.problem}`)}</Alert>
+          <EditorialAlert role="presentation" severity={result.problem === "disabled" ? "info" : "warning"}
+            sx={{ textAlign: "start" }}>{t(`share.${result.problem}`)}</EditorialAlert>
         )}
-      </div>
-      {result?.ok && <Button variant="contained" onClick={() => onCopy(result.document)} aria-haspopup="dialog"
-        sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>{t("share.copy")}</Button>}
-      {result && !result.ok && (
-        <>
-          <Button variant="contained" startIcon={<UploadFileOutlined aria-hidden />} onClick={onImport}
-            aria-haspopup="dialog" sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>
-            {t("import_start")}
-          </Button>
-          {(result.problem === "timeout" || result.problem === "unavailable") && (
-            <Button sx={{ minHeight: 44 }} onClick={() => { setResult(undefined); setAttempt(attempt + 1); }}>
-              {t("retry")}
+      </Box>
+      <Stack direction={{ xs: "column", sm: "row" }} useFlexGap
+        sx={{ inlineSize: "100%", gap: 1, flexWrap: "wrap", justifyContent: "start",
+          borderBlockStart: "1px solid", borderColor: "divider", pt: 1.5,
+          "& .MuiButton-root": { minBlockSize: 44 } }}>
+        {result?.ok && <Button variant="contained" onClick={() => onCopy(result.document)} aria-haspopup="dialog">
+          {t("share.copy")}
+        </Button>}
+        {result && !result.ok && (
+          <>
+            <Button variant="contained" startIcon={<UploadFileOutlined aria-hidden />} onClick={onImport}
+              aria-haspopup="dialog">
+              {t("import_start")}
             </Button>
-          )}
-        </>
-      )}
-      <Button component={Link} replace to={{ pathname: "/", search: back.toString() }} sx={{ minHeight: 44 }}>
-        {t("back_to_workspace")}
-      </Button>
+            {(result.problem === "timeout" || result.problem === "unavailable") && (
+              <Button variant="outlined" onClick={() => { setResult(undefined); setAttempt((count) => count + 1); }}>
+                {t("retry")}
+              </Button>
+            )}
+          </>
+        )}
+        <Button component={Link} replace to={{ pathname: "/", search: back.toString() }}>
+          {t("back_to_workspace")}
+        </Button>
+      </Stack>
     </>
   );
 }

@@ -48,7 +48,7 @@ export interface DiagramCanvasProps {
   onToggleCollapse?(entity: CanvasEntity): void;
   onDuplicateEntity?(entity: CanvasEntity): void;
   onRemoveEntity?(entity: CanvasEntity): void;
-  onFocusSearch?(): void;
+  onFocusSearch?(trigger: HTMLButtonElement): void;
   onToggleConnector?(): void;
   gridHost?: HTMLElement | null;
   cornerControls?: ReactNode;

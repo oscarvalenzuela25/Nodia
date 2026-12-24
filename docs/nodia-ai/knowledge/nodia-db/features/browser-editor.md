@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 18,
+  "revision": 37,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -13,6 +13,10 @@
   "integration_status": "unregistered",
   "maintainer": "Proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/mvp/124-nodia-db-editorial-ui.md",
+      "kind": "specification"
+    },
     {
       "path": "docs/mvp/120-nodia-db-migration-plan.md",
       "kind": "specification"
@@ -23,7 +27,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-12-15",
+    "checked_on": "2026-12-23",
     "evidence_paths": [
       "docs/evidence/nodia-db-legacy-baseline-20261212.md",
       "docs/evidence/nodia-db-frontend-shell-20261212.md",
@@ -35,7 +39,12 @@
       "docs/evidence/nodia-db-navigation-20261212.md",
       "docs/evidence/nodia-db-editor-parity-20261213.md",
       "docs/evidence/nodia-db-workspace-20261213.md",
-      "docs/evidence/nodia-db-visual-refresh-20261215.md"
+      "docs/evidence/nodia-db-visual-refresh-20261215.md",
+      "docs/evidence/nodia-db-editorial-bases-20261222.md",
+      "docs/evidence/nodia-db-editorial-canvas-20261223.md",
+      "docs/evidence/nodia-db-editorial-workbench-20261223.md",
+      "docs/evidence/nodia-db-editorial-formats-20261223.md",
+      "docs/evidence/nodia-db-editorial-delivery-20261223.md"
     ],
     "notes": "DB-05 verificó la pestaña sin red en Chrome, Firefox y WebKit. La revisión del lienzo se comprobó en Chromium y WebKit locales y con el validador del legado. La ronda de interfaz comprobó el inicio, la biblioteca y el recorrido en su rama de origen. Chrome y Chromium verificaron la cabecera y los controles flotantes. Chrome verificó el reintento de escritura con un archivo de laboratorio y permisos simulados. Chrome y WebKit verificaron el arrastre y la reapertura del orden de tablas y campos. La renovación visual se recorrió en Chrome con perfiles aislados y datos sintéticos."
   },
@@ -57,7 +66,20 @@ DBML válido se aplica al modelo en un lote reversible. El borrador
 inválido conserva texto y diagnóstico para su corrección. Archivo
 permite revisar antes de anexar o reemplazar. El editor prepara
 descargas de esquema, documentación, código, imagen y datos de prueba.
+El candidato de DB-UI-06 conserva el archivo o texto al repetir el
+análisis de importación. La vista previa extensa limita el texto mostrado
+y conserva completa la salida al copiar o descargar. El editor puede
+reintentar la preparación offline desde la pestaña abierta.
 [Inventario y alcance](../../../../mvp/120-nodia-db-migration-plan.md#2-inventario-de-paridad).
+
+La [evaluación de DB-UI-06](../../../../evidence/nodia-db-editorial-formats-20261223.md)
+cubre presentación, foco y recuperación local. El alcance de integración
+en NodiaAI figura como `unregistered`.
+
+La [verificación de DB-UI-07](../../../../evidence/nodia-db-editorial-delivery-20261223.md)
+cubre la preparación y descarga de JSON con esquemas densos,
+accesibilidad y reversión local. La vista previa emplea el mismo
+contrato de intercambio y la descarga conserva todos los datos.
 
 ## Solicitudes en lenguaje natural
 
@@ -167,3 +189,20 @@ al formato anterior en los casos de traslado.
 | 16 | [Alta y acciones de Estructura](../../../../mvp/120-nodia-db-migration-plan.md#alta-de-tablas-y-acciones-de-estructura) | Clave primaria editable al crear tablas, nombre de archivo sugerido y acciones del inspector. |
 | 17 | [Color y arrastre de relaciones](../../../../mvp/120-nodia-db-migration-plan.md#color-y-arrastre-de-relaciones) | Selector directo y visibilidad de puntos de conexión. Se reutilizan las operaciones locales de edición de la tabla y relación. |
 | 18 | [Favicon de Nodia DB](../../../../mvp/120-nodia-db-migration-plan.md#favicon-de-nodia-db--2026-12-18) | Las letras DB identifican la pestaña. El cambio es visual y conserva el contexto funcional, las operaciones y los permisos. |
+| 19 | [Diseño editorial por componente](../../../../mvp/124-nodia-db-editorial-ui.md) | La renovación se verifica por etapa en el candidato local. La representación editorial y el recorte al mover la cámara conservan el contenido del diagrama, la geometría persistida, las acciones y los permisos. NodiaAI conserva el alcance declarado en esta ficha. |
+| 20 | [Lienzo editorial](../../../../evidence/nodia-db-editorial-canvas-20261223.md) | Verificación local de zoom, desplazamiento, accesibilidad, geometría y exportación con datos sintéticos. |
+| 21 | [Comandos, inspector y edición](../../../../evidence/nodia-db-editorial-workbench-20261223.md) | Comandos y modales del editor local, con confirmación de distribución, retorno de foco y reintento de DBML. Conserva el alcance declarado de NodiaAI. |
+| 20 | [Bases editoriales y QA](../../../../evidence/nodia-db-editorial-bases-20261222.md) | Tipografía de portada verificada en laboratorio. Los conceptos, acciones y permisos del editor conservan su alcance. |
+| 21 | [Botones de portada y formularios](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-021--botones) | Presentación responsive y foco. Se conservan el envío, la recuperación ante error y las operaciones del editor. |
+| 22 | [Iconos y tooltips](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-022--iconos-y-tooltips) | Se ajustan las áreas activas, el foco y la prioridad de Escape. Los conceptos, las operaciones, los permisos y la interpretación de los resultados se mantienen. |
+| 23 | [Campos y recuperación](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-023--campos-de-texto-y-recuperación) | El formulario local señala el valor que exige corrección y conserva el borrador. La validación de tamaño usa las reglas del motor. Las operaciones del editor y las capacidades registradas para NodiaAI conservan su alcance. |
+| 24 | [Selects y teclado](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-024--selects-simples-y-múltiples) | Rendimiento y presentación verificados en la interfaz local. La opción histórica y el orden de los nombres seleccionados conservan su significado para el documento. Las capacidades registradas para NodiaAI conservan su alcance. |
+| 25 | [Tarjetas e iconos de motor](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-025--choicecards-e-iconos-de-motor) | Los radios y sus leyendas presentan los motores y destinos disponibles. Se verificaron el almacenamiento local y la reapertura en el navegador. Las capacidades registradas para NodiaAI conservan su alcance. |
+| 26 | [Casillas e interruptores](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-026--formflag-checkbox-y-switch) | Se verificó el foco de teclado, el borrador de propiedades y el bloqueo durante el guardado. Las opciones, acciones y capacidades registradas para NodiaAI conservan su alcance. |
+| 27 | [Controles de color](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-027--formcolor-y-tablecolorpicker) | El editor local valida colores nuevos en hexadecimal, conserva valores históricos al editar otros atributos y aplica el color de Estructura en un solo cambio de historial. Se mantienen las capacidades de NodiaAI. |
+| 28 | [Diálogos y secciones](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-028--workspacedialog-y-dialogsection) | Los diálogos mantienen el foco y las acciones durante el desplazamiento y el teclado móvil. Durante el guardado impiden otro envío y el cierre accidental. Se mantienen las capacidades de NodiaAI. |
+| 29 | [Editor y confirmaciones](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-029--editordialog-y-confirmaciones) | El editor conserva el borrador si un comando falla. La persona confirma de forma explícita el borrado, reemplazo o descarte local. Se mantienen las capacidades de NodiaAI. |
+| 30 | [Biblioteca y Estructura](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente) | Estructura conserva filtro, foco, scroll y borrador DBML cuando se acopla o pasa a hoja inferior. Biblioteca conserva acceso a cabecera y acciones durante el scroll. Se mantienen las capacidades de NodiaAI. |
+| 31 | [Menús, popovers y Buscar](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0211--menú-popover-y-autocompletado) | Los menús siguen el disparador durante el scroll. Buscar muestra etiquetas largas y permite cerrar la lista por teclado antes de cerrar el diálogo. Se mantienen las capacidades de NodiaAI. |
+| 32 | [Mensajes y progreso](../../../../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0212--mensajes-y-progreso) | Biblioteca conserva filas durante el refresco. Los fallos de lectura y escritura ofrecen recuperación contextual. El borrador local permanece disponible al reintentar. Se mantienen las capacidades de NodiaAI. |
+| 33 | [Acceso, biblioteca y archivo activo](../../../../evidence/nodia-db-editorial-access-20261223.md) | Reabrir el archivo activo desde Biblioteca conserva la sesión de edición. La carpeta elegida para una copia se aplica al guardarla. Actualizar una revisión de respaldo pide elegir de nuevo. La recuperación del enlace desactivado permite importar un archivo. Se mantienen las capacidades de NodiaAI. |

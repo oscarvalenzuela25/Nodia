@@ -30,11 +30,13 @@ export default function WorkspaceTour({ surface, initialStep = 1, onClose, retur
     void import("driver.js").then(({ driver }) => {
       if (!mounted) return;
       const steps: DriveStep[] = [];
-      for (const target of targets[surface]) {
-        const element = document.querySelector(`[data-tour-target="${target}"]`);
-        if (!element?.getClientRects().length) continue;
+      let start = 0;
+      for (const [index, target] of targets[surface].entries()) {
+        const selector = `[data-tour-target="${target}"]`;
+        if (!document.querySelector(selector)?.getClientRects().length) continue;
+        if (index < initialStep - 1) start = steps.length + 1;
         steps.push({
-          element,
+          element: selector,
           popover: {
             side: "bottom",
             align: "start",
@@ -52,7 +54,7 @@ export default function WorkspaceTour({ surface, initialStep = 1, onClose, retur
         steps,
         animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         stagePadding: 5,
-        stageRadius: 10,
+        stageRadius: 4,
         popoverOffset: 12,
         popoverClass: "nodia-editor-tour",
         overlayOpacity: 0.65,
@@ -68,7 +70,7 @@ export default function WorkspaceTour({ surface, initialStep = 1, onClose, retur
           requestAnimationFrame(() => returnFocus.current?.focus({ preventScroll: true }));
         },
       });
-      tour.drive(Math.min(initialStep - 1, steps.length - 1));
+      tour.drive(Math.min(start, steps.length - 1));
     }).catch(() => {
       if (!mounted) return;
       tour?.destroy();

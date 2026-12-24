@@ -22,7 +22,7 @@ export default function WorkspaceLayout() {
 
   return (
     <Frame>
-      <SkipLink href="#workspace-content">{t("skip_to_workspace")}</SkipLink>
+      <SkipLink href="#workspace-content" tabIndex={0}>{t("skip_to_workspace")}</SkipLink>
       {getSurfaceVisibility(search, "header") === "visible" && (
         <Header>
           <HeaderIdentity>

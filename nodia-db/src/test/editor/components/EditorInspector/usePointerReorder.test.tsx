@@ -94,6 +94,22 @@ describe("pointer reorder", () => {
     expect(commit).not.toHaveBeenCalled();
   });
 
+  it("returns a displaced neighbor to its original position when crossing to the other side", () => {
+    const { rows, commit } = setup([34, 34, 34]);
+    const handle = screen.getByRole("button", { name: "Second" });
+    fireEvent.pointerDown(handle, pointer(135));
+    fireEvent.pointerMove(handle, pointer(163));
+    nextFrames();
+    expect(rows[2].style.getPropertyValue("--reorder-shift")).toBe("-38px");
+
+    fireEvent.pointerMove(handle, pointer(101));
+    nextFrames();
+    expect(rows[0].style.getPropertyValue("--reorder-shift")).toBe("38px");
+    expect(Number.parseFloat(rows[2].style.getPropertyValue("--reorder-shift")) || 0).toBe(0);
+    fireEvent.pointerUp(handle, pointer(101));
+    expect(commit).toHaveBeenCalledExactlyOnceWith(2, 0);
+  });
+
   it.each(["outside", "Escape", "lost capture"])("cancels on %s and clears the preview", (reason) => {
     const { grip, rows, commit } = setup();
     fireEvent.pointerDown(grip, pointer(100));

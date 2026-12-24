@@ -1,6 +1,6 @@
-import TextField from "@mui/material/TextField";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialTextField from "../../../../components/EditorialTextField";
 
 interface InlineValueProps {
   id?: string;
@@ -23,13 +23,13 @@ export default function InlineValue({ id, name, label, value, readOnly, commit }
   }
 
   return (
-    <TextField fullWidth size="small" id={id} label={label} value={draft?.text ?? value}
+    <EditorialTextField fullWidth size="small" id={id} label={label} value={draft?.text ?? value}
       error={draft?.error} helperText={draft?.error ? t("invalid_field") : undefined}
       slotProps={{ htmlInput: { "aria-label": name, readOnly, maxLength: 120, spellCheck: false, autoComplete: "off" } }}
       onChange={(event) => setInput({ base: value, text: event.target.value })}
       onBlur={() => { if (!readOnly && !draft?.error) submit(); }}
       onKeyDown={(event) => {
-        if (readOnly || event.nativeEvent.isComposing) return;
+        if (readOnly || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
         if (event.key === "Enter" && !event.altKey && !event.ctrlKey && !event.metaKey) {
           event.preventDefault();
           submit();

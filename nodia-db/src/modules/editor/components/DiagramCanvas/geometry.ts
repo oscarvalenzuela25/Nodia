@@ -7,11 +7,13 @@ import {
 } from "../../domain/nodeDimensions";
 import type { CanvasEntity, CanvasField, CanvasMove, CanvasNodeKind, CanvasOptions } from "./types";
 import {
-  clearRoute, connectorDrawing, reserveRoute, routeConnector,
-  type Endpoint, type PortSide, type RelationshipLabel, type RouteLanes,
+  clearRoute, connectorDrawing, reserveRoute, routeConnector, routeObstacles,
+  type Endpoint, type PortSide, type RelationshipLabel, type RouteLanes, type RouteObstacles,
 } from "./wireRouting";
 
 export const gridSize = 24;
+const noObstacles = routeObstacles([]);
+export { safeCanvasColor } from "../../domain/diagramColor";
 export { fieldHeight, headerHeight, tableBottomInset } from "../../domain/nodeDimensions";
 export const directions = [
   { label: "left", shortcut: "ArrowLeft", x: -1, y: 0 },
@@ -55,12 +57,6 @@ export function nodeKey({ kind, id }: CanvasEntity) {
 
 export function fieldKey({ tableId, fieldId }: CanvasField) {
   return JSON.stringify([tableId, fieldId]);
-}
-
-export function safeCanvasColor(value: unknown): string | undefined {
-  return typeof value === "string" && /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value)
-    ? value
-    : undefined;
 }
 
 function visible(record: LegacyJsonObject) {
@@ -237,7 +233,7 @@ function port(box: Bounds, y: number, side: PortSide): Endpoint {
 }
 
 function drawRoutedPair(
-  name: string, pair: PortPair, points: readonly Point[], connector: Connector, obstacles: readonly Bounds[],
+  name: string, pair: PortPair, points: readonly Point[], connector: Connector, obstacles: RouteObstacles,
 ): RelationshipSegment {
   const drawing = connectorDrawing(points, connector === "curved", obstacles, name);
   return { ...pair, ...drawing, bounds: routeBounds(points) };
@@ -255,7 +251,7 @@ function collector(ports: readonly Endpoint[], offset: number): Endpoint {
 }
 
 function compositeRoute(
-  name: string, pairs: readonly PortPair[], connector: Connector, obstacles: readonly Bounds[], lanes: RouteLanes,
+  name: string, pairs: readonly PortPair[], connector: Connector, obstacles: RouteObstacles, lanes: RouteLanes,
 ): RelationshipSegment[] | null {
   const { from, to } = pairs[0];
   const facing = from.side !== to.side && (to.x - from.x) * from.side > 0;
@@ -287,7 +283,7 @@ function routeRelationship(
   tables: CanvasScene["tables"],
   connector: Connector,
   positions: ReadonlyMap<string, Bounds> | undefined,
-  obstacles: readonly Bounds[],
+  obstacles: RouteObstacles,
   lanes: RouteLanes,
 ): RelationshipSegment[] {
   const source = tables.get(relationship.startTableId);
@@ -320,7 +316,7 @@ function routeRelationship(
     }
     // Overlapping cards may enclose every port. Keep the link visible outside the overlap.
     const pair = pairsBySide[0][index];
-    const points = routeConnector(pair.from, pair.to, [], lanes);
+    const points = routeConnector(pair.from, pair.to, noObstacles, lanes);
     return points ? [drawRoutedPair(index === 0 ? relationship.name : "", pair, points, connector, obstacles)] : [];
   });
 }
@@ -331,7 +327,9 @@ export function relationshipWires(
   connector: Connector,
   positions?: ReadonlyMap<string, Bounds>,
 ) {
-  const obstacles = scene.nodes.filter(({ kind }) => kind !== "area").map((node) => positions?.get(nodeKey(node)) ?? node);
+  const obstacles = routeObstacles(scene.nodes
+    .filter(({ kind }) => kind !== "area")
+    .map((node) => positions?.get(nodeKey(node)) ?? node));
   const lanes: RouteLanes = new Map();
   const wires: { relationship: DiagramRelationship; segments: RelationshipSegment[] }[] = [];
   for (const relationship of relationships) {

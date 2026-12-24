@@ -1,5 +1,12 @@
 # Contexto funcional de productos para NodiaAI
 
+La planificación visual de [DB](../../mvp/124-nodia-db-editorial-ui.md) y
+[Client](../../mvp/125-nodia-client-editorial-ui.md) tiene su evaluación
+de impacto en las fichas de [editor](nodia-db/features/browser-editor.md)
+y [apariencia](general-settings/features/interface-theme-presets.md).
+El alcance es de presentación y rendimiento. La implementación, el QA
+de interfaz y la publicación de contexto tienen seguimientos independientes.
+
 La [ficha candidata de llamadas a herramientas con Gemini Agentic](nodia-ai/features/gemini-agentic-tool-calling.md)
 enlaza la propuesta de migración al SDK, con el catálogo y la autoridad
 comunes de NodiaAI.

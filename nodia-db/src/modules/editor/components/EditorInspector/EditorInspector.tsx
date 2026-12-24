@@ -1,12 +1,14 @@
+import { EditorialMenu } from "../../../../components/EditorialOverlay";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import DragIndicatorOutlined from "@mui/icons-material/DragIndicatorOutlined";
 import ExpandMoreOutlined from "@mui/icons-material/ExpandMoreOutlined";
 import SearchOutlined from "@mui/icons-material/SearchOutlined";
 import VisibilityOffOutlined from "@mui/icons-material/VisibilityOffOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
-import { Button, IconButton, InputAdornment, Menu, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography } from "@mui/material";
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Button, IconButton, InputAdornment, MenuItem, Stack, Tab, Tabs, Tooltip, Typography } from "@mui/material";
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import EditorialTextField from "../../../../components/EditorialTextField";
 import type { DiagramDocument, DiagramTable, DiagramType } from "../../../library/domain/document";
 import { entityKey } from "../../application/entityKeys";
 import { getDialect } from "../../domain/dialects";
@@ -15,7 +17,7 @@ import { safeCanvasColor } from "../DiagramCanvas/geometry";
 import RelationshipStructure from "./RelationshipStructure";
 import TableStructure from "./TableStructure";
 import {
-  EntityDetails, EntityList, EntityRow, EntitySummary, EntityVisibility, InspectorBody, PanelActions,
+  EntityDetails, EntityList, EntityRow, EntitySummary, EntityVisibility, InspectorBody, OutlineAction, PanelActions,
   ScreenReaderStatus, StructurePanel, TableDragHandle,
 } from "./styles";
 import type { StructureActions, StructureKind, StructureState } from "./types";
@@ -25,9 +27,10 @@ interface EditorInspectorProps extends StructureActions {
   document: DiagramDocument;
   customTypes: readonly string[];
   selection: readonly CanvasEntity[];
+  filterRef?: RefObject<HTMLInputElement | null>;
   state: StructureState;
   onStateChange(state: StructureState): void;
-  add(kind: StructureKind): void;
+  add(kind: StructureKind, trigger?: HTMLElement): void;
   toggleVisibility(entity: CanvasEntity): void;
 }
 
@@ -71,9 +74,9 @@ function typeMembers(type: DiagramType | undefined) {
   });
 }
 
-export default function EditorInspector(props: EditorInspectorProps) {
+function EditorInspector(props: EditorInspectorProps) {
   const { t } = useTranslation("editor");
-  const { document, customTypes, selection, state, onStateChange, add, toggleVisibility,
+  const { document, customTypes, selection, filterRef, state, onStateChange, add, toggleVisibility,
     select, locate, duplicate, remove, readOnly, open, confirmRemove, commit } = props;
   const panelId = useId();
   const reorderMenuId = useId();
@@ -114,10 +117,11 @@ export default function EditorInspector(props: EditorInspectorProps) {
         <EntityDetails>
           {members.length > 0 && <Typography variant="body2"><bdi>{members.join(", ")}</bdi></Typography>}
           <Stack direction="row" spacing={0.5} useFlexGap sx={{ flexWrap: "wrap" }}>
-            <Button size="small" disabled={readOnly || !supported} onClick={() => open({ kind, name })}>{t(`${kind}_edit`)}</Button>
-            <Button size="small" color="error" disabled={readOnly} onClick={() => confirmRemove([
+            <Button size="small" disabled={readOnly || !supported}
+              onClick={(event) => open({ kind, name }, event.currentTarget)}>{t(`${kind}_edit`)}</Button>
+            <Button size="small" color="error" disabled={readOnly} onClick={(event) => confirmRemove([
               kind === "enum" ? { type: "enum.remove", name } : { type: "type.remove", name },
-            ], name)}>{t("remove")}</Button>
+            ], name, event.currentTarget)}>{t("remove")}</Button>
           </Stack>
         </EntityDetails>
       );
@@ -138,9 +142,10 @@ export default function EditorInspector(props: EditorInspectorProps) {
         {note && <Typography variant="body2" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{note.content}</Typography>}
         <Stack direction="row" spacing={0.25} useFlexGap sx={{ flexWrap: "wrap" }}>
           <Button size="small" disabled={item.hidden} onClick={() => locate(entity)}>{t("structure.locate")}</Button>
-          <Button size="small" disabled={readOnly} onClick={() => open({ kind, id })}>{t(`${kind}_edit`)}</Button>
+          <Button size="small" disabled={readOnly}
+            onClick={(event) => open({ kind, id }, event.currentTarget)}>{t(`${kind}_edit`)}</Button>
           <Button size="small" disabled={readOnly} onClick={() => duplicate(entity)}>{t("duplicate")}</Button>
-          <Button size="small" color="error" disabled={readOnly} onClick={() => remove(entity)}>{t("remove")}</Button>
+          <Button size="small" color="error" disabled={readOnly} onClick={(event) => remove(entity, event.currentTarget)}>{t("remove")}</Button>
         </Stack>
       </EntityDetails>
     );
@@ -152,14 +157,14 @@ export default function EditorInspector(props: EditorInspectorProps) {
         variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile selectionFollowsFocus
         aria-label={t("structure.categories")}>
         {groups.map(({ kind, items }) => (
-          <Tab key={kind} id={`${panelId}-${kind}`} value={kind}
+          <Tab key={kind} id={`${panelId}-${kind}`} value={kind} aria-controls={group.kind === kind ? panelId : undefined}
             label={t("structure.category_count", { category: t(`entity_groups.${kind}`), count: items.length })} />
         ))}
       </Tabs>
-      <StructurePanel role="tabpanel" aria-labelledby={`${panelId}-${group.kind}`}>
+      <StructurePanel id={panelId} role="tabpanel" aria-labelledby={`${panelId}-${group.kind}`}>
         <PanelActions>
-          <TextField size="small" type="search" fullWidth value={state.filter}
-            placeholder={t("filter_entities")} onChange={(event) =>
+          <EditorialTextField size="small" type="search" fullWidth value={state.filter} label={t("filter_entities")} inputRef={filterRef}
+            onChange={(event) =>
               onStateChange({ ...state, filter: event.target.value, reveal: false })}
             slotProps={{ htmlInput: { "aria-label": t("filter_entities") }, input: {
               startAdornment: <InputAdornment position="start"><SearchOutlined aria-hidden fontSize="small" /></InputAdornment>,
@@ -167,12 +172,12 @@ export default function EditorInspector(props: EditorInspectorProps) {
           <Tooltip title={t(`${group.kind}_add`)}>
             <span>
               <IconButton color="primary" aria-label={t(`${group.kind}_add`)} disabled={readOnly || group.canAdd === false}
-                onClick={() => add(group.kind)}><AddOutlined /></IconButton>
+                onClick={(event) => add(group.kind, event.currentTarget)}><AddOutlined /></IconButton>
             </span>
           </Tooltip>
         </PanelActions>
         {items.length ? (
-          <EntityList ref={list} data-reorder-scroll>
+          <EntityList ref={list} data-reorder-scroll data-overlay-scroll>
             {items.map((item) => {
               const entity = "entity" in item ? item.entity : undefined;
               const key = entity ? entityKey(entity.id) : item.name;
@@ -191,8 +196,8 @@ export default function EditorInspector(props: EditorInspectorProps) {
                   style={color ? { "--outline-table-color": color } as CSSProperties : undefined}
                   data-sortable={Boolean(sortable)} {...(sortable ? row(sortable.id) : {})}>
                   {sortable && (
-                    <Tooltip describeChild title={canDrag ? t("structure.drag_hint") : ""}>
-                      <TableDragHandle id={`${panelId}-drag-${encodeURIComponent(key)}`} size="small" disabled={readOnly} aria-label={dragLabel}
+                    <Tooltip describeChild disableInteractive placement="right" title={canDrag ? t("structure.drag_hint") : ""}>
+                      <TableDragHandle type="button" id={`${panelId}-drag-${encodeURIComponent(key)}`} disabled={readOnly} aria-label={dragLabel}
                         aria-haspopup="menu" aria-expanded={dragMenu?.item.id === sortable.id}
                         aria-controls={dragMenu?.item.id === sortable.id ? reorderMenuId : undefined}
                         {...handle(sortable, (event) => setDragMenu({ item: sortable, anchor: event.currentTarget }))}>
@@ -215,10 +220,10 @@ export default function EditorInspector(props: EditorInspectorProps) {
                   {showVisibility && (
                     <Tooltip title={visibilityLabel}>
                       <EntityVisibility>
-                        <IconButton size="small" disabled={readOnly} aria-label={visibilityLabel}
+                        <OutlineAction type="button" disabled={readOnly} aria-label={visibilityLabel}
                           onClick={() => toggleVisibility(entity)}>
-                          {hidden ? <VisibilityOffOutlined fontSize="small" /> : <VisibilityOutlined fontSize="small" />}
-                        </IconButton>
+                          {hidden ? <VisibilityOffOutlined aria-hidden fontSize="small" /> : <VisibilityOutlined aria-hidden fontSize="small" />}
+                        </OutlineAction>
                       </EntityVisibility>
                     </Tooltip>
                   )}
@@ -232,14 +237,16 @@ export default function EditorInspector(props: EditorInspectorProps) {
           </Typography>
         )}
       </StructurePanel>
-      <Menu id={reorderMenuId} anchorEl={dragMenu?.anchor} open={Boolean(dragMenu)} onClose={() => setDragMenu(undefined)}
-        slotProps={{ list: { "aria-labelledby": dragMenu?.anchor.id } }}>
+      <EditorialMenu anchorEl={dragMenu?.anchor} open={Boolean(dragMenu)} onClose={() => setDragMenu(undefined)}
+        slotProps={{ list: { id: reorderMenuId, "aria-labelledby": dragMenu?.anchor.id } }}>
         <MenuItem disabled={menuIndex < 1} onClick={() => moveTable(-1)}>{t("move_named_up", { name: dragMenu?.item.name ?? "" })}</MenuItem>
         <MenuItem disabled={menuIndex < 0 || menuIndex >= content.tables.length - 1} onClick={() => moveTable(1)}>
           {t("move_named_down", { name: dragMenu?.item.name ?? "" })}
         </MenuItem>
-      </Menu>
+      </EditorialMenu>
       <ScreenReaderStatus role="status" aria-live="polite">{announcement}</ScreenReaderStatus>
     </InspectorBody>
   );
 }
+
+export default memo(EditorInspector);

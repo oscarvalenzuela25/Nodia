@@ -1,6 +1,6 @@
-import { Box, Typography, type SxProps, type Theme } from "@mui/material";
+import { Typography, type SxProps, type Theme } from "@mui/material";
 import { useId, type ReactNode } from "react";
-import { Section } from "./styles";
+import { Section, SectionHeading } from "./styles";
 
 interface DialogSectionProps {
   title?: string;
@@ -15,10 +15,10 @@ export default function DialogSection({ title, description, children, sx }: Dial
   return (
     <Section as={title ? "section" : "div"} aria-labelledby={title ? headingId : undefined} sx={sx}>
       {(title || description) && (
-        <Box>
-          {title && <Typography id={headingId} component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>{title}</Typography>}
+        <SectionHeading>
+          {title && <Typography id={headingId} component="h3" variant="subtitle2">{title}</Typography>}
           {description && <Typography variant="body2" color="text.secondary">{description}</Typography>}
-        </Box>
+        </SectionHeading>
       )}
       {children}
     </Section>

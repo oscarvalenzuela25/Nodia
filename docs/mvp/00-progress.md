@@ -1,5 +1,125 @@
 # Progreso del MVP — Nodia
 
+**Nodia DB · QA y entrega local DB-UI-07, 2026-12-23.** Se consolidaron
+P01–P13, foco, accesibilidad automatizada, zoom al 200 % y reversión
+en el mismo origen. Con 500 tablas la mediana de vista previa JSON
+pasó de 911 a 336 ms en móvil y de 930 a 287 ms en escritorio.
+La respuesta visible del build final quedó entre 46 y 70 ms.
+La adopción y la comprobación con lector interactivo siguen en
+el [recibo de entrega](../evidence/nodia-db-editorial-delivery-20261223.md).
+
+**Nodia DB · formatos y trabajo sin conexión DB-UI-06, 2026-12-23.**
+El candidato aplica el diseño editorial a importación, exportación y
+datos de prueba. Se verificaron reintentos, foco, 17 exportaciones,
+y edición, guardado, reapertura y respaldo sin red en una pestaña
+preparada. Con 500 tablas, la apertura y la vista previa de
+exportación superaban el objetivo en este corte. [QA de formatos](../evidence/nodia-db-editorial-formats-20261223.md).
+
+**Nodia DB · comandos, inspector y edición DB-UI-05, 2026-12-23.**
+El candidato aplica el acabado editorial a comandos, estructura,
+DBML y modales de entidad. Pasaron teclado, foco al cruzar 599/600,
+reintento de DBML, borradores inválidos y guardado. Las aperturas
+repetidas de comandos mejoraron con 500 tablas. Los costes pendientes
+de primer acceso y listas densas quedan en la evidencia.
+[QA del editor](../evidence/nodia-db-editorial-workbench-20261223.md).
+
+**Nodia DB · lienzo editorial DB-UI-04, 2026-12-23.** El candidato alinea
+tablas, campos y relaciones con Portafolio. Se verificaron paneo,
+zoom, encuadre, gestos, recarga y salidas a 390 y 1440 px. La prueba
+con 100 y 500 tablas confirma menos trabajo al mover la cámara.
+El encuadre completo de 500 conserva margen de mejora. DB-UI-05
+queda pendiente. [QA del lienzo](../evidence/nodia-db-editorial-canvas-20261223.md).
+
+**Nodia DB · cierre local de DB-UI-03, 2026-12-23.** Pasaron
+portada, tour, acceso directo, Biblioteca y recuperación. Reabrir el
+archivo activo conserva su historial y evita reconstruir el lienzo.
+Se verificaron persistencia, conflicto y traslado en perfiles locales.
+El siguiente alcance es DB-UI-04.
+[QA de acceso y biblioteca](../evidence/nodia-db-editorial-access-20261223.md).
+
+**Nodia DB · cierre local de DB-UI-02, 2026-12-23.** Las doce
+filas de controles y capas tienen QA registrado. El refresco de
+Biblioteca conserva filas y posición. Los fallos de guardado
+mantienen el borrador y ofrecen reintento. El primer pendiente
+es DB-UI-03, acceso, biblioteca y archivo activo.
+[Cierre local](../evidence/nodia-db-editorial-bases-20261222.md#cierre-local-de-db-ui-02).
+
+**Nodia DB · Biblioteca y Estructura, 2026-12-23.** La fila
+02.10 alinea cabeceras, pie y reglas con Portafolio. Estructura
+conserva su instancia, filtro, foco, scroll y DBML al cruzar
+599/600 px. Biblioteca mantiene las acciones y deja un fondo
+atenuado cuando se abre un diálogo encima.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-0210--drawer-y-panel-persistente).
+
+**Nodia DB · confirmaciones y reintento, 2026-12-22.** La fila
+02.9 presenta el error junto a las acciones y conserva el
+borrador. Las confirmaciones nombran el objeto, enfocan la
+acción segura y requieren activación expresa para borrar,
+reemplazar o descartar.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-029--editordialog-y-confirmaciones).
+
+**Nodia DB · diálogos compartidos, 2026-12-22.** La fila 02.8
+aplica los títulos y las reglas de Portafolio. El cuerpo se
+desplaza entre el título y las acciones. El QA verificó el
+último campo con teclado móvil emulado, la vuelta al foco y
+un solo guardado bajo intentos repetidos.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-028--workspacedialog-y-dialogsection).
+
+**Nodia DB · controles de color, 2026-12-22.** La fila 02.7
+adopta el borde y el foco de Portafolio. Se verificaron la
+entrada hexadecimal, la recuperación tras un valor inválido,
+la vista previa local y el retorno al valor histórico tras
+Deshacer y recargar. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-027--formcolor-y-tablecolorpicker).
+
+**Nodia DB · casillas e interruptores, 2026-12-22.** La fila
+02.6 alinea los booleanos con Portafolio. Se verificaron foco,
+teclado, cancelación, cuadrícula, guardado automático y
+bloqueo durante una escritura. El generador redujo el DOM de
+la selección de tablas y mejoró los tiempos de cambiar una
+casilla y quitar toda la selección.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-026--formflag-checkbox-y-switch).
+
+**Nodia DB · ChoiceCards e iconos de motor, 2026-12-22.** La fila
+02.5 integra radios visibles, retícula de motores y filas de
+destino con texto adaptable. Se verificaron teclado, estados
+deshabilitados, carpeta de nombre largo y los iconos locales.
+El QA registró tiempos de selección y apertura con 100 y 500
+tablas y la variación del importador en el editor denso.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-025--choicecards-e-iconos-de-motor).
+
+**Nodia DB · selects, 2026-12-22.** La fila 02.4 integra contorno
+editorial, opciones largas con reflujo y selección visible. Se
+verificaron teclado, foco, orden persistido y límites de la lista.
+La comparación de 100 y 500 tablas cerró en laboratorio.
+[Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-024--selects-simples-y-múltiples).
+
+**Nodia DB · campos de texto, 2026-12-22.** La fila 02.3 aplica
+bordes finos, etiquetas visibles y foco editorial. Editar campo
+asocia la validación al control y conserva el borrador hasta
+corregirlo. QA local comprobó IME, texto multilínea, reapertura
+y edición con 100 y 500 tablas. [Recibo](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-023--campos-de-texto-y-recuperación).
+
+**Nodia DB · iconos y tooltips, 2026-12-22.** La fila 02.2 unifica
+iconos de acción en el lienzo, biblioteca y diálogos. Escape cierra
+primero la ayuda al usar teclado o ratón dentro de un diálogo.
+El candidato pasó cinco perfiles visuales y conserva la cabecera
+protegida. [QA de iconos](../evidence/nodia-db-editorial-bases-20261222.md#db-ui-022--iconos-y-tooltips).
+
+**Nodia DB · bases editoriales, 2026-12-22.** Referencia de Portafolio
+contrastada con el build de `b5204b25d` y diagramas de 100 y 500 tablas.
+El candidato activa la tipografía editorial en la portada y preserva
+la geometría de los controles superiores. Pasaron la regresión local
+los botones de portada y formularios, con la acción primaria de ancho
+completo en móvil. Comparación y mediciones en el
+[recibo del piloto](../evidence/nodia-db-editorial-bases-20261222.md).
+
+**Diseño editorial de DB y Client.** El [Plan 124](124-nodia-db-editorial-ui.md)
+define el piloto por componente y la medición del lienzo. El [Plan 125](125-nodia-client-editorial-ui.md)
+empieza en Inicio, sigue por Configuraciones y después por productos.
+Ecommerce queda aplazado. La referencia de Portafolio y la conservación de
+los controles superiores quedan en las instrucciones de ambos proyectos.
+El inventario corresponde a `b5204b25d`.
+
 **Nodia CV, traducción de LinkedIn V3 — 2026-12-18.** El candidato local
 traduce el borrador entre ES y EN para el titular con sesión. Confirma si
 el destino tiene texto y bloquea el editor durante la operación.

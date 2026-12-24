@@ -16,17 +16,58 @@ const portLength = 26;
 type Range = { min: number; max: number };
 export type RouteLanes = Map<string, Range[]>;
 
-export function clearRoute(points: readonly Point[], obstacles: readonly Bounds[]) {
-  return points.slice(1).every((end, index) => {
-    const start = points[index];
-    const left = Math.min(start.x, end.x);
-    const right = Math.max(start.x, end.x);
-    const top = Math.min(start.y, end.y);
-    const bottom = Math.max(start.y, end.y);
-    return !obstacles.some(({ x, y, width, height }) =>
+type Occupied = (left: number, right: number, top: number, bottom: number) => boolean;
+
+export type RouteObstacles = {
+  bounds: readonly Bounds[];
+  columns: readonly number[];
+  rows: readonly number[];
+  occupied: Occupied;
+};
+
+function occupancy(bounds: readonly Bounds[]): Occupied {
+  if (bounds.length <= 8) {
+    return (left, right, top, bottom) => bounds.some(({ x, y, width, height }) =>
       right > x && left < x + width && bottom > y && top < y + height,
     );
-  });
+  }
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const { x, y, width, height } of bounds) {
+    minX = Math.min(minX, x);
+    minY = Math.min(minY, y);
+    maxX = Math.max(maxX, x + width);
+    maxY = Math.max(maxY, y + height);
+  }
+  const axis = maxX - minX >= maxY - minY ? "x" : "y";
+  const ordered = [...bounds].sort((a, b) => a[axis] - b[axis]);
+  const middle = ordered.length >> 1;
+  const first = occupancy(ordered.slice(0, middle));
+  const second = occupancy(ordered.slice(middle));
+  return (left, right, top, bottom) => right > minX && left < maxX && bottom > minY && top < maxY
+    && (first(left, right, top, bottom) || second(left, right, top, bottom));
+}
+
+export function routeObstacles(bounds: readonly Bounds[]): RouteObstacles {
+  const columns = new Set<number>();
+  const rows = new Set<number>();
+  for (const { x, y, width, height } of bounds) {
+    columns.add(x - clearance).add(x + width + clearance);
+    rows.add(y - clearance).add(y + height + clearance);
+  }
+  return { bounds, columns: [...columns], rows: [...rows], occupied: occupancy(bounds) };
+}
+
+function clearRun(x1: number, y1: number, x2: number, y2: number, obstacles: RouteObstacles) {
+  return !obstacles.occupied(Math.min(x1, x2), Math.max(x1, x2), Math.min(y1, y2), Math.max(y1, y2));
+}
+
+export function clearRoute(points: readonly Point[], obstacles: RouteObstacles) {
+  for (let index = 1; index < points.length; index++) {
+    const start = points[index - 1];
+    const end = points[index];
+    if (!clearRun(start.x, start.y, end.x, end.y, obstacles)) return false;
+  }
+  return true;
 }
 
 function usedLanes(points: readonly Point[]) {
@@ -67,12 +108,11 @@ const shifts = [0, -laneSpacing, laneSpacing, -2 * laneSpacing, 2 * laneSpacing,
 export function routeConnector(
   from: Endpoint,
   to: Endpoint,
-  obstacles: readonly Bounds[],
+  obstacles: RouteObstacles,
   lanes: RouteLanes,
 ): Point[] | null {
   let shared: Point[] | null = null;
-  function usable(points: Point[]) {
-    if (!clearRoute(points, obstacles)) return false;
+  function acceptsClearRoute(points: Point[]) {
     if (!overlapsLane(points, lanes)) return true;
     shared ??= points;
     return false;
@@ -94,32 +134,37 @@ export function routeConnector(
       const x = center + shift;
       if (!usesBothPorts(x)) continue;
       const points = viaColumn(x);
-      if (usable(points)) return points;
+      if (clearRoute(points, obstacles) && acceptsClearRoute(points)) return points;
     }
-    const outsideColumns = [...new Set(obstacles.flatMap(({ x, width }) => [x - clearance, x + width + clearance]))]
+    const outsideColumns = obstacles.columns
       .filter(usesBothPorts).sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
     for (const x of outsideColumns) {
       const points = viaColumn(x);
-      if (usable(points)) return points;
+      if (clearRoute(points, obstacles) && acceptsClearRoute(points)) return points;
     }
   }
 
   // A middle column may be blocked at both ends. Route over or under it using independent exits from each port.
-  const preferredRow = from.y === to.y ? from.y - 24 : (from.y + to.y) / 2;
-  const rows = [...new Set([
-    ...shifts.map((shift) => preferredRow + shift),
-    ...obstacles.flatMap(({ y, height }) => [y - clearance, y + height + clearance]),
-  ])].sort((a, b) => Math.abs(a - preferredRow) - Math.abs(b - preferredRow));
-  const startExits = [lead, lead / 2, Math.min(1, lead)].map((distance) => from.x + from.side * distance);
+  const startExits = [lead, lead / 2, Math.min(1, lead)]
+    .map((distance) => from.x + from.side * distance)
+    .filter((start) => clearRun(from.x, from.y, start, from.y, obstacles));
   const endExits = [coincident ? lead + laneSpacing : lead, lead / 2, Math.min(1, lead)]
-    .map((distance) => to.x + to.side * distance);
+    .map((distance) => to.x + to.side * distance)
+    .filter((end) => clearRun(end, to.y, to.x, to.y, obstacles));
+  if (!startExits.length || !endExits.length) return shared;
+  const preferredRow = from.y === to.y ? from.y - 24 : (from.y + to.y) / 2;
+  const rows = [...new Set([...shifts.map((shift) => preferredRow + shift), ...obstacles.rows])]
+    .sort((a, b) => Math.abs(a - preferredRow) - Math.abs(b - preferredRow));
   for (const y of rows) {
     if (y === from.y || y === to.y) continue;
+    const clearEndExits = endExits.filter((end) => clearRun(end, y, end, to.y, obstacles));
+    if (!clearEndExits.length) continue;
     for (const start of startExits) {
-      for (const end of endExits) {
-        if (start === end) continue;
+      if (!clearRun(start, from.y, start, y, obstacles)) continue;
+      for (const end of clearEndExits) {
+        if (start === end || !clearRun(start, y, end, y, obstacles)) continue;
         const points = [from, { x: start, y: from.y }, { x: start, y }, { x: end, y }, { x: end, y: to.y }, to];
-        if (usable(points)) return points;
+        if (acceptsClearRoute(points)) return points;
       }
     }
   }
@@ -158,7 +203,7 @@ function labelWidth(text: string) {
 }
 
 function placeLabel(
-  name: string, points: readonly Point[], sizes: readonly number[], total: number, obstacles: readonly Bounds[],
+  name: string, points: readonly Point[], sizes: readonly number[], total: number, obstacles: RouteObstacles,
 ): RelationshipLabel {
   const center = atDistance(points, sizes, total / 2);
   if (!name) return { ...center, text: "", width: 0 };
@@ -189,7 +234,7 @@ function placeLabel(
   let space = 0;
   for (const point of candidates) {
     let halfWidth = Infinity;
-    for (const { x, y, width, height } of obstacles) {
+    for (const { x, y, width, height } of obstacles.bounds) {
       if (point.y + halfHeight <= y || point.y - halfHeight >= y + height) continue;
       halfWidth = Math.min(halfWidth, Math.max(x - point.x, point.x - x - width));
     }
@@ -207,7 +252,7 @@ function placeLabel(
   return { ...compactAt, text: "…", width: labelWidth("…") };
 }
 
-export function connectorDrawing(points: readonly Point[], curved: boolean, obstacles: readonly Bounds[], name = "") {
+export function connectorDrawing(points: readonly Point[], curved: boolean, obstacles: RouteObstacles, name = "") {
   const first = points[0];
   let path = `M ${first.x} ${first.y}`;
   let previous = first;

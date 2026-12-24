@@ -1,5 +1,16 @@
 # Instrucciones del proyecto: Nodia
 
+## Diseño editorial para desarrollo frontend
+
+Para toda interfaz nueva o modificada de Nodia DB y Nodia Client, usar
+[Casos de estudio de Portafolio](https://portfolio.nodia-tools.cv/) como
+referencia. Aplicar el [plan de DB](docs/mvp/124-nodia-db-editorial-ui.md)
+o el [plan de Client](docs/mvp/125-nodia-client-editorial-ui.md) desde el
+primer componente. Preservar la barra superior y sus controles de idioma,
+paleta y modo. Comparar la interfaz anterior y la candidata en ambos temas,
+móvil y escritorio, con estados interactivos, accesibilidad y rendimiento.
+El rediseño de Ecommerce queda aplazado.
+
 ## Errores, regresiones y promoción
 
 - Consultar [ERRORES.md](ERRORES.md) antes de tocar un flujo con fallos registrados. Aplicar las reglas de prevención del área.
