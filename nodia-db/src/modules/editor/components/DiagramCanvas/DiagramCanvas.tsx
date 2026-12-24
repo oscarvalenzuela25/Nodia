@@ -41,7 +41,7 @@ function measuredSize(element: HTMLElement): Size {
 export default function DiagramCanvas({
   document, selection, onSelectionChange, onMove, onResize, onViewportChange, onConnect, onActivate,
   onToggleLock, onToggleCollapse, onDuplicateEntity, onRemoveEntity, onFocusSearch, onToggleConnector,
-  gridHost, cornerControls, editorTools, shortcutsEnabled = true, options, ref,
+  gridHost, cornerControls, editorTools, presenting = false, shortcutsEnabled = true, options, ref,
 }: DiagramCanvasProps) {
   const { t } = useTranslation("canvas");
   const theme = useTheme();
@@ -51,7 +51,7 @@ export default function DiagramCanvas({
     width: 0, height: 0, bottomInset: 0, gridX: 0, gridY: 0,
   });
   const [dockNode, setDockNode] = useState<HTMLDivElement | null>(null);
-  const tool = options?.tool ?? "select";
+  const tool = presenting ? "pan" : options?.tool ?? "select";
   const [linkTool, setLinkTool] = useState(tool);
   const [linkSource, setLinkSource] = useState<CanvasField | null>(null);
   const [spacePan, setSpacePan] = useState(false);
@@ -454,7 +454,7 @@ export default function DiagramCanvas({
     };
   }, []);
 
-  const showNavigation = options?.showControls ?? true;
+  const showNavigation = presenting || (options?.showControls ?? true);
   const linkDraft = gestures.preview?.link;
   const linkStart = linkDraft?.start ?? start;
   const linkAnchor = linkDraft ? scene.tables.get(linkDraft.start.tableId) : undefined;
@@ -469,7 +469,7 @@ export default function DiagramCanvas({
     const selected = selectedKeys.has(key);
     return (
       <MemoCanvasNodes
-        key={key} node={node} bounds={positions?.get(key) ?? node} selected={selected} tool={tool}
+        key={key} node={node} bounds={positions?.get(key) ?? node} selected={selected} tool={tool} presenting={presenting}
         overview={node.kind === "table" && overview && key !== focusedEntity && key !== requestedKey
           && !(selected && selectedKeys.size === 1)}
         linkedField={node.kind === "table" && linkStart?.tableId === node.id ? linkStart : null}
@@ -477,7 +477,7 @@ export default function DiagramCanvas({
         linkDragging={Boolean(linkDraft)} foreignKeys={foreignKeys} options={options}
         moveHintId={moveHintId}
         onSelect={sceneActions.selectNode}
-        onOpen={onActivate ? sceneActions.openEntity : undefined}
+        onOpen={!presenting && onActivate ? sceneActions.openEntity : undefined}
         onToggleLock={onToggleLock && sceneActions.toggleLock} onToggleCollapse={onToggleCollapse && sceneActions.toggleCollapse}
         onDuplicate={onDuplicateEntity && sceneActions.duplicate} onRemove={onRemoveEntity && sceneActions.remove}
         onBeginMove={sceneActions.moveDown} onBeginResize={sceneActions.resizeDown} onBeginLink={sceneActions.connectDown}
@@ -576,7 +576,9 @@ export default function DiagramCanvas({
           compact={measured && size.width < 480} shortcutsEnabled={shortcutsEnabled} zoom={live.zoom} connector={connector}
           onPan={pan}
           onMoveSelection={tool === "select" && movable.length ? (direction) => nudge(movable[0], direction) : undefined}
-          onZoom={zoom} onFit={fit} onReset={reset} onSearch={onFocusSearch} onToggleConnector={onToggleConnector}
+          onZoom={zoom} onFit={presenting || !editorTools ? fit : undefined} onReset={reset}
+          onSearch={presenting ? undefined : onFocusSearch}
+          onToggleConnector={presenting ? undefined : onToggleConnector}
         />
       )}
       <span id={moveHintId} hidden>{t("move_keys")}</span>

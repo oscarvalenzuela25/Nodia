@@ -5,7 +5,7 @@ import { I18nextProvider } from "react-i18next";
 import { afterEach, expect, it, vi } from "vitest";
 import canvas from "../../../../modules/editor/components/DiagramCanvas/locales/en.json";
 import EditorWorkbench from "../../../../modules/editor/components/EditorWorkbench";
-import { createEmptyDiagram } from "../../../../modules/library/domain/document";
+import { createEmptyDiagram, type DiagramDocument } from "../../../../modules/library/domain/document";
 import editor from "../../../../translate/en/editor.json";
 import library from "../../../../translate/en/library.json";
 import workspace from "../../../../translate/en/workspace.json";
@@ -19,10 +19,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup() {
+function setup({ presenting = false, desktop = true } = {}) {
   vi.stubGlobal("matchMedia", (media: string) => ({
     media,
-    matches: media.includes("min-width") || media.includes("prefers-reduced-motion"),
+    matches: (desktop && media.includes("min-width")) || media.includes("prefers-reduced-motion"),
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
@@ -30,10 +30,11 @@ function setup() {
   const onSave = vi.fn();
   const onDownload = vi.fn();
   const onCreate = vi.fn();
-  const onChange = vi.fn(() => true);
+  const onChange = vi.fn<(base: DiagramDocument, next: DiagramDocument) => boolean>(() => true);
   const document = createEmptyDiagram({ id: "tools", name: "Schema", database: "postgresql" });
   render(<I18nextProvider i18n={i18n}>
-    <EditorWorkbench document={document} draftKey="tools" showSidebar showToolbar presenting={false}
+    <EditorWorkbench document={document} draftKey="tools" showSidebar={!presenting} showToolbar={!presenting}
+      presenting={presenting} presentation={presenting ? <button type="button">Exit presentation</button> : undefined}
       navigationModal={false} onChange={onChange} onSave={onSave}
       documentActions={{ canSave: true, busy: false, onCreate, onSaveAs: vi.fn(), onDownload, onDetails: vi.fn() }} />
   </I18nextProvider>);
@@ -46,6 +47,7 @@ it("toggles the structure panel from its canvas control without losing keyboard 
   const toggle = region.getByRole("button", { name: "Collapse structure panel" });
   const structure = screen.getByRole("complementary", { name: "Structure" });
   expect(toggle).toHaveAttribute("aria-controls", structure.id);
+  expect(within(structure).queryByRole("button", { name: editor.close })).not.toBeInTheDocument();
 
   toggle.focus();
   await user.keyboard("{Enter}");
@@ -56,6 +58,34 @@ it("toggles the structure panel from its canvas control without losing keyboard 
 
   await user.keyboard(" ");
   expect(screen.getByRole("complementary", { name: "Structure" })).toBeVisible();
+});
+
+it("keeps a close action inside the mobile structure drawer", async () => {
+  const { user } = setup({ desktop: false });
+  const toggle = screen.getByRole("button", { name: editor.sidebar_show });
+  const rect = DOMRect.fromRect({ width: 44, height: 44 });
+  vi.spyOn(toggle, "getClientRects").mockReturnValue(Object.assign([rect], {
+    item: (index: number) => index === 0 ? rect : null,
+  }));
+  await user.click(toggle);
+  const drawer = screen.getByRole("dialog", { name: editor.structure.title });
+  await user.click(within(drawer).getByRole("button", { name: editor.close }));
+  await waitFor(() => expect(toggle).toHaveFocus());
+  expect(screen.queryByRole("dialog", { name: editor.structure.title })).not.toBeInTheDocument();
+});
+
+it("keeps the navigation controls usable during presentation with the edit toolbar hidden", async () => {
+  const { user, onChange } = setup({ presenting: true });
+  const region = within(screen.getByRole("region", { name: canvas.canvas_label }));
+  expect(region.getByRole("button", { name: "Exit presentation" })).toBeVisible();
+  expect(region.getByRole("button", { name: canvas.fit_view })).toBeVisible();
+  expect(region.getByRole("button", { name: canvas.zoom_in })).toBeVisible();
+  expect(region.queryByRole("button", { name: editor.table_add })).not.toBeInTheDocument();
+  expect(region.queryByRole("button", { name: canvas.use_curved_connectors })).not.toBeInTheDocument();
+  await user.click(region.getByRole("button", { name: canvas.pan_right }));
+  const [before, after] = onChange.mock.calls[0];
+  expect(after.viewport.pan.x).toBeGreaterThan(before.viewport.pan.x);
+  expect(after.content).toBe(before.content);
 });
 
 it("exposes diagram creation as a document action", async () => {

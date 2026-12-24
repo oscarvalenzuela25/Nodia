@@ -282,7 +282,6 @@ export const TableEditor = styled(EntityDetails)(({ theme }) => ({
   "--field-min-height": "34px",
   "& .MuiOutlinedInput-root": {
     backgroundColor: alpha(theme.palette.text.primary, 0.075),
-    borderRadius: theme.spacing(0.5),
     minBlockSize: 34,
   },
   "& .MuiOutlinedInput-input": { paddingBlock: theme.spacing(0.75) },
@@ -296,11 +295,11 @@ export const TableEditor = styled(EntityDetails)(({ theme }) => ({
 export const FieldRow = styled("li")(({ theme }) => ({
   ...rowReorderStyles(theme),
   "--field-grip-size": theme.spacing(3.25),
-  "--field-action-size": theme.spacing(4),
+  "--field-action-size": theme.spacing(3.75),
   "--field-compact-inset": theme.spacing(0.875),
   position: "relative",
   display: "grid",
-  gridTemplateColumns: "var(--field-grip-size) minmax(0, 1fr) minmax(0, 1fr)",
+  gridTemplateColumns: "var(--field-grip-size) minmax(0, 1.4fr) minmax(0, 1fr) auto",
   alignItems: "start",
   gap: theme.spacing(0.5),
   paddingBlock: theme.spacing(0.25),
@@ -322,7 +321,6 @@ export const FieldRow = styled("li")(({ theme }) => ({
     fontSize: theme.typography.pxToRem(16),
   },
   "& > .MuiTextField-root": { minInlineSize: 0 },
-  "& > .MuiTextField-root:first-of-type": { gridColumn: 2 },
   "& > [data-field-grip]": {
     ...iconActionStyle(theme),
     gridColumn: 1,
@@ -332,7 +330,6 @@ export const FieldRow = styled("li")(({ theme }) => ({
     "&.Mui-disabled": { color: alpha(theme.palette.text.secondary, 0.6) },
   },
   "& > [data-field-actions]": {
-    gridColumn: "2 / -1",
     display: "flex",
     justifyContent: "flex-end",
     gap: theme.spacing(0.5),
@@ -349,16 +346,14 @@ export const FieldRow = styled("li")(({ theme }) => ({
       "&:hover": { backgroundColor: theme.palette.action.hover },
     },
   },
-  "@container (min-width: 22rem)": {
-    "@media (pointer: fine)": {
-      gridTemplateColumns: "var(--field-grip-size) minmax(0, 1fr) minmax(0, 1fr) auto",
-      "& > [data-field-actions]": { gridColumn: 4 },
-    },
-  },
   "@media (pointer: coarse)": {
     "--field-grip-size": theme.spacing(5.5),
     "--field-action-size": theme.spacing(5.5),
     "& > [data-field-grip], & > [data-field-actions] .MuiIconButton-root": { minBlockSize: 44 },
+    "@container (max-width: 21rem)": {
+      gridTemplateColumns: "var(--field-grip-size) minmax(0, 1.4fr) minmax(0, 1fr)",
+      "& > [data-field-actions]": { gridColumn: "2 / -1" },
+    },
   },
 }));
 

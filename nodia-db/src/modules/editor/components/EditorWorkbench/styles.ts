@@ -123,7 +123,7 @@ export const Inspector = styled("aside")(({ theme }) => ({
   flexDirection: "column",
   minInlineSize: 0,
   minBlockSize: 0,
-  inlineSize: "clamp(16.5rem, 24vw, 22rem)",
+  inlineSize: "clamp(17.5rem, 26vw, 24rem)",
   border: `1px solid ${theme.palette.divider}`,
   borderRadius: editorialBorderRadius,
   backgroundColor: theme.palette.background.paper,
@@ -133,6 +133,7 @@ export const Inspector = styled("aside")(({ theme }) => ({
 export const InspectorHeading = styled("div")(({ theme }) => ({
   display: "flex",
   flex: "0 0 auto",
+  minBlockSize: theme.spacing(6),
   alignItems: "center",
   justifyContent: "space-between",
   gap: theme.spacing(1),

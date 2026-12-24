@@ -41,6 +41,7 @@ type CanvasNodesProps = {
   selected: boolean;
   overview: boolean;
   tool: NonNullable<CanvasOptions["tool"]>;
+  presenting: boolean;
   options?: CanvasOptions;
   moveHintId?: string;
   linkedField?: CanvasField | null;
@@ -167,7 +168,7 @@ const fieldTooltipSlots: TooltipProps["slotProps"] = {
 };
 
 export function CanvasNodes({
-  node, bounds, selected, overview, tool, options, moveHintId, linkedField, showLinkTargets, linkDragging, foreignKeys,
+  node, bounds, selected, overview, tool, presenting, options, moveHintId, linkedField, showLinkTargets, linkDragging, foreignKeys,
   onSelect, onBeginMove, onBeginResize, onBeginLink,
   onLinkClick, onMove, onResize, onOpen, onToggleLock, onToggleCollapse, onDuplicate, onRemove,
 }: CanvasNodesProps) {
@@ -182,8 +183,8 @@ export function CanvasNodes({
     "--diagram-node-color": safeCanvasColor(node.color) ?? theme.palette.primary.main,
   } as CSSProperties;
   const canMove = !node.locked && tool !== "link";
-  const canResize = canMove && node.kind !== "view";
-  const canMoveWithKeys = canMove && Boolean(moveHintId);
+  const canResize = !presenting && canMove && node.kind !== "view";
+  const canMoveWithKeys = !presenting && canMove && Boolean(moveHintId);
   const showDataTypes = options?.showDataTypes ?? true;
   const showFieldSummary = options?.showFieldSummary ?? true;
   const showComments = options?.showComments ?? false;

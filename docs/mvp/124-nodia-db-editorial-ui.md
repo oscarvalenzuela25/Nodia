@@ -278,6 +278,11 @@ usa una hoja inferior hasta 599 px. Desde 600 px, Estructura se acopla
 junto al lienzo. La misma instancia del panel conserva búsqueda,
 selección de texto, scroll y edición DBML durante el traslado. La
 hoja móvil libera el bloqueo de scroll al acoplarse o cerrarse.
+El botón del lienzo colapsa el panel persistente cuando la barra de
+herramientas está visible. La hoja móvil mantiene su acción Cerrar.
+En la edición de una tabla, alinear tirador, nombre, tipo y acciones en
+una fila. En un contenedor táctil estrecho, permitir que las acciones
+pasen debajo para conservar objetivos de 44 px.
 Biblioteca desplaza su lista entre la búsqueda y el pie. Al abrir
 un formulario desde Biblioteca, la capa superior aplica el fondo
 atenuado. Los dos paneles aprovechan el viewport visual con teclado.
@@ -463,7 +468,7 @@ Contrastar los estados del menú con las [opciones del editor](../../nodia-db/sr
 | Archivo | Separar Guardar, Guardar copia, Descargar y Detalles de Importar, Exportar y Generar datos. Comprobar disponibilidad en documento limpio, sucio y ocupado. Alinear descripciones y atajo. |
 | Añadir | Revisar Relación sin campos, Vista sin tablas, Nota, Área, Enum y Tipo según dialecto. Contrastar estado deshabilitado y ausencia legítima. |
 | Más | Agrupar Motor, Detectar, Ordenar, Opciones, Catálogo, Problemas, Historial y Recorrido. Separar Duplicar, Copiar, Cortar, Pegar, Borrar y Pantalla completa. Probar selección vacía, permiso de portapapeles denegado y pantalla completa no disponible. |
-| [Vista](../../nodia-db/src/modules/workspace/pages/WorkspacePage/PresentationMenu.tsx) | Probar portada normal y sin cabecera, menú flotante del editor y salida visible de presentación. Verificar `presentation=true`, `hideHeader`, `hideSidebar` y `hideToolbar` con `true` y `force`. Conservar restricciones de [visibilidad](../../nodia-db/src/routes/workspacePresentation.ts), otros parámetros y foco al volver. |
+| [Vista](../../nodia-db/src/modules/workspace/pages/WorkspacePage/PresentationMenu.tsx) | Probar portada normal y sin cabecera, menú flotante del editor y salida visible de presentación. En Presentación, probar desplazamiento, zoom y ajuste con el panel de edición oculto. Verificar `presentation=true`, `hideHeader`, `hideSidebar` y `hideToolbar` con `true` y `force`. Conservar restricciones de [visibilidad](../../nodia-db/src/routes/workspacePresentation.ts), otros parámetros y foco al volver. |
 | Buscar | Foco en el input y lista en portal, límites de ventana a 390 y 1573 px. Buscar entidad y columna, omitir tablas ocultas y sus campos, conservar máximo de 30 resultados y probar texto sin coincidencias, flechas, Enter y Escape. Comprobar centrado y selección. |
 | Motor y detección | Mostrar cambios, limitaciones y diagnóstico antes de aplicar. Cancelar y comprobar el documento. Confirmar detección dos veces sin duplicar relaciones. Ordenar, deshacer y cotejar coordenadas. |
 | Opciones | Agrupar snap, cuadrícula, multiselección, ancho y estilo de conector. Revisar comentarios, tipos, cardinalidades, etiquetas, coordenadas, resumen y modo estricto. Probar límites de ancho, cancelar y reabrir. |

@@ -5,6 +5,32 @@ import { createNodiaTheme } from "@nodia/ui-preferences/theme";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
+import EditorialTextField from "../../components/EditorialTextField";
+
+it("keeps an empty field label legible and highlights its notched border on focus", async () => {
+  const user = userEvent.setup();
+  const theme = createNodiaTheme("nodia", "dark", "ltr", { editorial: true });
+  render(
+    <ThemeProvider theme={theme}>
+      <EditorialTextField type="search" label="Search diagrams" />
+      <Button>Next</Button>
+    </ThemeProvider>,
+  );
+  const input = screen.getByRole("searchbox", { name: "Search diagrams" }) as HTMLInputElement;
+  const label = input.labels?.item(0);
+  const outline = input.closest(".MuiOutlinedInput-root")?.querySelector("fieldset");
+
+  await user.tab();
+  expect(input).toHaveFocus();
+  expect(outline).toHaveStyle({ borderWidth: "2px" });
+  expect(input.closest(".MuiOutlinedInput-root")).not.toHaveStyle({ outlineStyle: "solid" });
+  await user.tab();
+  expect(screen.getByRole("button", { name: "Next" })).toHaveFocus();
+  expect(label).toBeVisible();
+  expect(label).toHaveAttribute("data-shrink", "true");
+  expect(label).toHaveStyle({ color: theme.palette.text.primary });
+  expect(outline).toHaveStyle({ borderWidth: "1px" });
+});
 
 it("gives standard editorial buttons square corners and preserves the appearance controls", async () => {
   const user = userEvent.setup();
