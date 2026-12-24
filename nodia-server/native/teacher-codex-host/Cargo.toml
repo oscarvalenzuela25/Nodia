@@ -20,7 +20,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "signal", "time"] }
 futures = { version = "0.3", optional = true }
 async-stream = { version = "0.3", optional = true }
-toml = { version = "0.9", optional = true }
+toml = { version = "1.0", optional = true }
 # Exact commit behind the annotated upstream rust-v0.161.0 release tag.
 codex-core = { git = "https://github.com/openai/codex", rev = "979011409de0a60b52f179721948e65531d26144", optional = true }
 codex-config = { git = "https://github.com/openai/codex", rev = "979011409de0a60b52f179721948e65531d26144", optional = true }
