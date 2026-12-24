@@ -3,8 +3,8 @@
 **Ajustes IA · rotación de modelos Agentic, 2026-12-24.** Una
 migración sustituye Hydrogen por Helium en el catálogo y las
 preferencias de las conexiones existentes. Codex queda configurado
-con Terra y Sol 6.2. Pasaron la inferencia de Helium Medio en
-Antigravity CLI y la observación del modelo en el SDK del piloto.
+con Terra y Sol 6.2. Helium Medio completó un turno de Nodia en
+el piloto SDK y conservó el resultado al reabrirlo.
 [Contrato](ai-provider-feature-contract.md#rotación-del-catálogo-agentic--2026-12-24) ·
 [QA](../evidence/gemini-helium-agentic-20261224.md).
 

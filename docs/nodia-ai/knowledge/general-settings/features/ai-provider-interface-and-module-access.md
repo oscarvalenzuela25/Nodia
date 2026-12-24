@@ -75,7 +75,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-11-14",
+    "checked_on": "2026-12-24",
     "evidence_paths": [
       "docs/mvp/ai-provider-feature-contract.md",
       "docs/evidence/model-selector-residual-audit-20261114.md",

@@ -37,3 +37,22 @@ El principal y la lista permitida pasaron de `gemini-4-hydrogen-medium`
 a `gemini-helium-medium`. La selección conservó Medio y el ID
 anterior salió de la lista. Esta prueba usó el build anterior al
 ajuste de precedencia de preferencias de Codex.
+
+## Chat real de Nodia en la VM de laboratorio
+
+El clon ejecutó API y worker del piloto `cecdc07476f3`. La ruta
+`/nodia-ai/connections` mostró Helium Medio y excluyó Hydrogen.
+La elegibilidad confirmó la conexión aislada, modo Agentic,
+`gemini-helium-medium` y nivel `medium`.
+
+El chat envió una sola solicitud sintética por el SDK. El modelo
+respondió con `NODIA-QA-731` en 50,592 s. El trabajo quedó en
+`done`, el intento en `closed` y su resultado remoto en
+`completed`. La prueba terminal versión 4 y el ACK quedaron
+guardados y el slot del SDK quedó libre. Al reabrir, Nodia
+conservó el resultado y los contadores. El recorrido cubrió
+texto y cierre, con cero llamadas a herramientas y cero RPC MCP.
+La sesión de prueba se revocó.
+
+- Run `4cbda6ec-ffb6-47df-8330-66c7b26551ad`.
+- Intento `38d1a539-7463-4f40-b351-fac39e360949`.
