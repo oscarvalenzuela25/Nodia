@@ -43,6 +43,89 @@ function check(value, message) {
 }
 const noCache = { async delByPattern() {} };
 
+async function verifyAgenticModelRotation(db) {
+  const { RotateCuratedAgenticModels1794610000000: Rotation } =
+    await import('../dist/migrations/1794610000000-RotateCuratedAgenticModels.js');
+  const runner = db.createQueryRunner();
+  await runner.connect();
+  await runner.startTransaction();
+  try {
+    const helium = 'gemini-helium-medium';
+    const hydrogen = 'gemini-4-hydrogen-medium';
+    const neon = 'gemini-4-neon-medium';
+    const luna = 'gpt-6-luna';
+    const oldSol = 'gpt-6.1-sol';
+    const terra = 'gpt-6.1-terra';
+    const sol = 'gpt-6.2-sol';
+    const api = { selected_model: 'fixture-api-selection', fixture: true };
+    const rows = [
+      ['gemini', 'agentic', { api_key: api, agentic: {
+        allowed_model_ids: [hydrogen, neon, helium],
+        selected_model: hydrogen, ocr_focus_model: hydrogen,
+        available_models: [{ id: hydrogen, capabilities: ['old-capability'] }, { id: neon }],
+        thinking_level: 'medium', thinking_levels: { [hydrogen]: 'medium', [neon]: 'medium' },
+      } }],
+      ['openai', 'agentic', { agentic: {
+        selected_model: oldSol, ocr_model: luna,
+        available_models: [{ id: luna }, { id: terra }, { id: oldSol }, {
+          id: sol, supportedReasoningEfforts: ['medium', 'high'],
+        }],
+        thinking_level: 'medium', thinking_levels: { [sol]: 'high', [luna]: 'low' },
+      } }],
+      ['openai', 'agentic', { agentic: {
+        selected_model: oldSol,
+        available_models: [{ id: sol, supportedReasoningEfforts: ['medium', 'high'] }],
+        thinking_level: 'high', thinking_levels: { [sol]: null },
+      } }],
+      ['openai', 'agentic', { agentic: {
+        selected_model: oldSol,
+        available_models: [{ id: sol, supportedReasoningEfforts: ['medium', 'high'] }],
+        thinking_level: 'high', thinking_levels: { [oldSol]: 'medium' },
+      } }],
+      ['gemini', 'api_key', api],
+    ];
+    for (const [key] of rows) {
+      await runner.query(`INSERT INTO ai_provider_catalog (key, name)
+        VALUES ($1, $1) ON CONFLICT (key) DO NOTHING`, [key]);
+    }
+    const names = rows.map(([key, mode], index) => `fixture-rotation-${key}-${mode}-${index}`);
+    for (const [index, [key, mode, fields]] of rows.entries()) {
+      await runner.query(`INSERT INTO ai_providers (catalog_id, name, default_mode, use_agentic, use_api_key, fields)
+        SELECT id, $2, $3, $4, $5, $6::jsonb FROM ai_provider_catalog WHERE key = $1`,
+      [key, names[index], mode, mode === 'agentic', mode === 'api_key', JSON.stringify(fields)]);
+    }
+    const snapshot = () => runner.query(`SELECT fields FROM ai_providers WHERE name = ANY($1::text[]) ORDER BY id`, [names]);
+    const rotation = new Rotation();
+    await rotation.up(runner);
+    const rotated = await snapshot();
+    const [gemini, gpt, explicitNull, priorEffort, apiOnly] = rotated.map(row => row.fields);
+    assert.deepEqual(gemini.agentic.allowed_model_ids, [helium, neon]);
+    assert.equal(gemini.agentic.selected_model, helium);
+    assert.equal(gemini.agentic.ocr_focus_model, null);
+    assert.deepEqual(gemini.agentic.thinking_levels, { [neon]: 'medium', [helium]: 'medium' });
+    assert.deepEqual(gemini.agentic.available_models.find(model => model.id === helium),
+      { id: helium, name: 'Gemini Helium (Medium)', displayName: 'Gemini Helium (Medium)' });
+    assert.equal(gemini.agentic.available_models.some(model => model.id === hydrogen), false);
+    assert.deepEqual(gemini.api_key, api);
+    assert.deepEqual(apiOnly, api);
+    assert.deepEqual(gpt.agentic.allowed_model_ids, [terra, sol]);
+    assert.deepEqual(gpt.agentic.available_models.map(model => model.id), [terra, sol]);
+    assert.equal(gpt.agentic.selected_model, sol);
+    assert.equal(gpt.agentic.thinking_level, 'high');
+    assert.equal(gpt.agentic.ocr_model, null);
+    assert.deepEqual(explicitNull.agentic.thinking_levels, { [sol]: null });
+    assert.equal(Object.hasOwn(explicitNull.agentic, 'thinking_level'), false);
+    assert.equal(priorEffort.agentic.thinking_level, 'medium');
+    assert.deepEqual(priorEffort.agentic.thinking_levels, { [sol]: 'medium' });
+    await rotation.up(runner);
+    assert.deepEqual(await snapshot(), rotated);
+    check(true, 'Agentic model rotation keeps modes independent and is idempotent on existing rows');
+  } finally {
+    await runner.rollbackTransaction();
+    await runner.release();
+  }
+}
+
 try {
   docker(
     'run',
@@ -106,6 +189,7 @@ try {
     (await db.runMigrations()).length === 0,
     'A repeated migration run is inert',
   );
+  await verifyAgenticModelRotation(db);
   // Exercise alias expansion against legacy rows in a separate role/database,
   // reusing only this fixture's owned disposable PostgreSQL container.
   const { verifyProductAliases } = await import('./product-alias.integration.mjs');

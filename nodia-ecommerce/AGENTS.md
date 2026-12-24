@@ -6,6 +6,13 @@ pendiente del [índice de ejecución](../docs/features/nodia-ecommerce/implement
 y contrastar sus contratos con Server. Registrar decisiones,
 verificaciones y pendientes en la documentación del ticket.
 
+Consultar [StyleDesign.md](../StyleDesign.md) en cada cambio frontend.
+Aplicar sus pautas de interacción y QA dentro del
+[contrato visual de la vitrina](../docs/features/nodia-ecommerce/implementation/storefront-design.md)
+y las reglas de Client en el panel privado. La adopción editorial de
+Ecommerce del [Plan 125](../docs/mvp/125-nodia-client-editorial-ui.md)
+queda aplazada.
+
 ## Alcance de cada aplicación
 
 - `nodia-ecommerce` sirve la vitrina pública. EC-F1-01 crea el paquete

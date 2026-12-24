@@ -2,8 +2,9 @@
 
 ## Diseño editorial obligatorio
 
-Aplicar el [Plan 124](../docs/mvp/124-nodia-db-editorial-ui.md) a todo
-desarrollo frontend del editor, incluidos nuevos componentes y correcciones.
+Aplicar [StyleDesign.md](../StyleDesign.md) y el
+[Plan 124](../docs/mvp/124-nodia-db-editorial-ui.md) a todo desarrollo
+frontend del editor, incluidos nuevos componentes y correcciones.
 
 1. Contrastar la superficie actual con [Casos de estudio](https://portfolio.nodia-tools.cv/).
    Alinear títulos condensados, divisores finos y campos sobre el preset

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   filterAgenticModels,
+  isAgenticModelAllowed,
   refreshAgenticModelMetadata,
+  restrictAgenticModelFields,
 } from './agentic-model-policy.helper.js';
 
 describe('Agentic catalog policy', () => {
@@ -33,5 +35,25 @@ describe('Agentic catalog policy', () => {
     const live = [approved, similarlyNamed, legacy];
     expect(refreshAgenticModelMetadata({ ...allowed, available_models: stored }, live)).toEqual([approved, currentlyAbsent]);
     expect(refreshAgenticModelMetadata({ ...allowed, available_models: [] }, live)).toEqual([]);
+  });
+
+  it('retires exact IDs while leaving uncurated discovery open for other models', () => {
+    const retired = { id: 'fixture-retired' };
+    const fields = {
+      retired_model_ids: [retired.id],
+      available_models: [retired, approved],
+      selected_model: retired.id,
+      thinking_levels: { [retired.id]: 'medium', [approved.id]: 'high' },
+    };
+    const live = [retired, approved, similarlyNamed];
+    expect(filterAgenticModels(fields, live)).toEqual([approved, similarlyNamed]);
+    expect(refreshAgenticModelMetadata(fields, live)).toEqual([approved, similarlyNamed]);
+    expect(isAgenticModelAllowed(fields, retired.id)).toBe(false);
+    expect(restrictAgenticModelFields(fields)).toEqual({
+      retired_model_ids: [retired.id],
+      available_models: [approved],
+      thinking_levels: { [approved.id]: 'high' },
+    });
+    expect(filterAgenticModels({ ...fields, allowed_model_ids: [retired.id] }, live)).toEqual([]);
   });
 });
