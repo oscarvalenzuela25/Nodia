@@ -26,6 +26,22 @@
 
 ## Cobertura por proveedor
 
+### Rotación Hydrogen a Helium
+
+Ejecutar PROV-02 con una conexión Gemini Agentic de laboratorio que
+tuviera Hydrogen activo y principal. Aplicar la migración, sincronizar
+y reabrir Ajustes. Confirmar que los IDs exactos de Helium aparecen
+cuando el catálogo vivo los anuncia, que Hydrogen queda excluido
+y que se conserva el nivel asociado a la nueva variante. Comprobar
+una conexión con Neon o Carbon como principal y un selector que
+reciba una selección Hydrogen histórica. La versión API key de la
+conexión tiene su propio catálogo.
+
+Para PROV-06 usar Helium Medio con un mensaje sintético y registrar
+el ID, la variante, el terminal y la reapertura. Separar los
+resultados de CLI de los obtenidos por las rutas de Nodia.
+[Evidencia de esta ronda](../evidence/gemini-helium-agentic-20261224.md).
+
 El inventario observado del entorno determina las filas de esta suite.
 Una propuesta, una entrada de catálogo y una integración adoptada tienen
 evidencias distintas. Consulta OpenCode y FreeLLMAPI en sus planes y usa

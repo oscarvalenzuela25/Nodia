@@ -6,6 +6,34 @@ la distinción entre soporte de herramientas y MCP, y la recuperación de
 intentos históricos tienen [verificación específica](../QA/gemini-agentic-tool-calling.md).
 El contrato operativo de abajo conserva su alcance vigente.
 
+## Rotación del catálogo Agentic — 2026-12-24
+
+La migración `1794610000000` actualiza las conexiones Agentic existentes
+de Gemini y Codex. Gemini sustituye las variantes de Hydrogen por las
+variantes correspondientes de **Gemini Helium**. Si Hydrogen era el
+principal, Helium toma ese rol con la variante de razonamiento
+correspondiente. Las selecciones de Neon y Carbon se conservan.
+Los IDs se comprobaron con el [catálogo de Antigravity](https://antigravity.google/docs/cli/headless/#select-a-model-effort-or-agent).
+
+En las conexiones Codex se permiten **GPT-6.1 Terra** y **GPT-6.2 Sol**.
+Si Luna o GPT-6.1 Sol eran el principal, queda configurado GPT-6.2 Sol.
+Se limpian las asignaciones OCR retiradas. Para reutilizar ese rol se
+elige un modelo compatible con el propósito.
+
+Los IDs retirados se excluyen de descubrimiento, sincronización y
+configuración de esas conexiones. Las variantes activadas y su
+selección se guardan por conexión. El descubrimiento vivo sigue
+comprobando disponibilidad antes de ejecutar. Un formulario abierto
+antes de la rotación debe elegir un modelo vigente antes de volver
+a guardar un rol retirado. API key conserva
+su propia configuración. Las conversaciones, sesiones y recibos
+históricos mantienen la identidad de su selección. Cuando esa
+selección ya no está disponible, la siguiente ejecución exige
+elegir una opción compatible.
+
+[QA de la rotación](../evidence/gemini-helium-agentic-20261224.md) ·
+[Ficha de Ajustes IA](../nodia-ai/knowledge/general-settings/features/ai-provider-interface-and-module-access.md#rotación-del-catálogo-agentic--2026-12-24).
+
 ## Actividad y proveedor predeterminado — 2026-11-30
 
 En Ajustes IA, cada conexión tiene un interruptor **Activo / Inactivo**.

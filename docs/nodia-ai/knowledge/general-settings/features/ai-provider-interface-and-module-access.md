@@ -4,7 +4,7 @@
   "document_id": "general-settings.ai-provider-interface-and-module-access",
   "product_id": "general-settings",
   "kind": "feature",
-  "revision": 6,
+  "revision": 7,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -68,6 +68,10 @@
     {
       "path": "nodia-server/src/migrations/1794020000000-ExpandGeminiAgenticModelCatalog.ts",
       "kind": "implementation"
+    },
+    {
+      "path": "nodia-server/src/migrations/1794610000000-RotateCuratedAgenticModels.ts",
+      "kind": "implementation"
     }
   ],
   "verification": {
@@ -76,7 +80,8 @@
       "docs/mvp/ai-provider-feature-contract.md",
       "docs/evidence/model-selector-residual-audit-20261114.md",
       "docs/evidence/teacher-ai-selection-first-generation-20261114.md",
-      "docs/evidence/nodia-ai-chat-space-gpt-selection-20261114.md"
+      "docs/evidence/nodia-ai-chat-space-gpt-selection-20261114.md",
+      "docs/evidence/gemini-helium-agentic-20261224.md"
     ],
     "notes": "Build Server, autorización60, HTTP74 y API249 correctos; HTTP con fronteras sintéticas de sesión/persistencia. build/lint Client, ProviderDetail38/helper5 y QA visual correctos; suite global Client consolidada: 2812 casos/349 archivos, dos fixtures de Home corregidos y revalidados; ProviderDetail38 separado; sin publicación, inferencia real ni causa productiva de acceso probada. Continuación local2026-11-14: razonamiento recuperable desde catálogo real por conexión, metadatos advisory preservados, alta y navegación corregidas. Decisión funcional explícita: Teacher permite primera generación sin canary previo; conserva selección exacta, disponibilidad no generativa, autoridad, presupuesto y recuperación. Sin despliegue, inferencia real o publicación de este lote."
   },
@@ -85,6 +90,16 @@
 ---
 
 # Interfaz de proveedores, variantes y acceso a NodiaAI
+
+## Rotación del catálogo Agentic — 2026-12-24
+
+En la configuración de las conexiones existentes, Gemini Helium
+sustituye a Hydrogen con las variantes comprobadas de Antigravity.
+Codex conserva GPT-6.1 Terra y GPT-6.2 Sol. El principal pasa a su
+sucesor cuando apunta a un modelo retirado. El catálogo vivo
+determina si puede seleccionarse o ejecutarse por esa conexión.
+Los historiales conservan los IDs de ejecución originales.
+[Contrato de rotación](../../../../mvp/ai-provider-feature-contract.md#rotación-del-catálogo-agentic--2026-12-24).
 
 ## Actividad y proveedor predeterminado — 2026-11-30
 

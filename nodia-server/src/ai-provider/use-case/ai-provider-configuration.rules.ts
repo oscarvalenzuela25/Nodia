@@ -4,7 +4,7 @@ import type { UpdateAiProviderDto } from '../dto/update-ai-provider.dto.js';
 import type { AiProvider } from '../entities/ai-provider.entity.js';
 import type { AiProviderCatalog } from '../entities/ai-provider-catalog.entity.js';
 import {
-  allowedAgenticModelIds,
+  hasAgenticModelPolicy,
   parseAgenticAllowedModelIds,
   restrictAgenticModelFields,
 } from '../helpers/agentic-model-policy.helper.js';
@@ -25,8 +25,8 @@ function validateFields(value: Record<string, unknown> | undefined): void {
   )
     throw new BadRequestException('ai_provider:retired_mode');
   const agentic = value.agentic;
-  if (isRecord(agentic) && Object.hasOwn(agentic, 'allowed_model_ids')
-    && !parseAgenticAllowedModelIds(agentic.allowed_model_ids))
+  if (isRecord(agentic) && ['allowed_model_ids', 'retired_model_ids'].some(key =>
+    Object.hasOwn(agentic, key) && !parseAgenticAllowedModelIds(agentic[key])))
     throw new BadRequestException('ai_provider:invalid_configuration');
 }
 
@@ -36,10 +36,9 @@ function restrictConfiguredModels(
 ): Record<string, unknown> {
   const agentic = fields.agentic;
   if (!isRecord(agentic)) return fields;
-  const allowed = allowedAgenticModelIds(agentic);
-  if (!allowed) return fields;
-  const result = mode === 'api_key' ? fields : restrictAgenticModelFields(fields, allowed);
-  return { ...result, agentic: restrictAgenticModelFields(agentic, allowed) };
+  if (!hasAgenticModelPolicy(agentic)) return fields;
+  const result = mode === 'api_key' ? fields : restrictAgenticModelFields(fields, agentic);
+  return { ...result, agentic: restrictAgenticModelFields(agentic) };
 }
 export function validateAiProviderCatalogPolicy(
   _key: string,
@@ -165,8 +164,15 @@ export function resolveAiProviderUpdate(
   if (dto.is_active === false) result.is_default = false;
   if (dto.fields !== undefined) {
     const previous: Record<string, unknown> = { ...existing.fields };
-    if (allowedAgenticModelIds(previous.agentic) && Object.hasOwn(dto.fields, 'agentic')
+    if (hasAgenticModelPolicy(previous.agentic) && Object.hasOwn(dto.fields, 'agentic')
       && !isRecord(dto.fields.agentic))
+      throw new BadRequestException('ai_provider:invalid_configuration');
+    const retired = isRecord(previous.agentic)
+      ? parseAgenticAllowedModelIds(previous.agentic.retired_model_ids) : null;
+    const agenticPatch = isRecord(dto.fields.agentic) ? dto.fields.agentic
+      : (result.default_mode ?? existing.default_mode) === 'agentic' ? dto.fields : {};
+    if (retired && ['selected_model', 'ocr_model', 'ocr_focus_model', 'model', 'chat_model', 'default_model']
+      .some(key => typeof agenticPatch[key] === 'string' && retired.has(agenticPatch[key])))
       throw new BadRequestException('ai_provider:invalid_configuration');
     const hasScoped = modes.some((mode) => previous[mode]);
     const introduces = modes.some((mode) => dto.fields?.[mode]);
@@ -201,6 +207,8 @@ export function resolveAiProviderUpdate(
         !Array.isArray(old)
       ) {
         const merged: Record<string, unknown> = { ...old, ...patch };
+        if (mode === 'agentic' && Object.hasOwn(old, 'retired_model_ids'))
+          merged.retired_model_ids = (old as Record<string, unknown>).retired_model_ids;
         const levels = (patch as Record<string, unknown>).thinking_levels,
           oldLevels = (old as Record<string, unknown>).thinking_levels;
         if (

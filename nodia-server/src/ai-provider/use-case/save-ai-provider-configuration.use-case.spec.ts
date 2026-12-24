@@ -172,6 +172,20 @@ describe('SaveAiProviderConfigurationUseCase', () => {
     }
     expect(f.providerRepo.save).not.toHaveBeenCalled();
   });
+  it('preserves the retired-model policy and rejects a stale principal selection', async () => {
+    const f = fixture();
+    f.existing.fields.agentic.retired_model_ids = ['fixture-retired'];
+    await expect(f.uc.execute(f.existing.id, {
+      fields: { agentic: { retired_model_ids: [], selected_model: 'fixture-retired' } },
+    }, f.actor)).rejects.toThrow('ai_provider:invalid_configuration');
+    expect(f.providerRepo.save).not.toHaveBeenCalled();
+    await f.uc.execute(f.existing.id, {
+      fields: { agentic: { retired_model_ids: [], selected_model: 'synthetic-model' } },
+    }, f.actor);
+    expect(f.existing.fields.agentic).toMatchObject({
+      retired_model_ids: ['fixture-retired'], selected_model: 'synthetic-model',
+    });
+  });
   it('uses only inherited manager and does not reset authority locks/timeouts', async () => {
     const f = fixture();
     await f.uc.execute(
