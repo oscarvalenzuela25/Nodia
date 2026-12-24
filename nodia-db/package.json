@@ -30,7 +30,7 @@
     "@zip.js/zip.js": "2.27.0",
     "boneyard-js": "1.10.0",
     "driver.js": "1.14.0",
-    "i18next": "27.2.13",
+    "i18next": "27.2.15",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.93.0",
