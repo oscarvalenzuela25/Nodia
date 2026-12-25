@@ -415,6 +415,9 @@ Repetir en el mismo navegador con el mismo tema, idioma y dato sintético.
 | Botones de portada y formulario | Revisar hover y foco de teclado a 320 × 568, 390 × 675 y 1440 × 900, en ambos modos e idiomas. Abrir Crear inmediatamente después de cambiar idioma. Enviar el nombre vacío, corregir y hacer doble clic en Crear. Buscar el registro en Mis diagramas. | El pie conserva foco visible, botón principal de al menos 44 px de alto y ancho completo en móvil. El aviso queda por encima de las acciones. El error mantiene el modal y sólo queda un registro tras la creación. |
 | Iconos y tooltips | En Crear, enfocar Cerrar y pulsar Escape con la ayuda visible. Repetir desde Cerrar DBML. En un documento de prueba, enfocar el menú de fila de Mis diagramas, abrirlo y cerrar con Escape. En el lienzo, pasar por Buscar con ratón y activar Buscar y Acercar con tacto. Repetir a 320, 390, 600 y 1440 px en claro y oscuro y en ES y EN. | El primer Escape retira la ayuda con el foco en el icono. El siguiente cierra la capa. El menú devuelve el foco a su fila. Las ayudas permanecen dentro del viewport. Buscar y Acercar se activan con un toque y conservan un área de 44 × 44 px. |
 | Campos y recuperación | Abrir Editar campo. Dejar el nombre vacío, introducir un nombre largo y luego duplicado. Cambiar tamaño a 0, salir del control y enviar. Corregir en el orden de foco. Usar 0 como valor predeterminado. Pegar un comentario largo, añadir un salto con Enter y confirmar texto con IME. Aplicar y reabrir tras el autoguardado. | La ayuda y el error se asocian al control. El primer campo inválido recibe foco. El borrador mantiene valor, saltos y composición. Se persiste el cero válido. El área de texto tiene scroll local y el pie sigue alcanzable. |
+| Etiqueta y foco de Biblioteca | En Mis diagramas, enfocar Buscar diagramas vacío, escribir y borrar el filtro, y salir con Tab. Repetir en claro y oscuro. | La etiqueta permanece legible. El foco se distingue por el borde de 2 px de la muesca. El texto y el borde permanecen separados. |
+| Cierre y filas de Estructura | Abrir una tabla con varios campos en escritorio. Recorrer el tirador, nombre, tipo y tres acciones. Reordenar con teclado y deshacer. Cerrar con el botón del lienzo. Repetir el cierre en 599 px y revisar objetivos táctiles en 390 y 320 px. | El panel persistente ofrece un solo control para colapsar. El drawer conserva Cerrar y devuelve el foco. La fila se mantiene en una línea si cabe. En el ancho táctil más estrecho las acciones pasan a la segunda línea y conservan sus objetivos de 44 px. |
+| Navegación en Presentación | Entrar desde Vista con 100 y 500 tablas. Desplazar con flechas y botones, acercar y ajustar. En móvil, abrir el menú compacto de desplazamiento y elegir una dirección. Salir y volver al editor. | Solo se muestran los controles de cámara y salida. La cámara cambia y la geometría del esquema se conserva. El menú compacto devuelve el foco a su disparador. |
 | Formatos y dialectos de campos | Revisar JSON pegado con un error y corregir en el mismo campo. Importar un documento que ya contiene tamaño 0, editar otro atributo y volver a abrir el campo. Probar MAX en SQL Server y genérico. Comparar Estructura y Mis diagramas a 599 y 600 px. | El importador vuelve al textarea y conserva la entrada. El tamaño histórico permanece intacto al editar otro atributo. MAX se acepta en SQL Server. El selector de motor y los controles de texto son alcanzables con teclado y tacto. |
 | Rendimiento de edición de campo | Con 100 y 500 tablas, alternar builds y medir el clic que abre Editar campo, el envío inválido hasta el foco, una pulsación en Comentario y la confirmación corregida. Registrar cantidades visibles y zoom. | Comparación con filas y cámara equivalentes. Investigar un aumento sostenido antes de avanzar. |
 | Selects simples y múltiples | Abrir Tipo de dato con Espacio y Enter. Usar flechas, Inicio, Fin, Tab y Escape. Abrir un documento con un tipo histórico y nombres de tabla y columna largos. Elegir las columnas de un índice y las tablas de herencia fuera del orden de la lista. Guardar y reabrir. Seleccionar una tabla sin campos al añadir una relación. | El foco inicial refleja la selección. Escape cierra primero la lista y devuelve el foco al control. La opción larga envuelve dentro de la lista. Texto y marca muestran la selección. El orden se conserva tras reabrir. La lista vacía explica que faltan opciones. |
@@ -426,6 +429,22 @@ Repetir en el mismo navegador con el mismo tema, idioma y dato sintético.
 | Tiempo hasta mostrar el formulario | Alternar los builds con la portada ya lista. Enfocar Crear, pulsar Enter y medir hasta que el botón del pie esté disponible y se pinte. Hacer cinco pasadas por build y ancho. Repetir los gestos relevantes del lienzo con los fixtures de escala. | Registrar medianas y dispersión. Investigar un aumento sostenido y sus efectos antes de seguir con el componente siguiente. |
 
 [Recibo de bases y botones](../evidence/nodia-db-editorial-bases-20261222.md).
+
+**Seguimiento de QA del piloto MUI, 2026-12-24.** Se revisaron en la
+vista local los ajustes sobre la base `3b7092682`.
+Se verificaron el foco en Biblioteca, la fila en 600 y 1440 px, el
+cambio 599/600 px y el ancho táctil emulado de 320 y 390 px. Pasaron
+las 280 pruebas, lint, build y comprobación de artefactos.
+
+En Presentación, seis pulsaciones alternadas de flecha por build a
+1440 × 900, con encuadre completo y los mismos fixtures sintéticos.
+Se midió desde el envío de la tecla hasta la lectura de la nueva
+transformación. Los tiempos incluyen automatización de navegador.
+
+| Tablas | Base mediana y rango | Candidato mediana y rango |
+| --- | --- | --- |
+| 100 | 53 ms (50–60) | 50,5 ms (48–72) |
+| 500 | 93 ms (90–96) | 100,5 ms (93–142) |
 
 ## Rendimiento y evidencia
 

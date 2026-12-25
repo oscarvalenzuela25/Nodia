@@ -1,6 +1,6 @@
 import { Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
-import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
+import { editorialBorderRadius, editorialTypographyScope } from "@nodia/ui-preferences/theme";
 import { editorialActionStyle } from "../editorialActionStyle";
 
 export const DialogShell = styled(Dialog)(({ theme }) => ({
@@ -17,8 +17,6 @@ export const DialogShell = styled(Dialog)(({ theme }) => ({
     margin: "var(--dialog-top) var(--dialog-right) var(--dialog-bottom) var(--dialog-left)",
     width: "calc(100% - var(--dialog-left) - var(--dialog-right))",
     maxHeight: "calc(100% - var(--dialog-top) - var(--dialog-bottom))",
-    border: `1px solid ${theme.palette.divider}`,
-    borderRadius: theme.spacing(0.75),
     backgroundImage: "none",
     boxShadow: theme.shadows[12],
     overflow: "hidden",
@@ -131,7 +129,7 @@ export const Section = styled("div")(({ theme }) => ({
   gap: theme.spacing(1.5),
   padding: theme.spacing(1.5),
   border: `1px solid ${theme.palette.divider}`,
-  borderRadius: "0.15rem",
+  borderRadius: editorialBorderRadius,
   [theme.breakpoints.up("sm")]: { padding: theme.spacing(2) },
 }));
 

@@ -3,7 +3,7 @@ import Drawer from "@mui/material/Drawer";
 import MenuItem from "@mui/material/MenuItem";
 import { alpha, styled } from "@mui/material/styles";
 import { iconActionStyle } from "../../../../components/ActionIconButton";
-import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
+import { editorialBorderRadius, editorialTypographyScope } from "@nodia/ui-preferences/theme";
 
 export const Workbench = styled("section")(({ theme }) => ({
   minInlineSize: 0,
@@ -123,9 +123,9 @@ export const Inspector = styled("aside")(({ theme }) => ({
   flexDirection: "column",
   minInlineSize: 0,
   minBlockSize: 0,
-  inlineSize: "clamp(16.5rem, 24vw, 22rem)",
+  inlineSize: "clamp(17.5rem, 26vw, 24rem)",
   border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(0.75),
+  borderRadius: editorialBorderRadius,
   backgroundColor: theme.palette.background.paper,
   "&[data-code=true]": { inlineSize: "clamp(17.5rem, 34vw, 30rem)" },
 }));
@@ -133,12 +133,13 @@ export const Inspector = styled("aside")(({ theme }) => ({
 export const InspectorHeading = styled("div")(({ theme }) => ({
   display: "flex",
   flex: "0 0 auto",
+  minBlockSize: theme.spacing(6),
   alignItems: "center",
   justifyContent: "space-between",
   gap: theme.spacing(1),
   padding: theme.spacing(0.25, 1.5),
   borderBlockEnd: `1px solid ${theme.palette.divider}`,
-  "& .MuiButton-root": { minBlockSize: 44, borderRadius: "0.15rem" },
+  "& .MuiButton-root": { minBlockSize: 44 },
 }));
 
 export const StructureDrawer = styled(Drawer)(({ theme }) => ({
@@ -156,7 +157,6 @@ export const StructureDrawer = styled(Drawer)(({ theme }) => ({
     paddingInlineEnd: "env(safe-area-inset-right, 0px)",
     paddingBlockEnd: "env(safe-area-inset-bottom, 0px)",
     borderBlockStart: `1px solid ${theme.palette.divider}`,
-    borderRadius: `${theme.spacing(0.75)} ${theme.spacing(0.75)} 0 0`,
     backgroundColor: theme.palette.background.paper,
     backgroundImage: "none",
     overflow: "hidden",

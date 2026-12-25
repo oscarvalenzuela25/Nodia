@@ -1,7 +1,7 @@
 # Plan 125 — Interfaz editorial de Nodia
 
 **Estado** · Especificación para revisión. Implementación y QA de producto pendientes.
-Inventario de `origin/development` en `b5204b25d`. Alcance de [Client](../../nodia-client/AGENTS.md).
+Inventario de `origin/development` en `b5204b25d`. Alcance de [Client](../../nodia-client/AGENTS.md) y su [StyleDesign](../../nodia-client/StyleDesign.md).
 El [piloto de DB](124-nodia-db-editorial-ui.md) valida primero las decisiones compartidas.
 Registrar sus resultados y verificar ambos consumidores antes de activar el tema en Client.
 
@@ -57,7 +57,7 @@ Partir de [componentes](../../nodia-client/src/components), [inputs](../../nodia
 
 | Pieza | Acabado y comportamiento | Prueba de salida |
 | --- | --- | --- |
-| Botón primario, secundario y de texto | Una acción principal por contexto. Alinear cajas, icono y texto. Reservar ancho para el progreso. Separar opciones destructivas con una regla y nombrar el efecto. | Enviar con Enter y doble clic durante espera. Observar un solo efecto. Comprobar que «Guardar» y su traducción no mueven el pie al bloquearse. |
+| Botón primario, secundario y de texto | Adoptar el radio de 0 de `MuiButton` en el tema del ámbito migrado según §2.4. Una acción principal por contexto. Alinear cajas, icono y texto. Reservar ancho para el progreso. Separar opciones destructivas con una regla y nombrar el efecto. | Comprobar el radio en estados normales y ocupados, incluidos los diálogos. Enviar con Enter y doble clic durante espera. Observar un solo efecto. Comprobar que «Guardar» y su traducción no mueven el pie al bloquearse. |
 | Botón de icono y ayuda | Nombre accesible que incluya el texto visible cuando exista. Tooltip por foco y puntero, cierre con Escape. Usar `MenuWithHelp` y `MenuItemWithHelp` en sus consumidores. | Recorrer con Tab y flechas, activar por teclado, tocar en móvil y verificar retorno al disparador. La ayuda no tapa la opción contigua. |
 | `TextInput` | Etiqueta persistente y requisito junto a ella. Borde estable, adornos alineados, un único padding en multilínea. Error asociado y ayuda debajo. | Vacío, valor largo, acentos, pegado, autocompletado y error tras interacción. No enviar durante composición IME. Preservar selección al actualizar otro campo. |
 | `TranslationInput` | Distinguir idioma de edición e idioma de la aplicación. Mantener visible la variante con error y el vínculo con el campo. | Cambiar idioma en un registro con traducciones incompletas. Verificar que no se sustituya una variante por otra. |
@@ -76,6 +76,35 @@ Partir de [componentes](../../nodia-client/src/components), [inputs](../../nodia
 | Tabla, `MobileRecordCard` y paginado | Alinear celdas, cabecera y acciones. Mínimo 650 px y scroll local en tabla, paginado fuera. Tarjetas en xs según §9.6 y excepciones del módulo. | Cambiar entre 599 y 600 px desde página intermedia con filtro. Una sola consulta y representación activa. Abrir acciones sin activar la fila. |
 | Carga, vacío y error | Boneyard en primera carga informativa con geometría equivalente. Con datos previos, progreso discreto. Controles ocupados deshabilitados. Vacío explica la acción posible y error conserva contexto con `QueryErrorAlert` o alerta equivalente. | Distinguir sin registros, cero coincidencias y fallo de lectura. Reintentar sin perder valores. Mantener inputs vacíos sin mensajes de listado. |
 | Feedback y escritura | Usar una sola notificación Sileo traducida ES/EN por resultado. Error HTTP con mensaje permitido del servidor o `core:server_error_toast`. Asociar validación al campo. | Fallo de escritura conserva editor, valores y foco. Cierre automático tras éxito confirmado. Probar revalidación y operación pendiente sin envío duplicado. |
+
+<a id="client-mui"></a>
+
+### 2.4 Adopción de overrides de MUI
+
+Usar el [inventario del paquete UI validado primero en
+DB](../../packages/nodia-ui-preferences/StyleDesign.md#inventario-mui-editorial)
+dentro del bloque que adopta el diseño. Componer el tema con la fábrica
+compartida y la opción editorial en el ámbito migrado. La opción activa
+el inventario completo, así que recorrer los tres grupos en el orden
+indicado antes de activar el perfil en cada sección. Conservar la
+paleta, el modo y la dirección activos. Revisar los estilos locales que
+redefinan la misma decisión y mantener las excepciones funcionales
+documentadas.
+
+1. **Acciones.** Adoptar primero el `MuiButton` cuadrado. Verificar
+   variantes, acciones principales por contexto, bloqueo, espera y
+   alineación en móvil y escritorio.
+2. **Capas.** Adoptar diálogos con borde, cajones, menús, popovers y
+   autocompletados. Comprobar el radio y el borde computados, incluso en
+   portales. Conservar foco, cierre, ancla, scroll y retorno al disparador.
+3. **Formularios y feedback.** Adoptar campos con contorno y alertas.
+   Probar validación, estados pendientes y recuperación. Evaluar
+   `MuiPaper` y `MuiCard` genéricos por superficie.
+
+Comparar la barra superior y sus menús de preferencias con el build
+base. Repetir el contraste en una ruta pendiente y en Ecommerce, que
+conservan el tema vigente de su ámbito. Registrar la comprobación antes
+de activar el tema en otra superficie.
 
 <a id="inicio"></a>
 

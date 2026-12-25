@@ -35,7 +35,7 @@ type CanvasDockProps = {
   onPan(direction: Point): void;
   onMoveSelection?(direction: Point): void;
   onZoom(step: number): void;
-  onFit(): void;
+  onFit?(): void;
   onReset(): void;
   onSearch?(trigger: HTMLButtonElement): void;
   onToggleConnector?(): void;
@@ -118,7 +118,7 @@ export function CanvasDock({
           <ActionTooltip title={t("zoom_in")}>
             <ActionIconButton aria-label={t("zoom_in")} onClick={() => onZoom(1)}><Add fontSize="small" aria-hidden /></ActionIconButton>
           </ActionTooltip>
-          {!editorTools && (
+          {onFit && (
             <ActionTooltip title={t("fit_view")}>
               <ActionIconButton aria-label={t("fit_view")} onClick={onFit}><FitScreenOutlined fontSize="small" aria-hidden /></ActionIconButton>
             </ActionTooltip>

@@ -18,7 +18,6 @@ export function overlayScrollbar(theme: Theme) {
 export function overlayPaper(theme: Theme) {
   return {
     border: `1px solid ${theme.palette.divider}`,
-    borderRadius: "0.15rem",
     backgroundColor: theme.palette.background.paper,
     backgroundImage: "none",
     boxShadow: theme.shadows[6],
@@ -30,7 +29,6 @@ export function overlayOption(theme: Theme) {
   return {
     minBlockSize: 36,
     padding: theme.spacing(0.75, 1),
-    borderRadius: "0.15rem",
     whiteSpace: "normal",
     overflowWrap: "anywhere",
     fontSize: theme.typography.pxToRem(14),

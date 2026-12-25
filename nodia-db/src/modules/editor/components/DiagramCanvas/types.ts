@@ -53,6 +53,7 @@ export interface DiagramCanvasProps {
   gridHost?: HTMLElement | null;
   cornerControls?: ReactNode;
   editorTools?: ReactNode;
+  presenting?: boolean;
   shortcutsEnabled?: boolean;
   options?: CanvasOptions;
   ref?: Ref<DiagramCanvasHandle>;

@@ -5,6 +5,10 @@ presets, la fábrica MUI, los selectores y el estilo de marca de los
 productos. La tipografía compartida conserva Karmatic Arcade de Vic
 Fieger (2004), en WOFF2 a partir del recurso de Nodia Client.
 
+Antes de añadir o cambiar componentes, tokens u overrides MUI, aplicar el
+[StyleDesign del paquete](StyleDesign.md) y la
+[guía editorial común](../../StyleDesign.md).
+
 El portal HTTPS y Nodia DB comparten el ID de la paleta y el modo con
 una cookie de `nodia-tools.cv`. Cada aplicación conserva su
 almacenamiento local y su selector de español e inglés. Los entornos

@@ -6,6 +6,22 @@ Anotar después la corrección, la prueba que demuestra el resultado y
 la regla que evita repetirlo. Enlazar recibos o ejecuciones concretas.
 Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 
+## DB-UI-01 · La etiqueta del campo se cruza con el anillo de foco
+
+- **Detectado en QA local del 2026-12-24, base `3b7092682`.** Al enfocar
+  «Buscar diagramas», el trazo exterior pasa por el texto de la etiqueta.
+  Al salir del campo vacío, la etiqueta sigue montada y pierde énfasis.
+- **Causa verificada.** `EditorialTextField` mantiene la etiqueta flotante
+  y la muesca de MUI. El anillo exterior de 2 px ignora esa muesca y
+  cruza la etiqueta transparente. Sin foco, el color vuelve al texto
+  secundario de MUI.
+- **Corrección.** Dibujar el foco con el borde de 2 px de la propia
+  muesca y usar el color de texto principal en la etiqueta en reposo.
+- **Prevención.** Comprobar que un campo vacío conserva la etiqueta y
+  que el borde distingue foco y reposo. La prueba de `editorialTheme`
+  recorre ambos estados y el QA visual los coteja en claro y oscuro.
+  [QA de DB](docs/QA/nodiaDB.md#regresión-editorial).
+
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
 - **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`
