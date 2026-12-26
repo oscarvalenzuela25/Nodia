@@ -106,6 +106,52 @@ describe("Home", () => {
     expect(authService.useAuthorizationContext).not.toHaveBeenCalled();
   });
 
+  it("shows the saved description in the active language and honors a cleared description", async () => {
+    const originalLanguage = i18n.language;
+    await act(() => i18n.changeLanguage("es"));
+    act(() => {
+      useGeneralSettingsStore.getState().setContext({
+        roles: ["super_admin"],
+        actions: [],
+        modules: [{
+          module_group_key: "general_settings",
+          translates: [],
+          modules: [
+            {
+              key: "users",
+              link: "/users",
+              translates: [
+                { key: "comment", es: "Usuarios anterior", en: "Old users" },
+                { key: "description", es: "Gestiona cuentas", en: "Manage accounts" },
+              ],
+            },
+            {
+              key: "roles",
+              link: "/roles",
+              translates: [
+                { key: "comment", es: "Permisos anteriores", en: "Old permissions" },
+                { key: "description", es: "", en: "" },
+              ],
+            },
+          ],
+        }],
+      });
+    });
+    render(<MemoryRouter><MUIProvider><Home /></MUIProvider></MemoryRouter>);
+
+    try {
+      const users = screen.getByRole("link", { name: "Usuarios" });
+      expect(users).toHaveAccessibleDescription("Gestiona cuentas");
+      expect(screen.getByRole("link", { name: "Roles" })).not.toHaveAccessibleDescription();
+      await act(() => i18n.changeLanguage("en"));
+      expect(screen.getByRole("link", { name: "Users" })).toBe(users);
+      expect(users).toHaveAccessibleDescription("Manage accounts");
+      expect(screen.getByRole("link", { name: "Roles" })).not.toHaveAccessibleDescription();
+    } finally {
+      await act(() => i18n.changeLanguage(originalLanguage));
+    }
+  });
+
   it("renders error alert with retry button when isError is true", async () => {
     const user = userEvent.setup();
 

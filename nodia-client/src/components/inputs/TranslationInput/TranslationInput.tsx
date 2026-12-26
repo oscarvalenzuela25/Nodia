@@ -31,7 +31,7 @@ const TranslationInput: FC<TranslationInputProps> = ({
   id,
   name = "key",
   label,
-  value,
+  value = "",
   onChangeKey,
   placeholder,
   translations,
@@ -48,6 +48,8 @@ const TranslationInput: FC<TranslationInputProps> = ({
   sectionTitle,
   sectionSubtitle,
   defaultExpanded,
+  translationsOnly = false,
+  multiline = false,
 }) => {
   const { t } = useTranslation(["roles", "core"]);
   const theme = useTheme();
@@ -61,14 +63,13 @@ const TranslationInput: FC<TranslationInputProps> = ({
     defaultExpanded ?? null,
   );
 
-  const isExpanded =
-    isManuallyExpanded !== null
-      ? isManuallyExpanded
-      : value.trim().length > 0 ||
-        Object.values(translations).some((v) => v?.trim()?.length > 0);
+  const isExpanded = translationsOnly || (
+    isManuallyExpanded ??
+    (value.trim().length > 0 || Object.values(translations).some((v) => v?.trim()?.length > 0))
+  );
 
   const handleKeyChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (!disabled && !keyReadOnly) onChangeKey(e.target.value);
+    if (!disabled && !keyReadOnly) onChangeKey?.(e.target.value);
   };
 
   const handleTranslationChange = (code: string, text: string) => {
@@ -83,7 +84,7 @@ const TranslationInput: FC<TranslationInputProps> = ({
   };
 
   const resolvedSectionTitle =
-    sectionTitle ??
+    sectionTitle ?? (translationsOnly && label ? label : undefined) ??
     t("roles:form.translations_title", "Traducciones del Nombre");
   const resolvedSectionSubtitle =
     sectionSubtitle ??
@@ -98,14 +99,14 @@ const TranslationInput: FC<TranslationInputProps> = ({
 
   return (
     <RootContainer fullWidth={fullWidth}>
-      {label && (
+      {!translationsOnly && label && (
         <LabelTypography htmlFor={inputId}>
           {label}
           {required && <RequiredStar aria-hidden={theme.editorial || undefined}>*</RequiredStar>}
         </LabelTypography>
       )}
 
-      <StyledTextField
+      {!translationsOnly && <StyledTextField
         id={inputId}
         name={name}
         value={value}
@@ -160,10 +161,13 @@ const TranslationInput: FC<TranslationInputProps> = ({
             ),
           },
         }}
-      />
+      />}
 
       <Collapse id={translationsId} in={isExpanded} timeout={theme.editorial && reducedMotion ? 0 : "auto"} unmountOnExit>
-        <TranslationsBox>
+        <TranslationsBox
+          role={translationsOnly ? "group" : undefined}
+          aria-label={translationsOnly ? resolvedSectionTitle : undefined}
+        >
           <TranslationsHeader>
             <HeaderTitleContainer>
               <TranslateOutlinedIcon
@@ -209,12 +213,19 @@ const TranslationInput: FC<TranslationInputProps> = ({
                   </LanguageLabel>
                   <StyledTextField
                     id={fieldId}
-                    name={`translation_${langCode}`}
+                    name={translationsOnly ? `${name}_${langCode}` : `translation_${langCode}`}
                     value={langVal}
                     onChange={(e) =>
                       handleTranslationChange(langCode, e.target.value)
                     }
-                    placeholder={fieldPlaceholder}
+                    placeholder={translationsOnly ? undefined : fieldPlaceholder}
+                    multiline={multiline}
+                    minRows={multiline ? 2 : undefined}
+                    slotProps={{
+                      htmlInput: {
+                        "aria-label": translationsOnly ? `${resolvedSectionTitle} (${lang.label})` : undefined,
+                      },
+                    }}
                     disabled={disabled}
                     fullWidth
                     variant="outlined"

@@ -17,6 +17,11 @@ import { ecommerceReferenceSettingsRoute } from '../ecommerce/reference/referenc
 import { compareCatalogOrder } from '../module-order/compare-catalog-order.js';
 import { canonicalModuleRoute } from './canonical-module-route.js';
 
+const authorizationContextCacheVersion = 1;
+type CachedAuthorizationContext = AuthorizationContextResponse & {
+  cacheVersion?: number;
+};
+
 function isEcommerceReferenceSettingsLink(link: string | null | undefined): boolean {
   if (!link) return false;
   const pathname = link.split(/[?#]/u, 1)[0].trim().replace(/^\/+|\/+$/gu, '');
@@ -39,11 +44,12 @@ export class AuthorizationService {
     const cacheKey = `auth:context:${targetEmail}`;
 
     const cached =
-      await this.redisService.get<AuthorizationContextResponse>(cacheKey);
-    if (cached) {
+      await this.redisService.get<CachedAuthorizationContext>(cacheKey);
+    if (cached?.cacheVersion === authorizationContextCacheVersion) {
       const isSuperAdmin = cached.roles.includes('super_admin');
       return {
-        ...cached,
+        roles: cached.roles,
+        actions: cached.actions,
         modules: cached.modules.map(group => ({
           ...group,
           modules: group.modules
@@ -207,7 +213,11 @@ export class AuthorizationService {
       modules: moduleGroupsContext,
     };
 
-    await this.redisService.set(cacheKey, result, 3600);
+    await this.redisService.set(
+      cacheKey,
+      { ...result, cacheVersion: authorizationContextCacheVersion },
+      3600,
+    );
 
     return result;
   }

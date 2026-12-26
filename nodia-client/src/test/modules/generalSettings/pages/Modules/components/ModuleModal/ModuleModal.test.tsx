@@ -61,6 +61,8 @@ describe("ModuleModal", () => {
     expect(screen.getByText("Identificador")).toBeInTheDocument();
     expect(screen.getByText("Ruta")).toBeInTheDocument();
     expect(screen.getByText("Grupo")).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Descripción (Español)" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "Descripción (English)" })).toHaveValue("");
 
     const submitBtn = screen.getByRole("button", { name: "Crear Módulo" });
     expect(submitBtn).toBeDisabled();
@@ -114,6 +116,8 @@ describe("ModuleModal", () => {
 
     const routeOption = screen.getByText(/Usuarios \(\/users\)/i);
     await user.click(routeOption);
+    await user.type(screen.getByRole("textbox", { name: "Descripción (Español)" }), "Revisa tus reportes");
+    await user.type(screen.getByRole("textbox", { name: "Descripción (English)" }), "Review your reports");
 
     // Enabled now
     expect(submitBtn).toBeEnabled();
@@ -133,9 +137,47 @@ describe("ModuleModal", () => {
           es: "analytics",
           en: "analytics",
         },
+        { key: "description", es: "Revisa tus reportes", en: "Review your reports" },
       ],
     });
     expect(handleClose).not.toHaveBeenCalled();
+  });
+
+  it("loads saved descriptions in edit and sends empty translations when both are cleared", async () => {
+    const handleSubmit = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ModuleModal
+        open
+        onClose={vi.fn()}
+        onSubmit={handleSubmit}
+        initialData={{
+          id: "mod-users",
+          key: "users",
+          link: "/users",
+          module_group_id: "grp-admin",
+          isActive: true,
+          nameTranslations: { es: "Usuarios", en: "Users" },
+          descriptionTranslations: { es: "Gestiona las cuentas", en: "Manage accounts" },
+        }}
+      />,
+    );
+
+    const spanish = screen.getByRole("textbox", { name: "Descripción (Español)" });
+    const english = screen.getByRole("textbox", { name: "Descripción (English)" });
+    expect(spanish).toHaveValue("Gestiona las cuentas");
+    expect(english).toHaveValue("Manage accounts");
+    await user.clear(spanish);
+    await user.clear(english);
+    await user.click(screen.getByRole("button", { name: /actualizar módulo/i }));
+
+    expect(handleSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      id: "mod-users",
+      translates: [
+        { key: "key", es: "Usuarios", en: "Users" },
+        { key: "description", es: "", en: "" },
+      ],
+    }));
   });
 
   it("does not offer a second identity for an occupied route, including stale aliases", async () => {

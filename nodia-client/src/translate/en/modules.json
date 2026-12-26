@@ -58,6 +58,8 @@
     "key_helper": "Unique identifier used internally by the system.",
     "translations_title": "Key Translations",
     "translations_subtitle": "Define how the module name will be displayed in each language.",
+    "description": "Description",
+    "description_helper": "Text shown on the module card on Home.",
     "name_es": "Name (Spanish)",
     "name_es_placeholder": "e.g.: Ajustes Generales",
     "name_en": "Name (English)",
