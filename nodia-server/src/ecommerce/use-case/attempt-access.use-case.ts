@@ -6,6 +6,7 @@ import {
 } from '../checkout/attempt-access-policy.js';
 import { lockLaunch, markLaunched, readAttempt } from '../checkout/attempt-access-repository.js';
 import { AttemptPilot, openToken, validConnection } from '../checkout/attempt-pilot.js';
+import { fintocHostedOrigin, sessionId } from '../checkout/fintoc/session-contract.js';
 import { readGuestOrder } from '../checkout/guest-order.js';
 import { CartPilot } from '../checkout/cart-pilot.js';
 import { consumeBudget, lockGuest, requireCsrf, type GuestHeaders } from '../checkout/guest-session.js';
@@ -44,23 +45,25 @@ export class AttemptAccessUseCase {
       if (current.issued) return null;
       if (!current.body.continueUrl || !current.token)
         throw ecommerceError(409, 'LAUNCH_UNAVAILABLE', 'launch_unavailable');
-      await markLaunched(tx, scope, attemptId);
-      return current.token;
+      await markLaunched(tx, scope, attemptId, current.hosted);
+      return { token: current.token, hosted: current.hosted };
     });
     // The transaction has committed before any form can be rendered.
-    return token === null ? { location: observationPath(attemptId) } : syntheticForm(token);
+    if (token === null) return { location: observationPath(attemptId) };
+    return token.hosted ? { location: fintocHostedOrigin + '/' + token.token } : syntheticForm(token.token);
   }
 
   private async current({ tx, scope, active }: AttemptContext, attemptId: string, cookie?: string) {
     const facts = await readAttempt(tx, scope, attemptId, cookie);
     const connection = this.pilot.connection(scope);
     let token: string | undefined;
+    const hosted = facts.fintoc && facts.hosted && connection?.destination === fintocHostedOrigin;
     if (validConnection(connection) && facts.sealed && facts.mode === 'synthetic' && facts.environment === 'lab' &&
         connection.connectionId === facts.connectionId && connection.credentialGeneration === facts.credentialGeneration &&
         connection.destination === facts.destination) {
       try {
         const value = openToken(connection, facts.attemptId, facts.sealed);
-        if (/^[a-f0-9]{64}$/.test(value)) token = value;
+        if (hosted ? sessionId(value) : !facts.fintoc && /^[a-f0-9]{64}$/.test(value)) token = value;
       } catch {
         // An unreadable token cannot be launched or assumed recoverable.
       }
@@ -70,7 +73,7 @@ export class AttemptAccessUseCase {
       body: projectAttempt(facts, enabled, token !== undefined || (facts.fintoc && facts.status === 'uncertain'
         && !!connection && validConnection(connection) && connection.provider === 'fintoc'
         && connection.connectionId === facts.connectionId && connection.credentialGeneration === facts.credentialGeneration)),
-      original: facts.original, issued: facts.issued, token,
+      original: facts.original, issued: facts.issued, token, hosted,
     };
   }
 }

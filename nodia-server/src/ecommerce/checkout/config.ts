@@ -1,4 +1,5 @@
 import type { EntityManager } from 'typeorm';
+import type { DeliveryLocationDto, DeliveryLocationsResponseDto } from '../dto/checkout-config.dto.js';
 import type { EcommerceStoreTransaction } from '../ecommerce-authority.service.js';
 import { ecommerceError } from '../ecommerce-errors.js';
 import { validateDeliveryConfig, validateTaxConfig, type DeliveryConfig, type TaxConfig } from './quote-rules.js';
@@ -52,6 +53,13 @@ export async function readConfigState(
     FROM ecommerce_checkout_configs WHERE business_id=$1 AND store_id=$2 AND kind=$3`,
   [scope.businessId, scope.store.id, kind]);
   return row ?? { version: '0', draft: null, publishedRevisionId: null };
+}
+
+export async function readDeliveryLocations(scope: EcommerceStoreTransaction): Promise<DeliveryLocationsResponseDto> {
+  const items = await scope.manager.query<DeliveryLocationDto[]>(`
+    SELECT id,code,name,is_active AS "isActive" FROM ecommerce_inventory_locations
+    WHERE business_id=$1 AND is_active`, [scope.businessId]);
+  return { items };
 }
 
 function invalidScope(field: string): never {

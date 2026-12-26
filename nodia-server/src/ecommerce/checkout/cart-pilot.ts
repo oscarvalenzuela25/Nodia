@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { isEmail, isUUID } from 'class-validator';
 import type { EntityManager } from 'typeorm';
 import type { CatalogScope } from '../storefront/storefront-catalog.types.js';
 import { ecommerceError } from '../ecommerce-errors.js';
+import { FintocSandboxPilot } from './fintoc/sandbox-pilot.js';
 
 type Terms = { termsText: string; supportEmail: string; termsLocale: 'es' | 'en' };
 export type CheckoutTerms = Terms & { termsRevisionId: string; sellerName: string };
@@ -48,14 +49,17 @@ export async function resolveCheckoutTerms(
   };
 }
 
-// Only the isolated Nest test module overrides this provider. It cannot enable orders.
 @Injectable()
 export class CartPilot {
-  readonly enabled: boolean = false;
-  readonly termsRevisionId: string | null = null;
+  constructor(@Optional() private readonly sandbox?: FintocSandboxPilot) {}
 
-  termsFor(_scope: CatalogScope): Terms | null {
-    return null;
+  get enabled() { return !!this.sandbox?.config; }
+  get termsRevisionId() { return this.sandbox?.config?.termsRevisionId ?? null; }
+
+  termsFor(scope: CatalogScope): Terms | null {
+    if (!this.sandbox?.matches(scope)) return null;
+    return { termsLocale: 'es', supportEmail: 'soporte@market-piloto.invalid',
+      termsText: 'Compra de prueba de Market Piloto Ecommerce. Usa datos ficticios. El pago de prueba no genera un cobro ni un despacho real.' };
   }
 
   businessNow(observedAt: Date): Date {

@@ -64,7 +64,7 @@ export class GuestCartUseCase {
     try {
       const initial = await this.scopes.find(host);
       if (!initial || initial.host !== host) missing();
-      if (!this.pilot.enabled || !this.pilot.termsRevisionId) {
+      if (!this.pilot.enabled || !this.pilot.termsRevisionId || !this.pilot.termsFor(initial)) {
         if (read) return { body: { cart: null } };
         disabled();
       }

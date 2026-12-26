@@ -4,7 +4,7 @@
   "document_id": "nodia-ecommerce.checkout-orders-and-fulfillment",
   "product_id": "nodia-ecommerce",
   "kind": "feature",
-  "revision": 20,
+  "revision": 21,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -13,6 +13,14 @@
   "integration_status": "unregistered",
   "maintainer": "PENDIENTE de designación por el proyecto Nodia",
   "sources": [
+    {
+      "path": "docs/features/nodia-ecommerce/implementation/shared-runtime.md",
+      "kind": "specification"
+    },
+    {
+      "path": "nodia-client/src/modules/business/pages/BusinessDetail/components/EcommerceTab/Delivery/DeliveryView.tsx",
+      "kind": "implementation"
+    },
     {
       "path": "docs/evidence/ecommerce-f1-18-market-operations-local-20261212.md",
       "kind": "evidence"
@@ -282,6 +290,7 @@ preparar la operación de compra.
 
 | Operación semántica | Clase y efecto | Herramienta y estado | Fuente y resultado previsto |
 | --- | --- | --- | --- |
+| Configurar retiro y zonas de despacho | Edición nativa de la tienda en Market → Ecommerce → Entrega. Guardar un borrador y aplicarlo con una acción explícita. | Sin registrar | [Contrato de entrega](../../../../features/nodia-ecommerce/implementation/shared-runtime.md#configurar-entrega-fiscalización-y-conectores-para-f1-10-a-f1-17). Cada zona tiene una ventana de entrega al cliente y puede tener un horario interno de traspaso al transportista. |
 | Consultar carrito y cotizar | Sesión de invitado y resumen privado en laboratorio. | Sin registrar | [EC-F1-10](../../../../evidence/ecommerce-f1-10-cart-quotes-20261212.md). Sin reserva, pago ni compra abierta. |
 | Consultar estado | Lectura privada | Sin registrar | Estado de un intento para la sesión original o un acceso de consulta de ese pedido en laboratorio. |
 | Confirmar compra | Acción nativa del comprador en laboratorio | Sin registrar | Pedido y reserva con recibo recuperable. La verificación del PSP sigue pendiente. |
@@ -317,6 +326,25 @@ Mostrar cotización final por línea, impuestos, envío y total antes de
 confirmar. Un importe cambiado requiere nueva aceptación. La repetición y
 observación recuperan la intención registrada, y un efecto remoto incierto se
 concilia con el mismo intento. PENDIENTE de contrato y pruebas por pasarela.
+El [checkout alojado candidato del Market piloto](../../../../features/nodia-ecommerce/implementation/verification-and-rollout.md#piloto-de-market-con-checkout-de-prueba)
+sólo admite la tienda y la conexión configuradas en el laboratorio. El
+comprador abre Fintoc una vez desde la sesión original. El regreso muestra
+su estado privado y la confirmación depende de la consulta a Fintoc.
+La prueba con la cuenta sandbox autorizada confirmó un pedido y un único
+débito por transferencia de prueba. En Posventa se verificó la devolución
+cerrada, el reintegro de una unidad y el reembolso total confirmado por
+Fintoc en modo test para ese mismo pedido. El piloto quedó cerrado tras
+el ensayo.
+
+El [ajuste de interacción del selector Disposición](../../../../features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-de-disposición-en-registrar-recepción)
+no afecta el contexto de NodiaAI. Cambia qué elemento recibe el clic
+cuando se superpone un aviso, sin modificar las decisiones de
+recepción, los permisos ni sus efectos.
+
+La [confirmación de reembolso y el aviso de SKU suspendido](../../../../features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-de-reembolso-y-mensaje-de-sku-suspendido)
+tienen impacto exclusivo en la presentación de Posventa. La información
+del aviso procede del estado de inventario que ya valida Server.
+
 [Fintoc](../../../../evidence/ecommerce-f1-12a-fintoc-local-20261212.md) se ensaya primero en local.
 El adaptador puede preparar, consultar y expirar sesiones de ensayo.
 En el [laboratorio de tarjeta y transferencia](../../../../evidence/ecommerce-f1-12b-fintoc-payments-local-20261212.md),
@@ -355,7 +383,9 @@ no ejecuta estas operaciones.
 [EC-F1-17](../../../../evidence/ecommerce-f1-17-communications-local-20261212.md) verificó avisos de servicio y registro fiscal en
 laboratorio. Antes de aceptar se pueden consultar y guardar las condiciones.
 La confirmación incluye la copia aceptada y un enlace de un solo uso
-válido por diez minutos. Si se desconoce el resultado del envío, se
+válido por diez minutos. El aviso **Listo para retirar** muestra las
+instrucciones y la ventana del retiro guardadas en la copia del pedido
+cuando esta se puede verificar. Si se desconoce el resultado del envío, se
 consulta su referencia. Un rebote bloquea envíos posteriores al mismo
 contacto en la tienda. Market separa lectura, reenvío y registro por
 permiso. Se probaron boleta con nota de crédito y voucher con reversa
@@ -371,6 +401,11 @@ diferencia tampoco ejecuta un pago o reembolso. Los datos del POS se
 mantienen separados. La prueba usó un CSV sintético sin conexión externa.
 El panel de operación queda pendiente. NodiaAI no ejecuta estas acciones.
 
+El ajuste del puntero en Conciliación conserva la interpretación
+de las diferencias, los permisos y las operaciones del panel.
+Sin impacto en el contexto operativo de NodiaAI.
+[Verificación del primer clic](../../../../features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-en-los-detalles-de-conciliación).
+
 [EC-F1-15](../../../../evidence/ecommerce-f1-15-aftercare-local-20261212.md) verificó en laboratorio que recepción, reintegro y
 reembolso son decisiones independientes. El operador autorizado puede
 recibir por lotes y dejar unidades en inspección. Reintegrar requiere
@@ -381,6 +416,14 @@ invitado. Market permite asignar permisos por tienda. Las acciones
 administrativas se probaron por API con Fintoc simulado. El panel de
 operaciones y la configuración externa quedan pendientes. NodiaAI
 no autoriza ni ejecuta operaciones de posventa.
+
+En Market, la cotización muestra las unidades que quedan disponibles para
+reembolso y ofrece la tarifa de despacho mientras quede por reembolsar.
+Las solicitudes pendientes y los reembolsos confirmados ocupan saldo.
+Un reembolso fallido libera su asignación. El servidor vuelve a verificar
+los límites al cotizar y al confirmar. El reintegro de inventario sigue la
+disposición de la recepción.
+[Contrato de posventa](../../../../features/nodia-ecommerce/implementation/purchase-payments-fulfillment.md#ec-f1-15--devoluciones-reembolsos-y-reintegro-a-stock).
 
 [EC-F1-14](../../../../evidence/ecommerce-f1-14-orders-fulfillment-local-20261212.md) verificó la API administrativa de pedidos, el despacho
 y el retiro manual en laboratorio. Las capacidades de lectura, datos

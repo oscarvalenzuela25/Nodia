@@ -23,6 +23,7 @@ export function deliveredOrder(): OrderDetail {
       promise: { startsAt: "2026-12-10T08:00:00Z", endsAt: "2026-12-12T22:00:00Z", timeZone: "America/Santiago" },
     },
     returns: [], refunds: [], timeline: [], links: {},
+    refundAvailability: { lines: [{ orderLineId, quantity: 3 }], shipping: true, returns: [] },
   };
 }
 

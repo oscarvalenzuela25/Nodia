@@ -64,20 +64,23 @@ export function candidateLines(order: OrderDetail, action: AftercareAction, sele
       const max = line.quantity - (consumed.get(line.orderLineId) ?? 0);
       if (max > 0) result.push({ id: line.orderLineId, ...line, max });
     }
-  } else if (action.kind === "quote" && !selectedReturn) {
-    for (const line of order.lines) result.push({ id: line.orderLineId, ...line, max: line.quantity });
-  } else if ("returnId" in action || (action.kind === "quote" && selectedReturn)) {
-    if (action.kind === "close_return") return result;
-    const item = findReturn(order, "returnId" in action ? action.returnId : selectedReturn);
+  } else if (action.kind === "quote") {
+    const availability = order.refundAvailability;
+    const lines = selectedReturn ? availability?.returns.find(item => item.returnId === selectedReturn)?.lines
+      : availability?.lines;
+    const limits = new Map(lines?.map(line => [line.orderLineId, line.quantity]));
+    for (const line of order.lines) {
+      const max = limits.get(line.orderLineId);
+      if (max) result.push({ id: line.orderLineId, ...line, max });
+    }
+  } else if ("returnId" in action && action.kind !== "close_return") {
+    const item = findReturn(order, action.returnId);
     const products = new Map(order.lines.map(line => [line.orderLineId, line]));
     for (const line of item?.lines ?? []) {
       const product = products.get(line.orderLineId);
       if (!product) continue;
-      const max = action.kind === "resolve_inspection" ? line.inspectionPending
-        : action.kind === "quote" ? line.quantity - line.rejected : awaitingReturn(line);
-      if (max > 0) result.push({
-        ...product, id: action.kind === "quote" ? line.orderLineId : line.returnLineId, max,
-      });
+      const max = action.kind === "resolve_inspection" ? line.inspectionPending : awaitingReturn(line);
+      if (max > 0) result.push({ ...product, id: line.returnLineId, max });
     }
   }
   return result;
@@ -96,7 +99,8 @@ export function actionAvailable(context: AftercareContext, action: AftercareActi
   if (action.kind === "cancel") return order.actions.includes("cancel");
   if (action.kind === "quote") {
     return ["closed", "cancellation_pending", "cancelled"].includes(order.orderState)
-      && ["paid", "partially_refunded"].includes(order.paymentState);
+      && ["paid", "partially_refunded"].includes(order.paymentState)
+      && Boolean(order.refundAvailability?.shipping || order.refundAvailability?.lines.length);
   }
   if (action.kind === "observe") {
     const refund = findRefund(order, action.refundId);
@@ -157,7 +161,7 @@ export function aftercareForm({ order, capabilities }: AftercareContext, action:
     if (action.kind === "quote" && fields.returnId && !findReturn(order, fields.returnId)) {
       issue(["returnId"], "return_ineligible");
     }
-    if (action.kind === "quote" && fields.includeShipping && BigInt(order.totals.shippingMinor) === 0n) {
+    if (action.kind === "quote" && fields.includeShipping && !order.refundAvailability?.shipping) {
       issue(["includeShipping"], "shipping_ineligible");
     }
     if (action.kind === "cancel" || action.kind === "observe" || action.kind === "close_return") return;

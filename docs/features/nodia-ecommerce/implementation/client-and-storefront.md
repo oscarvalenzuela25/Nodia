@@ -182,7 +182,8 @@ controles con la autoridad efectiva de Server.
    | --- | --- |
    | Ecommerce / Inicio | Negocio, tienda autorizada, estado, host canónico y avance del alta. Crear borrador elegible y consultar recibo. |
    | Ecommerce / Contenido | Identidad visual y secciones. Guardar por revisión, previsualizar, publicar y restaurar. |
-   | Ecommerce / Configuración | Identificación, idioma, moneda y zona horaria. Los ajustes de compra, retiro y entrega llegan con el modelo final de F1.2/F1.3. |
+   | Ecommerce / Configuración | Identificación, idioma, moneda y zona horaria. |
+   | Ecommerce / Entrega | Retiro y despacho por zonas, con ventana prometida al cliente y un horario de traspaso al transportista por separado. El operador guarda un borrador de entrega y lo aplica de forma explícita. [Contrato de entrega](shared-runtime.md#configurar-entrega-fiscalización-y-conectores-para-f1-10-a-f1-17). |
    | Ecommerce / Dominios | Host, prueba DNS, estado TLS, alias, canónico y retiro. Copiar el valor de verificación y observar el resultado. Informar alcance antes de confirmar dominio activo. |
    | Ecommerce / Publicaciones | Listado de fichas de tienda, búsqueda por título y SKU, filtros y acciones de publicación autorizadas. Vincular SKUs existentes de Productos y exportar la configuración. |
    | Ecommerce / Ficha pública | Título, slug, texto, opciones, SKU vinculado, medios y estado editorial. Guardar revisión y vista previa de la tienda. Publicar y retirar mediante acciones con recibo. |

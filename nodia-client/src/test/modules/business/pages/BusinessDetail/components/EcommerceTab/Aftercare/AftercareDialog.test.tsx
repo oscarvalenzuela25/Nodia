@@ -100,6 +100,49 @@ describe("confirmaciones de posventa", () => {
     expect(request.mock.calls[1][0].data).toMatchObject({ expectedVersion: "7", reason: "Cliente sintético" });
   });
 
+  it("retira el cargo de despacho del formulario cuando otra operación lo reembolsa", async () => {
+    const user = userEvent.setup();
+    const scope = session();
+    const initial = deliveredOrder();
+    const fresh = {
+      ...initial, version: "7", paymentState: "partially_refunded" as const,
+      refundAvailability: { lines: [{ orderLineId, quantity: 3 }], shipping: false, returns: [] },
+    };
+    const request = vi.spyOn(mainInstance, "request").mockResolvedValueOnce({
+      data: { ...validRefundQuote, orderVersion: "7", expiresAt: new Date(Date.now() + 60_000).toISOString() },
+    });
+    const client = new QueryClient();
+    const editor = (order: typeof initial) => (
+      <QueryClientProvider client={client}>
+        <AftercareDialog scope={scope} context={{ order, capabilities: ["orders:read", "refunds:manage"] }}
+          action={{ kind: "quote" }} busy={false} onReviewCurrent={vi.fn().mockResolvedValue(fresh)}
+          onSaved={vi.fn()} onClose={vi.fn()} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(editor(initial));
+    const dialog = within(screen.getByRole("dialog", { name: "Cotizar reembolso" }));
+    const shippingLabel = "Incluir costo de despacho";
+    await user.click(dialog.getByRole("checkbox", { name: shippingLabel }));
+    await user.type(dialog.getByRole("textbox", { name: "Cantidad de Café de laboratorio" }), "1");
+    await user.type(dialog.getByRole("textbox", { name: /^Motivo/ }), "Reembolso del producto");
+
+    rerender(editor(fresh));
+    await user.click(await dialog.findByRole("button", { name: "Revisar versión vigente" }));
+    const shipping = dialog.getByRole("checkbox", { name: shippingLabel });
+    expect(shipping).toBeChecked();
+    expect(shipping).toHaveAccessibleDescription(/ya no está disponible para reembolso/);
+    await user.click(shipping);
+    expect(dialog.queryByRole("checkbox", { name: shippingLabel })).not.toBeInTheDocument();
+    expect(dialog.getByRole("textbox", { name: /^Motivo/ })).toHaveValue("Reembolso del producto");
+
+    await user.click(dialog.getByRole("button", { name: "Revisar" }));
+    expect(await dialog.findByRole("button", { name: "Solicitar reembolso" })).toBeEnabled();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0][0].data).toMatchObject({
+      expectedVersion: "7", includeShipping: false, lines: [{ orderLineId, quantity: 1 }],
+    });
+  });
+
   it("bloquea una cotización abierta cuando se revoca el permiso de reembolso", async () => {
     const user = userEvent.setup();
     const scope = session();

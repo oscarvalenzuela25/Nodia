@@ -75,6 +75,7 @@ describe('HTTP module policy', () => {
       [controller, 'GET', 'stores/:storeId/reports/financial-summary'],
       [controller, 'GET', 'stores/:storeId/reports/financial-export'],
       [controller, 'GET', 'stores/:storeId/delivery-config'],
+      [controller, 'GET', 'stores/:storeId/delivery-config/locations'],
       [controller, 'PUT', 'stores/:storeId/delivery-config'],
       [controller, 'POST', 'stores/:storeId/delivery-config/publications'],
       [controller, 'GET', 'stores/:storeId/tax-config'],

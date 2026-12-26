@@ -125,8 +125,9 @@ function StoreWorkspace({ scope, store, busy, ownerControls, privateReference }:
   const availableViews = privateReference ? storeViews.filter(view => view !== "domains") : storeViews;
   const requested = availableViews.find(view => view === selection);
   const isOperation = operationViews.some(view => view === requested);
+  const requiresDetail = requested === "inventory" || requested === "delivery" || isOperation;
   const detail = useStoreDetail(scope, !ownerControls || !requested || requested === "overview"
-    || requested === "content" || requested === "transfers" || requested === "inventory" || isOperation);
+    || requested === "content" || requested === "transfers" || requiresDetail);
   const authorityDenied = isEcommerceAccessError(detail.error);
   const authorizedDetail = authorityDenied ? undefined : detail.data;
   const canWriteCatalog = authorizedDetail?.capabilities.includes("catalog:write");
@@ -139,6 +140,7 @@ function StoreWorkspace({ scope, store, busy, ownerControls, privateReference }:
     if (view === "reports") return capabilities.includes("finance:read") || capabilities.includes("finance:export");
     if (view === "privacy") return capabilities.includes("privacy:manage");
     if (view === "inventory") return canReadInventory || (ownerControls && !authorizedDetail);
+    if (view === "delivery") return capabilities.includes("store:manage") || (ownerControls && !authorizedDetail);
     if (view === "transfers") return canWriteCatalog || (ownerControls && !authorizedDetail);
     if (view === "organization") return canReadCatalog || (ownerControls && !authorizedDetail);
     if (view === "publications") return canReadCatalog || ownerControls;
@@ -166,7 +168,7 @@ function StoreWorkspace({ scope, store, busy, ownerControls, privateReference }:
       </Button>
     }>{t("business:ecommerce.access_denied")}</Alert>;
   }
-  if ((requested === "inventory" || isOperation) && !authorizedDetail) {
+  if (requiresDetail && !authorizedDetail) {
     return detail.isError
       ? <QueryErrorAlert isError isFetching={busy || detail.isFetching} onRetry={detail.refetch} />
       : <StoreLoading />;
@@ -179,9 +181,9 @@ function StoreWorkspace({ scope, store, busy, ownerControls, privateReference }:
   return (
     <>
       <StoreViews id={id} selected={view} views={views} onSelect={setView} disabled={busy || content.isFetching} />
-      {isOperation && authorizedDetail && detail.isError &&
+      {(isOperation || requested === "delivery") && authorizedDetail && detail.isError &&
         <QueryErrorAlert isError isFetching={detail.isFetching} onRetry={detail.refetch} />}
-      {isOperation && view !== requested &&
+      {(isOperation || requested === "delivery") && view !== requested &&
         <Alert severity="info">{t("business:ecommerce.access_denied")}</Alert>}
       {views.map(panel => (
         <div key={panel} role={compact ? "region" : "tabpanel"} id={id + "-" + panel + "-panel"}
@@ -213,8 +215,8 @@ function StoreWorkspace({ scope, store, busy, ownerControls, privateReference }:
           {view === panel && panel === "categories" && <CategoriesView scope={scope} />}
           {view === panel && panel !== "overview" && panel !== "content" && panel !== "categories" &&
             <StoreAdministrationEntry view={panel} scope={scope} privateReference={privateReference}
-              capabilities={capabilities} timeZone={authorizedDetail?.timeZone}
-              busy={busy || (isOperation && (detail.isFetching || detail.isError))
+              capabilities={capabilities} timeZone={authorizedDetail?.timeZone} store={authorizedDetail}
+              busy={busy || ((isOperation || panel === "delivery") && (detail.isFetching || detail.isError))
                 || (panel === "transfers" && (!canWriteCatalog || detail.isFetching))} />}
         </div>
       ))}

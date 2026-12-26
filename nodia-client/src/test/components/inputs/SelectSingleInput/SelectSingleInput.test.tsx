@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import SelectSingleInput from "../../../../../src/components/inputs/SelectSingleInput";
@@ -95,6 +95,29 @@ describe("SelectSingleInput", () => {
     await user.keyboard("{Enter}");
     await user.click(screen.getByPlaceholderText("Buscar módulo..."));
     expect(screen.getByRole("textbox")).toHaveFocus();
+  });
+
+  it("releases pointer input as soon as an option closes the popover", async () => {
+    const user = userEvent.setup();
+    const apply = vi.fn();
+    render(
+      <>
+        <SelectSingleInput label="Estado del pedido" options={["Cerrado"]} value={null} searchable={false} onChange={vi.fn()} />
+        <button type="button" onClick={apply}>Aplicar filtros</button>
+      </>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Estado del pedido" }));
+    const popover = screen.getByRole("listbox").closest(".MuiPopover-root");
+    expect(popover).toBeInTheDocument();
+    expect(popover).not.toHaveStyle({ pointerEvents: "none" });
+
+    fireEvent.click(screen.getByRole("option", { name: "Cerrado" }));
+
+    expect(popover).toBeInTheDocument();
+    expect(popover).toHaveStyle({ pointerEvents: "none" });
+    await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
+    expect(apply).toHaveBeenCalledOnce();
   });
 
   it("displays selected value and allows clearing", async () => {

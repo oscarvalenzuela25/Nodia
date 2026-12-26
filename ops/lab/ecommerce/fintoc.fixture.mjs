@@ -177,7 +177,8 @@ export async function startCheckoutLab() {
         const id = 'cs_' + randomUUID().replaceAll('-', '');
         result = { ...payload, id, mode: 'test', object: 'checkout_session', status: 'created',
           created_at: new Date().toISOString(), payment_resource: null,
-          redirect_url: 'https://pay.fintoc.com/' + id, session_token: randomUUID() };
+          redirect_url: (payload.success_url ? 'https://test.pay.fintoc.com/' : 'https://pay.fintoc.com/') + id,
+          session_token: randomUUID() };
         account.sessions.set(id, result);
         counters.created++;
       }

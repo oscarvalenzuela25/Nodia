@@ -215,7 +215,8 @@ export async function openConfirmed(page, { admitted }) {
 
 export async function verifyServiceLink(profile, storefronts, primary, link, orderUrl) {
   const { page } = profile;
-  assert.equal(await page.goto(orderUrl).then(res => res.headers()['x-robots-tag']), 'noindex');
+  const response = await page.goto(orderUrl);
+  assert.equal(response.headers()['x-robots-tag'], 'noindex, nofollow');
   await see(page, /El acceso no está disponible/);
   const target = new URL(link);
   assert.equal(target.origin, primary);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { startCheckoutLab } from '../../ops/lab/ecommerce/fintoc.fixture.mjs';
-import { quoted, attempts } from './fixtures/business-ecommerce-attempts.fixture.mjs';
+import { quoted, attempts, launch } from './fixtures/business-ecommerce-attempts.fixture.mjs';
 import { seedActors } from './fixtures/business-ecommerce-cart-store.fixture.mjs';
 import { origin, pilot, prepareShop, privateBody, publishConfig, storefront } from './fixtures/business-ecommerce-checkout.fixture.mjs';
 import { expectResponse } from './fixtures/business-ecommerce-public-catalog.fixture.mjs';
@@ -18,6 +18,7 @@ const { issueOrderAccess } = await import('../dist/ecommerce/checkout/attempt-ac
 const { AttemptWorker } = await import('../dist/ecommerce/checkout/attempt.worker.js');
 const { FintocTestConnections, FintocHttp } = await import('../dist/ecommerce/checkout/fintoc/fintoc-sessions.js');
 const { FintocEndpoints, FintocInbox } = await import('../dist/ecommerce/checkout/fintoc/fintoc-inbox.js');
+const { FintocDispatch } = await import('../dist/ecommerce/checkout/fintoc/fintoc-dispatch.js');
 const { FintocReconciliation } = await import('../dist/ecommerce/checkout/fintoc/fintoc-reconciliation.js');
 const { FintocSettlement } = await import('../dist/ecommerce/checkout/fintoc/fintoc-settlement.js');
 
@@ -100,6 +101,8 @@ await withBusinessHttpLab({
   try {
     const stores = new Map();
     let app;
+    let captureLostHostedSession = false;
+    let lostHostedSession;
     const lookup = scope => stores.get(scope.storeId);
     const send = await startHttp({
       overrides: [
@@ -107,7 +110,14 @@ await withBusinessHttpLab({
         [AttemptPilot, { connection: scope => lookup(scope)?.connection ?? null }],
         [FintocTestConnections, { find: scope => lookup(scope)?.binding ?? null }],
         [FintocEndpoints, { find: ref => stores.get(ref)?.endpoint ?? null }],
-        [FintocHttp, { send: lab.transport }],
+        [FintocHttp, { send: async (url, init) => {
+          const response = await lab.transport(url, init);
+          if (!captureLostHostedSession || init.method !== 'POST' || !url.endsWith('/checkout_sessions')) return response;
+          captureLostHostedSession = false;
+          const session = await response.json();
+          lostHostedSession = session.id;
+          throw new Error('Simulated loss of hosted checkout receipt');
+        } }],
       ],
       configureApp: instance => { app = instance; },
     });
@@ -346,6 +356,63 @@ await withBusinessHttpLab({
       const bootstrap = expectResponse(await send('GET', storefront + '/bootstrap', null, undefined, shop.viewer), 200);
       assert.equal(bootstrap.acceptsNewOrders, false);
     }
+    // One hosted checkout with one unit, two launches and no webhook or trusted return fields.
+    a.connection.destination = 'https://test.pay.fintoc.com';
+    const address = await app.getUrl();
+    const context = await quoted(a.shop, { 'pan-500g': 1 });
+    const orderCount = async () => (await source.query('SELECT count(*)::int AS total FROM ecommerce_orders'))[0].total;
+    const ordersBeforeCheckout = await orderCount();
+    const initial = privateBody(await context.submit(), 202);
+    const ordersBeforeReplay = await orderCount();
+    assert.equal(ordersBeforeReplay, ordersBeforeCheckout + 1);
+    assert.deepEqual(privateBody(await context.submit(), 202), initial);
+    assert.deepEqual(await orderCount(), ordersBeforeReplay);
+    const stock = async () => Number((await source.query('SELECT stock FROM products WHERE id=$1',
+      [a.shop.lines['pan-500g'].productId]))[0].stock);
+    const stockBefore = await stock();
+    const sessionsBefore = lab.counters.created;
+    captureLostHostedSession = true;
+    await worker.runBatch();
+    assert.equal(lab.counters.created, sessionsBefore + 1);
+    const path = attempts + '/' + initial.attemptId;
+    const observe = () => context.guest.send('GET', path);
+    assert.equal(privateBody(await observe()).status, 'attention_required');
+    const dispatch = app.get(FintocDispatch);
+    assert.equal(await dispatch.recoverHosted(initial.attemptId, 'cs_wrong_session'), false);
+    assert.equal(await dispatch.recoverHosted(initial.attemptId, lostHostedSession), true);
+    assert.equal(await dispatch.recoverHosted(initial.attemptId, lostHostedSession), false);
+    assert.equal(lab.counters.created, sessionsBefore + 1);
+    assert.equal(privateBody(await observe()).status, 'payment_ready');
+    const callsBefore = lab.counters.requests;
+    const impostor = await quoted(a.shop, { 'pan-500g': 1 });
+    assert.equal((await launch(address, impostor, initial.attemptId)).status, 404);
+    const launches = await Promise.all(Array.from({ length: 2 }, () => launch(address, context, initial.attemptId)));
+    assert.ok(launches.every(result => result.status === 303 && /no-store/.test(result.headers.get('cache-control'))));
+    const redirects = launches.map(result => result.headers.get('location'));
+    const original = redirects.filter(url => url.startsWith('https://test.pay.fintoc.com/'));
+    assert.equal(original.length, 1);
+    assert.ok(redirects.includes('/api/v1' + storefront + path));
+    assert.equal(lab.counters.requests, callsBefore);
+    assert.equal(privateBody(await observe()).status, 'verifying_payment');
+    assert.equal(await stock(), stockBefore);
+    const checkout = a.account.startPayment(new URL(original[0]).pathname.slice(1), 'bank_transfer');
+    a.account.advancePayment(checkout, 'succeeded');
+    const workerScope = { ...a.binding };
+    await source.query('UPDATE ecommerce_fintoc_checks SET due_at=clock_timestamp() WHERE attempt_id=$1',
+      [initial.attemptId]);
+    assert.equal(await app.get(FintocReconciliation).runOne(workerScope), 'observed');
+    const settle = () => app.get(FintocSettlement).runOne(workerScope);
+    assert.deepEqual((await Promise.all([settle(), settle()])).sort(), ['confirmed', 'idle']);
+    assert.equal(privateBody(await observe()).status, 'confirmed');
+    assert.equal(await stock(), stockBefore - 1);
+    assert.deepEqual(await orderCount(), ordersBeforeReplay);
+    const [hosted] = await source.query(`
+      SELECT count(DISTINCT p.attempt_id)::int AS captures,count(m.id)::int AS moves
+      FROM ecommerce_fintoc_captures p JOIN ecommerce_payment_attempts a ON a.id=p.attempt_id
+      JOIN ecommerce_inventory_movements m ON m.origin_id=a.order_id AND m.kind='checkout_capture'
+      WHERE a.id=$1`, [initial.attemptId]);
+    assert.deepEqual(hosted, { captures: 1, moves: 1 });
+    console.log('Recovered one hosted session without replay. Redirect issued once, one order, one capture and one debit.');
     await assert.rejects(source.transaction(tx =>
       migrations.find(m => m.name === applied[0].name).down(tx.queryRunner)), /settlement_rollback_would_lose_evidence/);
     console.log('Cancellation, contradiction, lost creation, rollback guard and closed storefronts verified.');
