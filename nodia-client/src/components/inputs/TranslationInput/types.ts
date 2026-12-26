@@ -4,12 +4,10 @@ export type LanguageOption = {
   flag?: string;
 };
 
-export type TranslationInputProps = {
+type TranslationInputBaseProps = {
   id?: string;
   name?: string;
   label?: string;
-  value: string;
-  onChangeKey: (keyValue: string) => void;
   placeholder?: string;
   translations: Record<string, string>;
   onChangeTranslations: (translations: Record<string, string>) => void;
@@ -25,4 +23,10 @@ export type TranslationInputProps = {
   sectionTitle?: string;
   sectionSubtitle?: string;
   defaultExpanded?: boolean;
+  multiline?: boolean;
 };
+
+export type TranslationInputProps = TranslationInputBaseProps & (
+  | { translationsOnly?: false; value: string; onChangeKey: (keyValue: string) => void }
+  | { translationsOnly: true; value?: never; onChangeKey?: never }
+);

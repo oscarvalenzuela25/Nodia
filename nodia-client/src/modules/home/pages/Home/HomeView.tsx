@@ -1,15 +1,20 @@
 import { useId, type PropsWithChildren, type ReactNode } from "react";
-import Grid from "@mui/material/Grid";
+import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
+import Skeleton from "@mui/material/Skeleton";
 import { useTranslation } from "react-i18next";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import {
   CatalogSection,
+  CatalogList,
+  CatalogCardPlaceholder,
   ContainerPage,
   HomeIntro,
   WelcomeMessage,
   SectionTitle,
   SettingsCard,
   CardIconWrapper,
+  CardContent,
+  CardDirection,
   CardTitle,
   CardDescription,
 } from "./styles";
@@ -29,15 +34,37 @@ export function HomeView({ children, demoPanel }: PropsWithChildren<{ demoPanel?
   );
 }
 
-export function CatalogGroup({ title, children }: PropsWithChildren<{ title: string }>) {
+export function CatalogGroup({
+  title,
+  children,
+  expanded = false,
+}: PropsWithChildren<{ title: string; expanded?: boolean }>) {
   const id = useId();
   return (
-    <CatalogSection aria-labelledby={id}>
+    <CatalogSection aria-labelledby={id} data-catalog-density={expanded ? "expanded" : undefined}>
       <SectionTitle id={id}>{title}</SectionTitle>
-      <Grid component="ul" container rowSpacing={{ xs: 0, sm: 1 }} columnSpacing={2}
-        sx={{ m: 0, p: 0, listStyle: "none" }}>
-        {children}
-      </Grid>
+      <CatalogList>{children}</CatalogList>
+    </CatalogSection>
+  );
+}
+
+export function CatalogLoading() {
+  return (
+    <CatalogSection aria-hidden="true" data-catalog-density="expanded">
+      <Skeleton variant="text" width={160} height={34} sx={{ mb: 1.5 }} />
+      <CatalogList>
+        {Array.from({ length: 6 }, (_, index) => (
+          <li key={index}>
+            <CatalogCardPlaceholder>
+              <Skeleton variant="rectangular" width={32} height={32} />
+              <CardContent>
+                <Skeleton variant="text" width="60%" />
+                <Skeleton variant="text" width="80%" />
+              </CardContent>
+            </CatalogCardPlaceholder>
+          </li>
+        ))}
+      </CatalogList>
     </CatalogSection>
   );
 }
@@ -48,14 +75,15 @@ export function CatalogLink({ path, title, detail, icon, iconTestId }: CatalogLi
   const id = useId();
   const detailId = `${id}-detail`;
   return (
-    <Grid component="li" size={{ xs: 12, sm: 6, md: 3 }}>
+    <li>
       <SettingsCard to={path} aria-labelledby={id} aria-describedby={detail ? detailId : undefined}>
         <CardIconWrapper aria-hidden="true" data-testid={iconTestId}>{icon}</CardIconWrapper>
-        <div>
+        <CardContent>
           <CardTitle id={id}>{title}</CardTitle>
           {detail && <CardDescription id={detailId}>{detail}</CardDescription>}
-        </div>
+        </CardContent>
+        <CardDirection aria-hidden="true"><ArrowForwardOutlined /></CardDirection>
       </SettingsCard>
-    </Grid>
+    </li>
   );
 }

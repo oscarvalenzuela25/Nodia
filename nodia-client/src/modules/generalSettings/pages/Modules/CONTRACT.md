@@ -18,7 +18,25 @@ Inicio (`/`) es una entrada fija del Sidenav y de la navegación móvil; no pert
 - Filtros Ransack utilizados: `q[is_active_eq]=true|false`, `q[key_cont]`, y en módulos `q[key_in]`, `q[module_group_id_in]`. Todos omite is_active_eq.
 - Grupo: `id`, `key`, `icon`, `is_active`, timestamps y `translates`.
 - Módulo: mismos campos más `link`, `module_group_id` y relación `module_group` cuando se solicita.
-- Traducciones: `{ key: "key", es, en }` para el nombre. Datos ausentes no permiten inventar nombres ni disponibilidad.
+- Traducciones: `{ key: "key", es, en }` para el nombre y `{ key: "description", es, en }` para el texto de Inicio. Datos ausentes no permiten inventar nombres ni disponibilidad.
+
+### Descripciones en Inicio
+
+Crear y Editar módulo guardan la descripción en `translates` con
+`key: "description"`. Los valores ES/EN admiten texto vacío y se
+guardan con la misma transacción del módulo. Omitir esa clave en un
+PUT conserva la descripción guardada. Inicio prioriza la descripción
+canónica incluso si se vació a propósito y usa `comment` sólo en
+módulos anteriores sin esa clave. Muestra el idioma activo, con
+fallback al otro, y oculta el texto si ambos están vacíos.
+
+La migración `1794620000000-SeedModuleDescriptions` convierte los
+textos previos de Acciones, Roles, Usuarios, Módulos y Recursos en
+traducciones editables. Conserva las descripciones existentes y los
+comentarios legados con contenido.
+El contexto de autorización reconstruye entradas de caché anteriores al
+cambio en su primera lectura. Guardar un módulo invalida el contexto
+después de confirmar la transacción.
 
 ## Iconos automáticos y selección
 

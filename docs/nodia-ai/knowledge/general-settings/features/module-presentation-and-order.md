@@ -97,6 +97,15 @@
 
 # Módulos agrupados y orden persistido — contexto funcional
 
+## Evaluación de presentación — tarjetas y descripción de Inicio
+
+La cuadrícula de Inicio presenta el catálogo en paneles. En Módulos, la
+descripción ES/EN es un texto opcional que se muestra en la tarjeta de
+Inicio con sesión. Usa las traducciones del módulo y conserva el destino,
+el orden y la autorización del catálogo. Esta descripción de la interfaz
+no añade campos a las lecturas Core publicadas ni herramientas para NodiaAI.
+[Contrato de Módulos](../../../../../nodia-client/src/modules/generalSettings/pages/Modules/CONTRACT.md#descripciones-en-inicio).
+
 ## Evaluación de presentación — iconos del menú
 
 El catálogo de Módulos incluye el birrete de Teacher y el calendario mensual

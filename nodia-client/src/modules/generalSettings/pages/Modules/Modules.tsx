@@ -68,6 +68,7 @@ import { getModules, getModuleGroups } from "./infrastructure/services";
 import useAuthStore from "../../../../store/authStore";
 import { claimHttpErrorNotification, getHttpErrorMessage } from "../../../../config/httpFeedback";
 import { getModuleIcon, getGroupIcon } from "../../../../store/generalSettings";
+import { getModuleDescriptionTranslation } from "../../../../store/generalSettings/helpers";
 import type {
   ModuleEntity,
   ModuleFormData,
@@ -472,6 +473,7 @@ const ModulesPage: FC = () => {
     if (item) {
       rememberLayerFocus("module", item.id, actionMenuAnchor);
       const transItem = item.translates?.find((tr) => tr.key === "key");
+      const description = getModuleDescriptionTranslation(item.translates);
       setSelectedModuleForEdit({
         id: item.id,
         key: item.key,
@@ -481,6 +483,10 @@ const ModulesPage: FC = () => {
         nameTranslations: {
           es: transItem?.es || "",
           en: transItem?.en || "",
+        },
+        descriptionTranslations: {
+          es: description?.es ?? "",
+          en: description?.en ?? "",
         },
         isActive: item.is_active ?? true,
       });

@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
-import { Alert, Button, LinearProgress, Skeleton as MuiSkeleton, Typography } from "@mui/material";
+import { Alert, Button, LinearProgress, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
 import useHome from "./hooks/useHome";
-import { SettingsCardsGridSkeleton } from "../../../../components/skeletons/SettingsCardSkeleton";
-import { CatalogGroup, CatalogLink, HomeView } from "./HomeView";
+import { CatalogGroup, CatalogLink, CatalogLoading, HomeView } from "./HomeView";
 import { Catalog, CatalogGroups, CatalogSection, SectionTitle } from "./styles";
 
 function SessionCards() {
@@ -45,15 +44,11 @@ function SessionCards() {
           <Typography variant="body2">{errorMessage || t("core:auth_context_error_message")}</Typography>
         </Alert>
       )}
-      <Skeleton loading={isLoading} fallback={
-        <CatalogSection aria-hidden="true">
-          <MuiSkeleton variant="text" width={160} height={34} sx={{ mb: 1.5 }} />
-          <SettingsCardsGridSkeleton count={8} />
-        </CatalogSection>
-      }>
+      <Skeleton loading={isLoading} fallback={<CatalogLoading />}>
         <CatalogGroups>
           {catalog.map(({ group, destinations }) => (
-            <CatalogGroup key={group.module_group_key} title={getGroupTitle(group)}>
+            <CatalogGroup key={group.module_group_key} title={getGroupTitle(group)}
+              expanded={group.module_group_key === "products" || group.module_group_key === "tools"}>
               {destinations.map(({ module, path }) => (
                 <CatalogLink key={module.key} path={path} title={getModuleTitle(module)} detail={getModuleDesc(module)}
                   icon={getModuleIcon(module.key, module.icon)} iconTestId={`card-icon-${module.key}`} />

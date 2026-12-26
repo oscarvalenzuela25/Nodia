@@ -9,7 +9,7 @@ function DemoCards() {
   return (
     <CatalogGroups>
       {demoNavigationGroups.map(group => (
-        <CatalogGroup key={group.id} title={t(group.labelKey)}>
+        <CatalogGroup key={group.id} title={t(group.labelKey)} expanded={group.id === "products"}>
           {group.destinations.map(destination => {
             const status = destination.preview === "teacher" ? "study_preview"
               : destination.preview || destination.localPreview ? "preview" : "sign_in_required";

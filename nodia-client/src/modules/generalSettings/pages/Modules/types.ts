@@ -109,6 +109,7 @@ export type ModuleFormData = {
   link: string;
   icon?: string | null;
   nameTranslations: Record<string, string>;
+  descriptionTranslations?: Pick<TranslateItem, "es" | "en">;
   isActive: boolean;
   translates?: TranslateItem[];
 };

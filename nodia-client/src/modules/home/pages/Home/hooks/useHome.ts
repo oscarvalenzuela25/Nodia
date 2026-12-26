@@ -7,7 +7,7 @@ import {
   getModuleIcon,
 } from "../../../../../store/generalSettings";
 import { useVisibleModulesFromContext } from "../../../../../store/generalSettings/useGeneralSettings";
-import { normalizeModulePath } from "../../../../../store/generalSettings/helpers";
+import { getModuleDescriptionTranslation, normalizeModulePath } from "../../../../../store/generalSettings/helpers";
 import type {
   ModuleContext,
   ModuleGroupContext,
@@ -78,34 +78,13 @@ const useHome = () => {
 
   const getModuleDesc = useCallback(
     (module: ModuleContext): string | null => {
-      // 1. Check if module has a translated description in module.translates
-      const descItem = module.translates?.find(
-        (tr) => tr.key === "description" || tr.key === "comment"
-      );
-      if (descItem) {
-        const isEn = currentLang.startsWith("en");
-        const val = isEn
-          ? descItem.en?.trim() || descItem.es?.trim()
-          : descItem.es?.trim() || descItem.en?.trim();
-        if (val) return val;
-      }
-
-      // 2. Check i18n candidate key in home namespace
-      const candidateKey = `${module.key.toLowerCase().replace(/[-_]/g, "_")}_desc`;
-      if (i18n.exists(`home:${candidateKey}`)) {
-        const i18nVal = t(`home:${candidateKey}`);
-        if (
-          i18nVal &&
-          i18nVal !== candidateKey &&
-          i18nVal !== `home:${candidateKey}`
-        ) {
-          return i18nVal;
-        }
-      }
-
-      return null;
+      const description = getModuleDescriptionTranslation(module.translates);
+      if (!description) return null;
+      const preferred = currentLang.startsWith("en") ? "en" : "es";
+      const secondary = preferred === "en" ? "es" : "en";
+      return description[preferred]?.trim() || description[secondary]?.trim() || null;
     },
-    [currentLang, i18n, t]
+    [currentLang]
   );
 
   return {

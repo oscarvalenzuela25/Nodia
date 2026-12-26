@@ -58,6 +58,8 @@
     "key_helper": "Identificador único utilizado internamente por el sistema.",
     "translations_title": "Traducciones del Identificador",
     "translations_subtitle": "Define cómo se mostrará el nombre del módulo en cada idioma.",
+    "description": "Descripción",
+    "description_helper": "Texto que se muestra en el panel del módulo en Inicio.",
     "name_es": "Nombre (Español)",
     "name_es_placeholder": "ej: Ajustes Generales",
     "name_en": "Nombre (Inglés)",
