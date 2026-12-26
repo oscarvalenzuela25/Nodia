@@ -29,12 +29,13 @@ const receipt = `
 const observation = `r.status,r.amount::text,f.state AS remote,coalesce(r.provider_refund_id,f.provider_id) AS "providerId",
   e.observed_amount::text AS "observedAmount"`;
 
-async function claim(tx: EntityManager) {
+async function claim(tx: EntityManager, orderId?: string) {
   const [job] = await tx.query<Candidate[]>(`
     SELECT r.id,r.business_id AS "businessId",r.store_id AS "storeId",r.order_id AS "orderId",
       r.attempt_id AS "attemptId",r.connection_id AS "connectionId",r.credential_generation AS "credentialGeneration",
       a.session_reference AS "sessionReference",a.created_at AS "createdAt",a.launch_deadline AS "launchDeadline",
       a.reservation_expires_at AS "reservationExpiresAt",o.total_minor::text AS "amountMinor",o.currency,
+      CASE WHEN a.policy->>'presentation'='hosted' THEN o.canonical_host END AS "returnHost",
       c.session_digest AS digest,c.sealed_session AS sealed,r.payment_id AS "paymentId",r.method AS "paymentType",
       r.reference,j.recovery,j.generation+1 AS generation,${observation}
     FROM ecommerce_refund_jobs j JOIN ecommerce_refunds r ON r.id=j.refund_id
@@ -47,7 +48,8 @@ async function claim(tx: EntityManager) {
     WHERE j.next_observation_at<=statement_timestamp()
       AND (j.lease_until IS NULL OR j.lease_until<=statement_timestamp())
       AND r.status IN ('requested','submitting','pending','uncertain') AND r.environment='lab' AND a.mode='synthetic'
-    ORDER BY j.next_observation_at,j.refund_id LIMIT 1 FOR UPDATE OF r,j SKIP LOCKED`);
+      AND ($1::uuid IS NULL OR r.order_id=$1)
+    ORDER BY j.next_observation_at,j.refund_id LIMIT 1 FOR UPDATE OF r,j SKIP LOCKED`, [orderId ?? null]);
   if (!job) return null;
   await tx.query(`UPDATE ecommerce_refund_jobs SET generation=$2,lease_until=clock_timestamp()+interval '45 seconds',
     recovery=false WHERE refund_id=$1`, [job.id, job.generation]);
@@ -94,8 +96,8 @@ export class RefundWorker {
   constructor(private readonly source: DataSource, private readonly pilot: AttemptPilot,
     private readonly refunds: FintocRefunds) {}
 
-  async runOne() {
-    const job = await this.source.transaction(claim);
+  async runOne(orderId?: string) {
+    const job = await this.source.transaction(tx => claim(tx, orderId));
     if (!job) return null;
     const blocked = await this.execute(job);
     return this.source.transaction('READ COMMITTED', tx => finish(tx, job, blocked));
@@ -105,8 +107,8 @@ export class RefundWorker {
     const action = refundAction(job);
     if (!action) return null;
     const { businessId, storeId, attemptId, connectionId, credentialGeneration, sessionReference,
-      createdAt, launchDeadline, reservationExpiresAt, amountMinor, currency, paymentId, paymentType } = job;
-    const c = this.pilot.connection({ businessId, storeId });
+      createdAt, launchDeadline, reservationExpiresAt, amountMinor, currency, returnHost, paymentId, paymentType } = job;
+    const c = this.pilot.connection({ businessId, storeId, host: returnHost ?? undefined });
     if (!validConnection(c) || c.provider !== 'fintoc' || c.connectionId !== connectionId ||
         c.credentialGeneration !== credentialGeneration) return 'INVALID_CONNECTION';
     let sessionId: string;
@@ -118,7 +120,7 @@ export class RefundWorker {
     if (ecommerceDigest(sessionId) !== job.digest) return 'INVALID_SESSION';
     const command: RefundCommand = {
       intent: { businessId, storeId, attemptId, connectionId, credentialGeneration, sessionReference,
-        createdAt, launchDeadline, reservationExpiresAt, amountMinor, currency },
+        createdAt, launchDeadline, reservationExpiresAt, amountMinor, currency, returnHost },
       sessionId, operationId: job.id, paymentId, paymentType, amount: Number(job.amount),
     };
     if (refundBody(command).metadata.reference !== job.reference) return 'INVALID_REFERENCE';

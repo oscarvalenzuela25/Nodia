@@ -1,5 +1,6 @@
 import { Box, IconButton, Typography } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { compactTableColors } from "@nodia/ui-preferences/theme";
 import { CatalogTableScroll } from "../../../../../generalSettings/catalogStyles";
 
 export const ListToolbar = styled(Box)(({ theme }) => ({
@@ -40,19 +41,16 @@ export const ListName = styled(Typography)({
 }) as typeof Typography;
 
 export const ListTableScroll = styled(CatalogTableScroll)(({ theme }) => ({
-  "& .MuiTableCell-head": {
-    backgroundColor: theme.palette.background.default,
-    color: theme.palette.text.primary,
-  },
   "& .MuiTableCell-root": { verticalAlign: "middle" },
   "& .MuiTableCell-alignRight": { fontVariantNumeric: "tabular-nums" },
   "& .MuiTableCell-root[data-list-actions]": {
     position: "sticky",
     insetInlineEnd: 0,
     zIndex: 1,
-    backgroundColor: theme.palette.background.default,
+    backgroundColor: compactTableColors(theme).surface,
     borderInlineStart: `1px solid ${theme.palette.divider}`,
     paddingInline: theme.spacing(1),
+    "&.MuiTableCell-head": { backgroundColor: compactTableColors(theme).header },
   },
   scrollPaddingInlineEnd: 204,
 }));

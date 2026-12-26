@@ -13,6 +13,7 @@ const zone = {
   id: randomUUID(), countryCode: 'CL', regionCode: 'R1', communeCodes: ['C1', 'C2'], feeMinor: '2990',
   minDays: 2, maxDays: 4, startTime: '09:00', endTime: '18:00', excludedVariantIds: [],
 };
+const carrierHandoff = { startTime: '06:00', endTime: '08:00' };
 const pickup = {
   id: randomUUID(), instructions: 'Collect with code', feeMinor: '0',
   minDays: 1, maxDays: 1, startTime: '10:00', endTime: '17:00',
@@ -48,6 +49,27 @@ describe('checkout configuration validation', () => {
     ]) expect(() => validateDeliveryConfig({ ...config, ...changes })).toThrow();
   });
 
+  it('retains an optional carrier handoff when reading a stored delivery configuration', () => {
+    const configured = { ...config, zones: [{ ...zone, carrierHandoff }] };
+    const stored: unknown = JSON.parse(JSON.stringify(configured));
+    expect(validateDeliveryConfig(stored)).toEqual(configured);
+    expect(validateDeliveryConfig(config).zones[0]).not.toHaveProperty('carrierHandoff');
+  });
+
+  it.each([
+    { handoff: null, field: 'carrierHandoff' },
+    { handoff: { startTime: '06:00' }, field: 'carrierHandoff.endTime' },
+    { handoff: { ...carrierHandoff, startTime: '6:00' }, field: 'carrierHandoff.startTime' },
+    { handoff: { ...carrierHandoff, endTime: '24:00' }, field: 'carrierHandoff.endTime' },
+    { handoff: { ...carrierHandoff, endTime: '05:00' }, field: 'carrierHandoff.endTime' },
+    { handoff: { ...carrierHandoff, endTime: '06:00' }, field: 'carrierHandoff.endTime' },
+  ])('rejects invalid carrier handoff $handoff', ({ handoff, field }) => {
+    expect(() => validateDeliveryConfig({ ...config, zones: [{ ...zone, carrierHandoff: handoff }] }))
+      .toThrow(expect.objectContaining({ response: expect.objectContaining({
+        code: 'INVALID_DELIVERY_CONFIG', fields: { [`zones.0.${field}`]: 'business:ecommerce.invalid_input' },
+      }) }));
+  });
+
   it('rejects incomplete rates or two competing classes for the same variant', () => {
     expect(validateTaxConfig(tax)).toEqual(tax);
     for (const changes of [
@@ -59,6 +81,13 @@ describe('checkout configuration validation', () => {
 });
 
 describe('delivery choices', () => {
+  it('keeps the carrier handoff out of customer delivery options and quotes', () => {
+    const rules = validateDeliveryConfig({ ...config, zones: [{ ...zone, carrierHandoff }] });
+    expect(deliveryOptions(rules, [line], now, address, revision).options).toEqual(choices);
+    expect(calculateQuote(rules, tax, [line], now, shippingId, shipping, revision))
+      .toEqual(calculateQuote(config, tax, [line], now, shippingId, shipping, revision));
+  });
+
   it('uses the processing date in store time, closed business days and exclusive local cutoffs', () => {
     expect(choices.find(item => item.kind === 'shipping')?.promise).toMatchObject({
       processingDate: '2026-12-11', startDate: '2026-12-15', endDate: '2026-12-17',

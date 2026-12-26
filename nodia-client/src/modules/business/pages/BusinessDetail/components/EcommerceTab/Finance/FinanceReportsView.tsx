@@ -8,7 +8,6 @@ import { useOperationQuery } from "../hooks/useOperationQuery";
 import { dateTime } from "../Operations/format";
 import { StoreReadFeedback } from "../StoreReadFeedback";
 import { isEcommerceAccessError } from "../infrastructure/services";
-import { SectionPanel } from "../styles";
 import type { StoreScope } from "../types";
 import { browserZone, civilWindow, reportDays } from "./dates";
 import { FinanceAmount, FinanceLedger, FinanceSection } from "./FinanceLedger";
@@ -89,7 +88,7 @@ export function FinanceReportsView({ scope, capabilities, busy, timeZone }: Fina
   });
 
   return (
-    <SectionPanel variant="outlined" aria-busy={report.isFetching}>
+    <Stack spacing={2} sx={{ minWidth: 0 }} aria-busy={report.isFetching}>
       <Typography component="h3" variant="h6">{t("business:ecommerce.finance_reports_heading")}</Typography>
       <Stack component="form" spacing={2} noValidate onSubmit={event => { event.preventDefault(); if (!blocked) apply(); }}>
         <FinanceFilters>
@@ -132,7 +131,7 @@ export function FinanceReportsView({ scope, capabilities, busy, timeZone }: Fina
         })}</Typography>
       )}
       {result && (
-        <Stack spacing={2.5}>
+        <Stack spacing={2}>
           <Typography color="text.secondary" variant="body2">{currentFilterText}</Typography>
           <Typography color="text.secondary" variant="body2">
             {t("business:ecommerce.finance_report_asof", { date: dateTime(result.asOf, i18n.language, zone) })}
@@ -140,6 +139,6 @@ export function FinanceReportsView({ scope, capabilities, busy, timeZone }: Fina
           <ReportMetrics result={result} />
         </Stack>
       )}
-    </SectionPanel>
+    </Stack>
   );
 }

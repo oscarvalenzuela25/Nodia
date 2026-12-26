@@ -94,6 +94,12 @@ export async function purchaseProxy(request: Request) {
     const rawType = response.headers["content-type"];
     const type = typeof rawType === "string" ? rawType.split(";")[0] : undefined;
     if (launch) {
+      const location = response.headers.location;
+      if (response.status === 303 && url.hostname === 'market-piloto.example.test' && typeof location === 'string' &&
+          /^https:\/\/test\.pay\.fintoc\.com\/cs_[A-Za-z0-9_-]{1,128}$/.test(location)) {
+        output.set('Location', location);
+        return new Response(null, { status: 303, headers: output });
+      }
       const csp = response.headers["content-security-policy"];
       if (response.status !== 200 || type !== "text/html" || typeof csp !== "string" ||
           !csp.includes("; form-action https://payments.invalid/launch;")) return resume();

@@ -5,7 +5,11 @@ import { closeCheckoutHold } from '../inventory/inventory.js';
 import type { InventoryScope } from '../inventory/inventory-policy.js';
 import { lockInventoryScope } from '../inventory/inventory-position.js';
 import { AttemptPilot, paymentPolicy, sealToken, validConnection } from './attempt-pilot.js';
+import { hostedLaunchBufferSeconds } from './fintoc/session-contract.js';
 import { FintocDispatch } from './fintoc/fintoc-dispatch.js';
+import { FintocReconciliation } from './fintoc/fintoc-reconciliation.js';
+import { FintocSettlement } from './fintoc/fintoc-settlement.js';
+import { FintocSandboxPilot } from './fintoc/sandbox-pilot.js';
 import { CartPilot } from './cart-pilot.js';
 
 type Target = InventoryScope & { attemptId: string; cartId: string; orderId: string };
@@ -69,14 +73,16 @@ async function lockTarget(tx: EntityManager, item: Target) {
     WITH t AS MATERIALIZED (SELECT clock_timestamp() AS now)
     SELECT a.status,coalesce(a.policy->>'provider'='fintoc',false) AS fintoc,a.reservation_id AS "reservationId",a.connection_id AS "connectionId",
       a.credential_generation AS generation,a.sealed_token IS NOT NULL AS sealed,
-      a.launch_deadline<=t.now OR a.reservation_expires_at<t.now+make_interval(secs=>$2) AS overdue,
+      CASE WHEN a.policy->>'presentation'='hosted' AND a.status='ready'
+        THEN a.next_observation_at IS NULL OR a.next_observation_at<=t.now+make_interval(secs=>$3)
+        ELSE a.launch_deadline<=t.now OR a.reservation_expires_at<t.now+make_interval(secs=>$2) END AS overdue,
       a.reservation_expires_at<=t.now OR r.expires_at<=t.now AS "timedOut",
       a.observe_until<=t.now OR a.observation_remaining=0 AS exhausted,
       r.state='held' AS held,r.expires_at=a.reservation_expires_at AS "matchingExpiry",
       a.conflict OR EXISTS(SELECT FROM ecommerce_payment_attempts other WHERE other.cart_id=a.cart_id
         AND other.id<>a.id AND (other.conflict OR other.status IN ('uncertain','attention_required','confirmed'))) AS conflict
     FROM ecommerce_payment_attempts a JOIN ecommerce_inventory_reservations r ON r.id=a.reservation_id CROSS JOIN t
-    WHERE a.id=$1 AND r.state<>'converted'`, [item.attemptId, paymentPolicy.minimumHoldSeconds]);
+    WHERE a.id=$1 AND r.state<>'converted'`, [item.attemptId, paymentPolicy.minimumHoldSeconds, hostedLaunchBufferSeconds]);
   if (!a || !job) return;
   return { a, job, active: active && order.status === 'pending_payment' };
 }
@@ -88,7 +94,8 @@ export class AttemptWorker implements OnModuleInit, OnModuleDestroy {
   private running?: Promise<void>;
 
   constructor(private readonly db: DataSource, private readonly pilot: AttemptPilot, private readonly cart: CartPilot,
-    private readonly fintoc: FintocDispatch) {}
+    private readonly fintoc: FintocDispatch, private readonly sandbox: FintocSandboxPilot,
+    private readonly reconciliation: FintocReconciliation, private readonly settlement: FintocSettlement) {}
 
   onModuleInit() {
     if (!this.pilot.automatic) return;
@@ -109,13 +116,20 @@ export class AttemptWorker implements OnModuleInit, OnModuleDestroy {
     await this.expireBatch();
     const leases = await this.db.transaction(claim);
     for (const item of leases) await this.process(item, item.generation);
+    const scope = this.sandbox.config;
+    if (scope) {
+      await this.reconciliation.runOne(scope);
+      await this.settlement.runOne(scope);
+    }
   }
 
   async expireBatch() {
     const items = await this.db.query<Target[]>(`
       WITH due AS (
         (SELECT id FROM ecommerce_payment_attempts
-          WHERE status IN ('queued','ready') AND launch_deadline<=statement_timestamp()
+          WHERE status IN ('queued','ready') AND CASE WHEN policy->>'presentation'='hosted' AND status='ready'
+            THEN next_observation_at IS NULL OR next_observation_at<=statement_timestamp()+make_interval(secs=>$1)
+            ELSE launch_deadline<=statement_timestamp() END
           ORDER BY launch_deadline,id LIMIT 50)
         UNION
         (SELECT checkout_attempt_id FROM ecommerce_inventory_reservations
@@ -132,7 +146,7 @@ export class AttemptWorker implements OnModuleInit, OnModuleDestroy {
           AND lease_until<=statement_timestamp() AND dispatched_at IS NOT NULL ORDER BY lease_until,id LIMIT 50)
       )
       SELECT ${target} FROM due JOIN ecommerce_payment_attempts a ON a.id=due.id
-      ORDER BY a.launch_deadline,a.id LIMIT 50`);
+      ORDER BY a.launch_deadline,a.id LIMIT 50`, [hostedLaunchBufferSeconds]);
     for (const item of items) await this.process(item);
   }
 

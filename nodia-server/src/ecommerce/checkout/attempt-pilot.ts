@@ -1,19 +1,26 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { isUUID } from 'class-validator';
 import type { InventoryScope } from '../inventory/inventory-policy.js';
+import { FintocSandboxPilot } from './fintoc/sandbox-pilot.js';
+import { fintocHostedOrigin } from './fintoc/session-contract.js';
 
 export type AttemptConnection = {
   connectionId: string; credentialGeneration: number; destination: string; key: Buffer;
   provider?: 'fintoc';
 };
 
-// No configuration switch or network adapter. Only the isolated test module supplies a connection.
 @Injectable()
 export class AttemptPilot {
-  readonly automatic: boolean = false;
-  connection(_scope: InventoryScope): AttemptConnection | null {
-    return null;
+  constructor(@Optional() private readonly sandbox?: FintocSandboxPilot) {}
+
+  get automatic() { return !!this.sandbox?.config; }
+
+  connection(scope: InventoryScope & { host?: string }): AttemptConnection | null {
+    const config = this.sandbox?.config;
+    if (!config || !this.sandbox?.matches(scope)) return null;
+    const { connectionId, credentialGeneration, key } = config;
+    return { connectionId, credentialGeneration, key, destination: fintocHostedOrigin, provider: 'fintoc' };
   }
 }
 
@@ -26,7 +33,8 @@ export const paymentPolicy = {
 export function validConnection(c: AttemptConnection | null): c is AttemptConnection {
   return !!c && isUUID(c.connectionId) && Number.isSafeInteger(c.credentialGeneration)
     && c.credentialGeneration > 0 && c.credentialGeneration <= 2147483647
-    && c.destination === syntheticDestination && Buffer.isBuffer(c.key) && c.key.length === 32;
+    && (c.destination === syntheticDestination || (c.provider === 'fintoc' && c.destination === fintocHostedOrigin))
+    && Buffer.isBuffer(c.key) && c.key.length === 32;
 }
 
 function keyFor(c: AttemptConnection, purpose: string) {

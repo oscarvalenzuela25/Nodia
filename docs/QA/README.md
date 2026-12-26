@@ -3,7 +3,8 @@
 Estas suites permiten verificar Nodia desde sus rutas habituales y dejar
 evidencia reproducible por caso. [AGENTS.md](../../AGENTS.md) indica cuándo
 ejecutarlas. Las especificaciones enlazadas por cada suite fijan el resultado
-esperado.
+esperado. Para las secciones con IA, empezar por el
+[checklist en la raíz](../../QA-IA.md).
 
 | Producto o módulo | Suite |
 | --- | --- |
@@ -94,9 +95,34 @@ negativos de autorización y aislamiento que exigían otra cuenta.
 [Matriz de incorporación](../mvp/91-ai-provider-onboarding-verification.md) ·
 [Contrato de proveedores](../mvp/ai-provider-feature-contract.md).
 
-Para verificar datos de otros productos por conversación, cruzar AI-16
-con cada selección Agentic disponible desde NodiaAI y conservar las
-brechas de catálogo o de transporte en la matriz. [Suite de consultas](nodiaAI-lecturas.md).
+### Primera ejecución de un modelo
+
+Para cada combinación compatible descubierta sin recibo previo, aplicar
+la selección explícita desde el primer envío de cada propósito aplicable.
+Registrar la identidad efectiva, el resultado y su cierre en el caso de
+producto. Para consultas con herramientas, registrar además el transporte,
+el perfil o catálogo efectivo, la llamada y el cotejo con el producto.
+Separar la primera ejecución de la calificación posterior de capacidades.
+[PROV-02/06/07](ProveedoresIA.md#casos) ·
+[Verificación de incorporación](../mvp/91-ai-provider-onboarding-verification.md).
+
+### Cobertura por flujo
+
+La [lista de casos por flujo](../../QA-IA.md#casos-por-flujo) enlaza las suites.
+Usar el inventario y los recibos del release probado para acreditar la ronda.
+Las siguientes evidencias identifican combinaciones concretas y su alcance.
+
+- NodiaAI · [Lecturas reales del 29/11](../evidence/qa-nodiaai-lecturas-produccion-20261129.md)
+  y [Codex Agentic](../mvp/86-nodia-ai-ai40-codex-acceptance.md).
+- Gemini Agentic · [Helium SDK acredita texto y cierre](../evidence/gemini-helium-agentic-20261224.md).
+  Las llamadas a herramientas quedan pendientes para esa selección.
+- Teacher · [QA Agentic](../evidence/nodia-ai-production-qa-20261127.md) y
+  [QA API key](../evidence/teacher-upgrade-acceptance-20261111-r02.md).
+- Nodia CV · [Oferta Gemini](../evidence/nodia-cv-gemini-agentic-qa-20261202.md),
+  [LinkedIn por campo e idioma](../evidence/nodia-cv-linkedin-v2-real-20261218.md)
+  y [traducción](../evidence/nodia-cv-linkedin-v3-real-20261218.md).
+- OCR desde Productos · [Corte editorial con fixtures](../evidence/nodia-client-editorial-market-product-ocr-20261225.md).
+  NEG-12 y NEG-14 quedan pendientes de ejecución real en ese corte.
 
 ## Registro y cierre
 

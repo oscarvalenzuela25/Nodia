@@ -1,5 +1,25 @@
 # Mantenimiento del workspace — 2026-10-23
 
+## Recorte de evidencia versionada
+
+Se aplicó la [regla de retención](../../docs/evidence/README.md#regla-de-retención)
+sobre el árbol de `c037cebf6`. Se retiraron 1.463 archivos de
+`docs/evidence/`, equivalentes a 30.084.570 bytes de contenido. Quedaron
+1.531 de 2.994 archivos. Se conservaron dependencias de build, pruebas,
+publicación y operación, recibos finales y archivos enlazados por suites,
+planes y guías. El lote retira diagnósticos y salidas de ensayos sin
+consumidor vigente, incluidas copias de manifiestos de intentos anteriores.
+Los originales siguen disponibles en el
+[árbol de la revisión base](https://github.com/oscarvalenzuela25/Nodia/tree/c037cebf6d6995493de21da20ad36f90f706addd/docs/evidence).
+
+Pasaron el build de Nodia Server, la preparación y las 58 pruebas de
+conocimiento, las seis pruebas del contrato de recuperación, los controles
+de selección de CI y el empaquetado del runtime. El identificador del
+bundle de conocimiento coincide con el inicial. La comparación de
+enlaces locales no encontró destinos nuevos rotos. La prueba histórica
+de publicación C05 requiere `nodia-server/release-manifest.json`, ausente
+tanto en el checkout base como en el árbol depurado.
+
 ## Capturas de validación fuera de Git — 2026-11-16
 
 Por solicitud del usuario se retiran247PNG/JPG del árbol versionado,

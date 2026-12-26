@@ -1,13 +1,12 @@
 import { Box, Button, TableCell, TableContainer, TablePagination } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
-import { TABLE_PANEL_RADIUS } from "../../../../theme/tablePanel";
+import { compactTableColors, compactTableFrame } from "@nodia/ui-preferences/theme";
 
 export const TableTopBar = styled(Box)(({ theme }) => ({
   display: "flex",
   justifyContent: "space-between",
   alignItems: "center",
   gap: theme.spacing(2),
-  marginBottom: theme.spacing(2.5),
   flexWrap: "wrap",
   [theme.breakpoints.down("sm")]: {
     flexDirection: "column",
@@ -26,17 +25,9 @@ export const CreateButton = styled(Button)(({ theme }) => ({
 }));
 
 export const TablePanel = styled(Box)(({ theme }) => ({
+  ...compactTableFrame(theme),
   position: "relative",
   minWidth: 0,
-  ...(theme.editorial ? {
-    borderBlock: `1px solid ${theme.palette.divider}`,
-    backgroundColor: "transparent",
-  } : {
-    border: `1px solid ${theme.palette.border?.default ?? theme.palette.divider}`,
-    borderRadius: TABLE_PANEL_RADIUS,
-    backgroundColor: theme.palette.background.paper,
-    boxShadow: theme.shadows[2],
-  }),
   overflow: "hidden",
 }));
 
@@ -45,19 +36,22 @@ export const TableHeading = styled("h2")(({ theme }) => ({
   fontFamily: theme.editorial ? "var(--nodia-editorial-display)" : undefined,
   fontSize: theme.editorial ? "1.5rem" : theme.typography.h6.fontSize,
   fontWeight: theme.editorial ? 600 : theme.typography.h6.fontWeight,
-  margin: theme.spacing(0, 0, 2),
+  margin: 0,
   overflowWrap: "anywhere",
 }));
 
-export const RowActionsCell = styled(TableCell)(({ theme }) => ({
-  ...(theme.editorial && {
+export const RowActionsCell = styled(TableCell)(({ theme }) => {
+  if (!theme.editorial) return {};
+  const { surface, header, divider } = compactTableColors(theme);
+  return {
     position: "sticky",
     insetInlineEnd: 0,
     zIndex: 1,
-    backgroundColor: theme.palette.background.paper,
-    borderInlineStart: `1px solid ${theme.palette.divider}`,
-  }),
-}));
+    backgroundColor: surface,
+    borderInlineStart: `1px solid ${divider}`,
+    "&.MuiTableCell-head": { backgroundColor: header },
+  };
+});
 
 export const ResponsivePagination = styled(TablePagination)<{
   component: "div";

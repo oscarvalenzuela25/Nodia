@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ActorReference } from '../../authorization/authority-transaction.js';
 import {
-  readConfigState, saveConfigState, validateConfigScope, type CheckoutConfigKind,
+  readConfigState, readDeliveryLocations, saveConfigState, validateConfigScope, type CheckoutConfigKind,
 } from '../checkout/config.js';
 import { validateDeliveryConfig, validateTaxConfig } from '../checkout/quote-rules.js';
 import type {
@@ -23,6 +23,10 @@ export class CheckoutConfigUseCase {
 
   read(actor: ActorReference, businessId: string, storeId: string, kind: CheckoutConfigKind) {
     return this.authority.readStore(actor, businessId, storeId, 'store:manage', scope => readConfigState(scope, kind));
+  }
+
+  readDeliveryLocations(actor: ActorReference, businessId: string, storeId: string) {
+    return this.authority.readStore(actor, businessId, storeId, 'store:manage', readDeliveryLocations);
   }
 
   mutate(actor: ActorReference, storeId: string, kind: CheckoutConfigKind, requestKey: string, command: ConfigCommand) {

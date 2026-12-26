@@ -1,5 +1,7 @@
 import type { EcommerceQuoteRefundDto, RefundBreakdownDto } from '../dto/refund.dto.js';
+import type { RefundAvailabilityDto } from '../dto/order-read.dto.js';
 import type { QuoteDto } from '../dto/guest-cart.dto.js';
+import type { ReturnReceiptDto } from '../dto/returns.dto.js';
 import { ecommerceError } from '../ecommerce-errors.js';
 
 type OriginalLine = Pick<QuoteDto['lines'][number], 'quantity' | 'unitBaseMinor' | 'unitEffectiveMinor' |
@@ -15,6 +17,54 @@ function limit(): never {
   throw ecommerceError(409, 'REFUND_LIMIT_EXCEEDED', 'refund_limit_exceeded');
 }
 
+type RefundableLine = Pick<OriginalLine, 'orderLineId' | 'quantity'>;
+
+function refundUsage(available: ReadonlyMap<string, RefundableLine>, taken: readonly Allocation[]) {
+  const used = new Map<string, Set<number>>();
+  const linked = new Map<string, Map<string, number>>();
+  let shippingTaken = false, consumed = 0n;
+  for (const effect of taken) {
+    consumed += BigInt(effect.amount);
+    if (BigInt(effect.breakdown.shippingMinor) > 0n) shippingTaken = true;
+    const returnLines = effect.returnId ? linked.get(effect.returnId) ?? new Map<string, number>() : undefined;
+    if (effect.returnId && returnLines) linked.set(effect.returnId, returnLines);
+    for (const { orderLineId: id, unitIndexes, quantity } of effect.breakdown.lines) {
+      const indexes = used.get(id) ?? new Set<number>();
+      if (quantity !== unitIndexes.length) return null;
+      for (const index of unitIndexes) {
+        if (indexes.has(index) || index < 0 || index >= (available.get(id)?.quantity ?? 0)) return null;
+        indexes.add(index);
+      }
+      used.set(id, indexes);
+      if (returnLines) returnLines.set(id, (returnLines.get(id) ?? 0) + quantity);
+    }
+  }
+  return { used, linked, shippingTaken, consumed };
+}
+
+export function availableRefunds(lines: readonly RefundableLine[], shippingMinor: string,
+  taken: readonly Allocation[], returns: readonly ReturnReceiptDto[]): RefundAvailabilityDto | undefined {
+  const usage = refundUsage(new Map(lines.map(line => [line.orderLineId, line])), taken);
+  if (!usage) return;
+  const remaining = lines.map(({ orderLineId, quantity }) => ({
+    orderLineId, quantity: quantity - (usage.used.get(orderLineId)?.size ?? 0),
+  })).filter(line => line.quantity > 0);
+  const byLine = new Map(remaining.map(line => [line.orderLineId, line.quantity]));
+  return {
+    lines: remaining,
+    shipping: !usage.shippingTaken && BigInt(shippingMinor) > 0n,
+    returns: returns.map(item => {
+      const linked = usage.linked.get(item.returnId);
+      const lines = item.lines.map(line => ({
+        orderLineId: line.orderLineId,
+        quantity: Math.min(byLine.get(line.orderLineId) ?? 0,
+          line.quantity - line.rejected - (linked?.get(line.orderLineId) ?? 0)),
+      })).filter(line => line.quantity > 0);
+      return { returnId: item.returnId, lines };
+    }),
+  };
+}
+
 // The checkout snapshot allocates tax rounding to individual units. A failed refund
 // may free a unit before a later committed allocation, so a simple count is insufficient.
 export function allocateRefund(original: Original, taken: Allocation[],
@@ -24,23 +74,10 @@ export function allocateRefund(original: Original, taken: Allocation[],
   const requested = new Map(input.lines.map(line => [line.orderLineId.toLowerCase(), line.quantity]));
   if (requested.size !== input.lines.length || (input.returnId && !eligible)) limit();
   const available = new Map(original.lines.map(item => [item.orderLineId, item]));
-  const used = new Map<string, Set<number>>();
-  const linked = new Map<string, number>();
-  let shippingTaken = false, consumed = 0n;
-  for (const effect of taken) {
-    consumed += BigInt(effect.amount);
-    if (BigInt(effect.breakdown.shippingMinor) > 0n) shippingTaken = true;
-    for (const { orderLineId: id, unitIndexes, quantity } of effect.breakdown.lines) {
-      const indexes = used.get(id) ?? new Set<number>();
-      if (quantity !== unitIndexes.length) limit();
-      for (const index of unitIndexes) {
-        if (indexes.has(index) || index < 0 || index >= (available.get(id)?.quantity ?? 0)) limit();
-        indexes.add(index);
-      }
-      used.set(id, indexes);
-      if (input.returnId && effect.returnId === input.returnId) linked.set(id, (linked.get(id) ?? 0) + quantity);
-    }
-  }
+  const usage = refundUsage(available, taken);
+  if (!usage) limit();
+  const { used, shippingTaken, consumed } = usage;
+  const linked = input.returnId ? usage.linked.get(input.returnId) : undefined;
   const shipping = input.includeShipping ? BigInt(original.shippingMinor) : 0n;
   const shippingTax = input.includeShipping ? BigInt(original.shippingTaxMinor) : 0n;
   if (input.includeShipping && (shippingTaken || shipping <= 0n || shippingTax > shipping)) limit();
@@ -49,7 +86,7 @@ export function allocateRefund(original: Original, taken: Allocation[],
   for (const [id, quantity] of [...requested].sort(([a], [b]) => a.localeCompare(b))) {
     const line = available.get(id);
     if (!line || !Number.isInteger(quantity) || quantity < 1 ||
-        (eligible && quantity + (linked.get(id) ?? 0) > (eligible.get(id) ?? 0))) limit();
+        (eligible && quantity + (linked?.get(id) ?? 0) > (eligible.get(id) ?? 0))) limit();
     const base = BigInt(line.unitBaseMinor), price = BigInt(line.unitEffectiveMinor);
     if (line.unitTaxMinor.length !== line.quantity || price * BigInt(line.quantity) !== BigInt(line.totalMinor)
         || base < price || (base - price) * BigInt(line.quantity) !== BigInt(line.discountMinor)

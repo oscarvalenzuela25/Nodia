@@ -4,13 +4,6 @@ import { styled } from "@mui/material/styles";
 export const ActionTable = styled(Table)(({ theme }) => ({
   minWidth: 800,
   tableLayout: "fixed",
-  "& thead .MuiTableCell-root": {
-    backgroundColor: theme.palette.background.default,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.pxToRem(13),
-    fontWeight: 600,
-    verticalAlign: "middle",
-  },
   "& .MuiTableCell-root:last-child": {
     paddingInline: theme.spacing(0.5),
     whiteSpace: "nowrap",

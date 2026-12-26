@@ -244,7 +244,9 @@ pública tienen recorridos diferentes.
 
 EC-F1-04 permite subir y ordenar medios en la galería privada,
 reutilizar imágenes de SKUs ligados, comprobar el borrador y
-confirmar publicación o retiro. El texto alternativo y la portada
+confirmar publicación o retiro. La vista previa privada muestra el precio
+vigente de las variantes activas con precio, incluso si su SKU está
+deshabilitado para publicar. El texto alternativo y la portada
 quedan congelados en la publicación. El medio se entrega sólo
 desde el dominio de la publicación vigente.
 [QA EC-F1-04](../../../../evidence/ecommerce-f1-04-editorial-publication-20261210.md).

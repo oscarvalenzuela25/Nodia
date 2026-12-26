@@ -63,6 +63,7 @@ const ecommerceOperations = new Set([
   'GET stores/:storeId/reports/financial-summary',
   'GET stores/:storeId/reports/financial-export',
   'GET stores/:storeId/delivery-config',
+  'GET stores/:storeId/delivery-config/locations',
   'PUT stores/:storeId/delivery-config',
   'POST stores/:storeId/delivery-config/publications',
   'GET stores/:storeId/tax-config',

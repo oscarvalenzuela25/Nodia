@@ -17,6 +17,7 @@ import { OrderController } from './orders/order.controller.js';
 import { OrderReadUseCase } from './use-case/order-read.use-case.js';
 import { OrderCommandUseCase } from './use-case/order-command.use-case.js';
 import { FintocRefunds } from './checkout/fintoc/refunds.js';
+import { FintocSandboxPilot } from './checkout/fintoc/sandbox-pilot.js';
 import { FintocDispatch } from './checkout/fintoc/fintoc-dispatch.js';
 import { FintocSettlement } from './checkout/fintoc/fintoc-settlement.js';
 import { FintocEndpoints, FintocInbox } from './checkout/fintoc/fintoc-inbox.js';
@@ -188,6 +189,7 @@ import { ReadInventoryUseCase } from './use-case/read-inventory.use-case.js';
     FintocEndpoints,
     FintocInbox,
     FintocRefunds,
+    FintocSandboxPilot,
     FintocDispatch,
     FintocSettlement,
     FintocReconciliation,

@@ -4,11 +4,11 @@
   "document_id": "nodia-ai.capability-registry-gateway",
   "product_id": "nodia-ai",
   "kind": "feature",
-  "revision": 11,
+  "revision": 12,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "API chat OpenAI/Gemini implementado en código candidato sobre gateway, grants, permisos y confirmación comunes; ledger HTTP/proof3 y presupuesto por POST. Ensayo SQL, proveedor real, modalidad/imágenes, VM y publicación de esta revisión pendientes. Original aprobado anterior archivado; approval:null."
+    "notes": "El contexto común del chat instruye cómo responder preguntas de inventario según el catálogo y los descriptores del turno. Incorporada la regresión de ensamblado y la aceptación conversacional AI-17 por selección. Se conservan gateway, grants, permisos y confirmación. Inferencia real y publicación de esta revisión pendientes. Original aprobado anterior archivado."
   },
   "integration_status": "unregistered",
   "maintainer": "Mantenimiento del módulo NodiaAI conforme AGENTS",
@@ -59,7 +59,7 @@
     }
   ],
   "verification": {
-    "checked_on": "2026-10-27",
+    "checked_on": "2026-12-26",
     "evidence_paths": [
       "docs/evidence/nodia-ai-ai14-validation.json",
       "docs/evidence/nodia-ai-ai14-postgres-integration.json",
@@ -69,7 +69,7 @@
       "docs/evidence/nodia-ai-ai36-c05-publication-validation.json",
       "docs/evidence/api-chat-knowledge-review-r01.json"
     ],
-    "notes": "Revisión de código/contratos candidatos API y preparación documental con originales byte exactos archivados. Código implementado; ensayo SQL, success API chat real, modalidades, imágenes, VM y publicación de esta revisión pendientes. Las evidencias de etapas anteriores conservan su alcance y no califican el modo API nuevo. Aprobación humana pendiente."
+    "notes": "El ensamblado del contexto Agentic y API key tiene regresión local para el inventario autorizado. AI-17 define el cotejo pendiente mediante inferencia real por selección. Las evidencias históricas conservan su alcance y la aprobación humana sigue pendiente."
   },
   "approval": null
 }
@@ -106,6 +106,15 @@ API chat deja de estar excluido por arquitectura: el código común está implem
 Permite incorporar funciones verificadas sin enseñar al chat a recorrer endpoints o tablas. Una familia registra módulos, recursos, contratos públicos y casos de uso. Publicación y autorización son controles distintos: tener documentación o un registro no concede acceso al recurso.
 
 ## Solicitudes y dudas
+
+«¿Qué herramientas tienes para Finanzas personales, Arriendos y Negocios?»
+devuelve un inventario por producto y recurso, según el índice autorizado o
+los descriptores del turno. Distingue capacidades seleccionables de herramientas
+expuestas y consultas de preparaciones que requieren confirmación humana.
+La pregunta se resuelve con metadatos y finaliza sin seleccionar ni ejecutar
+operaciones de negocio. El perfil de la selección determina los límites
+que se informan. [Especificación](../../../../mvp/82-nodia-ai-ai36-integral-coverage.md#inventario-de-herramientas-en-el-chat--2026-12-26) ·
+[QA AI-17](../../../../QA/nodiaAI.md#casos).
 
 | Petición ilustrativa | Interpretación y límite |
 |---|---|

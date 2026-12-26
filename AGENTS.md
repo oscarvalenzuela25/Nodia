@@ -73,11 +73,25 @@ API chat reutiliza ToolGateway, módulos/ownership, grants, propuestas, confirma
 
 ## Orquestación de QA por producto
 
+- Cuando se solicite QA de una sección con IA integrada, comenzar por
+  [QA-IA.md](QA-IA.md). Seleccionar los casos del flujo solicitado y usar
+  las guías de cada proyecto implicado para verificar el resultado de
+  extremo a extremo.
 - Cuando se solicite QA funcional, abrir [docs/QA](docs/QA/README.md), identificar las suites afectadas y ejecutar sus casos desde las entradas normales del producto con una sola cuenta activa `super_admin`. Confirmar el release, entorno y alcance antes de comenzar. Mantener al día la suite al cambiar un comportamiento que cubre.
 - En los casos marcados `IA`, aplicar la [matriz de IA](docs/QA/README.md#matriz-de-ia) a cada proveedor y cada modelo descubierto para cada conexión y modo aplicables. Seleccionar y comprobar razonamiento **Medio** en cada ejecución. Registrar las combinaciones incompatibles o bloqueadas con su motivo y conservar la selección exacta.
 - Cerrar con resultados por caso y selección, evidencia, bloqueos y limpieza de los recursos creados para QA. El [plan 91](docs/mvp/91-ai-provider-onboarding-verification.md) conserva los controles adicionales obligatorios para incorporar o modificar proveedores.
 
 ## Continuidad
+
+- Entrar por [docs/README.md](docs/README.md). Si el usuario pide un plan para
+  crear o cambiar una feature, documentar el alcance en `docs/features/` y
+  dividirlo en tickets Markdown según el [índice de features](docs/features/README.md#crear-un-plan)
+  y la [plantilla](docs/templates/ticket.md). Entregar el plan y sus tickets.
+  Empezar la implementación cuando el usuario la pida.
+- Al terminar la implementación y el QA del ticket, registrar el resultado y
+  aplicar el [relevo](docs/features/README.md#terminar-un-ticket-y-seguir).
+  Si hay un siguiente ticket habilitado, continuar cuando el usuario ya
+  autorizó la secuencia. Si no indicó que se siga, consultar antes de tomarlo.
 
 - Núcleo de iniciativas futuras: [docs/mvp/TODO.md](docs/mvp/TODO.md). Para nuevas
   ideas y entregas aplazadas, mantener allí el enlace a su especificación y primer
@@ -277,5 +291,5 @@ y operación backend, seguir las guías propias de
 - Priorizar regresiones de lógica en funciones, custom hooks y componentes atómicos. Probar comportamiento observable, errores y límites con el contexto mínimo. No generar por rutina suites de páginas, secciones completas o aplicaciones, ni duplicar sus combinaciones ya cubiertas en unidades pequeñas. Los recorridos integrados se justifican por un riesgo concreto entre unidades.
 - No usar cantidad de tests/cobertura como objetivo ni añadir tests espejo o snapshots masivos. No quitar pruebas existentes sin evaluar qué garantías deben conservarse o trasladarse a unidades pequeñas.
 - Texto propio y archivos editables en UTF-8/LF. `.gitattributes` y `.editorconfig` ya fijan LF; verificar los bytes al escribir desde scripts en Windows. No normalizar binarios, dependencias, secretos, perfiles ni sesiones. Los hashes históricos describen sus bytes originales: consultar el archivo de originales y su manifiesto en `ops/maintenance/`, sin reescribir evidencias para simular paridad.
-- Generar experimentos, reportes intermedios y logs en `.tmp/` o `output/` ignorados. Conservar en `docs/evidence/` sólo evidencia duradera útil y consolidada, sin secretos. Paquetes locales de recuperación en `ops/lab/artifacts/`, con catálogo; el helper compartido de la VM está en `ops/lab/remote.py`. No acumular copias por cada intento ni usar temporales como única dependencia de un proceso mantenido.
+- Aplicar la [regla de retención de evidencia](docs/evidence/README.md#regla-de-retención). Registrar el resultado consolidado en el ticket, la suite o el plan. Versionar un archivo de evidencia sólo si lo consume un proceso mantenido o si aporta un resultado verificable necesario para QA vigente, aprobación, despliegue o recuperación. Generar experimentos, reportes intermedios y logs en `.tmp/` o `output/`. Catalogar paquetes locales de recuperación en `ops/lab/artifacts/` y usar el helper compartido `ops/lab/remote.py`.
 - Capturas de validación fuera de Git por solicitud2026-11-16: nuevas imágenes en `output/` o `.tmp/`; en `docs/evidence/` conservar resultados textuales y catálogos. Política y archivo histórico en [evidencia](docs/evidence/README.md); no afecta assets funcionales ni exige reescribir el historial Git.

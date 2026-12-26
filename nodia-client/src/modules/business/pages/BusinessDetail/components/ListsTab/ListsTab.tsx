@@ -20,6 +20,7 @@ import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { TableSkeleton } from "../../../../../../components/skeletons";
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
+import { compactTableFrame } from "@nodia/ui-preferences/theme";
 import { CatalogResults, CatalogSurface } from "../../../../../generalSettings/catalogStyles";
 import BusinessPagination from "../../../../components/BusinessPagination";
 import { isShoppingListScopeError } from "./infrastructure/services";
@@ -203,7 +204,7 @@ function ListCatalog(scope: ShoppingListScope) {
   };
 
   return <CatalogSurface ref={surface} role="group" aria-label={title} tabIndex={-1}
-    sx={{ display: "grid", gap: 1.5, "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 2 } }}>
+    sx={{ display: "grid", gap: { xs: 1.5, sm: 2 }, "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 2 } }}>
     <ListToolbar>
       <Box sx={{ width: { xs: "100%", sm: 320 }, minWidth: 0 }}>
         <InputSearch value={search} onChange={value => { setSearch(value); setPage(0); }}
@@ -215,7 +216,8 @@ function ListCatalog(scope: ShoppingListScope) {
       </Button>
     </ListToolbar>
     <QueryErrorAlert isError={result.isError} isFetching={result.isFetching} onRetry={result.refetch} />
-    <CatalogResults aria-busy={result.isFetching || copying}>
+    <CatalogResults aria-busy={result.isFetching || copying}
+      sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>
       {result.isFetching && !result.isLoading && <LinearProgress aria-label={t("business:market_lists.loading")}
         sx={{ position: "absolute", inset: "0 0 auto", height: 2 }} />}
       <Skeleton loading={result.isLoading} fallback={mobile ? (

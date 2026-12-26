@@ -276,6 +276,11 @@
 }
 ---
 
+El [inventario de herramientas por turno](features/capability-registry-gateway.md#solicitudes-y-dudas)
+describe cómo responde NodiaAI ante preguntas sobre sus herramientas.
+[QA AI-17](../../../QA/nodiaAI.md#casos) coteja la respuesta con el índice
+autorizado y los descriptores efectivos de la selección.
+
 ## Cierre funcional NAIUX-001 — 2026-11-16
 
 El usuario confirmó el funcionamiento y pidió cerrar NAIUX-001: workspace/compositor y continuaciones de historial, filtros, burbujas y cabecera móvil. Esta aceptación humana sucede los pendientes humanos de esas entregas; la adopción base histórica conserva su alcance y las continuaciones no heredan otro despliegue. No acredita dispositivos o inferencias nuevos. Impacto de seguimiento, sin cambio de capacidades, contratos, autoridad o herramientas; producto y ficha candidata conservan draft/unregistered/approval:null.

@@ -55,6 +55,26 @@ describe('BuildNodiaAiContextUseCase', () => {
       history,
       toolSelection: { schema_version: 1, phase, catalog_hash: 'a'.repeat(64) },
     });
+  it.each([
+    { mode: 'agentic', phase: 'discovery' },
+    { mode: 'api_key', phase: 'discovery' },
+    { mode: 'agentic', phase: 'execution' },
+  ])(
+    'grounds the capability inventory in authorized turn metadata in $mode $phase',
+    ({ mode, phase }) => {
+      const prompt = JSON.parse(discoveryContext([], phase, mode).prompt);
+      expect(prompt.instructions).toContain('descriptores realmente expuestos');
+      expect(prompt.instructions).toContain(
+        'Distingue capacidades seleccionables, herramientas expuestas y límites de esta selección',
+      );
+      expect(prompt.instructions).toContain(
+        'preparaciones de cambios que requieren confirmación humana',
+      );
+      expect(prompt.instructions).toContain(
+        'sin seleccionar ni invocar herramientas de negocio para enumerarlas',
+      );
+    },
+  );
   it.each(['image', 'pdf', 'audio'])(
     'requires completed native reading before discovery selection or finish for a visible current %s original',
     (kind) => {

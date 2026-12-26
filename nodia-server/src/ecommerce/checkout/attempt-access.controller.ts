@@ -45,7 +45,7 @@ export class AttemptAccessController {
   @ApiConsumes('application/x-www-form-urlencoded')
   @ApiHeader({ name: 'X-CSRF-Token', required: false, description: 'Required when csrfToken is absent' })
   @ApiOkResponse({ content: { 'text/html': { schema: { type: 'string' } } } })
-  @ApiResponse({ status: 303, description: 'Observe the original attempt' })
+  @ApiResponse({ status: 303, description: 'Open Fintoc test checkout or observe the original attempt' })
   async launch(@Req() req: Request, @Res({ passthrough: true }) res: Response,
     @Param('attemptId', id) attemptId: string, @Body() input: EcommerceLaunchDto) {
     const result = await this.access.launch(headers(req), attemptId.toLowerCase(), {

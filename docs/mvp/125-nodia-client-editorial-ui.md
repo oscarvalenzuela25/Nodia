@@ -78,7 +78,7 @@ Partir de [componentes](../../nodia-client/src/components), [inputs](../../nodia
 | Menú y popover | Mismo eje de iconos y texto. Separar acciones de riesgo, alinear marca de selección y ajustar al borde de ventana. | Probar apertura desde última fila, scroll, Escape, cambio de ancho y desaparición del ancla. Cerrar sólo la capa superior. |
 | Pestañas, subpestañas y `Breadcrumb` | Regla inferior y acento de selección. Hacer visible la pestaña activa y mantener semántica y panel asociado. Respetar selector móvil existente. | Flechas, historial, URL directa, recarga y rótulos largos. Conservar filtro y contexto. Desplazamiento horizontal limitado a las pestañas. |
 | `Filter`, `FilterChips` y barras de tabla | Separar búsqueda, criterios y acciones. Permitir que chips ocupen otra línea. Diferenciar borrador y aplicado. | Activo inicial, Inactivo, Todos sin predicado y Limpiar vuelve a Activo. Aplicar o quitar reinicia página. Cancelar y redimensionar conservan el criterio aplicado. |
-| Tabla, `MobileRecordCard` y paginado | Alinear celdas, cabecera y acciones. Mínimo 650 px y scroll local en tabla, paginado fuera. Tarjetas en xs según §9.6 y excepciones del módulo. | Cambiar entre 599 y 600 px desde página intermedia con filtro. Una sola consulta y representación activa. Abrir acciones sin activar la fila. |
+| Tabla, `MobileRecordCard` y paginado | Aplicar el [estilo compacto](../../nodia-client/StyleDesign.md#tablas-compactas). El marco reúne tabla y pie. Búsqueda, filtros y botones superiores se alinean sobre el fondo exterior, con 16 px de separación. La tabla conserva el mínimo de 650 px y el scroll local. Tarjetas en xs según §9.6 y excepciones del módulo. | Cambiar entre 599 y 600 px desde página intermedia con filtro. Una sola consulta y representación activa. Abrir acciones sin activar la fila. |
 | Carga, vacío y error | Boneyard en primera carga informativa con geometría equivalente. Con datos previos, progreso discreto. Controles ocupados deshabilitados. Vacío explica la acción posible y error conserva contexto con `QueryErrorAlert` o alerta equivalente. | Distinguir sin registros, cero coincidencias y fallo de lectura. Reintentar sin perder valores. Mantener inputs vacíos sin mensajes de listado. |
 | Feedback y escritura | Usar una sola notificación Sileo traducida ES/EN por resultado. Error HTTP con mensaje permitido del servidor o `core:server_error_toast`. Asociar validación al campo. | Fallo de escritura conserva editor, valores y foco. Cierre automático tras éxito confirmado. Probar revalidación y operación pendiente sin envío duplicado. |
 
@@ -132,12 +132,19 @@ En [Home](../../nodia-client/src/modules/home/pages/Home/Home.tsx) trabajar prim
 | --- | --- | --- |
 | I01 · `WelcomeMessage`, `SectionTitle` y [estilos](../../nodia-client/src/modules/home/pages/Home/styles.ts) | Un solo h1. En escritorio, compartir el eje del título con el primer grupo. Separar cabeceras de sección con regla y dejar aire antes de cada grupo. Ubicar al lado el acceso rápido sólo cuando exista. En xs, apilar título, acceso y catálogo. | Verificar orden de lectura y tabulación, salto de línea del saludo en inglés, carga tardía de fuentes y 200 % de zoom. |
 | I02 · `DemoCards` | Tomar grupos, iconos y enlaces de [demoNavigation](../../nodia-client/src/layouts/demoNavigation.tsx). Diferenciar enlaces activos y destinos de previsualización según [política demo](../../nodia-client/src/routes/demoPolicy.ts). | Abrir desde Inicio, volver mediante historial y repetir por URL directa. Probar builds ON/OFF, aviso de `DemoRoutePreview` y CTA de acceso. Cero lecturas de producto del visitante. |
-| I03 · `SessionCards` y [useHome](../../nodia-client/src/modules/home/pages/Home/hooks/useHome.ts) | Conservar orden autorizado. Partir de 1/2/4 columnas en xs/sm/md. Cada `SettingsCard` es un único enlace con icono, título y descripción si existe. Alinear por arriba. Sustituir elevación repetida por separación y foco en el enlace completo. | Probar módulo único, última fila incompleta, grupo sin destinos, icono ausente, nombres repetidos, descripción larga o ausente. Comparar ruta con menú. Con catálogo sin destinos navegables debe verse el vacío. Registrar y aislar cualquier fallo previo de esa condición. |
-| I04 · estados del catálogo | `SettingsCardsGridSkeleton` reserva la geometría inicial. En refetch mantener catálogo y foco. Distinguir «sin módulos» de error de contexto. Alinear alerta y Reintentar con el inicio de la retícula. | Simular red lenta, error, recuperación, cambio de permisos y recarga. Ningún acceso queda autorizado por el estado visual. |
+| I03 · `SessionCards` y [useHome](../../nodia-client/src/modules/home/pages/Home/hooks/useHome.ts) | Conservar el orden autorizado. Usar la cuadrícula de paneles de 1/2/3 columnas en xs/sm/md. Productos tiene tarjetas amplias y los demás grupos tarjetas compactas. Cada tarjeta es un enlace con icono, título y descripción si existe. | Probar módulo único, última fila incompleta, grupo sin destinos, icono ausente, nombres repetidos, descripción larga o ausente. Comparar ruta con menú. Con catálogo sin destinos navegables debe verse el vacío. |
+| I04 · estados del catálogo | `CatalogLoading` reserva la geometría de Productos dentro del skeleton de Boneyard. En refetch mantener catálogo y foco. Distinguir «sin módulos» de error de contexto. Alinear alerta y Reintentar con el inicio de la retícula. | Simular red lenta, error, recuperación, cambio de permisos y recarga. Ningún acceso queda autorizado por el estado visual. |
 | I05 · [DemoWorkspacePanel](../../nodia-client/src/modules/home/pages/Home/components/DemoWorkspacePanel/DemoWorkspacePanel.tsx) | Un panel compacto con destino guardado y Abrir, selector etiquetado, Guardar y acción secundaria Restablecer. Distinguir el destino guardado del borrador en el selector. Mantener alineación al mostrar progreso, error o conflicto. | Probar Abrir antes y después de guardar. Volver al valor original, fallar por cuota y reintentar. En dos pestañas editar la misma revisión, descartar el borrador o guardar sobre la revisión vigente mediante la acción ofrecida. |
 | I06 · restablecer demo | Separar la acción destructiva de Guardar. Conservar texto de alcance, Cancelar con foco y error local en `ConfirmDialog`. | Cancelar conserva todos los datos. Confirmar restaura acceso rápido y almacenes del build. Verificar otra pestaña, fallo de restablecimiento, reintento y separación del almacenamiento de cuenta y otros orígenes. |
 
 [Cierre local de I01–I06](../evidence/nodia-client-editorial-home-20261225.md).
+
+La descripción de cada panel autenticado se edita en Crear y Editar módulo
+con entradas ES/EN. Inicio usa el idioma activo y recurre al otro idioma
+cuando sólo hay uno escrito. Con ambos campos vacíos, la tarjeta conserva
+el nombre y el enlace. Los textos anteriores se cargan mediante una
+migración de datos según el [contrato de Módulos](../../nodia-client/src/modules/generalSettings/pages/Modules/CONTRACT.md#descripciones-en-inicio).
+La demo usa la misma cuadrícula y sus avisos públicos de acceso.
 
 ### 3.2 Marco de Inicio y controles protegidos
 
@@ -154,11 +161,24 @@ Respetar mínimos de 56 px en xs y 64 px desde sm, área segura, separación de 
 | Pieza | Trabajo y criterio de salida |
 | --- | --- |
 | I07 · [BaseLayout](../../nodia-client/src/layouts/BaseLayout/BaseLayout.tsx) | Mantener una sola columna principal con `PageContent` y `Suspense` interior. Cotejar borde del contenido con el título y la primera acción. Verificar la posición al colapsar, al cargar otra ruta y al aparecer avisos. |
-| I08 · [Sidenav](../../nodia-client/src/layouts/components/Sidenav/Sidenav.tsx) | Respetar carril de 64 px y anchos 272/88 px expandido/compacto. Inicio, Nodia DB y Portafolio preceden a los grupos. Marcar destino activo con texto, indicador y semántica. Explorar otro grupo conserva URL. Probar compactación, tooltip, acceso directo, alias, Atrás/Adelante, Portafolio y Teacher en pestaña nueva. |
+| I08 · [Sidenav](../../nodia-client/src/layouts/components/Sidenav/Sidenav.tsx) | Respetar carril de 64 px y anchos 272/88 px expandido/compacto. Inicio, Nodia DB y Portafolio preceden a los grupos. Marcar destino activo con texto, indicador y semántica. Explorar otro grupo conserva URL. Probar compactación, tooltip, acceso directo, alias y Atrás/Adelante. Inicio y los módulos internos usan enlaces de React Router con navegación en la misma pestaña y opciones nativas para abrir otra. Nodia DB y Portafolio abren sus dominios en una pestaña nueva. Ver [CORE-02 y CORE-06](../QA/Core.md#casos). |
 | I09 · drawer de navegación | Bajo lg, separar cabecera y grupos con líneas. Respetar desplazamiento del menú y cierre al navegar en la misma pestaña. Abrir con teclado y tacto, cerrar con Escape, redimensionar abierto a 1200 px y volver. Comprobar scroll de fondo, foco, ruta y grupo activo. |
 | I10 · estado y cuenta | Comprobar Demo, Ingresar e indicadores de IA según permisos, incluyendo estado desconocido. Verificar consultas de `AiProviderIndicators`. Abrir menú del avatar con imagen o inicial. Probar nombre y correo largos, Notificaciones, Actualizar información y Cerrar sesión. Revisar bloqueo en espera y retorno al contexto correcto. |
 | I11 · [MobileBottomNav](../../nodia-client/src/layouts/components/MobileBottomNav/MobileBottomNav.tsx) | Mantener Inicio fijo, cuatro posiciones configurables y candado. Distinguir actual, disponible, bloqueado y vacío. Verificar teclado virtual, rotación, reserva inferior, demo, cambio de usuario y revocación. |
 | I12 · [MobileShortcutDialog](../../nodia-client/src/layouts/components/MobileShortcutDialog/MobileShortcutDialog.tsx) | Nombre de posición y cierre arriba, búsqueda, lista de radios con marca de selección y ocupadas inhabilitadas. Quitar y Guardar al pie. Probar flechas, Home/End, cero resultados, duplicados, fallo de almacenamiento y reintento. Fallo de chunk permite reintentar localmente. Cambiar contexto descarta aperturas obsoletas. |
+
+**Teacher en el menú lateral, 2026-12-26.** En Chrome con demo local sobre
+`28fc03f7f`, clic normal y Enter abrieron `/nodia-teacher` en la misma pestaña
+y conservaron el documento a 1440 px. Ctrl + clic y clic central abrieron otra
+pestaña y conservaron la URL original. A 390 px, el clic navegó y cerró el cajón.
+Las pruebas de Sidenav cubrieron la misma ruta y el cierre del cajón con
+sesión sintética y en demo.
+
+**Extensión a los destinos internos.** En Chrome con una sesión sintética,
+Usuarios abrió con clic y Enter en escritorio y en el menú compacto.
+El clic central en Inicio abrió otra pestaña. A 390 px, Ctrl + clic en Roles
+mantuvo la URL y el cajón original. El clic normal navegó sin recargar y
+cerró el cajón. Se cotejaron los enlaces de Nodia DB y Portafolio.
 
 ### 3.3 Entrada pública, recuperación y salida de Inicio
 

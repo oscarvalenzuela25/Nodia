@@ -12,7 +12,7 @@ import { StoreReadFeedback } from "../StoreReadFeedback";
 import { useOperationQuery } from "../hooks/useOperationQuery";
 import { operationKeys, operationRead } from "../infrastructure/operationServices";
 import { isEcommerceAccessError, storePath } from "../infrastructure/services";
-import { CardActions, SectionPanel } from "../styles";
+import { CardActions, SectionPanel, TableResults } from "../styles";
 import type { StoreScope } from "../types";
 import { CursorControls } from "./CursorControls";
 import { browserTimeZone, dateTime } from "./format";
@@ -180,10 +180,12 @@ export function OrdersView({ scope, busy, capabilities, timeZone }: Props) {
               reset={() => apply(emptyOrderFilters, {})} />
           </Box>
           <StoreReadFeedback error={list.error} loading={list.isLoading} fetching={list.isFetching} retry={list.refetch} />
-          {page && <OrderList items={page.items} timeZone={zone} disabled={controlsBusy || list.isError} open={setOrder} focusId={focusId} />}
-          <CursorControls page={1 + cursors.length} next={Boolean(page?.nextCursor)} busy={controlsBusy || list.isError}
-            onPrevious={() => setCursors(value => value.slice(0, -1))}
-            onNext={() => { if (page?.nextCursor) setCursors([...cursors, page.nextCursor]); }} />
+          <TableResults>
+            {page && <OrderList items={page.items} timeZone={zone} disabled={controlsBusy || list.isError} open={setOrder} focusId={focusId} />}
+            <CursorControls page={1 + cursors.length} next={Boolean(page?.nextCursor)} busy={controlsBusy || list.isError}
+              onPrevious={() => setCursors(value => value.slice(0, -1))}
+              onNext={() => { if (page?.nextCursor) setCursors([...cursors, page.nextCursor]); }} />
+          </TableResults>
         </Stack>
       </div>
       {selected && <OrderDetails key={selected} scope={scope} orderId={selected} busy={busy} capabilities={capabilities} timeZone={zone}

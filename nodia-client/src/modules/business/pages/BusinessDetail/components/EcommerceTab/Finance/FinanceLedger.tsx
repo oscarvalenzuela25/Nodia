@@ -39,7 +39,6 @@ export function FinanceLedger<Item>({ rows, rowId, columns, title, action }: {
   ) : (
     <TableContainer role="region" aria-label={title} tabIndex={0} sx={theme => ({
       overflowX: "auto",
-      border: 1, borderRadius: 2, borderColor: "divider",
       scrollbarWidth: "thin",
       scrollbarColor: alpha(theme.palette.mode === "dark" ? "#fff" : "#000", 0.2) + " transparent",
       "&::-webkit-scrollbar": { height: 6, width: 6 },
@@ -49,7 +48,10 @@ export function FinanceLedger<Item>({ rows, rowId, columns, title, action }: {
       "&::-webkit-scrollbar-thumb:hover": { backgroundColor: alpha(theme.palette.mode === "dark" ? "#fff" : "#000", 0.35) },
       "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
     })}>
-      <Table aria-label={title} size="small" sx={{ "& td, & th": { overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" } }}>
+      <Table aria-label={title} size="small" sx={{
+        // Emergency breaks must not shrink the intrinsic widths of table columns.
+        "& td, & th": { overflowWrap: "break-word", fontVariantNumeric: "tabular-nums" },
+      }}>
         <TableHead>
           <TableRow>
             {columns.map(col => (

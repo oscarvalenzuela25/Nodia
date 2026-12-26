@@ -19,6 +19,7 @@ import InputSearch from "../../../../../../components/inputs/InputSearch";
 import { BusinessCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
+import { compactTableFrame } from "@nodia/ui-preferences/theme";
 import { CatalogResults, CatalogSurface } from "../../../../../generalSettings/catalogStyles";
 import ProviderVisitPreference from "../../../../../notifications/components/ProviderVisitPreference";
 import BusinessPagination from "../../../../components/BusinessPagination";
@@ -104,7 +105,7 @@ function ProviderCatalog({
       opener.current = null;
       if (!surface || !origin) return;
       const { activeElement, body } = surface.ownerDocument;
-      if (activeElement && activeElement !== body && !surface.contains(activeElement) &&
+      if (activeElement && activeElement !== body &&
           !activeElement.closest('[role="dialog"], [role="menu"]')) return;
       const target = typeof origin === "string" ? surface.ownerDocument.getElementById(origin) : origin;
       if (target?.isConnected && !target.matches(":disabled, [aria-disabled='true']")) {
@@ -264,7 +265,8 @@ function ProviderCatalog({
         sx={{ width: { xs: "100%", sm: "auto" }, ml: demo ? { sm: "auto", md: 0 } : 0 }} data-testid="manage-providers-btn"
       >{t(demo ? "business:add_single_provider" : "business:manage_providers")}</Button>
     </Box>
-    <CatalogResults aria-busy={isLoading || isFetching}>
+    <CatalogResults aria-busy={isLoading || isFetching}
+      sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>
       {isFetching && !isLoading && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}
       <Skeleton loading={isLoading} fallback={mobile ? <Stack spacing={1.5} sx={{ py: 1.5 }}>
         <BusinessCardSkeleton /><BusinessCardSkeleton />

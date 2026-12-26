@@ -1,10 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { AxiosError } from "axios";
 import type { PropsWithChildren } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mainInstance } from "../../../../../../config/api";
 import useAuthStore from "../../../../../../store/authStore";
+import i18n from "../../../../../../translate";
+import CategoryAssignmentEditor from "../../../../../../modules/business/pages/ProductDetail/CategoryAssignmentEditor/CategoryAssignmentEditor";
 import { useCategoryAssignment } from "../../../../../../modules/business/pages/ProductDetail/CategoryAssignmentEditor/infrastructure/useServices";
 
 vi.mock("../../../../../../config/api", () => ({ mainInstance: { get: vi.fn(), put: vi.fn() } }));
@@ -100,4 +103,59 @@ describe("category assignment recovery", () => {
     expect(put).toHaveBeenCalledTimes(2);
     expect(put.mock.calls[1]).toEqual(put.mock.calls[0]);
   });
+});
+
+it("keeps typing during a category request and saves immediately after Escape", async () => {
+  const user = userEvent.setup();
+  const close = vi.fn();
+  const client = new QueryClient();
+  let resolveInFlight!: (response: { data: typeof productPage }) => void;
+  const inFlight = new Promise<{ data: typeof productPage }>(resolve => { resolveInFlight = resolve; });
+  get.mockReturnValueOnce(inFlight).mockResolvedValue({ data: productPage });
+  put.mockImplementationOnce(async (_url, _body, config) => ({
+    data: { ...saveResponse, requestKey: config?.headers?.["Idempotency-Key"] },
+  }));
+  const view = render(
+    <QueryClientProvider client={client}>
+      <CategoryAssignmentEditor scope={scope} onClose={close} />
+    </QueryClientProvider>,
+  );
+
+  try {
+    const trigger = await screen.findByRole("button", { name: i18n.t("product:category_assignment.categories") });
+    const save = screen.getByRole("button", { name: i18n.t("core:save") });
+    await user.click(trigger);
+    const search = screen.getByRole("textbox");
+    await user.type(search, "de");
+    expect(search).toHaveValue("de");
+    await waitFor(() => expect(get).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ params: expect.objectContaining({ search: "de" }) }),
+    ));
+    expect(screen.getByRole("listbox")).toHaveAttribute("aria-busy", "true");
+    expect(search).toHaveFocus();
+    expect(save).toBeDisabled();
+    await user.type(search, "s", { skipClick: true });
+    expect(search).toHaveValue("des");
+    expect(search).toHaveFocus();
+    await waitFor(() => expect(get).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ params: expect.objectContaining({ search: "des" }) }),
+    ));
+    await user.click(await screen.findByRole("option", { name: option.name }));
+    expect(save).toBeEnabled();
+
+    fireEvent.keyDown(search, { key: "Escape" });
+
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(save).toBeEnabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(close).toHaveBeenCalledOnce());
+    expect(put).toHaveBeenCalledOnce();
+  } finally {
+    view.unmount();
+    await client.cancelQueries();
+    resolveInFlight({ data: productPage });
+    client.clear();
+  }
 });

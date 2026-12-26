@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { ecommerceDigest } from '../../ecommerce-command.js';
 import {
   type Blocked, type CheckoutIntent, type FintocBinding, type FintocTestConnection, type Observation, type PaymentLink,
@@ -6,11 +6,18 @@ import {
   sessionId, sessionRequest, validIntent,
 } from './session-contract.js';
 
-// Deliberately no environment or account configuration. Only the isolated lab supplies bindings.
+import { FintocSandboxPilot } from './sandbox-pilot.js';
+
 @Injectable()
 export class FintocTestConnections {
-  find(_scope: FintocBinding): FintocTestConnection | null {
-    return null;
+  constructor(@Optional() private readonly sandbox?: FintocSandboxPilot) {}
+
+  find(scope: FintocBinding): FintocTestConnection | null {
+    const config = this.sandbox?.config;
+    if (!config || !this.sandbox?.matches(scope) || config.connectionId !== scope.connectionId
+        || config.credentialGeneration !== scope.credentialGeneration) return null;
+    const { businessId, storeId, connectionId, credentialGeneration, secret } = config;
+    return { businessId, storeId, connectionId, credentialGeneration, secret, mode: 'test' };
   }
 }
 
@@ -27,7 +34,8 @@ const responseLimit = 64 * 1024;
 type ReadResult = Observation | Uncertain | Blocked;
 type ReadOperation = { kind: 'get' | 'expire'; id: string }
   | { kind: 'payment'; session: Exclude<Observation, { payment: 'unobserved' }> };
-type Operation = { kind: 'create' } | ReadOperation;
+type PrepareOperation = { kind: 'create' } | { kind: 'recover'; id: string };
+type Operation = PrepareOperation | ReadOperation;
 const changed = (): Uncertain => ({ kind: 'uncertain', reason: 'session_changed' });
 
 export async function readJson(response: Response): Promise<unknown> {
@@ -88,6 +96,11 @@ export class FintocCheckoutSessions {
     return receipt;
   }
 
+  recoverHostedSession(intent: CheckoutIntent, id: string, signal?: AbortSignal) {
+    if (!intent.returnHost) return Promise.resolve(invalid());
+    return this.request(intent, { kind: 'recover', id }, signal);
+  }
+
   observeSession(intent: CheckoutIntent, id: string, signal?: AbortSignal): Promise<ReadResult> {
     return this.request(intent, { kind: 'get', id }, signal);
   }
@@ -117,7 +130,7 @@ export class FintocCheckoutSessions {
     return this.request(intent, { kind: 'expire', id }, signal);
   }
 
-  private request(intent: CheckoutIntent, operation: { kind: 'create' }, signal?: AbortSignal):
+  private request(intent: CheckoutIntent, operation: PrepareOperation, signal?: AbortSignal):
     Promise<Prepared | Uncertain | Blocked>;
   private request(intent: CheckoutIntent, operation: ReadOperation, signal?: AbortSignal):
     Promise<ReadResult>;
@@ -131,7 +144,7 @@ export class FintocCheckoutSessions {
     const request = sessionRequest(intent);
     if (operation.kind === 'create' && !canOpen(intent, request, Date.now()))
       return { kind: 'blocked', reason: 'window' };
-    const read = operation.kind === 'get' || operation.kind === 'payment';
+    const read = operation.kind === 'get' || operation.kind === 'payment' || operation.kind === 'recover';
     const url = operation.kind === 'create' ? endpoint
       : operation.kind === 'payment' ? api + '/payment_intents/' + operation.session.paymentId
       : endpoint + '/' + operation.id + (operation.kind === 'expire' ? '/expire' : '');
@@ -158,6 +171,7 @@ export class FintocCheckoutSessions {
         if (!canOpen(intent, request, Date.now())) return invalid();
         return parseCreation(data, request);
       }
+      if (operation.kind === 'recover') return parseCreation(data, request, operation.id);
       if (operation.kind === 'payment') {
         const payment = parsePayment(data, request);
         if ('kind' in payment) return payment;

@@ -246,7 +246,8 @@ async function receiveBatches(purchase) {
   }), 200);
   assert.equal(inspection.lines[0].inspectionPending, 1);
   const resolveInspection = { reason, decision: 'resolve_inspection', lines: [unit('restock')] };
-  expectResponse(await post(resolve, inspection.version, resolveInspection), 409, 'INVENTORY_NOT_ELIGIBLE');
+  const blockedRestock = expectResponse(await post(resolve, inspection.version, resolveInspection), 409, 'INVENTORY_NOT_ELIGIBLE');
+  assert.equal(blockedRestock.message, 'business:ecommerce.aftercare_restock_suspended');
   await enroll('enabled');
   const written = expectResponse(await post(receive, inspection.version, {
     occurredAt: await now(), lines: [unit('write_off')],
@@ -482,6 +483,7 @@ await withBusinessHttpLab({
     const [a, b] = stores.values();
     const milk = await paid(app, a, 'leche-1l', 3, 'card');
     const cushions = await paid(app, b, 'cojin-oliva', 2, 'bank_transfer');
+    a.connection.destination = 'https://test.pay.fintoc.com';
     const bread = await paid(app, a, 'pan-500g', 1, 'bank_transfer');
     const tray = await paid(app, b, 'bandeja', 1, 'card', { cancelBeforePayment: true });
     cart.enabled = false;

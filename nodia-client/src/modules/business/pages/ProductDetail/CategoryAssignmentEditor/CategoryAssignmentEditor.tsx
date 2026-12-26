@@ -37,7 +37,8 @@ export default function CategoryAssignmentEditor({ scope, onClose }: { scope: Pr
   const unconfirmed = issue === "unconfirmed";
   const conflict = issue === "conflict";
   const loading = !current && query.isLoading;
-  const busy = pending || query.isFetching || term !== search || !assignment.canRead;
+  const saveBlocked = pending || query.isFetching || !assignment.canRead;
+  const busy = saveBlocked || term !== search;
 
   const options = new Map<string, CategoryOption>();
   query.data?.pages.forEach(page => page.items.forEach(option => options.set(option.id, option)));
@@ -67,7 +68,7 @@ export default function CategoryAssignmentEditor({ scope, onClose }: { scope: Pr
   };
 
   const submit = async () => {
-    if (pending || !current?.storeId || unavailable || conflict || busy) return;
+    if (saveBlocked || !current?.storeId || unavailable || conflict) return;
     const saved = await assignment.submit(unconfirmed ? undefined : {
       storeId: current.storeId,
       expectedVersion: current.version,
@@ -97,7 +98,7 @@ export default function CategoryAssignmentEditor({ scope, onClose }: { scope: Pr
   const selectedIds = new Set(selected.map(option => option.id));
   const changed = current?.selected.length !== selectedIds.size ||
     current?.selected.some(option => !selectedIds.has(option.id));
-  const canSave = hasStore && !busy && !unavailable && !conflict && (unconfirmed || (!query.isError && !overLimit && changed));
+  const canSave = hasStore && !saveBlocked && !unavailable && !conflict && (unconfirmed || (!query.isError && !overLimit && changed));
   const close = () => { if (!pending) onClose(); };
 
   return (
@@ -143,6 +144,7 @@ export default function CategoryAssignmentEditor({ scope, onClose }: { scope: Pr
                   onLoadMore={() => { void query.fetchNextPage({ cancelRefetch: false }); }}
                   hasMore={query.hasNextPage}
                   loadingOptions={query.isFetching || term !== search}
+                  searchWhileLoading
                   disabled={pending || conflict || unconfirmed || !assignment.canRead || query.isError}
                   error={overLimit}
                   helperText={overLimit ? t("product:category_assignment.limit", { count: maxProductCategories }) : undefined}

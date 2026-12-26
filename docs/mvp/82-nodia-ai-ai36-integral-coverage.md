@@ -1,5 +1,28 @@
 # NodiaAI AI-36 — pruebas integrales y cobertura por capacidad
 
+## Inventario de herramientas en el chat — 2026-12-26
+
+Una pregunta sobre qué puede hacer NodiaAI se responde con el índice
+autorizado o los descriptores del turno. La respuesta agrupa por producto,
+distingue lecturas de preparaciones con confirmación humana y aclara los
+límites de la selección. Enumerar capacidades termina con la salida normal
+del adaptador, sin activar selecciones ni consultar datos de negocio.
+
+El [QA de NodiaAI](../QA/nodiaAI.md#casos) incorpora el inventario y propuestas
+para Negocios, Arriendos y Finanzas personales. La [suite de lecturas](../QA/nodiaAI-lecturas.md)
+exige cotejo por contrato, modo y modelo. Los perfiles efectivos y el
+gateway conservan su autoridad y R17 mantiene ventas y reportes en solo
+lectura. [Ficha de capacidades](../nodia-ai/knowledge/nodia-ai/features/capability-registry-gateway.md).
+
+La primera compilación del candidato devolvió `implementation_hash_mismatch`.
+El registro de `nodia_invoices_ocr` fijaba la huella anterior del ensamblador
+común de contexto. El contrato de publicación exige comprobar el archivo
+exacto que construye las instrucciones de descubrimiento.
+Se actualizó esa huella y se conservaron la revisión y los esquemas de la
+capacidad. Pasaron la compilación y 619 pruebas de contexto, adaptadores y
+contratos de negocio tras generar los assets de prueba con `prepare:chat`.
+La ejecución de AI-17 con proveedores reales queda pendiente.
+
 ## Corte vigente: acciones y canales seguros confirmados por alcance — 2026-10-27
 
 La [consolidación final](../evidence/nodia-ai-six-agentic-scoped-closure-20261027-r01.json) verifica23 ejecuciones completadas (19 de dominio + 4 seguras), cuatro negativos cerrados y quiet 0 en R07. Ambos Agentic completan OCR→comparación→guardado con productos coincidentes, y login/propio logout mediante revisión y confirmación exactas. La cobertura SQL es69 operaciones comunes/316 checks acumulados, con C05 solapado y ocho operaciones de seguridad en carril separado; no se confunde con152 recorridos UI exhaustivos por proveedor. Los fallos de fixture/política89,40P01 y autenticación permanecen documentados.

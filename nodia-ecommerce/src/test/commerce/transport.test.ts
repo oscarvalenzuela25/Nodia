@@ -73,6 +73,30 @@ describe("isolated lab transport", () => {
     expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
   });
 
+  it("forwards only a clean Fintoc redirect from the isolated Market", async () => {
+    const pilot = "https://market-piloto.example.test";
+    vi.stubEnv("NODIA_ECOMMERCE_CHECKOUT_LAB_ORIGINS", origin + "," + pilot);
+    const hosted = "https://test.pay.fintoc.com/cs_session_1";
+    const upstream = vi.spyOn(axios, "request");
+    const path = launchPath(attempt);
+    for (const [shop, location, expected] of [
+      [pilot, hosted, hosted],
+      [origin, hosted, "/checkout/estado/" + id],
+      [pilot, "https://pay.fintoc.com/cs_session_1", "/checkout/estado/" + id],
+      [pilot, hosted + "?token=injected", "/checkout/estado/" + id],
+      [pilot, "https://pay.fintoc.com.other.invalid/cs_session_1", "/checkout/estado/" + id],
+    ]) {
+      upstream.mockResolvedValueOnce({ status: 303, data: "", headers: { location } });
+      const response = await purchaseProxy(new Request(shop + path, {
+        method: "POST", headers: { Origin: shop }, body: new URLSearchParams({ csrfToken: key }),
+      }));
+      expect(response.status).toBe(303);
+      expect(response.headers.get("Location")).toBe(expected);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    }
+    expect(upstream.mock.calls.every(([request]) => request.maxRedirects === 0)).toBe(true);
+  });
+
   it("requires a matching local launch and returns to observation on a foreign form or lost response", async () => {
     const path = launchPath(attempt);
     expect(path).toBe(attempt.continueUrl);

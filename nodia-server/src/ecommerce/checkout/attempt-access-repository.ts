@@ -3,6 +3,7 @@ import { ecommerceError } from '../ecommerce-errors.js';
 import type { CatalogScope } from '../storefront/storefront-catalog.types.js';
 import { accessHash, observationHash } from './attempt-access.js';
 import type { AttemptFacts } from './attempt-access-policy.js';
+import { hostedLaunchBufferSeconds } from './fintoc/session-contract.js';
 import { paymentPolicy } from './attempt-pilot.js';
 import { cookieSecret, type Session } from './guest-session.js';
 
@@ -10,6 +11,7 @@ interface AttemptRow extends AttemptFacts {
   connectionId: string;
   credentialGeneration: number;
   fintoc: boolean;
+  hosted: boolean;
   mode: string;
   environment: string;
   destination: string | null;
@@ -48,8 +50,10 @@ export async function lockLaunch(tx: EntityManager, scope: CatalogScope, attempt
   if (!hold) missing();
 }
 
-const launchWindow = `a.launch_deadline>t.instant AND
-  a.reservation_expires_at>=t.instant+make_interval(secs=>${paymentPolicy.minimumHoldSeconds})`;
+const launchWindow = `CASE WHEN a.policy->>'presentation'='hosted' AND a.status='ready'
+  THEN coalesce(a.next_observation_at>t.instant+make_interval(secs=>${hostedLaunchBufferSeconds}),false)
+  ELSE a.launch_deadline>t.instant AND
+    a.reservation_expires_at>=t.instant+make_interval(secs=>${paymentPolicy.minimumHoldSeconds}) END`;
 
 // Both observations bind the same order (o), DB clock (t), host and two scoped credentials.
 export const originalGuest = `
@@ -73,6 +77,7 @@ export async function readAttempt(tx: EntityManager, scope: CatalogScope, attemp
     WITH t AS MATERIALIZED (SELECT clock_timestamp() AS instant)
     SELECT a.id AS "attemptId",a.order_id AS "orderId",a.status,o.status AS "orderStatus",
       coalesce(a.policy->>'provider'='fintoc',false) AS fintoc,
+      coalesce(a.policy->>'presentation'='hosted',false) AS hosted,
       CASE WHEN r.state='expired' AND a.status='confirmed' AND EXISTS (
         SELECT FROM ecommerce_inventory_reservations late WHERE late.business_id=a.business_id
           AND late.store_id=a.store_id AND late.checkout_attempt_id=a.id AND late.order_id=o.id
@@ -103,12 +108,13 @@ export async function readAttempt(tx: EntityManager, scope: CatalogScope, attemp
   return row;
 }
 
-export async function markLaunched(tx: EntityManager, scope: CatalogScope, attemptId: string) {
+export async function markLaunched(tx: EntityManager, scope: CatalogScope, attemptId: string, hosted: boolean) {
   // Repeat the time-dependent predicates at the actual transition.
   const [admitted] = await tx.query<{ id: string }[]>(`
     WITH t AS MATERIALIZED (SELECT clock_timestamp() AS instant), issued AS (
       UPDATE ecommerce_payment_attempts a
-      SET status='launched',launch_issued_at=t.instant,version=a.version+1
+      SET status='launched',launch_issued_at=t.instant,version=a.version+1,
+        next_observation_at=CASE WHEN $4 THEN t.instant+interval '3 seconds' ELSE a.next_observation_at END
       FROM t,ecommerce_orders o,ecommerce_guest_sessions g
       WHERE a.business_id=$1 AND a.store_id=$2 AND a.id=$3
         AND (o.business_id,o.store_id,o.id)=(a.business_id,a.store_id,a.order_id)
@@ -116,6 +122,15 @@ export async function markLaunched(tx: EntityManager, scope: CatalogScope, attem
         AND o.status='pending_payment' AND g.expires_at>t.instant AND o.guest_expires_at>t.instant
         AND a.status='ready' AND a.launch_issued_at IS NULL AND NOT a.conflict AND ${launchWindow}
       RETURNING a.id
-    ) SELECT id FROM issued`, [scope.businessId, scope.storeId, attemptId]);
+    ) SELECT id FROM issued`, [scope.businessId, scope.storeId, attemptId, hosted]);
   if (!admitted) throw ecommerceError(409, 'LAUNCH_UNAVAILABLE', 'launch_unavailable');
+  if (hosted) {
+    const scheduled = await tx.query<{ attempt_id: string }[]>(`
+      WITH scheduled AS (
+        UPDATE ecommerce_fintoc_checks SET due_at=clock_timestamp()+interval '3 seconds'
+        WHERE business_id=$1 AND store_id=$2 AND attempt_id=$3 AND review IS NULL AND generation=0
+        RETURNING attempt_id
+      ) SELECT * FROM scheduled`, [scope.businessId, scope.storeId, attemptId]);
+    if (!scheduled.length) throw ecommerceError(409, 'LAUNCH_UNAVAILABLE', 'launch_unavailable');
+  }
 }

@@ -172,7 +172,17 @@ de intentos pertenecen a los cortes posteriores.
    y rango de entrega con unidad explícita. El retiro guarda punto,
    horarios, zona horaria e instrucciones. Definir rechazo de zonas
    superpuestas o fijar su precedencia con casos de prueba. Requerir
-   tarifa explícita para elegibilidad, incluido cero permitido.
+   tarifa explícita para elegibilidad, incluido cero permitido. La pantalla
+   **Market → Ecommerce → Entrega** permite gestionar el punto de retiro
+   y las zonas, el calendario de fechas hábiles y el corte de preparación.
+   Para una primera configuración, la API de Entrega lista las ubicaciones
+   activas del negocio bajo el mismo permiso de gestión de tienda.
+   Cada zona admite una ventana opcional de traspaso al transportista en
+   la zona horaria de la tienda. El traspaso es información operativa.
+   La cotización pública utiliza la ventana de entrega al cliente de la
+   revisión efectiva. Las zonas históricas pueden omitir el traspaso.
+   Guardar y aplicar la entrega son operaciones distintas de las
+   publicaciones de productos. [Pantalla de Market](client-and-storefront.md#ec-f1-07--administración-de-tienda-y-catálogo).
 3. El modelo fiscal propuesto guarda clase de producto, tratamiento de
    entrega, tasas y alcance, precios con o sin impuesto, nivel/regla de
    redondeo, referencia de validación y tipo de operación del emisor.

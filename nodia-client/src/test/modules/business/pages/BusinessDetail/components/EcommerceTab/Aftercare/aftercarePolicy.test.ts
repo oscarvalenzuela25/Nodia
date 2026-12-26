@@ -62,6 +62,47 @@ describe("after-sales actions", () => {
     expect(actionAvailable({ order, capabilities }, action)).toBe(false);
   });
 
+  it("quotes only the units still available for the order and the linked return", () => {
+    const order = deliveredOrder();
+    order.paymentState = "partially_refunded";
+    order.returns = [{ ...returns, lines: [...returns.lines] }];
+    order.refundAvailability = {
+      lines: [{ orderLineId, quantity: 2 }], shipping: false,
+      returns: [{ returnId, lines: [{ orderLineId, quantity: 1 }] }],
+    };
+    const action = { kind: "quote" } as const;
+    const fields = { ...emptyAftercareFields, reason: "Dos unidades pendientes", quantities: { [orderLineId]: "2" } };
+    const context = { order, capabilities };
+    expect(candidateLines(order, action)).toMatchObject([{ id: orderLineId, max: 2 }]);
+    expect(candidateLines(order, action, returnId)).toMatchObject([{ id: orderLineId, max: 1 }]);
+    const schema = aftercareForm(context, action);
+    expect(schema.safeParse(fields).success).toBe(true);
+    expect(schema.safeParse({ ...fields, returnId }).success).toBe(false);
+    expect(schema.safeParse({ ...fields, includeShipping: true }).success).toBe(false);
+  });
+
+  it("keeps shipping-only quotes available after all merchandise has been refunded", () => {
+    const order = deliveredOrder();
+    order.paymentState = "partially_refunded";
+    order.refundAvailability = { lines: [], shipping: true, returns: [] };
+    const context = { order, capabilities };
+    const action = { kind: "quote" } as const;
+    const fields = { ...emptyAftercareFields, includeShipping: true };
+    expect(actionAvailable(context, action)).toBe(true);
+    expect(candidateLines(order, action)).toEqual([]);
+    expect(aftercareForm(context, action).safeParse(fields).success).toBe(true);
+    expect(aftercareForm(context, action).safeParse({
+      ...fields, reason: "La unidad ya está reembolsada", quantities: { [orderLineId]: "1" },
+    }).success).toBe(false);
+
+    order.refundAvailability.shipping = false;
+    expect(actionAvailable(context, action)).toBe(false);
+    expect(aftercareForm(context, action).safeParse(fields).success).toBe(false);
+    delete order.refundAvailability;
+    expect(actionAvailable(context, action)).toBe(false);
+    expect(candidateLines(order, action)).toEqual([]);
+  });
+
   it("sends the shipping-only reason defined by Server and omits lines without quantities", () => {
     const order = deliveredOrder();
     const fields = { ...emptyAftercareFields, includeShipping: true };

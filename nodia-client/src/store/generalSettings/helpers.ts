@@ -86,7 +86,7 @@ export const getTranslatedName = (
 
     const item =
       translates.find((tr) => tr.key === "key" || tr.key === "name") ||
-      translates[0];
+      translates.find((tr) => tr.key !== "description" && tr.key !== "comment");
 
     if (item) {
       const val = item[preferred] || item[secondary];
@@ -96,3 +96,7 @@ export const getTranslatedName = (
 
   return defaultKey;
 };
+
+export const getModuleDescriptionTranslation = (translates?: TranslateItem[]) =>
+  translates?.find(({ key }) => key === "description") ??
+  translates?.find(({ key }) => key === "comment");

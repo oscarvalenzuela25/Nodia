@@ -4,7 +4,7 @@ import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import { useNodiaAiReport } from "../../infrastructure/useObservation";
 import { formatReportDecimal, type NodiaAiReport, type NodiaAiReportSource } from "../../infrastructure/reportSchemas";
-import { ReportHeading, ReportTableContainer, ReportWrapper, SourceBlock, SourceMetadata } from "./styles";
+import { ReportDetails, ReportHeading, ReportTableContainer, ReportWrapper, SourceBlock, SourceMetadata } from "./styles";
 import type { ReportDisclosure, ReportObservationProps } from "./types";
 
 type Column = NodiaAiReportSource["columns"][number];
@@ -45,11 +45,11 @@ function SourceReport({ source, busy, details, onToggle }: { source: NodiaAiRepo
       <Typography variant="caption" color="text.secondary"><time dateTime={source.observed_at}>{t("reports.observed", { date })}</time></Typography>
     </SourceMetadata>
     <Button variant="outlined" disabled={busy} aria-expanded={details} aria-controls={detailsId} onClick={onToggle}>{t(details ? "reports.hide_details" : "reports.details")}</Button>
-    {details && <div id={detailsId}>
+    {details && <ReportDetails id={detailsId}>
       <Typography variant="body2" color="text.secondary">{t("reports.totals_complete")}</Typography>
       {source.rows.length ? <ReportTable columns={source.columns} rows={source.rows} busy={busy} /> : <Typography variant="body2">{t("reports.no_groups")}</Typography>}
       {!source.group_page_complete && <Alert severity="info">{t("reports.more_groups")}</Alert>}
-    </div>}
+    </ReportDetails>}
   </SourceBlock>;
 }
 
@@ -77,7 +77,10 @@ export default function ReportObservation({ resultRef, disclosure, onDisclosureC
         {report.source_errors.map(item => <Alert severity="warning" key={item.source_alias}>{t("reports.failed_source", { alias: item.source_alias })}</Alert>)}
         {report.combine === "compare_compatible" && report.source_results.length > 0 && <>
           <Button variant="outlined" disabled={query.isFetching} aria-expanded={compare} aria-controls={comparisonId} onClick={() => setDisclosure({ sources, compare: !compare })}>{t(compare ? "reports.hide_comparison" : "reports.comparison")}</Button>
-          {compare && <div id={comparisonId}><Typography variant="body2">{t("reports.comparison_note")}</Typography><ReportTable columns={report.columns} rows={report.rows} busy={query.isFetching} /></div>}
+          {compare && <ReportDetails id={comparisonId}>
+            <Typography variant="body2">{t("reports.comparison_note")}</Typography>
+            <ReportTable columns={report.columns} rows={report.rows} busy={query.isFetching} />
+          </ReportDetails>}
         </>}
       </>}
     </Skeleton>

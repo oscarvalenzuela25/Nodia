@@ -58,7 +58,7 @@ import {
   CatalogTitle,
   CatalogToolbar,
   CatalogFilters,
-  CatalogResults,
+  CatalogTablePanel,
   CatalogTableScroll,
   CatalogPagination,
 } from "../../catalogStyles";
@@ -648,7 +648,7 @@ const Users: FC = () => {
         </CatalogFilters>
       )}
 
-      <CatalogResults aria-busy={isBusy}>
+      <CatalogTablePanel aria-busy={isBusy}>
         {isFetching && !isLoading && (
           <LinearProgress
             aria-label={t("users:refreshing")}
@@ -819,7 +819,7 @@ const Users: FC = () => {
             }
           />
         )}
-      </CatalogResults>
+      </CatalogTablePanel>
 
       <Menu
         anchorEl={actionMenuAnchor}

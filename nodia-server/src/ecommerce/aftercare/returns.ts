@@ -93,7 +93,10 @@ async function applyInventory(scope: EcommerceStoreTransaction, orderId: string,
       // Preserve a physical receipt for a retired SKU. Never hide transaction or ledger failures.
       blocked = !row || !row.eligible || row.state !== 'enabled' || row.locationId !== locationId
         || row.positionUnit !== row.unit || balance(row) + quantity * 1000 > maxStockQuantity * 1000;
-      if (blocked && !receiving) throw ecommerceError(409, 'INVENTORY_NOT_ELIGIBLE', 'inventory_error');
+      if (blocked && !receiving) {
+        const message = row?.state === 'suspended' ? 'aftercare_restock_suspended' : 'inventory_error';
+        throw ecommerceError(409, 'INVENTORY_NOT_ELIGIBLE', message);
+      }
       if (!blocked) await restock(tx, { businessId, storeId: store.id }, {
         orderId, orderLineId, receiptDispositionId: id, productId, quantityMillis: String(quantity * 1000), effectId: id,
       });

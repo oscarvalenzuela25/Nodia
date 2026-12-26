@@ -26,6 +26,9 @@ export const SourceMetadata = styled("div")(({ theme }) => ({
   display: "grid", gap: theme.spacing(0.5),
   gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 12rem), 1fr))",
 }));
+export const ReportDetails = styled("div")(({ theme }) => ({
+  display: "flex", flexDirection: "column", gap: theme.spacing(2),
+}));
 export const ReportTableContainer = styled(TableContainer)(({ theme }) => {
   const thumb = alpha(theme.palette.mode === "dark" ? "#ffffff" : "#000000", 0.2);
   return {

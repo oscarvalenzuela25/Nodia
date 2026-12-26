@@ -6,8 +6,6 @@ export const OrderTableContainer = styled(TableContainer)(({ theme }) => {
   return {
     minWidth: 0,
     maxWidth: "100%",
-    border: "1px solid " + theme.palette.divider,
-    borderRadius: theme.shape.borderRadius,
     scrollbarWidth: "thin",
     scrollbarColor: thumb + " transparent",
     "&::-webkit-scrollbar": { width: 6, height: 6 },

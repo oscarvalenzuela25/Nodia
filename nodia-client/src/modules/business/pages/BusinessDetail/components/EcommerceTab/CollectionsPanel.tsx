@@ -1,6 +1,6 @@
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import {
-  Alert, Button, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery,
+  Alert, Button, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery,
 } from "@mui/material";
 import type { Theme } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,7 +18,7 @@ import { useCollection, useCollections } from "./infrastructure/useOrganizationS
 import { ecommerceKeys } from "./infrastructure/useServices";
 import type { CollectionAction, CollectionDetail, CollectionSummary } from "./organizationSchemas";
 import type { OrganizationPanelProps } from "./OrganizationView";
-import { CardActions } from "./styles";
+import { CardActions, TableResults } from "./styles";
 
 type Target = { kind: "create" } | { kind: "edit" | "preview"; id: string };
 
@@ -62,53 +62,55 @@ export function CollectionsPanel({ scope, busy, writable, publishWritable }: Org
       <StoreReadFeedback error={listing.error} loading={listing.isLoading} fetching={listing.isFetching} retry={listing.refetch} />
       {items?.length === 0 && <Alert severity="info">{t(search.trim()
         ? "business:ecommerce.collection_no_matches" : "business:ecommerce.collection_no_items")}</Alert>}
-      {Boolean(items?.length) && (mobile ? items?.map(item => (
-        <MobileRecordCard key={item.id} title={item.title} status={<Chip size="small" label={stateLabel(item)} />}
-          fields={[
-            { key: "slug", label: t("business:ecommerce.collection_slug"), value: item.slug, fullWidth: true },
-          ]}
-          primaryAction={{ key: "preview", label: preview, onClick: () => openPreview(item) }}
-          actions={writable && item.state !== "archived"
-            ? [{ key: "edit", label: edit, onClick: () => openEdit(item) }] : []} disabled={disabled} />
-      )) : (
-        <TableContainer component={Paper} variant="outlined">
-          <Table size="small" aria-label={t("business:ecommerce.collections")}>
-            <TableHead><TableRow>
-              <TableCell>{t("business:ecommerce.collection_title")}</TableCell>
-              <TableCell>{t("business:ecommerce.listing_state")}</TableCell>
-              <TableCell align="right">{t("business:market_lists.actions")}</TableCell>
-            </TableRow></TableHead>
-            <TableBody>{items?.map(item => (
-              <TableRow key={item.id}>
-                <TableCell component="th" scope="row" sx={{ overflowWrap: "anywhere" }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>{item.title}</Typography>
-                  <Typography variant="body2" color="text.secondary">{item.slug}</Typography>
-                </TableCell>
-                <TableCell><Chip size="small" label={stateLabel(item)} /></TableCell>
-                <TableCell align="right">
-                  <CardActions sx={{ justifyContent: "flex-end" }}>
-                    <Button variant="outlined" disabled={disabled} onClick={() => openPreview(item)}
-                      aria-label={t("business:ecommerce.named_action", { action: preview, name: item.title })}>{preview}</Button>
-                    {writable && item.state !== "archived" && <Button variant="outlined" disabled={disabled}
-                      onClick={() => openEdit(item)}
-                      aria-label={t("business:ecommerce.named_action", { action: edit, name: item.title })}>{edit}</Button>}
-                  </CardActions>
-                </TableCell>
-              </TableRow>
-            ))}</TableBody>
-          </Table>
-        </TableContainer>
-      ))}
-      {!denied && (cursors.length > 0 || listing.data?.nextCursor) && (
-        <CardActions sx={{ justifyContent: "flex-end" }}>
-          <Button variant="outlined" disabled={disabled || cursors.length === 0}
-            onClick={() => setCursors(previous => previous.slice(0, -1))}>{t("business:ecommerce.previous")}</Button>
-          <Button variant="outlined" disabled={disabled || !listing.data?.nextCursor} onClick={() => {
-            const next = listing.data?.nextCursor;
-            if (next) setCursors(previous => [...previous, next]);
-          }}>{t("business:ecommerce.next")}</Button>
-        </CardActions>
-      )}
+      <TableResults>
+        {Boolean(items?.length) && (mobile ? items?.map(item => (
+          <MobileRecordCard key={item.id} title={item.title} status={<Chip size="small" label={stateLabel(item)} />}
+            fields={[
+              { key: "slug", label: t("business:ecommerce.collection_slug"), value: item.slug, fullWidth: true },
+            ]}
+            primaryAction={{ key: "preview", label: preview, onClick: () => openPreview(item) }}
+            actions={writable && item.state !== "archived"
+              ? [{ key: "edit", label: edit, onClick: () => openEdit(item) }] : []} disabled={disabled} />
+        )) : (
+          <TableContainer>
+            <Table size="small" aria-label={t("business:ecommerce.collections")}>
+              <TableHead><TableRow>
+                <TableCell>{t("business:ecommerce.collection_title")}</TableCell>
+                <TableCell>{t("business:ecommerce.listing_state")}</TableCell>
+                <TableCell align="right">{t("business:market_lists.actions")}</TableCell>
+              </TableRow></TableHead>
+              <TableBody>{items?.map(item => (
+                <TableRow key={item.id}>
+                  <TableCell component="th" scope="row" sx={{ overflowWrap: "anywhere" }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{item.title}</Typography>
+                    <Typography variant="body2" color="text.secondary">{item.slug}</Typography>
+                  </TableCell>
+                  <TableCell><Chip size="small" label={stateLabel(item)} /></TableCell>
+                  <TableCell align="right">
+                    <CardActions sx={{ justifyContent: "flex-end" }}>
+                      <Button variant="outlined" disabled={disabled} onClick={() => openPreview(item)}
+                        aria-label={t("business:ecommerce.named_action", { action: preview, name: item.title })}>{preview}</Button>
+                      {writable && item.state !== "archived" && <Button variant="outlined" disabled={disabled}
+                        onClick={() => openEdit(item)}
+                        aria-label={t("business:ecommerce.named_action", { action: edit, name: item.title })}>{edit}</Button>}
+                    </CardActions>
+                  </TableCell>
+                </TableRow>
+              ))}</TableBody>
+            </Table>
+          </TableContainer>
+        ))}
+        {!denied && (cursors.length > 0 || listing.data?.nextCursor) && (
+          <CardActions sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" disabled={disabled || cursors.length === 0}
+              onClick={() => setCursors(previous => previous.slice(0, -1))}>{t("business:ecommerce.previous")}</Button>
+            <Button variant="outlined" disabled={disabled || !listing.data?.nextCursor} onClick={() => {
+              const next = listing.data?.nextCursor;
+              if (next) setCursors(previous => [...previous, next]);
+            }}>{t("business:ecommerce.next")}</Button>
+          </CardActions>
+        )}
+      </TableResults>
       {!denied && target && (target.kind === "preview"
         ? <CollectionPreview scope={scope} id={target.id} busy={busy} publishWritable={publishWritable}
           onClose={close} onSaved={saved} />

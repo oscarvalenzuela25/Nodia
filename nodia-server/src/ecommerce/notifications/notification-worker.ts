@@ -135,7 +135,7 @@ export class NotificationWorker {
         sender.replyTo,
         sender.bounce,
         locale,
-        kind + '-lab-1',
+        kind === 'ready_for_pickup' ? 'ready_for_pickup-lab-2' : kind + '-lab-1',
         context.brand,
         ecommerceDigest(body),
         accessHash(token),

@@ -44,12 +44,17 @@ function ModuleModalInner({ open, onClose, onExited, onSubmit, initialData, isSu
       link: currentLink,
       module_group_id: initialData?.module_group_id ?? "",
       nameTranslations: { es: initialData?.nameTranslations?.es ?? "", en: initialData?.nameTranslations?.en ?? "" },
+      descriptionTranslations: {
+        es: initialData?.descriptionTranslations?.es ?? "",
+        en: initialData?.descriptionTranslations?.en ?? "",
+      },
     },
   });
   const moduleKey = useWatch({ control, name: "key" });
   const link = useWatch({ control, name: "link" });
   const groupId = useWatch({ control, name: "module_group_id" });
   const translations = useWatch({ control, name: "nameTranslations" });
+  const descriptionChanged = Boolean(formState.dirtyFields.descriptionTranslations);
   const saving = isSubmitting || formState.isSubmitting;
   const { submitButton, handleClose, runSubmit } = useEditorSubmission(open, saving, onClose);
 
@@ -81,13 +86,18 @@ function ModuleModalInner({ open, onClose, onExited, onSubmit, initialData, isSu
     moduleKey.trim() && link && groupId && !routesUnavailable && !groupsUnavailable &&
     !selectionOccupied && !missingGroup && routeOptions.some(option => option.value === link),
   );
-  const submit = handleSubmit(async (values) => {
+  const submit = handleSubmit(async ({ descriptionTranslations, ...values }) => {
+    const translates = editorTranslations(values);
+    const { es, en } = descriptionTranslations;
+    if (isEditing ? descriptionChanged : Boolean(es || en)) {
+      translates.push({ key: "description", es, en });
+    }
     await onSubmit({
       ...(initialData?.id ? { id: initialData.id } : {}),
       ...values,
       key: initialData?.id ? initialData.key : values.key.toLowerCase(),
       icon: values.icon || null,
-      translates: editorTranslations(values),
+      translates,
     });
   });
   const routeHelp = selectionOccupied ? t("modules:form.route_occupied")
@@ -142,6 +152,18 @@ function ModuleModalInner({ open, onClose, onExited, onSubmit, initialData, isSu
             error={Boolean(fieldState.error)}
             required
             autoFocus={!isEditing}
+            disabled={saving}
+          />
+        )} />
+        <Controller name="descriptionTranslations" control={control} render={({ field }) => (
+          <TranslationInput
+            label={t("modules:form.description")}
+            name={field.name}
+            translations={field.value}
+            onChangeTranslations={next => field.onChange({ es: next.es ?? "", en: next.en ?? "" })}
+            sectionSubtitle={t("modules:form.description_helper")}
+            translationsOnly
+            multiline
             disabled={saving}
           />
         )} />

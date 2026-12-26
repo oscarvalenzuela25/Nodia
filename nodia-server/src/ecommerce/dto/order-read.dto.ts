@@ -123,6 +123,22 @@ class OrderLinksDto {
   @ApiPropertyOptional({ format: 'uuid' }) attemptId?: string;
 }
 
+class RefundableLineDto {
+  @ApiProperty({ format: 'uuid' }) orderLineId: string;
+  @ApiProperty({ minimum: 1 }) quantity: number;
+}
+
+class RefundableReturnDto {
+  @ApiProperty({ format: 'uuid' }) returnId: string;
+  @ApiProperty({ type: [RefundableLineDto] }) lines: RefundableLineDto[];
+}
+
+export class RefundAvailabilityDto {
+  @ApiProperty({ type: [RefundableLineDto] }) lines: RefundableLineDto[];
+  @ApiProperty() shipping: boolean;
+  @ApiProperty({ type: [RefundableReturnDto] }) returns: RefundableReturnDto[];
+}
+
 export class OrderDetailDto extends OrderSummaryDto {
   @ApiProperty({ enum: ['start', 'dispatch', 'deliver', 'ready_for_pickup', 'collect', 'cancel'], isArray: true })
   actions: OrderAction['action'][];
@@ -130,6 +146,8 @@ export class OrderDetailDto extends OrderSummaryDto {
   inventoryDebited?: boolean;
   @ApiPropertyOptional({ type: [ReturnReceiptDto] }) returns?: ReturnReceiptDto[];
   @ApiPropertyOptional({ type: [RefundReceiptDto] }) refunds?: RefundReceiptDto[];
+  @ApiPropertyOptional({ type: RefundAvailabilityDto, description: 'Remaining allocations for refunds:manage' })
+  refundAvailability?: RefundAvailabilityDto;
   @ApiProperty({ type: [OrderLineDto] }) lines: OrderLineDto[];
   @ApiProperty({ type: QuoteTotalsDto }) totals: QuoteTotalsDto;
   @ApiProperty({ type: OrderDeliveryDto }) delivery: OrderDeliveryDto;

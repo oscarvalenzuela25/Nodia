@@ -188,7 +188,7 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
         {tab !== "generate" && <CvWorkspacePanel id={`${terminalId}-panel-${tab}`} role={narrow ? "region" : "tabpanel"}
           aria-label={narrow ? t(`tabs.${tab}`) : undefined}
           aria-labelledby={!narrow ? `${terminalId}-${tab}` : undefined} tabIndex={0}>
-          {tab === "profiles" && <Stack spacing={2.5}>
+          {tab === "profiles" && <Stack spacing={2}>
             <CvProfilesHeadingRow>
               <Box>
                 <Typography ref={titleRef} tabIndex={-1} component="h2" variant="h6" sx={{ fontWeight: 700 }}>{t("profiles_title")}</Typography>

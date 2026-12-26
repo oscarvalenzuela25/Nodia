@@ -1,5 +1,11 @@
 # Instrucciones y Guía para Agentes de IA: Nodia Server
 
+## QA de secciones con IA
+
+Cuando se solicite QA de un flujo con IA que pasa por Server, consultar
+[QA-IA.md](QA-IA.md) y cubrir los casos del [checklist raíz](../QA-IA.md)
+que correspondan al producto, adaptador y entorno probados.
+
 ## NodiaAI: ventas y reportes de solo lectura (2026-10-30)
 
 [Plan94 R17](../docs/mvp/94-business-point-of-sale-and-product-refactor.md#26-nodiaai-ventas-y-reportes-de-solo-lectura--r17-2026-10-30) retira cinco preparadores de ventas y su autoridad activa, incluidas propuestas antiguas. Conservar sólo consultas/reportes autorizados, lectura histórica y conciliación sin replay. No reintroducir esos escritores en loaders, catálogos, bindings o DI; POS manual y persistencia técnica del chat conservan sus contratos.

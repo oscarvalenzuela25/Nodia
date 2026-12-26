@@ -269,3 +269,39 @@ it("guards a direct inventory link and drops private balances on grant revocatio
   await waitFor(() => expect(screen.queryByText("Lentejas")).not.toBeInTheDocument());
   expect(screen.getByRole("alert")).toBeVisible();
 });
+
+it.each([true, false])("guards a direct delivery link by the store management grant (%s)", async manage => {
+  useAuthStore.getState().login({ token: "synthetic-token", expiresAt: Date.now() + 60_000, user: { id: actorId, name: "QA" } });
+  const scope = { businessId, actorId, sessionVersion: useAuthStore.getState().sessionVersion };
+  const read = vi.spyOn(mainInstance, "get").mockImplementation(async url => {
+    if (url.endsWith("/stores") || url.endsWith(storeId)) return { data: { store: {
+      ...store, capabilities: manage ? ["store:read", "store:manage"] : ["store:read", "inventory:read"],
+    } } };
+    if (manage && url.endsWith("/delivery-config")) {
+      return { data: { draft: null, version: "0", publishedRevisionId: null } };
+    }
+    if (manage && url.endsWith("/delivery-config/locations")) return { data: { items: [] } };
+    throw new Error("Unexpected Ecommerce read");
+  });
+  const router = createMemoryRouter([{
+    path: "/business/:id", element: <EcommerceTab {...scope} businessName={store.displayName} ownerControls={false} />,
+  }], { initialEntries: [`/business/${businessId}?section=ecommerce&ecommerceView=delivery`] });
+  const client = new QueryClient();
+  const rendered = render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  try {
+    if (manage) {
+      expect(await screen.findByRole("tab", { name: "Entrega" })).toHaveAttribute("aria-selected", "true");
+      await waitFor(() => expect(read).toHaveBeenCalledWith(expect.stringMatching(/\/delivery-config$/),
+        expect.objectContaining({ params: { businessId } })));
+    } else {
+      expect(await screen.findByRole("tab", { name: "Configuración" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.queryByRole("tab", { name: "Entrega" })).not.toBeInTheDocument();
+      expect(read).not.toHaveBeenCalledWith(expect.stringContaining("/delivery-config"), expect.anything());
+    }
+  } finally {
+    rendered.unmount();
+    await client.cancelQueries();
+    client.clear();
+    router.dispose();
+  }
+});

@@ -1,4 +1,5 @@
-import { Alert, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
+import { Alert, Button, Checkbox, FormControlLabel, FormHelperText, Stack, Typography } from "@mui/material";
+import { useId } from "react";
 import { Controller, useWatch } from "react-hook-form";
 import type { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -21,6 +22,9 @@ export function AftercareFields({ context, action, form, disabled }: {
   const { order, capabilities } = context;
   const [returnId, quantities = {}, includeShipping] = useWatch({ control: form.control, name: ["returnId", "quantities", "includeShipping"] });
   const choices = candidateLines(order, action, returnId);
+  const shippingIssueId = useId();
+  const shippingAvailable = order.refundAvailability?.shipping === true;
+  const shippingIssue = includeShipping && !shippingAvailable;
   const shippingOnly = action.kind === "quote" && isShippingAdjustment({ quantities, includeShipping });
   const dispositions = stockOptions(action, capabilities)
     .map(value => ({ value, label: t("business:ecommerce.aftercare_" + value) }));
@@ -111,14 +115,22 @@ export function AftercareFields({ context, action, form, disabled }: {
           </Button>
         )}
       </Alert>}
-      {action.kind === "quote" && BigInt(order.totals.shippingMinor) > 0n && (
+      {action.kind === "quote" && (shippingAvailable || includeShipping) && (
         <Controller name="includeShipping" control={form.control} render={({ field }) => (
-          <FormControlLabel
-            control={<Checkbox disabled={disabled} checked={field.value} name={field.name} onChange={(_, checked) => field.onChange(checked)} />}
-            label={t("business:ecommerce.aftercare_include_shipping")} />
+          <Stack>
+            <FormControlLabel
+              control={<Checkbox disabled={disabled} checked={field.value} name={field.name}
+                onChange={(_, checked) => field.onChange(checked)}
+                slotProps={{ input: { ref: field.ref, "aria-invalid": shippingIssue || undefined,
+                  "aria-describedby": shippingIssue ? shippingIssueId : undefined } }} />}
+              label={t("business:ecommerce.aftercare_include_shipping")} />
+            {shippingIssue && <FormHelperText error id={shippingIssueId}>
+              {t("business:ecommerce.aftercare_shipping_ineligible")}
+            </FormHelperText>}
+          </Stack>
         )} />
       )}
-      {shippingOnly && <Alert severity="info">{t("business:ecommerce.aftercare_shipping_adjustment")}</Alert>}
+      {shippingOnly && shippingAvailable && <Alert severity="info">{t("business:ecommerce.aftercare_shipping_adjustment")}</Alert>}
       {action.kind !== "receive" && !shippingOnly && (
         <EcommerceField name="reason" control={form.control} required fullWidth disabled={disabled}
           label={t("business:ecommerce.reason")} />

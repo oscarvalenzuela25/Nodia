@@ -4,7 +4,7 @@ import type { categoryFields, configurationFields, draftSections } from "./schem
 export const operationViews = ["orders", "reconciliation", "reports", "privacy"] as const;
 export type OperationView = (typeof operationViews)[number];
 
-export const storeViews = ["overview", ...operationViews, "content", "categories", "organization", "inventory", "settings", "domains", "permissions", "publications", "transfers"] as const;
+export const storeViews = ["overview", ...operationViews, "content", "categories", "organization", "inventory", "settings", "delivery", "domains", "permissions", "publications", "transfers"] as const;
 export type StoreView = (typeof storeViews)[number];
 
 export type EcommerceScope = {
@@ -36,6 +36,8 @@ export type EcommerceOperation =
   | "update_category"
   | "change_category_status"
   | "update_store"
+  | "save_delivery_config"
+  | "publish_delivery_config"
   | "transition_store"
   | "update_staff"
   | "register_domain"

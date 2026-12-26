@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import SelectMultipleInput from "../../../../../src/components/inputs/SelectMultipleInput";
@@ -111,6 +111,32 @@ describe("SelectMultipleInput", () => {
     // Toggle option
     await user.click(screen.getByText("Manager"));
     expect(handleChange).toHaveBeenCalledWith(["Admin", "Manager"]);
+  });
+
+  it("releases the pointer for the next action when Escape closes the popover", async () => {
+    const save = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <>
+        <SelectMultipleInput label="Categorías" options={options} value={["Admin"]} onChange={vi.fn()} />
+        <button type="button" onClick={save}>Guardar</button>
+      </>,
+    );
+
+    const trigger = screen.getByRole("button", { name: "Categorías" });
+    await user.click(trigger);
+    const popover = screen.getByRole("listbox").closest(".MuiPopover-root");
+    expect(popover).toBeInTheDocument();
+    expect(popover).not.toHaveStyle({ pointerEvents: "none" });
+
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(popover).toBeInTheDocument();
+    expect(popover).toHaveStyle({ pointerEvents: "none" });
+    expect(trigger).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(save).toHaveBeenCalledOnce();
   });
 
   it("renders select-all checkbox when options >= 2 and selects all options on click", async () => {

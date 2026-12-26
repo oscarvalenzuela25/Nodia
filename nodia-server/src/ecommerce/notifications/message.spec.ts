@@ -77,6 +77,10 @@ describe('service notices from frozen orders', () => {
       const notice = renderMessage(context, 'payment_review', 'es', access);
       expect(notice.subject).toContain('Pago en revisión');
       expect(notice.text).not.toContain('confirmado');
+      const pickup = renderMessage(context, 'ready_for_pickup', 'es', access);
+      expect(pickup.subject).toContain('Pedido listo para retirar');
+      expect(pickup.text).not.toContain(delivery.instructions);
+      expect(pickup.text).not.toContain(delivery.promise.startTime);
     }
   });
 
@@ -109,6 +113,9 @@ describe('service notices from frozen orders', () => {
       const { text } = renderMessage(context, kind, 'en', access, details);
       expect(text.includes('Courier · ABC123')).toBe(kind === 'dispatched');
       expect(text.includes('CLP 595')).toBe(kind === 'refund_confirmed');
+      expect(text.includes('Retira en el mesón')).toBe(kind === 'ready_for_pickup');
+      expect(text.includes('Pickup · 2026-12-15 11:00 – 2026-12-15 17:00 · America/Santiago'))
+        .toBe(kind === 'ready_for_pickup');
       expect(text).not.toContain('CLP 1190');
       expect(text).not.toContain(terms);
     }

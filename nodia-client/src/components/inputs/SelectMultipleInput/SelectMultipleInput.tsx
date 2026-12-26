@@ -279,7 +279,7 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
             fullWidth
             size="small"
             value={searchTerm}
-            disabled={searchWhileLoading ? disabled : loadingOptions}
+            disabled={disabled || (loadingOptions && !searchWhileLoading)}
             onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }}
             placeholder={searchLabel}
             onKeyDown={focusFirstOption}
@@ -296,6 +296,7 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
                     <IconButton
                       size="small"
                       aria-label={t("clear_search")}
+                      disabled={disabled}
                       onClick={handleClearSearch}
                       edge="end"
                       sx={{ p: 0.5 }}

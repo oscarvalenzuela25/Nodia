@@ -10,6 +10,7 @@ export const editorSchema = z.object({
 export const moduleEditorSchema = editorSchema.extend({
   link: z.string().min(1),
   module_group_id: z.string().min(1),
+  descriptionTranslations: z.object({ es: z.string().trim(), en: z.string().trim() }),
 });
 
 export type EditorValues = z.input<typeof editorSchema>;

@@ -7,7 +7,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
-import { TranslateItemDto } from '../../translation/dto/translate-item.dto.js';
+import { ModuleTranslateItemDto } from './module-translate-item.dto.js';
 
 export class CreateModuleDto {
   @IsNotEmpty()
@@ -33,6 +33,6 @@ export class CreateModuleDto {
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => TranslateItemDto)
-  translates?: TranslateItemDto[];
+  @Type(() => ModuleTranslateItemDto)
+  translates?: ModuleTranslateItemDto[];
 }

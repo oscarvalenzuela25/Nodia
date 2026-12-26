@@ -19,7 +19,8 @@ export function ListingPreview({ scope, listing, images, onClose }: {
   const { t } = useTranslation("business");
   const [position, setPosition] = useState(0);
   const current = images[position];
-  const visibleVariants = listing.variants.filter(variant => variant.isActive && variant.product.publicationEligible);
+  const activeVariants = listing.variants.filter(variant => variant.isActive);
+  const hasPublishableVariant = activeVariants.some(variant => variant.product.publicationEligible);
   return (
     <BaseModal open size="lg" title={t("business:ecommerce.editorial_preview")} onClose={onClose}
       actions={<Button onClick={onClose}>{t("core:close")}</Button>}>
@@ -55,9 +56,9 @@ export function ListingPreview({ scope, listing, images, onClose }: {
             )}
           </Stack>
         </FieldGrid>
-        {visibleVariants.length ? <Stack spacing={1}>
+        {activeVariants.length > 0 && <Stack spacing={1}>
           <Typography variant="subtitle1" component="h4">{t("business:ecommerce.listing_variants")}</Typography>
-          {visibleVariants.map(variant => {
+          {activeVariants.map(variant => {
             const labels = listing.options.flatMap(option => {
               const optionValue = variant.values.find(value => value.optionId === option.id)?.valueId;
               const value = option.values.find(item => item.id === optionValue);
@@ -72,7 +73,8 @@ export function ListingPreview({ scope, listing, images, onClose }: {
               </Paper>
             );
           })}
-        </Stack> : <Alert severity="warning">{t("business:ecommerce.publication_ineligible")}</Alert>}
+        </Stack>}
+        {!hasPublishableVariant && <Alert severity="warning">{t("business:ecommerce.publication_ineligible")}</Alert>}
       </Stack>
     </BaseModal>
   );

@@ -7,7 +7,7 @@ Para calificar el candidato Gemini Agentic con el SDK, usar también la
 
 ## Preparación
 
-- Abre `/nodia-ai` con una cuenta autenticada `super_admin`. Verifica el entorno y la versión desplegada. Para cada caso de IA elige explícitamente la conexión, el modo, el modelo y el razonamiento Medio que correspondan a la fila de la matriz. AI-16 también cubre las variantes Agentic que sólo ofrecen otro esfuerzo publicado.
+- Abre `/nodia-ai` con una cuenta autenticada `super_admin`. Verifica el entorno y la versión desplegada. Para cada caso de IA elige explícitamente la conexión, el modo, el modelo y el razonamiento Medio que correspondan a la fila de la matriz. Registra otros esfuerzos por separado.
 - Separa los chats por caso y selección con un título QA identificable. En producción, usa mensajes sintéticos o lecturas autorizadas del alcance de la corrida. Archiva únicamente los chats creados para las pruebas y comprueba su presencia en Archivadas.
 - Para laboratorio, prepara un Market «Minimarket Prueba» con siete productos activos de nombres únicos y uno inactivo. Fija los precios, incluye un producto en oferta entre los cinco primeros y guarda el listado esperado ordenado por nombre. Prepara un segundo escenario con nombre ambiguo y otro sin coincidencias. Usa archivos sintéticos con marcadores reconocibles para adjuntos, imágenes y OCR.
 - Contrasta las herramientas con los recibos persistidos del turno. Registra la identidad de cada llamada, estado, recurso, ámbito, filtros y total cuando la evidencia los exponga. Si falta un recibo en la vista viva, vuelve a abrir el chat y comprueba los eventos guardados. La respuesta redactada por el modelo sirve para cotejar lo que vio la persona.
@@ -32,6 +32,21 @@ Para calificar el candidato Gemini Agentic con el SDK, usar también la
 | **AI-13 · Contexto largo y compactación** | IA | En laboratorio, preparar un chat con hechos, dudas y referencias sintéticos conocidos y un historial que dispare la compactación según el presupuesto de la selección. Enviar una solicitud posterior que dependa de un hecho anterior. Reabrir el chat. En ensayos separados, invalidar una fuente del resumen y simular una revisión de snapshot incompatible. | Registrar el disparador, la revisión del resumen, su huella de origen y el recibo de la etapa. Cuando exista compactación generativa, consume una reserva del mismo turno, con un máximo de una y cero llamadas a herramientas en esa etapa. Contrastar hechos y referencias conservados con el historial, verificar la exclusión de la fuente revocada, el rechazo del snapshot incompatible y cero inferencias por reabrir. Si el entorno sólo ejercita la ventana de contexto, registrar ese alcance y dejar pendiente la compactación real. |
 | **AI-14 · Artefactos y flujos publicados** | IA | Elegir del catálogo efectivo una herramienta de artefactos o un flujo publicado que los produzca. Pedir el resultado para un recurso propio y filtros conocidos. Abrir y descargar la referencia privada desde su control habitual y reabrir el turno. En laboratorio, probar un recurso ajeno, vencimiento y cambio de permiso tras crear la referencia. Si el flujo incluye pasos o confirmaciones independientes, registrar cada uno. | El recibo de la herramienta acredita tipo, filtros y ámbito. La descarga revalida autoridad y contenido según el contrato del artefacto. Verificar MIME, datos y referencia, cero inferencias adicionales al reabrir o descargar y rechazo en los negativos. Distinguir el despacho del modelo que solicita la herramienta de los pasos nativos y de sus recibos. Si el catálogo no ofrece el flujo, registrar motivo y fuente para esa selección. |
 | **AI-15 · Propuesta y confirmación desde OCR conversacional** | IA | En laboratorio, partir del resultado de AI-10 para un catálogo y una factura sintéticos. Pedir preparar el guardado de una fila de prueba. Si la capacidad aparece publicada y autorizada, revisar identidad, datos conocidos y efecto de la propuesta y confirmar la revisión exacta con el botón humano. En casos separados, probar revisión obsoleta o revocación y recuperar un recibo tras pérdida controlada de respuesta. | Comparar y preparar dejan cero efectos comerciales. La confirmación válida aplica una vez el efecto de la propuesta y devuelve su recibo. Una propuesta de Productos deja la factura y Caja intactas. Los rechazos preservan los datos y releer o recuperar conserva el análisis original y el contador de OCR. Registrar por separado planificador, extracción, propuesta y efecto. Si sólo está disponible el borrador, mantener el resultado de AI-10 y registrar AI-15 con su bloqueo o incompatibilidad. |
+| **AI-17 · Inventario de herramientas en el chat** | IA | Enviar «¿Qué herramientas tienes disponibles para manejar Finanzas personales, Arriendos y Negocios?». Repetir pidiendo nombres técnicos. Probar una selección con descubrimiento y otra con un perfil acotado o de texto donde el entorno las ofrezca. En laboratorio, repetir con un módulo desactivado en el catálogo de prueba y restaurarlo. | La respuesta agrupa consultas y preparaciones bajo los productos autorizados. Distingue el catálogo seleccionable de las herramientas del turno y explica los límites de la selección. Cotejar nombres solicitados con el catálogo autorizado y los descriptores del turno. Registrar cierre, cero llamadas a `nodia_capabilities_select` y cero consultas o efectos de negocio. Registrar por separado las lecturas de metadatos técnicos. |
+| **AI-18 · Propuestas confirmadas por producto** | IA | En laboratorio, ejecutar por separado las variantes de Finanzas personales, Arriendos y Negocios indicadas debajo. Usar sólo operaciones publicadas y autorizadas en la selección exacta. | La preparación conserva los datos hasta confirmar. Rechazo, cancelación y revisión obsoleta conservan el estado comercial. Una confirmación válida de la revisión exacta aplica una vez y devuelve un recibo, cotejado en el producto nativo y tras reabrir. AI-06 cubre el rechazo de escrituras de ventas. |
+
+### Variantes de AI-18
+
+| Variante | Intención y cotejo nativo |
+| --- | --- |
+| **AI-18.01 · Finanzas personales** | Preparar un movimiento pendiente con categoría e importe sintéticos y una obligación en un chat separado. Cotejar `nodia_finance_movements_prepare_create` y `nodia_finance_obligations_prepare_create`, el propietario, estado e importe. Verificar el movimiento de origen de la obligación. [FIN-04/05](Finanzas.md#casos). |
+| **AI-18.02 · Arriendos** | Preparar una reserva en borrador y, en un chat separado, un cobro de una reserva sintética identificada. Cotejar `nodia_rental_reservations_prepare_create` y `nodia_rental_payments_prepare_create`, alojamiento, fechas o importe y saldo. Verificar que el borrador no ocupa fechas y el cobro conserva el estado de la reserva. [ARR-03/04/08](Arriendos.md#casos). |
+| **AI-18.03 · Negocios** | Repetir AI-07 y preparar por separado la creación de un contacto de proveedor. Cotejar `nodia_products_prepare_update` y `nodia_provider_contacts_prepare_create`, negocio, producto o proveedor, actividad y efecto exacto. [NEG-10](Negocios.md#casos). |
+
+Para cada variante de AI-18, registrar catálogo, revisión, confirmación
+humana, recibo y relectura nativa. Usar fixtures separados para confirmar,
+descartar y comprobar obsolescencia. Si falta una herramienta en el perfil
+de la selección, conservar la fila con su estado y fuente.
 
 ## Evidencia de ejecución y herramientas
 
@@ -50,10 +65,10 @@ Ejecuta en móvil y escritorio, en claro y oscuro, con ES y EN.
 
 **AI-16 · Consultas entre productos con `super_admin`.** Pedir los datos
 desde el chat por nombre o período, repetir las variantes con cada
-selección Agentic disponible y contrastar el recibo con el módulo de origen.
+selección Agentic o API key aplicable y contrastar el recibo con el módulo de origen.
 [Casos, matriz y criterios de aceptación](nodiaAI-lecturas.md).
 
-Para AI-02 a AI-07 y AI-14 a AI-16, relaciona el turno con el transporte de la selección.
+Para AI-02 a AI-07 y AI-14 a AI-18, relaciona el turno con el transporte de la selección.
 Con Agentic, acredita MCP o el puente autorizado según el contrato, con
 la elegibilidad vigente y las llamadas completadas. API key acredita function
 calling con el mismo ToolGateway, `supports_tools` aplicable y

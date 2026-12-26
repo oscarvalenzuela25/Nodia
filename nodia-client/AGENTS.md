@@ -1,5 +1,11 @@
 # AGENTS
 
+## QA de secciones con IA
+
+Cuando se solicite QA de una sección con IA integrada, consultar
+[QA-IA.md](QA-IA.md) y ejecutar los casos aplicables desde la interfaz del
+producto según el [checklist raíz](../QA-IA.md).
+
 ## Diseño editorial obligatorio
 
 Antes de crear o modificar una pantalla o un componente, leer y aplicar

@@ -68,6 +68,7 @@ import { getModules, getModuleGroups } from "./infrastructure/services";
 import useAuthStore from "../../../../store/authStore";
 import { claimHttpErrorNotification, getHttpErrorMessage } from "../../../../config/httpFeedback";
 import { getModuleIcon, getGroupIcon } from "../../../../store/generalSettings";
+import { getModuleDescriptionTranslation } from "../../../../store/generalSettings/helpers";
 import type {
   ModuleEntity,
   ModuleFormData,
@@ -472,6 +473,7 @@ const ModulesPage: FC = () => {
     if (item) {
       rememberLayerFocus("module", item.id, actionMenuAnchor);
       const transItem = item.translates?.find((tr) => tr.key === "key");
+      const description = getModuleDescriptionTranslation(item.translates);
       setSelectedModuleForEdit({
         id: item.id,
         key: item.key,
@@ -481,6 +483,10 @@ const ModulesPage: FC = () => {
         nameTranslations: {
           es: transItem?.es || "",
           en: transItem?.en || "",
+        },
+        descriptionTranslations: {
+          es: description?.es ?? "",
+          en: description?.en ?? "",
         },
         isActive: item.is_active ?? true,
       });
@@ -1061,7 +1067,7 @@ const ModulesPage: FC = () => {
 
           <Collapse id="module-catalog-group-content" in={groupsExpanded} timeout={reducedMotion ? 0 : undefined}>
             {!isOrdering && (
-              <GroupToolbar sx={{ mb: 1.5 }}>
+              <GroupToolbar>
                 <InputSearch
                   variant="outlined"
                   value={searchTermGroups}
@@ -1196,7 +1202,7 @@ const ModulesPage: FC = () => {
       {renderModules && (
         <CatalogSection aria-labelledby={moduleHeading}>
           <CatalogSectionTitle id={moduleHeading} tabIndex={-1}>{t("modules:catalog_title")}</CatalogSectionTitle>
-          {!isOrdering && <CatalogToolbar sx={{ mb: 0 }}>
+          {!isOrdering && <CatalogToolbar sx={{ marginBlockEnd: 0 }}>
               <InputSearch
                 variant="outlined"
                 value={searchTerm}
@@ -1248,7 +1254,7 @@ const ModulesPage: FC = () => {
           </CatalogToolbar>}
 
           {!isOrdering && activeFiltersCount > 0 && (
-            <CatalogFilters sx={{ mb: 0 }}>
+            <CatalogFilters sx={{ marginBlockEnd: 0 }}>
               {appliedFilterKeys.map((key) => {
                 const option = keyFilterOptions.find((entry) => entry.value === key);
                 return <FilterChips key={key} disabled={isCrudBusyModules} label={t("modules:filter_chips.key", { value: option?.label ?? key })}

@@ -5,6 +5,7 @@ import type { InventoryScope } from '../../inventory/inventory-policy.js';
 import { lockInventoryScope } from '../../inventory/inventory-position.js';
 import { markCreationUnknown } from './fintoc-dispatch.js';
 import { settleInventory } from './settle-inventory.js';
+import type { FintocBinding } from './session-contract.js';
 import { type PaymentEvidence, settlementAction } from './settlement-policy.js';
 
 type Target = InventoryScope & {
@@ -14,7 +15,7 @@ type Target = InventoryScope & {
 type Evidence = PaymentEvidence & { generation: number; paymentId: string | null; paymentType: string | null };
 
 // Only the consumer's own dispatches are eligible. Observing an unrelated checkout in the lab has no effect.
-async function claim(tx: EntityManager) {
+async function claim(tx: EntityManager, scope?: FintocBinding) {
   const [job] = await tx.query<Target[]>(`
     SELECT d.business_id AS "businessId",d.store_id AS "storeId",d.order_id AS "orderId",
       d.attempt_id AS "attemptId",d.effect_id AS "effectId",a.cart_id AS "cartId",d.status
@@ -24,7 +25,10 @@ async function claim(tx: EntityManager) {
       (d.status='creating' AND d.deadline<=statement_timestamp()) OR
       (d.status<>'creating' AND (c.review IS NOT NULL OR
         (c.generation>d.applied_generation AND c.lease_until IS NULL AND NOT c.notified))))
-    ORDER BY d.started_at,d.attempt_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED`);
+      AND ($1::uuid IS NULL OR (d.business_id=$1 AND d.store_id=$2 AND d.connection_id=$3
+        AND d.credential_generation=$4 AND a.policy->>'presentation'='hosted'))
+    ORDER BY d.started_at,d.attempt_id LIMIT 1 FOR UPDATE OF d SKIP LOCKED`,
+  [scope?.businessId ?? null, scope?.storeId ?? null, scope?.connectionId ?? null, scope?.credentialGeneration ?? null]);
   return job;
 }
 
@@ -135,10 +139,10 @@ export class FintocSettlement {
   constructor(private readonly source: DataSource) {}
 
   // A failed commit leaves the durable observation unapplied for the next consumer.
-  async runOne() {
+  async runOne(scope?: FintocBinding) {
     return this.source.transaction('READ COMMITTED', async tx => {
       await tx.query("SET LOCAL lock_timeout='3s'");
-      const job = await claim(tx);
+      const job = await claim(tx, scope);
       return job ? apply(tx, job) : 'idle';
     });
   }

@@ -5,7 +5,8 @@ import { ApiBearerAuth, ApiHeader, ApiOkResponse, ApiTags } from '@nestjs/swagge
 import type { AuthRequest } from '../../auth/types/auth.types.js';
 import { actorReference } from '../../authorization/authority-transaction.js';
 import {
-  DeliveryConfigResponseDto, EcommercePublishCheckoutConfigDto, EcommerceSaveDeliveryConfigDto, EcommerceSaveTaxConfigDto, TaxConfigResponseDto,
+  DeliveryConfigResponseDto, DeliveryLocationsResponseDto, EcommercePublishCheckoutConfigDto, EcommerceSaveDeliveryConfigDto,
+  EcommerceSaveTaxConfigDto, TaxConfigResponseDto,
 } from '../dto/checkout-config.dto.js';
 import { ReadEcommerceStoreQueryDto } from '../dto/ecommerce-store.dto.js';
 import { ecommerceRequestKey } from '../ecommerce-command.js';
@@ -28,6 +29,17 @@ export class CheckoutConfigController {
     @Req() request: AuthRequest,
   ) {
     return this.config.read(actorReference(request.auth), query.businessId, storeId, 'delivery');
+  }
+
+  @Get('stores/:storeId/delivery-config/locations')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOkResponse({ type: DeliveryLocationsResponseDto })
+  readDeliveryLocations(
+    @Query() query: ReadEcommerceStoreQueryDto,
+    @Param('storeId', ParseUUIDPipe) storeId: string,
+    @Req() request: AuthRequest,
+  ) {
+    return this.config.readDeliveryLocations(actorReference(request.auth), query.businessId, storeId);
   }
 
   @Put('stores/:storeId/delivery-config')

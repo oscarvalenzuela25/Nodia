@@ -1,7 +1,7 @@
 import type { FC, MouseEvent } from "react";
 import { useId, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useLocation, type Location } from "react-router";
+import { Link, useLocation, type Location } from "react-router";
 import {
   List,
   ListItem,
@@ -56,7 +56,6 @@ import type { SidenavItem } from "./types";
 import { activeNavigationItem } from "../../../routes/activeNavigationItem";
 import { isDemoPreviewEnabled } from "../../../routes/demoPolicy";
 import { demoNavigationGroups, getDemoDestinationIcon } from "../../demoNavigation";
-import { NODIA_TEACHER_ROUTE } from "../../../modules/teacher/constants/routes";
 
 const getTranslatedLabel = (
   translates: TranslateItem[] | undefined,
@@ -106,6 +105,7 @@ const dbItem: SidenavItem = {
   id: "nodia-db",
   nameKey: "menu_nodia_db",
   href: "https://db.nodia-tools.cv/",
+  openInNewTab: true,
   icon: <StorageOutlinedIcon />,
 };
 
@@ -147,7 +147,8 @@ const SessionSidenav: FC<Props> = (props) => {
     const dynamicGroups: SidenavItem[] = userModules.flatMap((group) => {
       const subModules = group.modules.flatMap((module) => {
         const path = getModulePath(module);
-        if (normalizeModulePath(path) === "/") return [];
+        // Keep malformed module paths from becoming external links in the browser.
+        if (normalizeModulePath(path) === "/" || /^\/[/\\\t\r\n]/u.test(path)) return [];
 
         return [{
           id: module.key,
@@ -182,7 +183,6 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
   mobileOpen, onDrawerClose, mobileDrawerId, desktopCollapsed = false, menuItems, demo = false,
 }) => {
   const { t } = useTranslation("layout");
-  const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
   const isLgUp = useMediaQuery(theme.breakpoints.up("lg"));
@@ -197,25 +197,16 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
       href,
       ...(openInNewTab && { target: "_blank", rel: "noopener noreferrer" }),
     };
-    if (path === NODIA_TEACHER_ROUTE) {
-      return { component: Link, to: path, target: "_blank", rel: "noopener noreferrer" };
-    }
-
-    if (demo && path) {
-      return {
-        component: Link, to: path,
-        onClick: (event: MouseEvent) => {
-          if (!isLgUp && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
-            onDrawerClose();
-          }
-        },
-      };
-    }
-    return { onClick: () => {
-      if (!path) return;
-      navigate(path);
-      if (!isLgUp) onDrawerClose();
-    } };
+    if (!path) return {};
+    return {
+      component: Link,
+      to: path,
+      onClick: (event: MouseEvent) => {
+        if (!isLgUp && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
+          onDrawerClose();
+        }
+      },
+    };
   }
 
   const toggleModule = (moduleId: string) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocateRefund, type Allocation, type Original } from './refund-allocation.js';
+import { allocateRefund, availableRefunds, type Allocation, type Original } from './refund-allocation.js';
 
 const orderLineId = '17cac6f5-8a55-4a75-a319-36f92a41cb66';
 const line = { orderLineId, quantity: 3, unitBaseMinor: '120', unitEffectiveMinor: '102',
@@ -35,6 +35,27 @@ describe('refund allocation from frozen checkout units', () => {
     expect(() => allocateRefund({ ...order, amountMinor: '161' }, [freight], one)).toThrow();
     expect(() => allocateRefund(order, [], { ...one, lines: [...one.lines,
       { orderLineId: orderLineId.toUpperCase(), quantity: 1 }] })).toThrow();
+  });
+
+  it('shows the balance by line, by return and by shipping before opening another quote', () => {
+    const returnId = 'e8969ba0-3f7c-4cff-bad2-4429399bbb15';
+    const received = { returnId, state: 'received', lines: [{
+      returnLineId: 'b6ed3bee-e113-4580-8841-84ac47986422', orderLineId, quantity: 1,
+      received: 1, rejected: 0, restocked: 1, writtenOff: 0, inspectionPending: 0,
+    }] } as const;
+    const returns = [{ ...received, lines: [...received.lines] }];
+    const product = { ...take([]), returnId };
+    expect(availableRefunds(order.lines, order.shippingMinor, [product], returns)).toEqual({
+      lines: [{ orderLineId, quantity: 2 }], shipping: true, returns: [{ returnId, lines: [] }],
+    });
+    const freight = allocateRefund(order, [product], shipping);
+    expect(availableRefunds(order.lines, order.shippingMinor, [product, freight], returns)).toEqual({
+      lines: [{ orderLineId, quantity: 2 }], shipping: false, returns: [{ returnId, lines: [] }],
+    });
+    const remainder = allocateRefund(order, [product], { ...one, lines: [{ orderLineId, quantity: 2 }] });
+    expect(availableRefunds(order.lines, order.shippingMinor, [product, remainder], returns)).toEqual({
+      lines: [], shipping: true, returns: [{ returnId, lines: [] }],
+    });
   });
 
   it('enforces the attached case limit independently of the remaining units of the order', () => {

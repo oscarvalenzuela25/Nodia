@@ -1,3 +1,5 @@
+import { availableRefunds, type Allocation } from '../aftercare/refund-allocation.js';
+import type { RefundReceiptDto } from '../dto/refund.dto.js';
 import type { QuoteDto } from '../dto/guest-cart.dto.js';
 import type { OrderDetailDto, OrderListDto, OrderListQueryDto, OrderSummaryDto, OrderTimelineEventDto } from '../dto/order-read.dto.js';
 import type { EcommerceStoreTransaction } from '../ecommerce-authority.service.js';
@@ -71,7 +73,7 @@ export async function listOrders(scope: EcommerceStoreTransaction, query: OrderL
 interface DetailRow extends OrderSummaryDto {
   lines: (QuoteDto['lines'][number] & { orderLineId: string })[];
   returns: OrderDetailDto['returns'] | null;
-  refunds: OrderDetailDto['refunds'] | null;
+  refunds: (RefundReceiptDto & { allocation?: Allocation | null })[] | null;
   totals: QuoteDto['totals'];
   kind: OrderDetailDto['delivery']['kind'];
   promise: QuoteDto['delivery']['promise'];
@@ -91,6 +93,8 @@ interface DetailRow extends OrderSummaryDto {
 }
 
 export async function loadOrder(scope: EcommerceStoreTransaction, orderId: string, privateRead: boolean) {
+  const canManageRefunds = scope.capabilities.includes('refunds:manage');
+  const canReadRefunds = canManageRefunds || scope.capabilities.includes('refunds:reconcile');
   const rows = await scope.manager.query<DetailRow[]>(`
     SELECT ${columns},(SELECT jsonb_agg(item || jsonb_build_object('orderLineId',l.id) ORDER BY pos)
       FROM jsonb_array_elements(o.snapshot#>'{summary,lines}') WITH ORDINALITY AS original(item,pos)
@@ -102,10 +106,14 @@ export async function loadOrder(scope: EcommerceStoreTransaction, orderId: strin
           'rejected',l.rejected) ORDER BY l.id) FROM ecommerce_return_lines l WHERE l.return_id=r.id))
         ORDER BY r.order_version),'[]') FROM ecommerce_returns r
         WHERE (r.business_id,r.store_id,r.order_id)=(o.business_id,o.store_id,o.id))` : 'NULL'} AS returns,
-      ${scope.capabilities.some(c => c === 'refunds:manage' || c === 'refunds:reconcile') ?
-        `(SELECT coalesce(jsonb_agg(jsonb_build_object('refundId',r.id,'version',r.version::text,
-          'amount',r.amount::text,'currency',r.currency,'status',r.status) ORDER BY r.created_at,r.id),'[]')
+      ${canReadRefunds ? `(SELECT coalesce(jsonb_agg(jsonb_build_object('refundId',r.id,'version',r.version::text,
+          'amount',r.amount::text,'currency',r.currency,'status',r.status
+          ${canManageRefunds ? `,'allocation',CASE WHEN r.status<>'failed' THEN jsonb_build_object(
+            'amount',r.amount::text,'breakdown',q.breakdown,'returnId',q.return_id) END` : ''})
+          ORDER BY r.created_at,r.id),'[]')
           FROM ecommerce_refunds r
+          ${canManageRefunds ? `JOIN ecommerce_refund_quotes q ON (q.business_id,q.store_id,q.order_id,q.id)
+            =(r.business_id,r.store_id,r.order_id,r.quote_id)` : ''}
           WHERE (r.business_id,r.store_id,r.order_id)=(o.business_id,o.store_id,o.id))` : 'NULL'} AS refunds,
       o.snapshot#>'{summary,totals}' AS totals,
       ${fulfillmentPaidSql} AS paid,fx.converted,
@@ -146,10 +154,16 @@ export function orderDetail(row: DetailRow, timeline: OrderTimelineEventDto[], c
     returnState, totalMinor, currency, kind, locationId, deliveryOptionId, pickupPointId, carrier, trackingCode, trackingUrl } = row;
   const { startsAt, endsAt, timeZone } = row.promise;
   const { subtotalMinor, discountMinor, shippingMinor, netMinor, taxMinor } = row.totals;
+  const refunds = row.refunds?.map(({ refundId, version, amount, currency, status }) =>
+    ({ refundId, version, amount, currency, status }));
+  const refundAvailability = row.refunds && capabilities.includes('refunds:manage')
+    ? availableRefunds(row.lines, shippingMinor, row.refunds.flatMap(refund => refund.allocation ? [refund.allocation] : []), row.returns ?? [])
+    : undefined;
   return {
     orderId, orderNumber, version, createdAt, orderState, paymentState, fulfillmentState, returnState, totalMinor, currency,
     actions: availableOrderActions(row, capabilities),
-    ...(row.returns && { returns: row.returns, inventoryDebited: row.converted }), ...(row.refunds && { refunds: row.refunds }),
+    ...(row.returns && { returns: row.returns, inventoryDebited: row.converted }),
+    ...(refunds && { refunds }), ...(refundAvailability && { refundAvailability }),
     lines: row.lines.map(({ orderLineId, variantId, title, quantity, unitEffectiveMinor, discountMinor, totalMinor }) =>
       ({ orderLineId, variantId, title, quantity, unitEffectiveMinor, discountMinor, totalMinor })),
     totals: { subtotalMinor, discountMinor, shippingMinor, netMinor, taxMinor, totalMinor, currency },
