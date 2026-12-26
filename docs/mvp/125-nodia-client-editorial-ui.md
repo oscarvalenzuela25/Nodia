@@ -154,11 +154,24 @@ Respetar mínimos de 56 px en xs y 64 px desde sm, área segura, separación de 
 | Pieza | Trabajo y criterio de salida |
 | --- | --- |
 | I07 · [BaseLayout](../../nodia-client/src/layouts/BaseLayout/BaseLayout.tsx) | Mantener una sola columna principal con `PageContent` y `Suspense` interior. Cotejar borde del contenido con el título y la primera acción. Verificar la posición al colapsar, al cargar otra ruta y al aparecer avisos. |
-| I08 · [Sidenav](../../nodia-client/src/layouts/components/Sidenav/Sidenav.tsx) | Respetar carril de 64 px y anchos 272/88 px expandido/compacto. Inicio, Nodia DB y Portafolio preceden a los grupos. Marcar destino activo con texto, indicador y semántica. Explorar otro grupo conserva URL. Probar compactación, tooltip, acceso directo, alias, Atrás/Adelante, Portafolio y Teacher en pestaña nueva. |
+| I08 · [Sidenav](../../nodia-client/src/layouts/components/Sidenav/Sidenav.tsx) | Respetar carril de 64 px y anchos 272/88 px expandido/compacto. Inicio, Nodia DB y Portafolio preceden a los grupos. Marcar destino activo con texto, indicador y semántica. Explorar otro grupo conserva URL. Probar compactación, tooltip, acceso directo, alias y Atrás/Adelante. Inicio y los módulos internos usan enlaces de React Router con navegación en la misma pestaña y opciones nativas para abrir otra. Nodia DB y Portafolio abren sus dominios en una pestaña nueva. Ver [CORE-02 y CORE-06](../QA/Core.md#casos). |
 | I09 · drawer de navegación | Bajo lg, separar cabecera y grupos con líneas. Respetar desplazamiento del menú y cierre al navegar en la misma pestaña. Abrir con teclado y tacto, cerrar con Escape, redimensionar abierto a 1200 px y volver. Comprobar scroll de fondo, foco, ruta y grupo activo. |
 | I10 · estado y cuenta | Comprobar Demo, Ingresar e indicadores de IA según permisos, incluyendo estado desconocido. Verificar consultas de `AiProviderIndicators`. Abrir menú del avatar con imagen o inicial. Probar nombre y correo largos, Notificaciones, Actualizar información y Cerrar sesión. Revisar bloqueo en espera y retorno al contexto correcto. |
 | I11 · [MobileBottomNav](../../nodia-client/src/layouts/components/MobileBottomNav/MobileBottomNav.tsx) | Mantener Inicio fijo, cuatro posiciones configurables y candado. Distinguir actual, disponible, bloqueado y vacío. Verificar teclado virtual, rotación, reserva inferior, demo, cambio de usuario y revocación. |
 | I12 · [MobileShortcutDialog](../../nodia-client/src/layouts/components/MobileShortcutDialog/MobileShortcutDialog.tsx) | Nombre de posición y cierre arriba, búsqueda, lista de radios con marca de selección y ocupadas inhabilitadas. Quitar y Guardar al pie. Probar flechas, Home/End, cero resultados, duplicados, fallo de almacenamiento y reintento. Fallo de chunk permite reintentar localmente. Cambiar contexto descarta aperturas obsoletas. |
+
+**Teacher en el menú lateral, 2026-12-26.** En Chrome con demo local sobre
+`28fc03f7f`, clic normal y Enter abrieron `/nodia-teacher` en la misma pestaña
+y conservaron el documento a 1440 px. Ctrl + clic y clic central abrieron otra
+pestaña y conservaron la URL original. A 390 px, el clic navegó y cerró el cajón.
+Las pruebas de Sidenav cubrieron la misma ruta y el cierre del cajón con
+sesión sintética y en demo.
+
+**Extensión a los destinos internos.** En Chrome con una sesión sintética,
+Usuarios abrió con clic y Enter en escritorio y en el menú compacto.
+El clic central en Inicio abrió otra pestaña. A 390 px, Ctrl + clic en Roles
+mantuvo la URL y el cajón original. El clic normal navegó sin recargar y
+cerró el cajón. Se cotejaron los enlaces de Nodia DB y Portafolio.
 
 ### 3.3 Entrada pública, recuperación y salida de Inicio
 
