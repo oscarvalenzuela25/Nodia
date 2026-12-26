@@ -51,11 +51,13 @@ describe("Sidenav", () => {
       path: "*", element: <Sidenav mobileOpen={!desktop} desktopCollapsed={desktop} onDrawerClose={vi.fn()} />,
     }]);
     render(<RouterProvider router={router} />);
-    const home = screen.getByRole(demo ? "link" : "button", { name: "Inicio" });
+    const home = screen.getByRole("link", { name: "Inicio" });
     const db = screen.getByRole("link", { name: "Nodia DB" });
     const portfolio = screen.getByRole("link", { name: "Portafolio" });
+    expect(home).toHaveAttribute("href", "/");
     expect(db).toHaveAttribute("href", "https://db.nodia-tools.cv/");
-    expect(db).not.toHaveAttribute("target");
+    expect(db).toHaveAttribute("target", "_blank");
+    expect(db).toHaveAttribute("rel", "noopener noreferrer");
     expect(portfolio).toHaveAttribute("href", "https://portfolio.nodia-tools.cv");
     expect(portfolio).toHaveAttribute("target", "_blank");
     expect(portfolio).toHaveAttribute("rel", "noopener noreferrer");
@@ -78,8 +80,7 @@ describe("Sidenav", () => {
     expect(providers).toHaveAttribute("href", "/ai-providers");
     const teacher = screen.getByRole("link", { name: "Nodia Teacher" });
     expect(teacher).toHaveAttribute("href", "/nodia-teacher");
-    expect(teacher).toHaveAttribute("target", "_blank");
-    expect(teacher).toHaveAttribute("rel", "noopener noreferrer");
+    expect(teacher).not.toHaveAttribute("target");
     await userEvent.click(providers);
     expect(router.state.location.pathname).toBe("/ai-providers");
     expect(toggle).toHaveBeenCalledOnce();
@@ -88,6 +89,10 @@ describe("Sidenav", () => {
     expect(router.state.location.pathname).toBe("/ecommerce-settings");
     expect(ecommerce).toHaveAttribute("aria-current", "page");
     expect(toggle).toHaveBeenCalledTimes(2);
+    await userEvent.click(teacher);
+    expect(router.state.location.pathname).toBe("/nodia-teacher");
+    expect(teacher).toHaveAttribute("aria-current", "page");
+    expect(toggle).toHaveBeenCalledTimes(3);
   });
 
   it("names the editorial drawer and restores focus from its visible close action", async () => {
@@ -116,13 +121,17 @@ describe("Sidenav", () => {
   it("omits unresolvable destinations and their empty navigation groups", () => {
     act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [{
       module_group_key: "legacy", translates: [{ key: "name", es: "Grupo legado", en: "Legacy group" }],
-      modules: [{ key: "legacy_without_destination", translates: [{ key: "name", es: "Módulo legado", en: "Legacy module" }] }],
+      modules: [
+        { key: "legacy_without_destination", translates: [{ key: "name", es: "Módulo legado", en: "Legacy module" }] },
+        { key: "malformed_path", link: "\\legacy.invalid", translates: [{ key: "name", es: "Módulo con ruta inválida", en: "Module with invalid path" }] },
+      ],
     }] }));
     const router = createMemoryRouter([{ path: "/", element: <Sidenav mobileOpen onDrawerClose={vi.fn()} /> }]);
     render(<RouterProvider router={router} />);
 
-    expect(screen.getByRole("button", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByRole("button", { name: "Módulo legado" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "Módulo legado" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Módulo con ruta inválida" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Grupo legado" })).not.toBeInTheDocument();
   });
 
@@ -135,42 +144,48 @@ describe("Sidenav", () => {
     act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [
       { module_group_key: "original-group", translates: [], modules },
     ] }));
-    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerClose={vi.fn()} /> }],
+    const onDrawerClose = vi.fn();
+    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerClose={onDrawerClose} /> }],
       { initialEntries: ["/nodia-teacher/new"] });
     render(<RouterProvider router={router} />);
     const teacher = screen.getByRole("link", { name: "Nodia Teacher" });
-    expect(teacher).toHaveAttribute("target", "_blank");
+    expect(teacher).toHaveAttribute("href", "/nodia-teacher");
+    expect(teacher).not.toHaveAttribute("target");
     expect(teacher).toHaveAttribute("aria-current", "page");
     expect(teacher).toHaveClass("Mui-selected");
-    expect(screen.getByRole("button", { name: "Inicio" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Inicio" })).not.toHaveAttribute("aria-current");
+
+    await userEvent.click(teacher);
+    expect(router.state.location.pathname).toBe("/nodia-teacher");
+    expect(onDrawerClose).toHaveBeenCalledOnce();
 
     await act(() => router.navigate("/business/fixture-business/products"));
-    expect(screen.getByRole("button", { name: "Negocios" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Negocios" })).toHaveAttribute("aria-current", "page");
     expect(teacher).not.toHaveAttribute("aria-current");
 
     await act(() => router.navigate("/business/reports/monthly"));
-    expect(screen.getByRole("button", { name: "Informes de negocios" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: "Negocios" })).not.toHaveClass("Mui-selected");
+    expect(screen.getByRole("link", { name: "Informes de negocios" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Negocios" })).not.toHaveClass("Mui-selected");
     act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [
       { module_group_key: "renamed-and-moved", translates: [], modules: [modules[2], modules[0], modules[1]] },
     ] }));
-    expect(screen.getByRole("button", { name: "Informes de negocios" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Informes de negocios" })).toHaveAttribute("aria-current", "page");
     await act(() => router.navigate("/businesses/fixture-business"));
-    expect(screen.getByRole("button", { name: "Negocios" })).not.toHaveAttribute("aria-current");
-    expect(screen.getByRole("button", { name: "Inicio" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Negocios" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("link", { name: "Inicio" })).not.toHaveAttribute("aria-current");
   });
 
   it("shows NodiaAI only after the ordinary user's current context assigns its module", async () => {
     const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerClose={vi.fn()} /> }]);
     render(<RouterProvider router={router} />);
-    expect(screen.queryByRole("button", { name: "NodiaAI" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "NodiaAI" })).not.toBeInTheDocument();
     act(() => useGeneralSettingsStore.getState().setContext({ roles: ["admin"], actions: [], modules: [{
       module_group_key: "tools", translates: [], modules: [{ key: "nodia_ai", link: "/nodia-ai",
         translates: [{ key: "key", es: "NodiaAI", en: "NodiaAI" }] }],
     }] }));
-    expect(await screen.findByRole("button", { name: "NodiaAI" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "NodiaAI" })).toHaveAttribute("href", "/nodia-ai");
     act(() => useGeneralSettingsStore.getState().setContext({ roles: ["admin"], actions: [], modules: [] }));
-    expect(screen.queryByRole("button", { name: "NodiaAI" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "NodiaAI" })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -195,10 +210,11 @@ describe("Sidenav", () => {
     );
     const router = createMemoryRouter([{ path: "*", element: renderNavigation(true) }]);
     const view = render(<RouterProvider router={router} />);
-    const homeIcon = screen.getByRole("button", { name: home });
+    const homeIcon = screen.getByRole("link", { name: home });
     const dbIcon = screen.getByRole("link", { name: "Nodia DB" });
     const portfolioIcon = screen.getByRole("link", { name: portfolio });
-    const sectionIcon = screen.getByRole("button", { name: section });
+    const sectionIcon = screen.getByRole("link", { name: section });
+    expect(sectionIcon).toHaveAttribute("href", "/custom/reports");
 
     await user.hover(sectionIcon);
     expect(await screen.findByRole("tooltip", { name: section })).toHaveTextContent(section);
@@ -229,7 +245,7 @@ describe("Sidenav", () => {
     const expandedRouter = createMemoryRouter([{ path: "*", element: renderNavigation(false) }]);
     render(<RouterProvider router={expandedRouter} />);
     expect(screen.getByText(section)).toBeVisible();
-    await user.hover(screen.getByRole("button", { name: section }));
+    await user.hover(screen.getByRole("link", { name: section }));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
@@ -261,25 +277,25 @@ describe("Sidenav", () => {
     const adminButton = screen.getByRole("button", { name: "Administración" });
     expect(adminButton).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("region", { name: "Administración" })).toHaveAttribute("id", adminButton.getAttribute("aria-controls"));
-    expect(screen.getByRole("button", { name: "Roles" })).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByRole("button", { name: "Nodia CV" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Roles" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "Nodia CV" })).not.toBeInTheDocument();
 
     toolsButton.focus();
     await user.keyboard("{Enter}");
     expect(toolsButton).toHaveFocus();
     expect(router.state.location.pathname).toBe("/roles/detail");
     expect(toolsButton).toHaveAttribute("aria-pressed", "true");
-    expect(screen.queryByRole("button", { name: "Roles" })).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Nodia CV" }));
+    expect(screen.queryByRole("link", { name: "Roles" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("link", { name: "Nodia CV" }));
     expect(router.state.location.pathname).toBe("/nodia-cv");
     expect(toggle).not.toHaveBeenCalled();
 
     await act(() => router.navigate(-1));
     expect(adminButton).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Roles" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("link", { name: "Roles" })).toHaveAttribute("aria-current", "page");
     act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [tools] }));
     expect(screen.queryByRole("button", { name: "Administración" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Roles" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Roles" })).not.toBeInTheDocument();
     expect(toolsButton).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -566,10 +582,9 @@ describe("Sidenav", () => {
 
     render(<RouterProvider router={router} />);
 
-    const usersText = screen.getByText("Usuarios");
-    const moduleButton = usersText.closest("div[role='button']");
-    expect(moduleButton).toBeInTheDocument();
-    expect(moduleButton).toHaveStyle({ paddingLeft: "24px" });
+    const users = screen.getByRole("link", { name: "Usuarios" });
+    expect(users).toHaveAttribute("href", "/users");
+    expect(users).toHaveStyle({ paddingLeft: "24px" });
   });
 
   it("calls onDrawerToggle when a navigation item is clicked on mobile", async () => {
