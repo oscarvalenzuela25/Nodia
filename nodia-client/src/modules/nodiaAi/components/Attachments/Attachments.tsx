@@ -31,10 +31,10 @@ function FullAttachments({ draft, disabled, onRecordingChange }: AttachmentPanel
     <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,audio/webm,audio/ogg,audio/mpeg,audio/mp4,audio/wav" hidden aria-label={t("attachments.choose")} onChange={event => { draft.add(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
     <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", flexDirection: { xs: "column", sm: "row" } }}>
       <Button variant="contained" disabled={busy || draft.entries.length >= (capabilities.data?.limits.files_per_message ?? 0)} onClick={() => input.current?.click()}>{t("attachments.choose")}</Button>
-      <Button variant="contained" disabled={disabled || draft.busy || voice.state === "requesting" || (!recording && (busy || !voice.supported || draft.entries.length >= (capabilities.data?.limits.files_per_message ?? 0)))} color={recording ? "error" : "primary"} onClick={() => recording ? voice.stop() : void voice.start()}>
+      <Button variant="outlined" disabled={disabled || draft.busy || voice.state === "requesting" || (!recording && (busy || !voice.supported || draft.entries.length >= (capabilities.data?.limits.files_per_message ?? 0)))} color={recording ? "error" : "primary"} onClick={() => recording ? voice.stop() : void voice.start()}>
         {t(recording ? "attachments.stop" : "attachments.record")}{voice.state === "recording" ? ` · ${Math.floor(voice.seconds / 60)}:${String(voice.seconds % 60).padStart(2, "0")}` : ""}
       </Button>
-      {draft.entries.some(entry => entry.attachment?.state === "ready" && entry.attachment.interpretation?.reviewed !== true) && <Button variant="contained" disabled={disabled || draft.busy || recording || capabilities.isFetching} onClick={() => void draft.refreshCapabilities()}>{t("attachments.recheck_capabilities")}</Button>}
+      {draft.entries.some(entry => entry.attachment?.state === "ready" && entry.attachment.interpretation?.reviewed !== true) && <Button variant="outlined" disabled={disabled || draft.busy || recording || capabilities.isFetching} onClick={() => void draft.refreshCapabilities()}>{t("attachments.recheck_capabilities")}</Button>}
     </Box>
     {!voice.supported && <Typography variant="caption" color="text.secondary">{t("attachments.recording_unavailable")}</Typography>}
     <AttachmentReview draft={draft} disabled={busy} />
@@ -58,18 +58,19 @@ function AttachmentReview({ draft, disabled }: Pick<AttachmentPanelProps, "draft
         && !["expired", "rejected"].includes(entry.attachment?.state ?? "");
       const expanded = entry.textDirty === true || openReviews.includes(entry.localId);
       const contentId = `${reviewId}-${entry.localId}`;
-      return <AttachmentCard key={entry.localId}>
+      const filenameId = `${contentId}-filename`;
+      return <AttachmentCard key={entry.localId} aria-labelledby={filenameId}>
         <AttachmentHeader>
           {image ? <AttachmentDraftPreview file={entry.file} /> : <PreviewFrame aria-hidden="true">
             {entry.file.type === "application/pdf" ? <PictureAsPdfOutlined color="error" />
               : entry.file.type.startsWith("audio/") ? <AudioFileOutlined color="primary" /> : <DescriptionOutlined color="action" />}
           </PreviewFrame>}
           <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography variant="body2" sx={{ fontWeight: 600 }}>{entry.file.name}</Typography>
+            <Typography id={filenameId} variant="body2" sx={{ fontWeight: 600 }}>{entry.file.name}</Typography>
             <Typography variant="caption" color="text.secondary">{t("attachments.bytes", { count: entry.file.size })} · {t(`attachments.states.${entry.attachment?.state ?? "local"}`)}</Typography>
           </Box>
           <Tooltip title={t("attachments.remove")}><span><IconButton disabled={busy} color="error"
-            aria-label={t("attachments.remove")} onClick={() => void draft.remove(entry.localId)}
+            aria-label={t("attachments.remove")} aria-describedby={filenameId} onClick={() => void draft.remove(entry.localId)}
             sx={{ width: 44, height: 44, borderRadius: 2, "&:hover": { bgcolor: "action.hover" } }}><DeleteOutlined /></IconButton></span></Tooltip>
         </AttachmentHeader>
         {entry.file.type.startsWith("audio/") && <AudioPreview blob={entry.file} name={entry.file.name} />}
@@ -78,7 +79,7 @@ function AttachmentReview({ draft, disabled }: Pick<AttachmentPanelProps, "draft
         {native && <Alert severity="success">{t("attachments.native_ready")}</Alert>}
         {!native && policyReady && isInvoiceOcrReference(entry, draft.invoiceOcr) && <Alert severity="info">{t("attachments.invoice_ocr_reference")}</Alert>}
         {ready && <Button type="button" size="small" disabled={busy || entry.textDirty === true}
-          aria-expanded={expanded} aria-controls={contentId} sx={{ alignSelf: "flex-start" }}
+          aria-expanded={expanded} aria-controls={contentId} aria-describedby={filenameId} sx={{ alignSelf: "flex-start" }}
           onClick={() => setOpenReviews(previous => expanded
             ? previous.filter(id => id !== entry.localId)
             : [...previous.filter(id => draft.entries.some(item => item.localId === id)), entry.localId])}>

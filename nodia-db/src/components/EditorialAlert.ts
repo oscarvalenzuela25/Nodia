@@ -13,7 +13,6 @@ export default styled(Alert)(({ theme }) => {
     minInlineSize: 0,
     border: `1px solid ${theme.palette.divider}`,
     borderInlineStartWidth: 3,
-    borderRadius: "0.15rem",
     color: theme.palette.text.primary,
     padding: theme.spacing(0.5, 1.5),
     "&.MuiAlert-colorError": band(theme.palette.error[shade]),

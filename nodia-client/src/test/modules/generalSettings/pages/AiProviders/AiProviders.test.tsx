@@ -231,7 +231,7 @@ describe("AiProviders Page", () => {
     expect(await screen.findByRole("tab", { name: /Agentic/ })).toHaveAttribute("aria-selected", "true");
     await waitFor(() => expect(aiServices.getSelectableModels).toHaveBeenCalledWith({ provider_id: "1", mode: "agentic" }));
     await userEvent.click(screen.getByRole("button", { name: /Volver/ }));
-    expect(await screen.findByRole("button", { name: /General \(Todos los proveedores\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Vista de conexiones/ })).toHaveTextContent("General (Todos los proveedores)");
   });
   beforeEach(() => {
     useAuthStore.setState({ token: "synthetic-test-token", user: { id: "42", name: "Fixture" },
@@ -249,7 +249,7 @@ describe("AiProviders Page", () => {
   it("renders page header, view selector and subscription connection action", async () => {
     renderWithClient(<AiProviders />);
     expect(await screen.findByRole("button", { name: /Añadir Proveedor/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /General \(Todos los proveedores\)/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Vista de conexiones/i })).toHaveTextContent("General (Todos los proveedores)");
     expect(aiServices.getAiProvidersHealth).toHaveBeenCalledOnce();
     expect(aiServices.getGeminiEngines).not.toHaveBeenCalled();
   });
@@ -312,6 +312,27 @@ describe("AiProviders Page", () => {
     await user.click(configure[0]);
     expect(await screen.findByRole("heading", { name: "Configurar conexión de IA" })).toBeInTheDocument();
   });
+  it("opens the instance named by an alert and disables ambiguous legacy actions", async () => {
+    const user = userEvent.setup();
+    const first = { ...mockHealthData.providers[0], id: "901", name: "First QA" };
+    const second = { ...first, id: "902", name: "Second QA" };
+    const alert = { ...mockHealthData.alerts[0], actionType: "configure" as const };
+    vi.mocked(aiServices.getAiProvidersHealth).mockResolvedValue({
+      ...mockHealthData,
+      providers: [first, second],
+      alerts: [
+        { ...alert, id: "exact", providerId: second.id, actionLabel: "Configurar instancia 902" },
+        { ...alert, id: "ambiguous", actionLabel: "Configurar aviso histórico" },
+      ],
+    });
+
+    renderWithClient(<AiProviders />);
+    await user.click(await screen.findByRole("button", { name: "Configurar instancia 902" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByRole("textbox")).toHaveValue("Second QA");
+    expect(screen.queryByRole("button", { name: "Configurar aviso histórico" })).not.toBeInTheDocument();
+    expect(aiServices.updateAiProvider).not.toHaveBeenCalled();
+  });
   it("opens Agentic authentication from a session alert without editing the provider or starting OAuth automatically", async () => {
     vi.mocked(aiServices.getAiProvidersHealth).mockResolvedValue({ ...mockHealthData, alerts: [{
       id: 'agentic-session', provider: 'gemini', providerName: 'Mi Gemini', reason: 'agentic_session_required',
@@ -361,7 +382,7 @@ describe("AiProviders Page", () => {
     vi.mocked(aiServices.getAiProviders).mockResolvedValue({ data: connections, meta: { total_items: 2, total_pages: 1, page: 1, limit: 100 } });
     vi.mocked(aiServices.getAiProvidersHealth).mockResolvedValue({ ...mockHealthData, alerts: [], providers: connections.map((p) => ({ ...mockHealthData.providers[0], id: p.id, name: p.name, key: p.key, status: "healthy" as const })) });
     renderWithClient(<AiProviders />);
-    await user.click(await screen.findByRole("button", { name: /General \(Todos los proveedores\)/i }));
+    await user.click(await screen.findByRole("button", { name: /Vista de conexiones/i }));
     await user.click(screen.getByText(/Secondary \(gemini\)/i));
     expect(await screen.findByText("Secondary model")).toBeInTheDocument();
     expect(screen.queryByText("Primary model")).not.toBeInTheDocument();

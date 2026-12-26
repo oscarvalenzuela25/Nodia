@@ -85,6 +85,8 @@
     "description": "Could not retrieve the action list from the server."
   },
   "notifications": {
+    "disabled_business_success": "Business action deactivated",
+    "disabled_business_error": "Could not deactivate the business action",
     "success_title": "Success",
     "error_title": "Error",
     "created_success": "Action created successfully",
@@ -100,9 +102,9 @@
   "confirm_deactivate_title": "Deactivate action?",
   "confirm_activate_title": "Activate action?",
   "confirm_delete_title": "Delete business action?",
-  "confirm_deactivate_message": "Are you sure you want to deactivate the action \"{{name}}\"?",
-  "confirm_activate_message": "Are you sure you want to activate the action \"{{name}}\"?",
-  "confirm_delete_message": "Are you sure you want to permanently delete the action \"{{name}}\"?",
+  "confirm_deactivate_message": "Deactivate “{{name}}” in {{catalog}}?",
+  "confirm_activate_message": "Activate “{{name}}” in {{catalog}}?",
+  "confirm_delete_message": "The business action “{{name}}” will become inactive. You can reactivate it from the business catalog.",
   "status": {
     "active": "Active",
     "inactive": "Inactive"
@@ -117,6 +119,11 @@
     "previous": "Previous page",
     "first": "First page",
     "last": "Last page"
+  },
+  "view_mode_short": {
+    "split": "Split",
+    "system": "System",
+    "business": "Business"
   },
   "view_mode_label": "Action view",
   "business_status_filter": "Business action status",

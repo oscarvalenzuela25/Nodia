@@ -7,7 +7,7 @@ import { useRentalList, useRentalBusy } from "../../infrastructure/useServices";
 import { formatRentalInstant } from "../../utils/dates";
 import RentalTable from "../RentalTable";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
-import { Wrapper } from "./styles";
+import { Transition, Wrapper } from "./styles";
 export type TurnoverTableProps = {
   property: RentalProperty;
   onOpenTurnover: (id: string) => void;
@@ -83,6 +83,12 @@ export default function TurnoverTable({
             primaryAction={reviewAction(r)}
             fields={[
               {
+                key: "previous",
+                label: t("rental:previous_reservation_id"),
+                value: r.previous_reservation_id ?? t("rental:none"),
+                fullWidth: true,
+              },
+              {
                 key: "linen",
                 label: t("rental:linen_ready"),
                 value: linenStatus(r),
@@ -121,11 +127,12 @@ export default function TurnoverTable({
             key: "reservation",
             label: t("rental:incoming_reservation_id"),
             render: (row) => (
-              <span id={`${reservationLabel}-${row.id}`}>
-                {t("rental:incoming_transition", {
-                  id: row.incoming_reservation_id,
-                })}
-              </span>
+              <Transition id={`${reservationLabel}-${row.id}`}>
+                <strong>{t("rental:incoming_transition", { id: row.incoming_reservation_id })}</strong>
+                <span>
+                  {t("rental:previous_reservation_id")} · {row.previous_reservation_id ? `#${row.previous_reservation_id}` : t("rental:none")}
+                </span>
+              </Transition>
             ),
           },
           {
@@ -157,6 +164,7 @@ export default function TurnoverTable({
                 <Button
                   variant="outlined"
                   size="small"
+                  sx={{ minHeight: 44 }}
                   aria-describedby={`${reservationLabel}-${row.id}`}
                   disabled={action.disabled}
                   onClick={action.onClick}

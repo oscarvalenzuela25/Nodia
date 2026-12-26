@@ -16,7 +16,9 @@ import ProfileEditor from "../../components/ProfileEditor/ProfileEditor";
 import ProfilesList from "../../components/ProfilesList/ProfilesList";
 import { demoCvProfilesKey, DemoProfileError, readDemoProfile, readDemoProfiles, writeDemoProfile } from "../../infrastructure/demoProfiles";
 import { emptyProfile, profileEditorValues, profilesPageSize, type ProfileInput, type ProfileRecord, type ProfileSummary } from "../../infrastructure/profileSchema";
-import { DemoPage, DemoTabs, ProfileNotice, ProfilesHeader, profileAction } from "./styles";
+import { ProfileNotice, ProfilesHeader, profileAction } from "./styles";
+import { CvWorkspace, CvWorkspaceHeader, CvWorkspacePanel, CvWorkspaceTabs } from "../NodiaCv/styles";
+import { useProfileFocusRestore } from "../NodiaCv/useProfileFocusRestore";
 import DemoCvGeneration from "./DemoCvGeneration";
 import DemoCvEditor from "./DemoCvEditor";
 import DemoCvSavedVersions from "./DemoCvSavedVersions";
@@ -42,8 +44,9 @@ function DemoProfileList() {
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<EditorTarget>();
   const [removing, setRemoving] = useState<ProfileSummary>();
+  const [removeOpen, setRemoveOpen] = useState(false);
   const deleting = useRef(false);
-  const titleRef = useRef<HTMLHeadingElement>(null);
+  const removed = useRef(false);
   const profiles = useQuery({
     queryKey: demoCvProfilesKey, queryFn: ({ signal }) => readDemoProfiles(signal),
     gcTime: 0, networkMode: "always", retry: false,
@@ -72,8 +75,15 @@ function DemoProfileList() {
   if (profiles.data && page > pageCount) setPage(pageCount);
   const currentPage = Math.min(page, pageCount);
   const busy = profiles.isPending || profiles.isFetching || profiles.isError || write.isPending;
+  const { listRef, titleRef, createRef, returnTo } = useProfileFocusRestore(
+    profiles.isLoading || profiles.isFetching || write.isPending || Boolean(editor || removing),
+  );
   const pageItems = (profiles.data ?? []).slice((currentPage - 1) * profilesPageSize, currentPage * profilesPageSize);
-  const cancel = () => { setEditor(undefined); setRemoving(undefined); write.reset(); };
+  const cancel = () => {
+    if (editor) returnTo(editor.kind === "create" ? "create" : { id: editor.profile.id, action: editor.kind });
+    setEditor(undefined);
+    write.reset();
+  };
   const create = () => setEditor({ kind: "create" });
   const open = (kind: "edit" | "copy", summary: ProfileSummary) => {
     const profile = profiles.data?.find(record => record.id === summary.id);
@@ -97,13 +107,19 @@ function DemoProfileList() {
     deleting.current = true;
     try {
       await write.mutateAsync({ kind: "delete", id: removing.id, revision: removing.revision });
-      cancel();
-      requestAnimationFrame(() => titleRef.current?.focus());
+      removed.current = true;
+      setRemoveOpen(false);
     } catch {
       // Keep the confirmation and describe the mutation error in its content.
     } finally {
       deleting.current = false;
     }
+  };
+  const finishRemoval = () => {
+    if (removing) returnTo(removed.current ? "title" : { id: removing.id, action: "delete" });
+    removed.current = false;
+    setRemoving(undefined);
+    write.reset();
   };
   const editorTitle = editor?.kind === "edit" ? t("edit_profile") : editor?.kind === "copy" ? t("duplicate_profile") : t("new_profile");
   const copying = editor?.kind === "copy" ? t("copy_name", { name: Array.from(editor.profile.profile_name).slice(0, 95).join("") }) : undefined;
@@ -119,7 +135,7 @@ function DemoProfileList() {
           <Typography ref={titleRef} tabIndex={-1} component="h2" variant="h6" sx={{ fontWeight: 700 }}>{t("profiles_title")}</Typography>
           <Typography color="text.secondary" variant="body2">{t("demo_profiles_description")}</Typography>
         </Box>
-        <Button variant="contained" startIcon={<AddOutlined />} disabled={busy} sx={profileAction} onClick={create}>
+        <Button ref={createRef} variant="contained" startIcon={<AddOutlined />} disabled={busy} sx={profileAction} onClick={create}>
           {t("new_profile")}
         </Button>
       </ProfilesHeader>
@@ -136,14 +152,15 @@ function DemoProfileList() {
           <Typography component="h3" variant="h6">{t("empty_profiles")}</Typography>
           <Typography color="text.secondary">{t("demo_empty_profiles")}</Typography>
         </ProfileNotice>}
-      {count > 0 && <ProfilesList demo data={pageItems} page={currentPage} pages={pageCount} disabled={busy}
+      {count > 0 && <ProfilesList ref={listRef} demo data={pageItems} page={currentPage} pages={pageCount} disabled={busy}
         onChangePage={setPage} onEdit={profile => open("edit", profile)} onCopy={profile => open("copy", profile)}
-        onDelete={setRemoving} />}
+        onDelete={profile => { setRemoving(profile); setRemoveOpen(true); }} />}
       {editor && <ProfileEditor title={editorTitle} values={editor.kind === "create" ? emptyProfile : profileEditorValues(editor.profile, copying)}
         editing={editing} onClose={cancel} onSave={save} onReload={editing ? () => readDemoProfile(editing.id) : undefined}
         describeFailure={describeFailure} />}
-      {removing && <ConfirmDialog open title={t("delete_profile")} message={t("demo_delete_profile_message", { name: removing.profile_name })}
-        confirmText={t("delete_profile")} onClose={cancel} onConfirm={remove} autoFocusCancel
+      {removing && <ConfirmDialog open={removeOpen} title={t("delete_profile")} message={t("demo_delete_profile_message", { name: removing.profile_name })}
+        confirmText={t("delete_profile")} onClose={() => setRemoveOpen(false)} onConfirm={remove}
+        onExited={finishRemoval} autoFocusCancel closeOnEscape
         isLoading={write.isPending} confirmDisabled={deleteConflict}>
         {deleteError && <Alert severity="error" sx={{ mt: 1.5 }}>
           {t(deleteError)}
@@ -161,31 +178,38 @@ export default function DemoCvProfiles({ loginState }: { loginState: LoginState 
   const id = useId();
   const [tab, setTab] = useState<Panel>("profiles");
   const [editing, setEditing] = useState<{ id: string; language: CvVersionLanguage }>();
+  const [returnTarget, setReturnTarget] = useState<{ id: string; page: number }>();
   const generation = useRef<CvGenerationHandle>(null);
-  const openPanel = (next: Panel) => {
+  const openPanel = (next: Panel, focusPanel = true) => {
+    if (tab === "saved" || next === "profiles") setReturnTarget(undefined);
     if (next !== "generate") setEditing(undefined);
     setTab(next);
-    requestAnimationFrame(() => document.getElementById(`${id}-panel-${next}`)?.focus());
+    if (focusPanel && !(next === "saved" && returnTarget)) {
+      requestAnimationFrame(() => document.getElementById(`${id}-panel-${next}`)?.focus());
+    }
   };
   const changeTab = (next: string | null) => {
     if (next !== "profiles" && next !== "generate" && next !== "saved") return;
     if (next === tab) return;
-    if (editing && generation.current) generation.current.leave(() => openPanel(next));
-    else openPanel(next);
+    if (editing && generation.current) generation.current.leave(() => openPanel(next, false));
+    else openPanel(next, false);
   };
   return (
-    <DemoPage aria-labelledby={`${id}-title`}>
-      <ProductHeading id={`${id}-title`}>{t("title")}</ProductHeading>
+    <CvWorkspace aria-labelledby={`${id}-title`}>
+      <CvWorkspaceHeader>
+        <ProductHeading id={`${id}-title`}>{t("title")}</ProductHeading>
+        <Typography color="text.secondary">{t("intro")}</Typography>
+      </CvWorkspaceHeader>
       {narrow ? <SelectSingleInput label={t("navigation")} value={tab} onChange={changeTab} clearable={false}
         options={tabs.map(({ value }) => ({ value, label: t(`tabs.${value}`) }))} /> :
-        <DemoTabs value={tab} onChange={(_event, value: string) => changeTab(value)} aria-label={t("navigation")}>
+        <CvWorkspaceTabs value={tab} onChange={(_event, value: string) => changeTab(value)} aria-label={t("navigation")}>
           {tabs.map(({ value, icon: Icon }) => (
             <Tab key={value} value={value} type="button" label={t(`tabs.${value}`)} icon={<Icon fontSize="small" />} iconPosition="start"
               id={`${id}-tab-${value}`} aria-controls={`${id}-panel-${value}`} />
           ))}
-        </DemoTabs>}
+        </CvWorkspaceTabs>}
       {tabs.map(({ value }) => (
-        <Box key={value} hidden={value !== tab} id={`${id}-panel-${value}`} tabIndex={-1} role={narrow ? "region" : "tabpanel"}
+        <CvWorkspacePanel key={value} hidden={value !== tab} id={`${id}-panel-${value}`} tabIndex={0} role={narrow ? "region" : "tabpanel"}
           aria-label={narrow ? t(`tabs.${value}`) : undefined} aria-labelledby={narrow ? undefined : `${id}-tab-${value}`}>
           {value === tab && value === "profiles" && <Stack spacing={2.5}><DemoProfileList /></Stack>}
           {value === tab && value === "generate" && (editing ? (
@@ -195,9 +219,13 @@ export default function DemoCvProfiles({ loginState }: { loginState: LoginState 
             <DemoCvGeneration loginState={loginState} onOpenProfiles={() => openPanel("profiles")} onOpenVersions={() => openPanel("saved")} />
           ))}
           {value === tab && value === "saved" && <DemoCvSavedVersions onGoToGeneration={() => openPanel("generate")}
-            onEdit={(versionId, language) => { setEditing({ id: versionId, language }); openPanel("generate"); }} />}
-        </Box>
+            returnTarget={returnTarget} onEdit={(versionId, language, page) => {
+              setEditing({ id: versionId, language });
+              openPanel("generate");
+              setReturnTarget({ id: versionId, page });
+            }} />}
+        </CvWorkspacePanel>
       ))}
-    </DemoPage>
+    </CvWorkspace>
   );
 }

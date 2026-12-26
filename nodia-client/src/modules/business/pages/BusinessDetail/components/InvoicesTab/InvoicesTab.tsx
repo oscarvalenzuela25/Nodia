@@ -1,68 +1,36 @@
-import BusinessDateRange from "../../../../components/BusinessDateRange";
-import BusinessPagination from "../../../../components/BusinessPagination";
-import { TABLE_PANEL_RADIUS } from "../../../../../../theme/tablePanel";
-import { InvoiceMobileCard } from "../../../../components/BusinessMobileCards/BusinessMobileCards";
-import { useMediaQuery, useTheme } from "@mui/material";
-import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
-import type { FC, MouseEvent } from "react";
-import { useState, useMemo } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import {
-  Box,
-  Button,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  LinearProgress,
-  Tooltip,
-  Typography,
-} from "@mui/material";
-import { alpha, styled } from "@mui/material/styles";
-import AddIcon from "@mui/icons-material/Add";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import { Alert, Box, Button, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import BlockOutlined from "@mui/icons-material/BlockOutlined";
+import CheckCircleOutlineOutlined from "@mui/icons-material/CheckCircleOutlineOutlined";
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import InfoOutlined from "@mui/icons-material/InfoOutlined";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
-
-import { TableSkeleton } from "../../../../../../components/skeletons";
-import Filter from "../../../../../../components/Filter";
-import FilterChips from "../../../../../../components/Filter/components/FilterChips";
-import ActiveStatusSelect from "../../../../../../components/Filter/components/ActiveStatusSelect";
-import SelectMultipleInput from "../../../../../../components/inputs/SelectMultipleInput";
-import InputSearch from "../../../../../../components/inputs/InputSearch";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
+import InputSearch from "../../../../../../components/inputs/InputSearch";
+import { BusinessCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
+import { canUseDemoMarketData, demoStorageErrorKey } from "../../../../../../demo/demoQuerySync";
+import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import useAuthStore from "../../../../../../store/authStore";
-import { useInvoices, useUpdateInvoice } from "../../../../infrastructure/useServices";
+import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
+import { CatalogResults, CatalogSurface } from "../../../../../generalSettings/catalogStyles";
+import BusinessPagination from "../../../../components/BusinessPagination";
 import { getDemoInvoices } from "../../../../infrastructure/demoBusinessAccountingReads";
-import { useCashMutation } from "../../../../infrastructure/useCashServices";
-import { canUseDemoMarketData } from "../../../../../../demo/demoQuerySync";
-import { usePagedProviderOptions, usePagedInvoiceCodeOptions } from "../../../../infrastructure/usePagedOptions";
+import { formatClp, moneyInteger } from "../../../../infrastructure/salesPolicies";
 import type { InvoiceEntity } from "../../../../infrastructure/types";
+import { useCashMutation } from "../../../../infrastructure/useCashServices";
+import { useInvoices, useUpdateInvoice } from "../../../../infrastructure/useServices";
+import { formatOverviewInvoiceDate, isOverviewScopeError, overviewLocale } from "../OverviewTab/overviewValues";
 import InvoiceEditor from "./components/InvoiceModal/InvoiceEditor";
 import InvoicePreviewModal, { DemoInvoicePreview } from "./components/InvoicePreviewModal/InvoicePreviewModal";
-import { StatusDot } from "../../styles";
-
-const ActiveFilters = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexWrap: "wrap",
-  gap: theme.spacing(1),
-  alignItems: "center",
-}));
+import InvoiceCatalogFilters from "./InvoiceCatalogFilters";
+import InvoiceCatalogRecords, { type InvoiceRowAction } from "./InvoiceCatalogRecords";
+import { initialInvoiceFilters, type InvoiceFilters } from "./invoiceFilters";
 
 interface Props {
   businessId: string;
@@ -71,144 +39,42 @@ interface Props {
   demo?: boolean;
 }
 
-export const InvoicesTab: FC<Props> = ({
-  businessId,
-  isCreateModalOpenDirectly = false,
-  onCloseDirectCreateModal,
-  demo = false,
-}) => {
+type Layer =
+  | { kind: "editor"; invoiceId?: string }
+  | { kind: "activity"; invoice: InvoiceEntity }
+  | { kind: "preview"; invoice: InvoiceEntity; open: boolean };
+
+function InvoiceCatalog({
+  businessId, isCreateModalOpenDirectly = false, onCloseDirectCreateModal, demo = false,
+  actorId, sessionVersion,
+}: Props & { actorId: string; sessionVersion: number }) {
   const { t, i18n } = useTranslation(["business", "core"]);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
-  const actorId = useAuthStore((state) => state.user?.id);
-  const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const demoActive = demo && canUseDemoMarketData();
-  const scope = { businessId, actorId: actorId ?? "", sessionVersion, ...(demo ? { local: true as const } : {}) };
-
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return "-";
-    try {
-      const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (match) {
-        const [, y, m, d] = match;
-        return i18n.language.startsWith("en") ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
-      }
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return "-";
-      const locale = i18n.language.startsWith("en") ? "en-US" : "es-CL";
-      return d.toLocaleDateString(locale, {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      });
-    } catch {
-      return "-";
-    }
-  };
-
+  const scope = { businessId, actorId, sessionVersion, ...(demo ? { local: true as const } : {}) };
+  const locale = overviewLocale(i18n.resolvedLanguage ?? i18n.language);
+  const formatDate = (date?: string) => formatOverviewInvoiceDate(date, locale);
+  const prefix = useId();
+  const surface = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const opener = useRef<string | HTMLElement | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(25);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>();
-  const [previewInvoice, setPreviewInvoice] = useState<InvoiceEntity | null>(null);
-
-  const handleCopyPath = async (path?: string) => {
-    if (!path) return;
-    try {
-      await navigator.clipboard.writeText(path);
-      sileo.success({
-        title: t("business:invoice_path_copied_toast"),
-        description: path,
-      });
-    } catch {
-      sileo.error({ title: t("core:server_error_toast") });
-      // preserve the current view
-    }
-  };
-
-  // 3-Dots Action Menu state
-  const [actionMenuAnchorEl, setActionMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [menuInvoice, setMenuInvoice] = useState<InvoiceEntity | null>(null);
-
-  // Confirm Dialog state
-  const [confirmToggleInvoice, setConfirmToggleInvoice] = useState<InvoiceEntity | null>(null);
-
-  // Filter modal draft state
-  const [draftFilterCodes, setDraftFilterCodes] = useState<string[]>([]);
-  const [draftFilterProviders, setDraftFilterProviders] = useState<string[]>([]);
-  const [draftFilterDateFrom, setDraftFilterDateFrom] = useState<string>("");
-  const [draftFilterDateTo, setDraftFilterDateTo] = useState<string>("");
-  const [draftFilterActive, setDraftFilterActive] = useState<"active" | "inactive" | null>("active");
-
-  // Applied filter state
-  const [appliedFilterCodes, setAppliedFilterCodes] = useState<string[]>([]);
-  const [appliedFilterProviders, setAppliedFilterProviders] = useState<string[]>([]);
-  const [appliedFilterDateFrom, setAppliedFilterDateFrom] = useState<string>("");
-  const [appliedFilterDateTo, setAppliedFilterDateTo] = useState<string>("");
-  const [appliedFilterActive, setAppliedFilterActive] = useState<"active" | "inactive" | null>("active");
-
-  const providerQuery = usePagedProviderOptions(businessId, true, { demo });
-  const codeQuery = usePagedInvoiceCodeOptions(businessId, true, demo);
-  const providers = providerQuery.providers;
-  const providerOptions = providerQuery.options;
-  const codeOptions = codeQuery.options;
-
-
-  const activeFiltersCount = useMemo(() => {
-    let count = 0;
-    if (appliedFilterCodes.length > 0) count += appliedFilterCodes.length;
-    if (appliedFilterProviders.length > 0) count += appliedFilterProviders.length;
-    if (appliedFilterDateFrom) count += 1;
-    if (appliedFilterDateTo) count += 1;
-    if (appliedFilterActive !== null) count += 1;
-    return count;
-  }, [
-    appliedFilterCodes,
-    appliedFilterProviders,
-    appliedFilterDateFrom,
-    appliedFilterDateTo,
-    appliedFilterActive,
-  ]);
-
-  const handleApplyFilters = () => {
-    setPage(0);
-    setAppliedFilterCodes(draftFilterCodes);
-    setAppliedFilterProviders(draftFilterProviders);
-    setAppliedFilterDateFrom(draftFilterDateFrom);
-    setAppliedFilterDateTo(draftFilterDateTo);
-    setAppliedFilterActive(draftFilterActive);
-  };
-
-  const handleClearFilters = () => {
-    setPage(0);
-    setDraftFilterCodes([]);
-    setDraftFilterProviders([]);
-    setDraftFilterDateFrom("");
-    setDraftFilterDateTo("");
-    setDraftFilterActive("active");
-
-    setAppliedFilterCodes([]);
-    setAppliedFilterProviders([]);
-    setAppliedFilterDateFrom("");
-    setAppliedFilterDateTo("");
-    setAppliedFilterActive("active");
-  };
+  const [filters, setFilters] = useState(initialInvoiceFilters);
+  const [layer, setLayer] = useState<Layer | null>(null);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; invoice: InvoiceEntity; mobile: boolean } | null>(null);
+  const [menuFocus, setMenuFocus] = useState<string | null>(null);
 
   const params = {
     q: {
       business_id_eq: businessId,
       code_cont: search || undefined,
-      code_in: appliedFilterCodes.length > 0 ? appliedFilterCodes : undefined,
-      provider_id_in:
-        appliedFilterProviders.length > 0 ? appliedFilterProviders : undefined,
-      issue_date_gteq: appliedFilterDateFrom || undefined,
-      issue_date_lteq: appliedFilterDateTo || undefined,
-      is_active_eq:
-        appliedFilterActive === "active"
-          ? true
-          : appliedFilterActive === "inactive"
-          ? false
-          : undefined,
+      code_in: filters.codes.length ? filters.codes : undefined,
+      provider_id_in: filters.providers.length ? filters.providers : undefined,
+      issue_date_gteq: filters.from || undefined,
+      issue_date_lteq: filters.to || undefined,
+      is_active_eq: filters.active === null ? undefined : filters.active === "active",
       s: "created_at desc",
     },
     page: page + 1,
@@ -223,614 +89,258 @@ export const InvoicesTab: FC<Props> = ({
     retry: false,
     meta: { errorNotification: "handled-locally" },
   });
-  const { data: invoicesData, isLoading, isFetching, isError, refetch } = demo ? demoQuery : accountQuery;
-  const lastPage = Math.max(0, Math.ceil((invoicesData?.meta.total_items ?? 0) / rowsPerPage) - 1);
-  if (invoicesData && !isFetching && !isError && page > lastPage) setPage(lastPage);
-  const invoices = useMemo(() => invoicesData?.data ?? [], [invoicesData?.data]);
-
-  const visibleInvoicesCount = invoices.length;
-  const visibleTotalAmount = useMemo(() => {
-    return invoices.reduce((acc, inv) => acc + (Number(inv.total_amount) || 0), 0);
-  }, [invoices]);
+  const query = demo ? demoQuery : accountQuery;
+  const { data, isLoading, isFetching, isError, error, refetch } = query;
+  const validPage = Array.isArray(data?.data) && data.data.every((invoice) =>
+    invoice?.business_id === businessId && Boolean(invoice.id) &&
+    typeof invoice.is_active === "boolean" && moneyInteger(invoice.total_amount) !== null &&
+    (invoice.code == null || typeof invoice.code === "string") &&
+    (!invoice.path_storage || typeof invoice.path_storage === "string"),
+  );
+  const unavailable = isOverviewScopeError(error) || (Boolean(data) && !validPage);
+  const readError = isError || unavailable;
+  const invoices = unavailable || !validPage ? [] : data.data;
+  const count = unavailable ? 0 : data?.meta?.total_items ?? invoices.length;
+  const lastPage = Math.max(0, Math.ceil(count / rowsPerPage) - 1);
+  const summaryTotal = invoices.reduce((sum, invoice) => sum + BigInt(moneyInteger(invoice.total_amount) ?? "0"), 0n);
 
   const updateMutation = useUpdateInvoice();
   const demoUpdate = useCashMutation(scope);
   const updating = demo ? demoUpdate.busy : updateMutation.isPending;
-  const isBusy = isLoading || isFetching || updating || (demo && !demoActive);
+  const busy = isLoading || isFetching || updating || (demo && !demoActive);
+  const disabled = busy || readError;
+  const directOpen = isCreateModalOpenDirectly && !unavailable;
+  const layerBusy = busy || Boolean(layer || directOpen);
+  const activity = layer?.kind === "activity" ? layer.invoice : undefined;
+  const preview = layer?.kind === "preview" ? layer : undefined;
+  const editId = layer?.kind === "editor" ? layer.invoiceId : undefined;
+  const editorOpen = layer?.kind === "editor" || directOpen;
 
-  const handleOpenCreate = () => {
-    setSelectedInvoiceId(undefined);
-    setIsModalOpen(true);
+  if (validPage && !isFetching && !readError && page > lastPage) setPage(lastPage);
+  if (unavailable) {
+    if (layer) setLayer(null);
+    if (menu) setMenu(null);
+  } else if (menu && menu.mobile !== mobile) {
+    setMenuFocus(menu.anchor.id);
+    setMenu(null);
+  }
+
+  useEffect(() => {
+    if (!menuFocus) return;
+    const frame = requestAnimationFrame(() => {
+      surface.current?.ownerDocument.getElementById(menuFocus)?.focus();
+      setMenuFocus(null);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [menuFocus]);
+
+  useEffect(() => {
+    if (layerBusy || !opener.current) return;
+    const frame = requestAnimationFrame(() => {
+      const root = surface.current;
+      const origin = opener.current;
+      opener.current = null;
+      if (!root || !origin) return;
+      const { activeElement, body } = root.ownerDocument;
+      if (activeElement && activeElement !== body && !root.contains(activeElement) &&
+          !activeElement.closest('[role="dialog"], [role="menu"]')) return;
+      const target = typeof origin === "string" ? root.ownerDocument.getElementById(origin) : origin;
+      if (target?.isConnected && !target.matches(":disabled, [aria-disabled='true']")) {
+        target.focus({ preventScroll: true });
+      } else {
+        heading.current?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [layerBusy, query.dataUpdatedAt, query.errorUpdatedAt]);
+
+  const demoError = demo && error ? (demoStorageErrorKey(error) ?? "core:demo_storage_errors.failed") : undefined;
+  useEffect(() => {
+    if (demoError) sileo.error({ title: i18n.t(demoError) });
+  }, [demoError, i18n, query.errorUpdatedAt]);
+
+  const triggerId = (invoice: InvoiceEntity, action: InvoiceRowAction) => `${prefix}-${action}-${invoice.id}`;
+  const apply = (next: InvoiceFilters) => {
+    setFilters(next);
+    setPage(0);
   };
-
-  const handleOpenEdit = (invoice: InvoiceEntity) => {
-    setSelectedInvoiceId(invoice.id);
-    setIsModalOpen(true);
+  const remove = (next: InvoiceFilters) => {
+    opener.current = heading.current;
+    apply(next);
   };
-
-  const handleOpenActionMenu = (
-    e: MouseEvent<HTMLButtonElement>,
-    invoice: InvoiceEntity
-  ) => {
-    setActionMenuAnchorEl(e.currentTarget);
-    setMenuInvoice(invoice);
+  const openPreview = (invoice: InvoiceEntity, origin: InvoiceRowAction = "preview") => {
+    if (disabled || !invoice.path_storage) return;
+    opener.current = triggerId(invoice, origin);
+    setMenu(null);
+    setLayer({ kind: "preview", invoice, open: true });
   };
-
-  const handleCloseActionMenu = () => {
-    setActionMenuAnchorEl(null);
+  const closeEditor = () => {
+    setLayer(null);
+    if (isCreateModalOpenDirectly) onCloseDirectCreateModal?.();
   };
-
-  const handleConfirmToggle = async () => {
-    if (!confirmToggleInvoice) return;
+  const chooseRowAction = (kind: "activity" | "editor", invoice: InvoiceEntity) => {
+    if (disabled) return;
+    opener.current = triggerId(invoice, "menu");
+    setMenu(null);
+    setLayer(kind === "editor" ? { kind, invoiceId: invoice.id } : { kind, invoice });
+  };
+  const confirmToggle = async () => {
+    if (!activity || disabled) return;
+    const values = { is_active: !activity.is_active };
     if (demo) {
-      if (confirmToggleInvoice.version === undefined) return;
-      const outcome = await demoUpdate.submit({ operation: "invoice_update", id: confirmToggleInvoice.id,
-        fields: { expected_version: confirmToggleInvoice.version, is_active: !confirmToggleInvoice.is_active } });
-      if (outcome?.status === "committed") setConfirmToggleInvoice(null);
+      if (activity.version === undefined) return;
+      const outcome = await demoUpdate.submit({ operation: "invoice_update", id: activity.id,
+        fields: { expected_version: activity.version, ...values } });
+      if (outcome?.status === "committed") setLayer(null);
       return;
     }
     try {
-      await updateMutation.mutateAsync({
-        id: confirmToggleInvoice.id,
-        payload: { is_active: !confirmToggleInvoice.is_active },
-      });
-      setConfirmToggleInvoice(null);
+      await updateMutation.mutateAsync({ id: activity.id, payload: values });
+      setLayer(null);
     } catch {
-      // Keep confirm dialog open on error
+      // Keep the confirmation on a rejected update.
+    }
+  };
+  const copy = async (invoice: InvoiceEntity) => {
+    if (disabled || !invoice.path_storage) return;
+    setMenu(null);
+    try {
+      await navigator.clipboard.writeText(invoice.path_storage);
+      sileo.success({ title: t("business:invoice_path_copied_toast"), description: invoice.path_storage });
+    } catch {
+      sileo.error({ title: t("core:server_error_toast") });
     }
   };
 
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column" }}>
-      {isFetching && !isLoading && <LinearProgress sx={{ height: 2 }} />}
-      <QueryErrorAlert isError={isError} isFetching={isFetching} onRetry={refetch} />
-      {/* Filter Row */}
-      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", justifyContent: "space-between", gap: 2, mb: 2 }}>
-        <Filter
-          disabled={isBusy}
-          onOpen={() => setDraftFilterActive(appliedFilterActive)}
-          onFilter={handleApplyFilters}
-          onClear={handleClearFilters}
-          activeCount={activeFiltersCount}
-          title={t("business:filter_invoices_title")}
-          subtitle={t("business:filter_invoices_subtitle")}
-        >
-          <SelectMultipleInput
-            label={t("business:filter_invoice_code_label")}
-            placeholder={t("business:filter_invoice_code_placeholder")}
-            options={codeOptions}
-            onSearchChange={codeQuery.setSearch} hasMore={codeQuery.hasNextPage}
-            onLoadMore={() => { void codeQuery.fetchNextPage(); }} loadingOptions={codeQuery.isFetching}
-            value={draftFilterCodes}
-            onChange={setDraftFilterCodes}
-            disabled={isLoading || isFetching}
-          />
-
-          <SelectMultipleInput
-            label={t("business:filter_provider_label")}
-            placeholder={t("business:filter_provider_placeholder")}
-            options={providerOptions}
-            onSearchChange={providerQuery.setSearch} hasMore={providerQuery.hasNextPage}
-            onLoadMore={() => { void providerQuery.fetchNextPage(); }} loadingOptions={providerQuery.isFetching}
-            value={draftFilterProviders}
-            onChange={setDraftFilterProviders}
-            disabled={isLoading || isFetching}
-          />
-
-          <BusinessDateRange
-            from={{
-              label: t("business:filter_date_from_label"),
-              value: draftFilterDateFrom,
-              onChange: setDraftFilterDateFrom,
-              disabled: isBusy,
-              dataTestId: "filter-invoice-date-from-input",
-            }}
-            to={{
-              label: t("business:filter_date_to_label"),
-              value: draftFilterDateTo,
-              onChange: setDraftFilterDateTo,
-              disabled: isBusy,
-              dataTestId: "filter-invoice-date-to-input",
-            }}
-          />
-
-          <ActiveStatusSelect
-            value={draftFilterActive ?? "all"}
-            onChange={(value) => setDraftFilterActive(value === "all" ? null : value)}
-            disabled={isBusy}
-          />
-        </Filter>
-        {/* Visible Invoices Summary Box */}
-        <Box
-          sx={(theme) => ({
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 2.5,
-            px: 2,
-            py: 0.85,
-            borderRadius: 2.5,
-            backgroundColor:
-              theme.palette.mode === "dark"
-                ? alpha(theme.palette.background.paper, 0.6)
-                : alpha(theme.palette.grey[100], 0.8),
-            border: `1px solid ${theme.palette.divider}`,
-            flexWrap: "wrap",
-            maxWidth: "100%",
-            ml: "auto",
-          })}
-          data-testid="invoices-visible-summary"
-        >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-            <Typography sx={{ fontSize: "16px", color: "text.secondary" }}>
-              {t("business:invoices_visible_count_label")}:
-            </Typography>
-            <Typography
-              sx={{ fontSize: "16px", fontWeight: 700 }}
-              data-testid="invoices-visible-count"
-            >
-              {visibleInvoicesCount}
-            </Typography>
-          </Box>
-
-          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
-            <Typography sx={{ fontSize: "16px", color: "text.secondary" }}>
-              {t("business:invoices_visible_total_label")}:
-            </Typography>
-            <Typography
-              sx={{ fontSize: "16px", fontWeight: 700, color: "primary.main" }}
-              data-testid="invoices-visible-total"
-            >
-              ${visibleTotalAmount.toLocaleString()}
-            </Typography>
-
-            <Tooltip
-              title={t("business:invoices_visible_info_tooltip")}
-              arrow
-              placement="top"
-            >
-              <Box
-                component="span"
-                sx={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  cursor: "help",
-                  color: "text.secondary",
-                  "&:hover": { color: "primary.main" },
-                  transition: "color 0.15s ease",
-                }}
-                data-testid="invoices-visible-info-icon"
-              >
-                <InfoOutlinedIcon sx={{ fontSize: 20 }} />
-              </Box>
-            </Tooltip>
-          </Box>
-        </Box>
+  return <CatalogSurface ref={surface} sx={{ display: "grid", gap: 2 }}>
+    <Box component="h2" ref={heading} tabIndex={-1} sx={{
+      width: "fit-content", m: 0, fontFamily: "var(--nodia-editorial-display)",
+      fontSize: "clamp(1.625rem, 1.35rem + .9vw, 2.25rem)", fontWeight: 600, lineHeight: 1.12,
+    }}>{t("business:tab_invoices")}</Box>
+    {readError && <Alert severity="error" action={
+      <Button color="inherit" disabled={isFetching} onClick={(event) => {
+        opener.current = event.currentTarget;
+        void refetch({ cancelRefetch: false });
+      }}>{t("core:retry")}</Button>
+    } sx={{ flexWrap: { xs: "wrap", sm: "nowrap" }, "& .MuiAlert-action": { ml: { xs: 0, sm: "auto" } } }}>
+      {t(demoError ?? "core:server_error_alert")}
+    </Alert>}
+    <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+      <Box sx={{ flex: { xs: "1 1 100%", md: "1 1 18rem" }, minWidth: 0 }}>
+        <InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }}
+          placeholder={t("business:search_invoices_placeholder")} disabled={disabled} fullWidth />
       </Box>
-
-      {/* Active Filters Chips */}
-      {activeFiltersCount > 0 && (
-        <ActiveFilters sx={{ mb: 2 }}>
-          {appliedFilterCodes.map((code) => (
-            <FilterChips
-              key={`code-${code}`}
-              label={t("business:filter_chips_code", { value: code })}
-              onAction={() => {
-                setAppliedFilterCodes((prev) => prev.filter((c) => c !== code));
-                setDraftFilterCodes((prev) => prev.filter((c) => c !== code));
-              }}
-            />
-          ))}
-          {appliedFilterProviders.map((provId) => {
-            const prov = providers.find((p) => p.id === provId);
-            const provName = prov?.name || provId;
-            return (
-              <FilterChips
-                key={`prov-${provId}`}
-                label={t("business:filter_chips_provider", { value: provName })}
-                onAction={() => {
-                  setAppliedFilterProviders((prev) =>
-                    prev.filter((id) => id !== provId)
-                  );
-                  setDraftFilterProviders((prev) =>
-                    prev.filter((id) => id !== provId)
-                  );
-                }}
-              />
-            );
-          })}
-          {appliedFilterDateFrom && (
-            <FilterChips
-              label={t("business:filter_chips_date_from", {
-                value: formatDate(appliedFilterDateFrom),
-              })}
-              onAction={() => {
-                setAppliedFilterDateFrom("");
-                setDraftFilterDateFrom("");
-              }}
-            />
-          )}
-          {appliedFilterDateTo && (
-            <FilterChips
-              label={t("business:filter_chips_date_to", {
-                value: formatDate(appliedFilterDateTo),
-              })}
-              onAction={() => {
-                setAppliedFilterDateTo("");
-                setDraftFilterDateTo("");
-              }}
-            />
-          )}
-          {appliedFilterActive !== null && (
-            <FilterChips
-              label={
-                appliedFilterActive === "active"
-                  ? t("business:status_active")
-                  : t("business:status_inactive")
-              }
-              onAction={() => {
-                setAppliedFilterActive(null);
-                setDraftFilterActive(null);
-              }}
-            />
-          )}
-        </ActiveFilters>
-      )}
-
-      {/* Toolbar */}
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 2,
-          mb: 3,
-        }}
-      >
-        <Box sx={{ width: { xs: "100%", sm: 300 } }}>
-          <InputSearch
-            value={search}
-            onChange={(val: string) => { setSearch(val); setPage(0); }}
-            placeholder={t("business:search_invoices_placeholder")}
-            fullWidth
-            disabled={isBusy}
-          />
+      {!unavailable && <InvoiceCatalogFilters value={filters} disabled={disabled} businessId={businessId} demo={demo}
+        onApply={apply} onRemove={remove} formatDate={formatDate} />}
+      <Button variant="contained" startIcon={<AddOutlined />} disabled={disabled}
+        onClick={(event) => { opener.current = event.currentTarget; setLayer({ kind: "editor" }); }}
+        sx={{ ml: { sm: "auto", md: 0 }, width: { xs: "100%", sm: "auto" }, minHeight: 44 }}
+        data-testid="new-invoice-btn">
+        {t("business:new_invoice_btn")}
+      </Button>
+    </Box>
+    {!unavailable && <Box data-testid="invoices-visible-summary" aria-hidden={!data || undefined} sx={{
+      display: "flex", flexWrap: "wrap", gap: { xs: 1.5, sm: 3 }, alignItems: "baseline",
+      minHeight: 52, pb: 1, fontVariantNumeric: "tabular-nums",
+    }}>
+      {data && <>
+      <Typography variant="body2" color="text.secondary">
+        {t("business:invoices_visible_count_label")}:{" "}
+        <Box component="strong" color="text.primary" data-testid="invoices-visible-count">{invoices.length}</Box>
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {t("business:invoices_visible_total_label")}:{" "}
+        <Box component="strong" color="text.primary" data-testid="invoices-visible-total">
+          {formatClp(summaryTotal.toString(), i18n.language)}
         </Box>
-
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={handleOpenCreate}
-          sx={{ borderRadius: 2, width: { xs: "100%", sm: "auto" }, minHeight: { xs: 44, sm: "auto" } }}
-          disabled={isBusy}
-          aria-label={t("business:new_invoice_btn")}
-          data-testid="new-invoice-btn"
-        >
-          {t("business:new_invoice_btn")}
-        </Button>
+      </Typography>
+      <Box component="details" sx={{ "&[open]": { flexBasis: "100%" } }}>
+        <Box component="summary" aria-label={t("business:invoices_visible_info_label")} data-testid="invoices-visible-info-icon"
+          sx={{ cursor: "pointer", width: "fit-content", minHeight: 44, px: 0.75, lineHeight: "44px", color: "text.secondary" }}>
+          <InfoOutlined sx={{ fontSize: 18, verticalAlign: "text-bottom" }} />
+        </Box>
+        <Typography variant="body2" color="text.secondary">{t("business:invoices_visible_info_tooltip")}</Typography>
       </Box>
-
-      {/* Table */}
-      <Skeleton
-        loading={isLoading}
-        fallback={
-          <TableSkeleton
-            columns={[
-              { header: t("business:invoice_code") },
-              { header: t("business:invoice_provider") },
-              { align: "right", header: t("business:invoice_total") },
-              { header: t("business:invoice_issue_date_col") },
-              { header: t("business:invoice_path") },
-              { align: "center", header: t("business:invoice_view_file_column") },
-              { align: "center", header: t("business:active_label") },
-              { align: "right", header: t("core:actions") },
-            ]}
-            rows={8}
-          />
-        }
-      >
-{mobile ? <Box sx={{ display: "grid", gap: 2 }}>
-            {invoices.length === 0 && !isError ? <Box sx={{ p: 2, textAlign: "center" }}>
-              <Typography sx={{ fontWeight: 600 }}>{t("business:invoices_empty_title")}</Typography>
-              <Typography variant="body2" color="text.secondary">{t("business:invoices_empty_desc")}</Typography>
-            </Box> : invoices.map((inv) => (<InvoiceMobileCard key={inv.id} invoice={inv} disabled={isBusy} formatDate={formatDate} onEdit={handleOpenEdit} onToggle={setConfirmToggleInvoice} onPreview={setPreviewInvoice} onCopy={handleCopyPath} />))}
-          </Box> : (        <TableContainer
-          component={Paper}
-          sx={{
-            borderRadius: TABLE_PANEL_RADIUS,
-            p: { xs: 0, sm: 0 },
-            border: (theme) => `1px solid ${theme.palette.divider}`,
-            boxShadow: "none",
-          }}
-        >
-          <Table>
-            <TableHead>
-              <TableRow>
-                <TableCell>{t("business:invoice_code")}</TableCell>
-                <TableCell>{t("business:invoice_provider")}</TableCell>
-                <TableCell align="right">{t("business:invoice_total")}</TableCell>
-                <TableCell>{t("business:invoice_issue_date_col")}</TableCell>
-                <TableCell>{t("business:invoice_path")}</TableCell>
-                <TableCell align="center">{t("business:invoice_view_file_column")}</TableCell>
-                <TableCell align="center">{t("business:active_label")}</TableCell>
-                <TableCell align="right">{t("core:actions")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {!isLoading && invoices.length === 0 && !isError ? (
-                <TableRow>
-                  <TableCell colSpan={8} align="center" sx={{ py: 6 }}>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 0.5 }}>
-                      {t("business:invoices_empty_title")}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {t("business:invoices_empty_desc")}
-                    </Typography>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                invoices.map((inv) => (
-                  <TableRow key={inv.id} hover>
-                    <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                        {inv.code || "-"}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{inv.provider?.name ?? "-"}</TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 700 }}>
-                      ${(inv.total_amount || 0).toLocaleString()}
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2">
-                        {formatDate(inv.data?.issue_date || inv.created_at)}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>
-                      {inv.path_storage ? (
-                        <Tooltip title={t("business:invoice_copy_path_tooltip")}>
-                          <Box
-                            component="button"
-                            type="button"
-                            onClick={() => handleCopyPath(inv.path_storage)}
-                            sx={{
-                              cursor: "pointer",
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 0.75,
-                              maxWidth: 180,
-                              background: "none",
-                              border: (theme) => `1px dashed ${theme.palette.divider}`,
-                              borderRadius: 1.5,
-                              px: 1,
-                              py: 0.5,
-                              textAlign: "left",
-                              transition: "all 0.15s ease",
-                              "&:hover": {
-                                borderColor: "primary.main",
-                                backgroundColor: (theme) =>
-                                  alpha(theme.palette.primary.main, 0.08),
-                              },
-                            }}
-                            data-testid={`invoice-path-btn-${inv.id}`}
-                          >
-                            <ContentCopyIcon
-                              sx={{ fontSize: 13, color: "text.secondary", flexShrink: 0 }}
-                            />
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                overflow: "hidden",
-                                textOverflow: "ellipsis",
-                                whiteSpace: "nowrap",
-                                color: "text.primary",
-                                fontWeight: 500,
-                              }}
-                            >
-                              {inv.path_storage.split("/").pop() || inv.path_storage}
-                            </Typography>
-                          </Box>
-                        </Tooltip>
-                      ) : (
-                        <Typography variant="caption" color="text.secondary">
-                          -
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell align="center">
-                      {inv.path_storage ? (
-                        <Tooltip title={t("business:invoice_view_file_tooltip")}>
-                          <IconButton
-                            size="small"
-                            color="primary"
-                            onClick={() => setPreviewInvoice(inv)}
-                            data-testid={`invoice-view-file-btn-${inv.id}`}
-                            aria-label={t("business:invoice_view_file_tooltip")}
-                          >
-                            <VisibilityOutlinedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      ) : (
-                        <Typography variant="caption" color="text.secondary">
-                          -
-                        </Typography>
-                      )}
-                    </TableCell>
-                    <TableCell align="center">
-                      <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
-                        <StatusDot active={inv.is_active} />
-                        <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                          {inv.is_active ? t("business:status_active") : t("business:status_inactive")}
-                        </Typography>
-                      </Box>
-                    </TableCell>
-                    <TableCell align="right">
-                      <IconButton
-                        size="small"
-                        onClick={(e) => handleOpenActionMenu(e, inv)}
-                        disabled={isBusy}
-                        data-testid={`invoice-actions-btn-${inv.id}`}
-                        aria-label={t("core:actions")}
-                      >
-                        <MoreVertIcon fontSize="small" />
-                      </IconButton>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>)}
+      </>}
+    </Box>}
+    <CatalogResults aria-busy={isLoading || isFetching}>
+      {isFetching && !isLoading && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}
+      <Skeleton loading={isLoading} fallback={mobile ? <Stack spacing={1.5} sx={{ py: 1.5 }}>
+        <BusinessCardSkeleton /><BusinessCardSkeleton />
+      </Stack> : <Box sx={{ overflow: "hidden" }}><TableSkeleton columns={[
+        { header: t("business:invoice_document_column") },
+        { header: t("business:invoice_issue_date_col") }, { align: "right", header: t("business:invoice_total") },
+        { header: t("business:invoice_path") }, { align: "right", header: t("core:actions") },
+      ]} rows={8} /></Box>}>
+        {invoices.length ? <InvoiceCatalogRecords invoices={invoices} mobile={mobile} disabled={disabled}
+          triggerId={triggerId} menuId={`${prefix}-menu`} openMenuInvoiceId={menu?.invoice.id} formatDate={formatDate}
+          onPreview={openPreview} onCopy={(invoice) => { void copy(invoice); }}
+          onMenu={(event: MouseEvent<HTMLButtonElement>, invoice) => setMenu({ anchor: event.currentTarget, invoice, mobile })}
+        /> : !readError && <Box sx={{ py: 4, textAlign: "center" }}>
+          <Typography sx={{ fontWeight: 600 }}>{t("business:invoices_empty_title")}</Typography>
+          <Typography variant="body2" color="text.secondary">{t("business:invoices_empty_desc")}</Typography>
+        </Box>}
       </Skeleton>
-      <BusinessPagination
-
-        component="div"
-        count={invoicesData?.meta?.total_items ?? 0}
-        page={page}
-        rowsPerPage={rowsPerPage}
-        rowsPerPageOptions={[25, 50, 100]}
+      {count > 0 && <BusinessPagination component="div"
+        count={count} page={Math.min(page, lastPage)} rowsPerPage={rowsPerPage} rowsPerPageOptions={[25, 50, 100]}
         onPageChange={(_event, nextPage) => setPage(nextPage)}
         onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0); }}
-        disabled={isLoading || isFetching || isBusy}
+        disabled={disabled}
         labelRowsPerPage={t("core:rows_per_page")}
-        labelDisplayedRows={({ from, to, count }) => t("core:displayed_rows", { from, to, count })}
-      />
-
-      {/* 3-Dots Actions Menu */}
-      <Menu
-        anchorEl={actionMenuAnchorEl}
-        open={Boolean(actionMenuAnchorEl)}
-        onClose={handleCloseActionMenu}
-        transformOrigin={{ horizontal: "right", vertical: "top" }}
-        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        slotProps={{
-          paper: {
-            sx: (theme) => ({
-              borderRadius: 2,
-              minWidth: 160,
-              boxShadow: theme.shadows[3],
-              border: `1px solid ${theme.palette.divider}`,
-            }),
-          },
-          list: {
-            sx: {
-              display: "flex",
-              flexDirection: "column",
-              gap: "4px",
-              p: 1,
-            },
-          },
-        }}
-      >
-        {menuInvoice?.path_storage && (
-          <MenuItem
-            onClick={() => {
-              if (menuInvoice) {
-                setPreviewInvoice(menuInvoice);
-              }
-              handleCloseActionMenu();
-            }}
-            sx={{ borderRadius: 1 }}
-            data-testid="menu-item-view-invoice-file"
-          >
-            <ListItemIcon>
-              <VisibilityOutlinedIcon fontSize="small" color="primary" />
-            </ListItemIcon>
-            <ListItemText primary={t("business:invoice_view_file_tooltip")} />
-          </MenuItem>
-        )}
-
-        <MenuItem
-          onClick={() => {
-            if (menuInvoice) {
-              handleOpenEdit(menuInvoice);
-            }
-            handleCloseActionMenu();
-          }}
-          sx={{ borderRadius: 1 }}
-          data-testid="menu-item-edit-invoice"
-        >
-          <ListItemIcon>
-            <EditOutlinedIcon fontSize="small" color="primary" />
-          </ListItemIcon>
-          <ListItemText primary={t("business:action_update")} />
-        </MenuItem>
-
-        {menuInvoice && (
-          <MenuItem
-            onClick={() => {
-              setConfirmToggleInvoice(menuInvoice);
-              handleCloseActionMenu();
-            }}
-            sx={{ borderRadius: 1 }}
-            data-testid="menu-item-toggle-invoice"
-          >
-            <ListItemIcon>
-              {menuInvoice.is_active ? (
-                <BlockOutlinedIcon fontSize="small" color="error" />
-              ) : (
-                <CheckCircleOutlineOutlinedIcon
-                  fontSize="small"
-                  color="success"
-                />
-              )}
-            </ListItemIcon>
-            <ListItemText
-              primary={
-                menuInvoice.is_active
-                  ? t("business:action_deactivate")
-                  : t("business:action_activate")
-              }
-            />
-          </MenuItem>
-        )}
-      </Menu>
-
-      {/* Confirm Deactivate / Activate Dialog */}
-      <ConfirmDialog
-        open={Boolean(confirmToggleInvoice)}
-        onClose={() => setConfirmToggleInvoice(null)}
-        onCancel={() => setConfirmToggleInvoice(null)}
-        onConfirm={handleConfirmToggle}
-        title={
-          confirmToggleInvoice?.is_active
-            ? t("business:confirm_deactivate_invoice_title")
-            : t("business:confirm_activate_invoice_title")
-        }
-        message={
-          confirmToggleInvoice?.is_active
-            ? t("business:confirm_deactivate_invoice_message")
-            : t("business:confirm_activate_invoice_message")
-        }
-        confirmText={
-          confirmToggleInvoice?.is_active
-            ? t("business:action_deactivate")
-            : t("business:action_activate")
-        }
-        isLoading={updating}
-      />
-
-      {/* Modal */}
-      {(demoActive || (!demo && actorId)) && (isModalOpen || isCreateModalOpenDirectly) && (
-        <InvoiceEditor
-          key={`${businessId}:${actorId}:${sessionVersion}:${selectedInvoiceId ?? ""}`}
-          scope={scope}
-          invoiceId={selectedInvoiceId}
-          onClose={() => {
-            setIsModalOpen(false);
-            setSelectedInvoiceId(undefined);
-            onCloseDirectCreateModal?.();
-          }}
-        />
-      )}
-
-      {/* Invoice Preview Modal */}
-      {demo ? (previewInvoice && demoActive && <DemoInvoicePreview businessId={businessId} invoice={previewInvoice} onClose={() => setPreviewInvoice(null)} />) : <InvoicePreviewModal
-        open={Boolean(previewInvoice)}
-        onClose={() => setPreviewInvoice(null)}
-        invoice={previewInvoice}
+        labelDisplayedRows={({ from, to, count: total }) => t("core:displayed_rows", { from, to, count: total })}
       />}
-    </Box>
-  );
-};
+    </CatalogResults>
+    <Menu anchorEl={menu?.anchor} open={menu?.mobile === mobile} onClose={() => setMenu(null)}
+      anchorOrigin={{ horizontal: "right", vertical: "bottom" }} transformOrigin={{ horizontal: "right", vertical: "top" }}
+      slotProps={{
+        paper: { sx: { ...clientEditorialTypography, minWidth: 176 } },
+        list: { id: `${prefix}-menu`, "aria-labelledby": menu?.anchor.id },
+      }}>
+      {!mobile && menu?.invoice.path_storage && <MenuItem disabled={disabled}
+        onClick={() => openPreview(menu.invoice, "menu")} data-testid="menu-item-view-invoice-file">
+        <ListItemIcon><VisibilityOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:invoice_view_file_tooltip")}</ListItemText>
+      </MenuItem>}
+      {mobile && menu?.invoice.path_storage && <MenuItem disabled={disabled} onClick={() => { void copy(menu.invoice); }}>
+        <ListItemIcon><ContentCopyOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:invoice_copy_path_tooltip")}</ListItemText>
+      </MenuItem>}
+      <MenuItem disabled={disabled} onClick={() => menu && chooseRowAction("editor", menu.invoice)} data-testid="menu-item-edit-invoice">
+        <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:action_update")}</ListItemText>
+      </MenuItem>
+      <MenuItem disabled={disabled} onClick={() => menu && chooseRowAction("activity", menu.invoice)} data-testid="menu-item-toggle-invoice">
+        <ListItemIcon>{menu?.invoice.is_active ? <BlockOutlined fontSize="small" color="error" /> : <CheckCircleOutlineOutlined fontSize="small" color="success" />}</ListItemIcon>
+        <ListItemText>{t(menu?.invoice.is_active ? "business:action_deactivate" : "business:action_activate")}</ListItemText>
+      </MenuItem>
+    </Menu>
+    {activity && <ConfirmDialog open closeOnEscape autoFocusCancel
+      onClose={() => setLayer(null)} onConfirm={confirmToggle}
+      title={t(activity.is_active ? "business:confirm_deactivate_invoice_title" : "business:confirm_activate_invoice_title")}
+      message={t(activity.is_active ? "business:confirm_deactivate_invoice_message" : "business:confirm_activate_invoice_message")}
+      confirmText={t(activity.is_active ? "business:action_deactivate" : "business:action_activate")}
+      confirmDisabled={disabled} isLoading={updating}
+    />}
+    {editorOpen && (demoActive || (!demo && actorId)) && <InvoiceEditor
+      key={editId ?? "create"} scope={scope} invoiceId={editId} onClose={closeEditor}
+    />}
+    {preview && (demo ? (demoActive && <DemoInvoicePreview
+      businessId={businessId} invoice={preview.invoice} open={preview.open}
+      onClose={() => setLayer({ ...preview, open: false })} onExited={() => setLayer(null)}
+    />) : <InvoicePreviewModal
+      invoice={preview.invoice} open={preview.open}
+      onClose={() => setLayer({ ...preview, open: false })} onExited={() => setLayer(null)}
+    />)}
+  </CatalogSurface>;
+}
+
+export function InvoicesTab(props: Props) {
+  const actorId = useAuthStore((state) => state.user?.id) ?? "";
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  return <EditorialThemeProvider>
+    <InvoiceCatalog key={`${props.businessId}:${actorId}:${sessionVersion}:${Boolean(props.demo)}`}
+      {...props} actorId={actorId} sessionVersion={sessionVersion} />
+  </EditorialThemeProvider>;
+}
 
 export default InvoicesTab;

@@ -1,5 +1,5 @@
 import type { FC } from "react";
-import { useId, useRef } from "react";
+import { useCallback, useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -19,6 +19,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
   onClose,
   onConfirm,
   onCancel,
+  onExited,
   title,
   message,
   children,
@@ -33,6 +34,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
   showCloseButton = true,
   disableEscapeKeyDown = false,
   closeOnEscape = false,
+  sx,
   ariaLabelledBy,
   ariaDescribedBy,
 }) => {
@@ -43,6 +45,23 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
   const titleId = ariaLabelledBy ?? (title ? generatedTitleId : undefined);
   const descId = ariaDescribedBy ?? (message ? generatedDescId : undefined);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const focusSafeAction = useCallback(() => {
+    const button = cancelRef.current;
+    if (!autoFocusCancel || !button || button.disabled) return;
+    const dialog = button.closest('[role="dialog"]');
+    const focused = button.ownerDocument.activeElement;
+    if (dialog && (focused === dialog || !focused?.closest('[role="dialog"]'))) {
+      button.focus({ preventScroll: true });
+    }
+  }, [autoFocusCancel]);
+
+  useEffect(() => {
+    if (!autoFocusCancel || !open || isLoading || cancelDisabled) return;
+    const view = cancelRef.current?.ownerDocument.defaultView;
+    if (!view) return;
+    const frame = view.requestAnimationFrame(focusSafeAction);
+    return () => view.cancelAnimationFrame(frame);
+  }, [autoFocusCancel, cancelDisabled, focusSafeAction, isLoading, open]);
 
   const handleDialogClose = (
     _event: object,
@@ -74,6 +93,7 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
       open={open}
       onClose={handleDialogClose}
       modalSize={size}
+      sx={sx}
       aria-labelledby={titleId}
       aria-describedby={descId}
       slotProps={{
@@ -81,13 +101,8 @@ export const ConfirmDialog: FC<ConfirmDialogProps> = ({
           elevation: 0,
         },
         transition: {
-          onEntered: () => {
-            const button = cancelRef.current;
-            const dialog = button?.closest('[role="dialog"]');
-            if (autoFocusCancel && button && dialog === button.ownerDocument.activeElement) {
-              button.focus();
-            }
-          },
+          onExited,
+          onEntered: focusSafeAction,
         },
       }}
     >

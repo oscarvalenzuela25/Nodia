@@ -18,7 +18,7 @@ import {
   CompactTreeTrigger, LibraryMark, LibraryTreePanel, OpenDeckCollection, PageControls, SetBranch, SetGroup,
   TreeFilters, TreeIconButton, TreeList, TreeName, TreeRow, TreeTrash,
 } from "./flashcardDeckTreeStyles";
-import { DeckButton, DeckCount } from "./styles";
+import { DeckButton, DeckCount, FlashcardSectionHeading } from "./styles";
 
 type LibraryKind = "set" | "deck" | "general";
 const libraryIcons = { set: FolderOutlined, deck: LayersOutlined, general: InboxOutlined };
@@ -190,7 +190,7 @@ export function FlashcardDeckTree(props: Props) {
             endIcon={contentOpen ? <ExpandMoreOutlined /> : <ChevronRightOutlined />}>
             {title}
           </CompactTreeTrigger>
-        : <Typography component="h3" variant="h6">{title}</Typography>}
+        : <FlashcardSectionHeading component="h3" variant="h6">{title}</FlashcardSectionHeading>}
       {children}
       <Stack id={treeId} spacing={1.5} hidden={!contentOpen} sx={!contentOpen ? { display: "none" } : undefined}>
         {actions}

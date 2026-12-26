@@ -15,6 +15,7 @@ import { notifyHttpError } from "../../../../config/httpFeedback";
 import i18n from "../../../../translate";
 import {
   rentalKeys,
+  useRentalCalendar,
   useRentalList,
   useRentalMutation,
   useRentalRecord,
@@ -28,7 +29,7 @@ import type {
   RentalAck,
   RentalCommand,
 } from "../../../../modules/rentals/types";
-import { property, payment } from "./fixtures";
+import { calendar, property, payment } from "./fixtures";
 vi.mock("sileo", () => ({ sileo: { success: vi.fn(), error: vi.fn() } }));
 const original = mainInstance.defaults.adapter;
 const command: RentalCommand = {
@@ -89,6 +90,59 @@ afterEach(() => {
   client.clear();
   mainInstance.defaults.adapter = original;
   useAuthStore.getState().logout();
+});
+it("leaves a new calendar window pending and retains data while refetching the same window", async () => {
+  const { from_on, to_on } = calendar.scope;
+  const initial = { from_on, to_on };
+  const next = { from_on: "2027-01-04", to_on: "2027-01-11" };
+  const nextWindow = { ...calendar, scope: { ...calendar.scope, ...next }, reservations: [], blocks: [], turnovers: [] };
+  let releaseWindow = () => {};
+  let releaseRefresh = () => {};
+  const nextResponse = new Promise<void>((resolve) => { releaseWindow = resolve; });
+  const refreshResponse = new Promise<void>((resolve) => { releaseRefresh = resolve; });
+  const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+    switch (adapter.mock.calls.length) {
+      case 1:
+        return response(config, calendar);
+      case 2:
+        await nextResponse;
+        return response(config, nextWindow);
+      default:
+        await refreshResponse;
+        return response(config, nextWindow);
+    }
+  });
+  mainInstance.defaults.adapter = adapter;
+  const hook = renderHook((query) => useRentalCalendar(property.id, query), {
+    initialProps: initial,
+    wrapper,
+  });
+  try {
+    await waitFor(() => expect(hook.result.current.data?.scope).toMatchObject(initial));
+    hook.rerender(next);
+    await waitFor(() => expect(adapter).toHaveBeenCalledTimes(2));
+    expect(hook.result.current.data).toBeUndefined();
+    expect(hook.result.current.isLoading).toBe(true);
+    await act(async () => releaseWindow());
+    await waitFor(() => expect(hook.result.current.data?.scope).toMatchObject(next));
+    expect(hook.result.current.isFetching).toBe(false);
+
+    let refresh: ReturnType<typeof hook.result.current.refetch> | undefined;
+    act(() => { refresh = hook.result.current.refetch(); });
+    await waitFor(() => expect(hook.result.current.isFetching).toBe(true));
+    expect(adapter).toHaveBeenCalledTimes(3);
+    expect(hook.result.current.data?.scope).toMatchObject(next);
+    expect(hook.result.current.isLoading).toBe(false);
+    await act(async () => {
+      releaseRefresh();
+      await refresh;
+    });
+  } finally {
+    hook.unmount();
+    releaseWindow();
+    releaseRefresh();
+    await client.cancelQueries();
+  }
 });
 describe("rental write intents", () => {
   it("preserves the frozen payment and its UUID through a 401 session renewal", async () => {

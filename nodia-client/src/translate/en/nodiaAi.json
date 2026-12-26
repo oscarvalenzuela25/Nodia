@@ -880,6 +880,7 @@
     "error": "The request could not be completed. Your form values remain available for review.",
     "uncertain": "The result is uncertain. Check its status before another action; it will not be retried automatically.",
     "unavailable": "No secure flow is loaded. Check its status to continue.",
+    "loading": "Checking secure flow status…",
     "provider": "Connection: {{id}}",
     "key": "Credential: {{id}}",
     "expires": "Expires: {{date}}",

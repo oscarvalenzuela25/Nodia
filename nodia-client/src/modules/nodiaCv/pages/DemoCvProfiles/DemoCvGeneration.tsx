@@ -9,6 +9,7 @@ import { Link } from "react-router";
 import { sileo } from "sileo";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../../demo/demoQuerySync";
+import { cvFieldsGrid, cvModeChoice, cvWorkspaceGrid, cvWorkspaceHeading, cvWorkspaceSection } from "../../components/CvGeneration/styles";
 import CvPdfReview from "../../components/CvPdfReview";
 import CvVersionNameDialog from "../../components/CvVersionNameDialog";
 import { DemoCvPdfError } from "../../infrastructure/demoCvPdfDocument";
@@ -26,9 +27,6 @@ type Props = {
   onOpenProfiles: () => void;
   onOpenVersions: () => void;
 };
-
-const modeButton = { minHeight: 44, flex: { xs: 1, sm: "0 0 auto" }, minWidth: 0, textTransform: "none" };
-const paper = { minWidth: 0, p: { xs: 2, sm: 2.5 }, borderRadius: 2 };
 
 function pdfErrorKey(error: unknown) {
   if (error instanceof CvPdfIntegrityError) return "pdf_integrity_failed";
@@ -176,11 +174,13 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
   }
 
   return (
-    <Stack spacing={2} sx={{ minWidth: 0 }}>
-      <Stack component={Paper} variant="outlined" spacing={2} sx={paper}>
+    <Box sx={{ minWidth: 0, containerType: "inline-size" }}>
+      <Box sx={cvWorkspaceGrid}>
+      <Stack component="section" spacing={2} sx={{ ...cvWorkspaceSection, containerType: "inline-size" }}
+        aria-labelledby="demo-cv-prepare">
         <ProfilesHeader>
           <Box>
-            <Typography component="h2" variant="h6" sx={{ fontWeight: 750 }}>{t("generation_prepare")}</Typography>
+            <Typography component="h2" variant="h6" id="demo-cv-prepare" sx={cvWorkspaceHeading}>{t("generation_prepare")}</Typography>
             <Typography color="text.secondary" variant="body2">{t("demo_generation_description")}</Typography>
           </Box>
           <Button component={Link} to="/login" state={loginState} variant="outlined" sx={profileAction}>
@@ -189,14 +189,14 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
         </ProfilesHeader>
         <Stack direction="row" spacing={1} role="group" aria-label={t("generation_mode_label")}
           sx={{ alignSelf: { xs: "stretch", sm: "flex-start" }, minWidth: 0 }}>
-          <ToggleButton value="profile" type="button" size="small" selected sx={modeButton}>
+          <ToggleButton value="profile" type="button" size="small" selected sx={cvModeChoice}>
             <DescriptionOutlined fontSize="small" sx={{ mr: 0.75 }} />{t("generation_mode_general")}
           </ToggleButton>
           <Tooltip title={t("demo_ai_locked")} describeChild open={aiHintOpen}
             onOpen={() => setAiHintOpen(true)} onClose={() => setAiHintOpen(false)}>
             <ToggleButton value="offer" type="button" size="small" aria-disabled="true"
               onClick={() => setAiHintOpen(true)} onFocus={() => setAiHintOpen(true)} onBlur={() => setAiHintOpen(false)}
-              sx={[modeButton, { color: "text.secondary", cursor: "help" }]}>
+              sx={[cvModeChoice, { color: "text.secondary", cursor: "help" }]}>
               <LockOutlined fontSize="small" sx={{ mr: 0.75 }} />{t("generation_mode_offer")}
             </ToggleButton>
           </Tooltip>
@@ -214,7 +214,7 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
             <Button variant="contained" sx={profileAction} disabled={busy} onClick={onOpenProfiles}>{t("tabs.profiles")}</Button>
           </ProfileNotice>
         ) : (
-          <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+          <Box sx={cvFieldsGrid}>
             <SelectSingleInput label={t("generation_profile")} value={selected?.id ?? null}
               disabled={busy || profiles.isError}
               options={(profiles.data ?? []).map(profile => ({ value: profile.id, label: profile.profile_name }))}
@@ -225,7 +225,7 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
                 const parsed = cvPdfTemplateSchema.safeParse(next);
                 if (parsed.success) { setTemplate(parsed.data); clearPrepared(); }
               }} fullWidth />
-          </Stack>
+          </Box>
         )}
         {profileId && profiles.data && !selected && <Alert severity="warning">{t("generation_profile_unavailable")}</Alert>}
         {obsolete && selected && <Alert severity="warning">{t("stale_profile")}</Alert>}
@@ -237,14 +237,14 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
         )}
       </Stack>
       {draft && (
-        <Stack component={Paper} variant="outlined" spacing={2} sx={paper}>
-          <Typography component="h3" variant="h6">{t("pdf_panel_title")}</Typography>
+        <Stack component="section" spacing={2} sx={cvWorkspaceSection} aria-labelledby="demo-cv-pdf">
+          <Typography component="h2" variant="h6" id="demo-cv-pdf" sx={cvWorkspaceHeading}>{t("pdf_panel_title")}</Typography>
           {draft.alternate && (
             <ToggleButtonGroup exclusive value={showingAlternate ? draft.alternate.language : draft.language}
               aria-label={t("generation_preview_language")} disabled={busy}
               onChange={(_event, next: CvVersionLanguage | null) => { if (next) setPreviewLanguage(next); }}>
               {[draft.language, draft.alternate.language].map(locale => (
-                <ToggleButton key={locale} value={locale} sx={modeButton}>{t(`document_language.${locale}`)}</ToggleButton>
+                <ToggleButton key={locale} value={locale} sx={cvModeChoice}>{t(`document_language.${locale}`)}</ToggleButton>
               ))}
             </ToggleButtonGroup>
           )}
@@ -274,6 +274,7 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
           )}
         </Stack>
       )}
-    </Stack>
+      </Box>
+    </Box>
   );
 }

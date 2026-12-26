@@ -613,6 +613,7 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(loader);
     await user.click(screen.getByRole("button", { name: `Cargar ${draft.name}` }));
     expect(await screen.findByTestId("invoice-row-0")).toBeVisible();
+    expect(screen.getByText("2 productos pendientes")).toBeVisible();
     expect(screen.getByText(i18n.t("business:invoice_file_selected", { filename: file.name }))).toBeVisible();
     expect(screen.getByRole("button", { name: "Actualizar borrador" })).toBeDisabled();
     expect(businessServices.analyzeInvoice).not.toHaveBeenCalled();
@@ -621,6 +622,8 @@ describe("ProductInvoiceImport Component", () => {
     fireEvent.change(remainingStock, { target: { value: "5" } });
     await confirmSave();
     await waitFor(() => expect(screen.queryByText("Synthetic SYNTHETIC-NEW")).not.toBeInTheDocument());
+    expect(screen.getByText("1 producto pendiente")).toBeVisible();
+    expect(i18n.getFixedT("en", "business")("ocr_products_pending", { count: 1 })).toBe("1 pending product");
     expect(remainingStock).toHaveValue("5");
     expect(screen.getByRole("button", { name: "Actualizar borrador" })).toBeEnabled();
     expect(cashServices.sendCashMutation).toHaveBeenNthCalledWith(1, cashBusinessId, expect.any(String), expect.objectContaining({
@@ -1092,6 +1095,10 @@ describe("ProductInvoiceImport Component", () => {
     await user.upload(screen.getByTestId("invoice-file-input"), file);
     expect(screen.getByRole("button", { name: /Proveedor de IA/ })).toHaveTextContent("Synthetic Gemini selected");
     expect(screen.getByTestId("analyze-invoice-btn")).toBeDisabled();
+    expect(screen.getByTestId("analyze-invoice-btn")).toHaveAccessibleName("Analizar factura");
+    const availability = screen.getByTestId("check-invoice-ai-availability-btn");
+    expect(availability).toHaveAccessibleDescription(/motor de IA está ocupado/);
+    expect(screen.getByText(/motor de IA está ocupado/)).toBeVisible();
     await user.click(screen.getByTestId("check-invoice-ai-availability-btn"));
     await waitFor(() => expect(screen.getByTestId("analyze-invoice-btn")).toBeEnabled());
     expect(businessServices.analyzeInvoice).not.toHaveBeenCalled();
@@ -1203,6 +1210,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(cancel).toBeEnabled();
     await user.click(cancel);
     expect(vi.mocked(reserveObservation).mock.calls[0][1].aborted).toBe(true);
+    expect(screen.getByTestId("analysis-console")).toHaveFocus();
     expect(within(screen.getByTestId("analysis-console")).getByText("Espera cancelada")).toBeVisible();
     expect(screen.getByText(/synthetic-cancel.pdf/)).toBeVisible();
     expect(screen.getByTestId("analyze-invoice-btn")).toBeDisabled();
@@ -1350,6 +1358,7 @@ describe("ProductInvoiceImport Component", () => {
 
     const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
     const dropzone = screen.getByTestId("invoice-dropzone");
+    expect(dropzone.tagName).toBe("BUTTON");
     const providerHelper = "Debes seleccionar un proveedor para poder cargar y analizar la factura.";
 
     // Disabled initially
@@ -1362,7 +1371,8 @@ describe("ProductInvoiceImport Component", () => {
 
     // Clicking dropzone does not trigger file input click
     const clickSpy = vi.spyOn(fileInput, "click");
-    await user.click(dropzone);
+    expect(dropzone).toBeDisabled();
+    dropzone.click();
     expect(clickSpy).not.toHaveBeenCalled();
 
     // Select provider
@@ -1423,7 +1433,7 @@ describe("ProductInvoiceImport Component", () => {
       />
     );
 
-    expect(screen.getByText(/Crear \/ Actualizar productos desde Factura/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Importar productos desde una factura" })).toHaveFocus();
     expect(screen.getByTestId("invoice-dropzone")).toBeInTheDocument();
 
     await selectProvider();
@@ -1873,9 +1883,11 @@ describe("ProductInvoiceImport Component", () => {
     expect(aliasIndex).toBeGreaterThan(-1);
     expect(headings).not.toContain(i18n.t("business:pos.invoice_quantity"));
     expect(headings[aliasIndex + 1]).toBe(i18n.t("business:product_stock"));
-    expect(within(row).getAllByRole("cell")).toHaveLength(10);
-    expect(within(history).getAllByRole("cell")).toHaveLength(10);
-    expect(within(row).getAllByRole("cell")[aliasIndex + 1]).toHaveTextContent("—");
+    expect(row.children).toHaveLength(10);
+    expect(history.children).toHaveLength(10);
+    expect(within(row).getByRole("rowheader")).toHaveTextContent("Producto existente");
+    expect(within(history).getByRole("rowheader")).toBe(history.children.item(1));
+    expect(row.children.item(aliasIndex + 1)).toHaveTextContent("—");
     expect(within(row).queryByRole("textbox", { name: i18n.t("business:ocr_stock_amount") })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Disponibilidad" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /cantidad de la factura y disponibilidad/ })).not.toBeInTheDocument();
@@ -1883,6 +1895,25 @@ describe("ProductInvoiceImport Component", () => {
     expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
     expect(businessServices.createInvoiceWithFile).not.toHaveBeenCalled();
     expect(businessServices.bulkUpdateProducts).not.toHaveBeenCalled();
+  });
+
+  it("restores keyboard focus to the review control when an alias edit replaces its row", async () => {
+    vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("FAC-FOCUS"));
+    renderWithClient(<ProductInvoiceImport businessId="biz-123" onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+    await selectProvider();
+    await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await user.click(screen.getByTestId("analyze-invoice-btn"));
+    const aliasReview = await screen.findByTestId("review-invoice-alias-0");
+    aliasReview.focus();
+    await user.keyboard("{Enter}");
+    const dialog = await screen.findByRole("dialog", { name: i18n.t("business:invoice_alias_review_title") });
+    const alias = within(dialog).getByRole("textbox");
+    await user.clear(alias);
+    await user.type(alias, "Alias revisado{Enter}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId("review-invoice-alias-0")).toHaveFocus());
+    expect(within(screen.getByTestId("invoice-row-0")).getByText("Alias revisado")).toBeInTheDocument();
+    expect(cashServices.sendCashMutation).not.toHaveBeenCalled();
   });
 
   it("compares the default 30 percent sale against historical price without historical action buttons", async () => {

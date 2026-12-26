@@ -50,7 +50,7 @@ export const Line = styled("li")(({ theme }) => ({
 export const PictureSlot = styled(Box)({ gridArea: "picture", minWidth: 0 });
 export const Picture = styled(Avatar)(({ theme }) => ({
   width: "100%", height: "auto", aspectRatio: "1",
-  borderRadius: theme.spacing(1), backgroundColor: theme.palette.action.hover, color: theme.palette.text.secondary,
+  borderRadius: theme.shape.borderRadius, backgroundColor: theme.palette.action.hover, color: theme.palette.text.secondary,
   "& img": { objectFit: "contain" },
 }));
 export const LineControls = styled(Box)(({ theme }) => ({
@@ -90,15 +90,15 @@ export const LineTotal = styled(Typography)({
 });
 export const RemoveAction = styled("span")({ gridArea: "remove", justifySelf: "end", display: "inline-flex" });
 export const ActionButton = styled(IconButton)(({ theme }) => ({
-  width: 44, height: 44, borderRadius: theme.spacing(1.5), color: theme.palette.primary.main,
-  border: `1px solid ${alpha(theme.palette.primary.main, .3)}`, backgroundColor: alpha(theme.palette.primary.main, .08),
+  width: 44, height: 44, borderRadius: theme.shape.borderRadius, color: theme.palette.text.primary,
+  border: `1px solid ${theme.palette.divider}`, backgroundColor: "transparent",
   "&:hover": { backgroundColor: alpha(theme.palette.primary.main, .2), borderColor: theme.palette.primary.main },
   "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2, backgroundColor: alpha(theme.palette.primary.main, .2) },
   "&.Mui-disabled": { backgroundColor: theme.palette.action.disabledBackground, borderColor: "transparent" },
 }));
 export const RemoveButton = styled(IconButton)(({ theme }) => ({
   width: "var(--pos-line-control-size)", height: "var(--pos-line-control-size)",
-  borderRadius: theme.spacing(1), color: theme.palette.error.main,
+  borderRadius: theme.shape.borderRadius, color: theme.palette.error.main,
   "& svg": { width: 18, height: 18 },
   "&:hover": { backgroundColor: alpha(theme.palette.error.main, .16) },
   "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.error.main}`, outlineOffset: 2 },

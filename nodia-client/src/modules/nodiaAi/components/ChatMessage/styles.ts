@@ -54,6 +54,16 @@ export const Bubble = styled("div", {
     : isAssistant ? theme.palette.background.paper : "transparent",
   color: theme.palette.text.primary,
   [theme.breakpoints.down("sm")]: { padding: isOwner || isAssistant ? theme.spacing(1.25, 1.5) : 0 },
+  ...(theme.editorial && {
+    borderRadius: 0,
+    border: isOwner ? `1px solid ${theme.palette.divider}` : 0,
+    borderBlockStart: isAssistant ? `1px solid ${theme.palette.divider}` : undefined,
+    backgroundColor: isOwner ? alpha(theme.palette.primary.main, 0.09) : "transparent",
+    padding: isOwner ? theme.spacing(1.5, 2) : isAssistant ? theme.spacing(1.5, 0, 0) : 0,
+    [theme.breakpoints.down("sm")]: {
+      padding: isOwner ? theme.spacing(1.25, 1.5) : isAssistant ? theme.spacing(1.25, 0, 0) : 0,
+    },
+  }),
 }));
 
 export const Identity = styled("div", { shouldForwardProp: ownerProp })<{ isOwner: boolean }>(({ theme, isOwner }) => ({

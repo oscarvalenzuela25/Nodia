@@ -31,3 +31,26 @@ it("shows an empty catalog only after loading completes and disables controls wh
   view.rerender(<MobileShortcutDialog {...callbacks} options={[]} />);
   expect(screen.getByRole("status")).toHaveTextContent(i18n.t("layout:mobile_nav.empty"));
 });
+
+it("uses one tab stop in the radio group and skips an occupied option with the arrow keys", async () => {
+  const callbacks = props();
+  const third = { identity: '"business"', reference: { groupKey: "tools", moduleKey: "business" }, label: "Negocios", path: "/business" };
+  const options = [...callbacks.options, third];
+  const user = userEvent.setup();
+  render(<MobileShortcutDialog {...callbacks} options={options} occupied={[options[1].identity]} />);
+
+  const reservations = screen.getByRole("radio", { name: "Reservas" });
+  const businesses = screen.getByRole("radio", { name: "Negocios" });
+  await user.click(reservations);
+  await user.keyboard("{ArrowRight}");
+  expect(businesses).toHaveFocus();
+  expect(businesses).toHaveAttribute("aria-checked", "true");
+  await user.keyboard("{Home}");
+  expect(reservations).toHaveFocus();
+  await user.keyboard("{End}");
+  expect(businesses).toHaveFocus();
+  await user.keyboard("{Tab}");
+  expect(screen.getByRole("button", { name: i18n.t("core:save") })).toHaveFocus();
+  await user.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(businesses).toHaveFocus();
+});

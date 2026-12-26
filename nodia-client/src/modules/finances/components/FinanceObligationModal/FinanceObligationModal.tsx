@@ -1,11 +1,12 @@
 import { useId, useState } from "react";
 import { Button } from "@mui/material";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../components/BaseModal";
 import TextInput from "../../../../components/inputs/TextInput";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
+import { getServerErrorCode } from "../../../../config/axiosInstance";
 import type { FinanceObligation } from "../../types";
 import {
   useFinanceBusy,
@@ -18,6 +19,7 @@ import FinanceRemoteSelect, {
 import { useFinanceSubmit } from "../FinanceCatalogModal/hooks/useFinanceSubmit";
 import FinanceWriteReview from "../FinanceWriteReview";
 import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
+import { financeLocalErrorKey } from "../../infrastructure/financeDemoFeedback";
 import {
   obligationSchema,
   createObligationSchema,
@@ -66,6 +68,14 @@ function ObligationFormModal({
       is_active: initialData?.is_active ?? true,
     },
   });
+  const amount = useWatch({ control, name: "amount" });
+  const amountRejected =
+    (financeLocalErrorKey(mutation.error) ?? getServerErrorCode(mutation.error)) ===
+    "finance:principal_below_payments";
+  const amountError =
+    amountRejected && amount === mutation.variables?.data.amount
+      ? t("finance:principal_below_payments")
+      : undefined;
   const busy =
     globalBusy || mutation.isPending || mutation.isReviewing || isSubmitting;
   const relationsBlocked =
@@ -100,6 +110,7 @@ function ObligationFormModal({
     <BaseModal
       open={open}
       onClose={close}
+      closeDisabled={busy}
       title={t(
         initialData ? "finance:edit_obligation" : "finance:create_obligation",
       )}
@@ -133,7 +144,8 @@ function ObligationFormModal({
       }
     >
       <FinanceWriteReview
-        error={mutation.error}
+        formId={formId}
+        error={amountRejected ? undefined : mutation.error}
         uncertain={mutation.isUncertain}
         busy={busy}
         onReview={mutation.reviewResult}
@@ -196,11 +208,11 @@ function ObligationFormModal({
                 inputMode="numeric"
                 required
                 disabled={busy}
-                error={Boolean(errors.amount)}
+                error={Boolean(errors.amount || amountError)}
                 helperText={
                   errors.amount?.message
                     ? t(errors.amount.message)
-                    : t("finance:amount_hint")
+                    : (amountError ?? t("finance:amount_hint"))
                 }
               />
             )}

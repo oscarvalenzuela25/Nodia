@@ -10,7 +10,6 @@ import SaveOutlined from "@mui/icons-material/SaveOutlined";
 import { useTranslation } from "react-i18next";
 import { Controller, useFieldArray, useForm, useWatch, type Control, type FieldErrors, type FieldPath, type UseFormSetValue } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import BaseModal from "../../../../components/BaseModal";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import TextInput from "../../../../components/inputs/TextInput";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
@@ -20,10 +19,13 @@ import { getProjectStatus, projectStatusLabel, projectStatuses, type ProjectStat
 import { describeHttpProfileFailure, type ProfileWriteFailure } from "../../infrastructure/profileWriteFeedback";
 import { collections, contactFields, personalFields, type ProfileCollection, type ProfileField } from "./profileFields";
 import ProfileContactPhone from "./ProfileContactPhone";
+import { ProfileEditorModal } from "./styles";
 
 type FormControl = Control<ProfileForm, unknown, ProfileInput>;
 const fieldGrid = { display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2 };
 const target = { minHeight: 44, minWidth: 44 };
+const sectionRule = { borderTop: 1, borderColor: "divider", pt: 2 };
+const sectionHeading = { typography: "h6", fontFamily: "var(--nodia-editorial-display)", fontWeight: 600 };
 
 type ActiveProfileHelp = { id: string; activated: boolean };
 type ProfileHelp = {
@@ -178,9 +180,9 @@ function ProfileCollectionEditor({ definition, prefix, help, control, disabled, 
     });
   };
   return (
-    <Stack component="section" aria-labelledby={id} spacing={1.5}>
+    <Stack component="section" aria-labelledby={id} spacing={2} sx={sectionRule}>
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { xs: "stretch", sm: "center" }, justifyContent: "space-between", gap: 1 }}>
-        <Typography id={id} component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>{t(`sections.${definition.name}`)}</Typography>
+        <Typography id={id} component="h3" sx={sectionHeading}>{t(`sections.${definition.name}`)}</Typography>
         <Button ref={addButton} variant="outlined" startIcon={<AddOutlined />} sx={target}
           disabled={disabled || fields.length >= profileRowLimit}
           onClick={() => {
@@ -195,7 +197,10 @@ function ProfileCollectionEditor({ definition, prefix, help, control, disabled, 
       </Stack>
       <Stack ref={rowsRoot} spacing={1.5}>
         {fields.map((row, index) => (
-          <Paper key={row.editorKey} data-cv-editor-row variant="outlined" sx={{ p: { xs: 1.5, sm: 2 }, minWidth: 0 }}>
+          <Paper key={row.editorKey} data-cv-editor-row variant="outlined" sx={theme => ({
+            p: { xs: 1.5, sm: 2 }, minWidth: 0,
+            ...(theme.editorial && { px: 0, borderWidth: "0 0 1px", borderRadius: 0, bgcolor: "transparent" }),
+          })}>
             <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 0.5, mb: 1.5 }}>
               <Typography component="h4" variant="subtitle2">{t(`items.${definition.name}`, { count: index + 1 })}</Typography>
               <Stack direction="row">
@@ -381,7 +386,7 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
   };
 
   return (
-    <BaseModal open title={title} size="lg" onClose={close} disableEscapeKeyDown={busy} showCloseButton={!busy}
+    <ProfileEditorModal open title={title} size="lg" onClose={close} disableEscapeKeyDown={busy} showCloseButton={!busy}
       actions={<>
         <Button type="button" variant="outlined" disabled={busy} onClick={close} sx={target}>{t("core:cancel")}</Button>
         <Button type="submit" form={id} variant="contained" startIcon={<SaveOutlined />} loading={isSubmitting}
@@ -414,10 +419,6 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
           </Button>
         </Stack>}
         {uncertain && <Alert severity="warning">{t("uncertain_create")}</Alert>}
-        <Box sx={fieldGrid}>
-          {sharedFields.map(item => <ProfileInputField key={item.name} item={item} name={item.name as FieldPath<ProfileForm>}
-            group="personal" help={help} control={control} disabled={disabled} autoFocus={!editing && item.name === "profile_name"} />)}
-        </Box>
         <Stack direction={{ xs: "column", sm: "row" }} sx={{
           borderBottom: 1, borderColor: "divider", alignItems: { xs: "stretch", sm: "center" },
           justifyContent: "space-between", gap: 2, pb: { xs: bilingual ? 2 : 0, sm: 0 },
@@ -425,8 +426,12 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
           <Box sx={{ position: "relative", width: bilingual ? "min(100%, 15rem)" : "fit-content", minWidth: 0 }}>
             <Tabs value={activeLanguage} selectionFollowsFocus aria-label={t("profile_language_tabs")}
               onChange={(_, language: CvContentLanguage) => selectLanguage(language)}
-              sx={bilingual ? { "& .MuiTab-root": { flex: "1 1 0", minWidth: 0, pl: 1, pr: { xs: 5, sm: 4 } } } : undefined}>
+              sx={{ "& .MuiTab-root": {
+                minHeight: 44,
+                ...(bilingual && { flex: "1 1 0", minWidth: 0, pl: 1, pr: 5.5 }),
+              } }}>
               {languages.map(language => <Tab key={language} value={language} id={localeTabId(language)} type="button"
+                aria-controls={`${id}-panel-${language}`}
                 disabled={disabled} label={t(`document_language.${language}`)} />)}
             </Tabs>
             {bilingual && (
@@ -437,7 +442,7 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
                     <IconButton type="button" aria-label={label} disabled={disabled} size="small"
                       onClick={() => { setActiveHelp(null); setLanguageRemoval({ language, open: true }); }}
                       sx={{ justifySelf: "end", alignSelf: "start", pointerEvents: "auto", color: "text.secondary",
-                        width: { xs: 44, sm: 32 }, height: { xs: 44, sm: 32 }, "&:hover": { color: "error.main" } }}>
+                        width: 44, height: 44, "&:hover": { color: "error.main" } }}>
                       <CloseOutlined fontSize="small" />
                     </IconButton>
                   </Tooltip>;
@@ -452,10 +457,14 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
             </Button>
           )}
         </Stack>
+        <Box sx={fieldGrid}>
+          {sharedFields.map(item => <ProfileInputField key={item.name} item={item} name={item.name as FieldPath<ProfileForm>}
+            group="personal" help={help} control={control} disabled={disabled} autoFocus={!editing && item.name === "profile_name"} />)}
+        </Box>
         {languages.map(language => {
           const prefix: LocaleFieldPrefix = language === primaryLanguage ? "" : `translations.${language}.`;
           return (
-            <Box key={language} role="tabpanel" lang={language} aria-labelledby={localeTabId(language)} hidden={activeLanguage !== language}>
+            <Box key={language} id={`${id}-panel-${language}`} role="tabpanel" lang={language} aria-labelledby={localeTabId(language)} hidden={activeLanguage !== language}>
               {activeLanguage === language && (
                 <Stack key={prefix} spacing={3}>
                   <Box sx={fieldGrid}>
@@ -463,8 +472,8 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
                       name={`${prefix}${item.name}` as FieldPath<ProfileForm>}
                       group="personal" help={help} control={control} disabled={disabled} language={language} />)}
                   </Box>
-                  <Stack component="section" spacing={1.5}>
-                    <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>{tContent("sections.contact")}</Typography>
+                  <Stack component="section" aria-labelledby={`${id}-contact-${language}`} spacing={2} sx={sectionRule}>
+                    <Typography id={`${id}-contact-${language}`} component="h3" sx={sectionHeading}>{tContent("sections.contact")}</Typography>
                     <Box sx={fieldGrid}>
                       {contactFields.map(item => <ProfileInputField key={item.name} item={item}
                         name={`${prefix}contact.${item.name}` as FieldPath<ProfileForm>}
@@ -489,6 +498,6 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
           closeLanguageRemoval();
           changeLanguages(next, cvProfileLanguages(next)[0]);
         }} />
-    </BaseModal>
+    </ProfileEditorModal>
   );
 }

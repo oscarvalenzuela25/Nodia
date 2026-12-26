@@ -1,7 +1,7 @@
 import useAuthStore from "../../../../../../../store/authStore";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import RoleModal from "../../../../../../../modules/generalSettings/pages/Roles/components/RoleModal";
@@ -32,8 +32,10 @@ const mockActionsResponse = {
   meta: { page: 1, limit: 10, total_items: 2, total_pages: 1 },
 };
 
-const createTestQueryClient = () =>
-  new QueryClient({
+const testClients = new Set<QueryClient>();
+
+const createTestQueryClient = () => {
+  const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
         retry: false,
@@ -41,6 +43,9 @@ const createTestQueryClient = () =>
       },
     },
   });
+  testClients.add(queryClient);
+  return queryClient;
+};
 
 const renderWithClient = (ui: ReactElement) => {
   const queryClient = createTestQueryClient();
@@ -48,6 +53,15 @@ const renderWithClient = (ui: ReactElement) => {
     <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 };
+
+afterEach(async () => {
+  cleanup();
+  await Promise.all([...testClients].map(async queryClient => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+  }));
+  testClients.clear();
+});
 
 describe("RoleModal", () => {
   beforeEach(() => {
@@ -211,6 +225,45 @@ describe("RoleModal", () => {
         includes: false,
       });
     });
+  });
+
+  it("recovers an unavailable catalogue by key without clearing the role draft", async () => {
+    const duplicateName = (key: string) => ({
+      key, id: key, is_active: true, translates: [{ key: "key", es: "Consultar", en: "Read" }],
+    });
+    vi.mocked(actionServices.getActions).mockRejectedValueOnce(new Error("Synthetic outage")).mockResolvedValue({
+      ...mockActionsResponse,
+      data: [duplicateName("users.read"), duplicateName("reports.read")],
+    });
+    const handleSubmit = vi.fn();
+    const user = userEvent.setup();
+    renderWithClient(
+      <RoleModal
+        open
+        onClose={vi.fn()}
+        onSubmit={handleSubmit}
+        initialData={{ id: "9007199254740993", key: "auditor", isActive: true, actions: ["users.read"] }}
+        availableActions={[{ value: "users.read", label: "Consultar (users.read)" }]}
+      />,
+    );
+
+    const retry = await screen.findByRole("button", { name: "Reintentar catálogo de acciones" });
+    const key = screen.getByDisplayValue("auditor");
+    await user.type(key, "_qa");
+    expect(screen.getByText("Consultar (users.read)")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Actualizar Rol" })).toBeDisabled();
+    await user.click(retry);
+
+    const selector = screen.getByRole("button", { name: "Acciones Asociadas" });
+    await waitFor(() => expect(selector).toHaveFocus());
+    expect(key).toHaveValue("auditor_qa");
+    await user.keyboard("{Enter}");
+    await user.click(screen.getByRole("option", { name: "Consultar (reports.read)" }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Actualizar Rol" }));
+    expect(handleSubmit).toHaveBeenCalledWith(expect.objectContaining({
+      key: "auditor_qa", actions: ["users.read", "reports.read"],
+    }));
   });
 
   it("renders action options in Translate (key) format", async () => {

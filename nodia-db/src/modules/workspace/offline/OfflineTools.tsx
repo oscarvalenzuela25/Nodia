@@ -30,7 +30,6 @@ const OfflineNotice = styled(EditorialAlert)(({ theme }) => ({
 
 const RetryButton = styled(Button)(({ theme }) => ({
   minBlockSize: 44,
-  borderRadius: "0.15rem",
   borderColor: theme.palette.divider,
   "&[aria-disabled=true]": {
     color: theme.palette.text.secondary,

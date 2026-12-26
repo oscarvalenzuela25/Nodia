@@ -121,4 +121,23 @@ describe("Topbar", () => {
     expect(useAuthStore.getState().user).toBeNull();
     expect(localStorage.getItem("authStore")).toBeNull();
   });
+
+  it("blocks the new shell's login while its previous shell's logout is still pending", async () => {
+    signIn();
+    let finishLogout = () => {};
+    vi.mocked(logoutSession).mockImplementationOnce(() => new Promise<void>((resolve) => { finishLogout = resolve; }));
+    const previousShell = renderTopbar();
+    await userEvent.click(screen.getByRole("button", { name: "Abrir menú de cuenta" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Cerrar sesión" }));
+    try {
+      await waitFor(() => expect(logoutSession).toHaveBeenCalledOnce());
+      previousShell.unmount();
+      renderTopbar();
+      expect(screen.getByRole("button", { name: "Ingresar" })).toBeDisabled();
+      expect(localStorage.getItem("authStore")).toBeNull();
+    } finally {
+      finishLogout();
+    }
+    await waitFor(() => expect(screen.getByRole("button", { name: "Ingresar" })).toBeEnabled());
+  });
 });

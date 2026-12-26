@@ -117,10 +117,10 @@ export default function SetupConversation({ messages, draft, scopeKey, contextKe
       {draft.conflict && <Alert severity="warning"><Typography>{t("teacher:setup_draft_conflict")}</Typography><Typography sx={{ whiteSpace: "pre-wrap" }}>{draft.remoteText}</Typography></Alert>}
     </Stack>}
     </Box>
-    <ConfirmDialog open={showConversation && confirmation !== null} onClose={() => setConfirmation(null)} onConfirm={confirm} title={t("teacher:confirm_proposal_title")} message={t("teacher:confirm_proposal_message")} confirmText={t("teacher:propose_plan")} cancelText={t("teacher:keep_planning")} isLoading={proposing} confirmDisabled={proposeDisabled || staleConfirmation}>
+    <ConfirmDialog open={showConversation && confirmation !== null} onClose={() => setConfirmation(null)} onConfirm={confirm} title={t("teacher:confirm_proposal_title")} message={t("teacher:confirm_proposal_message")} confirmText={t("teacher:propose_plan")} cancelText={t("teacher:keep_planning")} autoFocusCancel closeOnEscape isLoading={proposing} confirmDisabled={proposeDisabled || staleConfirmation}>
       {staleConfirmation && <Alert severity="warning">{t("teacher:proposal_context_changed")}</Alert>}
     </ConfirmDialog>
-    <ConfirmDialog open={showConversation && discardConfirmation !== null} onClose={() => setDiscardConfirmation(null)} onConfirm={() => { if (disabled || recording || draft.conflict || staleDiscard || discardConfirmation === null) return; setHelpExpanded(expanded); draft.change(""); setDiscardConfirmation(null); }} title={t("teacher:discard_setup_message_title")} message={t("teacher:discard_setup_message_notice")} confirmText={t("teacher:discard_setup_message")} cancelText={t("teacher:keep_setup_message")} confirmDisabled={disabled || recording || draft.conflict || staleDiscard}>
+    <ConfirmDialog open={showConversation && discardConfirmation !== null} onClose={() => setDiscardConfirmation(null)} onConfirm={() => { if (disabled || recording || draft.conflict || staleDiscard || discardConfirmation === null) return; setHelpExpanded(expanded); draft.change(""); setDiscardConfirmation(null); }} title={t("teacher:discard_setup_message_title")} message={t("teacher:discard_setup_message_notice")} confirmText={t("teacher:discard_setup_message")} cancelText={t("teacher:keep_setup_message")} autoFocusCancel closeOnEscape confirmDisabled={disabled || recording || draft.conflict || staleDiscard}>
       {staleDiscard && <Alert severity="warning">{t("teacher:proposal_context_changed")}</Alert>}
     </ConfirmDialog>
   </Stack>;

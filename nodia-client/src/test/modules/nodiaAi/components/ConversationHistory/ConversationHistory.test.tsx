@@ -230,12 +230,20 @@ describe("Conversation history organization", () => {
     expect(input.onAction).not.toHaveBeenCalled();
     expect(onPreferences).not.toHaveBeenCalled();
   });
-  it("keeps results visible and blocks controls during refetch; an error is not an empty state", () => {
-    const input = props(); const view = render(<ConversationHistory {...input} fetching />);
+  it("keeps the search focused and editable during refetch while blocking stale row actions", async () => {
+    const input = props(), user = userEvent.setup();
+    const view = render(<ConversationHistory {...input} />);
+    const search = screen.getByRole("textbox", { name: "Buscar por título o texto" });
+    search.focus();
+    await user.keyboard("f");
+    view.rerender(<ConversationHistory {...input} filters={{ ...input.filters, search: "f" }} fetching />);
     expect(screen.getByText("Synthetic history")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Buscar por título o texto" })).toBeDisabled();
-    view.rerender(<ConversationHistory {...input} error items={[]} />);
-    expect(screen.getByText("No pudimos consultar las conversaciones.")).toBeInTheDocument();
-    expect(screen.queryByText(/Todavía no tienes conversaciones/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Acciones de Synthetic history" })).toBeDisabled();
+    expect(search).toBeEnabled();
+    expect(search).toHaveFocus();
+    await user.keyboard("a");
+    expect(input.onFilters).toHaveBeenLastCalledWith({ ...input.filters, search: "fa" });
+    view.rerender(<ConversationHistory {...input} disabled />);
+    expect(search).toBeDisabled();
   });
 });

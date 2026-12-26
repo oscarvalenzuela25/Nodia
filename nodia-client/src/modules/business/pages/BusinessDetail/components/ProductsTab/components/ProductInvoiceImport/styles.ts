@@ -1,26 +1,65 @@
 import { styled } from "@mui/material/styles";
-import { Box, Paper, FormControlLabel, Switch } from "@mui/material";
+import { Box, ButtonBase, FormControlLabel, Switch } from "@mui/material";
 
-export const InvoiceSectionPaper = styled(Paper)(({ theme }) => {
-  const isDark = theme.palette.mode === "dark";
+export const InvoiceSetup = styled("section")(({ theme }) => ({
+  containerType: "inline-size",
+  minWidth: 0,
+  display: "grid",
+  gap: theme.spacing(3),
+  "& [data-testid='analysis-console']": {
+    height: "auto",
+    minHeight: 0,
+    maxHeight: 380,
+    borderRadius: theme.editorial ? 0 : undefined,
+    background: "transparent",
+    "& [role='log']": { flex: "0 1 auto", minHeight: 96 },
+    "& .MuiAlert-action": { flexShrink: 0 },
+  },
+}));
 
-  return {
-    padding: theme.spacing(3),
-    minWidth: 0,
-    [theme.breakpoints.down("sm")]: { padding: theme.spacing(1.5) },
-    borderRadius: 16,
-    border: `1px solid ${theme.palette.divider}`,
-    boxShadow: isDark
-      ? "0 4px 20px rgba(0, 0, 0, 0.5)"
-      : "0 4px 16px rgba(0, 0, 0, 0.04)",
-    backgroundColor: isDark ? "#1a212b" : "#ffffff",
-  };
-});
+export const InvoiceSetupGrid = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  alignItems: "start",
+  gap: theme.spacing(3, 2),
+  "@container (min-width: 760px)": {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
+}));
 
-export const InvoiceDropzoneContainer = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
+export const InvoiceSetupBlock = styled("section")(({ theme }) => ({
+  display: "grid",
+  alignContent: "start",
   gap: theme.spacing(2),
+  minWidth: 0,
+  paddingTop: theme.spacing(2),
+  borderTop: `1px solid ${theme.palette.divider}`,
+  "& > *": { minWidth: 0 },
+}));
+
+export const InvoiceFileButton = styled(ButtonBase)(({ theme }) => ({
+  minWidth: 0,
+  width: "100%",
+  minHeight: 104,
+  padding: theme.spacing(2),
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "start",
+  gap: theme.spacing(1.5),
+  textAlign: "start",
+  color: theme.palette.text.primary,
+  border: `1px dashed ${theme.palette.divider}`,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
+  "&[data-dragging='true'], &:hover:not(:disabled)": {
+    borderColor: theme.palette.primary.main,
+    backgroundColor: theme.palette.action.hover,
+  },
+  "&:focus-visible, &.Mui-focusVisible": {
+    outline: `2px solid ${theme.palette.primary.main}`,
+    outlineOffset: 2,
+  },
+  "& .MuiSvgIcon-root": { flexShrink: 0 },
+  "&:disabled": { color: theme.palette.text.secondary },
 }));
 
 export const FormContainer = styled("form")(({ theme }) => ({

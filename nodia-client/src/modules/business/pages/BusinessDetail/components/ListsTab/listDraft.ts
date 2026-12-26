@@ -37,7 +37,7 @@ export function listCommand(values: ListEditorValues): ShoppingListDraft {
 }
 
 export const formatListQuantity = (quantity: string, locale: string) => {
-  const [whole, decimal] = quantity.split(".");
+  const [whole, decimal] = (normalizeListQuantity(quantity) ?? quantity).split(".");
   if (!decimal) return whole;
   const separator = new Intl.NumberFormat(locale).formatToParts(1.1).find(part => part.type === "decimal")?.value ?? ".";
   return `${whole}${separator}${decimal}`;

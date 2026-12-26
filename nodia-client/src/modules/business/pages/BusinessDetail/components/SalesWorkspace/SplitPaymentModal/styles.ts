@@ -16,6 +16,16 @@ export const AmountRow = styled(Box)(({ theme }) => ({
   "& > label": { alignSelf: "start", paddingBlockStart: theme.spacing(1) },
 }));
 
+export const PaymentAmountRow = styled(AmountRow)(({ theme }) => ({
+  ...(theme.editorial && {
+    [theme.breakpoints.down("sm")]: {
+      gridTemplateColumns: "minmax(0, 1fr)",
+      gap: theme.spacing(.5),
+      "& > label": { paddingBlockStart: 0 },
+    },
+  }),
+}));
+
 export const Balance = styled(Box)(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
@@ -26,6 +36,13 @@ export const Balance = styled(Box)(({ theme }) => ({
   padding: theme.spacing(1, 1.5),
   borderRadius: theme.spacing(1),
   background: theme.palette.action.hover,
+  ...(theme.editorial && {
+    paddingInline: 0,
+    borderRadius: 0,
+    borderBlock: `1px solid ${theme.palette.divider}`,
+    background: "transparent",
+    fontVariantNumeric: "tabular-nums",
+  }),
 }));
 
 export const DialogActions = styled(Box)(({ theme }) => ({

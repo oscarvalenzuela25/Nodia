@@ -12,7 +12,9 @@ export type BaseModalProps = {
   children: ReactNode;
   actions?: ReactNode;
   showCloseButton?: boolean;
+  closeDisabled?: boolean;
   disableEscapeKeyDown?: boolean;
+  onExited?: () => void;
   ariaLabelledBy?: string;
   ariaDescribedBy?: string;
 };

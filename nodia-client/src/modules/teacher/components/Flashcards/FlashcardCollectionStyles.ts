@@ -40,7 +40,11 @@ export const CollectionButton = styled(Button, {
   color: theme.palette.text.primary,
   backgroundColor: theme.palette.background.default,
   borderColor: theme.palette.divider,
-  borderRadius: theme.spacing(1.5),
+  borderRadius: theme.editorial ? 0 : theme.spacing(1.5),
+  ...(theme.editorial && mode === "list" && {
+    borderWidth: "0 0 1px",
+    backgroundColor: "transparent",
+  }),
   "&:hover": {
     borderColor: alpha(theme.palette.primary.main, 0.5),
     backgroundColor: alpha(theme.palette.primary.main, theme.palette.action.hoverOpacity),
@@ -98,7 +102,7 @@ export const CollectionAction = styled(IconButton)(({ theme }) => ({
   inlineSize: 44,
   blockSize: 44,
   color: theme.palette.text.secondary,
-  borderRadius: theme.spacing(1.25),
+  borderRadius: theme.editorial ? 0 : theme.spacing(1.25),
   "&:hover, &.Mui-focusVisible, &[aria-expanded='true']": { color: theme.palette.text.primary },
   "&.Mui-focusVisible": { outline: "2px solid", outlineColor: theme.palette.primary.main, outlineOffset: -2 },
 }));

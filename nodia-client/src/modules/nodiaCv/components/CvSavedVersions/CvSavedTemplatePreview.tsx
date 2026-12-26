@@ -43,7 +43,7 @@ export default function CvSavedTemplatePreview({
     <Stack spacing={1.5} sx={{ minWidth: 0 }}>
       <Typography variant="subtitle2">{t("pdf_template")}</Typography>
       <Box role="group" aria-label={t("pdf_template")} sx={{
-        display: "grid", gap: 0.75, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 125px), 1fr))",
+        display: "grid", gap: 0.75, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",
       }}>
         {cvPdfTemplateSchema.options.map(option => (
           <ToggleButton key={option} value={option} color="primary" size="small"

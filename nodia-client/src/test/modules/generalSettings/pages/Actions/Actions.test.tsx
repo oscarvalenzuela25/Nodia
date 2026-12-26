@@ -1,5 +1,12 @@
 import useAuthStore from "../../../../../store/authStore";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -128,15 +135,26 @@ const createTestQueryClient = () =>
     },
   });
 
+const testClients = new Set<QueryClient>();
+
 const renderWithClient = (ui: ReactElement) => {
   const queryClient = createTestQueryClient();
+  testClients.add(queryClient);
   return render(
     <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
   );
 };
 
 describe("Actions Page", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    cleanup();
+    for (const client of testClients) {
+      await client.cancelQueries();
+      client.clear();
+    }
+    testClients.clear();
+    vi.restoreAllMocks();
+  });
   beforeEach(() => {
     useAuthStore.getState().login({
       token: "test-jwt",
@@ -360,7 +378,7 @@ describe("Actions Page", () => {
 
     expect(screen.getByText("Filtros de acciones")).toBeInTheDocument();
 
-    const selectTrigger = screen.getByText(/ej: users\.create, roles\.manage/i);
+    const selectTrigger = screen.getByRole("button", { name: "Identificador" });
     await user.click(selectTrigger);
 
     await waitFor(() => {
@@ -369,6 +387,37 @@ describe("Actions Page", () => {
       ).toBeInTheDocument();
       expect(screen.getByText("Ver Usuarios (users.read)")).toBeInTheDocument();
     });
+  });
+
+  it("discards a system identifier draft when cancelling filters", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<Actions />);
+    await screen.findByText("users.create");
+    const filter = screen.getByRole("button", { name: "Abrir filtros" });
+    await user.click(filter);
+    await user.click(screen.getByRole("button", { name: "Identificador" }));
+    await user.click(
+      screen.getByRole("option", { name: "Crear Usuarios (users.create)" }),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancelar",
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    await user.click(filter);
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).queryByText("Crear Usuarios (users.create)"),
+    ).not.toBeInTheDocument();
+    expect(services.getActions).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        q: expect.objectContaining({ key_in: ["users.create"] }),
+      }),
+    );
   });
 
   const mobile = () =>
@@ -510,10 +559,79 @@ describe("Actions Page", () => {
         name: "Cancelar",
       }),
     );
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
     await user.click(
       within(general).getByRole("button", { name: "Actualizar" }),
     );
     expect(screen.getByDisplayValue("synthetic.untranslated")).toBeVisible();
+  });
+
+  it("retains the system draft while a failed save is pending and restores focus on cancel", async () => {
+    let rejectUpdate!: (error: Error) => void;
+    vi.mocked(services.updateAction).mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectUpdate = reject;
+        }),
+    );
+    const user = userEvent.setup();
+    renderWithClient(<Actions />);
+    const row = await screen.findByRole("row", { name: /Crear Usuarios/ });
+    const menu = within(row).getByRole("button", { name: "Acciones" });
+    await user.click(menu);
+    await user.click(screen.getByRole("menuitem", { name: "Actualizar" }));
+    const dialog = screen.getByRole("dialog");
+    const key = within(dialog).getByRole("textbox", { name: "Identificador" });
+    await user.clear(key);
+    await user.type(key, "QA.Draft");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Actualizar Accionable" }),
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Cerrar" }),
+    ).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(dialog).toBeVisible();
+    await act(async () => rejectUpdate(new Error("Rechazo QA")));
+    expect(key).toHaveValue("QA.Draft");
+    expect(sileo.error).toHaveBeenCalledWith(
+      expect.objectContaining({ description: "Rechazo QA" }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(menu).toHaveFocus());
+  });
+
+  it("confirms a reversible business deactivation with the business service only", async () => {
+    const user = userEvent.setup();
+    vi.mocked(services.deleteBusinessAction).mockResolvedValueOnce({
+      message: "OK",
+    });
+    renderWithClient(<Actions />);
+    const row = await screen.findByRole("row", { name: /Crear Pedido/ });
+    const menu = within(row).getByRole("button", { name: "Acciones" });
+    await user.click(menu);
+    await user.click(screen.getByRole("menuitem", { name: "Eliminar" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("quedará inactiva. Puedes reactivarla");
+    expect(
+      within(dialog).getByRole("button", { name: "Cancelar" }),
+    ).toHaveFocus();
+    await user.click(within(dialog).getByRole("button", { name: "Eliminar" }));
+    await waitFor(() =>
+      expect(services.deleteBusinessAction).toHaveBeenCalledWith(
+        mockBusinessActions[0].id,
+      ),
+    );
+    expect(services.deleteAction).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(sileo.success).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: "Acción de negocio desactivada",
+        }),
+      ),
+    );
   });
 
   it("keeps mobile records visible and blocks controls during paginated refetch", async () => {

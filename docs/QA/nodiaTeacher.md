@@ -33,6 +33,19 @@ Entrada desde **Nodia Teacher** en el menú o por `/nodia-teacher`. Ejecutar con
 | TEA-16 · Recuperación de una generación | IA | En laboratorio, simular la pérdida de la respuesta después de admitir una intención de TEA-05. Volver a **Mis planes**, reabrir y usar la acción de consultar estado. Cubrir primero respuesta recuperable y luego resultado remoto incierto. | El GET enlaza al recibo original y el contador de envíos de la intención sigue en uno. En resultado incierto, comprobar identidad, cierre local acreditado, estado remoto y liberación de recursos según el recibo. |
 | TEA-17 · Importación masiva de un Set | Manual | En **Importar tarjetas → Un set**, comparar el formato copiado con el ejemplo. Pegar JSON v1 con 30 mazos de 20 tarjetas. Revisar el último mazo, confirmar y simular en laboratorio un fallo durante su escritura. Reintentar la intención. | Revisar registra cero escrituras. Un fallo tardío revierte el Set nuevo, los mazos, las tarjetas y sus recibos. El reintento guarda una sola copia de los 30 mazos. |
 
+**TEA-EDITORIAL-01 · Presentación y continuidad.** Con demo, navega las
+pestañas con teclado y comprueba el retorno de Login desde un enlace a un
+estudio. Con sesión de laboratorio, retén la consulta de planes y confirma
+que puedes seguir escribiendo y retomar el mismo estudio cuando termine.
+Revisa el selector, las propuestas y los resultados preparados con el
+borrador intacto. Abre y cierra las capas con Escape. Prueba las jornadas,
+el árbol de tarjetas y la vista previa extensa. Descarga la lección en el
+build productivo local y recarga con la red desactivada. Repite el conflicto
+de lectura para cada opción de resolución y comprueba la identidad del
+cursor, los recibos y cero despachos a proveedores. Cruza ambos temas,
+español e inglés, móvil y escritorio.
+[Cierre del Plan 125](../evidence/nodia-client-editorial-teacher-20261225.md).
+
 ## Referencias
 
 - [Contratos Teacher](../mvp/97-nodia-teacher-technical-contracts.md), [alcance de aceptación por fases](../mvp/102-nodia-teacher-phased-implementation-and-final-qa.md) y [recorrido guiado](../mvp/106-nodia-teacher-guided-ux-redesign.md).

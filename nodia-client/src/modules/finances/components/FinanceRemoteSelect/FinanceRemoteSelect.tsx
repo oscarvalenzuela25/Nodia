@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Alert, Button } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import SelectMultipleInput from "../../../../components/inputs/SelectMultipleInput";
@@ -14,6 +15,19 @@ import type {
 import { SelectorContainer } from "./styles";
 
 const EMPTY_OPTIONS: FinanceRemoteOption[] = [];
+
+function FinanceOptionsError({ retry }: { retry: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <Alert severity="error" sx={{ m: 1 }} action={
+      <Button color="inherit" size="small" onClick={retry}>
+        {t("finance:retry")}
+      </Button>
+    }>
+      {t("finance:load_error")}
+    </Alert>
+  );
+}
 
 function useRemoteSearch() {
   const [search, setSearch] = useState("");
@@ -80,13 +94,15 @@ export default function FinanceRemoteSelect({
         }))}
         placeholder={t("finance:select_placeholder")}
         searchPlaceholder={t("core:search")}
-        disabled={disabled || busy}
-        loadingOptions={query.isFetching}
+        disabled={disabled}
+        loadingOptions={busy}
+        searchWhileLoading
+        emptyOptionsContent={query.isError ? <FinanceOptionsError retry={() => void query.refetch()} /> : undefined}
         error={error}
         helperText={helperText}
         onSearchChange={setSearch}
         onLoadMore={() => {
-          if (!query.isFetching && query.hasNextPage)
+          if (!busy && query.hasNextPage)
             void query.fetchNextPage();
         }}
         hasMore={query.hasNextPage}
@@ -160,13 +176,15 @@ export function FinanceRemoteMultiSelect({
         }))}
         placeholder={t("finance:select_placeholder")}
         searchPlaceholder={t("core:search")}
-        disabled={disabled || busy}
-        loadingOptions={query.isFetching}
+        disabled={disabled}
+        loadingOptions={busy}
+        searchWhileLoading
+        emptyOptionsContent={query.isError ? <FinanceOptionsError retry={() => void query.refetch()} /> : undefined}
         error={error}
         helperText={helperText}
         onSearchChange={setSearch}
         onLoadMore={() => {
-          if (!query.isFetching && query.hasNextPage)
+          if (!busy && query.hasNextPage)
             void query.fetchNextPage();
         }}
         hasMore={query.hasNextPage}

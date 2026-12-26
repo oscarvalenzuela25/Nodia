@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { hashKey, useQuery } from "@tanstack/react-query";
-import { Alert, Box, Button, Chip, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Table, TableBody, TableCell, TableHead, TableRow, Typography, useMediaQuery, useTheme } from "@mui/material";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import useAuth from "../../../../../../hooks/useAuth";
@@ -17,13 +18,14 @@ import { getSales } from "../../../../infrastructure/salesServices";
 import { demoSaleQueryOptions, notifySaleError, useDemoSalePort } from "../../../../infrastructure/demoSalePort";
 import { formatClp } from "../../../../infrastructure/salesPolicies";
 import type { Sale } from "../../../../infrastructure/salesTypes";
-import { emptySalesRecordFilters, isSalesRecordPaymentMethod, isSalesRecordStatus, SALES_RECORD_PAYMENT_METHODS, SALES_RECORD_STATUSES, salesRecordFilterParams } from "./salesRecordFilters";
-import { AppliedFilterRow, FilterDates, FilteredTotal, FilterRow, RecordsLayout, RecordsPanel, RecordsScroll, SearchArea, TableTopBar } from "./salesRecordsStyles";
+import { emptySalesRecordFilters, isSalesRecordPaymentMethod, isSalesRecordStatus, SALES_RECORD_PAYMENT_METHODS, SALES_RECORD_STATUSES, salesRecordFilterParams, salesRecordsRegionId } from "./salesRecordFilters";
+import { AppliedFilterRow, FilterDates, FilteredTotal, FilteredTotalAmount, RecordsLayout, RecordsPanel, RecordsScroll, SaleStatusLabel, TableTopBar } from "./salesRecordsStyles";
 
-interface Props { businessId: string; onOpen: (sale: Sale) => void }
+interface Props { businessId: string; onOpen: (sale: Sale, triggerId: string) => void }
 
 const PAGE_SIZE = 25;
 const ALL_PAYMENT_METHODS = "all";
+type FocusDestination = "filters" | "retry" | "next" | "previous";
 
 export default function SalesRecords(props: Props) {
   const demo = useDemoSalePort();
@@ -42,6 +44,13 @@ function ScopedSalesRecords({ businessId, onOpen, actorId, sessionVersion, enabl
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState(emptySalesRecordFilters);
   const [draft, setDraft] = useState(emptySalesRecordFilters);
+  const regionId = salesRecordsRegionId(businessId);
+  const recordsArea = useRef<HTMLElement>(null);
+  const searchArea = useRef<HTMLDivElement>(null);
+  const filterArea = useRef<HTMLDivElement>(null);
+  const errorArea = useRef<HTMLDivElement>(null);
+  const paginationArea = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef<FocusDestination | null>(null);
   const criteria = { limit: PAGE_SIZE, search: search.trim() || undefined, ...salesRecordFilterParams(applied) };
   const queryKey = [...(demo ? ["demo"] : []), "business-sales", businessId, "list", actorId, sessionVersion, criteria, page + 1] as const;
   const query = useQuery({
@@ -62,26 +71,68 @@ function ScopedSalesRecords({ businessId, onOpen, actorId, sessionVersion, enabl
   const filteredTotal = data?.meta.total_amount;
   const lastPage = Math.max(0, Math.ceil((data?.meta.total ?? 0) / PAGE_SIZE) - 1);
   if (data && !query.isPlaceholderData && !query.isFetching && page > lastPage) setPage(lastPage);
+
+  // Keep keyboard context when a focused chip disappears or a read disables its trigger.
+  useEffect(() => {
+    const region = recordsArea.current;
+    const destination = restoreFocus.current;
+    if (busy || !region || !destination) return;
+    restoreFocus.current = null;
+    const doc = region.ownerDocument;
+    if (doc.activeElement !== doc.body && doc.activeElement !== paginationArea.current) return;
+
+    const filter = filterArea.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    const retry = errorArea.current?.querySelector<HTMLButtonElement>("button:not(:disabled)");
+    const searchInput = searchArea.current?.querySelector<HTMLInputElement>("input:not(:disabled)");
+    const pageButton = (direction: "next" | "previous") => {
+      const button = doc.getElementById(`${regionId}-page-${direction}`);
+      return button instanceof HTMLButtonElement && !button.disabled ? button : undefined;
+    };
+    const target = destination === "filters" ? filter : destination === "retry" ? retry ?? searchInput
+      : pageButton(destination) ?? pageButton(destination === "next" ? "previous" : "next") ?? retry;
+    const pagination = destination === "next" || destination === "previous";
+    (target ?? region).focus({ preventScroll: !pagination });
+  }, [applied, busy, page, query.isError, regionId]);
+
+  function removeFilter(patch: Partial<typeof applied>) {
+    restoreFocus.current = "filters";
+    setApplied((current) => ({ ...current, ...patch }));
+    setPage(0);
+  }
   let invalidDraftPeriod = false;
   try { salesRecordFilterParams(draft); } catch { invalidDraftPeriod = true; }
   const hasPeriod = Boolean(applied.from || applied.through);
   const count = Number(applied.status !== null) + Number(applied.paymentMethod !== null) + Number(hasPeriod);
   const paymentLabel = (method: Sale["payment_method"]) =>
     t(`business:pos.payment_${method === "debit_card" || method === "credit_card" ? "card" : method}`);
-  const rows = (data?.data ?? []).map((sale) => ({
-    sale,
-    id: sale.record_payment?.id ?? sale.id,
-    date: new Date(sale.completed_at ?? sale.created_at).toLocaleString(i18n.language, { timeZone: "America/Santiago" }),
-    payment: paymentLabel(sale.record_payment?.payment_method ?? sale.payment_method),
-    amount: formatClp(sale.record_payment?.amount ?? sale.total_amount, i18n.language),
-  }));
+  const dateFormatter = new Intl.DateTimeFormat(i18n.language, {
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
+    timeZone: "America/Santiago",
+  });
+  const rows = (data?.data ?? []).map((sale) => {
+    const timestamp = sale.completed_at ?? sale.created_at;
+    return {
+      sale,
+      triggerId: `${regionId}-open-${sale.record_payment?.id ?? sale.id}`,
+      timestamp,
+      date: dateFormatter.format(new Date(timestamp)),
+      payment: paymentLabel(sale.record_payment?.payment_method ?? sale.payment_method),
+      amount: formatClp(sale.record_payment?.amount ?? sale.total_amount, i18n.language),
+    };
+  });
   const columns = [
     { header: t("business:pos.date") },
-    { header: t("business:pos.sale_status"), align: "center" as const }, { header: t("business:pos.payment_method") },
+    { header: t("business:pos.sale_status") }, { header: t("business:pos.payment_method") },
     { header: t("business:pos.total"), align: "right" as const }, { header: t("core:actions"), align: "right" as const },
   ];
-  return <RecordsLayout>
-    <FilterRow>
+  const openLabel = t("business:pos.open_sale");
+  const recordsLabel = t("business:pos.sales_history");
+  const status = (value: Sale["status"]) => <SaleStatusLabel data-status={value}>{t(`business:pos.status_${value}`)}</SaleStatusLabel>;
+  return <RecordsLayout id={regionId} ref={recordsArea} tabIndex={-1} aria-label={recordsLabel}>
+    <TableTopBar>
+      <Box ref={searchArea}><InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }} disabled={busy} variant="outlined"
+        ariaLabel={t("business:pos.sales_search_label")} placeholder={t("business:pos.sales_search_placeholder")} /></Box>
+      <Box ref={filterArea}>
       <Filter title={t("business:pos.sales_filter_title")} disabled={busy} activeCount={count} applyDisabled={invalidDraftPeriod}
         onOpen={() => setDraft({ ...applied })}
         onFilter={() => { if (!invalidDraftPeriod) { setApplied({ ...draft }); setPage(0); } }}
@@ -112,45 +163,79 @@ function ScopedSalesRecords({ businessId, onOpen, actorId, sessionVersion, enabl
         <Typography variant="caption" color="text.secondary">{t("business:pos.sales_period_help")}</Typography>
         {invalidDraftPeriod && <Alert severity="error">{t("business:pos.invalid_period")}</Alert>}
       </Filter>
-      {count > 0 && <AppliedFilterRow>
-      {applied.status !== null && <FilterChips label={t("business:filter_chips_status", { value: t(`business:pos.status_${applied.status}`) })} disabled={busy}
-        onAction={() => { setApplied((current) => ({ ...current, status: null })); setPage(0); }} />}
-      {applied.paymentMethod !== null && <FilterChips label={t("business:pos.payment_filter", { value: paymentLabel(applied.paymentMethod) })} disabled={busy}
-        onAction={() => { setApplied((current) => ({ ...current, paymentMethod: null })); setPage(0); }} />}
-      {hasPeriod && <FilterChips label={t("business:pos.sales_period_filter", { from: applied.from, through: applied.through })} disabled={busy}
-        onAction={() => { setApplied((current) => ({ ...current, from: "", through: "" })); setPage(0); }} />}
-      </AppliedFilterRow>}
-    </FilterRow>
-    <TableTopBar>
-      <SearchArea><InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }} disabled={busy} fullWidth
-        ariaLabel={t("business:pos.sales_search_label")} placeholder={t("business:pos.sales_search_placeholder")} /></SearchArea>
+      </Box>
       {filteredTotal !== undefined && <FilteredTotal role="status">
-        <Typography variant="caption" color="text.secondary">{t("business:pos.filtered_total")}</Typography>
-        <Typography component="div" variant="h6" sx={{ fontWeight: 700, lineHeight: 1.25 }}>{formatClp(filteredTotal, i18n.language)}</Typography>
+        <Typography variant="body2" color="text.secondary">{t("business:pos.filtered_total")}</Typography>
+        <FilteredTotalAmount>{formatClp(filteredTotal, i18n.language)}</FilteredTotalAmount>
       </FilteredTotal>}
     </TableTopBar>
-    <QueryErrorAlert isError={query.isError} isFetching={busy} onRetry={() => { if (enabled) return query.refetch(); }} />
+    {count > 0 && <AppliedFilterRow>
+      {applied.status !== null && <FilterChips label={t("business:filter_chips_status", { value: t(`business:pos.status_${applied.status}`) })} disabled={busy}
+        onAction={() => removeFilter({ status: null })} />}
+      {applied.paymentMethod !== null && <FilterChips label={t("business:pos.payment_filter", { value: paymentLabel(applied.paymentMethod) })} disabled={busy}
+        onAction={() => removeFilter({ paymentMethod: null })} />}
+      {hasPeriod && <FilterChips label={t("business:pos.sales_period_filter", { from: applied.from, through: applied.through })} disabled={busy}
+        onAction={() => removeFilter({ from: "", through: "" })} />}
+    </AppliedFilterRow>}
+    {query.isError && <Box ref={errorArea}>
+      <QueryErrorAlert isError isFetching={busy} onRetry={() => {
+        if (!busy) {
+          restoreFocus.current = "retry";
+          return query.refetch();
+        }
+      }} />
+    </Box>}
     <RecordsPanel>
       {query.isFetching && !query.isLoading && <LinearProgress sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2 }} />}
       <Skeleton loading={query.isLoading} fallback={mobile ? undefined : <TableSkeleton columns={columns} rows={6} paperSx={{ border: 0, borderRadius: 0, boxShadow: "none" }} />}>
-        {mobile ? <Box sx={{ display: "grid", gap: 2, minWidth: 0 }}>
-          {rows.map(({ sale, id, date, payment, amount }) => <MobileRecordCard key={id} title={date} accessibleTitle={id} status={<Chip size="small" label={t(`business:pos.status_${sale.status}`)} />} disabled={busy}
-            fields={[{ key: "payment", label: t("business:pos.payment_method"), value: payment }, { key: "total", label: t("business:pos.total"), value: amount }]}
-            primaryAction={{ key: "open", label: t("business:pos.open_sale"), onClick: () => onOpen(sale) }} />)}
+        {mobile ? <Box sx={{ minWidth: 0 }}>
+          {rows.map(({ sale, triggerId, date, payment, amount }) => (
+            <MobileRecordCard key={triggerId} title={date} accessibleTitle={`${date} · ${payment}`} status={status(sale.status)} disabled={busy}
+              fields={[{ key: "payment", label: t("business:pos.payment_method"), value: payment }, { key: "total", label: t("business:pos.total"), value: amount }]}
+              primaryActionId={triggerId}
+              primaryAction={{ key: "open", label: openLabel, icon: <VisibilityOutlined fontSize="small" />, onClick: () => onOpen(sale, triggerId) }}
+              sx={{ "& .MuiButton-root": { bgcolor: "transparent", borderRadius: 0, border: "1px solid", borderColor: "divider" } }} />
+          ))}
           {!query.isLoading && !query.isError && rows.length === 0 && <Alert severity="info">{t("business:pos.sales_empty")}</Alert>}
           {query.isLoading && rows.length === 0 && Array.from({ length: 3 }, (_, index) => <Box key={index} sx={{ minHeight: 180 }} />)}
-        </Box> : <RecordsScroll><Table sx={{ minWidth: 650 }} aria-label={t("business:pos.sales")}><TableHead><TableRow>
-          {columns.map((column) => <TableCell key={column.header} align={column.align}>{column.header}</TableCell>)}
+        </Box> : <RecordsScroll tabIndex={0} role="region" aria-label={t("business:pos.sales_results")}>
+          <Table sx={{ minWidth: 650 }} aria-label={recordsLabel}><TableHead><TableRow>
+          {columns.map((column, index) => <TableCell key={column.header} scope="col" align={column.align} data-sale-actions={index === columns.length - 1 || undefined}>{column.header}</TableCell>)}
         </TableRow></TableHead><TableBody>
           {!query.isLoading && !query.isError && rows.length === 0 && <TableRow><TableCell colSpan={columns.length} align="center" sx={{ py: 6 }}><Typography color="text.secondary">{t("business:pos.sales_empty")}</Typography></TableCell></TableRow>}
-          {rows.map(({ sale, id, date, payment, amount }) => <TableRow key={id} hover>
-            <TableCell>{date}</TableCell><TableCell align="center"><Chip size="small" label={t(`business:pos.status_${sale.status}`)} /></TableCell>
-            <TableCell>{payment}</TableCell><TableCell align="right">{amount}</TableCell>
-            <TableCell align="right"><Button disabled={busy} onClick={() => onOpen(sale)}>{t("business:pos.open_sale")}</Button></TableCell>
-          </TableRow>)}
+          {rows.map(({ sale, triggerId, timestamp, date, payment, amount }) => (
+            <TableRow key={triggerId} hover>
+              <TableCell component="th" scope="row"><time dateTime={timestamp}>{date}</time></TableCell>
+              <TableCell>{status(sale.status)}</TableCell>
+              <TableCell>{payment}</TableCell><TableCell align="right" sx={{ fontWeight: 600 }}>{amount}</TableCell>
+              <TableCell align="right" data-sale-actions>
+                <Button id={triggerId} startIcon={<VisibilityOutlined fontSize="small" />} disabled={busy}
+                  onClick={() => onOpen(sale, triggerId)}>{openLabel}</Button>
+              </TableCell>
+            </TableRow>
+          ))}
         </TableBody></Table></RecordsScroll>}
       </Skeleton>
-      {data && <BusinessPagination component="div" page={page} rowsPerPage={PAGE_SIZE} rowsPerPageOptions={[]} count={data.meta.total} onPageChange={(_, value) => { if (!busy) setPage(value); }} disabled={busy}
+      {data && <BusinessPagination component="div" ref={paginationArea} tabIndex={-1} role="group"
+        aria-label={t("business:pos.sales_pagination")} aria-busy={busy}
+        page={page} rowsPerPage={PAGE_SIZE} rowsPerPageOptions={[]} count={data.meta.total}
+        onPageChange={(event, value) => {
+          if (!busy) {
+            restoreFocus.current = value > page ? "next" : "previous";
+            // Keep a keyboard destination before both arrows become disabled.
+            if (event?.currentTarget === paginationArea.current?.ownerDocument.activeElement) {
+              paginationArea.current?.focus({ preventScroll: true });
+            }
+            setPage(value);
+          }
+        }}
+        disabled={busy}
+        slotProps={{ actions: { nextButton: { id: `${regionId}-page-next` }, previousButton: { id: `${regionId}-page-previous` } } }}
+        sx={{
+          "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: -2 },
+          "& .MuiTablePagination-toolbar": { paddingInline: 0 },
+          "& .MuiTablePagination-actions button": { width: 44, height: 44 },
+        }}
         labelDisplayedRows={({ from, to, count: total }) => t("business:pos.pagination", { from, to, count: total })} />}
     </RecordsPanel>
   </RecordsLayout>;

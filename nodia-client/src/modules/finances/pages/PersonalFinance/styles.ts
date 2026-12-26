@@ -1,7 +1,9 @@
 import { Box, Tabs, Typography } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 
 export const PageStack = styled(Box)(({ theme }) => ({
+  ...clientEditorialTypography,
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(3),
@@ -19,29 +21,10 @@ export const PageHeader = styled(Box)(({ theme }) => ({
     justifyContent: "space-between",
   },
 }));
-export const PageTitleContainer = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  gap: theme.spacing(1.5),
-  minWidth: 0,
-  "& > .MuiSvgIcon-root": {
-    boxSizing: "border-box",
-    width: 44,
-    height: 44,
-    flexShrink: 0,
-    padding: theme.spacing(1.25),
-    borderRadius: 12,
-    backgroundColor: alpha(theme.palette.primary.main, 0.10),
-  },
-}));
-export const PageTitle = styled(Typography)(({ theme }) => ({
-  ...theme.typography.h4,
-  fontSize: "1.5rem",
-  fontWeight: theme.typography.fontWeightBold,
+export const PageTitle = styled(Typography)({
+  "&&": { fontFamily: "var(--nodia-editorial-display)", fontSize: "clamp(2rem, 1.5rem + 2vw, 3.5rem)", fontWeight: 600, lineHeight: 1.08 },
   overflowWrap: "anywhere",
-  [theme.breakpoints.up("sm")]: { fontSize: "1.875rem" },
-  [theme.breakpoints.up("md")]: { fontSize: "2.125rem" },
-}));
+});
 export const OwnerControl = styled(Box)(({ theme }) => ({
   minWidth: 0,
   width: "100%",
@@ -53,9 +36,7 @@ export const OwnerControl = styled(Box)(({ theme }) => ({
 
 export const FinanceTabs = styled(Tabs)(({ theme }) => ({
   minWidth: 0,
-  backgroundColor: theme.palette.background.paper,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: 12,
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
   "& .MuiTab-root": {
     minHeight: 44,
     "&.Mui-focusVisible": { outlineOffset: -3 },
@@ -70,7 +51,7 @@ export const FinanceTabs = styled(Tabs)(({ theme }) => ({
   "& .MuiTabs-indicator": {
     backgroundColor: "transparent",
     borderBlockEnd: `3px solid ${theme.palette.primary.main}`,
-    borderRadius: "3px 3px 0 0",
+    borderRadius: 0,
     "@media (prefers-reduced-motion: reduce)": { transition: "none" },
   },
 }));

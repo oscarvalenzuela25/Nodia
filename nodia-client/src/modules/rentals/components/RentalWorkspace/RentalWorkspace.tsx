@@ -28,6 +28,7 @@ import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import RentalOverview from "../RentalOverview";
 import type { RentalCashPeriod } from "../RentalOverview";
 import RentalCalendar from "../RentalCalendar";
+import type { RentalCalendarView } from "../RentalCalendar";
 import ReservationTable from "../ReservationTable";
 import ReservationModal from "../ReservationModal";
 import ReservationDetail from "../ReservationDetail";
@@ -50,6 +51,7 @@ import {
   WorkspaceAction,
   WorkspaceHeader,
   WorkspaceTabs,
+  WorkspaceTitle,
   WorkspacePanelHeader,
 } from "./styles";
 
@@ -77,20 +79,22 @@ type Modal = (
       row: RentalReservation;
     }
 ) & { returnToReservationId?: string };
-export default function RentalWorkspace({
-  property,
-  accessible = true,
-}: {
+type CalendarNavigation = {
+  initialCalendarView?: RentalCalendarView;
+  onCalendarViewChange?: (view: RentalCalendarView) => void;
+};
+type WorkspaceProps = CalendarNavigation & {
   property: RentalProperty;
   accessible?: boolean;
-}) {
+};
+export default function RentalWorkspace({ accessible = true, ...props }: WorkspaceProps) {
   return (
     <RentalAccessContext.Provider value={accessible}>
-      <Workspace property={property} />
+      <Workspace {...props} />
     </RentalAccessContext.Provider>
   );
 }
-function Workspace({ property }: { property: RentalProperty }) {
+function Workspace({ property, initialCalendarView, onCalendarViewChange }: WorkspaceProps) {
   const { t } = useTranslation();
   const demo = useContext(RentalDemoContext);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
@@ -103,12 +107,14 @@ function Workspace({ property }: { property: RentalProperty }) {
   const [blocks, setBlocks] = useState(false);
   const [cashPeriod, setCashPeriod] = useState<RentalCashPeriod>();
   const blocksHeadingRef = useRef<HTMLHeadingElement>(null);
+  const blocksOrigin = useRef<HTMLElement | null>(null);
   const adminButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const focusPanelOnNavigation = useRef(false);
   const adminButtonId = useId();
   const adminMenuId = useId();
   const blocksHeadingId = useId();
+  const blocksRegionId = useId();
   const [selectedReservationId, setSelectedReservationId] = useState<string>();
   const busy = useRentalBusy(property.id);
   const editing = useRentalRecord(
@@ -164,7 +170,10 @@ function Workspace({ property }: { property: RentalProperty }) {
     );
   const closeBlocks = () => {
     setBlocks(false);
-    adminButtonRef.current?.focus();
+    const trigger = blocksOrigin.current;
+    blocksOrigin.current = null;
+    if (trigger?.isConnected) trigger.focus();
+    if (!trigger || trigger.ownerDocument.activeElement !== trigger) adminButtonRef.current?.focus();
   };
   const turnover = (id: string) => {
     if (modal?.kind === "confirm") setSecondaryTurnover(id);
@@ -177,13 +186,9 @@ function Workspace({ property }: { property: RentalProperty }) {
       )}
       <WorkspaceHeader>
         <Box sx={{ minWidth: 0 }}>
-          <Typography
-            variant="h5"
-            component="h2"
-            sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
-          >
+          <WorkspaceTitle variant="h2">
             {property.name}
-          </Typography>
+          </WorkspaceTitle>
           <Typography variant="body2" color="text.secondary">
             {property.timezone}
           </Typography>
@@ -229,6 +234,7 @@ function Workspace({ property }: { property: RentalProperty }) {
           onClick={() => {
             setMenuAnchor(null);
             changeTab("calendar");
+            blocksOrigin.current = adminButtonRef.current;
             setBlocks(true);
           }}
         >
@@ -320,11 +326,21 @@ function Workspace({ property }: { property: RentalProperty }) {
           <WorkspaceStack>
             <RentalCalendar
               property={property}
+              initialCalendarView={initialCalendarView}
+              onCalendarViewChange={onCalendarViewChange}
               onOpenReservation={detail}
               onOpenTurnover={turnover}
               selectedReservationId={selectedReservationId}
               onSelectReservation={setSelectedReservationId}
-              onManageBlocks={() => setBlocks((value) => !value)}
+              blocksExpanded={blocks}
+              blocksRegionId={blocksRegionId}
+              onManageBlocks={(trigger) => {
+                if (blocks) closeBlocks();
+                else {
+                  blocksOrigin.current = trigger ?? null;
+                  setBlocks(true);
+                }
+              }}
               onCreateReservation={(stay) => setModal({ kind: "new", stay })}
               onQuickPayment={(reservationId) =>
                 setModal({ kind: "payment_new", reservationId })
@@ -333,6 +349,7 @@ function Workspace({ property }: { property: RentalProperty }) {
             {blocks && (
               <WorkspaceStack
                 role="region"
+                id={blocksRegionId}
                 aria-labelledby={blocksHeadingId}
               >
                 <WorkspacePanelHeader>

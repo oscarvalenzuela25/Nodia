@@ -56,7 +56,15 @@ beforeEach(async () => {
   await i18n.changeLanguage("es");
   useAuthStore.setState({ user: { id: "actor-a", name: "Synthetic actor" }, token: "synthetic-session", sessionStatus: "authenticated", expiresAt: Date.now() + 60000 });
 });
-afterEach(() => { cleanup(); for (const client of clients) client.clear(); clients.clear(); vi.restoreAllMocks(); });
+afterEach(async () => {
+  cleanup();
+  for (const client of clients) {
+    await client.cancelQueries();
+    client.clear();
+  }
+  clients.clear();
+  vi.restoreAllMocks();
+});
 
 describe("POS autocomplete catalogue", () => {
   it("does not render catalogue data as cart rows and selects the exact keyboard option once with duplicate names", async () => {
@@ -149,6 +157,7 @@ describe("POS autocomplete catalogue", () => {
     screen.getByRole("button", { name: text("retry") }).focus();
     await user.keyboard("{Enter}");
     await readyInput();
+    expect(input).toHaveFocus();
     await openPopup(input);
     expect(await screen.findByRole("option", { name: /Synthetic product 2/ })).toBeInTheDocument();
     act(() => { scrollToBottom(screen.getByRole("listbox")); });
@@ -159,19 +168,28 @@ describe("POS autocomplete catalogue", () => {
   });
 
   it("distinguishes initial error/retry from an empty popup and never selects an empty result", async () => {
-    fetchProducts.mockRejectedValueOnce(new AxiosError("Synthetic initial read failed")).mockResolvedValueOnce(page([], 1, 0));
+    fetchProducts.mockRejectedValueOnce(new AxiosError("Synthetic initial read failed"))
+      .mockRejectedValueOnce(new AxiosError("Synthetic retry failed"))
+      .mockResolvedValueOnce(page([], 1, 0));
     const { onSelect } = renderCatalog();
     expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("core:server_error_alert"));
     expect(feedback.error).toHaveBeenCalledTimes(1);
-    await userEvent.setup().click(screen.getByRole("button", { name: text("retry") }));
+    const retryButton = () => screen.getByRole("button", { name: text("retry") });
+    const user = userEvent.setup();
+    retryButton().focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(feedback.error).toHaveBeenCalledTimes(2));
+    expect(retryButton()).toHaveFocus();
+    await user.keyboard("{Enter}");
     const input = await readyInput();
+    expect(input).toHaveFocus();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await userEvent.setup().click(input);
+    await user.click(input);
     expect(await screen.findByText(text("catalog_empty"))).toBeInTheDocument();
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
     expect(onSelect).not.toHaveBeenCalled();
-    expect(fetchProducts).toHaveBeenCalledTimes(2);
+    expect(fetchProducts).toHaveBeenCalledTimes(3);
   });
 
   it("blocks initial loading and explicit disabled mode without hiding the fetching state", async () => {

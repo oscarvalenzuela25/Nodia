@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { MemoryRouter } from "react-router";
@@ -53,18 +53,21 @@ beforeEach(async () => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  cleanup();
+  await client.cancelQueries();
   client.clear();
   useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
   mainInstance.defaults.adapter = adapter;
   vi.restoreAllMocks();
 });
 
-function renderVersions(items: () => unknown[]) {
+function renderVersions(items: () => unknown[], returnTarget?: { id: string; page: number }) {
   const read = vi.fn<AxiosAdapter>(async config => {
     try {
       const records = items();
-      return { config, data: { items: records, page: 1, limit: 10, total: records.length }, status: 200, statusText: "OK", headers: new AxiosHeaders() };
+      const page = config.params.page as number;
+      return { config, data: { items: records, page, limit: 10, total: (page - 1) * 10 + records.length }, status: 200, statusText: "OK", headers: new AxiosHeaders() };
     } catch {
       throw new AxiosError("Service unavailable", undefined, config, undefined, {
         config, data: {}, status: 503, statusText: "Unavailable", headers: new AxiosHeaders(),
@@ -73,10 +76,18 @@ function renderVersions(items: () => unknown[]) {
   });
   mainInstance.defaults.adapter = read;
   render(<MemoryRouter><QueryClientProvider client={client}>
-    <CvSavedVersions onDenial={vi.fn()} onGoToGeneration={vi.fn()} onEdit={vi.fn()} />
+    <CvSavedVersions onDenial={vi.fn()} onGoToGeneration={vi.fn()} onEdit={vi.fn()} returnTarget={returnTarget} />
   </QueryClientProvider></MemoryRouter>);
   return read;
 }
+
+it("restores the exact preview button on the page that opened the editor", async () => {
+  const read = renderVersions(() => [unpublished, historical], { id: historical.id, page: 2 });
+  const button = await screen.findByRole("button", { name: `Abrir vista previa de ${historical.name}` });
+  await waitFor(() => expect(button).toHaveFocus());
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(read.mock.calls[0][0].params).toEqual({ page: 2, limit: 10 });
+});
 
 it("links only the currently published row and removes its stale destination when revalidation fails", async () => {
   let records = () => [published, unpublished, historical];

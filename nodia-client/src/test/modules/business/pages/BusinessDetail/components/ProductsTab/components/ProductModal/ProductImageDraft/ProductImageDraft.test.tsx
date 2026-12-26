@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sileo } from "sileo";
 import ProductImageDraft from "../../../../../../../../../../modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/ProductImageDraft";
 import { mainInstance } from "../../../../../../../../../../config/api";
+import EditorialThemeProvider from "../../../../../../../../../../providers/EditorialThemeProvider";
 
 vi.mock("../../../../../../../../../../config/api", () => ({
   mainInstance: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -58,11 +59,12 @@ beforeEach(() => {
   vi.mocked(mainInstance.get).mockResolvedValue({ data: null });
 });
 
-afterEach(() => {
+afterEach(async () => {
   try {
     for (const mutation of mutations()) expect(mutation).not.toHaveBeenCalled();
   } finally {
     cleanup();
+    await Promise.all([...clients].map(client => client.cancelQueries()));
     for (const client of clients) client.clear();
     clients.clear();
     vi.unstubAllGlobals();
@@ -70,6 +72,25 @@ afterEach(() => {
 });
 
 describe("ProductImageDraft with synthetic read-only image metadata", () => {
+  it("keeps the saved photo after an invalid replacement in the editorial viewer", async () => {
+    vi.mocked(mainInstance.get).mockResolvedValue({ data: { url: savedUrl } });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    clients.add(client);
+    render(
+      <QueryClientProvider client={client}>
+        <EditorialThemeProvider><DraftFixture productId="23" variant="viewer" /></EditorialThemeProvider>
+      </QueryClientProvider>,
+    );
+    const photo = await screen.findByRole("img", { name: "Imagen del producto" });
+    expect(screen.getByRole("button", { name: "Cambiar imagen" })).toBeVisible();
+    const invalidFile = new File(["incorrect format"], "wrong.txt", { type: "text/plain" });
+    await userEvent.setup({ applyAccept: false }).upload(fileInput(), invalidFile);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/imagen/i);
+    expect(photo).toHaveAttribute("src", savedUrl);
+    expect(changes).not.toHaveBeenCalled();
+    expect(createObjectURL).not.toHaveBeenCalled();
+  });
+
   it("offers a keyboard-accessible picker and keeps a new file and its removal local", async () => {
     const user = userEvent.setup();
     renderDraft();

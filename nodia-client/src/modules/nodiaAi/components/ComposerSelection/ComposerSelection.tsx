@@ -6,7 +6,7 @@ import type { ComposerSelectionProps } from "./types";
 export default function ComposerSelection(props: ComposerSelectionProps) {
   const { t } = useTranslation("nodiaAi");
   return (
-    <AiComposerSelector {...props} onApply={selection => props.onApply({ selection, routingEnabled: false })}
+    <AiComposerSelector {...props} closeOnCancel onApply={selection => props.onApply({ selection, routingEnabled: false })}
       labels={{
         title: t("configuration.title"),
         trigger: t("configuration.selection_panel.title"),

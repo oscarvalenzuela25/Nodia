@@ -68,7 +68,8 @@ export default function SaleLinePrice({ line, disabled, onSave, onEditingChange 
     changeEditing(false);
   }}>
     <TextInput id={inputId} label={t("business:pos.price_value")} value={value} autoFocus disabled={blocked}
-      onChange={(event) => setValue(event.target.value)} error={!valid} inputMode="numeric" />
+      onChange={(event) => setValue(event.target.value)} error={!valid}
+      helperText={valid ? undefined : t("business:pos.invalid_price")} inputMode="numeric" />
     <PriceActions>
       <PriceSaveAction type="button" variant="contained" startIcon={<CheckOutlined />} aria-describedby={saleDescriptionId}
         disabled={blocked || !valid} onClick={() => void save(false)}>{t("business:pos.price_apply_to_sale")}</PriceSaveAction>

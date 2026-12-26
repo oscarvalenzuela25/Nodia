@@ -1,22 +1,31 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  Alert, Box, Button, Chip, LinearProgress, Paper, Stack, Table, TableBody,
-  TableCell, TableContainer, TableHead, TableRow, useMediaQuery, useTheme,
+  Alert, Box, Button, Chip, IconButton, LinearProgress, ListItemIcon, ListItemText, Paper, Stack, Table,
+  TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import HistoryOutlined from "@mui/icons-material/HistoryOutlined";
+import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
+import PowerSettingsNewOutlined from "@mui/icons-material/PowerSettingsNewOutlined";
+import PriceChangeOutlined from "@mui/icons-material/PriceChangeOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
+import ConfirmDialog from "../../../../../../../components/ConfirmDialog";
+import Filter from "../../../../../../../components/Filter";
 import ActiveStatusSelect from "../../../../../../../components/Filter/components/ActiveStatusSelect";
 import type { ActiveFilterStatus } from "../../../../../../../components/Filter/components/ActiveStatusSelect/types";
+import FilterChips from "../../../../../../../components/Filter/components/FilterChips";
 import InputSearch from "../../../../../../../components/inputs/InputSearch";
 import SelectSingleInput from "../../../../../../../components/inputs/SelectSingleInput";
 import TextInput from "../../../../../../../components/inputs/TextInput";
-import MobileRecordCard from "../../../../../../../components/MobileRecordCard";
+import MenuItemWithHelp, { MenuWithHelp } from "../../../../../../../components/MenuItemWithHelp";
+import MobileRecordCard, { type MobileCardAction } from "../../../../../../../components/MobileRecordCard";
 import QueryErrorAlert from "../../../../../../../components/QueryErrorAlert";
 import BusinessPagination from "../../../../../components/BusinessPagination";
+import { productAliasUsesName } from "../../../../../infrastructure/productAliases";
 import { formatStock, parseStockQuantity } from "../../../../../infrastructure/productStock";
+import { formatQuantity } from "../../../../../infrastructure/saleQuantities";
 import type { GetProductsParams, ProductEntity } from "../../../../../infrastructure/types";
 import { useCreateProduct, useProducts, useUpdateProduct } from "../../../../../infrastructure/useServices";
 import type { DemoProductImageChange } from "../../../../../infrastructure/demoProductImage";
@@ -25,24 +34,62 @@ import ProductModal, { type ProductFormData } from "../components/ProductModal";
 import type { ProductSaveTarget } from "../components/ProductModal/hooks/useDeferredProductSave";
 import ProductSalePrice from "../components/ProductSalePrice";
 import ProductHistoryDrawer from "../components/ProductHistoryDrawer";
-import { CatalogFilters, CatalogToolbar } from "./styles";
+import { ProductCatalog, ProductCatalogHeading, ProductCatalogResults, ProductCatalogTableScroll } from "../catalogStyles";
+import { AppliedCriteria, CatalogFilters, CatalogToolbar, EditorialCatalogToolbar } from "./styles";
 
-type Editor = { kind: "create" } | { kind: "edit" | "rule"; product: ProductEntity };
+type Editor = { kind: "create" } | { kind: "edit" | "rule" | "history" | "activity"; product: ProductEntity };
 type Presence = "present" | "missing" | "all";
+interface Criteria {
+  status: ActiveFilterStatus;
+  code: Presence;
+  barcode: Presence;
+  stock: string;
+}
 
-export default function DemoProductsTab({ businessId }: { businessId: string }) {
-  const { t, i18n } = useTranslation(["business", "core", "product"]);
-  const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+const defaultCriteria: Criteria = { status: "active", code: "all", barcode: "all", stock: "" };
+
+function DesktopActions({ label, id, actions, disabled }: {
+  label: string;
+  id: string;
+  actions: MobileCardAction[];
+  disabled: boolean;
+}) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const menuId = useId();
+  return <>
+    <IconButton id={id} aria-label={label} aria-haspopup="menu" aria-expanded={Boolean(anchor)}
+      aria-controls={anchor ? menuId : undefined} disabled={disabled}
+      onClick={event => setAnchor(event.currentTarget)} sx={{ width: 44, height: 44 }}>
+      <MoreVertOutlined />
+    </IconButton>
+    <MenuWithHelp id={menuId} anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}
+      slotProps={{ list: { "aria-labelledby": id } }}>
+      {actions.map(action => <MenuItemWithHelp key={action.key} help={action.help ?? action.label} disabled={disabled || action.disabled}
+        onClick={() => { setAnchor(null); action.onClick(); }}>
+        <ListItemIcon>{action.icon}</ListItemIcon>
+        <ListItemText>{action.label}</ListItemText>
+      </MenuItemWithHelp>)}
+    </MenuWithHelp>
+  </>;
+}
+
+export default function DemoProductsTab({ businessId, invoiceGate }: { businessId: string; invoiceGate: ReactNode }) {
+  const { t, i18n } = useTranslation(["business", "core", "product", "layout"]);
+  const theme = useTheme();
+  const editorial = Boolean(theme.editorial);
+  const mobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<ActiveFilterStatus>("active");
-  const [code, setCode] = useState<Presence>("all");
-  const [barcode, setBarcode] = useState<Presence>("all");
-  const [stock, setStock] = useState("");
+  const [criteria, setCriteria] = useState(defaultCriteria);
+  const [draft, setDraft] = useState(defaultCriteria);
   const [page, setPage] = useState(0);
   const [limit, setLimit] = useState(10);
   const [editor, setEditor] = useState<Editor>();
-  const [historyProduct, setHistoryProduct] = useState<ProductEntity>();
-  const maximum = stock.trim() ? parseStockQuantity(stock) : null;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const catalog = useRef<HTMLDivElement>(null);
+  const [opener, setOpener] = useState<{ id: string; menu?: Element }>();
+  const createId = useId();
+  const { status, code, barcode, stock } = criteria;
+  const maximum = parseStockQuantity(stock);
   const params: GetProductsParams = { page: page + 1, limit, q: {
     business_id_eq: businessId,
     catalog_search: search.trim(),
@@ -60,7 +107,32 @@ export default function DemoProductsTab({ businessId }: { businessId: string }) 
   }
   const rows = products.data?.data ?? [];
   const writing = create.isPending || update.isPending;
-  const busy = products.isPending || products.isFetching || products.isError || writing;
+  const busy = products.isPending || products.isFetching || products.isError || writing || (editorial && Boolean(editor));
+
+  useEffect(() => {
+    if (editor || !opener || products.isFetching || writing) return;
+    const frame = requestAnimationFrame(() => {
+      setOpener(undefined);
+      const doc = catalog.current?.ownerDocument;
+      if (!doc) return;
+      const focused = doc.activeElement;
+      const target = doc.getElementById(opener.id);
+      const scope = catalog.current;
+      if (focused && focused !== doc.body && !scope?.contains(focused) && !opener.menu?.contains(focused) &&
+          !focused.closest('[role="dialog"]')) return;
+      if (target instanceof HTMLButtonElement && !target.disabled) target.focus({ preventScroll: true });
+      else heading.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, opener, products.isFetching, writing]);
+
+  const open = (next: Editor, id: string) => {
+    if (editorial) {
+      const menu = document.activeElement?.closest('[role="menu"]') ?? undefined;
+      setOpener({ id, menu });
+    }
+    setEditor(next);
+  };
   const close = () => setEditor(undefined);
   const save = (data: ProductFormData, target?: ProductSaveTarget, demoPhoto?: DemoProductImageChange) => {
     const { expected_version, price_update_target_expected_version, ...fields } = data;
@@ -70,117 +142,217 @@ export default function DemoProductsTab({ businessId }: { businessId: string }) 
     } });
     return create.mutateAsync({ ...fields, business_id: businessId, demoPhoto });
   };
-  const presenceOptions = (["all", "present", "missing"] as const).map(value => (
-    { value, label: t(`business:product_presence_${value}`) }
-  ));
-  const setPresence = (value: string | null, setter: (next: Presence) => void) => {
-    if (value === "all" || value === "present" || value === "missing") { setter(value); setPage(0); }
-  };
+
+  const apply = (next: Criteria) => { setCriteria(next); setPage(0); };
   const clear = () => {
-    setSearch(""); setStatus("active"); setCode("all"); setBarcode("all"); setStock(""); setPage(0);
+    if (!editorial) setSearch("");
+    apply(defaultCriteria);
   };
-  const name = (product: ProductEntity) => product.alias || product.name;
-  const statusFor = (product: ProductEntity) =>
-    <Chip size="small" label={t(product.is_active ? "business:status_active" : "business:status_inactive")} />;
+  const presenceOptions = (["all", "present", "missing"] as const).map(value => ({
+    value, label: t("business:product_presence_" + value),
+  }));
+  const filterFields = (value: Criteria, setValue: (next: Criteria) => void) => (
+    <CatalogFilters>
+      <ActiveStatusSelect value={value.status} onChange={next => setValue({ ...value, status: next })} disabled={writing} />
+      <SelectSingleInput label={t("business:product_code_presence")} value={value.code} options={presenceOptions}
+        onChange={next => {
+          if (next === "all" || next === "present" || next === "missing") setValue({ ...value, code: next });
+        }} clearable={false} searchable={false} disabled={writing} />
+      <SelectSingleInput label={t("business:product_barcode_presence")} value={value.barcode} options={presenceOptions}
+        onChange={next => {
+          if (next === "all" || next === "present" || next === "missing") setValue({ ...value, barcode: next });
+        }} clearable={false} searchable={false} disabled={writing} />
+      <TextInput label={t("business:stock_tracking.maximum")} value={value.stock} inputMode="decimal"
+        onChange={event => setValue({ ...value, stock: event.target.value })} disabled={writing}
+        error={Boolean(value.stock.trim()) && parseStockQuantity(value.stock) === null}
+        helperText={value.stock.trim() && parseStockQuantity(value.stock) === null ? t("business:stock_tracking.invalid") : undefined} />
+      {!editorial && <Button variant="outlined" onClick={clear} disabled={writing}>{t("core:clear_filters")}</Button>}
+    </CatalogFilters>
+  );
+
+  const activeCount = Number(status !== "all") + Number(code !== "all") + Number(barcode !== "all") + Number(maximum !== null);
+  const name = (product: ProductEntity) => editorial ? product.name : (product.alias || product.name);
+  const distinctAlias = (product: ProductEntity) => productAliasUsesName(product.name, product.alias) ? undefined : product.alias ?? undefined;
+  const statusFor = (product: ProductEntity) => {
+    const label = t(product.is_active ? "business:status_active" : "business:status_inactive");
+    return editorial ? <Typography variant="body2" component="span">{label}</Typography> : <Chip size="small" label={label} />;
+  };
   const price = (product: ProductEntity) => <ProductSalePrice
     salePrice={product.sale_price} offerEnabled={product.is_offer_enabled} offerPrice={product.offer_price}
     measurementUnit={product.measurement_unit} />;
   const balance = (product: ProductEntity) => product.track_stock
     ? formatStock(product, i18n.language) : t("business:stock_tracking.untracked");
-  const edit = (product: ProductEntity) => setEditor({ kind: "edit", product });
-  const rule = (product: ProductEntity) => setEditor({ kind: "rule", product });
+  const costs = new Intl.NumberFormat(i18n.language, { style: "currency", currency: "CLP", currencyDisplay: "code" });
+  const actionId = (product: ProductEntity) => "demo-product-actions-" + product.id;
+  const actions = (product: ProductEntity): MobileCardAction[] => {
+    const id = actionId(product);
+    const items: MobileCardAction[] = [
+      { key: "history", label: t("business:product_history.action"), help: editorial ? t("business:product_menu_help.history") : undefined,
+        icon: <HistoryOutlined />, onClick: () => open({ kind: "history", product }, id) },
+      { key: "rule", label: t("business:price_update.title"), help: editorial ? t("business:product_menu_help.update_other") : undefined,
+        icon: editorial ? <PriceChangeOutlined /> : <HistoryOutlined />, onClick: () => open({ kind: "rule", product }, id) },
+    ];
+    if (editorial) items.unshift(
+      { key: "edit", label: t("business:pos.edit_product"), help: t("business:product_menu_help.edit"),
+        icon: <EditOutlined />, onClick: () => open({ kind: "edit", product }, id) },
+      { key: "activity", label: t(product.is_active ? "business:action_deactivate" : "business:action_activate"),
+        help: t(product.is_active ? "business:product_menu_help.deactivate" : "business:product_menu_help.activate"),
+        icon: <PowerSettingsNewOutlined />, onClick: () => open({ kind: "activity", product }, id) },
+    );
+    return items;
+  };
+
+  const searchInput = <InputSearch value={search} onChange={value => { setSearch(value); setPage(0); }}
+    placeholder={t("business:search_products_placeholder")} ariaLabel={t("business:search_products_label")} disabled={writing} />;
+  const addProduct = <Button id={editorial ? createId : undefined} variant="contained" startIcon={<AddOutlined />}
+    disabled={busy} onClick={() => open({ kind: "create" }, createId)}>{t("business:add_single_product")}</Button>;
+  const Toolbar = editorial ? EditorialCatalogToolbar : CatalogToolbar;
+  const Root = editorial ? ProductCatalog : Stack;
+  const Results = editorial ? ProductCatalogResults : Stack;
+  const TableScroll = editorial ? ProductCatalogTableScroll : TableContainer;
+  const align = editorial ? "right" : "inherit";
+  const resultLabel = t("business:tab_products");
+  const renderLegacyActions = (product: ProductEntity) => <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
+    <Button size="small" disabled={busy} onClick={() => open({ kind: "edit", product }, actionId(product))}>{t("business:pos.edit_product")}</Button>
+    <Button size="small" disabled={busy} onClick={() => open({ kind: "rule", product }, actionId(product))}>{t("business:price_update.title")}</Button>
+    <Button size="small" disabled={busy} onClick={() => open({ kind: "history", product }, actionId(product))}>{t("business:product_history.action")}</Button>
+  </Box>;
+  const applyActivity = async (product: ProductEntity) => {
+    if (writing) return;
+    try {
+      await update.mutateAsync({ id: product.id, payload: {
+        expected_version: product.version, is_active: !product.is_active,
+      } });
+      close();
+    } catch {
+      // The mutation reports the error. Keep the original product and revision visible.
+    }
+  };
+
+  const filters = editorial && <Filter
+    title={t("business:filter_products_title")}
+    activeCount={activeCount} disabled={busy}
+    applyDisabled={Boolean(draft.stock.trim()) && parseStockQuantity(draft.stock) === null}
+    onOpen={() => setDraft(criteria)} onFilter={() => apply(draft)} onClear={clear}>
+    {filterFields(draft, setDraft)}
+  </Filter>;
+
   return (
-    <Stack spacing={2} sx={{ minWidth: 0 }}>
-      <CatalogToolbar>
-        <InputSearch value={search} onChange={value => { setSearch(value); setPage(0); }}
-          placeholder={t("business:search_products_placeholder")} ariaLabel={t("business:search_products_label")} disabled={writing} />
-        <Button variant="contained" startIcon={<AddOutlined />} disabled={busy}
-          onClick={() => setEditor({ kind: "create" })}>{t("business:add_single_product")}</Button>
-      </CatalogToolbar>
-      <CatalogFilters>
-        <ActiveStatusSelect value={status} onChange={value => { setStatus(value); setPage(0); }} disabled={writing} />
-        <SelectSingleInput label={t("business:product_code_presence")} value={code} options={presenceOptions}
-          onChange={value => setPresence(value, setCode)} clearable={false} searchable={false} disabled={writing} />
-        <SelectSingleInput label={t("business:product_barcode_presence")} value={barcode} options={presenceOptions}
-          onChange={value => setPresence(value, setBarcode)} clearable={false} searchable={false} disabled={writing} />
-        <TextInput label={t("business:stock_tracking.maximum")} value={stock} inputMode="decimal"
-          onChange={event => { setStock(event.target.value); setPage(0); }} disabled={writing}
-          error={Boolean(stock.trim()) && maximum === null}
-          helperText={stock.trim() && maximum === null ? t("business:stock_tracking.invalid") : undefined} />
-        <Button variant="outlined" onClick={clear} disabled={writing}>{t("core:clear_filters")}</Button>
-      </CatalogFilters>
+    <Root ref={catalog} {...(!editorial && { spacing: 2 })} sx={editorial ? { rowGap: 1.5 } : { minWidth: 0 }}>
+      {editorial && <ProductCatalogHeading ref={heading} tabIndex={-1}>{resultLabel}</ProductCatalogHeading>}
+      <Toolbar>
+        {searchInput}
+        {filters}
+        {addProduct}
+      </Toolbar>
+      {editorial ? (
+        activeCount > 0 && <AppliedCriteria>
+          {status !== "all" && <FilterChips label={t("business:filter_chips_status", { value: t("core:active_filter." + status) })}
+            onAction={() => apply({ ...criteria, status: "all" })} disabled={busy} />}
+          {(["code", "barcode"] as const).map(key => criteria[key] !== "all" && <FilterChips key={key}
+            label={t("business:product_" + key + "_presence") + " · " + t("business:product_presence_" + criteria[key])}
+            onAction={() => apply({ ...criteria, [key]: "all" })} disabled={busy} />)}
+          {maximum !== null && <FilterChips label={t("business:filter_chips_stock", { value: "≤ " + formatQuantity(maximum, i18n.language) })}
+            onAction={() => apply({ ...criteria, stock: "" })} disabled={busy} />}
+        </AppliedCriteria>
+      ) : filterFields(criteria, apply)}
+      {invoiceGate}
       <QueryErrorAlert isError={products.isError} isFetching={products.isFetching} onRetry={products.refetch} />
       {products.isFetching && !products.isPending && <LinearProgress />}
       <Skeleton loading={products.isPending} name="demo-business-products">
-        <Stack spacing={1}>
+        <Results {...(!editorial && { spacing: 1 })}>
           {products.isPending && <Paper variant="outlined" sx={{ minHeight: 164 }} />}
           {!products.isPending && !products.isError && rows.length === 0 && (
             <Alert severity="info">{t("business:products_empty_title")}</Alert>
           )}
           {rows.length > 0 && (mobile ? (
-            <Stack spacing={1.5}>{rows.map(product => (
-              <MobileRecordCard key={product.id} title={name(product)} status={statusFor(product)} disabled={busy}
+            <Stack spacing={editorial ? 0 : 1.5}>{rows.map(product => (
+              <MobileRecordCard key={product.id} title={name(product)} titleComponent={editorial ? "h3" : undefined}
+                subtitle={editorial ? distinctAlias(product) : undefined} status={statusFor(product)} disabled={busy}
+                actionsTriggerId={editorial ? actionId(product) : undefined}
                 fields={[
+                  ...(editorial ? [{ key: "cost", label: t("business:product_cost_tax"), value: costs.format(product.cost_price_tax) }] : []),
                   { key: "price", label: t("business:product_sale_price"), value: price(product) },
                   { key: "stock", label: t("business:product_stock"), value: balance(product) },
                   { key: "code", label: t("business:product_code_presence"), value: product.code ?? "—" },
                   { key: "barcode", label: t("business:product_barcode_presence"), value: product.barcode ?? "—" },
                 ]}
-                primaryAction={{ key: "edit", label: t("business:pos.edit_product"), onClick: () => edit(product), icon: <EditOutlined /> }}
-                actions={[
-                  { key: "history", label: t("business:product_history.action"), icon: <HistoryOutlined />, onClick: () => setHistoryProduct(product) },
-                  { key: "rule", label: t("business:price_update.title"), onClick: () => rule(product) },
-                ]}
+                primaryAction={editorial ? undefined : { key: "edit", label: t("business:pos.edit_product"), onClick: () => open({ kind: "edit", product }, actionId(product)), icon: <EditOutlined /> }}
+                actions={actions(product)}
               />
             ))}</Stack>
           ) : (
-            <TableContainer component={Paper} variant="outlined" sx={{ overflowX: "auto" }}>
+            <TableScroll {...(editorial
+              ? { tabIndex: 0, role: "region", "aria-label": resultLabel }
+              : { component: Paper, variant: "outlined", sx: { overflowX: "auto" } })}>
               <Table size="small" aria-label={t("business:manage_products")} sx={{ minWidth: 650 }}>
                 <TableHead><TableRow>
-                  <TableCell>{t("business:product_name")}</TableCell>
-                  <TableCell>{t("business:product_code_presence")}</TableCell>
-                  <TableCell>{t("business:product_barcode_presence")}</TableCell>
-                  <TableCell>{t("business:product_sale_price")}</TableCell>
-                  <TableCell>{t("business:product_stock")}</TableCell>
-                  <TableCell>{t("business:product_status")}</TableCell>
-                  <TableCell>{t("core:actions")}</TableCell>
+                  <TableCell scope="col">{t("business:product_name")}</TableCell>
+                  <TableCell scope="col">{t("business:product_code_presence")}</TableCell>
+                  <TableCell scope="col">{t("business:product_barcode_presence")}</TableCell>
+                  {editorial && <TableCell scope="col" align="right">{t("business:product_cost_tax")}</TableCell>}
+                  <TableCell scope="col" align={align}>{t("business:product_sale_price")}</TableCell>
+                  <TableCell scope="col" align={align}>{t("business:product_stock")}</TableCell>
+                  <TableCell scope="col">{t("business:product_status")}</TableCell>
+                  <TableCell scope="col" align={align}>{t("core:actions")}</TableCell>
                 </TableRow></TableHead>
                 <TableBody>{rows.map(product => (
                   <TableRow key={product.id}>
-                    <TableCell component="th" scope="row" sx={{ overflowWrap: "anywhere" }}>{name(product)}</TableCell>
+                    <TableCell component="th" scope="row" sx={{ overflowWrap: "anywhere" }}>
+                      {editorial ? <><Typography variant="body2" sx={{ fontWeight: 600 }}>{name(product)}</Typography>
+                        {distinctAlias(product) && <Typography variant="caption" color="text.secondary">{product.alias}</Typography>}</>
+                        : name(product)}
+                    </TableCell>
                     <TableCell sx={{ overflowWrap: "anywhere" }}>{product.code ?? "—"}</TableCell>
                     <TableCell sx={{ overflowWrap: "anywhere" }}>{product.barcode ?? "—"}</TableCell>
-                    <TableCell>{price(product)}</TableCell>
-                    <TableCell>{balance(product)}</TableCell>
+                    {editorial && <TableCell align="right">{costs.format(product.cost_price_tax)}</TableCell>}
+                    <TableCell align={align} sx={editorial ? { whiteSpace: "nowrap" } : undefined}>{price(product)}</TableCell>
+                    <TableCell align={align}>{balance(product)}</TableCell>
                     <TableCell>{statusFor(product)}</TableCell>
-                    <TableCell><Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                      <Button size="small" disabled={busy} onClick={() => edit(product)}>{t("business:pos.edit_product")}</Button>
-                      <Button size="small" disabled={busy} onClick={() => rule(product)}>{t("business:price_update.title")}</Button>
-                      <Button size="small" disabled={busy} onClick={() => setHistoryProduct(product)}>{t("business:product_history.action")}</Button>
-                    </Box></TableCell>
+                    <TableCell align={align}>{editorial
+                      ? <DesktopActions label={t("layout:mobile_cards.actions", { name: name(product) })}
+                        id={actionId(product)} actions={actions(product)} disabled={busy} />
+                      : renderLegacyActions(product)}</TableCell>
                   </TableRow>
                 ))}</TableBody>
               </Table>
-            </TableContainer>
+            </TableScroll>
           ))}
           {rows.length > 0 && <BusinessPagination component="div" count={total ?? rows.length} page={page} rowsPerPage={limit}
             onPageChange={(_, next) => setPage(next)} onRowsPerPageChange={event => {
               setLimit(Number(event.target.value)); setPage(0);
-            }} disabled={busy} />}
-        </Stack>
+            }} disabled={busy} {...(editorial && {
+              labelRowsPerPage: t("core:pagination.rows_per_page"),
+              labelDisplayedRows: ({ from, to, count }: { from: number; to: number; count: number }) => t("core:displayed_rows", { from, to, count }),
+              getItemAriaLabel: (kind: "first" | "last" | "next" | "previous") => t("core:pagination.page_" + kind),
+            })} />}
+        </Results>
       </Skeleton>
-      {historyProduct?.business_id === businessId && (
-        <ProductHistoryDrawer key={historyProduct.id} product={historyProduct} onClose={() => setHistoryProduct(undefined)} />
+      {editor?.kind === "history" && editor.product.business_id === businessId && (
+        <ProductHistoryDrawer key={editor.product.id} product={editor.product} onClose={close} />
       )}
-      {editor?.kind === "rule"
-        ? <PriceRuleEditor businessId={businessId} source={editor.product} mode="products"
-            disabled={writing} onClose={close} onSave={async (rule, divisor) => {
-              await update.mutateAsync({ id: editor.product.id, payload: {
-                expected_version: editor.product.version, price_update_rule: rule, price_update_divisor: divisor,
-              } });
-            }} />
-        : editor && <ProductModal open businessId={businessId} initialData={editor.kind === "edit" ? editor.product : undefined}
-            isSubmitting={writing} onClose={close} onSubmit={save} />}
-    </Stack>
+      {editor?.kind === "activity" && (
+        <ConfirmDialog open closeOnEscape autoFocusCancel title={t(editor.product.is_active ? "business:confirm_deactivate_product_title" : "business:confirm_activate_product_title")}
+          message={t(editor.product.is_active ? "business:confirm_deactivate_product_message" : "business:confirm_activate_product_message")}
+          confirmText={t(editor.product.is_active ? "business:action_deactivate" : "business:action_activate")}
+          isLoading={writing} onClose={() => { if (!writing) close(); }} onConfirm={() => applyActivity(editor.product)}>
+          <Typography variant="body2" sx={{ mt: 1, fontWeight: 600, overflowWrap: "anywhere" }}>
+            {editor.product.name}
+          </Typography>
+        </ConfirmDialog>
+      )}
+      {editor?.kind === "rule" && (
+        <PriceRuleEditor businessId={businessId} source={editor.product} mode="products"
+          disabled={writing} onClose={close} onSave={async (rule, divisor) => {
+            await update.mutateAsync({ id: editor.product.id, payload: {
+              expected_version: editor.product.version, price_update_rule: rule, price_update_divisor: divisor,
+            } });
+          }} />
+      )}
+      {(editor?.kind === "create" || editor?.kind === "edit") && (
+        <ProductModal open businessId={businessId} initialData={editor.kind === "edit" ? editor.product : undefined}
+          editActivity={!editorial} isSubmitting={writing} onClose={close} onSubmit={save} />
+      )}
+    </Root>
   );
 }

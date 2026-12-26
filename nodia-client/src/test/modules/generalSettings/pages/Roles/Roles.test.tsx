@@ -1,5 +1,5 @@
 import useAuthStore from "../../../../../store/authStore";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -173,8 +173,10 @@ const mockActionsResponse = {
   },
 };
 
-const createTestQueryClient = () =>
-  new QueryClient({
+const testClients = new Set<QueryClient>();
+
+const createTestQueryClient = () => {
+  const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
         retry: false,
@@ -182,6 +184,9 @@ const createTestQueryClient = () =>
       },
     },
   });
+  testClients.add(queryClient);
+  return queryClient;
+};
 
 const renderWithClient = (ui: ReactElement) => {
   const queryClient = createTestQueryClient();
@@ -202,7 +207,15 @@ const mobile = () =>
     dispatchEvent: vi.fn(),
   }));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(async () => {
+  cleanup();
+  await Promise.all([...testClients].map(async queryClient => {
+    await queryClient.cancelQueries();
+    queryClient.clear();
+  }));
+  testClients.clear();
+  vi.restoreAllMocks();
+});
 
 describe("Roles Page", () => {
   beforeEach(() => {
@@ -231,7 +244,7 @@ describe("Roles Page", () => {
       expect(screen.getByText("Nombre")).toBeInTheDocument();
       expect(screen.getByText("Identificador")).toBeInTheDocument();
       expect(screen.getByText("Acciones asociadas")).toBeInTheDocument();
-      expect(screen.getByText("Activo")).toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Activo" })).toBeInTheDocument();
       expect(screen.getByText("Acciones")).toBeInTheDocument();
 
       expect(screen.getByText("Super Administrador")).toBeInTheDocument();
@@ -378,7 +391,7 @@ describe("Roles Page", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        /¿Está seguro de que desea desactivar el rol "admin"\?/i,
+        /¿Está seguro de que desea desactivar el rol "Super Administrador \(admin\)"\?/i,
       ),
     ).toBeInTheDocument();
 
@@ -560,7 +573,7 @@ describe("Roles Page", () => {
     expect(screen.getByText("Filtros de roles")).toBeInTheDocument();
 
     // Verify role key select has Translate (key) options
-    const roleKeyTrigger = screen.getByText(/ej: super_admin, editor, gestor/i);
+    const roleKeyTrigger = screen.getByRole("button", { name: "Identificador" });
     await user.click(roleKeyTrigger);
 
     await waitFor(() => {
@@ -579,16 +592,14 @@ describe("Roles Page", () => {
     await user.keyboard("{Escape}");
 
     // Verify actions select has Translate (key) options
-    const actionsTrigger = screen.getByText(
-      /Seleccionar acciones permitidas\.\.\./i,
-    );
+    const actionsTrigger = screen.getByRole("button", { name: "Acciones Asociadas" });
     await user.click(actionsTrigger);
 
     await waitFor(() => {
       expect(
-        screen.getByText("Crear Usuarios (users.create)"),
+        screen.getByRole("option", { name: "Crear Usuarios (users.create)" }),
       ).toBeInTheDocument();
-      expect(screen.getByText("Ver Usuarios (users.read)")).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Ver Usuarios (users.read)" })).toBeInTheDocument();
     });
   });
 
@@ -621,11 +632,11 @@ describe("Roles Page", () => {
     renderWithClient(<Roles />);
     await screen.findByText("admin");
     await user.click(screen.getByRole("button", { name: /Abrir filtros/i }));
-    await user.click(screen.getByText(/ej: super_admin, editor, gestor/i));
-    await user.click(await screen.findByText("Editor de Recursos (editor)"));
+    await user.click(screen.getByRole("button", { name: "Identificador" }));
+    await user.click(await screen.findByRole("option", { name: "Editor de Recursos (editor)" }));
     await user.keyboard("{Escape}");
-    await user.click(screen.getByText(/Seleccionar acciones permitidas/i));
-    await user.click(await screen.findByText("Ver Usuarios (users.read)"));
+    await user.click(screen.getByRole("button", { name: "Acciones Asociadas" }));
+    await user.click(await screen.findByRole("option", { name: "Ver Usuarios (users.read)" }));
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Filtrar" }));
     await waitFor(() =>
@@ -710,6 +721,7 @@ describe("Roles Page", () => {
     expect(
       screen.queryByRole("menuitem", { name: "Eliminar" }),
     ).not.toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Activar" })).not.toBeInTheDocument();
     expect(services.deleteRole).not.toHaveBeenCalled();
   });
 
@@ -731,7 +743,13 @@ describe("Roles Page", () => {
     const card = await screen.findByRole("article", { name: "super_admin" });
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(within(card).getByText("9007199254740993")).toBeVisible();
-    expect(within(card).getByText("Auditoría y Logs")).toBeVisible();
+    const summary = within(card).getByRole("button", { name: "Mostrar las 8 acciones asignadas" });
+    expect(summary).toHaveAttribute("aria-expanded", "false");
+    expect(within(card).queryByText("Auditoría y Logs (audit.logs)")).not.toBeInTheDocument();
+    summary.focus();
+    await user.keyboard("{Enter}");
+    expect(summary).toHaveAttribute("aria-expanded", "true");
+    expect(within(card).getByText("Auditoría y Logs (audit.logs)")).toBeVisible();
     await user.click(
       within(card).getByRole("button", { name: "Acciones de super_admin" }),
     );
@@ -741,7 +759,33 @@ describe("Roles Page", () => {
     await user.keyboard("{Escape}");
     await user.click(within(card).getByRole("button", { name: "Actualizar" }));
     expect(screen.getByDisplayValue("super_admin")).toHaveAttribute("readonly");
-    expect(screen.getByRole("textbox", { name: "es Español" })).toBeEnabled();
+    expect(screen.getByRole("switch", { name: "Activo" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Español" })).toBeEnabled();
+  });
+
+  it("discards both canceled assignment criteria when reopening filters", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<Roles />);
+    await screen.findByText("admin");
+
+    const trigger = screen.getByRole("button", { name: "Abrir filtros" });
+    await user.click(trigger);
+    let panel = within(screen.getByRole("dialog"));
+    await user.click(panel.getByRole("button", { name: "Identificador" }));
+    await user.click(screen.getByRole("option", { name: "Super Administrador (admin)" }));
+    await user.keyboard("{Escape}");
+    await user.click(panel.getByRole("button", { name: "Acciones Asociadas" }));
+    await user.click(screen.getByRole("option", { name: "Ver Usuarios (users.read)" }));
+    await user.keyboard("{Escape}");
+    await user.click(panel.getByRole("button", { name: "Cancelar" }));
+
+    await user.click(trigger);
+    panel = within(screen.getByRole("dialog"));
+    expect(panel.queryByText("Super Administrador (admin)")).not.toBeInTheDocument();
+    expect(panel.queryByText("Ver Usuarios (users.read)")).not.toBeInTheDocument();
+    expect(services.getRoles).not.toHaveBeenCalledWith(expect.objectContaining({
+      q: expect.objectContaining({ key_in: expect.anything() }),
+    }));
   });
 
   it("keeps cards visible and blocks controls while the next page is being fetched", async () => {

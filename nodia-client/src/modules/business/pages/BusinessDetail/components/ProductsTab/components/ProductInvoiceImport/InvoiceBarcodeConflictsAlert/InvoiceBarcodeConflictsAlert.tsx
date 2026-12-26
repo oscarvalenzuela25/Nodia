@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { AlertTitle, Box, Button, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import type { InvoiceBarcodeConflict } from "../invoiceBarcodeConflicts";
-import { BarcodeAlert, ConflictDetails, ConflictList, StickyNotice } from "./styles";
+import { BarcodeAlert, ConflictDetails, ConflictLayout, ConflictList, StickyNotice } from "./styles";
 
 interface Props {
   conflicts: readonly InvoiceBarcodeConflict[];
@@ -46,18 +46,23 @@ export default function InvoiceBarcodeConflictsAlert({ conflicts, unresolved = f
     <StickyNotice ref={noticeRef} data-visible={Boolean(first || unresolved)}>
       <Box role="status" aria-atomic="true">
         {first ? (
-          <BarcodeAlert role="presentation" severity="error" action={jumpButton(first.rowIndex)}>
-            <AlertTitle sx={{ mb: 0.25 }}>{t("title")}</AlertTitle>
-            {renderDescription(first)}
-            {remaining.length > 0 && <ConflictDetails>
-              <summary>{t("more_conflicts", { count: remaining.length })}</summary>
-              <ConflictList>
-                {remaining.map(conflict => <li key={conflict.rowIndex}>
-                  {renderDescription(conflict)}
-                  {jumpButton(conflict.rowIndex)}
-                </li>)}
-              </ConflictList>
-            </ConflictDetails>}
+          <BarcodeAlert role="presentation" severity="error">
+            <ConflictLayout>
+              <Box>
+                <AlertTitle sx={{ mb: 0.25 }}>{t("title")}</AlertTitle>
+                {renderDescription(first)}
+              </Box>
+              {jumpButton(first.rowIndex)}
+              {remaining.length > 0 && <ConflictDetails>
+                <summary>{t("more_conflicts", { count: remaining.length })}</summary>
+                <ConflictList>
+                  {remaining.map(conflict => <li key={conflict.rowIndex}>
+                    {renderDescription(conflict)}
+                    {jumpButton(conflict.rowIndex)}
+                  </li>)}
+                </ConflictList>
+              </ConflictDetails>}
+            </ConflictLayout>
           </BarcodeAlert>
         ) : unresolved && <BarcodeAlert role="presentation" severity="error">{t("unresolved")}</BarcodeAlert>}
       </Box>

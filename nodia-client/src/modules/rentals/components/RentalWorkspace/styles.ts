@@ -1,4 +1,4 @@
-import { Box, Button, Tabs } from "@mui/material";
+import { Box, Button, Tabs, Typography } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 export const WorkspaceAction = styled(Button)(({ theme }) => ({
   minHeight: 44,
@@ -17,12 +17,19 @@ export const WorkspaceHeader = styled(Box)(({ theme }) => ({
   justifyContent: "space-between",
   gap: theme.spacing(2),
   flexWrap: "wrap",
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: 12,
-  backgroundColor: theme.palette.background.paper,
-  backgroundImage: `linear-gradient(110deg, ${alpha(theme.palette.primary.main, 0.07)}, transparent 65%)`,
+  paddingBlock: theme.spacing(0, 2),
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
 }));
+
+export const WorkspaceTitle = styled(Typography)({
+  "&&": {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontWeight: 600,
+    fontSize: "clamp(1.5rem, 1.2rem + 1vw, 2.25rem)",
+    lineHeight: 1.1,
+  },
+  overflowWrap: "anywhere",
+});
 
 export const WorkspacePanelHeader = styled(Box)(({ theme }) => ({
   display: "flex",
@@ -30,6 +37,8 @@ export const WorkspacePanelHeader = styled(Box)(({ theme }) => ({
   justifyContent: "space-between",
   flexWrap: "wrap",
   gap: theme.spacing(1, 2),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  paddingBlockStart: theme.spacing(2),
   "& > h2:focus-visible": {
     outline: `2px solid ${theme.palette.primary.main}`,
     outlineOffset: 4,
@@ -41,9 +50,8 @@ export const WorkspacePanelHeader = styled(Box)(({ theme }) => ({
 
 export const WorkspaceTabs = styled(Tabs)(({ theme }) => ({
   minWidth: 0,
-  backgroundColor: theme.palette.background.paper,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: 12,
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  "& .MuiTab-root": { minHeight: 44 },
   "& .MuiTab-root.Mui-focusVisible": { outlineOffset: -3 },
   "& .MuiTab-root[aria-selected=true]": {
     backgroundColor: alpha(theme.palette.primary.main, 0.09),
@@ -54,7 +62,6 @@ export const WorkspaceTabs = styled(Tabs)(({ theme }) => ({
   "& .MuiTabs-indicator": {
     backgroundColor: "transparent",
     borderBlockEnd: `3px solid ${theme.palette.primary.main}`,
-    borderRadius: "3px 3px 0 0",
     "@media (prefers-reduced-motion: reduce)": { transition: "none" },
   },
 }));

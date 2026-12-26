@@ -27,6 +27,9 @@ describe("OpenSaleTabs", () => {
     await userEvent.keyboard("{Home}"); expect(tabs[0]).toHaveFocus();
     await userEvent.keyboard("{End}"); expect(tabs[1]).toHaveFocus();
     await userEvent.keyboard("{ArrowRight}"); expect(tabs[0]).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    expect(onSelect).toHaveBeenLastCalledWith("a", "keyboard");
+    expect(tabs[0]).toHaveFocus();
   });
   it("exposes the vertical layout and navigates with up and down arrows", async () => {
     const onSelect = vi.fn();

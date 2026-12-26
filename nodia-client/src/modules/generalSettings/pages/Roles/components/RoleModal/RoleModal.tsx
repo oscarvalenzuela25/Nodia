@@ -1,218 +1,258 @@
-import type { FC, FormEvent } from "react";
-import { useState, useMemo } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Alert, Box, Button, Typography } from "@mui/material";
+import type { FormEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Button } from "@mui/material";
+import { z } from "zod";
 import BaseModal from "../../../../../../components/BaseModal";
 import TranslationInput from "../../../../../../components/inputs/TranslationInput";
 import SelectMultipleInput from "../../../../../../components/inputs/SelectMultipleInput";
 import { useActions } from "../../../Actions";
-import type { RoleModalProps, RoleFormData } from "./types";
-import {
-  FormContainer,
-  SwitchWrapper,
-  StyledFormControlLabel,
-  StyledSwitch,
-  ModalActionsContainer,
-} from "./styles";
+import { actionName, nameWithKey } from "../../labels";
+import type { RoleModalProps } from "./types";
+import { FormContainer, StyledFormControlLabel, StyledSwitch, SwitchWrapper } from "./styles";
 
-const RoleModalInner: FC<RoleModalProps> = ({
-  open,
-  onClose,
-  onSubmit,
-  initialData,
-  availableActions = [],
-  isSubmitting = false,
-}) => {
+const editorSchema = z.object({
+  key: z.string().trim().min(1),
+  isActive: z.boolean(),
+  nameTranslations: z.object({ es: z.string(), en: z.string() }),
+  actions: z.array(z.string()),
+});
+type EditorValues = z.input<typeof editorSchema>;
+
+function restoreFocus(field: HTMLElement | null) {
+  if (field?.isConnected && field.ownerDocument.activeElement?.contains(field)) field.focus();
+}
+
+function RoleModalInner({
+  open, onClose, onExited, onSubmit, initialData, availableActions, isSubmitting = false,
+}: RoleModalProps) {
   const { t, i18n } = useTranslation(["roles", "actions", "core"]);
+  const id = useId();
+  const actionFieldId = id + "-actions";
+  const protectedHintId = id + "-protected";
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const retryDocument = useRef<Document | null>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const focusBeforeSave = useRef<HTMLElement | null>(null);
+  const saving = useRef(false);
   const isEditing = Boolean(initialData?.id);
-
-  const {
-    data: actionsResponse,
-    isLoading: isLoadingActions,
-    isFetching: isFetchingActions,
-  } = useActions({ all: true, includes: false }, { enabled: open });
-
-  const dynamicActionOptions = useMemo(() => {
-    if (actionsResponse?.data && actionsResponse.data.length > 0) {
-      return actionsResponse.data.map((act) => {
-        const keyTrans = act.translates?.find((tr) => tr.key === "key");
-        const lang = i18n.language?.startsWith("en") ? "en" : "es";
-        const altLang = lang === "en" ? "es" : "en";
-        const translated =
-          keyTrans?.[lang] ||
-          keyTrans?.[altLang] ||
-          (i18n.exists(`actions:action_names.${act.key}`)
-            ? t(`actions:action_names.${act.key}`)
-            : i18n.exists(`roles:action_names.${act.key}`)
-              ? t(`roles:action_names.${act.key}`)
-              : null);
-        const label = translated ? `${translated} (${act.key})` : act.key;
-        return {
-          value: act.key,
-          label,
-          category: act.key.split(".")[0],
-        };
-      });
-    }
-    return availableActions;
-  }, [actionsResponse, availableActions, t, i18n]);
-
-  const isBusy = isSubmitting || isLoadingActions || isFetchingActions;
-
-  const [isActive, setIsActive] = useState<boolean>(
-    initialData?.isActive ?? true,
-  );
-  const [roleKey, setRoleKey] = useState<string>(initialData?.key ?? "");
-  const [nameTranslations, setNameTranslations] = useState<
-    Record<string, string>
-  >(initialData?.nameTranslations ?? { es: "", en: "" });
-  const [actions, setActions] = useState<string[]>(initialData?.actions ?? []);
-
-  const isFormValid = roleKey.trim().length > 0;
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!isFormValid || isBusy) return;
-
-    const translates = [
-      {
-        key: "key",
-        es: nameTranslations.es?.trim() || roleKey.trim(),
-        en: nameTranslations.en?.trim() || roleKey.trim(),
+  const isProtected = initialData?.key === "super_admin";
+  const catalogue = useActions({ all: true, includes: false }, { enabled: open });
+  const { control, formState, handleSubmit, setValue } = useForm<EditorValues>({
+    resolver: zodResolver(editorSchema),
+    mode: "onChange",
+    defaultValues: {
+      key: initialData?.key ?? "",
+      isActive: initialData?.isActive ?? true,
+      nameTranslations: {
+        es: initialData?.nameTranslations?.es ?? "",
+        en: initialData?.nameTranslations?.en ?? "",
       },
-    ];
+      actions: initialData?.actions ?? [],
+    },
+  });
+  const roleKey = useWatch({ control, name: "key" });
+  const translations = useWatch({ control, name: "nameTranslations" });
+  const isSaving = isSubmitting || formState.isSubmitting;
+  const isCatalogueLoading = catalogue.isLoading || catalogue.isFetching;
+  const catalogueUnavailable = !catalogue.data;
+  const actionOptions = (catalogue.data?.data ?? []).map(action => ({
+    value: action.key,
+    label: nameWithKey(actionName(action, i18n), action.key),
+  }));
 
-    const payload: RoleFormData = {
+  useEffect(() => {
+    const document = retryDocument.current;
+    if (!document || isCatalogueLoading || isSaving) return;
+    retryDocument.current = null;
+    restoreFocus(catalogue.isError ? retryButton.current : document.getElementById(actionFieldId));
+  }, [actionFieldId, catalogue.isError, isCatalogueLoading, isSaving]);
+
+  useEffect(() => {
+    if (open && !isSaving) {
+      restoreFocus(focusBeforeSave.current);
+      focusBeforeSave.current = null;
+    }
+  }, [isSaving, open]);
+
+  const submit = handleSubmit(async (values) => {
+    await onSubmit({
       ...(initialData?.id ? { id: initialData.id } : {}),
-      isActive,
-      key: roleKey.trim().toLowerCase(),
-      nameTranslations,
-      actions,
-      translates,
-    };
+      ...values,
+      key: values.key.toLowerCase(),
+      translates: [{
+        key: "key",
+        es: values.nameTranslations.es.trim() || values.key,
+        en: values.nameTranslations.en.trim() || values.key,
+      }],
+    });
+  });
 
-    onSubmit(payload);
+  const handleFormSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSaving || saving.current || isCatalogueLoading || catalogueUnavailable) return;
+
+    const form = event.currentTarget;
+    const focused = form.ownerDocument.activeElement;
+    if (focused instanceof HTMLElement && (form.contains(focused) || focused === submitButton.current)) {
+      focusBeforeSave.current = focused;
+    }
+    saving.current = true;
+    try {
+      await submit(event);
+    } finally {
+      saving.current = false;
+    }
   };
 
-  const modalTitle = isEditing
-    ? t("roles:edit_modal_title", "Actualizar Rol")
-    : t("roles:create_modal_title", "Nuevo Rol");
+  const handleClose = () => {
+    if (!isSaving && !saving.current) onClose();
+  };
 
-  const submitButtonText = isEditing
-    ? t("roles:update_role_button", "Actualizar Rol")
-    : t("roles:create_role_button", "Crear Rol");
-
-  const modalActions = (
-    <ModalActionsContainer>
-      <Button
-        variant="contained"
-        color="error"
-        onClick={onClose}
-        disabled={isBusy}
-        sx={(theme) => ({
-          color: theme.palette.error.contrastText,
-          borderRadius: 2,
-          px: 2.5,
-        })}
-      >
-        {t("core:cancel", "Cancelar")}
-      </Button>
-      <Button
-        type="submit"
-        form="role-form"
-        variant="contained"
-        color="primary"
-        disabled={!isFormValid || isBusy}
-        sx={(theme) => ({
-          color: theme.palette.primary.contrastText,
-          borderRadius: 2,
-          px: 2.5,
-        })}
-      >
-        {submitButtonText}
-      </Button>
-    </ModalActionsContainer>
-  );
+  const catalogueStatus = isCatalogueLoading ? t("roles:form.actions_loading")
+    : catalogue.data?.data.length === 0 ? t("roles:form.actions_empty") : undefined;
 
   return (
     <BaseModal
       open={open}
-      onClose={() => {
-        if (!isBusy) onClose();
-      }}
-      title={modalTitle}
+      onClose={handleClose}
+      onExited={onExited}
+      closeDisabled={isSaving}
+      title={t(isEditing ? "roles:edit_modal_title" : "roles:create_modal_title")}
       size="sm"
-      actions={modalActions}
+      actions={(
+        <>
+          <Button variant="outlined" color="inherit" onClick={handleClose} disabled={isSaving} sx={{ minHeight: 44 }}>
+            {t("core:cancel")}
+          </Button>
+          <Button
+            ref={submitButton}
+            type="submit"
+            form={id}
+            variant="contained"
+            loading={isSaving}
+            disabled={!roleKey.trim() || isCatalogueLoading || catalogueUnavailable}
+            sx={{ minHeight: 44 }}
+          >
+            {t(isEditing ? "roles:update_role_button" : "roles:create_role_button")}
+          </Button>
+        </>
+      )}
     >
-      <FormContainer id="role-form" onSubmit={handleSubmit}>
-        <SwitchWrapper>
-          <StyledFormControlLabel
-            control={
-              <StyledSwitch
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-                name="isActive"
-                disabled={isBusy}
+      <FormContainer id={id} noValidate onSubmit={handleFormSubmit} aria-busy={isSaving}>
+        <Controller
+          name="isActive"
+          control={control}
+          render={({ field }) => (
+            <SwitchWrapper>
+              <StyledFormControlLabel
+                control={(
+                  <StyledSwitch
+                    name={field.name}
+                    checked={field.value}
+                    onChange={(event) => field.onChange(event.target.checked)}
+                    disabled={isSaving || isProtected}
+                    slotProps={{ input: { role: "switch", "aria-describedby": isProtected ? protectedHintId : undefined } }}
+                  />
+                )}
+                label={t("roles:form.active")}
+                labelPlacement="start"
               />
-            }
-            label={t("roles:form.active", "Activo")}
-            labelPlacement="start"
+              {isProtected && (
+                <Typography id={protectedHintId} variant="body2" color="text.secondary">
+                  {t("roles:protected_role")}
+                </Typography>
+              )}
+            </SwitchWrapper>
+          )}
+        />
+
+        <Controller
+          name="key"
+          control={control}
+          render={({ field, fieldState }) => (
+            <TranslationInput
+              label={t("roles:form.key")}
+              name={field.name}
+              value={field.value}
+              keyReadOnly={isProtected}
+              keyHelperText={isProtected ? t("roles:protected_key") : undefined}
+              onChangeKey={field.onChange}
+              placeholder={t("roles:form.key_placeholder")}
+              translations={translations}
+              onChangeTranslations={(next) => setValue("nameTranslations", { es: next.es ?? "", en: next.en ?? "" })}
+              sectionTitle={t("roles:form.translations_title")}
+              sectionSubtitle={t("roles:form.translations_subtitle")}
+              error={Boolean(fieldState.error)}
+              helperText={fieldState.error ? t("roles:form.key_required") : undefined}
+              required
+              autoFocus={!isEditing}
+              disabled={isSaving}
+            />
+          )}
+        />
+
+        <Box sx={{ display: "grid", gap: 1, minWidth: 0 }}>
+          <Controller
+            name="actions"
+            control={control}
+            render={({ field }) => (
+              <SelectMultipleInput
+                id={actionFieldId}
+                name={field.name}
+                label={t("roles:form.actions")}
+                options={actionOptions}
+                selectedOptions={availableActions}
+                value={field.value}
+                onChange={field.onChange}
+                placeholder={t("roles:form.actions_placeholder")}
+                searchPlaceholder={t("core:search")}
+                disabled={isSaving || isCatalogueLoading || catalogue.isError}
+                loadingOptions={isCatalogueLoading}
+                helperText={catalogueStatus ? <span role="status">{catalogueStatus}</span> : undefined}
+              />
+            )}
           />
-        </SwitchWrapper>
-
-        <TranslationInput
-          label={t("roles:form.key", "Identificador")}
-          value={roleKey}
-          keyReadOnly={initialData?.key === "super_admin"}
-          keyHelperText={
-            initialData?.key === "super_admin"
-              ? t("roles:protected_key")
-              : undefined
-          }
-          onChangeKey={setRoleKey}
-          placeholder={t("roles:form.key_placeholder", "ej: super_admin")}
-          translations={nameTranslations}
-          onChangeTranslations={setNameTranslations}
-          sectionTitle={t(
-            "roles:form.translations_title",
-            "Traducciones del Identificador",
+          {catalogue.isError && (
+            <Alert severity="error" sx={{ "& .MuiAlert-message": { minWidth: 0 } }}>
+              <div>{t("roles:form.actions_error")}</div>
+              <Button
+                ref={retryButton}
+                size="small"
+                aria-label={t("roles:form.actions_retry")}
+                disabled={isSaving || isCatalogueLoading}
+                onClick={(event) => {
+                  const document = event.currentTarget.ownerDocument;
+                  if (document.activeElement === event.currentTarget) retryDocument.current = document;
+                  void catalogue.refetch();
+                }}
+                sx={{ minHeight: 44 }}
+              >
+                {t("core:retry")}
+              </Button>
+            </Alert>
           )}
-          sectionSubtitle={t(
-            "roles:form.translations_subtitle",
-            "Define cómo se mostrará el nombre del rol en cada idioma.",
-          )}
-          required
-          autoFocus={!isEditing}
-          disabled={isBusy}
-        />
-
-        <SelectMultipleInput
-          label={t("roles:form.actions", "Acciones Asociadas")}
-          options={dynamicActionOptions}
-          value={actions}
-          onChange={setActions}
-          placeholder={t(
-            "roles:form.actions_placeholder",
-            "Seleccionar acciones permitidas...",
-          )}
-          searchPlaceholder={t("core:search", "Buscar...")}
-          disabled={isBusy}
-        />
+        </Box>
       </FormContainer>
     </BaseModal>
   );
-};
+}
 
-const RoleModal: FC<RoleModalProps> = (props) => {
-  const { open, initialData } = props;
-  if (!open) return null;
-
+export default function RoleModal(props: RoleModalProps) {
+  const { open, initialData, onExited } = props;
+  const [hasExited, setHasExited] = useState(!open);
+  if (open && hasExited) setHasExited(false);
+  if (!open && hasExited) return null;
   return (
     <RoleModalInner
       key={initialData?.id ?? initialData?.key ?? "create-new-role"}
       {...props}
+      onExited={() => {
+        setHasExited(true);
+        onExited?.();
+      }}
     />
   );
-};
-
-export default RoleModal;
+}

@@ -32,25 +32,37 @@ export type MobileCardLinkAction = Omit<MobileCardAction, "onClick"> & {
 };
 type Props = {
   title: string;
+  subtitle?: string;
+  titleComponent?: "h2" | "h3";
   accessibleTitle?: string;
   status?: ReactNode;
   fields: { key: string; label: string; value: ReactNode; fullWidth?: boolean }[];
   actions?: (MobileCardAction | MobileCardLinkAction)[];
   actionsTriggerId?: string;
+  actionsTrigger?: ReactNode;
+  actionsMenuSx?: SxProps<Theme>;
   leadingAction?: ReactNode;
   primaryAction?: MobileCardAction;
+  primaryActionId?: string;
+  primaryActionLoading?: boolean;
   disabled?: boolean;
   sx?: SxProps<Theme>;
 };
 export default function MobileRecordCard({
   title,
+  subtitle,
+  titleComponent = "h3",
   accessibleTitle,
   status,
   fields,
   actions = [],
   actionsTriggerId,
+  actionsTrigger,
+  actionsMenuSx,
   leadingAction,
   primaryAction,
+  primaryActionId,
+  primaryActionLoading,
   disabled = false,
   sx,
 }: Props) {
@@ -72,20 +84,27 @@ export default function MobileRecordCard({
         {leadingAction}
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography
-            component="h3"
+            component={titleComponent}
             variant="body1"
             aria-label={accessibleTitle}
             sx={{ fontWeight: 600, overflowWrap: "anywhere" }}
           >
             {title}
           </Typography>
+          {subtitle && (
+            <Typography id={`${id}-subtitle`} variant="body2" sx={{ color: "text.secondary", overflowWrap: "anywhere" }}>
+              {subtitle}
+            </Typography>
+          )}
           {status && <Box sx={{ mt: 0.5 }}>{status}</Box>}
         </Box>
-        {actions.length > 0 && (
+        {actionsTrigger ?? (actions.length > 0 && (
           <IconButton
             id={actionsTriggerId}
             aria-label={t("layout:mobile_cards.actions", { name: accessibleTitle ?? title })}
+            aria-describedby={subtitle ? `${id}-subtitle` : undefined}
             aria-haspopup="menu"
+            aria-expanded={anchor ? true : undefined}
             aria-controls={anchor ? id : undefined}
             disabled={disabled}
             onClick={(event) => setAnchor(event.currentTarget)}
@@ -93,7 +112,7 @@ export default function MobileRecordCard({
           >
             <MoreVertOutlined />
           </IconButton>
-        )}
+        ))}
       </Box>
       <FieldGrid>
         {fields.map((field) => (
@@ -123,8 +142,11 @@ export default function MobileRecordCard({
       </FieldGrid>
       {primaryAction && (
         <Button
+          id={primaryActionId}
           fullWidth
+          aria-describedby={subtitle ? `${id}-subtitle` : undefined}
           disabled={disabled || primaryAction.disabled}
+          loading={primaryActionLoading}
           startIcon={primaryAction.icon ?? <ArrowOutwardOutlined />}
           onClick={() => {
             if (!disabled && !primaryAction.disabled) primaryAction.onClick();
@@ -139,6 +161,7 @@ export default function MobileRecordCard({
         anchorEl={anchor}
         open={Boolean(anchor)}
         onClose={() => setAnchor(null)}
+        slotProps={actionsMenuSx ? { paper: { sx: actionsMenuSx } } : undefined}
       >
         {actions.map((action) => {
           const actionDisabled = disabled || action.disabled;

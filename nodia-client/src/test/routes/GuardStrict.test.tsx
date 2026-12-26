@@ -211,7 +211,7 @@ describe("GuardStrict", () => {
     const adapter = vi.fn(async (config: InternalAxiosRequestConfig) =>
       response(config, {
         roles: ["admin"],
-        actions: ["ai:manage"],
+        actions: [{ key: "ai:manage", translates: [] }],
         modules: [],
       }),
     );

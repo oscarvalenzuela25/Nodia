@@ -13,6 +13,7 @@ import {
   type StudyCalendarImportPlan,
   type StudyCalendarImportResult,
 } from "../../infrastructure/studyCalendarImport";
+import { CalendarHeading } from "../StudyCalendar/styles";
 import { Actions, ActivityList, Body, CopyFallback, Heading, ImportDrawer, PasteField, PreviewDay, ReviewContent, Summary, Tools } from "./styles";
 
 type Props = {
@@ -43,8 +44,8 @@ export function StudyCalendarImportDrawer({ open, onClose, ...props }: Props) {
   return <ImportDrawer anchor="right" open={open} onClose={close}
     slotProps={{ paper: { role: "dialog", "aria-modal": true, "aria-labelledby": titleId } }}>
     <Heading>
-      <Typography id={titleId} variant="h6" component="h2">{t("title")}</Typography>
-      <IconButton aria-label={t("core:close")} onClick={close} disabled={props.isBusy}><CloseOutlined /></IconButton>
+      <CalendarHeading id={titleId} variant="h6" component="h2">{t("title")}</CalendarHeading>
+      <IconButton autoFocus aria-label={t("core:close")} onClick={close} disabled={props.isBusy}><CloseOutlined /></IconButton>
     </Heading>
     <ImportEditor {...props} onClose={close} />
   </ImportDrawer>;
@@ -159,9 +160,9 @@ function ImportEditor({
       )}>{t("uncertain")}</Alert>}
       {review ? <ReviewContent aria-labelledby={reviewTitleId}>
         <Summary>
-          <Typography id={reviewTitleId} ref={reviewTitle} variant="h6" component="h3" tabIndex={-1}>
+          <CalendarHeading id={reviewTitleId} ref={reviewTitle} variant="h6" component="h3" tabIndex={-1}>
             {review.plan.title}
-          </Typography>
+          </CalendarHeading>
           <Typography variant="body2" color="text.secondary">
             {t(preparedDayCount === review.dayCount ? "review_day_count" : "review_summary",
               { count: review.dayCount, prepared: preparedDayCount })}

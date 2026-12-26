@@ -6,5 +6,6 @@ export interface SyncModelsModalProps {
   isOperational?: boolean;
   mode?: string;
   onClose: () => void;
+  onExited?: () => void;
   onSuccess?: () => void;
 }

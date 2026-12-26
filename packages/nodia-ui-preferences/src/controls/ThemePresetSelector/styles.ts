@@ -6,6 +6,7 @@ export const Trigger = styled(Button)(({ theme }) => ({
   height: 44,
   padding: theme.spacing(1.25),
   color: theme.palette.text.primary,
+  borderRadius: theme.shape.borderRadius,
   flexShrink: 0,
   gap: theme.spacing(1),
   textTransform: "none",

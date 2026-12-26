@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -364,7 +364,7 @@ describe("SyncModelsModal Component", () => {
     });
   });
 
-  it("renders select all and deselect all as contained buttons", async () => {
+  it("renders select all and deselect all as secondary catalog actions", async () => {
     renderWithClient(
       <SyncModelsModal
         open={true}
@@ -381,9 +381,9 @@ describe("SyncModelsModal Component", () => {
     const selectAllBtn = screen.getByRole("button", { name: "Seleccionar todos" });
     const deselectAllBtn = screen.getByRole("button", { name: "Deseleccionar todos" });
 
-    expect(selectAllBtn).toHaveClass("MuiButton-contained");
+    expect(selectAllBtn).toHaveClass("MuiButton-outlined");
     expect(selectAllBtn).toHaveClass("MuiButton-colorPrimary");
-    expect(deselectAllBtn).toHaveClass("MuiButton-contained");
+    expect(deselectAllBtn).toHaveClass("MuiButton-outlined");
     expect(deselectAllBtn).toHaveClass("MuiButton-colorPrimary");
   });
 
@@ -626,6 +626,82 @@ describe("SyncModelsModal Component", () => {
     renderWithClient(<SyncModelsModal open provider={mockProvider} isOperational onClose={() => {}} />);
     await screen.findByText("El proveedor no devolvió modelos disponibles.");
     expect(screen.getByRole("button", { name: "Guardar Modelos" })).toBeDisabled();
+  });
+
+  it("keeps focus and Escape in the dialog when a discovery retry returns an empty catalog", async () => {
+    vi.mocked(aiServices.syncAiProviderModels)
+      .mockRejectedValueOnce(new Error("Fixture discovery failure"))
+      .mockResolvedValueOnce({ models: [] });
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    renderWithClient(<SyncModelsModal open provider={mockProvider} isOperational onClose={onClose} />);
+    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
+    const empty = await screen.findByText("El proveedor no devolvió modelos disponibles.");
+    await waitFor(() => expect(empty.closest('[role="status"]')).toHaveFocus());
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("requires explicitly resolving a historical OCR assignment before saving a replacement", async () => {
+    const user = userEvent.setup();
+    const provider: AiProviderEntity = {
+      ...mockProvider,
+      default_mode: "api_key",
+      fields: {
+        api_key: { selected_model: "retired-primary", ocr_model: "retired-ocr" },
+        agentic: { selected_model: "separate-agentic" },
+      },
+    };
+    renderWithClient(<SyncModelsModal open mode="api_key" provider={provider} isOperational onClose={vi.fn()} />);
+    await screen.findByText(/retired-primary/);
+    expect(screen.getByText(/retired-ocr/)).toBeVisible();
+    const dialog = screen.getByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: /seleccionar modelo por defecto/i }));
+    await user.click(screen.getByRole("option", { name: /3\.8 Flash/ }));
+    const save = within(dialog).getByRole("button", { name: "Guardar Modelos" });
+    expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription(/asignación de OCR/i);
+    expect(aiServices.updateAiProvider).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Quitar la asignación de OCR guardada" }));
+    await user.click(save);
+    await waitFor(() => expect(aiServices.updateAiProvider).toHaveBeenCalledOnce());
+    const payload = vi.mocked(aiServices.updateAiProvider).mock.calls[0][1];
+    expect(payload.fields).toMatchObject({
+      api_key: { selected_model: "gemini-flash", ocr_model: null, ocr_focus_model: null },
+    });
+    expect(payload.fields).not.toHaveProperty("agentic");
+  });
+
+  it("uses the discovered Codex effort on the exact model and preserves a separate OCR preference", async () => {
+    const user = userEvent.setup();
+    const main = { id: "fixture-codex-exact", name: "Exact Codex model", supportedReasoningEfforts: ["medium", "high"] };
+    const ocr = { id: "fixture-codex-ocr", name: "Independent OCR model", supportedReasoningEfforts: ["low"] };
+    vi.mocked(aiServices.syncAiProviderModels).mockResolvedValue({ models: [main, ocr] });
+    renderWithClient(<SyncModelsModal open mode="agentic" provider={{
+      ...mockProvider,
+      key: "openai",
+      default_mode: "agentic",
+      fields: {
+        agentic: { available_models: [main, ocr], selected_model: main.id, ocr_model: ocr.id, thinking_level: "low" },
+        api_key: { selected_model: "separate-api-model" },
+      },
+    }} isOperational onClose={vi.fn()} />);
+    const reasoning = await screen.findByRole("button", { name: /razonamiento.*Exact Codex model/i });
+    await user.click(reasoning);
+    expect(screen.queryByRole("option", { name: "Low" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Medium" }));
+    await user.click(screen.getByRole("button", { name: "Guardar Modelos" }));
+    await waitFor(() => expect(aiServices.updateAiProvider).toHaveBeenCalledOnce());
+    const payload = vi.mocked(aiServices.updateAiProvider).mock.calls[0][1];
+    expect(payload.fields).toMatchObject({
+      agentic: {
+        selected_model: main.id,
+        ocr_model: ocr.id,
+        thinking_level: "medium",
+        thinking_levels: { [main.id]: "medium", [ocr.id]: "low" },
+      },
+    });
+    expect(payload.fields).not.toHaveProperty("api_key");
   });
 
   it("admits one pending save and ignores its old UI callbacks after changing connection", async () => {

@@ -8,7 +8,21 @@ export const FormContainer = styled("form")(({ theme }) => ({
   minWidth: 0,
   "& label, & .MuiGrid-root, & .MuiFormControl-root": { minWidth: 0 },
   "& label": { overflowWrap: "anywhere" },
+  ...(theme.editorial && {
+    '& input[type="number"], & input[name="stock"]': { fontVariantNumeric: "tabular-nums" },
+  }),
   [theme.breakpoints.down("sm")]: { "& .MuiButton-root": { minHeight: 44, whiteSpace: "normal", overflowWrap: "anywhere" } },
+}));
+
+export const ProductFormHeading = styled("h3")(({ theme }) => ({
+  margin: 0,
+  paddingBlockStart: theme.spacing(1.5),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  color: theme.palette.text.primary,
+  fontFamily: "var(--nodia-editorial-display)",
+  fontSize: "1.25rem",
+  fontWeight: 600,
+  lineHeight: 1.2,
 }));
 
 export const SwitchWrapper = styled(Box)(({ theme }) => {
@@ -21,7 +35,7 @@ export const SwitchWrapper = styled(Box)(({ theme }) => {
     justifyContent: "space-between",
     padding: theme.spacing(1, 1.5),
     borderRadius:
-      typeof theme.shape.borderRadius === "number"
+      theme.editorial ? 0 : typeof theme.shape.borderRadius === "number"
         ? theme.shape.borderRadius * 1.5
         : 8,
     backgroundColor:
@@ -66,4 +80,5 @@ export const ModalActionsContainer = styled(Box)(({ theme }) => ({
   justifyContent: "flex-end",
   gap: theme.spacing(2),
   width: "100%",
+  ...(theme.editorial && { "& button": { minHeight: 44 } }),
 }));

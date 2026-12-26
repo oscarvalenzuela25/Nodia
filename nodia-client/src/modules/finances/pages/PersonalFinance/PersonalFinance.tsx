@@ -2,6 +2,7 @@ import { FinanceOwnerContext } from "../../infrastructure/FinanceOwnerContext";
 import UserScopeSelect from "../../../../components/UserScopeSelect";
 import useAuthStore from "../../../../store/authStore";
 import useGeneralSettingsStore from "../../../../store/generalSettings/generalSettingsStore";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import {
   useState,
   useCallback,
@@ -15,8 +16,8 @@ import { useSearchParams } from "react-router";
 import { Box, Tab, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
-import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import FinanceOverview from "../../components/FinanceOverview";
+import { FinanceFilterLabelsProvider } from "../../components/FinanceFilters";
 import FinanceResourceTab from "../../components/FinanceResourceTab";
 import { useFinanceBusy } from "../../infrastructure/useServices";
 import type { FinanceQuery, FinanceResource } from "../../types";
@@ -25,7 +26,6 @@ import {
   PageHeader,
   PageTitle,
   OwnerControl,
-  PageTitleContainer,
   PageStack,
 } from "./styles";
 
@@ -88,91 +88,92 @@ export const FinancePageContent = ({
   };
 
   return (
-    <PageStack>
-      <PageHeader>
-        <PageTitleContainer>
-          <AccountBalanceWalletOutlinedIcon color="primary" fontSize="large" />
-          <PageTitle variant="h1">{t("finance:title")}</PageTitle>
-        </PageTitleContainer>
-        {ownerControl && <OwnerControl>{ownerControl}</OwnerControl>}
-      </PageHeader>
-      {mobile ? (
-        <SelectSingleInput
-          label={t("finance:section")}
-          value={tab}
-          options={TABS.map((value) => ({
-            value,
-            label: t(TAB_LABELS[value]),
-          }))}
-          onChange={(value) => {
-            const next = TABS.find((item) => item === value);
-            if (next) changeTab(undefined, next);
-          }}
-          disabled={busy}
-          clearable={false}
-          autoFocusSearch={false}
-          fullWidth
-        />
-      ) : (
-        <FinanceTabs
-          value={tab}
-          onChange={changeTab}
-          variant="scrollable"
-          scrollButtons="auto"
-          allowScrollButtonsMobile
-          aria-label={t("finance:title")}
-        >
-          {TABS.map((value) => (
-            <Tab
-              key={value}
-              value={value}
-              label={t(TAB_LABELS[value])}
+    <EditorialThemeProvider>
+      <FinanceFilterLabelsProvider>
+        <PageStack>
+          <PageHeader>
+            <PageTitle variant="h1">{t("finance:title")}</PageTitle>
+            {ownerControl && <OwnerControl>{ownerControl}</OwnerControl>}
+          </PageHeader>
+          {mobile ? (
+            <SelectSingleInput
+              label={t("finance:section")}
+              value={tab}
+              options={TABS.map((value) => ({
+                value,
+                label: t(TAB_LABELS[value]),
+              }))}
+              onChange={(value) => {
+                const next = TABS.find((item) => item === value);
+                if (next) changeTab(undefined, next);
+              }}
               disabled={busy}
-              id={`finance-tab-${value}`}
-              aria-controls={`finance-panel-${value}`}
+              clearable={false}
+              autoFocusSearch={false}
+              fullWidth
             />
-          ))}
-        </FinanceTabs>
-      )}
-      <Box
-        ref={panelRef}
-        tabIndex={-1}
-        sx={(theme) => ({
-          minWidth: 0,
-          "&:focus-visible": {
-            outline: `2px solid ${theme.palette.primary.main}`,
-            outlineOffset: 3,
-          },
-        })}
-        role="tabpanel"
-        id={`finance-panel-${tab}`}
-        aria-labelledby={mobile ? undefined : `finance-tab-${tab}`}
-        aria-label={mobile ? t(TAB_LABELS[tab]) : undefined}
-      >
-        {tab === "general" ? (
-          <FinanceOverview
-            query={queries.general}
-            onQueryChange={updateQuery}
-            onViewMovements={(query) => {
-              if (busy) return;
-              focusMovementsOnOpen.current = true;
-              setQueries((previous) => ({
-                ...previous,
-                movements: { ...query, page: 1, limit: 10 },
-              }));
-              changeTab(undefined, "movements");
-            }}
-          />
-        ) : (
-          <FinanceResourceTab
-            key={tab}
-            resource={tab}
-            query={queries[tab]}
-            onQueryChange={updateQuery}
-          />
-        )}
-      </Box>
-    </PageStack>
+          ) : (
+            <FinanceTabs
+              value={tab}
+              onChange={changeTab}
+              variant="scrollable"
+              scrollButtons="auto"
+              allowScrollButtonsMobile
+              aria-label={t("finance:title")}
+            >
+              {TABS.map((value) => (
+                <Tab
+                  key={value}
+                  value={value}
+                  label={t(TAB_LABELS[value])}
+                  disabled={busy}
+                  id={`finance-tab-${value}`}
+                  aria-controls={`finance-panel-${value}`}
+                />
+              ))}
+            </FinanceTabs>
+          )}
+          <Box
+            ref={panelRef}
+            tabIndex={-1}
+            sx={(theme) => ({
+              minWidth: 0,
+              "&:focus-visible": {
+                outline: `2px solid ${theme.palette.primary.main}`,
+                outlineOffset: 3,
+              },
+            })}
+            role={mobile ? "region" : "tabpanel"}
+            id={`finance-panel-${tab}`}
+            aria-labelledby={mobile ? undefined : `finance-tab-${tab}`}
+            aria-label={mobile ? t(TAB_LABELS[tab]) : undefined}
+          >
+            {tab === "general" ? (
+              <FinanceOverview
+                query={queries.general}
+                onQueryChange={updateQuery}
+                onViewMovements={(query) => {
+                  if (busy) return;
+                  focusMovementsOnOpen.current = true;
+                  setQueries((previous) => ({
+                    ...previous,
+                    movements: { ...query, page: 1, limit: 10 },
+                  }));
+                  changeTab(undefined, "movements");
+                }}
+              />
+            ) : (
+              <FinanceResourceTab
+                key={tab}
+                resource={tab}
+                query={queries[tab]}
+                onQueryChange={updateQuery}
+              />
+            )}
+          </Box>
+        </PageStack>
+      </FinanceFilterLabelsProvider>
+    </EditorialThemeProvider>
   );
 };
 

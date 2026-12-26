@@ -4,7 +4,7 @@ import { alpha, styled } from "@mui/material/styles";
 export const SwitchWrapper = styled(Box)(({ theme }) => ({
   display: "flex",
   padding: theme.spacing(1, 1.5),
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
   border: `1px solid ${theme.palette.divider}`,
   background: alpha(theme.palette.text.primary, 0.025),
 }));

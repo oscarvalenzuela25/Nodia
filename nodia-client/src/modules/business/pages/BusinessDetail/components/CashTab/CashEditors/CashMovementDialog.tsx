@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { Alert, Box, Button, IconButton, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Tooltip, Typography } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
@@ -22,6 +22,7 @@ import {
   useCashMutation,
 } from "../../../../../infrastructure/useCashServices";
 import { CashActiveField, CashCategoryFields, CashTextField } from "./CashEditorFields";
+import { CashMutationFeedback } from "./CashMutationFeedback";
 import {
   categoryFields,
   changedFields,
@@ -30,7 +31,8 @@ import {
   type CategoryFields,
   type MovementFields,
 } from "./fields";
-import { CategoryPickerRow, EditorForm } from "./styles";
+import { EditorForm, QuickCategoryButton } from "./styles";
+import { useCashCommandFocus } from "./useCashCommandFocus";
 
 export type ManualCashMovement = Extract<CashMovement, { source: "manual" }>;
 
@@ -98,6 +100,7 @@ export function CashMovementDialog({ scope, editor, onClose, disabled = false }:
   const quickLocked = category.busy || category.pending;
   const currentMutation = quickOpen ? category : movement;
   const locked = currentMutation.busy || currentMutation.pending;
+  const rememberFocus = useCashCommandFocus(currentMutation.busy);
   const conflict = isCashVersionConflict(movement.outcome);
 
   const candidates = new Map(
@@ -164,6 +167,7 @@ export function CashMovementDialog({ scope, editor, onClose, disabled = false }:
 
   const saveCategory = async (fields: CategoryFields) => {
     if (quickLocked || disabled) return;
+    rememberFocus();
     acceptCategory(await category.submit({ operation: "category_create", fields }));
   };
 
@@ -181,6 +185,7 @@ export function CashMovementDialog({ scope, editor, onClose, disabled = false }:
       movementForm.setError("category_id", { message: "business:cash.category_selection_invalid" });
       return;
     }
+    rememberFocus();
     if (base) {
       const changes = changedFields(fields, toFields(base));
       acceptMovement(
@@ -234,7 +239,7 @@ export function CashMovementDialog({ scope, editor, onClose, disabled = false }:
       disableEscapeKeyDown={locked}
       actions={
         <>
-          <Button variant="outlined" onClick={handleClose} disabled={locked}>
+          <Button variant="outlined" onClick={handleClose} disabled={locked} sx={{ minHeight: 44 }}>
             {t("core:cancel")}
           </Button>
           <Button
@@ -242,7 +247,9 @@ export function CashMovementDialog({ scope, editor, onClose, disabled = false }:
             type={currentMutation.pending ? "button" : "submit"}
             form={formId}
             disabled={disableSubmit}
+            sx={{ minHeight: 44 }}
             onClick={currentMutation.pending ? () => {
+              rememberFocus();
               if (quickOpen) void category.retry().then(acceptCategory);
               else void movement.retry().then(acceptMovement);
             } : undefined}
@@ -252,6 +259,7 @@ export function CashMovementDialog({ scope, editor, onClose, disabled = false }:
         </>
       }
     >
+      <CashMutationFeedback outcome={currentMutation.outcome} operationLabel={t(title)} />
       {quickOpen ? (
         <>
           <EditorForm
@@ -324,67 +332,59 @@ export function CashMovementDialog({ scope, editor, onClose, disabled = false }:
                 <strong>{t(`business:cash.${type}`)}</strong>
               </Typography>
             )}
-            <CategoryPickerRow>
-              <Controller
-                control={movementForm.control}
-                name="category_id"
-                render={({ field, fieldState }) => (
-                  <SelectSingleInput
-                    id={categoryId}
-                    label={t("business:cash.category")}
-                    value={field.value || null}
-                    onChange={(value) => {
-                      setPicked(candidates.get(value ?? ""));
-                      field.onChange(value ?? "");
-                    }}
-                    options={categoryOptions}
-                    onSearchChange={changeSearch}
-                    onLoadMore={() => {
-                      void options.fetchNextPage();
-                    }}
-                    hasMore={options.hasNextPage}
-                    loadingOptions={options.isFetching}
-                    disabled={movementDisabled}
-                    required
-                    error={
-                      !!fieldState.error ||
-                      (!!selectedId && !selected.isFetching && !canSaveCategory)
-                    }
-                    helperText={
-                      fieldState.error?.message
-                        ? t(fieldState.error.message)
-                        : selectedId && !selected.isFetching && !canSaveCategory
-                          ? t("business:cash.review_selection_changed")
-                          : undefined
-                    }
-                  />
-                )}
-              />
-              <Tooltip title={t("business:cash.category_add")}>
-                <span>
-                  <IconButton
-                    aria-label={t("business:cash.category_add")}
-                    color="primary"
-                    size="small"
-                    disabled={movementDisabled}
-                    onClick={() => {
-                      categoryForm.reset(emptyCategory);
-                      setQuickOpen(true);
-                    }}
-                    sx={{
-                      mt: "26px",
-                      width: 44,
-                      height: 44,
-                      border: 1,
-                      borderColor: "divider",
-                      borderRadius: 2,
-                    }}
-                  >
-                    <AddOutlined />
-                  </IconButton>
-                </span>
-              </Tooltip>
-            </CategoryPickerRow>
+            <Controller
+              control={movementForm.control}
+              name="category_id"
+              render={({ field, fieldState }) => (
+                <SelectSingleInput
+                  id={categoryId}
+                  label={t("business:cash.category")}
+                  value={field.value || null}
+                  onChange={(value) => {
+                    setPicked(candidates.get(value ?? ""));
+                    field.onChange(value ?? "");
+                  }}
+                  options={categoryOptions}
+                  onSearchChange={changeSearch}
+                  onLoadMore={() => {
+                    void options.fetchNextPage();
+                  }}
+                  hasMore={options.hasNextPage}
+                  loadingOptions={options.isFetching}
+                  disabled={movementDisabled}
+                  required
+                  fullSizeClear
+                  controlAdornment={
+                    <Tooltip title={t("business:cash.category_add")}>
+                      <span>
+                        <QuickCategoryButton
+                          aria-label={t("business:cash.category_add")}
+                          color="primary"
+                          disabled={movementDisabled || options.isFetching}
+                          onClick={() => {
+                            categoryForm.reset(emptyCategory);
+                            setQuickOpen(true);
+                          }}
+                        >
+                          <AddOutlined />
+                        </QuickCategoryButton>
+                      </span>
+                    </Tooltip>
+                  }
+                  error={
+                    !!fieldState.error ||
+                    (!!selectedId && !selected.isFetching && !canSaveCategory)
+                  }
+                  helperText={
+                    fieldState.error?.message
+                      ? t(fieldState.error.message)
+                      : selectedId && !selected.isFetching && !canSaveCategory
+                        ? t("business:cash.review_selection_changed")
+                        : undefined
+                  }
+                />
+              )}
+            />
             <QueryErrorAlert
               isError={!disabled && (options.isError || selected.isError)}
               isFetching={options.isFetching || selected.isFetching}

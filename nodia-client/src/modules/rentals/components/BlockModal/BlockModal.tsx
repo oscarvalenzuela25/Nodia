@@ -1,6 +1,6 @@
 import DateTimeInput from "../../../../components/inputs/DateTimeInput";
 import { useId } from "react";
-import { Alert, Button } from "@mui/material";
+import { Alert, Button, Typography } from "@mui/material";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
@@ -15,7 +15,7 @@ import RentalActiveSwitch from "../RentalActiveSwitch";
 import RentalIntentReview from "../RentalIntentReview";
 import { useBookingSubmit } from "../ReservationModal/hooks/useBookingSubmit";
 import { blockSchema, type BlockForm } from "./schema";
-import { FormContainer, ModalActions } from "./styles";
+import { FormContainer, IntervalFields, ModalActions } from "./styles";
 export type BlockModalProps = {
   property: RentalProperty;
   open: boolean;
@@ -105,36 +105,58 @@ export default function BlockModal({
             {t("rental:load_error")}
           </Alert>
         )}
-        <Alert severity="info">
+        <Typography variant="body2" color="text.secondary">
           {t("rental:block_explanation", { timezone: property.timezone })}
-        </Alert>
-        {(["starts_at", "ends_at", "reason", "notes"] as const).map((name) => (
-          <Controller
-            name={name}
-            key={name}
-            control={control}
-            render={({ field }) => {
-              const Input = name.endsWith("_at") ? DateTimeInput : TextInput;
-              return (
-                <Input
+        </Typography>
+        <Controller
+          name="reason"
+          control={control}
+          render={({ field }) => (
+            <TextInput
+              {...field}
+              fullWidth
+              label={t("rental:reason")}
+              disabled={disabled}
+              error={Boolean(errors.reason)}
+              helperText={errors.reason?.message ? t(errors.reason.message) : undefined}
+            />
+          )}
+        />
+        <IntervalFields>
+          {(["starts_at", "ends_at"] as const).map((name) => (
+            <Controller
+              name={name}
+              key={name}
+              control={control}
+              render={({ field }) => (
+                <DateTimeInput
                   {...field}
                   fullWidth
                   timezone={property.timezone}
                   label={t(`rental:${name}`)}
-                  multiline={name === "notes"}
-                  disabled={
-                    disabled ||
-                    (!property.is_active && active && name.endsWith("_at"))
-                  }
-                  error={!!errors[name]}
-                  helperText={
-                    errors[name]?.message ? t(errors[name].message) : undefined
-                  }
+                  disabled={disabled || (!property.is_active && active)}
+                  error={Boolean(errors[name])}
+                  helperText={errors[name]?.message ? t(errors[name].message) : undefined}
                 />
-              );
-            }}
-          />
-        ))}
+              )}
+            />
+          ))}
+        </IntervalFields>
+        <Controller
+          name="notes"
+          control={control}
+          render={({ field }) => (
+            <TextInput
+              {...field}
+              fullWidth
+              multiline
+              label={t("rental:notes")}
+              disabled={disabled}
+              error={Boolean(errors.notes)}
+              helperText={errors.notes?.message ? t(errors.notes.message) : undefined}
+            />
+          )}
+        />
         <Controller
           name="is_active"
           control={control}

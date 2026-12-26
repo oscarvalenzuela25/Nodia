@@ -3,6 +3,7 @@ import type { BusinessCollaborator } from "../../../../infrastructure/types";
 export interface BusinessCollaboratorModalProps {
   open: boolean;
   onClose: () => void;
+  onExited?: () => void;
   businessId: string;
   businessName: string;
   initialCollaborators?: BusinessCollaborator[];

@@ -11,13 +11,17 @@ describe("PublicCvTopbar", () => {
   it("keeps the active downloads menu readable to assistive technology", async () => {
     const user = userEvent.setup();
     const download = vi.fn();
-    render(
+    function Reader() {
+      const [busy, setBusy] = useState(false);
+      return (
       <div data-public-cv>
-        <PublicCvTopbar language="en" dark={false} toggleTheme={vi.fn()} busy={false}
-          template="professional" changeTemplate={vi.fn()} download={download}
+        <PublicCvTopbar language="en" dark={false} toggleTheme={vi.fn()} busy={busy}
+          template="professional" changeTemplate={vi.fn()} download={format => { download(format); setBusy(true); }}
           background="sage" changeBackground={vi.fn()} textSize={100} changeTextSize={vi.fn()} />
-      </div>,
-    );
+      </div>
+      );
+    }
+    render(<Reader />);
 
     const trigger = screen.getByRole("button", { name: "Download" });
     await user.click(trigger);
@@ -27,6 +31,10 @@ describe("PublicCvTopbar", () => {
     await user.keyboard("{Enter}");
     await user.keyboard("{ArrowDown}{Enter}");
     expect(download).toHaveBeenCalledExactlyOnceWith("md");
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(screen.queryByRole("menu", { name: "Download formats" })).not.toBeInTheDocument();
   });
 
   it("changes background, typeface and text size independently through keyboard-operable controls", async () => {
@@ -77,6 +85,33 @@ describe("PublicCvTopbar", () => {
     expect(increase).toBeDisabled();
     expect(typeface).toHaveTextContent("Classic");
     expect(background).toHaveTextContent("Ocean Breeze");
+  });
+
+  it("keeps the language switch focused and blocks repeat activation while loading", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    function Reader() {
+      const [busy, setBusy] = useState(false);
+      return <>
+        <PublicCvTopbar language={busy ? "es" : "en"} dark={false} toggleTheme={vi.fn()} busy={busy}
+          template="editorial" changeTemplate={vi.fn()} download={vi.fn()}
+          background="mist" changeBackground={vi.fn()} textSize={100} changeTextSize={vi.fn()}
+          languageSwitch={() => { onChange(); setBusy(true); }} />
+        <button onClick={() => setBusy(false)}>Finish loading</button>
+      </>;
+    }
+    render(<Reader />);
+
+    const language = screen.getByRole("switch", { name: "English language" });
+    language.focus();
+    await user.keyboard(" ");
+    expect(language).toHaveFocus();
+    expect(language).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Enter}");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Finish loading" }));
+    expect(language).toHaveAttribute("aria-checked", "true");
+    expect(language).not.toHaveAttribute("aria-disabled");
   });
 
   it("restores reader and catalog preferences and falls back to Mist for an unknown ID", () => {

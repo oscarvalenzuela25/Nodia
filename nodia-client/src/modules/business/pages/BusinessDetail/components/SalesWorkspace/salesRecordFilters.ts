@@ -7,6 +7,7 @@ export const SALES_RECORD_PAYMENT_METHODS = [...POS_PAYMENT_METHODS, "other"] as
 type SalesRecordPaymentMethod = (typeof SALES_RECORD_PAYMENT_METHODS)[number];
 export interface SalesRecordFilters { status: SaleStatus | null; paymentMethod: SalesRecordPaymentMethod | null; from: string; through: string }
 export const emptySalesRecordFilters = (): SalesRecordFilters => ({ status: null, paymentMethod: null, from: "", through: "" });
+export const salesRecordsRegionId = (businessId: string) => `sales-records-${businessId}`;
 export const isSalesRecordStatus = (value: unknown): value is SaleStatus => SALES_RECORD_STATUSES.some((status) => status === value);
 export const isSalesRecordPaymentMethod = (value: unknown): value is SalesRecordPaymentMethod => SALES_RECORD_PAYMENT_METHODS.some((method) => method === value);
 

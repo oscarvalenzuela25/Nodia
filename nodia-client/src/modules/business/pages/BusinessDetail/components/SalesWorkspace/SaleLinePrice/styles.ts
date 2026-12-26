@@ -14,9 +14,14 @@ export const PriceEditor = styled(Box)(({ theme }) => ({
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1),
   padding: theme.spacing(1.25),
-  border: `1px solid ${alpha(theme.palette.primary.main, .32)}`,
-  borderRadius: theme.spacing(1.25),
-  backgroundColor: theme.palette.background.paper,
+  ...(theme.editorial ? {
+    paddingInline: 0,
+    borderBlockStart: `1px solid ${theme.palette.divider}`,
+  } : {
+    border: `1px solid ${alpha(theme.palette.primary.main, .32)}`,
+    borderRadius: theme.spacing(1.25),
+    backgroundColor: theme.palette.background.paper,
+  }),
   "@container (min-width: 42rem)": {
     "[data-enlarged='false'] &": { gridTemplateColumns: "minmax(0, 9rem) minmax(0, 1fr)" },
   },
@@ -40,7 +45,7 @@ export const PriceSaveAction = styled(Button)(({ theme }) => ({
   paddingInline: theme.spacing(1.25),
   lineHeight: 1.3,
   overflowWrap: "anywhere",
-  "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+  "&.Mui-focusVisible": { outline: `2px solid ${theme.editorial ? theme.palette.text.primary : theme.palette.primary.main}`, outlineOffset: 2 },
 }));
 
 export const EditPriceAction = styled(IconButton)({ minWidth: 44, minHeight: 44, flexShrink: 0 });

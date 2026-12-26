@@ -1,337 +1,284 @@
-import type { FC } from "react";
-import { useEffect, useState } from "react";
-import { Box, Button, Typography, Alert, Tooltip, CircularProgress } from "@mui/material";
-import { alpha } from "@mui/material/styles";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import RefreshIcon from "@mui/icons-material/Refresh";
-import BrokenImageIcon from "@mui/icons-material/BrokenImage";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Alert, Box, Button, CircularProgress, LinearProgress, Typography } from "@mui/material";
+import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
+import DownloadOutlined from "@mui/icons-material/DownloadOutlined";
+import OpenInNewOutlined from "@mui/icons-material/OpenInNewOutlined";
+import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
+import { isAxiosError } from "axios";
 import { Skeleton } from "boneyard-js/react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 
-import BaseModal from "../../../../../../../../components/BaseModal";
-import { getInvoiceViewUrl } from "../../../../../../infrastructure/services";
+import { canUseDemoMarketData, demoStorageErrorKey } from "../../../../../../../../demo/demoQuerySync";
+import EditorialThemeProvider from "../../../../../../../../providers/EditorialThemeProvider";
+import useAuthStore, { hasValidatedSession } from "../../../../../../../../store/authStore";
 import { getDemoInvoiceAttachment } from "../../../../../../infrastructure/demoBusinessAccountingReads";
-import { demoStorageErrorKey } from "../../../../../../../../demo/demoQuerySync";
+import { getInvoiceViewUrl } from "../../../../../../infrastructure/services";
 import type { InvoiceEntity } from "../../../../../../infrastructure/types";
+import { PreviewActions, PreviewContent, PreviewIdentity, PreviewModal, PreviewSurface } from "./styles";
 
-interface InvoicePreviewModalProps {
+interface PreviewDialogProps {
   open: boolean;
   onClose: () => void;
+  onExited?: () => void;
+}
+
+interface InvoicePreviewModalProps extends PreviewDialogProps {
   invoice: InvoiceEntity | null;
 }
 
-export const InvoicePreviewModal: FC<InvoicePreviewModalProps> = ({
-  open,
-  onClose,
-  invoice,
-}) => {
+type PreviewFile = { url: string; type: "pdf" | "image"; name: string };
+
+interface AttachmentPreviewProps extends PreviewDialogProps {
+  code?: string | null;
+  file?: PreviewFile;
+  name?: string;
+  loading: boolean;
+  fetching: boolean;
+  readError: boolean;
+  missing: boolean;
+  onRetry?: () => Promise<{ isError: boolean }>;
+  actions?: (busy: boolean) => ReactNode;
+}
+
+const errorLayout = {
+  minWidth: 0,
+  overflowWrap: "anywhere",
+  flexWrap: { xs: "wrap", sm: "nowrap" },
+  "& .MuiAlert-action": { p: 0, ml: { xs: 0, sm: "auto" }, width: { xs: "100%", sm: "auto" } },
+};
+
+function AttachmentPreview({
+  open, onClose, onExited, code, file, name, loading, fetching, readError, missing, onRetry, actions,
+}: AttachmentPreviewProps) {
   const { t } = useTranslation(["business", "core"]);
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const [imageStatus, setImageStatus] = useState<{ url: string; attempt: number; ready: boolean }>();
+  const retryOrigin = useRef<{ source: HTMLButtonElement; readError: boolean } | null>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const previewRegion = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["invoice-view-url", invoice?.id],
-    queryFn: () => getInvoiceViewUrl(invoice!.id),
-    enabled: Boolean(open && invoice?.id && invoice?.path_storage),
-    staleTime: 10 * 60 * 1000,
-  });
+  const currentImage = imageStatus && imageStatus.url === file?.url && imageStatus.attempt === attempt ? imageStatus : undefined;
+  const imageError = Boolean(currentImage?.ready === false);
+  const error = readError || imageError;
+  const busy = fetching || retrying;
+  const imageLoading = file?.type === "image" && !currentImage;
 
-  const imageLoading = Boolean(
-    data?.url && loadedUrl !== data.url && failedUrl !== data.url
-  );
-  const imageError = Boolean(data?.url && failedUrl === data.url);
+  useLayoutEffect(() => {
+    const recovery = retryOrigin.current;
+    if (!recovery || recovery.readError !== readError || busy || loading || !open) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = (error ? retryButton.current : null) ?? previewRegion.current;
+      if (!target) return;
+      retryOrigin.current = null;
+      const { source } = recovery;
+      const { activeElement } = source.ownerDocument;
+      if (activeElement === source || activeElement?.contains(target)) target.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [attempt, busy, error, loading, open, readError]);
 
-  const handleCopyPath = async () => {
-    if (!invoice?.path_storage) return;
+  const retry = async (source: HTMLButtonElement) => {
+    if (!onRetry || busy) return;
+    const restoreFocus = source.ownerDocument.activeElement === source;
+    setRetrying(true);
     try {
-      await navigator.clipboard.writeText(invoice.path_storage);
-      sileo.success({
-        title: t("business:invoice_path_copied_toast"),
-        description: invoice.path_storage,
-      });
-    } catch {
-      // ignore
+      const result = await onRetry();
+      if (restoreFocus) retryOrigin.current = { source, readError: result.isError };
+      setAttempt((value) => value + 1);
+    } finally {
+      setRetrying(false);
     }
   };
 
-  const isPdf = Boolean(
-    invoice?.path_storage?.toLowerCase().endsWith(".pdf") ||
-      data?.url?.toLowerCase().includes(".pdf")
-  );
-
-  const modalSubtitle = invoice?.path_storage
-    ? invoice.path_storage.split("/").pop() || invoice.path_storage
-    : undefined;
-
-  const modalActions = (
-    <Box sx={{ display: "flex", flexDirection: { xs: "column-reverse", sm: "row" }, alignItems: { xs: "stretch", sm: "center" }, gap: 1.5, width: "100%", justifyContent: "space-between" }}>
-      <Tooltip title={t("business:invoice_copy_path_tooltip")}>
-        <Button
-          size="small"
-          variant="outlined"
-          startIcon={<ContentCopyIcon fontSize="small" />}
-          onClick={handleCopyPath}
-          disabled={!invoice?.path_storage}
-          data-testid="preview-copy-path-btn"
-        >
-          {t("business:invoice_path")}
-        </Button>
-      </Tooltip>
-
-      <Box sx={{ display: "flex", flexDirection: { xs: "column-reverse", sm: "row" }, alignItems: { xs: "stretch", sm: "center" }, gap: 1 }}>
-        {data?.url && (
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<OpenInNewIcon fontSize="small" />}
-            onClick={() => window.open(data.url, "_blank", "noopener,noreferrer")}
-            data-testid="preview-open-new-tab-btn"
-          >
-            {t("business:invoice_open_new_tab")}
-          </Button>
-        )}
-        <Button variant="contained" size="small" onClick={onClose} data-testid="preview-close-btn">
-          {t("core:close")}
-        </Button>
-      </Box>
-    </Box>
-  );
-
   return (
-    <BaseModal
-      open={open}
-      onClose={onClose}
-      title={t("business:invoice_preview_title")}
-      size="lg"
-      actions={modalActions}
-    >
-      <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
-        <Typography variant="subtitle2">{t("business:invoice_code")}: {invoice?.code || "-"}</Typography>
-        {modalSubtitle && <Typography variant="body2" color="text.secondary">{modalSubtitle}</Typography>}
-      </Box>
-      <Box sx={{ minHeight: { xs: "min(240px, 35svh)", sm: 320 }, width: "100%", position: "relative" }}>
-        {isLoading && (
-          <Skeleton
-            loading={isLoading}
-            fallback={
-              <Box
-                data-testid="preview-skeleton-loader"
-                sx={{
-                  width: "100%",
-                  height: { xs: 350, sm: 500, md: 580 },
-                  borderRadius: 2,
-                  backgroundColor: (theme) =>
-                    theme.palette.mode === "dark"
-                      ? alpha(theme.palette.background.paper, 0.4)
-                      : alpha(theme.palette.grey[200], 0.6),
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Typography variant="body2" color="text.secondary">
-                  {t("core:loading")}
-                </Typography>
-              </Box>
-            }
-          >
-            <Box
-              data-testid="preview-skeleton-loader"
-              sx={{
-                width: "100%",
-                height: { xs: 350, sm: 500, md: 580 },
-                borderRadius: 2,
-                backgroundColor: (theme) =>
-                  theme.palette.mode === "dark"
-                    ? alpha(theme.palette.background.paper, 0.4)
-                    : alpha(theme.palette.grey[200], 0.6),
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Typography variant="body2" color="text.secondary">
-                {t("core:loading")}
-              </Typography>
-            </Box>
-          </Skeleton>
+    <EditorialThemeProvider>
+      <PreviewModal
+        open={open}
+        onClose={onClose}
+        onExited={onExited}
+        title={t("business:invoice_preview_title")}
+        size="lg"
+        actions={
+          <PreviewActions>
+            {actions?.(busy)}
+            <Button variant="contained" onClick={onClose} data-testid="preview-close-btn">
+              {t("core:close")}
+            </Button>
+          </PreviewActions>
+        }
+      >
+        {(code !== undefined || name) && (
+          <PreviewIdentity>
+            {code !== undefined && <Typography variant="body1" sx={{ fontWeight: 600 }}>
+              {t("business:invoice_code")}: {code || "-"}
+            </Typography>}
+            {name && <Typography variant="body2" color="text.secondary">{name}</Typography>}
+          </PreviewIdentity>
         )}
 
-        {isError && !isLoading && (
-          <Box sx={{ py: 4, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
-            <Alert
-              severity="error"
-              sx={{ width: "100%", minWidth: 0, flexWrap: { xs: "wrap", sm: "nowrap" }, "& .MuiAlert-action": { width: { xs: "100%", sm: "auto" }, margin: { xs: 0, sm: undefined }, padding: { xs: 0, sm: undefined } } }}
-              action={
-                <Button
-                  color="inherit"
-                  size="small"
-                  sx={{ minHeight: { xs: 44, sm: undefined }, width: { xs: "100%", sm: "auto" } }}
-                  startIcon={<RefreshIcon />}
-                  onClick={() => refetch()}
-                >
-                  {t("core:retry")}
-                </Button>
-              }
-            >
-              {t("business:invoice_preview_error")}
+        <PreviewContent ref={previewRegion} tabIndex={-1} role="region"
+          aria-label={t("business:invoice_view_file_column")} aria-busy={busy || loading || imageLoading}>
+          {loading ? (
+            <Skeleton loading fallback={
+              <PreviewSurface data-testid="preview-skeleton-loader" aria-busy>
+                <Typography color="text.secondary" variant="body2" role="status">{t("business:invoice_preview_loading")}</Typography>
+              </PreviewSurface>
+            }>
+              <PreviewSurface />
+            </Skeleton>
+          ) : error ? (
+            <Alert severity="error" sx={errorLayout} data-testid={imageError ? "preview-image-error" : undefined}
+              action={onRetry && <Button ref={retryButton} color="inherit" startIcon={<RefreshOutlined />} disabled={busy}
+                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                onClick={(event) => { void retry(event.currentTarget); }}>
+                {t("core:retry")}
+              </Button>}>
+              {t(imageError ? "business:invoice_preview_empty_file_title" : "business:invoice_preview_error")}
             </Alert>
-          </Box>
-        )}
-
-        {!isLoading && !isError && data?.url && (
-          <Box sx={{ width: "100%", display: "flex", justifyContent: "center" }}>
-            {isPdf ? (
-              <Box
-                component="iframe"
-                src={data.url}
-                title={invoice?.code || t("business:invoice_without_code")}
-                data-testid="preview-iframe"
-                sx={{
-                  width: "100%",
-                  height: { xs: 400, sm: 520, md: 620 },
-                  border: (theme) => `1px solid ${theme.palette.divider}`,
-                  borderRadius: 2,
-                  backgroundColor: "background.paper",
-                }}
-              />
-            ) : (
-              <Box
-                sx={{
-                  width: "100%",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  p: 1.5,
-                  borderRadius: 2,
-                  border: (theme) => `1px solid ${theme.palette.divider}`,
-                  backgroundColor: (theme) =>
-                    theme.palette.mode === "dark"
-                      ? alpha(theme.palette.background.paper, 0.5)
-                      : alpha(theme.palette.grey[100], 0.7),
-                  minHeight: 320,
-                  maxHeight: { xs: 420, sm: 550, md: 650 },
-                  overflow: "auto",
-                  position: "relative",
-                }}
-              >
-                {imageLoading && !imageError && (
-                  <Box
-                    sx={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: 1.5,
-                      py: 6,
-                    }}
-                    data-testid="preview-image-spinner"
-                  >
-                    <CircularProgress size={32} />
-                    <Typography variant="caption" color="text.secondary">
-                      {t("core:loading")}
-                    </Typography>
-                  </Box>
-                )}
-
-                {imageError && (
-                  <Box
-                    sx={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: 1.5,
-                      py: 4,
-                      px: 2,
-                      textAlign: "center",
-                    }}
-                    data-testid="preview-image-error"
-                  >
-                    <BrokenImageIcon sx={{ fontSize: 48, color: "text.disabled" }} />
-                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-                      {t("business:invoice_preview_empty_file_title")}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ maxWidth: 400 }}>
-                      {t("business:invoice_preview_empty_file_desc")}
-                    </Typography>
-                  </Box>
-                )}
-
-                <Box
-                  component="img"
-                  src={data.url}
-                  alt={invoice?.code || t("business:invoice_without_code")}
-                  data-testid="preview-image"
-                  onLoad={() => setLoadedUrl(data.url)}
-                  onError={() => setFailedUrl(data.url)}
-                  sx={{
-                    maxWidth: "100%",
-                    maxHeight: { xs: 400, sm: 520, md: 620 },
-                    objectFit: "contain",
-                    borderRadius: 1,
-                    display: imageLoading || imageError ? "none" : "block",
-                  }}
-                />
-              </Box>
-            )}
-          </Box>
-        )}
-      </Box>
-    </BaseModal>
+          ) : missing ? (
+            <Alert severity="info">{t("business:invoice_preview_no_attachment")}</Alert>
+          ) : file ? (
+            <PreviewSurface>
+              {busy && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0 }} />}
+              {file.type === "pdf" ? (
+                <iframe key={attempt} src={file.url} title={file.name} referrerPolicy="no-referrer" data-testid="preview-iframe" />
+              ) : (
+                <>
+                  {imageLoading && <Box role="status" data-testid="preview-image-spinner" sx={{ display: "grid", justifyItems: "center", gap: 1, py: 3 }}>
+                    <CircularProgress size={24} aria-hidden />
+                    <Typography variant="body2" color="text.secondary">{t("business:invoice_preview_loading")}</Typography>
+                  </Box>}
+                  <Box component="img" key={attempt} src={file.url} alt={file.name} referrerPolicy="no-referrer"
+                    data-testid="preview-image" sx={{ display: imageLoading ? "none" : "block" }}
+                    onLoad={() => setImageStatus({ url: file.url, attempt, ready: true })}
+                    onError={() => setImageStatus({ url: file.url, attempt, ready: false })} />
+                </>
+              )}
+            </PreviewSurface>
+          ) : null}
+        </PreviewContent>
+      </PreviewModal>
+    </EditorialThemeProvider>
   );
-};
+}
+
+export function InvoicePreviewModal({ invoice, ...dialog }: InvoicePreviewModalProps) {
+  const { open } = dialog;
+  const { t } = useTranslation(["business", "core"]);
+  const actorId = useAuthStore((state) => state.user?.id);
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const hasSession = useAuthStore(hasValidatedSession) && Boolean(actorId);
+  const invoiceId = invoice?.id;
+  const path = invoice?.path_storage;
+  const key = ["invoice-view-url", actorId, sessionVersion, invoice?.business_id, invoiceId, path] as const;
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async ({ signal }) => {
+      if (!invoiceId || !path) return null;
+      const data = await getInvoiceViewUrl(invoiceId, { signal, expectedAuthSessionVersion: sessionVersion });
+      if (typeof data?.url !== "string" || !data.url.trim() || data.path_storage !== path) {
+        throw new Error("Invalid invoice attachment reference");
+      }
+      const url = new URL(data.url, document.baseURI);
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Invalid invoice attachment URL");
+      return data.url;
+    },
+    enabled: Boolean(open && hasSession && invoiceId && path),
+    staleTime: 10 * 60 * 1000,
+  });
+
+  const denied = !hasSession ||
+    (isAxiosError(query.error) && [401, 403, 404].includes(query.error.response?.status ?? 0));
+  const readError = denied || query.isError;
+  const filename = !denied && path ? path.split("/").pop() || path : undefined;
+  const url = !readError && query.data ? query.data : undefined;
+  const file: PreviewFile | undefined = filename && path && url ? {
+    url,
+    name: filename,
+    type: path.toLowerCase().endsWith(".pdf") ? "pdf" : "image",
+  } : undefined;
+  const handleCopyPath = async () => {
+    if (!path || denied) return;
+    try {
+      await navigator.clipboard.writeText(path);
+      sileo.success({ title: t("business:invoice_path_copied_toast"), description: path });
+    } catch {
+      sileo.error({ title: t("business:invoice_path_copy_error_toast") });
+    }
+  };
+
+  return <AttachmentPreview {...dialog} key={JSON.stringify(key)}
+    code={!denied && invoice ? invoice.code : undefined} name={filename} file={file}
+    loading={hasSession && query.isLoading} fetching={query.isFetching} readError={readError} missing={!path}
+    onRetry={hasSession && path ? () => query.refetch({ cancelRefetch: false }) : undefined}
+    actions={(busy) => <>
+      {filename && <Button variant="outlined" startIcon={<ContentCopyOutlined />} onClick={handleCopyPath}
+        disabled={busy} data-testid="preview-copy-path-btn">
+        {t("business:invoice_copy_path")}
+      </Button>}
+      {url && <Button variant="outlined" startIcon={<OpenInNewOutlined />} disabled={busy}
+        onClick={() => window.open(url, "_blank", "noopener,noreferrer")} data-testid="preview-open-new-tab-btn">
+        {t("business:invoice_open_new_tab")}
+      </Button>}
+    </>}
+  />;
+}
 
 export default InvoicePreviewModal;
 
-export function DemoInvoicePreview({ businessId, invoice, onClose }: {
+export function DemoInvoicePreview({ businessId, invoice, open = true, ...dialog }: Omit<PreviewDialogProps, "open"> & {
   businessId: string;
-  invoice: InvoiceEntity;
-  onClose: () => void;
+  invoice: Pick<InvoiceEntity, "id"> & Partial<Pick<InvoiceEntity, "code">>;
+  open?: boolean;
 }) {
   const { t } = useTranslation(["business", "core"]);
-  const [preview, setPreview] = useState<{ blob: Blob; url: string }>();
-  const [failedUrl, setFailedUrl] = useState<string>();
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const canRead = useAuthStore(canUseDemoMarketData);
+  const key = ["demo", "invoice-attachment", sessionVersion, businessId, invoice.id] as const;
   const query = useQuery({
-    queryKey: ["demo", "invoice-attachment", businessId, invoice.id],
+    queryKey: key,
     queryFn: async ({ signal }) => (await getDemoInvoiceAttachment(businessId, invoice.id, signal)) ?? null,
+    enabled: open && canRead,
     networkMode: "always",
     retry: false,
     meta: { errorNotification: "handled-locally" },
   });
-  const attachment = query.data;
+  const attachment = canRead && !query.isError ? query.data : undefined;
   const blob = attachment?.bytes;
+  const [preview, setPreview] = useState<{ blob: Blob; url: string }>();
   const url = blob && preview?.blob === blob ? preview.url : undefined;
-  const isImage = blob?.type.startsWith("image/");
+
   useEffect(() => {
     if (!blob) return;
     const nextUrl = URL.createObjectURL(blob);
     const task = window.setTimeout(() => setPreview({ blob, url: nextUrl }), 0);
     return () => { window.clearTimeout(task); URL.revokeObjectURL(nextUrl); };
   }, [blob]);
+
   useEffect(() => {
     if (!query.error) return;
-    const key = demoStorageErrorKey(query.error);
-    if (key) sileo.error({ title: t(key) });
+    const errorKey = demoStorageErrorKey(query.error);
+    if (errorKey) sileo.error({ title: t(errorKey) });
   }, [query.error, t]);
 
-  const actions = <Box sx={{ display: "flex", flexDirection: { xs: "column", sm: "row" }, gap: 1, width: { xs: "100%", sm: "auto" } }}>
-    {url && attachment && <Button variant="outlined" component="a" href={url} download={attachment.name}>{t("business:invoice_download_file")}</Button>}
-    <Button variant="contained" onClick={onClose}>{t("core:close")}</Button>
-  </Box>;
-  return <BaseModal open onClose={onClose} title={t("business:invoice_preview_title")} size="lg" actions={actions}>
-    <Skeleton loading={query.isLoading}>
-      <Box sx={{ minHeight: 80, display: "grid", gap: 2, overflowWrap: "anywhere" }}>
-        {attachment && <Typography variant="body2">{attachment.name}</Typography>}
-        {(query.isError || attachment === null || Boolean(url && failedUrl === url)) && <Alert severity="error" action={query.isError &&
-          <Button onClick={() => { void query.refetch(); }} disabled={query.isFetching} color="inherit">{t("core:retry")}</Button>}>
-          {t("business:invoice_preview_error")}
-        </Alert>}
-        {isImage && url && failedUrl !== url && <Box component="img" src={url} alt={attachment?.name ?? ""} onError={() => setFailedUrl(url)}
-          sx={{ display: "block", objectFit: "contain", maxWidth: "100%", maxHeight: { xs: "45svh", sm: "60svh" }, mx: "auto" }} />}
-      </Box>
-    </Skeleton>
-  </BaseModal>;
+  const file: PreviewFile | undefined = attachment && blob && url ? {
+    url,
+    name: attachment.name,
+    type: blob.type === "application/pdf" ? "pdf" : "image",
+  } : undefined;
+
+  return <AttachmentPreview {...dialog} open={open} key={JSON.stringify(key)}
+    code={canRead ? invoice.code : undefined} name={attachment?.name} file={file}
+    loading={query.isLoading || Boolean(attachment && !file)}
+    fetching={query.isFetching} readError={!canRead || query.isError} missing={attachment === null}
+    onRetry={canRead ? () => query.refetch({ cancelRefetch: false }) : undefined}
+    actions={(busy) => file && <Button variant="outlined" component="a" startIcon={<DownloadOutlined />}
+      disabled={busy} href={busy ? undefined : file.url} download={file.name}>
+      {t("business:invoice_download_file")}
+    </Button>}
+  />;
 }

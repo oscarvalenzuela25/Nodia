@@ -6,6 +6,7 @@ import { BUSINESS_ROUTE, isDemoBusinessSegment } from "../modules/business/const
 import { PERSONAL_FINANCE_ROUTE } from "../modules/finances/constants/routes";
 import { NODIA_CV_ROUTE } from "../modules/nodiaCv/constants/routes";
 import { RENTAL_RESERVATIONS_ROUTE } from "../modules/rentals/constants/routes";
+import EditorialThemeProvider from "../providers/EditorialThemeProvider";
 import { DEMO_DESTINATIONS, isDemoPreviewEnabled, type DemoDestination } from "./demoPolicy";
 import { demoLoginState } from "./loginReturnPath";
 import { lazyWithRetry } from "./lazyRoute";
@@ -19,13 +20,15 @@ const DemoRentalReservations = lazyWithRetry<LocalPageProps>(() => import("../mo
 const DemoBusiness = lazyWithRetry<LocalPageProps>(() => import("../modules/business/pages/DemoBusiness"));
 
 function VisitorPage({ destination, loginState }: LocalPageProps & { destination: DemoDestination }) {
-  switch (destination.path) {
-    case NODIA_CV_ROUTE: return <DemoCvProfiles loginState={loginState} />;
-    case PERSONAL_FINANCE_ROUTE: return <DemoPersonalFinance loginState={loginState} />;
-    case RENTAL_RESERVATIONS_ROUTE: return <DemoRentalReservations loginState={loginState} />;
-    case BUSINESS_ROUTE: return <DemoBusiness loginState={loginState} />;
-    default: return <DemoRoutePreview destination={destination} loginState={loginState} />;
+  if (destination.localDemo) {
+    switch (destination.path) {
+      case NODIA_CV_ROUTE: return <EditorialThemeProvider><DemoCvProfiles loginState={loginState} /></EditorialThemeProvider>;
+      case PERSONAL_FINANCE_ROUTE: return <DemoPersonalFinance loginState={loginState} />;
+      case RENTAL_RESERVATIONS_ROUTE: return <DemoRentalReservations loginState={loginState} />;
+      case BUSINESS_ROUTE: return <DemoBusiness loginState={loginState} />;
+    }
   }
+  return <DemoRoutePreview destination={destination} loginState={loginState} />;
 }
 
 export default function DemoRoute({ path, children }: PropsWithChildren<{ path: string }>) {

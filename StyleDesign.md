@@ -10,6 +10,11 @@ Client. La fase de Ecommerce queda aplazada y se aplica el
 [contrato visual de la vitrina](docs/features/nodia-ecommerce/implementation/storefront-design.md)
 y de su administración.
 
+Las guías de [DB](nodia-db/StyleDesign.md),
+[Client](nodia-client/StyleDesign.md) y
+[UI](packages/nodia-ui-preferences/StyleDesign.md) indican cómo aplicar esta
+referencia en cada destino.
+
 ## Preparar la intervención
 
 1. Abrir la ruta y sus variantes desde la acción habitual del producto.
@@ -34,18 +39,38 @@ y de su administración.
 | Jerarquía | Alinear título, dato inicial y acción por su borde común. Usar la zona de mayor ancho para la tarea frecuente y el espacio secundario para acciones de apoyo. Un fondo de trabajo continuo y divisores de 1 px bastan para agrupar la mayoría de las secciones. |
 | Tipografía editorial | Barlow Semi Condensed 600 en títulos e IBM Plex Sans 400/500/600 en cuerpo y acciones donde se active la tipografía editorial. Usar el ámbito [compartido](packages/nodia-ui-preferences/src/theme/typography.ts) y la escala del producto. Aplicar fuentes locales con fallback de métricas compatibles. Mantener marca, código y documentos en sus familias propias. |
 | Paleta | Resolver fondo, panel, texto, divisor, selección, foco y estados desde el preset y el modo activos. Usar `primary.contrastText` sobre el acento y reservar los colores semánticos para su estado. Añadir texto, icono o forma cuando el color comunique una diferencia. |
-| Controles | Partir de las variantes y primitivas de cada aplicación. El radio de 0,15 rem del Portafolio guía los controles rectangulares donde aplique. Usar iconos Material Outlined, alineados con sus etiquetas. Reservar elevación para capas y controles flotantes. |
+| Controles | Usar las variantes del tema MUI. Los controles y superficies del inventario editorial tienen radio de 0. Los diálogos usan un borde fino del tema. La esquina corta de 0,15 rem de Portafolio sigue siendo una referencia para elementos decorativos. Usar iconos Material Outlined alineados con su etiqueta. Reservar elevación para capas y controles flotantes. |
 | Datos densos | Alinear importes y conteos comparables con cifras tabulares. Mantener etiquetas y nombres completos consultables al recortar. Usar separadores, espacio y columnas para guiar la lectura de las tablas. |
 | Contenido y movimiento | Incluir texto, imágenes y adornos cuando orienten, expliquen o permitan actuar. Dar prioridad al contenido y al estado de la interfaz. Mantener dimensiones al interactuar y respetar la preferencia de movimiento reducido. |
 
-Tomar [los tokens de preferencias](packages/nodia-ui-preferences/src/theme/)
-para los consumidores de ese paquete. Activar variantes editoriales por
-aplicación o superficie. Revisar también los portales de menús y diálogos al
-ajustar el tema. Si cambia un token compartido, verificar todos sus consumidores.
+## Tema MUI y paquete compartido
 
-En Nodia DB y Client la barra superior protege idioma, paleta y modo.
-Conservar su ubicación, orden, aspecto, tamaño, menús, foco y persistencia
-en cada host. Verificar que cambiar paleta conserva modo y que cambiar
+1. En cada frontend MUI, crear una guía local que enlace esta referencia y
+   documente el punto de composición del tema y su alcance. Enlazarla desde
+   el AGENTS de la aplicación. Hacerlo al incorporar el proyecto o al abrir
+   su adopción editorial.
+2. Consumir la [fábrica MUI y los controles de
+   @nodia/ui-preferences](packages/nodia-ui-preferences/README.md). Definir
+   los estilos comunes por componente MUI en el tema según el
+   [inventario editorial](packages/nodia-ui-preferences/StyleDesign.md#inventario-mui-editorial).
+   Usar las variantes semánticas de MUI y reservar los estilos del módulo
+   para layout y necesidades del recorrido.
+3. Activar la configuración editorial en la aplicación o superficie que
+   adopta el diseño con `createNodiaTheme` y la opción `{ editorial: true }`.
+   DB la usa en su tema. Client la adopta por bloques del Plan 125. Incluir
+   portales de menús y diálogos al comprobar el alcance de la configuración.
+4. Compartir en UI las piezas que tengan un contrato reutilizable entre
+   aplicaciones. El paquete mantiene presentación, tema, tokens y la API
+   común de cada control. La aplicación conecta sus traducciones, estado y
+   acciones de producto.
+5. Ante un cambio compartido, reinstalar el paquete conforme a los lockfiles
+   y verificar DB y Client. Comparar estilos computados, variantes, estados,
+   teclado y tamaños en las superficies donde se usan.
+
+En Nodia DB y Client la barra superior protege los disparadores de idioma
+y paleta, sus menús, opciones y muestras, y el interruptor de modo.
+Conservar su ubicación, orden, aspecto, tamaño, foco y persistencia en
+cada host. Verificar que cambiar paleta conserva modo y que cambiar
 modo conserva paleta. El idioma pertenece a cada origen y se comparten
 paleta y modo según el [ADR-131](docs/architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md).
 
@@ -55,9 +80,12 @@ paleta y modo según el [ADR-131](docs/architecture/decisions/ADR-131-nodia-db-s
   Alinear iconos y adornos. Conservar los valores y el borrador cuando falle
   el guardado. Mantener el tamaño de los controles al mostrar progreso.
 - **Botones y listas.** Dar prioridad a una acción por contexto. Usar
-  nombres accesibles para acciones de icono. Distinguir selección, foco,
-  bloqueo y espera. Conservar los IDs al filtrar o paginar. Respetar los
-  objetivos táctiles de cada producto y comprobar 44 px donde apliquen.
+  la variante rellena para la acción principal, contorno para la secundaria
+  y texto para la terciaria, según el contrato del producto. Conservar la
+  forma funcional de botones de icono, interruptores, asas y conectores.
+  Usar nombres accesibles, distinguir selección, foco, bloqueo y espera y
+  conservar los IDs al filtrar o paginar. Respetar los objetivos táctiles de
+  cada producto y comprobar 44 px donde apliquen.
 - **Capas.** Alinear título, contenido y acciones. Dar al cuerpo el
   desplazamiento principal de la capa. En diálogos modales y drawers
   temporales, probar foco inicial, contención y devolución al cerrar.

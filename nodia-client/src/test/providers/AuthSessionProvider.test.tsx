@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { flushSync } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sileo } from "sileo";
 import AuthSessionProvider from "../../providers/AuthSessionProvider";
@@ -85,15 +86,17 @@ describe("AuthSessionProvider", () => {
     expect(restoreSession).toHaveBeenCalledOnce();
   });
 
-  it("notifies once after the user retries and session validation succeeds", async () => {
+  it.each([false, true])("restores focus and notifies once after validation retry (deferred: %s)", async (deferAdmission) => {
     const session = { token: "jwt", expiresAt: Date.now() + 900_000, user: { id: "42", name: "Oscar" } };
     useAuthStore.getState().login(session);
     useAuthStore.getState().setSessionStatus("unavailable");
     let finish!: (value: typeof session) => void;
     vi.mocked(restoreSession).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-    render(<AuthSessionProvider><div>Application</div></AuthSessionProvider>);
+    render(<AuthSessionProvider editorialRecovery deferAdmission={deferAdmission}><div data-page-content tabIndex={-1}>Application</div></AuthSessionProvider>);
 
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    const retry = screen.getByRole("button", { name: "Reintentar" });
+    retry.focus();
+    fireEvent.click(retry);
     expect(restoreSession).toHaveBeenCalledOnce();
     expect(sileo.success).not.toHaveBeenCalled();
     expect(screen.queryByText("Application")).not.toBeInTheDocument();
@@ -105,7 +108,49 @@ describe("AuthSessionProvider", () => {
 
     expect(screen.getByText("Application")).toBeInTheDocument();
     expect(sileo.success).toHaveBeenCalledExactlyOnceWith({ title: i18n.t("auth:session_restored") });
+    expect(screen.getByText("Application")).toHaveFocus();
     expect(sileo.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps a deferred Home mount out of the session update and never retains a different actor", () => {
+    const session = { token: "fixture", expiresAt: Date.now() + 900_000, user: { id: "42", name: "First actor" } };
+    useAuthStore.getState().login(session);
+    useAuthStore.getState().setSessionStatus("unavailable");
+    render(<AuthSessionProvider deferAdmission><input aria-label="Home draft" defaultValue="" /></AuthSessionProvider>);
+
+    act(() => {
+      flushSync(() => useAuthStore.getState().login(session));
+      expect(screen.queryByRole("textbox", { name: "Home draft" })).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toBeInTheDocument();
+    });
+
+    const first = screen.getByRole("textbox", { name: "Home draft" });
+    fireEvent.change(first, { target: { value: "Unsent draft" } });
+    act(() => useAuthStore.getState().setSessionStatus("unavailable"));
+    expect(first).toHaveValue("Unsent draft");
+    expect(first.closest("[inert]")).not.toBeNull();
+
+    act(() => {
+      flushSync(() => useAuthStore.getState().login({ ...session, user: { id: "43", name: "Second actor" } }));
+      expect(first.isConnected).toBe(false);
+      expect(screen.queryByRole("textbox", { name: "Home draft" })).not.toBeInTheDocument();
+    });
+
+    const second = screen.getByRole("textbox", { name: "Home draft" });
+    expect(second).not.toBe(first);
+    expect(second).toHaveValue("");
+  });
+
+  it("keeps the validated actor mounted when switching to the Home admission policy", () => {
+    useAuthStore.getState().login({ token: "fixture", expiresAt: Date.now() + 900_000, user: { id: "42", name: "Actor" } });
+    const view = render(<AuthSessionProvider><p>Application</p></AuthSessionProvider>);
+    const application = screen.getByText("Application");
+
+    act(() => {
+      flushSync(() => view.rerender(<AuthSessionProvider deferAdmission><p>Application</p></AuthSessionProvider>));
+      expect(screen.getByText("Application")).toBe(application);
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
   });
 
   it("does not report success or mount the app when a user retry fails", async () => {

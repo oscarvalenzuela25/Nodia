@@ -13,7 +13,7 @@ import { flashcardGeneralDeck, flashcardPageSize, type Flashcard, type Flashcard
 import { useFlashcards } from "../../infrastructure/useFlashcards";
 import TeacherLoading from "../TeacherLoading";
 import FlashcardContent from "./FlashcardContent";
-import { FlashcardActions, FlashcardReviewLayout, FlashcardStudySurface } from "./styles";
+import { FlashcardActions, FlashcardReviewLayout, FlashcardSectionHeading, FlashcardStudySurface } from "./styles";
 
 type RateCard = (id: string, remembered: boolean, requestKey: string) => Promise<boolean>;
 
@@ -67,7 +67,7 @@ export default function FlashcardReview({ deckId, decks, active, demo = false, b
         <span><IconButton aria-label={t("teacher:flashcards.back_to_decks")} disabled={locked} onClick={onClose}
           sx={{ width: 44, height: 44 }}><ArrowBackOutlined /></IconButton></span>
       </Tooltip>
-      <Typography id={headingId} component="h2" variant="h5">{t("teacher:flashcards.review_heading")}</Typography>
+      <FlashcardSectionHeading id={headingId} component="h2" variant="h5">{t("teacher:flashcards.review_heading")}</FlashcardSectionHeading>
     </Stack>
     <SelectSingleInput label={t("teacher:flashcards.deck")} value={deckId} clearable={false}
       disabled={locked} onChange={id => { if (id && id !== deckId) onSelectDeck(id); }}
@@ -128,14 +128,26 @@ function ReviewQuestion({ card, active, demo, busy, rateCard, onRating, onRated 
   const [uncertain, setUncertain] = useState(false);
   const questionHeading = useRef<HTMLHeadingElement>(null);
   const answerHeading = useRef<HTMLHeadingElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const ratingTrigger = useRef<HTMLButtonElement | null>(null);
   const intent = useRef<{ remembered: boolean; key: string } | null>(null);
   const sending = useRef(false);
   useEffect(() => {
     if (active) (revealed ? answerHeading : questionHeading).current?.focus();
   }, [active, revealed]);
 
-  const rate = async (remembered: boolean) => {
+  useEffect(() => {
+    if (!active || !uncertain || busy) return;
+    const trigger = ratingTrigger.current;
+    ratingTrigger.current = null;
+    if (!trigger) return;
+    const { activeElement, body } = trigger.ownerDocument;
+    if (activeElement === body || activeElement === trigger) retryButton.current?.focus({ preventScroll: true });
+  }, [active, busy, uncertain]);
+
+  const rate = async (remembered: boolean, trigger: HTMLButtonElement) => {
     if (!revealed || busy || sending.current) return;
+    ratingTrigger.current = trigger.ownerDocument.activeElement === trigger ? trigger : null;
     const request = intent.current ?? { remembered, key: crypto.randomUUID() };
     intent.current = request;
     sending.current = true;
@@ -165,13 +177,13 @@ function ReviewQuestion({ card, active, demo, busy, rateCard, onRating, onRated 
     <FlashcardActions>
       {!revealed ? <Button variant="contained" startIcon={<VisibilityOutlined />} disabled={busy} onClick={() => setRevealed(true)}>
         {t("teacher:flashcards.reveal_answer")}
-      </Button> : uncertain ? <Button variant="contained" disabled={busy} onClick={() => {
-        if (intent.current) void rate(intent.current.remembered);
+      </Button> : uncertain ? <Button ref={retryButton} variant="contained" disabled={busy} onClick={event => {
+        if (intent.current) void rate(intent.current.remembered, event.currentTarget);
       }}>{t("core:retry")}</Button> : <>
-        <Button variant="outlined" startIcon={<ReplayOutlined />} disabled={busy} onClick={() => { void rate(false); }}>
+        <Button variant="outlined" startIcon={<ReplayOutlined />} disabled={busy} onClick={event => { void rate(false, event.currentTarget); }}>
           {t("teacher:flashcards.review_again")}
         </Button>
-        <Button variant="contained" startIcon={<CheckOutlined />} disabled={busy} onClick={() => { void rate(true); }}>
+        <Button variant="contained" startIcon={<CheckOutlined />} disabled={busy} onClick={event => { void rate(true, event.currentTarget); }}>
           {t("teacher:flashcards.remembered")}
         </Button>
       </>}

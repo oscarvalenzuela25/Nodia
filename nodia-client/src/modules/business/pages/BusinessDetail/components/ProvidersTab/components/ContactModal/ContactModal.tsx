@@ -1,10 +1,9 @@
-import { useId, useRef, useState } from "react";
-import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
+import { useEffect, useId, useRef, useState } from "react";
+import { Controller, useFieldArray, useForm, useWatch, type FieldPath } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslation } from "react-i18next";
 import { isAxiosError } from "axios";
 import {
-  Accordion,
   AccordionDetails,
   AccordionSummary,
   Alert,
@@ -39,8 +38,11 @@ import {
 import {
   ContactActions,
   ContactFormContainer,
+  ContactFormHeading,
+  ContactFormSection,
   DayRow,
   PhoneRow,
+  ScheduleDisclosure,
   StyledFormControlLabel,
   StyledSwitch,
   SwitchWrapper,
@@ -69,10 +71,15 @@ export default function ContactModal({
   const [conflict, setConflict] = useState(false);
   const request = useRef<{ key: string; values: ContactValues; visitDate?: string | null } | null>(null);
   const submitting = useRef(false);
+  const returnToSubmit = useRef(false);
+  const submit = useRef<HTMLButtonElement>(null);
+  const addPhone = useRef<HTMLButtonElement>(null);
+  const pendingScheduleFocus = useRef<FieldPath<ContactForm> | null>(null);
   const {
     control,
     clearErrors,
     handleSubmit,
+    setFocus,
     formState: { errors, isSubmitting },
   } = useForm<ContactForm>({
     resolver: zodResolver(contactFormSchema),
@@ -88,9 +95,30 @@ export default function ContactModal({
       (phone) =>
         phone.number.trim() && normalizedPhone(phone.country, phone.number),
     );
+  useEffect(() => {
+    if (locked || !returnToSubmit.current) return;
+    returnToSubmit.current = false;
+    const button = submit.current;
+    const doc = button?.ownerDocument;
+    if (doc && button && (doc.activeElement === doc.body || doc.activeElement?.getAttribute("role") === "dialog")) {
+      if (conflict) doc.getElementById(`${formId}-conflict`)?.focus();
+      else button.focus();
+    }
+  }, [conflict, formId, locked]);
+
+  function removePhone(index: number) {
+    remove(index);
+    if (fields.length === 1) {
+      requestAnimationFrame(() => addPhone.current?.focus());
+    } else {
+      requestAnimationFrame(() => setFocus(`phone.${Math.min(index, fields.length - 2)}.number`));
+    }
+  }
+
   async function save(form: ContactForm) {
     if (submitting.current || busy) return;
     submitting.current = true;
+    returnToSubmit.current = true;
     setConflict(false);
     if (!request.current || !uncertain)
       request.current = {
@@ -126,10 +154,11 @@ export default function ContactModal({
       size="lg"
       actions={
         <ContactActions>
-          <Button color="error" disabled={locked} onClick={onClose}>
+          <Button variant="outlined" disabled={locked} onClick={onClose}>
             {t("core:cancel")}
           </Button>
           <Button
+            ref={submit}
             variant="contained"
             type="submit"
             form={formId}
@@ -144,14 +173,23 @@ export default function ContactModal({
         <Alert severity="warning">{t("provider_contacts:uncertain")}</Alert>
       )}
       {conflict && (
-        <Alert severity="error">{t("provider_contacts:conflict")}</Alert>
+        <Alert id={`${formId}-conflict`} tabIndex={-1} severity="error">{t("provider_contacts:conflict")}</Alert>
       )}
       <ContactFormContainer
         id={formId}
         noValidate
         onSubmit={(event) =>
           void handleSubmit(save, (invalid) => {
-            if (invalid.schedule) setExpanded(true);
+            if (!invalid.schedule) return;
+            if (!expanded && !invalid.name && !invalid.phone && !invalid.email && !invalid.visit_date) {
+              const day = CONTACT_DAYS.find(key => invalid.schedule?.[key]);
+              const fields = day ? invalid.schedule[day] : undefined;
+              if (day && fields) {
+                const bound = fields.from ? "from" : fields.to ? "to" : "description";
+                pendingScheduleFocus.current = `schedule.${day}.${bound}`;
+              }
+            }
+            setExpanded(true);
           })(event)
         }
       >
@@ -161,6 +199,7 @@ export default function ContactModal({
           render={({ field }) => (
             <TextInput
               {...field}
+              inputElementRef={field.ref}
               id={`${formId}-name`}
               label={t("provider_contacts:name")}
               required
@@ -171,10 +210,10 @@ export default function ContactModal({
             />
           )}
         />
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+        <ContactFormSection aria-labelledby={`${formId}-phones`}>
+          <ContactFormHeading id={`${formId}-phones`}>
             {t("provider_contacts:phones")}
-          </Typography>
+          </ContactFormHeading>
           {fields.map((phone, index) => (
             <PhoneRow key={phone.id}>
               <Controller
@@ -196,6 +235,7 @@ export default function ContactModal({
                 render={({ field }) => (
                   <TextInput
                     {...field}
+                    inputElementRef={field.ref}
                     id={`${formId}-phone-${index}`}
                     type="tel"
                     label={t("provider_contacts:phone_number", {
@@ -215,31 +255,33 @@ export default function ContactModal({
                 aria-label={t("provider_contacts:remove_phone", {
                   number: index + 1,
                 })}
-                onClick={() => remove(index)}
+                onClick={() => removePhone(index)}
               >
                 <DeleteOutlinedIcon />
               </IconButton>
             </PhoneRow>
           ))}
           <Button
+            ref={addPhone}
             startIcon={<AddOutlinedIcon />}
             variant="outlined"
-            onClick={() => append({ country: "CL", number: "" })}
+            onClick={() => append({ country: "CL", number: "" }, { focusName: `phone.${fields.length}.number` })}
             disabled={disabled || !canAdd}
-            sx={{ alignSelf: { xs: "stretch", sm: "flex-start" } }}
+            sx={{ justifySelf: { xs: "stretch", sm: "start" } }}
           >
             {t("provider_contacts:add_phone")}
           </Button>
           <Typography variant="caption" color="text.secondary">
             {t("provider_contacts:phone_help")}
           </Typography>
-        </Box>
+        </ContactFormSection>
         <Controller
           name="email"
           control={control}
           render={({ field }) => (
             <TextInput
               {...field}
+              inputElementRef={field.ref}
               id={`${formId}-email`}
               type="email"
               label={t("provider_contacts:email")}
@@ -252,18 +294,17 @@ export default function ContactModal({
         {demo && <Controller name="visit_date" control={control} render={({ field, fieldState }) => <DateInput
           {...field} label={t("provider_contacts:demo_visit_date")} value={field.value ?? ""} disabled={disabled}
           error={fieldState.invalid} helperText={errorText(fieldState.error?.message)} />} />}
-        <Accordion
+        <ScheduleDisclosure
           disabled={locked}
           expanded={expanded || !!errors.schedule}
           onChange={(_, next) => setExpanded(next)}
           disableGutters
           elevation={0}
-          sx={{
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 2,
-            "&:before": { display: "none" },
-          }}
+          slotProps={{ transition: { onEntered: () => {
+            const name = pendingScheduleFocus.current;
+            pendingScheduleFocus.current = null;
+            if (name) setFocus(name);
+          } } }}
         >
           <AccordionSummary
             expandIcon={<ExpandMoreOutlinedIcon />}
@@ -271,7 +312,7 @@ export default function ContactModal({
             id={`${formId}-schedule-title`}
           >
             <Box>
-              <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+              <Typography component="span" sx={{ display: "block", fontFamily: "var(--nodia-editorial-display)", fontSize: "1.25rem", fontWeight: 600 }}>
                 {t("provider_contacts:schedule")}
               </Typography>
               <Typography variant="caption" color="text.secondary">
@@ -279,7 +320,7 @@ export default function ContactModal({
               </Typography>
             </Box>
           </AccordionSummary>
-          <AccordionDetails id={`${formId}-schedule`}>
+          <AccordionDetails>
             {CONTACT_DAYS.map((day) => (
               <DayRow
                 key={day}
@@ -323,6 +364,7 @@ export default function ContactModal({
                             render={({ field: timeField, fieldState }) => (
                               <TextInput
                                 {...timeField}
+                                inputElementRef={timeField.ref}
                                 id={`${formId}-${day}-${bound}`}
                                 type="time"
                                 label={t(`provider_contacts:${bound}`)}
@@ -342,6 +384,7 @@ export default function ContactModal({
                   render={({ field }) => (
                     <TextInput
                       {...field}
+                      inputElementRef={field.ref}
                       id={`${formId}-${day}-description`}
                       label={t("provider_contacts:visit_description")}
                       disabled={disabled}
@@ -355,13 +398,14 @@ export default function ContactModal({
               </DayRow>
             ))}
           </AccordionDetails>
-        </Accordion>
+        </ScheduleDisclosure>
         <Controller
           name="description"
           control={control}
           render={({ field }) => (
             <TextInput
               {...field}
+              inputElementRef={field.ref}
               id={`${formId}-description`}
               label={t("provider_contacts:description")}
               multiline

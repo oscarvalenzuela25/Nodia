@@ -15,10 +15,10 @@ const FilterChips: FC<Props> = ({ label, onAction, actionIcon, disabled = false 
   const { t } = useTranslation("core");
   return (
     <ChipWrapper>
-      {label}
+      <span>{label}</span>
       {onAction && (
-        <IconButton 
-          size="small" 
+        <IconButton
+          size="small"
           onClick={onAction}
           disabled={disabled}
           aria-label={t("remove_filter", { label })}

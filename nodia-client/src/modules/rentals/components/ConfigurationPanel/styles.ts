@@ -18,15 +18,17 @@ export const PanelGrid = styled(Box)(({ theme }) => ({
 }));
 export const Panel = styled(Box)(({ theme }) => ({
   minWidth: 0,
-  padding: theme.spacing(2),
+  paddingBlockStart: theme.spacing(2),
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2),
-  border: "1px solid " + theme.palette.divider,
-  borderRadius: theme.spacing(2),
-  background: theme.palette.background.paper,
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
   overflowWrap: "anywhere",
-  [theme.breakpoints.up("sm")]: { padding: theme.spacing(3) },
+  "& h3": {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "1.5rem",
+    lineHeight: 1.15,
+  },
 }));
 export const PanelHeader = styled(Box)(({ theme }) => ({
   display: "flex",

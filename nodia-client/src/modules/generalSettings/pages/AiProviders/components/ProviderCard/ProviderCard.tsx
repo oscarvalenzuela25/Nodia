@@ -154,7 +154,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
 
   const titleRow = (
     <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
-      <ProviderName>{provider.name}</ProviderName>
+      <ProviderName id={`ai-provider-name-${provider.id}`}>{provider.name}</ProviderName>
       <ProviderActivitySwitch
         providerName={provider.name}
         active={provider.isActive}
@@ -167,7 +167,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
           label={t("ai_providers:cards.default_badge", "Predeterminado")}
           color="primary"
           variant="filled"
-          sx={{ height: 20, fontSize: "0.6875rem", fontWeight: 700, borderRadius: 1 }}
+          sx={{ borderRadius: 0, fontWeight: 600 }}
         />
       )}
     </Box>
@@ -175,14 +175,15 @@ const ProviderCard: FC<ProviderCardProps> = ({
 
   if (!provider.hasConnection || !hasAnyConfiguredChannel) {
     return (
-      <CardContainer>
+      <CardContainer aria-labelledby={`ai-provider-name-${provider.id}`}>
         <CardHeader>
           <ProviderInfo>
             <IconBox>{renderProviderIcon()}</IconBox>
             <TitleBox>
               {titleRow}
               <TagRow>
-                <SubtitleTag>ID: {provider.key}</SubtitleTag>
+                <SubtitleTag>{provider.catalog?.name ?? provider.key}</SubtitleTag>
+                <SubtitleTag>{t("ai_providers:cards.instance_id", { id: provider.id })}</SubtitleTag>
               </TagRow>
             </TitleBox>
           </ProviderInfo>
@@ -191,7 +192,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
           </StatusPill>}
         </CardHeader>
 
-        <Box sx={{ py: 3, textAlign: "center" }}>
+        <Box sx={{ display: "grid", gap: 1.5 }}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             {t(
               "ai_providers:cards.unconfigured_desc",
@@ -199,7 +200,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
             )}
           </Typography>
           {Boolean(totalProviders && totalProviders > 1) && (
-            <Box sx={{ mb: 2, maxWidth: 360, mx: "auto" }}>
+            <Box sx={{ maxWidth: 360 }}>
               <SwitchWrapper>
                 <StyledFormControlLabel
                   control={
@@ -217,13 +218,13 @@ const ProviderCard: FC<ProviderCardProps> = ({
             </Box>
           )}
 
-          <Box sx={{ display: "flex", gap: 1.5, justifyContent: "center", flexWrap: "wrap" }}>
+          <SecondaryActionsGroup>
             <Button
               variant="contained"
               color="primary"
               startIcon={<SettingsOutlinedIcon />}
               onClick={() => onConfigure?.(provider)}
-              sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600 }}
+              disabled={isUpdating}
             >
               {t("ai_providers:cards.configure_button", "Configurar Proveedor")}
             </Button>
@@ -231,19 +232,19 @@ const ProviderCard: FC<ProviderCardProps> = ({
               variant="outlined"
               color="primary"
               startIcon={<ArrowForwardOutlinedIcon />}
+              id={`ai-provider-open-${provider.id}`}
               onClick={() => onGoToDetail?.(provider)}
-              sx={{ borderRadius: 2, textTransform: "none", fontWeight: 600 }}
             >
               {t("ai_providers:cards.go_to_detail", "Ir al detalle")}
             </Button>
-          </Box>
+          </SecondaryActionsGroup>
         </Box>
       </CardContainer>
     );
   }
 
   return (
-    <CardContainer>
+    <CardContainer aria-labelledby={`ai-provider-name-${provider.id}`}>
       {/* HEADER */}
       <CardHeader>
         <ProviderInfo>
@@ -251,6 +252,8 @@ const ProviderCard: FC<ProviderCardProps> = ({
           <TitleBox>
             {titleRow}
             <TagRow>
+              <SubtitleTag>{provider.catalog?.name ?? provider.key}</SubtitleTag>
+              <SubtitleTag>{t("ai_providers:cards.instance_id", { id: provider.id })}</SubtitleTag>
               <SubtitleTag>
                 {(() => {
                   const modes: string[] = [];
@@ -394,7 +397,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
                   "";
 
                 const isRotationEnabled = provider.auto_rotate_api_keys !== false;
-                const registeredKeysCount = provider.apiKeysCount ?? 0;
+                const registeredKeysCount = provider.apiKeysCount;
                 const selectedKey = provider.selectedApiKey;
                 const isConfigured = Boolean(apiModel && selectedKey);
 
@@ -484,7 +487,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
                               </Box>
                             ) : (
                               <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, flexWrap: "wrap" }}>
-                                <Typography variant="caption" sx={{ color: "warning.main", fontStyle: "italic" }}>
+                                <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic" }}>
                                   {t("ai_providers:cards.no_key_selected", "Sin clave seleccionada")}
                                 </Typography>
                                 <Button
@@ -504,10 +507,9 @@ const ProviderCard: FC<ProviderCardProps> = ({
                               {t("ai_providers:cards.registered_keys_label", "Claves registradas")}:
                             </Typography>
                             <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                              {registeredKeysCount}{" "}
-                              {registeredKeysCount === 1
-                                ? t("ai_providers:cards.key_singular", "clave")
-                                : t("ai_providers:cards.key_plural", "claves")}
+                              {registeredKeysCount == null
+                                ? t("ai_providers:cards.key_count_unknown")
+                                : `${registeredKeysCount} ${t(registeredKeysCount === 1 ? "ai_providers:cards.key_singular" : "ai_providers:cards.key_plural")}`}
                             </Typography>
                           </Box>
 
@@ -587,8 +589,8 @@ const ProviderCard: FC<ProviderCardProps> = ({
             variant="contained"
             color="primary"
             startIcon={<ArrowForwardOutlinedIcon />}
+            id={`ai-provider-open-${provider.id}`}
             onClick={() => onGoToDetail?.(provider)}
-            sx={{ borderRadius: 1.5, textTransform: "none", fontWeight: 600 }}
           >
             {t("ai_providers:cards.go_to_detail", "Ir al detalle")}
           </Button>
@@ -598,7 +600,7 @@ const ProviderCard: FC<ProviderCardProps> = ({
             variant="outlined"
             startIcon={<SettingsOutlinedIcon />}
             onClick={() => onConfigure?.(provider)}
-            sx={{ borderRadius: 1.5, textTransform: "none" }}
+            disabled={isUpdating}
           >
             {t("ai_providers:cards.configure_button", "Configurar")}
           </Button>
@@ -607,18 +609,11 @@ const ProviderCard: FC<ProviderCardProps> = ({
             size="small"
             variant="outlined"
             onClick={() => (onViewModels ? onViewModels(provider) : onGoToDetail?.(provider))}
-            sx={{ borderRadius: 1.5, textTransform: "none" }}
           >
             {t("ai_providers:cards.models_button", "Modelos")}
           </Button>
         </SecondaryActionsGroup>
 
-        {/* Primary CTA buttons */}
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-
-
-
-        </Box>
       </CardActionsRow>
     </CardContainer>
   );

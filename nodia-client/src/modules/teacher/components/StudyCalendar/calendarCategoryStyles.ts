@@ -25,7 +25,7 @@ export const CalendarCategoryPill = styled("li")(({ theme }) => {
     maxWidth: "100%",
     minWidth: 0,
     border: "1px solid",
-    borderRadius: 24,
+    borderRadius: theme.editorial ? 0 : 24,
     paddingInline: theme.spacing(1.5, 0.125),
     "&[data-active='false']": { borderStyle: "dashed" },
     ...Object.fromEntries(colors),

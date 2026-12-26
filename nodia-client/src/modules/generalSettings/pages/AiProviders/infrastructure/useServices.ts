@@ -191,7 +191,13 @@ export const useGeminiEngines = (options?: { enabled?: boolean }) => {
   });
 };
 
-export const useAiApiKeys = (params: GetAiApiKeysParams) => useQuery({ queryKey: ["ai-api-keys", params], queryFn: () => getAiApiKeys(params) });
+export const useAiApiKeys = (params: GetAiApiKeysParams) => useQuery({
+  queryKey: ["ai-api-keys", params] as const,
+  queryFn: () => getAiApiKeys(params),
+  placeholderData: (previous, query) => query?.queryKey[1].q?.provider_id_eq === params.q?.provider_id_eq
+    ? previous
+    : undefined,
+});
 const useRefreshApiConnections = () => {
   const client = useQueryClient();
   return async () => { await Promise.all(["ai-api-keys", "ai-providers", "ai-providers-health", "ai-selectable-models"].map((key) => client.invalidateQueries({ queryKey: [key] }))); };

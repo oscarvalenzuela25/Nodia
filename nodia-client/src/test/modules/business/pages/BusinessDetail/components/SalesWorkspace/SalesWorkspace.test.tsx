@@ -513,12 +513,37 @@ describe("manual point of sale checkout controls", () => {
     expect(newSale.compareDocumentPosition(payment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(payment).queryByText("Producto de prueba")).not.toBeInTheDocument();
     expect(within(payment).queryByRole("spinbutton")).not.toBeInTheDocument();
-    expect(within(payment).getAllByRole("button")).toHaveLength(4);
+    expect(within(payment).getAllByRole("button")).toHaveLength(5);
     const total = within(payment).getByRole("heading", { name: /^Total$/ });
     const methods = within(payment).getByRole("group", { name: "Medio de pago" });
     const checkout = within(payment).getByRole("button", { name: "Confirmar venta" });
     expect(methods.compareDocumentPosition(total) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(total.compareDocumentPosition(checkout) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("moves focus between the checkout and scanner and dismisses the ticket preview without submitting", async () => {
+    const user = userEvent.setup();
+    Object.assign(state, { lines: [line], dirty: true, mobile: true });
+    renderWorkspace();
+
+    const scanner = screen.getByRole("textbox", { name: "Escanear o ingresar código de barras" });
+    await user.type(scanner, "00123");
+    await user.click(screen.getByRole("button", { name: "Ir al cobro Total $1.200" }));
+    const payment = screen.getByRole("region", { name: "Pago y total" });
+    expect(payment).toHaveFocus();
+
+    const confirm = within(payment).getByRole("button", { name: "Confirmar venta" });
+    await user.click(confirm);
+    const dialog = screen.getByRole("dialog", { name: "Confirmar venta" });
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(confirm).toHaveFocus();
+    expect(state.checkout).not.toHaveBeenCalled();
+
+    await user.click(within(payment).getByRole("button", { name: "Volver al lector" }));
+    expect(scanner).toHaveFocus();
+    expect(scanner).toHaveValue("00123");
   });
 
   it("distinguishes the selected payment record and the full transaction before cancellation", async () => {

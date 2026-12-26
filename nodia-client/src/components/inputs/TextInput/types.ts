@@ -1,4 +1,4 @@
-import type { ChangeEventHandler, ReactNode, FocusEventHandler, KeyboardEventHandler } from "react";
+import type { ChangeEventHandler, ReactNode, FocusEventHandler, KeyboardEventHandler, Ref } from "react";
 
 export type TextInputProps = {
   label?: string;
@@ -19,8 +19,10 @@ export type TextInputProps = {
   "aria-describedby"?: string;
   id?: string;
   name?: string;
+  inputElementRef?: Ref<HTMLInputElement | HTMLTextAreaElement>;
   fullWidth?: boolean;
   autoFocus?: boolean;
+  autoComplete?: string;
   multiline?: boolean;
   rows?: number;
   minRows?: number;

@@ -186,3 +186,34 @@ it("manages languages from the toolbar and preserves the editable link when it f
   await user.click(disclosure);
   expect(label).toHaveValue("Proyectos");
 });
+
+it("restores the mobile editor and preview scroll positions independently", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    media: query, matches: /max-width/.test(query),
+    addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }));
+  mainInstance.defaults.adapter = (async config => {
+    if (config.method !== "get" || !config.url?.endsWith("/linkedin-content")) throw new Error("Unexpected LinkedIn request");
+    return { status: 200, statusText: "OK", data: saved, headers: new AxiosHeaders(), config };
+  }) satisfies AxiosAdapter;
+  const router = createMemoryRouter([
+    { path: "/", element: <CvLinkedInContentDialog profile={profile} demo={false} onClose={vi.fn()} /> },
+  ]);
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  const editor = await screen.findByRole("tabpanel");
+  const about = screen.getByRole("textbox", { name: "Acerca de" });
+  await user.type(about, "Diseño interfaces.");
+  const preview = screen.getByRole("button", { name: "Vista previa" });
+  const edit = screen.getByRole("button", { name: "Editar" });
+
+  editor.scrollTop = 120;
+  await user.click(preview);
+  expect(editor.scrollTop).toBe(0);
+  editor.scrollTop = 65;
+  await user.click(edit);
+  expect(editor.scrollTop).toBe(120);
+  expect(about).toHaveValue("Diseño interfaces.");
+  await user.click(preview);
+  expect(editor.scrollTop).toBe(65);
+});

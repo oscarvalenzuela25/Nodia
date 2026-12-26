@@ -29,7 +29,10 @@ export function installSecureFixture(scenario: string) {
     const response = (data: unknown, status = 200): AxiosResponse => ({ data, status, statusText: "Synthetic fixture", headers: {}, config });
     if (path.includes("/secure-flow")) {
       if (failure && method === "POST") { const reason = failure; failure = null; throw new AxiosError("Synthetic secure failure", "ERR_BAD_REQUEST", config, undefined, response({ message: "Validación segura sintética / Synthetic secure validation", reason }, 422)); }
-      if (method === "GET") return response({ flow: value.flow });
+      if (method === "GET") {
+        if (scenario === "secure-key-load") await new Promise(resolve => setTimeout(resolve, 1000));
+        return response({ flow: value.flow });
+      }
       const action = path.split("/").at(-1);
       value = { ...value, flow: { ...value.flow, revision: value.flow.revision + 1 } };
       if (action === "start") {

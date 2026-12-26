@@ -10,6 +10,7 @@ import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
 import { esES, enUS } from "@mui/x-date-pickers/locales";
 import { useTranslation } from "react-i18next";
+import { cacheReaderAppearance } from "../theme/cacheReaderAppearance";
 import "dayjs/locale/es";
 import "dayjs/locale/en";
 
@@ -24,6 +25,7 @@ const MUIProvider: FC<Props> = ({ children }) => {
     [themeId, themeType],
   );
   useEffect(() => observeSharedAppearance(restoreSharedAppearance), []);
+  useEffect(() => { cacheReaderAppearance(theme.palette); }, [theme.palette]);
 
   return (
     <ThemeProvider theme={theme}>

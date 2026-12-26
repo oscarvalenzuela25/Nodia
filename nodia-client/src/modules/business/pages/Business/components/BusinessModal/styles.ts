@@ -5,6 +5,7 @@ export const FormContainer = styled("form")(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2.5),
+  ...(theme.editorial && { minWidth: 0 }),
 }));
 
 export const SwitchWrapper = styled(Box)(({ theme }) => {
@@ -15,7 +16,7 @@ export const SwitchWrapper = styled(Box)(({ theme }) => {
     alignItems: "center",
     justifyContent: "space-between",
     padding: theme.spacing(1, 1.5),
-    borderRadius: 8,
+    borderRadius: theme.editorial ? 0 : 8,
     backgroundColor:
       theme.palette.mode === "dark"
         ? "rgba(255, 255, 255, 0.03)"

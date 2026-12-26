@@ -1,36 +1,16 @@
-import type { FC, MouseEvent } from "react";
-import { useState, useMemo } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  Box,
-  Chip,
-  Button,
-  IconButton,
-  Typography,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Tooltip,
-  Menu,
-  MenuItem,
-  ListItemIcon,
-  ListItemText,
-  LinearProgress,
-  Alert,
-  AlertTitle,
-  useMediaQuery,
-  useTheme,
+  Alert, AlertTitle, Box, Button, Chip, Divider, IconButton, LinearProgress,
+  ListItemIcon, ListItemText, Menu, MenuItem, TableBody, TableCell, TableHead,
+  TableRow, Tooltip, Typography, useMediaQuery, useTheme,
 } from "@mui/material";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import SecurityOutlinedIcon from "@mui/icons-material/SecurityOutlined";
 import AddModeratorOutlinedIcon from "@mui/icons-material/AddModeratorOutlined";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
-import MobileRecordCard from "../../../../components/MobileRecordCard/MobileRecordCard";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
@@ -43,1108 +23,576 @@ import FilterChips from "../../../../components/Filter/components/FilterChips";
 import InputSearch from "../../../../components/inputs/InputSearch";
 import SelectMultipleInput from "../../../../components/inputs/SelectMultipleInput";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
-import RoleModal from "./components/RoleModal";
+import MobileRecordCard from "../../../../components/MobileRecordCard";
+import { getHttpErrorMessage } from "../../../../config/httpFeedback";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import {
-  useRoles,
-  useCreateRole,
-  useUpdateRole,
-  useDeleteRole,
-} from "./infrastructure/useServices";
+  CatalogSurface, CatalogTitleContainer, CatalogTitle, CatalogToolbar, CatalogFilters,
+  CatalogResults, CatalogTableScroll, CatalogPagination,
+} from "../../catalogStyles";
+import { PageSubtitle } from "../../styles";
 import { useActions } from "../Actions";
-import type { RoleItem, RoleFormData, ActionOption, Role } from "./types";
-import {
-  PageHeader,
-  PageTitleContainer,
-  PageTitle,
-  PageSubtitle,
-  FilterRow,
-  ActiveFilters,
-  TableTopBar,
-  StyledTableContainer,
-  KeyBadge,
-  ActionsWrapper,
-  ActionTag,
-  MoreActionsChip,
-  MobileList,
-  AssignmentList,
-  ListPagination,
-} from "./styles";
+import RoleModal from "./components/RoleModal";
+import { useRoles, useCreateRole, useUpdateRole, useDeleteRole } from "./infrastructure/useServices";
+import { actionName, nameWithKey, roleName, roleTranslations } from "./labels";
+import type { RoleFormData, Role } from "./types";
+import { AssignmentList, PageHeader, RoleTable } from "./styles";
 
-const Roles: FC = () => {
+type RoleFilters = {
+  keys: string[];
+  actions: string[];
+  active: boolean | null;
+};
+
+const initialFilters: RoleFilters = { keys: [], actions: [], active: true };
+const catalogParameters = { all: true, includes: false };
+const isProtected = (role: Role) => role.key === "super_admin";
+const actionKey = (action: NonNullable<Role["actions"]>[number]) => typeof action === "string" ? action : action.key;
+
+function ActionSummary({ keys, labels }: { keys: string[]; labels: ReadonlyMap<string, string> }) {
+  const { t } = useTranslation("roles");
+  const [expanded, setExpanded] = useState(false);
+  const itemsId = useId();
+  const overflow = keys.length - 2;
+
+  if (!keys.length) return <Typography variant="body2" color="text.secondary">{t("no_actions")}</Typography>;
+
+  return (
+    <Box>
+      <AssignmentList id={itemsId} aria-label={t("all_actions_title", { count: keys.length })} role="group">
+        {(expanded ? keys : keys.slice(0, 2)).map((key) => (
+          <Chip key={key} size="small" variant="outlined" label={nameWithKey(labels.get(key) ?? key, key)} />
+        ))}
+      </AssignmentList>
+      {overflow > 0 && (
+        <Button
+          type="button"
+          variant="text"
+          size="small"
+          aria-expanded={expanded}
+          aria-controls={itemsId}
+          aria-label={t(expanded ? "hide_actions" : "show_actions", { count: keys.length })}
+          onClick={() => setExpanded(!expanded)}
+          sx={{ minHeight: 44, minWidth: "auto", mt: 0.5 }}
+        >
+          {t(expanded ? "hide_actions" : "more_actions", { count: overflow })}
+        </Button>
+      )}
+    </Box>
+  );
+}
+
+function RolesCatalogue() {
   const { t, i18n } = useTranslation(["roles", "actions", "core"]);
-
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const catalogId = useId();
+  const menuId = catalogId + "-menu";
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const focusOrigin = useRef<{ element?: HTMLElement; row?: string }>(undefined);
+  const rowActionId = (id: string) => catalogId + "-actions-" + id;
 
-  const [searchTerm, setSearchTerm] = useState<string>("");
-  const [page, setPage] = useState<number>(0);
-  const [rowsPerPage, setRowsPerPage] = useState<number>(10);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [draftFilters, setDraftFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState(initialFilters);
+  const [selectedRoleForEdit, setSelectedRoleForEdit] = useState<RoleFormData | null>(null);
+  const [isRoleModalOpen, setIsRoleModalOpen] = useState(false);
+  const [menu, setMenu] = useState<{ anchor: HTMLElement; role: Role } | null>(null);
+  const [roleToChange, setRoleToChange] = useState<{ kind: "toggle" | "delete"; role: Role } | null>(null);
 
-  // Filter modal draft state
-  const [draftFilterRoleKeys, setDraftFilterRoleKeys] = useState<string[]>([]);
-  const [draftFilterActions, setDraftFilterActions] = useState<string[]>([]);
-  const [draftFilterActive, setDraftFilterActive] = useState<boolean | null>(true);
+  const createRole = useCreateRole();
+  const updateRole = useUpdateRole();
+  const deleteRole = useDeleteRole();
+  const isSaving = createRole.isPending || updateRole.isPending;
+  const isMutating = isSaving || deleteRole.isPending;
 
-  // Applied filter state
-  const [appliedFilterRoleKeys, setAppliedFilterRoleKeys] = useState<string[]>(
-    [],
-  );
-  const [appliedFilterActions, setAppliedFilterActions] = useState<string[]>(
-    [],
-  );
-  const [appliedFilterActive, setAppliedFilterActive] = useState<
-    boolean | null
-  >(true);
+  const query: Record<string, unknown> = {};
+  if (searchTerm.trim()) query.key_cont = searchTerm.trim();
+  if (filters.active !== null) query.is_active_eq = filters.active;
+  if (filters.keys.length) query.key_in = filters.keys;
+  if (filters.actions.length) query.actions_key_in = filters.actions;
 
-  // Role Create / Edit Modal state
-  const [isRoleModalOpen, setIsRoleModalOpen] = useState<boolean>(false);
-  const [selectedRoleForEdit, setSelectedRoleForEdit] =
-    useState<RoleFormData | null>(null);
-
-  // Table row actions menu
-  const [actionMenuAnchor, setActionMenuAnchor] =
-    useState<HTMLButtonElement | null>(null);
-  const [actionRole, setActionRole] = useState<RoleItem | null>(null);
-
-  // Confirm Active / Inactive Dialog state
-  const [roleToToggle, setRoleToToggle] = useState<RoleItem | null>(null);
-  const [isConfirmToggleOpen, setIsConfirmToggleOpen] =
-    useState<boolean>(false);
-
-  const [roleToDelete, setRoleToDelete] = useState<RoleItem | null>(null);
-
-  // Mutations
-  const createRoleMutation = useCreateRole();
-  const updateRoleMutation = useUpdateRole();
-  const deleteRoleMutation = useDeleteRole();
-  const isMutating =
-    createRoleMutation.isPending ||
-    updateRoleMutation.isPending ||
-    deleteRoleMutation.isPending;
-
-  // Build Ransack query
-  const ransackQuery = useMemo(() => {
-    const q: Record<string, unknown> = {};
-    if (searchTerm.trim()) {
-      q.key_cont = searchTerm.trim();
-    }
-    if (appliedFilterActive !== null) {
-      q.is_active_eq = appliedFilterActive;
-    }
-    if (appliedFilterRoleKeys.length) q.key_in = appliedFilterRoleKeys;
-    if (appliedFilterActions.length) q.actions_key_in = appliedFilterActions;
-    return q;
-  }, [
-    searchTerm,
-    appliedFilterActive,
-    appliedFilterRoleKeys,
-    appliedFilterActions,
-  ]);
-
-  // React Query hook for Endpoint 1
-  const {
-    data: rolesResponse,
-    isLoading,
-    isFetching,
-    isError,
-    error,
-    refetch,
-  } = useRoles({
+  const rolesQuery = useRoles({
     page: page + 1,
     size: rowsPerPage,
     includes: true,
-    q: Object.keys(ransackQuery).length > 0 ? ransackQuery : undefined,
+    q: Object.keys(query).length ? query : undefined,
   });
+  const rolesCatalogue = useRoles(catalogParameters);
+  const actionsCatalogue = useActions(catalogParameters);
+  const roles = rolesQuery.data?.data ?? [];
+  const total = rolesQuery.data?.meta?.total_items ?? roles.length;
+  const lastPage = Math.max(0, Math.ceil(total / rowsPerPage) - 1);
+  if (rolesQuery.data && !rolesQuery.isPlaceholderData && !rolesQuery.isFetching && !rolesQuery.isError && page > lastPage) {
+    setPage(lastPage);
+  }
+  const isBusy = rolesQuery.isLoading || rolesQuery.isFetching || isMutating;
 
-  const isBusy = isLoading || isFetching || isMutating;
-
-  const roles: RoleItem[] = useMemo(() => {
-    if (rolesResponse?.data) {
-      return rolesResponse.data.map((r: Role) => {
-        const keyTrans = r.translates?.find((t) => t.key === "key");
-        const nameTranslations = keyTrans
-          ? { es: keyTrans.es, en: keyTrans.en }
-          : r.nameTranslations;
-        const lang = i18n.language?.startsWith("en") ? "en" : "es";
-        const altLang = lang === "en" ? "es" : "en";
-        const name =
-          keyTrans?.[lang] ||
-          keyTrans?.[altLang] ||
-          (i18n.exists(`roles:role_names.${r.key}`)
-            ? t(`roles:role_names.${r.key}`)
-            : null);
-        return {
-          id: r.id,
-          name,
-          key: r.key,
-          nameTranslations,
-          translates: r.translates,
-          actions: (r.actions ?? []).map((a) =>
-            typeof a === "string" ? a : a.key,
-          ),
-          isActive: r.is_active ?? true,
-        };
-      });
+  const roleOptions = (rolesCatalogue.data?.data ?? []).map(role => ({
+    value: role.key,
+    label: nameWithKey(roleName(role, i18n), role.key),
+  }));
+  const actionOptions = (actionsCatalogue.data?.data ?? []).map(action => ({
+    value: action.key,
+    label: nameWithKey(actionName(action, i18n), action.key),
+  }));
+  const actionLabels = new Map((actionsCatalogue.data?.data ?? []).map(action => [action.key, actionName(action, i18n)]));
+  for (const role of roles) {
+    for (const action of role.actions ?? []) {
+      const key = actionKey(action);
+      if (!actionLabels.has(key)) actionLabels.set(key, actionName(action, i18n));
     }
-    return [];
-  }, [rolesResponse, t, i18n]);
+  }
+  const activeFiltersCount = filters.keys.length + filters.actions.length + Number(filters.active !== null);
 
-  const totalItems = useMemo(() => {
-    return rolesResponse?.meta?.total_items ?? roles.length;
-  }, [rolesResponse, roles.length]);
-
-  const handleChangePage = (_: unknown, newPage: number) => {
-    setPage(newPage);
+  const rememberFocus = (row?: string, element?: HTMLElement) => {
+    const active = headingRef.current?.ownerDocument.activeElement;
+    focusOrigin.current = { row, element: element ?? (active instanceof HTMLElement ? active : undefined) };
   };
 
-  const handleChangeRowsPerPage = (
-    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
-  ) => {
-    setRowsPerPage(parseInt(event.target.value, 10));
-    setPage(0);
+  const restoreCatalogueFocus = () => {
+    const origin = focusOrigin.current;
+    focusOrigin.current = undefined;
+    const title = headingRef.current;
+    if (!title || !origin) return;
+    const row = origin.row ? title.ownerDocument.getElementById(origin.row) : null;
+    const target = [origin.element, row].find(node =>
+      node?.isConnected && !node.matches(":disabled, [role=menuitem]"),
+    );
+    (target ?? title).focus({ preventScroll: true });
   };
 
-  // Actions fetch (Endpoint 1 with all=true and includes=false)
-  const {
-    data: filterActionsResponse,
-    isLoading: isLoadingFilterActions,
-    isFetching: isFetchingFilterActions,
-  } = useActions({
-    all: true,
-    includes: false,
-  });
-
-  const actionCleanNamesMap = useMemo(() => {
-    const map = new Map<string, string>();
-    const lang = i18n.language?.startsWith("en") ? "en" : "es";
-    const altLang = lang === "en" ? "es" : "en";
-
-    // 1. Load from actions catalog if available
-    (filterActionsResponse?.data ?? []).forEach((act) => {
-      const keyTrans = act.translates?.find((tr) => tr.key === "key");
-      const translated =
-        keyTrans?.[lang] ||
-        keyTrans?.[altLang] ||
-        (i18n.exists(`actions:action_names.${act.key}`)
-          ? t(`actions:action_names.${act.key}`)
-          : i18n.exists(`roles:action_names.${act.key}`)
-            ? t(`roles:action_names.${act.key}`)
-            : null);
-      if (translated) {
-        map.set(act.key, translated);
-      }
-    });
-
-    // 2. Load directly from role actions translates returned in roles fetch
-    (rolesResponse?.data ?? []).forEach((r: Role) => {
-      (r.actions ?? []).forEach((act) => {
-        if (typeof act !== "string" && act.key) {
-          const keyTrans = act.translates?.find((tr) => tr.key === "key");
-          const translated =
-            keyTrans?.[lang] ||
-            keyTrans?.[altLang] ||
-            (i18n.exists(`actions:action_names.${act.key}`)
-              ? t(`actions:action_names.${act.key}`)
-              : i18n.exists(`roles:action_names.${act.key}`)
-                ? t(`roles:action_names.${act.key}`)
-                : null);
-          if (translated) {
-            map.set(act.key, translated);
-          }
-        }
-      });
-    });
-
-    return map;
-  }, [filterActionsResponse, rolesResponse, t, i18n]);
-
-  // Roles fetch for filter options (all=true and includes=false)
-  const {
-    data: allRolesResponse,
-    isLoading: isLoadingAllRoles,
-    isFetching: isFetchingAllRoles,
-  } = useRoles({
-    all: true,
-    includes: false,
-  });
-
-  // Action options with current language labels in Translate (key) format
-  const availableActionOptions: ActionOption[] = useMemo(() => {
-    return (filterActionsResponse?.data ?? []).map((act) => {
-      const cleanName = actionCleanNamesMap.get(act.key);
-      const label =
-        cleanName && cleanName !== act.key
-          ? `${cleanName} (${act.key})`
-          : act.key;
-      return {
-        value: act.key,
-        label,
-        category: act.key.split(".")[0],
-      };
-    });
-  }, [filterActionsResponse, actionCleanNamesMap]);
-
-  const actionLabelsMap = useMemo(() => {
-    const map = new Map<string, string>();
-    availableActionOptions.forEach((opt) => map.set(opt.value, opt.label));
-    return map;
-  }, [availableActionOptions]);
-
-  // Role filter options for the filter modal in Translate (key) format
-  const roleFilterOptions = useMemo(() => {
-    const sourceRoles = allRolesResponse?.data ?? roles;
-    return sourceRoles.map((role: Role | RoleItem) => {
-      const keyTrans = role.translates?.find((t) => t.key === "key");
-      const lang = i18n.language?.startsWith("en") ? "en" : "es";
-      const altLang = lang === "en" ? "es" : "en";
-      const name =
-        keyTrans?.[lang] ||
-        keyTrans?.[altLang] ||
-        role.nameTranslations?.[lang] ||
-        role.nameTranslations?.[altLang] ||
-        ("name" in role && role.name ? role.name : null) ||
-        (i18n.exists(`roles:role_names.${role.key}`)
-          ? t(`roles:role_names.${role.key}`)
-          : null);
-      const label =
-        name && name !== role.key ? `${name} (${role.key})` : role.key;
-      return {
-        value: role.key,
-        label,
-      };
-    });
-  }, [allRolesResponse?.data, roles, t, i18n]);
-
-  const roleLabelsMap = useMemo(() => {
-    const map = new Map<string, string>();
-    roleFilterOptions.forEach((opt) => map.set(opt.value, opt.label));
-    return map;
-  }, [roleFilterOptions]);
-
-  const handleOpenActionMenu = (
-    e: MouseEvent<HTMLButtonElement>,
-    role: RoleItem,
-  ) => {
-    setActionMenuAnchor(e.currentTarget);
-    setActionRole(role);
-  };
-
-  const handleCloseActionMenu = () => {
-    setActionMenuAnchor(null);
-    setActionRole(null);
-  };
-
-  const handleOpenCreateModal = () => {
+  const openCreate = (event: MouseEvent<HTMLButtonElement>) => {
+    rememberFocus(undefined, event.currentTarget);
     setSelectedRoleForEdit(null);
     setIsRoleModalOpen(true);
   };
 
-  const handleOpenEditModal = (role = actionRole) => {
+  const openEdit = (role: Role) => {
     if (isBusy) return;
-    if (role) {
-      const keyTrans = role.translates?.find((t) => t.key === "key");
-      setSelectedRoleForEdit({
-        id: role.id,
-        key: role.key,
-        nameTranslations: role.nameTranslations ?? {
-          es: keyTrans?.es ?? "",
-          en: keyTrans?.en ?? "",
-        },
-        actions: role.actions,
-        isActive: role.isActive,
-      });
-      setIsRoleModalOpen(true);
-    }
-    handleCloseActionMenu();
+    rememberFocus(rowActionId(role.id), menu?.anchor);
+    setSelectedRoleForEdit({
+      id: role.id,
+      key: role.key,
+      nameTranslations: roleTranslations(role),
+      actions: (role.actions ?? []).map(actionKey),
+      isActive: role.is_active,
+    });
+    setIsRoleModalOpen(true);
+    setMenu(null);
   };
 
-  const handleSaveRole = async (data: RoleFormData) => {
-    if (isBusy) return;
-    const roleId = data.id;
+  const saveRole = async (role: RoleFormData) => {
+    if (isSaving) return;
+    const payload = {
+      key: role.key,
+      ...(role.id && role.key === "super_admin" ? {} : { is_active: role.isActive }),
+      actions: role.actions,
+      translates: role.translates,
+    };
     try {
-      if (roleId) {
-        await updateRoleMutation.mutateAsync({
-          roleId,
-          payload: {
-            key: data.key,
-            is_active: data.isActive,
-            actions: data.actions,
-            translates: data.translates,
-          },
-        });
-      } else {
-        await createRoleMutation.mutateAsync({
-          key: data.key,
-          is_active: data.isActive,
-          actions: data.actions,
-          translates: data.translates,
-        });
-      }
+      if (role.id) await updateRole.mutateAsync({ roleId: role.id, payload });
+      else await createRole.mutateAsync(payload);
       setIsRoleModalOpen(false);
     } catch {
-      // Error is handled by mutation onError sileo notification
+      // The mutation shows the server error and the editor retains its draft.
     }
   };
 
-  const handleRequestToggleActive = (role: RoleItem) => {
-    setRoleToToggle(role);
-    setIsConfirmToggleOpen(true);
-    handleCloseActionMenu();
+  const requestRoleChange = (role: Role, kind: "toggle" | "delete") => {
+    if (isBusy || isProtected(role)) return;
+    rememberFocus(rowActionId(role.id), menu?.anchor);
+    setRoleToChange({ role, kind });
+    setMenu(null);
   };
 
-  const handleCloseConfirmToggle = () => {
-    if (isMutating) return;
-    setIsConfirmToggleOpen(false);
-    setRoleToToggle(null);
-  };
-
-  const handleConfirmToggleActive = async () => {
-    if (!roleToToggle || isBusy) return;
+  const confirmRoleChange = async () => {
+    if (isBusy || !roleToChange || isProtected(roleToChange.role)) return;
+    const { role, kind } = roleToChange;
     try {
-      await updateRoleMutation.mutateAsync({
-        roleId: roleToToggle.id,
-        payload: {
-          is_active: !roleToToggle.isActive,
-        },
-      });
-      setIsConfirmToggleOpen(false);
-      setRoleToToggle(null);
+      if (kind === "delete") await deleteRole.mutateAsync(role.id);
+      else await updateRole.mutateAsync({ roleId: role.id, payload: { is_active: !role.is_active } });
+      setRoleToChange(null);
     } catch {
-      // Error is handled by mutation onError sileo notification
+      // Keep the exact target open for review and retry after the mutation toast.
     }
   };
 
-  const handleRequestDelete = (role: RoleItem) => {
-    if (isBusy || role.key === "super_admin") return;
-    setRoleToDelete(role);
-    handleCloseActionMenu();
-  };
-  const handleConfirmDelete = async () => {
-    if (!roleToDelete || isBusy || roleToDelete.key === "super_admin") return;
+  const copyId = async (id: string) => {
     try {
-      await deleteRoleMutation.mutateAsync(roleToDelete.id);
-      if (roles.length === 1 && page > 0) setPage(page - 1);
-      setRoleToDelete(null);
+      await navigator.clipboard.writeText(id);
+      sileo.info({ title: t("roles:copy"), description: t("roles:copied") });
     } catch {
-      // Keep the confirmation open for review and retry; the hook owns feedback.
+      sileo.error({ title: t("roles:copy_error") });
     }
   };
 
-  const handleCopyId = (id: string) => {
-    navigator.clipboard.writeText(id);
-    sileo.info({
-      title: t("roles:copy"),
-      description: t("roles:copied"),
-    });
-  };
-
-  // Filter application
-  const handleApplyFilters = () => {
-    setAppliedFilterRoleKeys(draftFilterRoleKeys);
-    setAppliedFilterActions(draftFilterActions);
-    setAppliedFilterActive(draftFilterActive);
+  const applyFilters = (value: RoleFilters) => {
+    setFilters(value);
     setPage(0);
   };
 
-  const handleClearFilters = () => {
-    setDraftFilterRoleKeys([]);
-    setDraftFilterActions([]);
-    setDraftFilterActive(true);
-    setAppliedFilterRoleKeys([]);
-    setAppliedFilterActions([]);
-    setAppliedFilterActive(true);
-    setPage(0);
+  const removeFilter = (value: RoleFilters) => {
+    headingRef.current?.focus({ preventScroll: true });
+    applyFilters(value);
   };
 
-  // Active filter count
-  const activeFiltersCount = useMemo(() => {
-    let count = 0;
-    if (appliedFilterRoleKeys.length > 0) count += appliedFilterRoleKeys.length;
-    if (appliedFilterActions.length > 0) count += appliedFilterActions.length;
-    if (appliedFilterActive !== null) count += 1;
-    return count;
-  }, [appliedFilterRoleKeys, appliedFilterActions, appliedFilterActive]);
+  const status = (role: Role) => (
+    <Chip
+      size="small"
+      variant="outlined"
+      label={t(role.is_active ? "roles:active" : "roles:inactive")}
+      icon={role.is_active ? <CheckCircleOutlineOutlinedIcon /> : <BlockOutlinedIcon />}
+      sx={{
+        borderRadius: 0,
+        color: "text.primary",
+        width: "max-content",
+        maxWidth: "none",
+        "& .MuiChip-icon": { fontSize: 14, color: "inherit" },
+        "& .MuiChip-label": { px: 0.75 },
+      }}
+    />
+  );
+  const toggleLabel = (role: Role) => t(role.is_active ? "roles:deactivate" : "roles:activate");
+  const toggleIcon = (role: Role) => role.is_active
+    ? <BlockOutlinedIcon fontSize="small" />
+    : <CheckCircleOutlineOutlinedIcon fontSize="small" />;
+  const summary = (role: Role) => <ActionSummary keys={(role.actions ?? []).map(actionKey)} labels={actionLabels} />;
+
+  const empty = !rolesQuery.isLoading && roles.length === 0;
+  const baseEmpty = !searchTerm.trim() && !filters.keys.length && !filters.actions.length && filters.active === true;
+  const emptyFeedback = (
+    <Box sx={{ px: 2, py: 5, textAlign: "center", display: "grid", justifyItems: "center", gap: 1 }}>
+      <Typography component="h2" variant="h6">
+        {t(baseEmpty ? "roles:empty_state.title" : "roles:no_matches.title")}
+      </Typography>
+      <Typography variant="body2" color="text.secondary">
+        {t(baseEmpty ? "roles:empty_state.description" : "roles:no_matches.description")}
+      </Typography>
+      {baseEmpty && (
+        <Button variant="contained" startIcon={<AddModeratorOutlinedIcon />} disabled={isBusy} onClick={openCreate}>
+          {t("roles:empty_state.cta")}
+        </Button>
+      )}
+    </Box>
+  );
+
+  const retryAlert = (message: string, restart: () => Promise<unknown>, disabled: boolean) => (
+    <Alert severity="error" action={<Button color="inherit" size="small" disabled={disabled} onClick={() => void restart()}>{t("core:retry")}</Button>}>
+      {message}
+    </Alert>
+  );
+
+  const changing = roleToChange?.role;
+  const changeKind = roleToChange?.kind;
+  const deactivating = changing?.is_active;
+  let changeMessage: ReactNode;
+  if (changing) {
+    const displayName = roleName(changing, i18n);
+    changeMessage = t(
+      changeKind === "delete" ? "roles:confirm_delete_message"
+        : deactivating ? "roles:confirm_deactivate_message" : "roles:confirm_activate_message",
+      { name: nameWithKey(displayName, changing.key) },
+    );
+  }
 
   return (
-    <Box>
+    <CatalogSurface aria-labelledby={catalogId}>
       <PageHeader>
-        <PageTitleContainer>
-          <SecurityOutlinedIcon color="primary" fontSize="large" />
-          <PageTitle>{t("roles:title")}</PageTitle>
-        </PageTitleContainer>
+        <CatalogTitleContainer>
+          <CatalogTitle id={catalogId} ref={headingRef} tabIndex={-1}>{t("roles:title")}</CatalogTitle>
+          <SecurityOutlinedIcon color="primary" />
+        </CatalogTitleContainer>
         <PageSubtitle>{t("roles:subtitle")}</PageSubtitle>
       </PageHeader>
 
-      <FilterRow>
+      <CatalogToolbar>
+        <InputSearch
+          variant="outlined"
+          value={searchTerm}
+          onChange={(value) => { setSearchTerm(value); setPage(0); }}
+          placeholder={t("roles:search_placeholder")}
+          fullWidth
+          disabled={isBusy}
+        />
         <Filter
           disabled={isBusy}
-          applyDisabled={
-            isBusy ||
-            isLoadingFilterActions ||
-            isFetchingFilterActions ||
-            isLoadingAllRoles ||
-            isFetchingAllRoles
-          }
-          onOpen={() => setDraftFilterActive(appliedFilterActive)}
-            onFilter={handleApplyFilters}
-          onClear={handleClearFilters}
+          applyDisabled={rolesCatalogue.isFetching || actionsCatalogue.isFetching}
+          onOpen={() => setDraftFilters(filters)}
+          onFilter={() => applyFilters(draftFilters)}
+          onClear={() => { setDraftFilters(initialFilters); applyFilters(initialFilters); }}
           activeCount={activeFiltersCount}
           title={t("roles:filter_modal_title")}
           subtitle={t("roles:filter_modal_subtitle")}
         >
           <SelectMultipleInput
             label={t("roles:table.key")}
-            options={roleFilterOptions}
-            value={draftFilterRoleKeys}
-            onChange={setDraftFilterRoleKeys}
+            options={roleOptions}
+            value={draftFilters.keys}
+            onChange={(keys) => setDraftFilters(current => ({ ...current, keys }))}
             placeholder={t("roles:form.key_placeholder")}
-            disabled={isBusy || isLoadingAllRoles || isFetchingAllRoles}
+            disabled={isBusy || rolesCatalogue.isFetching || rolesCatalogue.isError}
           />
-
+          {rolesCatalogue.isError && retryAlert(t("roles:catalogue_error"), rolesCatalogue.refetch, rolesCatalogue.isFetching)}
           <SelectMultipleInput
             label={t("roles:form.actions")}
-            options={availableActionOptions}
-            value={draftFilterActions}
-            onChange={setDraftFilterActions}
+            options={actionOptions}
+            value={draftFilters.actions}
+            onChange={(actions) => setDraftFilters(current => ({ ...current, actions }))}
             placeholder={t("roles:form.actions_placeholder")}
-            disabled={
-              isBusy || isLoadingFilterActions || isFetchingFilterActions
-            }
+            disabled={isBusy || actionsCatalogue.isFetching || actionsCatalogue.isError}
           />
-
+          {actionsCatalogue.isError && retryAlert(t("roles:form.actions_error"), actionsCatalogue.refetch, actionsCatalogue.isFetching)}
           <ActiveStatusSelect
-            value={draftFilterActive === null ? "all" : draftFilterActive ? "active" : "inactive"}
-            onChange={(value) => setDraftFilterActive(value === "all" ? null : value === "active")}
+            value={draftFilters.active === null ? "all" : draftFilters.active ? "active" : "inactive"}
+            onChange={(value) => setDraftFilters(current => ({ ...current, active: value === "all" ? null : value === "active" }))}
             disabled={isBusy}
           />
         </Filter>
-      </FilterRow>
+        <Button variant="contained" startIcon={<AddModeratorOutlinedIcon />} onClick={openCreate} disabled={isBusy}>
+          {t("roles:new_role")}
+        </Button>
+      </CatalogToolbar>
 
       {activeFiltersCount > 0 && (
-        <ActiveFilters>
-          {appliedFilterRoleKeys.map((roleKey) => {
-            const roleLabel = roleLabelsMap.get(roleKey) ?? roleKey;
-            return (
-              <FilterChips
-                disabled={isBusy}
-                key={`role-${roleKey}`}
-                label={t("roles:filter_chips.role", { value: roleLabel })}
-                onAction={() => {
-                  setAppliedFilterRoleKeys((prev) =>
-                    prev.filter((k) => k !== roleKey),
-                  );
-                  setPage(0);
-                }}
-              />
-            );
-          })}
-          {appliedFilterActions.map((actionKey) => {
-            const actionLabel =
-              actionLabelsMap.get(actionKey) ??
-              t(`roles:action_names.${actionKey}`, actionKey);
-            return (
-              <FilterChips
-                disabled={isBusy}
-                key={`action-${actionKey}`}
-                label={t("roles:filter_chips.action", { value: actionLabel })}
-                onAction={() => {
-                  setAppliedFilterActions((prev) =>
-                    prev.filter((a) => a !== actionKey),
-                  );
-                  setPage(0);
-                }}
-              />
-            );
-          })}
-          {appliedFilterActive !== null && (
+        <CatalogFilters>
+          {filters.keys.map(key => (
             <FilterChips
+              key={"role-" + key}
+              label={t("roles:filter_chips.role", { value: roleOptions.find(option => option.value === key)?.label ?? key })}
+              onAction={() => removeFilter({ ...filters, keys: filters.keys.filter(item => item !== key) })}
               disabled={isBusy}
-              label={
-                appliedFilterActive
-                  ? t("roles:filter_chips.active_only")
-                  : t("roles:filter_chips.inactive_only")
-              }
-              onAction={() => {
-                setAppliedFilterActive(null);
-                setPage(0);
-              }}
+            />
+          ))}
+          {filters.actions.map(key => (
+            <FilterChips
+              key={"action-" + key}
+              label={t("roles:filter_chips.action", { value: nameWithKey(actionLabels.get(key) ?? key, key) })}
+              onAction={() => removeFilter({ ...filters, actions: filters.actions.filter(item => item !== key) })}
+              disabled={isBusy}
+            />
+          ))}
+          {filters.active !== null && (
+            <FilterChips
+              label={t(filters.active ? "roles:filter_chips.active_only" : "roles:filter_chips.inactive_only")}
+              onAction={() => removeFilter({ ...filters, active: null })}
+              disabled={isBusy}
             />
           )}
-        </ActiveFilters>
+        </CatalogFilters>
       )}
 
-      {isError && (
-        <Box sx={{ mb: 2.5 }}>
+      <CatalogResults aria-busy={isBusy}>
+        {rolesQuery.isFetching && !rolesQuery.isLoading && (
+          <LinearProgress
+            aria-label={t("roles:refreshing")}
+            sx={{ position: "absolute", insetInline: 0, top: 0, height: 2, zIndex: 1 }}
+          />
+        )}
+        {rolesQuery.isError && (
           <Alert
             severity="error"
+            sx={{ my: 2 }}
             action={
-              <Button
-                color="inherit"
-                size="small"
-                disabled={isBusy}
-                onClick={() => refetch()}
-              >
-                {t("core:retry", "Reintentar")}
+              <Button color="inherit" size="small" disabled={isBusy} onClick={() => {
+                void rolesQuery.refetch().then(result => {
+                  const title = headingRef.current;
+                  if (!result.isError && title?.ownerDocument.activeElement === title?.ownerDocument.body) title?.focus();
+                });
+              }}>
+                {t("core:retry")}
               </Button>
             }
           >
-            <AlertTitle>
-              {t("roles:error_state.title", "Error al cargar los roles")}
-            </AlertTitle>
-            {error instanceof Error
-              ? error.message
-              : t(
-                  "roles:error_state.description",
-                  "No se pudo obtener el listado de roles desde el servidor.",
-                )}
+            <AlertTitle>{t("roles:error_state.title")}</AlertTitle>
+            {getHttpErrorMessage(rolesQuery.error)}
           </Alert>
-        </Box>
-      )}
+        )}
 
-      <TableTopBar>
-        <Box sx={{ width: { xs: "100%", sm: "340px" } }}>
-          <InputSearch
-            value={searchTerm}
-            onChange={(val) => {
-              setSearchTerm(val);
-              setPage(0);
-            }}
-            placeholder={t("roles:search_placeholder")}
-            fullWidth
+        {(!rolesQuery.isError || roles.length > 0) && (
+          <Skeleton loading={rolesQuery.isLoading} name="roles-table">
+            {empty ? emptyFeedback : isMobile ? (
+              <Box aria-label={t("roles:title")}>
+                {roles.map(role => {
+                  const name = roleName(role, i18n);
+                  return (
+                    <MobileRecordCard
+                      key={role.id}
+                      title={name}
+                      titleComponent="h2"
+                      subtitle={name !== role.key ? role.key : undefined}
+                      status={status(role)}
+                      disabled={isBusy}
+                      actionsTriggerId={rowActionId(role.id)}
+                      fields={[
+                        { key: "id", label: t("roles:table.id"), value: role.id, fullWidth: true },
+                        { key: "actions", label: t("roles:table.actions"), value: summary(role), fullWidth: true },
+                      ]}
+                      primaryAction={{
+                        key: "edit",
+                        label: t("roles:actions_menu.update"),
+                        icon: <EditOutlinedIcon />,
+                        onClick: () => openEdit(role),
+                      }}
+                      actions={[
+                        { key: "copy", label: t("roles:copy"), icon: <ContentCopyIcon />, onClick: () => void copyId(role.id) },
+                        ...(isProtected(role) ? [] : [
+                          { key: "toggle", label: toggleLabel(role), icon: toggleIcon(role), onClick: () => requestRoleChange(role, "toggle") },
+                          { key: "delete", label: t("roles:delete"), icon: <DeleteOutlinedIcon />, color: "error" as const, onClick: () => requestRoleChange(role, "delete") },
+                        ]),
+                      ]}
+                    />
+                  );
+                })}
+              </Box>
+            ) : (
+              <CatalogTableScroll role="region" aria-label={t("roles:table.region")} tabIndex={0}>
+                <RoleTable aria-labelledby={catalogId}>
+                  <colgroup>
+                    <col style={{ width: 196 }} />
+                    <col />
+                    <col />
+                    <col style={{ width: "31%" }} />
+                    <col style={{ width: 104 }} />
+                    <col style={{ width: 76 }} />
+                  </colgroup>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell scope="col">{t("roles:table.id")}</TableCell>
+                      <TableCell scope="col">{t("roles:table.name")}</TableCell>
+                      <TableCell scope="col">{t("roles:table.key")}</TableCell>
+                      <TableCell scope="col">{t("roles:table.actions")}</TableCell>
+                      <TableCell scope="col">{t("roles:table.active")}</TableCell>
+                      <TableCell scope="col" align="center">{t("roles:table.row_actions")}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {roles.map(role => (
+                      <TableRow key={role.id} hover>
+                        <TableCell sx={{ color: "text.secondary" }}>
+                          <Box sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+                            <Box component="span" sx={{ fontFamily: "monospace", fontSize: "0.75rem", minWidth: 0 }}>
+                              {role.id}
+                            </Box>
+                            <Tooltip title={t("roles:copy")}>
+                              <span>
+                                <IconButton
+                                  disabled={isBusy}
+                                  onClick={() => void copyId(role.id)}
+                                  aria-label={t("roles:copy")}
+                                  sx={{ width: 44, height: 44 }}
+                                >
+                                  <ContentCopyIcon fontSize="small" />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                          </Box>
+                        </TableCell>
+                        <TableCell component="th" scope="row" id={rowActionId(role.id) + "-name"}>
+                          {roleName(role, i18n)}
+                        </TableCell>
+                        <TableCell id={rowActionId(role.id) + "-key"}>
+                          <Box component="span" sx={{ fontFamily: "monospace", fontSize: "0.8125rem" }}>{role.key}</Box>
+                        </TableCell>
+                        <TableCell>{summary(role)}</TableCell>
+                        <TableCell>{status(role)}</TableCell>
+                        <TableCell align="center">
+                          <IconButton
+                            id={rowActionId(role.id)}
+                            aria-label={t("roles:table.row_actions")}
+                            aria-describedby={rowActionId(role.id) + "-name " + rowActionId(role.id) + "-key"}
+                            aria-haspopup="menu"
+                            aria-controls={menu?.role.id === role.id ? menuId : undefined}
+                            aria-expanded={menu?.role.id === role.id}
+                            disabled={isBusy}
+                            onClick={event => setMenu({ anchor: event.currentTarget, role })}
+                            sx={{ width: 44, height: 44 }}
+                          >
+                            <MoreVertIcon fontSize="small" />
+                          </IconButton>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </RoleTable>
+              </CatalogTableScroll>
+            )}
+          </Skeleton>
+        )}
+
+        {rolesQuery.data && (!rolesQuery.isError || roles.length > 0) && (
+          <CatalogPagination
+            getItemAriaLabel={(type) => t("roles:pagination." + type)}
+            component="div"
+            count={total}
+            page={Math.min(page, lastPage)}
+            onPageChange={(_, next) => setPage(next)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={event => { setRowsPerPage(Number(event.target.value)); setPage(0); }}
+            rowsPerPageOptions={[5, 10, 25, 50]}
             disabled={isBusy}
-          />
-        </Box>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<AddModeratorOutlinedIcon />}
-          onClick={handleOpenCreateModal}
-          disabled={isBusy}
-          sx={(theme) => ({
-            borderRadius: 2,
-            color: theme.palette.primary.contrastText,
-          })}
-        >
-          {t("roles:new_role")}
-        </Button>
-      </TableTopBar>
-
-      <StyledTableContainer>
-        {isFetching && !isLoading && (
-          <LinearProgress
-            sx={{
-              height: 3,
-            }}
+            labelRowsPerPage={t("core:pagination.rows_per_page")}
+            labelDisplayedRows={({ from, to, count }) => from + "–" + to + " " + t("core:pagination.of") + " " + count}
           />
         )}
-        <Skeleton loading={isLoading} name="roles-list">
-          {isMobile ? (
-            <MobileList>
-              {isLoading ? (
-                <Box sx={{ minHeight: 200 }} />
-              ) : !isError && roles.length === 0 ? (
-                <Box sx={{ textAlign: "center", py: 3 }}>
-                  <SecurityOutlinedIcon color="disabled" fontSize="large" />
-                  <Typography variant="h6">
-                    {t("roles:empty_state.title")}
-                  </Typography>
-                  <Typography color="text.secondary" sx={{ my: 1 }}>
-                    {t("roles:empty_state.description")}
-                  </Typography>
-                  <Button
-                    fullWidth
-                    variant="outlined"
-                    startIcon={<AddModeratorOutlinedIcon />}
-                    disabled={isBusy}
-                    onClick={handleOpenCreateModal}
-                    sx={{ minHeight: 44 }}
-                  >
-                    {t("roles:empty_state.cta")}
-                  </Button>
-                </Box>
-              ) : (
-                roles.map((role) => (
-                  <MobileRecordCard
-                    key={role.id}
-                    title={role.name || role.key}
-                    disabled={isBusy}
-                    status={
-                      <Chip
-                        size="small"
-                        label={t(
-                          role.isActive ? "roles:active" : "roles:inactive",
-                        )}
-                        color={role.isActive ? "success" : "default"}
-                      />
-                    }
-                    fields={[
-                      { key: "id", label: t("roles:table.id"), value: role.id },
-                      {
-                        key: "key",
-                        label: t("roles:table.key"),
-                        value: role.key,
-                      },
-                      {
-                        key: "actions",
-                        label: t("roles:table.actions"),
-                        value: role.actions.length ? (
-                          <AssignmentList>
-                            {role.actions.map((key) => (
-                              <ActionTag
-                                key={key}
-                                label={actionCleanNamesMap.get(key) ?? key}
-                                category={key.split(".")[0]}
-                              />
-                            ))}
-                          </AssignmentList>
-                        ) : (
-                          t("roles:empty_value")
-                        ),
-                      },
-                    ]}
-                    primaryAction={{
-                      key: "update",
-                      label: t("roles:actions_menu.update"),
-                      icon: <EditOutlinedIcon fontSize="small" />,
-                      onClick: () => handleOpenEditModal(role),
-                    }}
-                    actions={[
-                      {
-                        key: "copy",
-                        label: t("roles:copy"),
-                        icon: <ContentCopyIcon fontSize="small" />,
-                        onClick: () => handleCopyId(role.id),
-                      },
-                      {
-                        key: "toggle",
-                        label: t(
-                          role.isActive ? "roles:deactivate" : "roles:activate",
-                        ),
-                        icon: role.isActive ? (
-                          <BlockOutlinedIcon fontSize="small" />
-                        ) : (
-                          <CheckCircleOutlineOutlinedIcon fontSize="small" />
-                        ),
-                        onClick: () => handleRequestToggleActive(role),
-                      },
-                      ...(role.key === "super_admin"
-                        ? []
-                        : [
-                            {
-                              key: "delete",
-                              label: t("roles:delete"),
-                              icon: <DeleteOutlinedIcon fontSize="small" />,
-                              color: "error" as const,
-                              onClick: () => handleRequestDelete(role),
-                            },
-                          ]),
-                    ]}
-                  />
-                ))
-              )}
-            </MobileList>
-          ) : (
-            <TableContainer
-              component={Paper}
-              elevation={0}
-              sx={{ overflowX: "auto" }}
-            >
-              <Table>
-                <TableHead
-                  sx={{
-                    bgcolor: "primary.main",
-                    "& th": {
-                      color: "primary.contrastText",
-                      fontWeight: "bold",
-                    },
-                  }}
-                >
-                  <TableRow>
-                    <TableCell>{t("roles:table.id")}</TableCell>
-                    <TableCell>{t("roles:table.name")}</TableCell>
-                    <TableCell>{t("roles:table.key")}</TableCell>
-                    <TableCell>{t("roles:table.actions")}</TableCell>
-                    <TableCell>{t("roles:table.active")}</TableCell>
-                    <TableCell align="center">
-                      {t("roles:table.row_actions")}
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {!isLoading && !isError && roles.length === 0 ? (
-                    <TableRow>
-                      <TableCell
-                        colSpan={6}
-                        align="center"
-                        sx={{ py: 6, color: "text.secondary" }}
-                      >
-                        <Box
-                          sx={{
-                            display: "flex",
-                            flexDirection: "column",
-                            alignItems: "center",
-                            gap: 1.5,
-                          }}
-                        >
-                          <SecurityOutlinedIcon
-                            sx={{ fontSize: 48, color: "text.disabled" }}
-                          />
-                          <Typography variant="h6" color="text.secondary">
-                            {t(
-                              "roles:empty_state.title",
-                              "No hay roles disponibles",
-                            )}
-                          </Typography>
-                          <Typography
-                            variant="body2"
-                            color="text.disabled"
-                            sx={{ maxWidth: 400 }}
-                          >
-                            {t(
-                              "roles:empty_state.description",
-                              "No se encontraron roles actualmente. Comience agregando uno nuevo.",
-                            )}
-                          </Typography>
-                          <Button
-                            variant="outlined"
-                            size="small"
-                            startIcon={<AddModeratorOutlinedIcon />}
-                            onClick={handleOpenCreateModal}
-                            disabled={isBusy}
-                            sx={{ mt: 1 }}
-                          >
-                            {t("roles:empty_state.cta", "Crear primer rol")}
-                          </Button>
-                        </Box>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    roles.map((role) => {
-                      const maxVisibleActions = 2;
-                      const visibleActions = role.actions.slice(
-                        0,
-                        maxVisibleActions,
-                      );
-                      const overflowCount =
-                        role.actions.length - maxVisibleActions;
+      </CatalogResults>
 
-                      const allActionsTooltip = (
-                        <Box sx={{ p: 0.5 }}>
-                          <Typography
-                            variant="caption"
-                            sx={{ fontWeight: 700, display: "block", mb: 0.5 }}
-                          >
-                            {t("roles:all_actions_title", {
-                              count: role.actions.length,
-                            })}
-                          </Typography>
-                          <Box
-                            component="ul"
-                            sx={{
-                              m: 0,
-                              pl: 2,
-                              fontSize: "0.75rem",
-                              lineHeight: 1.5,
-                            }}
-                          >
-                            {role.actions.map((act) => (
-                              <li key={act}>
-                                {actionCleanNamesMap.get(act) ??
-                                  (i18n.exists(`actions:action_names.${act}`)
-                                    ? t(`actions:action_names.${act}`)
-                                    : i18n.exists(`roles:action_names.${act}`)
-                                      ? t(`roles:action_names.${act}`)
-                                      : act)}
-                              </li>
-                            ))}
-                          </Box>
-                        </Box>
-                      );
-
-                      return (
-                        <TableRow
-                          key={role.id}
-                          hover
-                          sx={{
-                            "&:last-child td, &:last-child th": { border: 0 },
-                          }}
-                        >
-                          <TableCell
-                            sx={{
-                              color: "text.secondary",
-                              fontSize: "0.875rem",
-                              fontFamily: "monospace",
-                            }}
-                          >
-                            <Box
-                              sx={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 1,
-                              }}
-                            >
-                              {role.id.includes("-")
-                                ? `${role.id.split("-")[0]}...`
-                                : role.id}
-                              <Tooltip
-                                title={t("roles:copy")}
-                                arrow
-                                placement="top"
-                              >
-                                <span>
-                                  <IconButton
-                                    disabled={isBusy}
-                                    size="small"
-                                    onClick={() => handleCopyId(role.id)}
-                                    aria-label={t("roles:copy")}
-                                  >
-                                    <ContentCopyIcon
-                                      fontSize="small"
-                                      sx={{ fontSize: "1rem" }}
-                                    />
-                                  </IconButton>
-                                </span>
-                              </Tooltip>
-                            </Box>
-                          </TableCell>
-                          <TableCell>
-                            <Typography
-                              variant="body2"
-                              sx={{ fontWeight: "medium" }}
-                            >
-                              {role.name || role.key}
-                            </Typography>
-                          </TableCell>
-                          <TableCell>
-                            <KeyBadge>{role.key}</KeyBadge>
-                          </TableCell>
-                          <TableCell>
-                            {role.actions && role.actions.length > 0 ? (
-                              <ActionsWrapper>
-                                {visibleActions.map((actionKey) => {
-                                  const label =
-                                    actionCleanNamesMap.get(actionKey) ??
-                                    (i18n.exists(
-                                      `actions:action_names.${actionKey}`,
-                                    )
-                                      ? t(`actions:action_names.${actionKey}`)
-                                      : i18n.exists(
-                                            `roles:action_names.${actionKey}`,
-                                          )
-                                        ? t(`roles:action_names.${actionKey}`)
-                                        : actionKey);
-                                  const category = actionKey.split(".")[0];
-                                  return (
-                                    <ActionTag
-                                      key={actionKey}
-                                      label={label}
-                                      size="small"
-                                      category={category}
-                                    />
-                                  );
-                                })}
-                                {overflowCount > 0 && (
-                                  <Tooltip
-                                    title={allActionsTooltip}
-                                    arrow
-                                    placement="top"
-                                  >
-                                    <MoreActionsChip
-                                      label={t("roles:more_actions", {
-                                        count: overflowCount,
-                                      })}
-                                      size="small"
-                                    />
-                                  </Tooltip>
-                                )}
-                              </ActionsWrapper>
-                            ) : (
-                              t("roles:empty_value")
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            <Chip
-                              label={
-                                role.isActive
-                                  ? t("roles:yes")
-                                  : t("roles:inactive")
-                              }
-                              color={role.isActive ? "success" : "error"}
-                              size="small"
-                              variant={role.isActive ? "filled" : "outlined"}
-                              sx={
-                                role.isActive
-                                  ? { color: "success.contrastText" }
-                                  : {}
-                              }
-                            />
-                          </TableCell>
-                          <TableCell align="center">
-                            <IconButton
-                              size="small"
-                              color="primary"
-                              aria-label={t("roles:table.row_actions")}
-                              disabled={isBusy}
-                              onClick={(e) => handleOpenActionMenu(e, role)}
-                            >
-                              <MoreVertIcon fontSize="small" />
-                            </IconButton>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </Skeleton>
-        <ListPagination
-          getItemAriaLabel={(type) => t(`roles:pagination.${type}`)}
-          component="div"
-          count={totalItems}
-          page={page}
-          onPageChange={handleChangePage}
-          rowsPerPage={rowsPerPage}
-          onRowsPerPageChange={handleChangeRowsPerPage}
-          rowsPerPageOptions={[5, 10, 25, 50]}
-          disabled={isBusy}
-          labelRowsPerPage={t("core:pagination.rows_per_page")}
-          labelDisplayedRows={({ from, to, count }) =>
-            `${from}–${to} ${t("core:pagination.of")} ${
-              count !== -1 ? count : `${t("core:pagination.more_than")} ${to}`
-            }`
-          }
-        />
-      </StyledTableContainer>
-
-      {/* Row Actions Menu */}
       <Menu
-        anchorEl={actionMenuAnchor}
-        open={Boolean(actionMenuAnchor)}
-        onClose={handleCloseActionMenu}
+        anchorEl={menu?.anchor}
+        open={!isMobile && Boolean(menu?.anchor.isConnected)}
+        onClose={() => setMenu(null)}
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        slotProps={{
-          paper: {
-            sx: (theme) => ({
-              borderRadius: 2,
-              minWidth: 160,
-              boxShadow: theme.shadows[3],
-              border: `1px solid ${
-                theme.palette.border?.default ?? theme.palette.divider
-              }`,
-            }),
-          },
-          list: {
-            sx: {
-              display: "flex",
-              flexDirection: "column",
-              gap: "8px",
-              p: 1,
-            },
-          },
-        }}
+        slotProps={{ paper: { sx: { minWidth: 184 } }, list: { id: menuId } }}
       >
-        <MenuItem
-          disabled={isBusy}
-          onClick={() => handleOpenEditModal()}
-          sx={{ borderRadius: 1 }}
-        >
-          <ListItemIcon>
-            <EditOutlinedIcon fontSize="small" color="primary" />
-          </ListItemIcon>
-          <ListItemText primary={t("roles:actions_menu.update")} />
-        </MenuItem>
-        {actionRole && (
-          <MenuItem
-            disabled={isBusy}
-            onClick={() => handleRequestToggleActive(actionRole)}
-            sx={{ borderRadius: 1 }}
-          >
-            <ListItemIcon>
-              {actionRole.isActive ? (
-                <BlockOutlinedIcon fontSize="small" color="error" />
-              ) : (
-                <CheckCircleOutlineOutlinedIcon
-                  fontSize="small"
-                  color="success"
-                />
-              )}
-            </ListItemIcon>
-            <ListItemText
-              primary={
-                actionRole.isActive
-                  ? t("roles:deactivate")
-                  : t("roles:activate")
-              }
-            />
-          </MenuItem>
-        )}
-        {actionRole && actionRole.key !== "super_admin" && (
-          <MenuItem
-            disabled={isBusy}
-            onClick={() => handleRequestDelete(actionRole)}
-            sx={{ borderRadius: 1, color: "error.main" }}
-          >
-            <ListItemIcon sx={{ color: "error.main" }}>
-              <DeleteOutlinedIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText primary={t("roles:delete")} />
-          </MenuItem>
-        )}
+        {menu && [
+          <MenuItem key="edit" disabled={isBusy} onClick={() => openEdit(menu.role)} sx={{ minHeight: 44 }}>
+            <ListItemIcon><EditOutlinedIcon fontSize="small" /></ListItemIcon>
+            <ListItemText primary={t("roles:actions_menu.update")} />
+          </MenuItem>,
+          ...(!isProtected(menu.role) ? [
+            <MenuItem key="activity" disabled={isBusy} onClick={() => requestRoleChange(menu.role, "toggle")} sx={{ minHeight: 44 }}>
+              <ListItemIcon>{toggleIcon(menu.role)}</ListItemIcon>
+              <ListItemText primary={toggleLabel(menu.role)} />
+            </MenuItem>,
+            <Divider key="separator" />,
+            <MenuItem key="delete" disabled={isBusy} onClick={() => requestRoleChange(menu.role, "delete")} sx={{ minHeight: 44, color: "error.main" }}>
+              <ListItemIcon sx={{ color: "inherit" }}><DeleteOutlinedIcon fontSize="small" /></ListItemIcon>
+              <ListItemText primary={t("roles:delete")} />
+            </MenuItem>,
+          ] : []),
+        ]}
       </Menu>
 
-      {/* Role Create / Edit Modal */}
       <RoleModal
         open={isRoleModalOpen}
-        onClose={() => {
-          if (!isBusy) setIsRoleModalOpen(false);
-        }}
-        onSubmit={handleSaveRole}
+        onClose={() => setIsRoleModalOpen(false)}
+        onExited={restoreCatalogueFocus}
+        onSubmit={saveRole}
         initialData={selectedRoleForEdit}
-        availableActions={availableActionOptions}
-        isSubmitting={isBusy}
+        availableActions={Array.from(actionLabels, ([value, label]) => ({ value, label: nameWithKey(label, value) }))}
+        isSubmitting={isSaving}
       />
 
-      {/* Confirm Role Active/Inactive Dialog */}
       <ConfirmDialog
-        open={isConfirmToggleOpen}
-        onClose={handleCloseConfirmToggle}
-        onConfirm={handleConfirmToggleActive}
+        open={Boolean(changing)}
+        onClose={() => setRoleToChange(null)}
+        onExited={restoreCatalogueFocus}
+        onConfirm={confirmRoleChange}
+        autoFocusCancel
+        closeOnEscape
+        title={t(changeKind === "delete" ? "roles:confirm_delete_title" : deactivating ? "roles:confirm_deactivate_title" : "roles:confirm_activate_title")}
+        message={changeMessage}
+        confirmText={changeKind === "delete" ? t("roles:delete") : undefined}
         isLoading={isMutating}
         confirmDisabled={isBusy}
-        title={
-          roleToToggle?.isActive
-            ? t("roles:confirm_deactivate_title")
-            : t("roles:confirm_activate_title")
-        }
-        message={
-          roleToToggle?.isActive
-            ? t("roles:confirm_deactivate_message", {
-                name: roleToToggle?.key,
-              })
-            : t("roles:confirm_activate_message", {
-                name: roleToToggle?.key,
-              })
-        }
       />
-      <ConfirmDialog
-        open={Boolean(roleToDelete)}
-        onClose={() => {
-          if (!isMutating) setRoleToDelete(null);
-        }}
-        onConfirm={handleConfirmDelete}
-        title={t("roles:confirm_delete_title")}
-        message={t("roles:confirm_delete_message", {
-          name: roleToDelete?.name || roleToDelete?.key,
-        })}
-        confirmText={t("roles:delete")}
-        isLoading={deleteRoleMutation.isPending}
-        confirmDisabled={isBusy}
-      />
-    </Box>
+    </CatalogSurface>
   );
-};
+}
 
-export default Roles;
+export default function Roles() {
+  return <EditorialThemeProvider><RolesCatalogue /></EditorialThemeProvider>;
+}

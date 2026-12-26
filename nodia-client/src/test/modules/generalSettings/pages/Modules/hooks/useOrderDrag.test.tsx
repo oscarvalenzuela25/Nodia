@@ -115,6 +115,21 @@ describe("pointer order intent", () => {
     fireEvent.pointerUp(button, { ...coordinates, clientY: 30 });
     expect(onDrop).not.toHaveBeenCalled();
   });
+  it.each([fireEvent.pointerCancel, fireEvent.lostPointerCapture])(
+    "keeps the captured gesture active when another pointer is cancelled",
+    (cancelPointer) => {
+      render(<Fixture />);
+      aim();
+      const button = start();
+
+      cancelPointer(button, { ...coordinates, pointerId: 2, isPrimary: false });
+
+      expect(screen.getByText("dragging")).toBeVisible();
+      expect(cancelAnimationFrame).not.toHaveBeenCalled();
+      fireEvent.pointerUp(button, { ...coordinates, clientY: 30 });
+      expect(onDrop).toHaveBeenCalledExactlyOnceWith(items[0], items[1], "before");
+    },
+  );
   it("supports keyboard steps without a pointer drag", () => {
     const view = render(<Fixture />);
     const button = screen.getByRole("button", { name: "One" });

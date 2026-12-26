@@ -128,6 +128,27 @@ describe("FinanceRemoteSelect", () => {
     );
     expect(change).toHaveBeenCalledWith(["99"]);
   });
+  it("keeps multi-select search usable while fetching and restores focus on Escape", async () => {
+    financeMock.options.mockImplementation((_resource: string, search: string) => ({
+      data: { pages: [{ data: [category] }] },
+      isFetching: Boolean(search),
+      hasNextPage: false,
+    }));
+    const user = userEvent.setup();
+    render(<FinanceRemoteMultiSelect resource="categories" label="Categories" value={[]} onChange={vi.fn()} />);
+
+    const trigger = screen.getByRole("button", { name: "Categories" });
+    await user.click(trigger);
+    const search = screen.getByPlaceholderText(/Buscar|Search/);
+    await user.type(search, "home");
+    await waitFor(() => expect(financeMock.options).toHaveBeenLastCalledWith("categories", "home", true, "active"));
+    expect(search).toBeEnabled();
+    expect(search).toHaveFocus();
+    expect(screen.getByRole("option")).toHaveAttribute("aria-disabled", "true");
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+  });
+
   it("permits unresolved filter IDs after remount but does not permit unresolved form selections", async () => {
     const filterState = vi.fn();
     const { rerender } = render(

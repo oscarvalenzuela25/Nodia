@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import { Alert, Box, Button, Chip, LinearProgress, Stack, Typography } from "@mui/material";
 import TerminalOutlinedIcon from "@mui/icons-material/TerminalOutlined";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutlined";
@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import { isActiveAnalysisPhase, type ConsoleView } from "./types";
 import { ConsolePaper, EventLog } from "./styles";
 
-export default function AnalysisConsole({ view }: { view: ConsoleView }) {
+export default function AnalysisConsole({ view, ref }: { view: ConsoleView; ref?: Ref<HTMLDivElement> }) {
   const { t, i18n } = useTranslation("business");
   const log = useRef<HTMLDivElement>(null);
   const follows = useRef(true);
@@ -28,7 +28,8 @@ export default function AnalysisConsole({ view }: { view: ConsoleView }) {
   const last = view.events.at(-1);
   const sinceLast = last ? Math.max(0, Math.floor((now - Date.parse(last.occurredAt)) / 1000)) : 0;
   return (
-    <ConsolePaper elevation={0} role="region" aria-label={t("business:analysis_console_title")} data-testid="analysis-console">
+    <ConsolePaper ref={ref} tabIndex={ref ? -1 : undefined}
+      elevation={0} role="region" aria-label={t("business:analysis_console_title")} data-testid="analysis-console">
       <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider' }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 1 }}>
           <TerminalOutlinedIcon color="primary" />

@@ -7,7 +7,7 @@ export const SwitchWrapper = styled(FormControlLabel)(({ theme }) => ({
   flexShrink: 0,
   paddingInline: theme.spacing(1),
   border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
   backgroundColor: alpha(theme.palette.background.default, 0.5),
   "& .MuiFormControlLabel-label": { fontSize: theme.typography.caption.fontSize, fontWeight: 600 },
 }));

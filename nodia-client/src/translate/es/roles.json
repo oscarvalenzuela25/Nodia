@@ -21,7 +21,12 @@
     "name_en": "Nombre (Inglés)",
     "name_en_placeholder": "ej: Super Administrator",
     "actions": "Acciones Asociadas",
-    "actions_placeholder": "Seleccionar acciones permitidas..."
+    "actions_placeholder": "Seleccionar acciones permitidas...",
+    "actions_error": "No se pudo cargar el catálogo de acciones.",
+    "actions_loading": "Cargando acciones",
+    "actions_empty": "No hay acciones disponibles",
+    "actions_retry": "Reintentar catálogo de acciones",
+    "key_required": "Introduce un identificador."
   },
   "table": {
     "id": "Id",
@@ -29,7 +34,8 @@
     "key": "Identificador",
     "actions": "Acciones asociadas",
     "active": "Activo",
-    "row_actions": "Acciones"
+    "row_actions": "Acciones",
+    "region": "Listado de roles"
   },
   "actions_menu": {
     "update": "Actualizar"
@@ -104,5 +110,15 @@
     "first": "Primera página",
     "last": "Última página"
   },
-  "invalid_actions": "Una o más acciones no existen o no son válidas."
+  "invalid_actions": "Una o más acciones no existen o no son válidas.",
+  "copy_error": "No se pudo copiar el ID",
+  "refreshing": "Actualizando roles",
+  "hide_actions": "Ocultar acciones adicionales",
+  "show_actions": "Mostrar las {{count}} acciones asignadas",
+  "no_actions": "Sin acciones asignadas",
+  "catalogue_error": "No se pudo cargar el catálogo de roles.",
+  "no_matches": {
+    "title": "No hay roles que coincidan",
+    "description": "Cambia la búsqueda o los filtros para ver más roles."
+  }
 }

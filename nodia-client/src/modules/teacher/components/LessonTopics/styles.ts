@@ -3,9 +3,8 @@ import { alpha, styled } from "@mui/material/styles";
 import { AdaptiveDrawer } from "../AdaptiveWorkspace/styles";
 
 export const Topic = styled("section")(({ theme }) => ({
-  minWidth: 0, border: `1px solid ${theme.palette.divider}`, borderRadius: theme.spacing(1.5),
-  padding: theme.spacing(3), overflowWrap: "anywhere",
-  [theme.breakpoints.down("sm")]: { padding: theme.spacing(2) },
+  minWidth: 0, borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  paddingBlockEnd: theme.spacing(2.5), overflowWrap: "anywhere",
 }));
 
 export const TopicHeader = styled("div")(({ theme }) => ({
@@ -33,8 +32,8 @@ export const TopicActions = styled(Stack)(({ theme }) => ({
 }));
 
 export const ClarificationSurface = styled("aside")(({ theme }) => ({
-  minWidth: 0, padding: theme.spacing(2), border: `1px solid ${alpha(theme.palette.primary.main, .45)}`,
-  borderRadius: theme.spacing(1.5), backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? .055 : .025),
+  minWidth: 0, padding: theme.spacing(2), border: `1px solid ${theme.palette.divider}`,
+  backgroundColor: theme.palette.background.paper,
   overflowWrap: "anywhere",
 }));
 

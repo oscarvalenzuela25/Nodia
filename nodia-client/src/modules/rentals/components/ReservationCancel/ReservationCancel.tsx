@@ -157,6 +157,7 @@ export default function ReservationCancel({
       onClose={() => {
         if (!busy) onClose();
       }}
+      closeDisabled={busy}
       disableEscapeKeyDown={busy}
       title={t("rental:cancel_reservation")}
       subtitle={t("rental:reservation_action_context", {

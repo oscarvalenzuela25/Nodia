@@ -1,698 +1,359 @@
-import BusinessPagination from "../../components/BusinessPagination";
-import type { FC, MouseEvent } from "react";
-import { useState, useMemo } from "react";
+import type { MouseEvent } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router";
 import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  IconButton,
-  LinearProgress,
-  Menu,
-  MenuItem,
-  ListItemIcon,
-  ListItemText,
-  Tooltip,
-  Typography,
-  ToggleButton,
-  ToggleButtonGroup,
+  Alert, Box, Button, Chip, FormControlLabel, IconButton, LinearProgress,
+  ListItemIcon, ListItemText, Menu, MenuItem, Switch, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
-import AddCircleOutlinedIcon from "@mui/icons-material/AddCircleOutlined";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
-import PersonAddOutlinedIcon from "@mui/icons-material/PersonAddOutlined";
-import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
-import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
-import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
-import { Skeleton } from "boneyard-js/react";
+import AddCircleOutlined from "@mui/icons-material/AddCircleOutlined";
+import BlockOutlined from "@mui/icons-material/BlockOutlined";
+import CheckCircleOutlineOutlined from "@mui/icons-material/CheckCircleOutlineOutlined";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import MoreVert from "@mui/icons-material/MoreVert";
+import PersonAddOutlined from "@mui/icons-material/PersonAddOutlined";
+import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { useIsMutating } from "@tanstack/react-query";
-
-import InputSearch from "../../../../components/inputs/InputSearch";
+import { Skeleton } from "boneyard-js/react";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
-import BusinessModal from "./components/BusinessModal";
-import BusinessCollaboratorModal from "./components/BusinessCollaboratorModal";
-import {
-  useBusinesses,
-  useCreateBusiness,
-  useUpdateBusiness,
-} from "../../infrastructure/useServices";
-import type {
-  BusinessEntity,
-  BusinessFormData,
-  GetBusinessesParams,
-} from "../../infrastructure/types";
-import { getBusinessDescription } from "../../infrastructure/businessDescription";
-import { useHasRole } from "../../../../store/generalSettings";
-import useAuthStore from "../../../../store/authStore";
-import { BUSINESS_ROUTE } from "../../constants/routes";
+import InputSearch from "../../../../components/inputs/InputSearch";
 import { CardsGridSkeleton } from "../../../../components/skeletons";
+import useAuthStore from "../../../../store/authStore";
+import { useHasRole } from "../../../../store/generalSettings";
 import {
-  PageHeader,
-  HeaderTopBar,
-  PageTitleContainer,
-  PageTitle,
-  PageSubtitle,
-  FilterBar,
-  FilterActions,
-  SwitchWrapper,
-  StyledFormControlLabel,
-  StyledSwitch,
-  CardsGrid,
-  BusinessCard,
-  CardHeader,
-  TitleAndStatus,
-  StatusDot,
-  BusinessName,
-  DescriptionLine,
-  ChipsContainer,
-  CardFooter,
-  EmptyStateContainer,
-} from "./styles";
+  BusinessDirectoryCard, BusinessDirectorySurface, DirectoryCards, DirectoryEmpty, DirectoryFilters, DirectoryPagination,
+} from "../../components/BusinessDirectory";
+import { BUSINESS_ROUTE } from "../../constants/routes";
+import { getBusinessDescription } from "../../infrastructure/businessDescription";
+import type { BusinessEntity, BusinessFormData, GetBusinessesParams } from "../../infrastructure/types";
+import { useBusinesses, useCreateBusiness, useUpdateBusiness } from "../../infrastructure/useServices";
+import BusinessCollaboratorModal from "./components/BusinessCollaboratorModal";
+import BusinessModal from "./components/BusinessModal";
 
-const PROVIDER_COLORS = [
-  { color: "#0288d1", bg: "rgba(2, 136, 209, 0.08)" },
-  { color: "#2e7d32", bg: "rgba(46, 125, 50, 0.08)" },
-  { color: "#ed6c02", bg: "rgba(237, 108, 2, 0.08)" },
-  { color: "#9c27b0", bg: "rgba(156, 39, 176, 0.08)" },
-  { color: "#00acc1", bg: "rgba(0, 172, 193, 0.08)" },
-];
+type ActivityFilter = "active" | "inactive" | "all";
+type RowDialogKind = "edit" | "collaborator" | "activity";
+type DirectoryDialog = { kind: "create" } | { kind: RowDialogKind; business: BusinessEntity };
+type RowMenu = { anchor: HTMLButtonElement; business: BusinessEntity };
 
-const Business: FC = () => {
-  const { t } = useTranslation(["business", "core"]);
-  const navigate = useNavigate();
+export default function Business() {
+  const { t } = useTranslation();
   const currentUserId = useAuthStore((state) => state.user?.id);
-
-  // Super admin switch and pagination state
   const isSuperAdmin = useHasRole("super_admin");
-  const [showAllBusinesses, setShowAllBusinesses] = useState<boolean>(false);
-  const [page, setPage] = useState<number>(0);
-  const [limit, setLimit] = useState<number>(10);
+  const [showAllBusinesses, setShowAllBusinesses] = useState(false);
+  const [page, setPage] = useState(0);
+  const [limit, setLimit] = useState(10);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<ActivityFilter>("active");
+  const [dialog, setDialog] = useState<DirectoryDialog>();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [menu, setMenu] = useState<RowMenu>();
 
-  // Filter and Search state (defaults to active only as requested)
-  const [searchTerm, setSearchTerm] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<"active" | "inactive" | "all">(
-    "active"
-  );
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const dialogOrigin = useRef<HTMLButtonElement | null>(null);
+  const pendingFocus = useRef<HTMLButtonElement | null>(null);
+  const activityInFlight = useRef(false);
+  const activityFocus = useRef<HTMLButtonElement | null>(null);
 
-  // Handlers for reset page to 0 on filter/search/switch/limit changes
-  const handleSearchChange = (value: string) => {
-    setSearchTerm(value);
-    setPage(0);
-  };
-
-  const handleStatusFilterChange = (
-    _: MouseEvent<HTMLElement>,
-    newStatus: "active" | "inactive" | "all" | null
-  ) => {
-    if (newStatus) {
-      setStatusFilter(newStatus);
-      setPage(0);
-    }
-  };
-
-  const handleToggleAllBusinesses = (
-    _: React.ChangeEvent<HTMLInputElement>,
-    checked: boolean
-  ) => {
-    setShowAllBusinesses(checked);
-    setPage(0);
-  };
-
-  const handleChangePage = (_: unknown, newPage: number) => {
-    setPage(newPage);
-  };
-
-  const handleChangeRowsPerPage = (
-    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    setLimit(parseInt(event.target.value, 10));
-    setPage(0);
-  };
-
-  // Modals state
-  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
-  const [editingBusiness, setEditingBusiness] = useState<BusinessEntity | null>(
-    null
-  );
-  const [collaboratorBusiness, setCollaboratorBusiness] =
-    useState<BusinessEntity | null>(null);
-
-  // Confirm dialog state for activation / deactivation
-  const [confirmToggleBusiness, setConfirmToggleBusiness] =
-    useState<BusinessEntity | null>(null);
-
-  // Card menu anchor state
-  const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
-  const [menuBusiness, setMenuBusiness] = useState<BusinessEntity | null>(null);
-
-  // Mutations
   const createMutation = useCreateBusiness();
   const updateMutation = useUpdateBusiness();
   const isMutating = useIsMutating() > 0;
-
-  // Query parameters with Ransack and Pagination
-  const queryParams: GetBusinessesParams = useMemo(() => {
-    const q: Record<string, string | boolean> = {};
-    if (searchTerm.trim()) {
-      q.name_cont = searchTerm.trim();
-    }
-    if (statusFilter === "active") {
-      q.is_active_eq = true;
-    } else if (statusFilter === "inactive") {
-      q.is_active_eq = false;
-    }
-    return {
-      page: page + 1,
-      limit,
-      all_businesses: isSuperAdmin ? showAllBusinesses : false,
-      q,
-    };
-  }, [page, limit, isSuperAdmin, showAllBusinesses, searchTerm, statusFilter]);
-
-  const {
-    data: businessesResponse,
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useBusinesses(queryParams);
-
-  const businesses = businessesResponse?.data ?? [];
-  const totalItems = businessesResponse?.meta?.total_items ?? businesses.length;
-  const isBusy = isLoading || isFetching || isMutating;
-
-  // Menu handlers
-  const handleOpenMenu = (
-    event: MouseEvent<HTMLButtonElement>,
-    business: BusinessEntity
-  ) => {
-    event.stopPropagation();
-    const isOwner =
-      business.user_role === "owner" ||
-      (Boolean(currentUserId) &&
-        String(business.owner_id) === String(currentUserId));
-    if (!isOwner) return;
-    setMenuAnchorEl(event.currentTarget);
-    setMenuBusiness(business);
+  const term = searchTerm.trim();
+  const params: GetBusinessesParams = {
+    page: page + 1,
+    limit,
+    all_businesses: isSuperAdmin && showAllBusinesses,
+    q: {
+      ...(term && { name_cont: term }),
+      ...(statusFilter !== "all" && { is_active_eq: statusFilter === "active" }),
+    },
   };
+  const query = useBusinesses(params);
+  const businesses = query.data?.data ?? [];
+  const total = query.data?.meta?.total_items ?? businesses.length;
+  const lastPage = Math.max(0, Math.ceil(total / limit) - 1);
+  const visiblePage = Math.min(page, lastPage);
+  const busy = query.isLoading || query.isFetching || isMutating;
+  if (query.data && !query.isPlaceholderData && !query.isFetching && visiblePage !== page) {
+    setPage(visiblePage);
+  }
 
-  const handleCloseMenu = () => {
-    setMenuAnchorEl(null);
-    setMenuBusiness(null);
-  };
+  useLayoutEffect(() => {
+    const previous = pendingFocus.current;
+    if (busy || !previous) return;
+    pendingFocus.current = null;
+    if (previous.ownerDocument.activeElement !== previous.ownerDocument.body) return;
+    (previous.isConnected && !previous.disabled ? previous : headingRef.current)?.focus({ preventScroll: true });
+  }, [busy, query.dataUpdatedAt, query.errorUpdatedAt]);
 
-  const handleOpenEdit = () => {
-    if (menuBusiness) {
-      setEditingBusiness(menuBusiness);
-      handleCloseMenu();
+  useLayoutEffect(() => {
+    const previous = activityFocus.current;
+    if (updateMutation.isPending || !previous) return;
+    activityFocus.current = null;
+    const { activeElement, body } = previous.ownerDocument;
+    if (dialogOpen && previous.isConnected &&
+      (activeElement === body || activeElement === previous.closest('[role="dialog"]'))) {
+      previous.focus({ preventScroll: true });
     }
-  };
+  }, [dialogOpen, updateMutation.isPending]);
 
-  const handleOpenCollaborators = () => {
-    if (menuBusiness) {
-      setCollaboratorBusiness(menuBusiness);
-      handleCloseMenu();
+  function rememberControl(element: HTMLButtonElement | null | undefined) {
+    if (element && element.ownerDocument.activeElement === element) pendingFocus.current = element;
+  }
+
+  function openCreate(event: MouseEvent<HTMLButtonElement>) {
+    dialogOrigin.current = event.currentTarget;
+    setDialog({ kind: "create" });
+    setDialogOpen(true);
+  }
+
+  function openRowDialog(kind: RowDialogKind) {
+    if (!menu) return;
+    dialogOrigin.current = menu.anchor;
+    setDialog({ kind, business: menu.business });
+    setMenu(undefined);
+    setDialogOpen(true);
+  }
+
+  function finishDialog() {
+    const origin = dialogOrigin.current;
+    dialogOrigin.current = null;
+    setDialog(undefined);
+    (origin?.isConnected && !origin.disabled ? origin : headingRef.current)?.focus({ preventScroll: true });
+  }
+
+  async function submitBusiness(data: BusinessFormData) {
+    try {
+      const payload = { name: data.name, translates: data.translates };
+      if (dialog?.kind === "edit") {
+        await updateMutation.mutateAsync({ id: dialog.business.id, payload });
+      } else {
+        await createMutation.mutateAsync({ ...payload, is_active: data.is_active ?? true });
+      }
+      setDialogOpen(false);
+    } catch {
+      // The mutation reports the error. The editor stays open with the current values.
     }
-  };
+  }
 
-  const handleOpenToggleStatus = () => {
-    if (menuBusiness) {
-      setConfirmToggleBusiness(menuBusiness);
-      handleCloseMenu();
-    }
-  };
-
-  const handleConfirmToggleStatus = async () => {
-    if (!confirmToggleBusiness) return;
+  async function submitActivity() {
+    if (dialog?.kind !== "activity" || activityInFlight.current) return;
+    activityInFlight.current = true;
+    const active = headingRef.current?.ownerDocument.activeElement;
+    activityFocus.current = active instanceof HTMLButtonElement ? active : null;
     try {
       await updateMutation.mutateAsync({
-        id: confirmToggleBusiness.id,
-        payload: { is_active: !confirmToggleBusiness.is_active },
+        id: dialog.business.id,
+        payload: { is_active: !dialog.business.is_active },
       });
-      setConfirmToggleBusiness(null);
+      setDialogOpen(false);
     } catch {
-      // Do not close confirm dialog on error
+      // Keep the confirmation and its business selected for retry.
+    } finally {
+      activityInFlight.current = false;
     }
+  }
+
+  const clearFilters = (event: MouseEvent<HTMLButtonElement>) => {
+    rememberControl(event.currentTarget);
+    setSearchTerm("");
+    setStatusFilter("active");
+    setPage(0);
   };
 
-  const handleCreateSubmit = async (data: BusinessFormData) => {
-    try {
-      await createMutation.mutateAsync({
-        name: data.name,
-        is_active: data.is_active ?? true,
-        translates: data.translates,
-      });
-      setIsCreateModalOpen(false);
-    } catch {
-      // Do not close modal on error, allowing user to retry
-    }
-  };
-
-  const handleUpdateSubmit = async (data: BusinessFormData) => {
-    if (!editingBusiness) return;
-    try {
-      await updateMutation.mutateAsync({
-        id: editingBusiness.id,
-        payload: {
-          name: data.name,
-          is_active: data.is_active,
-          translates: data.translates,
-        },
-      });
-      setEditingBusiness(null);
-    } catch {
-      // Do not close modal on error, allowing user to retry
-    }
-  };
+  const hasFilter = term !== "" || statusFilter !== "active";
+  const activityBusiness = dialog?.kind === "activity" ? dialog.business : undefined;
 
   return (
-    <Box sx={{ maxWidth: 1400, mx: "auto" }}>
-      {/* Soft loading indicator */}
-      {(isFetching || isMutating) && !isLoading && (
-        <LinearProgress
-          sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 1200 }}
+    <BusinessDirectorySurface onCreate={openCreate} busy={busy} titleRef={headingRef}>
+      <DirectoryFilters>
+        <InputSearch
+          value={searchTerm}
+          onChange={(value) => { setSearchTerm(value); setPage(0); }}
+          ariaLabel={t("business:search_placeholder")}
+          placeholder={t("business:search_placeholder")}
+          variant="outlined"
+          disabled={busy}
         />
-      )}
-
-      {/* Header */}
-      <PageHeader>
-        <HeaderTopBar>
-          <PageTitleContainer>
-            <StorefrontOutlinedIcon color="primary" />
-            <PageTitle variant="h1">{t("business:title")}</PageTitle>
-          </PageTitleContainer>
-
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<AddCircleOutlinedIcon />}
-            onClick={() => setIsCreateModalOpen(true)}
-            disabled={isBusy}
-            sx={{ borderRadius: 2, px: 2.5, fontWeight: 600 }}
-          >
-            {t("business:new_business")}
-          </Button>
-        </HeaderTopBar>
-        <PageSubtitle>{t("business:subtitle")}</PageSubtitle>
-      </PageHeader>
-
-      {/* Filter and Search Bar */}
-      <FilterBar>
-        <Box sx={{ width: { xs: "100%", sm: 340 } }}>
-          <InputSearch
-            value={searchTerm}
-            onChange={handleSearchChange}
-            placeholder={t("business:search_placeholder")}
-            disabled={isBusy}
-            fullWidth
-          />
-        </Box>
-
-        <FilterActions>
-          {isSuperAdmin && (
-            <SwitchWrapper>
-              <StyledFormControlLabel
-                control={
-                  <StyledSwitch
-                    checked={showAllBusinesses}
-                    onChange={handleToggleAllBusinesses}
-                    disabled={isBusy}
-                    color="success"
-                    slotProps={{
-                      input: {
-                        "aria-label": t("business:all_system_businesses"),
-                      },
-                    }}
-                  />
-                }
-                label={t("business:all_system_businesses")}
-                labelPlacement="start"
-              />
-            </SwitchWrapper>
-          )}
-
-          <ToggleButtonGroup
-            value={statusFilter}
-            exclusive
-            onChange={handleStatusFilterChange}
-            size="small"
-            disabled={isBusy}
-            sx={{ borderRadius: 2 }}
-          >
-            <ToggleButton value="active">{t("business:status_active")}</ToggleButton>
-            <ToggleButton value="inactive">{t("business:status_inactive")}</ToggleButton>
-            <ToggleButton value="all">{t("business:all")}</ToggleButton>
-          </ToggleButtonGroup>
-        </FilterActions>
-      </FilterBar>
-
-      {/* Error state */}
-      {isError && (
-        <Alert
-          severity="error"
-          action={
-            <Button color="inherit" size="small" onClick={() => refetch()}>
-              {t("core:retry")}
-            </Button>
-          }
-          sx={{ mb: 3 }}
+        <ToggleButtonGroup
+          value={statusFilter}
+          exclusive
+          onChange={(event, next: ActivityFilter | null) => {
+            if (!next) return;
+            rememberControl(event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null);
+            setStatusFilter(next);
+            setPage(0);
+          }}
+          size="small"
+          disabled={busy}
+          aria-label={t("business:cash.activity")}
+          sx={{ "& .MuiToggleButton-root": { borderRadius: 0 } }}
         >
+          <ToggleButton value="active">{t("business:status_active")}</ToggleButton>
+          <ToggleButton value="inactive">{t("business:status_inactive")}</ToggleButton>
+          <ToggleButton value="all">{t("business:all")}</ToggleButton>
+        </ToggleButtonGroup>
+        {isSuperAdmin && (
+          <FormControlLabel
+            labelPlacement="start"
+            label={t("business:all_system_businesses")}
+            sx={{ m: 0, gap: 0.5, minHeight: 44, justifyContent: "space-between" }}
+            control={<Switch
+              checked={showAllBusinesses}
+              onChange={(_event, checked) => { setShowAllBusinesses(checked); setPage(0); }}
+              disabled={busy}
+              color="success"
+            />}
+          />
+        )}
+      </DirectoryFilters>
+
+      {query.isError && (
+        <Alert severity="error" action={<Button
+          color="inherit"
+          sx={{ minHeight: 44 }}
+          disabled={busy}
+          onClick={(event) => {
+            rememberControl(event.currentTarget);
+            void query.refetch({ cancelRefetch: false });
+          }}
+        >{t("core:retry")}</Button>}>
           {t("core:server_error_alert")}
         </Alert>
       )}
 
-      {/* Cards Grid with Skeleton */}
-      <Skeleton loading={isLoading} fallback={<CardsGridSkeleton count={6} />}>
-        {businesses.length === 0 && !isLoading ? (
-          <EmptyStateContainer>
-            <StorefrontOutlinedIcon
-              sx={{ fontSize: 64, color: "text.disabled" }}
-            />
-            <Typography variant="h6" sx={{ fontWeight: 600 }}>
-              {t("business:empty_title")}
-            </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ maxWidth: 440 }}
-            >
-              {t("business:empty_description")}
-            </Typography>
-            <Button
-              variant="contained"
-              color="primary"
-              startIcon={<AddCircleOutlinedIcon />}
-              onClick={() => setIsCreateModalOpen(true)}
-              sx={{ mt: 1, borderRadius: 2 }}
-            >
-              {t("business:create_first_business")}
-            </Button>
-          </EmptyStateContainer>
-        ) : (
-          <>
-            <CardsGrid>
+      <Box sx={{ position: "relative", minWidth: 0 }} aria-busy={busy}>
+        {busy && !query.isLoading && <LinearProgress aria-label={t("core:loading_route")}
+          sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}
+        <Skeleton loading={query.isLoading} fallback={<CardsGridSkeleton count={6} />}>
+          {businesses.length > 0 ? <DirectoryCards>
             {businesses.map((business) => {
-              const businessPath = `${BUSINESS_ROUTE}/${business.id}`;
-              const descriptionText = getBusinessDescription(business);
-              const isOwner =
-                business.user_role === "owner" ||
-                (Boolean(currentUserId) &&
-                  String(business.owner_id) === String(currentUserId));
-
+              const isOwner = business.user_role === "owner" ||
+                (Boolean(currentUserId) && String(business.owner_id) === String(currentUserId));
+              const isMenuOpen = business.id === menu?.business.id;
               return (
-                <BusinessCard
+                <BusinessDirectoryCard
                   key={business.id}
-                  onClick={() => navigate(businessPath)}
-                  sx={{ cursor: "pointer" }}
-                >
-                  <CardHeader>
-                    <TitleAndStatus>
-                      <Tooltip
-                        title={
-                          business.is_active
-                            ? t("business:status_active")
-                            : t("business:status_inactive")
-                        }
-                      >
-                        <StatusDot active={business.is_active} />
-                      </Tooltip>
-                      <BusinessName
-                        to={businessPath}
-                        title={business.name}
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        {business.name}
-                      </BusinessName>
-                    </TitleAndStatus>
-
-                    {isOwner && (
-                      <IconButton
-                        size="small"
-                        onClick={(e) => handleOpenMenu(e, business)}
-                        aria-label={t("business:actions_menu")}
-                      >
-                        <MoreVertIcon fontSize="small" />
-                      </IconButton>
-                    )}
-                  </CardHeader>
-
-                  {/* Description with single line ellipsis & hover Tooltip */}
-                  <Tooltip
-                    title={
-                      descriptionText || t("business:description_placeholder")
-                    }
-                    arrow
-                    placement="top"
-                  >
-                    <DescriptionLine>
-                      {descriptionText || (
-                        <Box
-                          component="span"
-                          sx={{ fontStyle: "italic", opacity: 0.6 }}
-                        >
-                          {t("business:description_placeholder")}
-                        </Box>
-                      )}
-                    </DescriptionLine>
-                  </Tooltip>
-
-                  {/* Provider Chips (Top 3 providers with most products + ellipsis if more) */}
-                  {business.top_providers && business.top_providers.length > 0 && (
-                    <ChipsContainer onClick={(e) => e.stopPropagation()}>
-                      {business.top_providers.map((prov, index) => {
-                        const colorScheme =
-                          PROVIDER_COLORS[index % PROVIDER_COLORS.length];
-                        return (
-                          <Tooltip
-                            key={prov.id}
-                            title={t("business:provider_products_tooltip", {
-                              name: prov.name,
-                              count: prov.products_count ?? 0,
-                              defaultValue: `${prov.name} (${prov.products_count ?? 0} productos)`,
-                            })}
-                            arrow
-                          >
-                            <Chip
-                              label={prov.name}
-                              size="small"
-                              sx={{
-                                fontWeight: 500,
-                                fontSize: "0.75rem",
-                                color: colorScheme.color,
-                                backgroundColor: colorScheme.bg,
-                                border: `1px solid ${colorScheme.color}20`,
-                              }}
-                            />
-                          </Tooltip>
-                        );
-                      })}
-                      {business.has_more_providers && (
-                        <Tooltip
-                          title={t("business:more_providers", {
-                            defaultValue: "Más proveedores",
-                          })}
-                          arrow
-                        >
-                          <Chip
-                            label="..."
-                            size="small"
-                            variant="outlined"
-                            sx={{
-                              fontWeight: 700,
-                              fontSize: "0.75rem",
-                              letterSpacing: "1px",
-                              minWidth: 32,
-                              cursor: "default",
-                            }}
-                          />
-                        </Tooltip>
-                      )}
-                    </ChipsContainer>
-                  )}
-
-                  {/* Card Footer: Products Count & Collaborators Count */}
-                  <CardFooter>
-                    <Chip
-                      icon={<Inventory2OutlinedIcon fontSize="small" />}
-                      label={t("business:products_count", {
-                        count: business.products_count ?? 0,
-                      })}
-                      size="small"
-                      variant="outlined"
-                      sx={{ fontWeight: 600, fontSize: "0.75rem" }}
-                    />
-
-                    <Chip
-                      icon={<PeopleOutlinedIcon fontSize="small" />}
-                      label={t("business:collaborators_count", {
-                        count: business.collaborators_count ?? 0,
-                      })}
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      sx={{ fontWeight: 500, fontSize: "0.75rem" }}
-                    />
-                  </CardFooter>
-                </BusinessCard>
+                  to={`${BUSINESS_ROUTE}/${business.id}`}
+                  name={business.name}
+                  active={business.is_active}
+                  description={getBusinessDescription(business)}
+                  productsCount={business.products_count ?? 0}
+                  collaboratorsCount={business.collaborators_count ?? 0}
+                  blocked={busy}
+                  actions={isOwner && <IconButton
+                    id={`business-directory-actions-${business.id}`}
+                    disabled={busy}
+                    aria-label={t("business:actions_menu")}
+                    aria-haspopup="menu"
+                    aria-expanded={isMenuOpen}
+                    aria-controls={isMenuOpen ? "business-directory-row-menu" : undefined}
+                    onClick={(event) => setMenu({ anchor: event.currentTarget, business })}
+                  ><MoreVert fontSize="small" /></IconButton>}
+                  providers={Boolean(business.top_providers?.length) && <>
+                    {business.top_providers?.map((provider) => <Tooltip key={provider.id}
+                      title={t("business:provider_products_tooltip", { name: provider.name, count: provider.products_count ?? 0 })}>
+                      <Chip variant="outlined" label={provider.name} sx={{ height: "auto" }} />
+                    </Tooltip>)}
+                    {business.has_more_providers && <Tooltip title={t("business:more_providers")}>
+                      <Chip label="..." size="small" variant="outlined" />
+                    </Tooltip>}
+                  </>}
+                />
               );
             })}
-          </CardsGrid>
+          </DirectoryCards> : !query.isError && !query.isLoading && <DirectoryEmpty>
+            <Typography component="h2" variant="h6">{t("business:empty_title")}</Typography>
+            <Typography color="text.secondary">{t("business:empty_description")}</Typography>
+            {hasFilter ? <Button variant="outlined" disabled={busy} onClick={clearFilters}>
+              {t("core:clear_filters")}
+            </Button> : <Button variant="contained" startIcon={<AddCircleOutlined />} disabled={busy} onClick={openCreate}>
+              {t("business:create_first_business")}
+            </Button>}
+          </DirectoryEmpty>}
+        </Skeleton>
+      </Box>
 
-
-        </>
-      )}
-      </Skeleton>
-      {businesses.length > 0 && (
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "flex-end",
-              mt: 3,
-              "& .MuiTablePagination-root": {
-                width: "100%",
-              },
-            }}
-          >
-            <BusinessPagination
-              component="div"
-              count={totalItems}
-              page={page}
-              onPageChange={handleChangePage}
-              rowsPerPage={limit}
-              onRowsPerPageChange={handleChangeRowsPerPage}
-              rowsPerPageOptions={[10, 15, 20, 25]}
-              disabled={isBusy}
-              labelRowsPerPage={t("core:pagination.rows_per_page")}
-              labelDisplayedRows={({ from, to, count }) =>
-                `${from}–${to} ${t("core:pagination.of")} ${
-                  count !== -1 ? count : `${t("core:pagination.more_than")} ${to}`
-                }`
-              }
-            />
-          </Box>
-      )}
-
-      {/* Action Options Menu */}
-      <Menu
-        anchorEl={menuAnchorEl}
-        open={Boolean(menuAnchorEl)}
-        onClose={handleCloseMenu}
-        transformOrigin={{ horizontal: "right", vertical: "top" }}
-        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        slotProps={{
-          paper: {
-            sx: { minWidth: 200, borderRadius: 2, boxShadow: 4 },
-          },
-        }}
-      >
-        <MenuItem
-          onClick={() => {
-            if (menuBusiness) navigate(`${BUSINESS_ROUTE}/${menuBusiness.id}`);
-            handleCloseMenu();
-          }}
-        >
-          <ListItemIcon>
-            <VisibilityOutlinedIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary={t("business:action_view_detail")} />
-        </MenuItem>
-
-        <MenuItem onClick={handleOpenEdit}>
-          <ListItemIcon>
-            <EditOutlinedIcon fontSize="small" color="primary" />
-          </ListItemIcon>
-          <ListItemText primary={t("business:action_update")} />
-        </MenuItem>
-
-        <MenuItem onClick={handleOpenCollaborators}>
-          <ListItemIcon>
-            <PersonAddOutlinedIcon fontSize="small" color="info" />
-          </ListItemIcon>
-          <ListItemText primary={t("business:action_add_collaborator")} />
-        </MenuItem>
-
-        <MenuItem onClick={handleOpenToggleStatus}>
-          <ListItemIcon>
-            {menuBusiness?.is_active ? (
-              <BlockOutlinedIcon fontSize="small" color="error" />
-            ) : (
-              <CheckCircleOutlineOutlinedIcon
-                fontSize="small"
-                color="success"
-              />
-            )}
-          </ListItemIcon>
-          <ListItemText
-            primary={
-              menuBusiness?.is_active
-                ? t("business:action_deactivate")
-                : t("business:action_activate")
-            }
-          />
-        </MenuItem>
-      </Menu>
-
-      {/* Create Modal */}
-      <BusinessModal
-        open={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        onSubmit={handleCreateSubmit}
-        isSubmitting={createMutation.isPending}
-      />
-
-      {/* Edit Modal */}
-      <BusinessModal
-        open={Boolean(editingBusiness)}
-        onClose={() => setEditingBusiness(null)}
-        onSubmit={handleUpdateSubmit}
-        initialData={editingBusiness}
-        isSubmitting={updateMutation.isPending}
-      />
-
-      {/* Collaborators Modal */}
-      {collaboratorBusiness && (
-        <BusinessCollaboratorModal
-          open={Boolean(collaboratorBusiness)}
-          onClose={() => setCollaboratorBusiness(null)}
-          businessId={collaboratorBusiness.id}
-          businessName={collaboratorBusiness.name}
-          initialCollaborators={collaboratorBusiness.collaborators}
+      {total > 0 && (
+        <DirectoryPagination
+          component="div"
+          count={total}
+          page={visiblePage}
+          onPageChange={(event, next) => { rememberControl(event?.currentTarget); setPage(next); }}
+          rowsPerPage={limit}
+          onRowsPerPageChange={(event) => { setLimit(Number(event.target.value)); setPage(0); }}
+          rowsPerPageOptions={[10, 15, 20, 25]}
+          disabled={busy}
+          labelRowsPerPage={t("core:pagination.rows_per_page")}
+          labelDisplayedRows={({ from, to, count }) => t("core:displayed_rows", { from, to, count })}
         />
       )}
 
-      {/* Confirm Deactivate / Activate Dialog */}
-      <ConfirmDialog
-        open={Boolean(confirmToggleBusiness)}
-        onClose={() => setConfirmToggleBusiness(null)}
-        title={
-          confirmToggleBusiness?.is_active
-            ? t("business:confirm_deactivate_title")
-            : t("business:confirm_activate_title")
-        }
-        message={
-          confirmToggleBusiness?.is_active
-            ? t("business:confirm_deactivate_message", {
-                name: confirmToggleBusiness.name,
-              })
-            : t("business:confirm_activate_message", {
-                name: confirmToggleBusiness?.name,
-              })
-        }
-        onConfirm={handleConfirmToggleStatus}
-        cancelText={t("core:cancel")}
-        confirmText={
-          confirmToggleBusiness?.is_active
-            ? t("business:action_deactivate")
-            : t("business:action_activate")
-        }
-      />
-    </Box>
-  );
-};
+      <Menu
+        anchorEl={menu?.anchor}
+        open={Boolean(menu)}
+        onClose={() => setMenu(undefined)}
+        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+        transformOrigin={{ horizontal: "right", vertical: "top" }}
+        slotProps={{
+          list: { id: "business-directory-row-menu", "aria-labelledby": menu?.anchor.id },
+          paper: { sx: { minWidth: 200, "& .MuiMenuItem-root": { minHeight: 44 } } },
+        }}
+      >
+        {menu && <MenuItem component={Link} to={`${BUSINESS_ROUTE}/${menu.business.id}`} onClick={() => setMenu(undefined)}>
+          <ListItemIcon><VisibilityOutlined fontSize="small" /></ListItemIcon>
+          <ListItemText>{t("business:action_view_detail")}</ListItemText>
+        </MenuItem>}
+        <MenuItem onClick={() => openRowDialog("edit")}>
+          <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
+          <ListItemText>{t("business:action_update")}</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={() => openRowDialog("collaborator")}>
+          <ListItemIcon><PersonAddOutlined fontSize="small" /></ListItemIcon>
+          <ListItemText>{t("business:action_add_collaborator")}</ListItemText>
+        </MenuItem>
+        <MenuItem onClick={() => openRowDialog("activity")}>
+          <ListItemIcon>{menu?.business.is_active ? <BlockOutlined fontSize="small" color="error" /> :
+            <CheckCircleOutlineOutlined fontSize="small" color="success" />}</ListItemIcon>
+          <ListItemText>{t(menu?.business.is_active ? "business:action_deactivate" : "business:action_activate")}</ListItemText>
+        </MenuItem>
+      </Menu>
 
-export default Business;
+      {(dialog?.kind === "create" || dialog?.kind === "edit") && (
+        <BusinessModal
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+          onExited={finishDialog}
+          onSubmit={submitBusiness}
+          initialData={dialog.kind === "edit" ? dialog.business : undefined}
+          editActivity={dialog.kind === "create"}
+          isSubmitting={createMutation.isPending || updateMutation.isPending}
+        />
+      )}
+      {dialog?.kind === "collaborator" && (
+        <BusinessCollaboratorModal
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+          onExited={finishDialog}
+          businessId={dialog.business.id}
+          businessName={dialog.business.name}
+        />
+      )}
+      {activityBusiness && (
+        <ConfirmDialog
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+          onExited={finishDialog}
+          closeOnEscape
+          autoFocusCancel
+          isLoading={updateMutation.isPending}
+          title={t(activityBusiness.is_active ? "business:confirm_deactivate_title" : "business:confirm_activate_title")}
+          message={t(activityBusiness.is_active ? "business:confirm_deactivate_message" : "business:confirm_activate_message", {
+            name: activityBusiness.name,
+          })}
+          onConfirm={submitActivity}
+          confirmText={t(activityBusiness.is_active ? "business:action_deactivate" : "business:action_activate")}
+        />
+      )}
+    </BusinessDirectorySurface>
+  );
+}

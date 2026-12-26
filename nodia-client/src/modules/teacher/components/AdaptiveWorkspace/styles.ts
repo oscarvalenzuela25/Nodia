@@ -1,10 +1,12 @@
 import { Drawer } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 
 export const AdaptiveDrawer = styled(Drawer)(({ theme }) => {
   const thumb = alpha(theme.palette.mode === "dark" ? "#ffffff" : "#000000", 0.2);
   return {
     "& .MuiDrawer-paper": {
+      ...clientEditorialTypography,
       width: "min(100%, 760px)", maxWidth: "100vw", minWidth: 0, boxSizing: "border-box",
       padding: theme.spacing(2), paddingBottom: "max(16px, env(safe-area-inset-bottom))",
       display: "flex", flexDirection: "column", gap: theme.spacing(2.5),
@@ -34,12 +36,11 @@ export const DrawerHeader = styled("div")(({ theme }) => ({
 
 export const PanelTabs = styled("nav")(({ theme }) => ({
   display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: theme.spacing(1), minWidth: 0,
-  padding: theme.spacing(1), border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.5), backgroundColor: theme.palette.action.hover,
+  paddingBlockEnd: theme.spacing(1.5), borderBlockEnd: `1px solid ${theme.palette.divider}`,
   "& button": { minHeight: 44, minWidth: 0, justifyContent: "flex-start", textAlign: "start", overflowWrap: "anywhere" },
   "& .MuiButton-startIcon": { flexShrink: 0 },
   [theme.breakpoints.up("sm")]: {
     gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
-    padding: theme.spacing(1.5),
+    paddingBlockEnd: theme.spacing(2),
   },
 }));

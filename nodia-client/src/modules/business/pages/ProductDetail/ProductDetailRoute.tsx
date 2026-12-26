@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import Alert from "@mui/material/Alert";
 import Button from "@mui/material/Button";
-import Stack from "@mui/material/Stack";
 import ArrowBackOutlined from "@mui/icons-material/ArrowBackOutlined";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import RouteLoader from "../../../../components/RouteLoader";
 import { notifyHttpError } from "../../../../config/httpFeedback";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import { useProductDetailReturn } from "../../infrastructure/productDetailNavigation";
 import { loadProductDetail, type ProductDetailModule } from "./loadProductDetail";
+import { DetailLayout, detailErrorAlertSx } from "./styles";
 
 type LoadState = { page: ProductDetailModule["default"] } | "pending" | "failed";
 
@@ -39,23 +40,23 @@ export default function ProductDetailRoute({ load = loadProductDetail }: {
   }, [state]);
 
   if (state === "pending") return <RouteLoader />;
-  if (state !== "failed") return <state.page />;
+  if (state !== "failed") return <state.page focusOnMount={attempt > 0} />;
 
   return (
-    <Stack spacing={3} sx={{ alignItems: "flex-start" }}>
-      <Button component={Link} {...returnLink} startIcon={<ArrowBackOutlined />} sx={{ minHeight: 44 }}>
+    <EditorialThemeProvider><DetailLayout>
+      <Button component={Link} {...returnLink} startIcon={<ArrowBackOutlined />} sx={{ minHeight: 44, justifySelf: "start" }}>
         {t("product:detail.back")}
       </Button>
-      <Alert severity="error" sx={{ width: "100%", flexWrap: { xs: "wrap", sm: "nowrap" }, "& .MuiAlert-action": { p: 0, ml: { xs: 0, sm: "auto" }, width: { xs: "100%", sm: "auto" } } }} action={
+      <Alert severity="error" sx={detailErrorAlertSx} action={
         <Button ref={retry} color="inherit" onClick={() => {
           setState("pending");
           setAttempt((value) => value + 1);
-        }} sx={{ width: { xs: "100%", sm: "auto" }, minHeight: 44 }}>
+        }}>
           {t("core:retry")}
         </Button>
       }>
         {t("product:detail.page_unavailable")}
       </Alert>
-    </Stack>
+    </DetailLayout></EditorialThemeProvider>
   );
 }

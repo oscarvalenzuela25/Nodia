@@ -2,9 +2,17 @@
   "welcome": "Nodia brings your business, finances, and learning together",
   "products": "Products",
   "general_settings": "General settings",
+  "module_catalog": "Module catalog",
+  "loading_modules": "Updating modules",
+  "demo_destination": {
+    "preview": "Preview",
+    "study_preview": "Study and preview",
+    "sign_in_required": "Sign-in required"
+  },
   "demo_workspace": {
     "title": "Demo shortcut",
     "storage_scope": "Demo data stays in this browser, separate from your account.",
+    "saved_destination": "Saved destination",
     "open_shortcut": "Open {{destination}}",
     "destination": "Shortcut destination",
     "loading": "Loading demo data",

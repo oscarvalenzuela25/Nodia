@@ -15,6 +15,15 @@ import i18n from "../../../../../translate";
 import { example } from "../../infrastructure/fixtures";
 import { blockSchema } from "../../../../../modules/rentals/infrastructure/schemas";
 beforeEach(resetUI);
+it("returns focus to the calendar control that opened the blocks panel", async () => {
+  const user = userEvent.setup();
+  renderRoute(<RentalWorkspace property={property} />);
+  const trigger = screen.getByRole("button", { name: i18n.t("rental:manage_blocks") });
+  await user.click(trigger);
+  expect(screen.getByRole("heading", { name: i18n.t("rental:blocks_heading") })).toHaveFocus();
+  await user.click(screen.getByRole("button", { name: i18n.t("rental:return_to_agenda") }));
+  expect(trigger).toHaveFocus();
+});
 it("mounts only the visible tab and ignores an invalid tab query", async () => {
   const { router } = renderRoute(
     <RentalWorkspace property={property} />,

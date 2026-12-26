@@ -1,6 +1,6 @@
 import { ui, property, reservation, page, resetUI } from "../fixtures";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ReservationTable from "../../../../../modules/rentals/components/ReservationTable";
 import i18n from "../../../../../translate";
@@ -94,4 +94,38 @@ it("requests active reservations by house and opens a stable record without per-
     screen.getByRole("menuitem", { name: i18n.t("rental:open_detail") }),
   );
   expect(open).toHaveBeenCalledWith(expect.any(String));
+});
+
+it("closes a row menu and focuses the same reservation after switching from table to cards", async () => {
+  let narrow = false;
+  const listeners = new Set<() => void>();
+  vi.spyOn(window, "matchMedia").mockImplementation(query => ({
+    get matches() { return narrow && query.includes("max-width:599.95px"); },
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: (_type: string, listener: unknown) => {
+      if (typeof listener === "function") listeners.add(listener as () => void);
+    },
+    removeEventListener: (_type: string, listener: unknown) => {
+      if (typeof listener === "function") listeners.delete(listener as () => void);
+    },
+    dispatchEvent: vi.fn(),
+  }));
+  ui.list.mockReturnValue(page([reservation]));
+  render(<ReservationTable {...props()} />);
+  await userEvent.click(screen.getByRole("button", {
+    name: i18n.t("rental:row_actions", { id: reservation.id }),
+  }));
+  expect(screen.getByRole("menuitem", { name: i18n.t("rental:edit") })).toBeVisible();
+  act(() => {
+    narrow = true;
+    listeners.forEach(listener => listener());
+  });
+  const action = await screen.findByRole("button", {
+    name: i18n.t("layout:mobile_cards.actions", { name: reservation.guest_name }),
+  });
+  await waitFor(() => expect(action).toHaveFocus());
+  expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 });

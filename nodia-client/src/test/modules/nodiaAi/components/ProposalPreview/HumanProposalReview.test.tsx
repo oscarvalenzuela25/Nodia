@@ -146,7 +146,7 @@ describe("human proposal confirmation and registered edits", () => {
     await userEvent.click(screen.getByRole("button", { name: "Guardar nueva revisión" }));
     await screen.findByText("Synthetic invalid association");
     expect(mocks.updateNodiaAiProposal).toHaveBeenCalledExactlyOnceWith(proposal.proposal_id, expect.objectContaining({ edits: [{ step_id: stepId, field_key: "roles", value: coreArray(["9007199254740993", "9007199254740996"]) }] }));
-    expect(screen.getByRole("button", { name: "Roles finales" })).toHaveTextContent("9007199254740996");
+    expect(screen.getByRole("button", { name: "Roles finales" })).toHaveAccessibleDescription(/9007199254740996/);
     expect(screen.getByRole("textbox", { name: /^Correo/ })).toHaveValue("synthetic@example.invalid");
   });
   it("edits an ES translation without changing its key, English value or other command fields", async () => {

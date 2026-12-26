@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import useAuth from "../../../../hooks/useAuth";
 import { useNodiaAiExecution } from "../../infrastructure/useExecution";
-import { Actions, Panel } from "./styles";
+import { Actions, Panel, Steps, ExecutionStep } from "./styles";
 import { nodiaAiFinanceResources } from "../../infrastructure/financePresentation";
 import { nodiaAiRentalResources, nodiaAiRentalErrorKey } from "../../infrastructure/rentalPresentation";
 import { RENTAL_RESERVATIONS_ROUTE } from "../../../rentals/constants/routes";
@@ -36,8 +36,8 @@ function ExecutionPanel({ conversationId, executionId, observed = true }: { conv
         {execution.state === "waiting_for_user" && !query.readOnly && <SecureInteraction conversationId={conversationId} executionId={executionId} disabled={busy || query.isError} />}
         {execution.state === "unknown" && <Alert severity="warning">{t("execution.unknown")}</Alert>}
         {execution.steps.length > 1 && execution.steps.some(step => step.state === "completed") && execution.state !== "completed" && <Alert severity="info">{t("execution.partial_effects")}</Alert>}
-        {execution.steps.map((step, index) => <Box key={step.step_id}>
-          <Typography variant="body2">{t("execution.step", { position: index + 1, state: t(`execution.step_states.${step.state}`) })}</Typography>
+        <Steps role="list">{execution.steps.map((step, index) => <ExecutionStep key={step.step_id}>
+          <Typography variant="body2" sx={{ fontWeight: 700 }}>{t("execution.step", { position: index + 1, state: t(`execution.step_states.${step.state}`) })}</Typography>
           {step.state === "completed" && step.result_refs.some(ref => ref.resource_key === "nodia_ai_preferences") && <Typography variant="body2">{t("preferences.receipt")}</Typography>}
           {step.error && <Typography color="error" variant="body2">{t(step.error.code === "nodia_ai:preconditions_changed" ? "proposal.preconditions_changed" : nodiaAiProviderErrorKey(step.error.code) ?? nodiaAiCoreErrorKey(step.error.code) ?? nodiaAiRentalErrorKey(step.error.code) ?? "execution.step_error")}</Typography>}
           {step.state === "completed" && step.result_refs.filter(ref => ref.resource_key === "secure_flows").map(ref => <Box key={ref.id}>
@@ -70,15 +70,15 @@ function ExecutionPanel({ conversationId, executionId, observed = true }: { conv
             <Typography variant="caption" component="p">{t("execution.historical_receipt")}</Typography>
             <Actions><Button variant="contained" component={Link} to={RENTAL_RESERVATIONS_ROUTE} disabled={busy}>{t("execution.open_rentals")}</Button></Actions>
           </Box>)}
-        </Box>)}
+        </ExecutionStep>)}</Steps>
         {!query.readOnly && execution.state !== "waiting_for_user" && <Actions>
-          {canCancel && <Button variant="contained" disabled={busy || query.uncertain || query.isError} onClick={() => void query.control("cancel")}>{t("execution.cancel")}</Button>}
-          {execution.can_resume && <Button variant="outlined" disabled={busy || query.uncertain || query.isError} onClick={() => void query.control("resume")}>{t("execution.resume")}</Button>}
+          {canCancel && <Button variant="outlined" color="error" disabled={busy || query.uncertain || query.isError} onClick={() => void query.control("cancel")}>{t("execution.cancel")}</Button>}
+          {execution.can_resume && <Button variant="contained" disabled={busy || query.uncertain || query.isError} onClick={() => void query.control("resume")}>{t("execution.resume")}</Button>}
           {query.canRetry && <Button variant="contained" disabled={busy} onClick={() => void query.retry()}>{t("execution.retry_control")}</Button>}
         </Actions>}
         {execution.can_resume && execution.steps.some(step => step.state === "completed") && <Typography variant="caption" component="p">{t("execution.resume_pending")}</Typography>}
       </>}
     </Skeleton>
-    <Actions><Button variant="contained" disabled={busy} onClick={() => void query.recover()}>{t("refresh_status")}</Button></Actions>
+    <Actions><Button variant="outlined" disabled={busy} onClick={() => void query.recover()}>{t("refresh_status")}</Button></Actions>
   </Panel>;
 }

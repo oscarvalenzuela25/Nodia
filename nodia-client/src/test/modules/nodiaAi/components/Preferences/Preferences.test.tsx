@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,9 +20,23 @@ beforeEach(() => {
   vi.mocked(services.getPreferenceOptions).mockResolvedValue({ items: [{ id: preference.value, label: "Synthetic food" }], next_cursor: null });
   vi.mocked(services.preparePreference).mockResolvedValue(prepared);
 });
-afterEach(() => { client.clear();useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" }); });
+afterEach(async () => {
+  cleanup();
+  await client.cancelQueries();
+  client.clear();
+  useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
+});
 const open = () => render(<QueryClientProvider client={client}><Preferences open conversationId={chatId} disabled={false} onClose={vi.fn()} /></QueryClientProvider>);
 describe("accepted preferences panel", () => {
+  it("focuses the editor and restores the new-preference trigger after cancelling", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole("button", { name: "Proponer una preferencia" }));
+    expect(screen.getByRole("heading", { name: "Proponer una preferencia" })).toHaveFocus();
+    await user.click(screen.getByRole("button", { name: "Cerrar editor" }));
+    expect(screen.getByRole("button", { name: "Proponer una preferencia" })).toHaveFocus();
+    expect(services.preparePreference).not.toHaveBeenCalled();
+  });
   it("keeps its exact proposal mounted but stops observation and preference reads while the drawer is closed", async () => {
     const onClose = vi.fn();
     const panel = (visible: boolean) => <QueryClientProvider client={client}><Preferences open={visible} conversationId={chatId} disabled={false} onClose={onClose} /></QueryClientProvider>;

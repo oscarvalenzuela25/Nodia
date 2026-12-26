@@ -6,7 +6,8 @@ export const ReviewList = styled("section")(({ theme }) => ({
 export const ReviewRow = styled("div")(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(1),
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  paddingBlockStart: theme.spacing(2),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  "& > button": { minHeight: 44, justifySelf: "start" },
+  [theme.breakpoints.down("sm")]: { "& > button": { width: "100%" } },
 }));

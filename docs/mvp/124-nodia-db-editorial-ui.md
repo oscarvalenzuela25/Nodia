@@ -31,6 +31,8 @@ con el mismo fixture de 500 tablas.
 
 1. Actualizar la referencia de `origin/development`, abrir una rama aislada
    y anotar el SHA. Revisar [AGENTS de DB](../../nodia-db/AGENTS.md),
+   [StyleDesign de DB](../../nodia-db/StyleDesign.md),
+   [guía del paquete UI](../../packages/nodia-ui-preferences/StyleDesign.md),
    [reglas de Client](../../nodia-client/AGENTS.md#modern-web-guidance),
    [diseño y rendimiento](../../nodia-client/DESIGN.md),
    [Plan 120](120-nodia-db-migration-plan.md), [ADR-131](../architecture/decisions/ADR-131-nodia-db-standalone-browser-editor.md)
@@ -160,16 +162,37 @@ deshabilitado y sólo lectura donde corresponda. Cambiar color, borde o
 subrayado sin desplazar el contenido. Reservar el espacio del icono o
 indicador de espera.
 
+DB es el primer consumidor del [inventario MUI del paquete
+UI](../../packages/nodia-ui-preferences/StyleDesign.md#inventario-mui-editorial).
+Centralizar el radio de 0 de botones, diálogos, cajones, menús, popovers,
+autocompletados, campos y alertas en los slots correspondientes del
+tema. `DialogSection` y el Inspector persistente usan el token
+`editorialBorderRadius`. Revisar la prioridad de estilos locales y los
+portales en las rutas afectadas. Cotejar también la apariencia e
+interacción de los controles de la barra superior en sus estados
+cerrado y abierto.
+
+**QA local del piloto MUI.** Sobre el build estático, con base
+`f03c29618`, se revisaron 390 × 675 y 1440 × 900 en claro y oscuro.
+Se midió radio de 0 px en acciones, Biblioteca, Estructura, diálogos,
+menús de Archivo y Formato, autocompletado, campos e Inspector. El
+borde de diálogo midió 1 px. Se probó el cierre por teclado y la
+devolución del foco, la corrección de un nombre inválido y el foco
+inicial en Cancelar al eliminar. Idioma y paleta conservaron 8 px en
+sus disparadores y opciones y 12 px en sus capas. Se comprobó el
+cambio ES/EN y se retiró el diagrama de prueba. Pasaron las 277 pruebas
+de DB y la verificación de artefactos del build.
+
 | ID · pieza | Detalle de diseño | Prueba mínima en su flujo |
 | --- | --- | --- |
-| 02.1 · Botones | Una acción primaria por grupo de decisión. Relleno para confirmar, contorno para alternativa, texto para cancelar, color de error sólo en la acción destructiva. Alinear alturas, línea base, indicador y separación icono/texto. En móvil la acción primaria ocupa el ancho disponible en formularios. | Tab y Shift+Tab, Espacio y Enter, toque, doble clic rápido y fallo. Una sola ejecución. Los secundarios de formulario usan su tipo correcto y el nombre sigue disponible en espera. |
+| 02.1 · Botones | Aplicar el radio de 0 a los botones convencionales desde el override compartido de `MuiButton`, activo en el tema editorial de DB. Usar `Button` de MUI con su variante semántica y conservar la forma funcional de los controles especializados y la barra superior. Una acción primaria por decisión. Relleno para confirmar, contorno para alternativa, texto para cancelar y color de error en la acción destructiva. Alinear alturas, indicador e iconos. En móvil la acción primaria ocupa el ancho disponible en formularios. | Verificar el radio en Crear diagrama desde portada y Biblioteca y en acciones de diálogo. Probar Tab, Shift+Tab, Espacio, Enter, toque, doble clic y fallo. Una sola ejecución. Los secundarios de formulario conservan su tipo y el nombre sigue disponible en espera. |
 | 02.2 · Iconos y tooltips | Material Outlined con tamaño óptico uniforme. Centrar en objetivo de 44 px donde el patrón lo admite. Diferenciar el área de toque de la marca visible. Mantener nombres accesibles en botones sin texto y ayudas para atajos. | Abrir por foco y hover, cerrar con Escape y probar sin hover. A 320 px revisar cierre, búsqueda, fila de biblioteca y zoom. Verificar que un tooltip no oculta el siguiente objetivo. |
 | 02.3 · [FormInput](../../nodia-db/src/modules/editor/components/EditorDialog/FormInputs.tsx), TextField y área de texto | Borde identificable, etiqueta visible, ayuda inmediata y error asociado. Igual inset óptico con y sin adornos. Delimitar grupos con espacio y leyenda. Respetar tamaño compacto, multilínea, campos requeridos, números y la validez por dialecto. | En Editar campo probar vacío, cero, texto largo, pegado y error tras interacción. Al enviar, llevar al campo inválido, corregir y volver a enviar. Enter en texto multilínea conserva el salto. Verificar composición IME. |
 | 02.4 · Select simple y múltiple | Alinear indicador, etiqueta y selección. Permitir que el texto largo de opción envuelva. Conservar estado seleccionado mediante marca y texto. Mantener el panel visible al desplazar o redimensionar el diálogo. | Tipo de campo, herencia y columnas de índice. Teclado, opción histórica, menú sin opciones y múltiples valores en orden. Escape cierra primero la lista, luego la ventana. |
 | 02.5 · [ChoiceCards](../../nodia-db/src/components/ChoiceCards/) y [DatabaseEngineIcon](../../nodia-db/src/components/DatabaseEngineIcon/) | Mantener radios dentro de fieldset y legend. Motor en retícula, destino en filas. Reservar caja para el logo local y alinear nombre, descripción e indicador. | Probar flechas, clic en la etiqueta completa y opción deshabilitada. Revisar logo en claro y oscuro, Genérico, falta de soporte de carpeta y nombre largo del destino. |
 | 02.6 · FormFlag, checkbox y switch | Etiqueta pulsable, alineación de casillas y leyendas. Distinguir activado, foco y bloqueo. Respetar tipo de control según formulario. | Probar PK, nulabilidad, opciones por dialecto, cuadrícula y autosave. Confirmar que cancelar no aplica cambios pendientes y que Espacio no desplaza el lienzo. |
 | 02.7 · FormColor y [TableColorPicker](../../nodia-db/src/modules/editor/components/EditorInspector/TableColorPicker.tsx) | Muestra con borde visible incluso sobre su mismo color. Entrada hexadecimal LTR en el diálogo y control nativo en Estructura. Conservar distancia a la lista contigua. | Probar color abreviado histórico, inválido y válido, vista previa, cierre, deshacer una vez y recarga. Distinguir prueba de evento de interacción real con la paleta del sistema. |
-| 02.8 · [WorkspaceDialog y DialogSection](../../nodia-db/src/components/WorkspaceDialog/) | Mantener anchos pequeño, medio y grande de MUI según uso. Encabezado con título, explicación necesaria y cierre. Desplazar el cuerpo entre reglas finas. Pie estable con acciones alcanzables y safe area. | Abrir a 320 × 568 y 390 × 675, con teclado virtual y último campo enfocado. Tabulación contenida, cierre por botón, Escape y fondo según contrato. Bajo `busy` impedir segundo envío y cierre accidental. |
+| 02.8 · [WorkspaceDialog y DialogSection](../../nodia-db/src/components/WorkspaceDialog/) | El papel de `MuiDialog` lleva radio de 0 y un borde de 1 px del tema compartido. Mantener anchos pequeño, medio y grande según uso. Encabezado con título, explicación necesaria y cierre. Desplazar el cuerpo entre reglas finas. Pie estable con acciones alcanzables y safe area. | Verificar esquinas y borde del diálogo abierto. Abrir a 320 × 568 y 390 × 675, con teclado virtual y último campo enfocado. Tabulación contenida, cierre por botón, Escape y fondo según contrato. Bajo `busy` impedir segundo envío y cierre accidental. |
 | 02.9 · [EditorDialog](../../nodia-db/src/modules/editor/components/EditorDialog/EditorDialog.tsx) y confirmaciones | Reutilizar el diálogo común. Presentar error junto al formulario. Identificar objeto y consecuencia en borrados y descartes. Acción inicial segura en la variante destructiva. | Probar rechazo del comando con borrador intacto y reintento. Verificar Cancelar, Conservar borrador y confirmación explícita. Tras baja, foco en la fila vecina o acción disponible. |
 | 02.10 · Drawer y panel persistente | Biblioteca a la derecha, Estructura móvil desde abajo. Mantener cabecera y pie accesibles, una sola región con scroll por lista, sin doble fondo. En escritorio el panel de Estructura convive con el lienzo. | Abrir, filtrar, desplazarse, editar y volver al disparador. Cambiar 599/600 px con teclado y panel abiertos. Una sola instancia activa, sin bloqueo de scroll residual ni dos trampas de foco. |
 | 02.11 · Menú, popover, autocompletado | Alinear icono, nombre, atajo y estado. Separar grupos con regla fina. Ajustar anclaje a bordes, scroll y cambio de zoom. Preservar portal de búsqueda y relación accesible con su disparador. | Activar con teclado, avanzar por opciones y cerrar sólo la capa superior. Verificar que el fondo no recibe el gesto de cierre. Probar en primera y última fila, con y sin espacio debajo. |
@@ -255,6 +278,11 @@ usa una hoja inferior hasta 599 px. Desde 600 px, Estructura se acopla
 junto al lienzo. La misma instancia del panel conserva búsqueda,
 selección de texto, scroll y edición DBML durante el traslado. La
 hoja móvil libera el bloqueo de scroll al acoplarse o cerrarse.
+El botón del lienzo colapsa el panel persistente cuando la barra de
+herramientas está visible. La hoja móvil mantiene su acción Cerrar.
+En la edición de una tabla, alinear tirador, nombre, tipo y acciones en
+una fila. En un contenedor táctil estrecho, permitir que las acciones
+pasen debajo para conservar objetivos de 44 px.
 Biblioteca desplaza su lista entre la búsqueda y el pie. Al abrir
 un formulario desde Biblioteca, la capa superior aplica el fondo
 atenuado. Los dos paneles aprovechan el viewport visual con teclado.
@@ -440,7 +468,7 @@ Contrastar los estados del menú con las [opciones del editor](../../nodia-db/sr
 | Archivo | Separar Guardar, Guardar copia, Descargar y Detalles de Importar, Exportar y Generar datos. Comprobar disponibilidad en documento limpio, sucio y ocupado. Alinear descripciones y atajo. |
 | Añadir | Revisar Relación sin campos, Vista sin tablas, Nota, Área, Enum y Tipo según dialecto. Contrastar estado deshabilitado y ausencia legítima. |
 | Más | Agrupar Motor, Detectar, Ordenar, Opciones, Catálogo, Problemas, Historial y Recorrido. Separar Duplicar, Copiar, Cortar, Pegar, Borrar y Pantalla completa. Probar selección vacía, permiso de portapapeles denegado y pantalla completa no disponible. |
-| [Vista](../../nodia-db/src/modules/workspace/pages/WorkspacePage/PresentationMenu.tsx) | Probar portada normal y sin cabecera, menú flotante del editor y salida visible de presentación. Verificar `presentation=true`, `hideHeader`, `hideSidebar` y `hideToolbar` con `true` y `force`. Conservar restricciones de [visibilidad](../../nodia-db/src/routes/workspacePresentation.ts), otros parámetros y foco al volver. |
+| [Vista](../../nodia-db/src/modules/workspace/pages/WorkspacePage/PresentationMenu.tsx) | Probar portada normal y sin cabecera, menú flotante del editor y salida visible de presentación. En Presentación, probar desplazamiento, zoom y ajuste con el panel de edición oculto. Verificar `presentation=true`, `hideHeader`, `hideSidebar` y `hideToolbar` con `true` y `force`. Conservar restricciones de [visibilidad](../../nodia-db/src/routes/workspacePresentation.ts), otros parámetros y foco al volver. |
 | Buscar | Foco en el input y lista en portal, límites de ventana a 390 y 1573 px. Buscar entidad y columna, omitir tablas ocultas y sus campos, conservar máximo de 30 resultados y probar texto sin coincidencias, flechas, Enter y Escape. Comprobar centrado y selección. |
 | Motor y detección | Mostrar cambios, limitaciones y diagnóstico antes de aplicar. Cancelar y comprobar el documento. Confirmar detección dos veces sin duplicar relaciones. Ordenar, deshacer y cotejar coordenadas. |
 | Opciones | Agrupar snap, cuadrícula, multiselección, ancho y estilo de conector. Revisar comentarios, tipos, cardinalidades, etiquetas, coordenadas, resumen y modo estricto. Probar límites de ancho, cancelar y reabrir. |

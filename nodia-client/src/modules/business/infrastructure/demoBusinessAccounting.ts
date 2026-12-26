@@ -7,6 +7,7 @@ import { cashCatalogIdSchema, cashUuidSchema, cashVersionSchema } from "./cashSc
 import type { CashCategory, CashMovement, CashMutationCommand, CashReceipt } from "./cashTypes";
 import { isCashCivilDate } from "./cashValues";
 import { requireDemoSupplier } from "./demoSuppliers";
+import { matchesInvoiceAttachmentHeader } from "./invoiceAttachment";
 import { categoryFields, movementFields } from "../pages/BusinessDetail/components/CashTab/CashEditors/fields";
 
 type OcrOperation = { operation: "invoice_ocr_confirm" | "ocr_product_save" };
@@ -179,17 +180,6 @@ function saveInvoice(state: BusinessDemoState, data: DemoBusinessAccounting, bus
   return { invoice_id: row.id, invoice_version: row.version, cash_movement_id: expense };
 }
 
-function matchesHeader(bytes: Uint8Array, type: string): boolean {
-  const text = (from: number, to: number) => String.fromCharCode(...bytes.subarray(from, to));
-  switch (type) {
-    case "application/pdf": return text(0, 5) === "%PDF-";
-    case "image/png": return [137, 80, 78, 71, 13, 10, 26, 10].every((value, i) => bytes[i] === value);
-    case "image/jpeg": return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
-    case "image/webp": return text(0, 4) === "RIFF" && text(8, 12) === "WEBP";
-    default: return false;
-  }
-}
-
 async function sha256(bytes: BufferSource): Promise<string> {
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
   return Array.from(digest, value => value.toString(16).padStart(2, "0")).join("");
@@ -201,7 +191,7 @@ async function prepareAttachment(file: File) {
   const bytes = await file.arrayBuffer();
   if (bytes.byteLength !== file.size) return fail("demo_invoice_file_invalid", "invalid");
   const header = new Uint8Array(bytes, 0, Math.min(bytes.byteLength, 12));
-  if (!matchesHeader(header, file.type)) return fail("demo_invoice_file_invalid", "invalid");
+  if (!matchesInvoiceAttachmentHeader(header, file.type)) return fail("demo_invoice_file_invalid", "invalid");
   return { attachment: { name, bytes: new Blob([bytes], { type: file.type }) }, hash: await sha256(bytes) };
 }
 

@@ -1,7 +1,6 @@
 import { sileo } from 'sileo';
-import BusinessWorkflow from "../../../../../../components/BusinessWorkflow";
 import type { FC, ChangeEvent, DragEvent } from "react";
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -10,14 +9,11 @@ import {
   Chip,
   Checkbox,
   FormControlLabel,
-  Divider,
   Grid,
   IconButton,
-  Paper,
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
@@ -37,11 +33,13 @@ import {
   StyledFormControlLabel,
   StyledSwitch,
   ModalActionsContainer,
+  ProviderEditorHeading,
+  ProviderEditorSection,
 } from "../ProviderModal/styles";
 import {
   useImportProviders,
 } from "../../../../../../infrastructure/useServices";
-import { DropzoneBox, ValidBadge, ErrorBadge } from "../../../../styles";
+import { ImportHeading, ImportWorkflow, ProviderFilePicker, ProviderImportScroll } from "./styles";
 import {
   type ProvisionalProviderRow,
   validateRow,
@@ -57,15 +55,27 @@ interface Props {
   onSuccess: () => void;
 }
 
+type DraftRow = ProvisionalProviderRow & { draftId: number };
+
 export const ProviderBulkImport: FC<Props> = ({
   businessId,
   onCancel,
   onSuccess,
 }) => {
   const { t, i18n } = useTranslation(["business", "core"]);
+  const reviewId = useId();
+  const fileHelpId = useId();
+  const editFormId = useId();
+  const instructionId = useId();
+  const importTitle = useRef<HTMLHeadingElement>(null);
+  const reviewTitle = useRef<HTMLHeadingElement>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const fileButton = useRef<HTMLButtonElement>(null);
+  const restorePickerFocus = useRef(false);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
+  const editButtons = useRef(new Map<number, HTMLButtonElement>());
 
-  const [rows, setRows] = useState<ProvisionalProviderRow[]>([]);
+  const [rows, setRows] = useState<DraftRow[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
@@ -74,12 +84,23 @@ export const ProviderBulkImport: FC<Props> = ({
   const [fileError, setFileError] = useState<string | null>(null);
   const [isReading, setIsReading] = useState(false);
   const readGeneration = useRef(0);
+  const rowSequence = useRef(0);
   useEffect(() => () => { readGeneration.current++; }, []);
+  useEffect(() => { importTitle.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => {
+    const picker = fileButton.current;
+    if (isReading || !restorePickerFocus.current || !picker) return;
+    restorePickerFocus.current = false;
+    const { activeElement, body } = picker.ownerDocument;
+    if (activeElement === body || activeElement === picker) {
+      (fileError ? picker : reviewTitle.current)?.focus();
+    }
+  }, [fileError, isReading]);
 
   // Prevent browser default behavior of opening dropped files in tab
   useEffect(() => {
     const preventBrowserFileDrop = (e: globalThis.DragEvent) => {
-      e.preventDefault();
+      if (e.dataTransfer?.types.includes("Files")) e.preventDefault();
     };
     window.addEventListener("dragover", preventBrowserFileDrop);
     window.addEventListener("drop", preventBrowserFileDrop);
@@ -120,7 +141,7 @@ export const ProviderBulkImport: FC<Props> = ({
       try {
         const parsedRows = parseCSV(String(event.target?.result ?? ''));
         if (!parsedRows.length) throw new Error('business:provider_csv_empty_error');
-        setRows(parsedRows);
+        setRows(parsedRows.map(row => ({ ...row, draftId: ++rowSequence.current })));
       } catch (error) {
         const key = error instanceof Error && error.message.startsWith('business:') ? error.message : 'business:provider_csv_format_error';
         setRows([]); setFileError(key); sileo.error({ title: t(key) });
@@ -136,6 +157,7 @@ export const ProviderBulkImport: FC<Props> = ({
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     processFile(file);
   };
@@ -169,16 +191,21 @@ export const ProviderBulkImport: FC<Props> = ({
     if (isBusy) return;
     const dropped = e.dataTransfer.files?.[0];
     if (dropped) {
+      restorePickerFocus.current = false;
       processFile(dropped);
     }
   };
 
   const handleRemoveRow = (index: number) => {
+    const neighbor = rows[index + 1] ?? rows[index - 1];
+    const destination = neighbor && editButtons.current.get(neighbor.draftId);
+    (destination || fileButton.current)?.focus();
     setRows((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  const handleOpenEdit = (index: number) => {
+  const handleOpenEdit = (index: number, trigger: HTMLButtonElement) => {
     const row = rows[index];
+    editTrigger.current = trigger;
     setEditingIndex(index);
     setEditFormData({
       ...row,
@@ -194,7 +221,7 @@ export const ProviderBulkImport: FC<Props> = ({
     if (editingIndex === null) return;
 
     const { errors, isValid } = validateRow(editFormData);
-    const updatedRow: ProvisionalProviderRow = {
+    const updatedRow: DraftRow = {
       ...rows[editingIndex],
       ...editFormData,
       name: (editFormData.name ?? "").trim(),
@@ -229,101 +256,90 @@ export const ProviderBulkImport: FC<Props> = ({
   };
 
   return (
-    <BusinessWorkflow>
-      {/* Header with back button & Download template */}
-      <Box data-business-toolbar
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 2,
-        }}
-      >
-        <Button
-          startIcon={<ArrowBackIcon />}
-          onClick={onCancel}
-          disabled={isBusy}
-          sx={{ borderRadius: 2 }}
-        >
+    <ImportWorkflow>
+      <Box component="header">
+        <Button startIcon={<ArrowBackIcon />} onClick={onCancel} disabled={isBusy}>
           {t("business:back_to_providers")}
         </Button>
-        <Button
-          variant="outlined"
-          startIcon={<FileDownloadOutlinedIcon />}
-          onClick={handleDownloadTemplate}
-          disabled={isBusy}
-          sx={{ borderRadius: 2 }}
-        >
-          {t("business:download_template_btn")}
-        </Button>
+        <ImportHeading variant="h2" ref={importTitle} tabIndex={-1} sx={{ my: 1 }}>
+          {t("business:provider_bulk_import_title")}
+        </ImportHeading>
+        <Typography variant="body2" color="text.secondary">
+          {t("business:provider_bulk_import_subtitle")}
+        </Typography>
       </Box>
 
-      {/* Instructions Alert Box */}
-      <Alert severity="info" sx={{ borderRadius: 2 }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
-          {t("business:bulk_instructions_title")}
-        </Typography>
-        <Typography variant="body2" component="div">
-          1. {t("business:provider_bulk_instruction_1")}
-          <br />
-          2. {t("business:provider_bulk_instruction_2")}
-          <br />
-          3. <strong>{t("business:provider_bulk_instruction_3")}</strong>
-        </Typography>
-      </Alert>
-
-      <Alert severity="info">{t('business:provider_csv_contacts_help')}</Alert>
-      {fileError && <Alert severity="error">{t(fileError)}</Alert>}
-      {importMutation.isError && <Alert severity="error">{t('business:provider_csv_import_error')}</Alert>}
-
-      {/* Dropzone */}
-      <input
-        type="file"
-        disabled={isBusy}
-        ref={fileInputRef}
-        onChange={handleFileChange}
-        accept=".csv,text/csv"
-        style={{ display: "none" }}
-      />
-      <DropzoneBox
-        role="button"
-        tabIndex={isBusy ? -1 : 0}
-        aria-disabled={isBusy}
-        aria-label={t('business:dropzone_prompt')}
-        onKeyDown={(event) => { if (!isBusy && ['Enter', ' '].includes(event.key)) { event.preventDefault(); fileInputRef.current?.click(); } }}
-        onClick={() => { if (!isBusy) fileInputRef.current?.click(); }}
-        onDragOver={handleDragOver}
-        onDragEnter={handleDragEnter}
-        onDragLeave={handleDragLeave}
-        onDrop={handleDrop}
-        sx={{
-          borderColor: isDragging ? "primary.main" : undefined,
-          backgroundColor: isDragging ? "action.hover" : undefined,
-          opacity: isBusy ? 0.6 : 1,
-          pointerEvents: isBusy ? "none" : "auto",
-        }}
-      >
-        <CloudUploadOutlinedIcon
-          sx={{ fontSize: 48, color: "text.secondary", mb: 1 }}
-        />
-        {fileName ? (
-          <Typography variant="subtitle1" sx={{ fontWeight: 600 }} color="primary">
-            {t("business:dropzone_selected", { filename: fileName })}
-          </Typography>
-        ) : (
-          <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-            {t("business:dropzone_prompt")}
-          </Typography>
-        )}
-        <Typography variant="body2" color="text.secondary">
+      <Box sx={{ display: "grid", gap: 1 }}>
+        <Box
+          onDragOver={handleDragOver}
+          onDragEnter={handleDragEnter}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+        >
+          <input
+            type="file"
+            disabled={isBusy}
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            accept=".csv,text/csv"
+            hidden
+          />
+          <ProviderFilePicker
+            type="button"
+            variant="outlined"
+            fullWidth
+            ref={fileButton}
+            disabled={isBusy}
+            aria-label={t("business:dropzone_prompt")}
+            aria-describedby={fileHelpId}
+            onClick={event => {
+              restorePickerFocus.current = event.currentTarget === event.currentTarget.ownerDocument.activeElement;
+              fileInputRef.current?.click();
+            }}
+            sx={{ bgcolor: isDragging ? "action.hover" : undefined }}
+          >
+            <CloudUploadOutlinedIcon fontSize="small" />
+            <Box component="span">
+              {fileName ? t("business:dropzone_selected", { filename: fileName }) : t("business:dropzone_prompt")}
+            </Box>
+          </ProviderFilePicker>
+        </Box>
+        <Typography id={fileHelpId} variant="body2" color="text.secondary">
           {t("business:bulk_csv_format_hint")}
         </Typography>
-      </DropzoneBox>
+        {fileError && <Alert severity="error">{t(fileError)}</Alert>}
+      </Box>
+
+      <ProviderEditorSection aria-labelledby={instructionId}>
+        <Box data-business-toolbar sx={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 1 }}>
+          <ProviderEditorHeading id={instructionId} variant="h3">
+            {t("business:bulk_instructions_title")}
+          </ProviderEditorHeading>
+          <Button
+            variant="outlined"
+            startIcon={<FileDownloadOutlinedIcon />}
+            onClick={handleDownloadTemplate}
+            disabled={isBusy}
+          >
+            {t("business:download_template_btn")}
+          </Button>
+        </Box>
+        <Box component="ol" sx={{ m: 0, pl: 3, typography: "body2", "& li + li": { mt: 0.5 } }}>
+          <li>{t("business:provider_bulk_instruction_1")}</li>
+          <li>{t("business:provider_bulk_instruction_2")}</li>
+          <li>{t("business:provider_bulk_instruction_3")}</li>
+        </Box>
+        <Box component="details" sx={{ typography: "body2", "& summary": { cursor: "pointer", fontWeight: 600, paddingBlock: 1.5 } }}>
+          <summary>{t("business:provider_csv_contacts_label")}</summary>
+          <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>
+            {t("business:provider_csv_contacts_help")}
+          </Typography>
+        </Box>
+      </ProviderEditorSection>
 
       {/* Provisional Table */}
       {rows.length > 0 && (
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        <ProviderEditorSection>
           <Box data-business-toolbar
             sx={{
               display: "flex",
@@ -333,236 +349,190 @@ export const ProviderBulkImport: FC<Props> = ({
               gap: 2,
             }}
           >
-            <Typography variant="h6" sx={{ fontWeight: 700 }}>
+            <ProviderEditorHeading id={reviewId} variant="h3" ref={reviewTitle} tabIndex={-1}>
               {t("business:provider_provisional_table_title", {
                 count: rows.length,
               })}
-            </Typography>
-
-            <Tooltip
-              title={
-                hasErrors ? t("business:must_fix_errors_warning") : ""
-              }
+            </ProviderEditorHeading>
+            <Button
+              variant="contained"
+              onClick={handleSubmitAll}
+              disabled={hasErrors || isBusy}
+              loading={isBusy}
             >
-              <span>
-                <Button
-                  variant="contained"
-                  onClick={handleSubmitAll}
-                  disabled={hasErrors || isBusy}
-                  loading={isBusy}
-                  sx={{ borderRadius: 2 }}
-                >
-                  {t("business:save_bulk_providers_btn")}
-                </Button>
-              </span>
-            </Tooltip>
+              {t("business:save_bulk_providers_btn")}
+            </Button>
           </Box>
 
-          <Paper
-            sx={{
-              borderRadius: 3,
-              border: (theme) => `1px solid ${theme.palette.divider}`,
-              boxShadow: "none",
-              overflow: "hidden",
-            }}
-          >
-            <TableContainer sx={{ maxHeight: 600 }}>
-              <Table stickyHeader sx={{ minWidth: 1400, '& th': { whiteSpace: 'nowrap' }, '& td': { overflowWrap: 'normal' } }}>
-                <TableHead>
-                  <TableRow>
-                    <TableCell width={50} align="center" />
-                    <TableCell width={100}>
-                      {t("business:provisional_table_type")}
+          {importMutation.isError && <Alert severity="error">{t("business:provider_csv_import_error")}</Alert>}
+          <ProviderImportScroll role="region" aria-labelledby={reviewId} tabIndex={0}>
+            <Table stickyHeader sx={{ minWidth: 1400, '& th': { whiteSpace: 'nowrap' }, '& td': { overflowWrap: 'normal' } }}>
+              <TableHead>
+                <TableRow>
+                  <TableCell width={165}>{t("business:product_status")}</TableCell>
+                  <TableCell>{t("business:provider_name")}</TableCell>
+                  <TableCell width={100}>
+                    {t("business:provisional_table_type")}
+                  </TableCell>
+                  <TableCell>{t('business:provider_csv_contacts_label')}</TableCell>
+                  <TableCell align="center" width={110}>
+                    {t("business:provider_tax")}
+                  </TableCell>
+                  <TableCell>{t("business:provider_col_code")}</TableCell>
+                  <TableCell>
+                    {t("business:provider_col_cost_price")}
+                  </TableCell>
+                  <TableCell>
+                    {t("business:provider_col_cost_price_tax")}
+                  </TableCell>
+                  <TableCell>
+                    {t("business:provider_col_packages")}
+                  </TableCell>
+                  <TableCell>
+                    {t("business:provider_col_units_per_package")}
+                  </TableCell>
+                  <TableCell align="center" width={100}>{t("business:active_label")}</TableCell>
+                  <TableCell align="right" width={90}>
+                    {t("core:actions")}
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row, idx) => (
+                  <TableRow
+                    key={row.draftId}
+                    hover
+                  >
+                    <TableCell sx={{ fontWeight: 600, color: row.isValid ? "success.main" : "error.main" }}>
+                      {row.isValid ? t("business:row_valid_tooltip") : t("business:row_error_tooltip", {
+                        errors: row.errors.map(error => t(error)).join(", "),
+                      })}
                     </TableCell>
-                    <TableCell>{t("business:provider_name")}</TableCell>
-                    <TableCell>{t('business:provider_csv_contacts_label')}</TableCell>
-                    <TableCell align="center" width={110}>
-                      {t("business:provider_tax")}
-                    </TableCell>
-                    <TableCell>{t("business:provider_col_code")}</TableCell>
+
+                    <TableCell sx={{ fontWeight: 600, minWidth: 140 }}>{row.name}</TableCell>
                     <TableCell>
-                      {t("business:provider_col_cost_price")}
+                      <Chip
+                        size="small"
+                        label={
+                          row.id
+                            ? t("business:provisional_table_type_update")
+                            : t('business:provider_csv_type_upsert')
+                        }
+                        color={row.id ? "secondary" : "primary"}
+                        variant="outlined"
+                      />
                     </TableCell>
-                    <TableCell>
-                      {t("business:provider_col_cost_price_tax")}
+
+                    <TableCell sx={{ maxWidth: 260, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.contactsJson || t('business:provider_csv_contacts_unchanged')}</TableCell>
+
+                    {/* Tax */}
+                    <TableCell align="right" sx={{ fontVariantNumeric: "tabular-nums" }}>
+                      {Number.isFinite(row.tax) ? `${row.tax}%` : "—"}
                     </TableCell>
-                    <TableCell>
-                      {t("business:provider_col_packages")}
+
+                    {/* Code mapping */}
+                    <TableCell sx={{ fontSize: "0.85rem" }}>
+                      {row.code.value || "-"}
                     </TableCell>
-                    <TableCell>
-                      {t("business:provider_col_units_per_package")}
+
+                    {/* Cost price mapping */}
+                    <TableCell sx={{ fontSize: "0.85rem" }}>
+                      {row.cost_price.value || "-"}
                     </TableCell>
-                    <TableCell align="center" width={100}>
-                      {t("business:product_status")}
+
+                    {/* Cost price tax mapping */}
+                    <TableCell sx={{ fontSize: "0.85rem" }}>
+                      {row.cost_price_tax.value || "-"}
                     </TableCell>
-                    <TableCell align="right" width={90}>
-                      {t("core:actions")}
+
+                    {/* Packages mapping */}
+                    <TableCell sx={{ fontSize: "0.85rem" }}>
+                      {row.packages.value || "-"}
+                    </TableCell>
+
+                    {/* Units per package mapping */}
+                    <TableCell sx={{ fontSize: "0.85rem" }}>
+                      {row.units_per_package.value || "-"}
+                    </TableCell>
+
+                    {/* Status */}
+                    <TableCell align="center">
+                      <Chip
+                        size="small"
+                        label={
+                          row.is_active
+                            ? t("business:status_active")
+                            : t("business:status_inactive")
+                        }
+                        color={row.is_active ? "success" : "default"}
+                      />
+                    </TableCell>
+
+                    {/* Actions */}
+                    <TableCell align="right" sx={{ whiteSpace: "nowrap", px: 1 }}>
+                      <Tooltip title={t("business:edit_row_tooltip")}>
+                        <IconButton
+                          size="small"
+                          aria-label={t("business:edit_row_tooltip")}
+                          ref={button => {
+                            if (button) editButtons.current.set(row.draftId, button);
+                            else editButtons.current.delete(row.draftId);
+                          }}
+                          onClick={event => handleOpenEdit(idx, event.currentTarget)}
+                          disabled={isBusy}
+                          sx={{ width: 44, height: 44 }}
+                        >
+                          <EditOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title={t("business:remove_row_tooltip")}>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          aria-label={t("business:remove_row_tooltip")}
+                          onClick={() => handleRemoveRow(idx)}
+                          disabled={isBusy}
+                          sx={{ width: 44, height: 44 }}
+                        >
+                          <DeleteOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     </TableCell>
                   </TableRow>
-                </TableHead>
-                <TableBody>
-                  {rows.map((row, idx) => (
-                    <TableRow
-                      key={`prov-row-${idx}-${row.name}`}
-                      hover
-                      sx={{
-                        backgroundColor: !row.isValid
-                          ? (theme) =>
-                              theme.palette.mode === "dark"
-                                ? "rgba(244, 67, 54, 0.08)"
-                                : "rgba(244, 67, 54, 0.04)"
-                          : undefined,
-                      }}
-                    >
-                      {/* Validity Dot Badge */}
-                      <TableCell align="center">
-                        <Tooltip
-                          title={
-                            row.isValid
-                              ? t("business:row_valid_tooltip")
-                              : t("business:row_error_tooltip", {
-                                  errors: row.errors.map((error) => t(error)).join(", "),
-                                })
-                          }
-                        >
-                          <Box
-                            sx={{
-                              display: "inline-flex",
-                              cursor: "pointer",
-                            }}
-                          >
-                            {row.isValid ? <ValidBadge /> : <ErrorBadge />}
-                          </Box>
-                        </Tooltip>
-                      </TableCell>
-
-                      {/* Row Type: New or Update */}
-                      <TableCell>
-                        <Chip
-                          size="small"
-                          label={
-                            row.id
-                              ? t("business:provisional_table_type_update")
-                              : t('business:provider_csv_type_upsert')
-                          }
-                          color={row.id ? "secondary" : "primary"}
-                          variant="outlined"
-                          sx={{ fontWeight: 600, borderRadius: 1.5 }}
-                        />
-                      </TableCell>
-
-                      {/* Name */}
-                      <TableCell sx={{ fontWeight: 600, minWidth: 180 }}>{row.name}</TableCell>
-                      <TableCell sx={{ maxWidth: 260, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{row.contactsJson || t('business:provider_csv_contacts_unchanged')}</TableCell>
-
-                      {/* Tax */}
-                      <TableCell align="center">
-                        <Chip
-                          size="small"
-                          label={`${row.tax}%`}
-                          variant="outlined"
-                          sx={{ fontWeight: 600, borderRadius: 1.5 }}
-                        />
-                      </TableCell>
-
-                      {/* Code mapping */}
-                      <TableCell sx={{ fontSize: "0.85rem" }}>
-                        {row.code.value || "-"}
-                      </TableCell>
-
-                      {/* Cost price mapping */}
-                      <TableCell sx={{ fontSize: "0.85rem" }}>
-                        {row.cost_price.value || "-"}
-                      </TableCell>
-
-                      {/* Cost price tax mapping */}
-                      <TableCell sx={{ fontSize: "0.85rem" }}>
-                        {row.cost_price_tax.value || "-"}
-                      </TableCell>
-
-                      {/* Packages mapping */}
-                      <TableCell sx={{ fontSize: "0.85rem" }}>
-                        {row.packages.value || "-"}
-                      </TableCell>
-
-                      {/* Units per package mapping */}
-                      <TableCell sx={{ fontSize: "0.85rem" }}>
-                        {row.units_per_package.value || "-"}
-                      </TableCell>
-
-                      {/* Status */}
-                      <TableCell align="center">
-                        <Chip
-                          size="small"
-                          label={
-                            row.is_active
-                              ? t("business:status_active")
-                              : t("business:status_inactive")
-                          }
-                          color={row.is_active ? "success" : "default"}
-                          sx={{ fontWeight: 600, borderRadius: 1.5 }}
-                        />
-                      </TableCell>
-
-                      {/* Actions */}
-                      <TableCell align="right">
-                        <Tooltip title={t("business:edit_row_tooltip")}>
-                          <IconButton
-                            size="small"
-                            onClick={() => handleOpenEdit(idx)}
-                            disabled={isBusy}
-                          >
-                            <EditOutlinedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                        <Tooltip title={t("business:remove_row_tooltip")}>
-                          <IconButton
-                            size="small"
-                            color="error"
-                            onClick={() => handleRemoveRow(idx)}
-                            disabled={isBusy}
-                          >
-                            <DeleteOutlinedIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          </Paper>
-        </Box>
+                ))}
+              </TableBody>
+            </Table>
+          </ProviderImportScroll>
+        </ProviderEditorSection>
       )}
 
       {/* Edit Provisional Provider Modal */}
       <BaseModal
         open={editingIndex !== null}
         onClose={() => setEditingIndex(null)}
+        onExited={() => {
+          const trigger = editTrigger.current;
+          editTrigger.current = null;
+          if (trigger?.isConnected) trigger.focus();
+        }}
         title={t("business:edit_provisional_provider")}
         size="md"
         actions={
           <ModalActionsContainer>
             <Button
               variant="contained"
-              color="error"
-              onClick={() => setEditingIndex(null)}
-              sx={{ borderRadius: 2, px: 2.5 }}
-            >
-              {t("core:cancel")}
-            </Button>
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={handleSaveEdit}
-              sx={{ borderRadius: 2, px: 2.5 }}
+              type="submit"
+              form={editFormId}
             >
               {t("business:save_changes")}
+            </Button>
+            <Button variant="outlined" onClick={() => setEditingIndex(null)}>
+              {t("core:cancel")}
             </Button>
           </ModalActionsContainer>
         }
       >
-        <FormContainer onSubmit={(e) => { e.preventDefault(); handleSaveEdit(); }}>
+        <FormContainer id={editFormId} noValidate onSubmit={(e) => { e.preventDefault(); handleSaveEdit(); }}>
           <TextInput
             label={t("business:provider_name")}
             value={editFormData.name ?? ""}
@@ -570,16 +540,18 @@ export const ProviderBulkImport: FC<Props> = ({
               setEditFormData((prev) => ({ ...prev, name: e.target.value }))
             }
             required
+            autoFocus
           />
 
           <TextInput
             label={t("business:provider_tax")}
             type="number"
-            value={String(editFormData.tax ?? 19)}
+            inputMode="numeric"
+            value={Number.isNaN(editFormData.tax) ? "" : String(editFormData.tax ?? 19)}
             onChange={(e) =>
               setEditFormData((prev) => ({
                 ...prev,
-                tax: Number(e.target.value),
+                tax: e.target.value === "" ? Number.NaN : Number(e.target.value),
               }))
             }
           />
@@ -613,175 +585,174 @@ export const ProviderBulkImport: FC<Props> = ({
             <Typography variant="body2" color="text.secondary">{t("business:provider_use_ocr_help")}</Typography>
           </Box>
 
-          {editFormData.use_ocr === true && <><Divider sx={{ my: 1 }} />
+          {editFormData.use_ocr === true && <ProviderEditorSection>
+            <ProviderEditorHeading variant="h3">
+              {t("business:invoice_columns_mapping_title")}
+            </ProviderEditorHeading>
 
-          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-            {t("business:invoice_columns_mapping_title")}
-          </Typography>
+            <Grid container spacing={2}>
+              {/* Code */}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_code_label")}
+                  value={editFormData.code?.value ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      code: {
+                        value: e.target.value,
+                        instructions: prev.code?.instructions ?? "",
+                      },
+                    }))
+                  }
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_instructions_label")}
+                  value={editFormData.code?.instructions ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      code: {
+                        value: prev.code?.value ?? "",
+                        instructions: e.target.value,
+                      },
+                    }))
+                  }
+                />
+              </Grid>
 
-          <Grid container spacing={2}>
-            {/* Code */}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_code_label")}
-                value={editFormData.code?.value ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    code: {
-                      value: e.target.value,
-                      instructions: prev.code?.instructions ?? "",
-                    },
-                  }))
-                }
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_instructions_label")}
-                value={editFormData.code?.instructions ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    code: {
-                      value: prev.code?.value ?? "",
-                      instructions: e.target.value,
-                    },
-                  }))
-                }
-              />
-            </Grid>
+              {/* Cost price */}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_cost_price_label")}
+                  value={editFormData.cost_price?.value ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      cost_price: {
+                        value: e.target.value,
+                        instructions: prev.cost_price?.instructions ?? "",
+                      },
+                    }))
+                  }
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_instructions_label")}
+                  value={editFormData.cost_price?.instructions ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      cost_price: {
+                        value: prev.cost_price?.value ?? "",
+                        instructions: e.target.value,
+                      },
+                    }))
+                  }
+                />
+              </Grid>
 
-            {/* Cost price */}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_cost_price_label")}
-                value={editFormData.cost_price?.value ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    cost_price: {
-                      value: e.target.value,
-                      instructions: prev.cost_price?.instructions ?? "",
-                    },
-                  }))
-                }
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_instructions_label")}
-                value={editFormData.cost_price?.instructions ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    cost_price: {
-                      value: prev.cost_price?.value ?? "",
-                      instructions: e.target.value,
-                    },
-                  }))
-                }
-              />
-            </Grid>
+              {/* Cost price tax */}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_cost_price_tax_label")}
+                  value={editFormData.cost_price_tax?.value ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      cost_price_tax: {
+                        value: e.target.value,
+                        instructions: prev.cost_price_tax?.instructions ?? "",
+                      },
+                    }))
+                  }
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_instructions_label")}
+                  value={editFormData.cost_price_tax?.instructions ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      cost_price_tax: {
+                        value: prev.cost_price_tax?.value ?? "",
+                        instructions: e.target.value,
+                      },
+                    }))
+                  }
+                />
+              </Grid>
 
-            {/* Cost price tax */}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_cost_price_tax_label")}
-                value={editFormData.cost_price_tax?.value ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    cost_price_tax: {
-                      value: e.target.value,
-                      instructions: prev.cost_price_tax?.instructions ?? "",
-                    },
-                  }))
-                }
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_instructions_label")}
-                value={editFormData.cost_price_tax?.instructions ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    cost_price_tax: {
-                      value: prev.cost_price_tax?.value ?? "",
-                      instructions: e.target.value,
-                    },
-                  }))
-                }
-              />
-            </Grid>
+              {/* Packages */}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_packages_label")}
+                  value={editFormData.packages?.value ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      packages: {
+                        value: e.target.value,
+                        instructions: prev.packages?.instructions ?? "",
+                      },
+                    }))
+                  }
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_instructions_label")}
+                  value={editFormData.packages?.instructions ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      packages: {
+                        value: prev.packages?.value ?? "",
+                        instructions: e.target.value,
+                      },
+                    }))
+                  }
+                />
+              </Grid>
 
-            {/* Packages */}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_packages_label")}
-                value={editFormData.packages?.value ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    packages: {
-                      value: e.target.value,
-                      instructions: prev.packages?.instructions ?? "",
-                    },
-                  }))
-                }
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_instructions_label")}
-                value={editFormData.packages?.instructions ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    packages: {
-                      value: prev.packages?.value ?? "",
-                      instructions: e.target.value,
-                    },
-                  }))
-                }
-              />
-            </Grid>
-
-            {/* Units per package */}
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_units_per_package_label")}
-                value={editFormData.units_per_package?.value ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    units_per_package: {
-                      value: e.target.value,
-                      instructions: prev.units_per_package?.instructions ?? "",
-                    },
-                  }))
-                }
-              />
-            </Grid>
-            <Grid size={{ xs: 12, sm: 6 }}>
-              <TextInput
-                label={t("business:mapping_field_instructions_label")}
-                value={editFormData.units_per_package?.instructions ?? ""}
-                onChange={(e) =>
-                  setEditFormData((prev) => ({
-                    ...prev,
-                    units_per_package: {
-                      value: prev.units_per_package?.value ?? "",
-                      instructions: e.target.value,
-                    },
-                  }))
-                }
-              />
-            </Grid>
-          </Grid></>}
+              {/* Units per package */}
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_units_per_package_label")}
+                  value={editFormData.units_per_package?.value ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      units_per_package: {
+                        value: e.target.value,
+                        instructions: prev.units_per_package?.instructions ?? "",
+                      },
+                    }))
+                  }
+                />
+              </Grid>
+              <Grid size={{ xs: 12, sm: 6 }}>
+                <TextInput
+                  label={t("business:mapping_field_instructions_label")}
+                  value={editFormData.units_per_package?.instructions ?? ""}
+                  onChange={(e) =>
+                    setEditFormData((prev) => ({
+                      ...prev,
+                      units_per_package: {
+                        value: prev.units_per_package?.value ?? "",
+                        instructions: e.target.value,
+                      },
+                    }))
+                  }
+                />
+              </Grid>
+          </Grid></ProviderEditorSection>}
         </FormContainer>
       </BaseModal>
-    </BusinessWorkflow>
+    </ImportWorkflow>
   );
 };

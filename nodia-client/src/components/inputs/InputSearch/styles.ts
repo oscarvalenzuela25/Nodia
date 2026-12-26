@@ -2,7 +2,9 @@ import { TextField } from "@mui/material";
 import { styled, alpha } from "@mui/material/styles";
 
 export const SearchTextField = styled(TextField)(({ theme }) => {
-  const borderColor = theme.palette.border?.default ?? theme.palette.divider;
+  const borderColor = theme.editorial
+    ? theme.palette.text.secondary
+    : theme.palette.border?.default ?? theme.palette.divider;
 
   return {
     "&.MuiFormControl-fullWidth": {
@@ -35,7 +37,7 @@ export const SearchTextField = styled(TextField)(({ theme }) => {
     },
     "& .MuiOutlinedInput-root": {
       borderRadius:
-        typeof theme.shape.borderRadius === "number"
+        theme.editorial ? 0 : typeof theme.shape.borderRadius === "number"
           ? theme.shape.borderRadius * 1.5
           : 8,
       backgroundColor: "transparent",
@@ -45,7 +47,7 @@ export const SearchTextField = styled(TextField)(({ theme }) => {
       ),
       "& fieldset": {
         borderColor,
-        borderWidth: "1.5px",
+        borderWidth: theme.editorial ? 1 : "1.5px",
       },
       "&:hover fieldset": {
         borderColor: theme.palette.text.secondary,

@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import type { ReactElement } from "react";
@@ -94,8 +94,10 @@ const createTestQueryClient = () =>
     },
   });
 
+let queryClient: QueryClient;
+
 const renderWithClient = (ui: ReactElement) => {
-  const queryClient = createTestQueryClient();
+  queryClient = createTestQueryClient();
   return render(
     <MemoryRouter>
       <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
@@ -113,6 +115,13 @@ describe("Business Page", () => {
     useGeneralSettingsStore.getState().clearContext();
     vi.clearAllMocks();
     vi.mocked(businessServices.getBusinesses).mockResolvedValue(mockResponse);
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await queryClient?.cancelQueries();
+    queryClient?.clear();
+    useAuthStore.getState().logout();
   });
 
   it("renders business listing with header, filter bar, and business cards", async () => {
@@ -192,6 +201,38 @@ describe("Business Page", () => {
     });
   });
 
+  it("blocks closing during confirmation and returns focus when the active row disappears", async () => {
+    const user = userEvent.setup();
+    const updated = { ...mockBusinesses[0], is_active: false };
+    let finish!: (business: BusinessEntity) => void;
+    vi.mocked(businessServices.getBusinesses).mockResolvedValueOnce({
+      ...mockResponse, data: [mockBusinesses[0]],
+    }).mockResolvedValue({
+      data: [], meta: { page: 1, limit: 10, total_items: 0, total_pages: 0 },
+    });
+    vi.mocked(businessServices.updateBusiness).mockImplementationOnce(
+      () => new Promise(resolve => { finish = resolve; }),
+    );
+    renderWithClient(<Business />);
+
+    const card = await screen.findByRole("article", { name: "La Buena Mesa" });
+    expect(within(card).getByText("Activo")).toBeVisible();
+    await user.click(within(card).getByRole("button", { name: "Opciones de negocio" }));
+    await user.click(screen.getByRole("menuitem", { name: "Desactivar" }));
+    const dialog = screen.getByRole("dialog", { name: "¿Desactivar negocio?" });
+    await user.click(within(dialog).getByRole("button", { name: "Desactivar" }));
+
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancelar" })).toBeDisabled());
+    await user.keyboard("{Escape}");
+    expect(dialog).toBeVisible();
+    expect(businessServices.updateBusiness).toHaveBeenCalledTimes(1);
+
+    finish(updated);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(screen.queryByRole("article", { name: "La Buena Mesa" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Negocios" })).toHaveFocus();
+  });
+
   it("opens edit modal when clicking 'Actualizar' in action menu", async () => {
     const user = userEvent.setup();
     renderWithClient(<Business />);
@@ -231,6 +272,22 @@ describe("Business Page", () => {
         screen.getByRole("button", { name: "Crear mi primer negocio" })
       ).toBeInTheDocument();
     });
+  });
+
+  it("separates a failed lookup from an empty list and recovers by keyboard", async () => {
+    const user = userEvent.setup();
+    vi.mocked(businessServices.getBusinesses).mockRejectedValueOnce(new Error("QA list unavailable"));
+    renderWithClient(<Business />);
+
+    const alert = await screen.findByRole("alert");
+    expect(screen.queryByText("No hay negocios para mostrar")).not.toBeInTheDocument();
+    const retry = within(alert).getByRole("button", { name: "Reintentar" });
+    retry.focus();
+    await user.keyboard("{Enter}");
+
+    await screen.findByRole("article", { name: "La Buena Mesa" });
+    expect(alert).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Negocios" })).toHaveFocus();
   });
 
   it("only shows the 3 dots contextual menu for businesses where current user is the owner", async () => {

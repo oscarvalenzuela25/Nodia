@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../components/BaseModal";
 import TextInput from "../../../../components/inputs/TextInput";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
+import { getServerErrorCode } from "../../../../config/axiosInstance";
 import type { FinanceMovement, FinanceObligation } from "../../types";
 import {
   useFinanceBusy,
@@ -19,6 +20,7 @@ import FinanceRemoteSelect, {
 import { useFinanceSubmit } from "../FinanceCatalogModal/hooks/useFinanceSubmit";
 import FinanceWriteReview from "../FinanceWriteReview";
 import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
+import { financeLocalErrorKey } from "../../infrastructure/financeDemoFeedback";
 import { movementSchema, normalizedStatus, type MovementForm } from "./schema";
 import { FinanceFormRow, FormContainer, ModalActions } from "./styles";
 
@@ -68,6 +70,13 @@ function MovementFormModal({
     },
   });
   const values = useWatch({ control });
+  const amountRejected =
+    (financeLocalErrorKey(mutation.error) ?? getServerErrorCode(mutation.error)) ===
+    "finance:overpayment";
+  const amountError =
+    amountRejected && values.amount === mutation.variables?.data.amount
+      ? t("finance:overpayment")
+      : undefined;
   const obligationId = values.obligation_id;
   const obligationQuery = useFinanceRecord(
     "obligations",
@@ -149,6 +158,7 @@ function MovementFormModal({
     <BaseModal
       open={open}
       onClose={close}
+      closeDisabled={busy}
       title={t(
         initialData
           ? "finance:edit_movement"
@@ -186,7 +196,8 @@ function MovementFormModal({
       }
     >
       <FinanceWriteReview
-        error={mutation.error}
+        formId={formId}
+        error={amountRejected ? undefined : mutation.error}
         uncertain={mutation.isUncertain}
         busy={busy}
         onReview={mutation.reviewResult}
@@ -225,13 +236,13 @@ function MovementFormModal({
                 inputMode="numeric"
                 required
                 disabled={busy || initialMovement}
-                error={Boolean(errors.amount)}
+                error={Boolean(errors.amount || amountError)}
                 helperText={
                   initialMovement
                     ? t("finance:edit_principal_on_obligation")
                     : errors.amount?.message
                       ? t(errors.amount.message)
-                      : t("finance:amount_hint")
+                      : (amountError ?? t("finance:amount_hint"))
                 }
               />
             )}

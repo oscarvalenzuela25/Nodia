@@ -44,7 +44,7 @@ import { useSetupDraft } from "../../hooks/useSetupDraft";
 import { useOfflineReadingSync } from "../../hooks/useOfflineReadingSync";
 import { TEACHER_DOWNLOADS_ROUTE, TEACHER_NEW_ROUTE } from "../../constants/routes";
 import { SESSION_JOB_COLORS } from "../../infrastructure/sessionList";
-import { Actions, ArchivedFilter, Header, LessonHeader, Page, Panel, PlanCard, PlanFilters, PlanGrid, PlanSearch, PracticeResult, ProductBrand, QuizHeader, QuizSteps, SessionActions, SessionPage, SessionTitleRow, StateChip, Workspace } from "./styles";
+import { Actions, ArchivedFilter, CourseHeader, CourseIndex, CourseReading, CourseSection, Header, LessonHeader, Page, Panel, PlanCard, PlanFilters, PlanGrid, PlanSearch, PlanStatus, PracticeResult, ProductBrand, QuizHeader, QuizSteps, ReviewComparison, SessionActions, SessionPage, SessionTitleRow, StateChip, Workspace } from "./styles";
 
 const SESSION_STATE_COLORS = {
   draft: "default",
@@ -72,7 +72,7 @@ function Plans({ active }: { active: boolean }) {
     </Header>
     <RequestRecovery command={command} onRecovered={openResult} />
     <PlanFilters>
-      <PlanSearch><InputSearch value={search} onChange={value => { setSearch(value); setPage(1); }} placeholder={t("teacher:search")} disabled={command.isPending || sessions.isFetching} /></PlanSearch>
+      <PlanSearch><InputSearch value={search} onChange={value => { setSearch(value); setPage(1); }} placeholder={t("teacher:search")} disabled={command.isPending} /></PlanSearch>
       <ArchivedFilter control={<Switch checked={archived} disabled={command.isPending || sessions.isFetching} onChange={(_, value) => { setArchived(value); setPage(1); }} />} label={t("teacher:show_archived")} />
     </PlanFilters>
     <QueryErrorAlert retryVariant="outlined" isError={sessions.isError} isFetching={sessions.isFetching} onRetry={sessions.refetch} />
@@ -88,11 +88,14 @@ function Plans({ active }: { active: boolean }) {
           </Button>
         </Panel>
       ) : (
-        <PlanGrid>
+        <PlanGrid aria-label={t("teacher:my_plans")}>
           {sessions.data?.data.map(session => (
             <PlanCard key={session.id}>
               <Box>
-                <Stack direction="row" sx={{ gap: 1, flexWrap: "wrap", mb: 2 }}>
+                <Typography variant="h6" component="h2">{session.title || session.topic}</Typography>
+                <Typography color="text.secondary" sx={{ mt: 0.5 }}>{session.objective}</Typography>
+              </Box>
+              <PlanStatus>
                   <StateChip label={t(`teacher:states.${session.state}`)} color={SESSION_STATE_COLORS[session.state]} size="small" />
                   {session.latest_job && (
                     <StateChip
@@ -103,21 +106,17 @@ function Plans({ active }: { active: boolean }) {
                       sx={{ maxWidth: "100%", height: "auto", minHeight: 24, "& .MuiChip-label": { whiteSpace: "normal", py: 0.5 } }}
                     />
                   )}
-                </Stack>
                 {sessions.isError && session.latest_job && (
                   <Typography variant="caption" color="text.secondary">{t("teacher:job_last_known_state")}</Typography>
                 )}
-                <Typography variant="h6" component="h2">{session.title || session.topic}</Typography>
-              </Box>
-              <Typography color="text.secondary">{session.objective}</Typography>
+              </PlanStatus>
               <Button
                 component={Link}
                 to={`/nodia-teacher/${session.id}`}
                 variant="contained"
                 disabled={command.isPending || sessions.isFetching}
-                sx={{ mt: "auto", minHeight: 44 }}
               >
-                {t("teacher:open_plan")}
+                {t(session.state === "active" ? "teacher:resume" : "teacher:open_plan")}
               </Button>
             </PlanCard>
           ))}
@@ -141,7 +140,7 @@ function TeacherOverview() {
         if (value === "calendar") setCalendarMounted(true);
         if (value === "flashcards") setFlashcardsMounted(true);
         if (value === "calendar" || value === "plans" || value === "flashcards") setTab(value);
-      }} sx={{ maxWidth: 680, "& .MuiTab-root": { minWidth: 0, px: { xs: 0.75, sm: 2 }, overflowWrap: "anywhere" } }}>
+      }} sx={{ maxWidth: 680, borderBlockEnd: 1, borderColor: "divider", "& .MuiTab-root": { minWidth: 0, px: { xs: 0.75, sm: 2 }, overflowWrap: "anywhere" } }}>
         <Tab value="plans" label={t("teacher:my_plans")} id={id + "-plans-tab"} aria-controls={id + "-plans"} />
         <Tab value="calendar" label={t("teacher:calendar.heading")} id={id + "-calendar-tab"} aria-controls={id + "-calendar"} />
         <Tab value="flashcards" label={t("teacher:flashcards.heading")} id={id + "-flashcards-tab"} aria-controls={id + "-flashcards"} />
@@ -164,7 +163,7 @@ function TeacherSession({ sessionId }: { sessionId: string }) {
   const session = useTeacherSession(sessionId);
   const command = useTeacherCommand();
   return <SessionPage>
-    <Button variant="contained" component={Link} to="/nodia-teacher" startIcon={<ArrowBackOutlined />} sx={{ alignSelf: "flex-start", minHeight: 44 }}>{t("teacher:my_plans")}</Button>
+    <Button variant="outlined" component={Link} to="/nodia-teacher" startIcon={<ArrowBackOutlined />} sx={{ alignSelf: "flex-start", minHeight: 44 }}>{t("teacher:my_plans")}</Button>
     {!session.data && <RequestRecovery command={command} onRecovered={() => { void session.refetch(); }} />}
     <QueryErrorAlert retryVariant="outlined" isError={session.isError} isFetching={session.isFetching} onRetry={session.refetch} />
     {session.isFetching && !session.isLoading && <LinearProgress />}
@@ -209,7 +208,7 @@ function SessionWorkspace({ session, busy, fetching, command }: WorkspaceProps) 
   const [editingSession, setEditingSession] = useState(false);
   const [selecting, setSelecting] = useState(false);
   const [revising, setRevising] = useState(false);
-  const [planningOpen, setPlanningOpen] = useState(false);
+  const [planningOpen, setPlanningOpen] = useState<boolean | null>(null);
   const [optionsAnchor, setOptionsAnchor] = useState<HTMLElement | null>(null);
   const [hint, setHint] = useState<string | null>(null);
   const [outlineExpanded, setOutlineExpanded] = useState(!session.cursor.unit_id && !session.cursor.attempt_id);
@@ -267,6 +266,7 @@ function SessionWorkspace({ session, busy, fetching, command }: WorkspaceProps) 
       return receipt.success ? receipt.data : null;
     },
   });
+  const planningExpanded = planningOpen ?? Boolean(messageDraft.text.trim());
   const stateCommand = async (state: "pause" | "resume" | "archive" | "unarchive") => {
     if (state === "pause" && (draftConflict || messageDraft.conflict || !messageDraft.valid)) return;
     const body: Record<string, unknown> = { expected_session_revision: session.revision };
@@ -448,7 +448,7 @@ function SessionWorkspace({ session, busy, fetching, command }: WorkspaceProps) 
   const points = typeof assessment?.earned_points === "number" && assessment.denominator_points
     ? { earned: assessment.earned_points, possible: assessment.denominator_points } : null;
   const studyOpen = continuation?.kind === "open" || continuation?.kind === "continue";
-  const assessmentView = attemptId ? <Panel>
+  const assessmentView = attemptId ? <CourseSection>
     {noticeInAssessment && jobNotice}
     <QueryErrorAlert retryVariant="outlined" isError={attempt.isError || question.isError}
       isFetching={attempt.isFetching || question.isFetching} onRetry={() => { void attempt.refetch(); void question.refetch(); }} />
@@ -553,10 +553,10 @@ function SessionWorkspace({ session, busy, fetching, command }: WorkspaceProps) 
           )}>{t("teacher:close_pending")}</Button>}
       </Stack>}
     </TeacherLoading>
-  </Panel> : null;
+  </CourseSection> : null;
 
   return <SessionPage>
-    <Header><Box sx={{ width: "100%", minWidth: 0 }}><ProductBrand variant="overline" color="primary">{t("teacher:product")}</ProductBrand><SessionTitleRow><Typography variant="h4" component="h1" sx={{ fontSize: { xs: "1.5rem", sm: "2.125rem" }, fontWeight: 700 }}>{session.title || session.topic}</Typography><StateChip label={t(`teacher:states.${session.state}`)} color={SESSION_STATE_COLORS[session.state]} /></SessionTitleRow><Typography color="text.secondary">{session.objective}</Typography></Box></Header>
+    <CourseHeader><ProductBrand variant="overline" color="primary">{t("teacher:product")}</ProductBrand><SessionTitleRow><Typography variant="h4" component="h1" sx={{ fontWeight: 700 }}>{session.title || session.topic}</Typography><StateChip label={t(`teacher:states.${session.state}`)} color={SESSION_STATE_COLORS[session.state]} /></SessionTitleRow><Typography color="text.secondary">{session.objective}</Typography></CourseHeader>
     {!editingSession && !selecting && !helpOpen && !archiving && !adaptiveOpen && !diagnosticOpen && <RequestRecovery command={command} onRecovered={result => {
       const matchesSession = result.session_id === session.id || command.uncertain?.path.startsWith(`sessions/${session.id}/`);
       if (matchesSession && !result.thread_id) applyResult(result);
@@ -591,7 +591,7 @@ function SessionWorkspace({ session, busy, fetching, command }: WorkspaceProps) 
       {enabled(session.allowed_actions, "archive") && <MenuItem disabled={busy} sx={{ minHeight: 44 }} onClick={() => { setOptionsAnchor(null); setArchiving(true); }}>{t("teacher:archive")}</MenuItem>}
       {enabled(session.allowed_actions, "unarchive") && <MenuItem disabled={busy} sx={{ minHeight: 44 }} onClick={() => { setOptionsAnchor(null); void stateCommand("unarchive"); }}>{t("teacher:unarchive")}</MenuItem>}
     </Menu>
-    <ConfirmDialog open={archiving} onClose={() => { if (!busy) setArchiving(false); }} title={t("teacher:archive")} message={session.title || session.topic} confirmText={t("teacher:archive")} isLoading={busy} onConfirm={async () => { const result = await stateCommand("archive"); if (result) setArchiving(false); }}><RequestRecovery command={command} onRecovered={result => { applyResult(result); setArchiving(false); }} /></ConfirmDialog>
+    <ConfirmDialog open={archiving} onClose={() => { if (!busy) setArchiving(false); }} title={t("teacher:archive")} message={session.title || session.topic} confirmText={t("teacher:archive")} autoFocusCancel closeOnEscape isLoading={busy} onConfirm={async () => { const result = await stateCommand("archive"); if (result) setArchiving(false); }}><RequestRecovery command={command} onRecovered={result => { applyResult(result); setArchiving(false); }} /></ConfirmDialog>
     {editingSession && <SessionForm open initial={session} recovery={<RequestRecovery command={command} onRecovered={result => { applyResult(result); setEditingSession(false); }} />} busy={busy} onClose={() => setEditingSession(false)} onSave={async value => { const result = await execute(`sessions/${session.id}`, { ...value, title: value.title?.trim() || undefined, context: value.context || null, declared_base: value.declared_base || null, day_count: value.organization === "days" ? value.day_count : null, expected_session_revision: session.revision }, "PATCH"); if (result) setEditingSession(false); }} />}
     {selecting && <BaseModal open title={t("teacher:ai_selection")} onClose={() => { if (!busy) setSelecting(false); }}><RequestRecovery command={command} onRecovered={result => { applyResult(result); setSelecting(false); }} /><SelectionPanel initial={session.selection} busy={busy} onSave={async selection => { const result = await execute(`sessions/${session.id}`, { expected_session_revision: session.revision, selection }, "PATCH"); if (result) setSelecting(false); }} /></BaseModal>}
     {diagnosticOpen && <DiagnosticEntry session={session} open onClose={() => setDiagnosticOpen(false)} busy={busy || recordingMessage || reinforcementNavigation.pending}
@@ -599,29 +599,29 @@ function SessionWorkspace({ session, busy, fetching, command }: WorkspaceProps) 
       onStart={async () => { if (locked || recordingMessage || draftAnswer || draftConflict) return false; return Boolean(await execute(`sessions/${session.id}/diagnostic-attempts`, { expected_session_revision: session.revision, entry_route: "diagnostic", new_attempt: false })); }} />}
     <AdaptiveWorkspace open={adaptiveOpen} onClose={() => setAdaptiveOpen(false)} session={session} command={command} busy={busy || reinforcementNavigation.pending} onResult={applyResult} onPractice={id => void startAttempt("units", id)} />
     {(!plan || revising) && <>
-      {comparing && proposalView && <Panel><Stack sx={{ gap: 2 }}><Alert severity="info">{t("teacher:candidate_notice")}</Alert><PlanGrid>{[{ title: t("teacher:previous_proposal"), plan: baseProposal.data }, { title: t("teacher:candidate_proposal"), plan: proposalView }].map(item => <Box key={item.title}><Typography variant="subtitle1">{item.title}</Typography>{item.plan?.outline.sections.map(section => <Box key={section.id} sx={{ my: 2 }}><Typography variant="subtitle2">{section.title}</Typography>{section.units.map(unit => <Typography key={unit.id} variant="body2">{unit.title}</Typography>)}</Box>)}</Box>)}</PlanGrid><Actions><Button variant="contained" disabled={locked || !baseProposal.data} onClick={() => void execute(`sessions/${session.id}/plan-proposals/${proposalView.base_revision_id}/apply-candidate`, { candidate_id: proposalView.id, expected_base_revision_id: proposalView.base_revision_id, expected_base_hash: proposalView.base_hash, expected_session_revision: session.revision })}>{t("teacher:apply_candidate")}</Button><Button variant="outlined" disabled={locked || !baseProposal.data} onClick={() => setProposalId(proposalView.base_revision_id ?? null)}>{t("teacher:keep_previous")}</Button></Actions></Stack></Panel>}
+      {comparing && proposalView && <Panel><Stack sx={{ gap: 2 }}><Alert severity="info">{t("teacher:candidate_notice")}</Alert><ReviewComparison>{[{ title: t("teacher:previous_proposal"), plan: baseProposal.data }, { title: t("teacher:candidate_proposal"), plan: proposalView }].map(item => <Box key={item.title}><Typography variant="subtitle1">{item.title}</Typography>{item.plan?.outline.sections.map(section => <Box key={section.id} sx={{ my: 2 }}><Typography variant="subtitle2">{section.title}</Typography>{section.units.map(unit => <Typography key={unit.id} variant="body2">{unit.title}</Typography>)}</Box>)}</Box>)}</ReviewComparison><Actions><Button variant="contained" disabled={locked || !baseProposal.data} onClick={() => void execute(`sessions/${session.id}/plan-proposals/${proposalView.base_revision_id}/apply-candidate`, { candidate_id: proposalView.id, expected_base_revision_id: proposalView.base_revision_id, expected_base_hash: proposalView.base_hash, expected_session_revision: session.revision })}>{t("teacher:apply_candidate")}</Button><Button variant="outlined" disabled={locked || !baseProposal.data} onClick={() => setProposalId(proposalView.base_revision_id ?? null)}>{t("teacher:keep_previous")}</Button></Actions></Stack></Panel>}
       {proposal.isLoading && !proposalView && <TeacherLoading loading />}
-      {proposalView && <Panel><PlanReview key={proposalView.id} plan={proposalView} busy={locked || comparing || preparing || Boolean(draftAnswer) || draftConflict || recordingMessage} futureRevision={Boolean(plan)} canAdjust={selectionReady && !selectionDirty} canAccept={!comparing && (plan ? proposalView.id !== plan.id && enabled(session.allowed_actions, "activate_revision") : enabled(session.allowed_actions, "accept_plan"))} onSave={async outline => { await execute(`sessions/${session.id}/plan-proposals/${proposalView.id}`, { expected_session_revision: session.revision, expected_proposal_hash: proposalView.content_hash, outline }, "PATCH"); }} onAccept={async () => { if (locked || draftAnswer || draftConflict || recordingMessage) return; const result = await execute(plan ? `sessions/${session.id}/plan-revisions/${proposalView.id}/activate` : `sessions/${session.id}/plan-proposals/${proposalView.id}/accept`, { expected_session_revision: session.revision, proposal_revision_id: proposalView.id, proposal_hash: proposalView.content_hash, ...(plan ? { expected_current_plan_revision_id: plan.id } : {}) }); if (result) { setRevising(false); setUnitId(null); setAttemptId(null); setQuestionId(null); setLocalCursor({ ...session.cursor, phase: "setup", plan_revision_id: proposalView.id, section_id: null, unit_id: null, content_version_id: null, attempt_id: null, item_id: null, block_id: null }); } }} onAdjust={async text => { if (locked || preparing || selectionDirty || !selectionReady) return; await execute(`sessions/${session.id}/plan-proposals`, { expected_session_revision: session.revision, base_proposal_id: proposalView.id, base_hash: proposalView.content_hash, adjustment_text: text, organization: proposalView.outline.organization, day_count: proposalView.outline.day_count }); }} /></Panel>}
+      {proposalView && <CourseSection><PlanReview key={proposalView.id} plan={proposalView} busy={locked || comparing || preparing || Boolean(draftAnswer) || draftConflict || recordingMessage} futureRevision={Boolean(plan)} canAdjust={selectionReady && !selectionDirty} canAccept={!comparing && (plan ? proposalView.id !== plan.id && enabled(session.allowed_actions, "activate_revision") : enabled(session.allowed_actions, "accept_plan"))} onSave={async outline => { await execute(`sessions/${session.id}/plan-proposals/${proposalView.id}`, { expected_session_revision: session.revision, expected_proposal_hash: proposalView.content_hash, outline }, "PATCH"); }} onAccept={async () => { if (locked || draftAnswer || draftConflict || recordingMessage) return; const result = await execute(plan ? `sessions/${session.id}/plan-revisions/${proposalView.id}/activate` : `sessions/${session.id}/plan-proposals/${proposalView.id}/accept`, { expected_session_revision: session.revision, proposal_revision_id: proposalView.id, proposal_hash: proposalView.content_hash, ...(plan ? { expected_current_plan_revision_id: plan.id } : {}) }); if (result) { setRevising(false); setUnitId(null); setAttemptId(null); setQuestionId(null); setLocalCursor({ ...session.cursor, phase: "setup", plan_revision_id: proposalView.id, section_id: null, unit_id: null, content_version_id: null, attempt_id: null, item_id: null, block_id: null }); } }} onAdjust={async text => { if (locked || preparing || selectionDirty || !selectionReady) return; await execute(`sessions/${session.id}/plan-proposals`, { expected_session_revision: session.revision, base_proposal_id: proposalView.id, base_hash: proposalView.content_hash, adjustment_text: text, organization: proposalView.outline.organization, day_count: proposalView.outline.day_count }); }} /></CourseSection>}
     </>}
-    {(!plan || revising) && proposalView && <Actions><Button variant="outlined" disabled={busy || recordingMessage} aria-expanded={planningOpen} aria-controls="teacher-planning-conversation" onClick={() => setPlanningOpen(value => !value)}>{t(planningOpen ? "teacher:review_ui.hide_conversation" : "teacher:review_ui.show_conversation")}</Button></Actions>}
-    {(!plan || revising) && <Panel id="teacher-planning-conversation" hidden={Boolean(proposalView) && !planningOpen && !messageDraft.text.trim()} sx={{ p: { xs: 0, sm: 0 } }}><SetupConversation messages={messages} draft={messageDraft} showConversation={!plan || revising} scopeKey={session.id} contextKey={`${session.revision}:${JSON.stringify(session.selection)}`} page={messagePage} busy={locked} generating={preparing} hasSelection={Boolean(session.selection) && selectionReady && !selectionDirty} canPropose={enabled(session.allowed_actions, "propose_plan")} onPage={setMessagePage} onRecordingChange={setRecordingMessage}
+    {(!plan || revising) && proposalView && <Actions><Button variant="outlined" disabled={busy || recordingMessage} aria-expanded={planningExpanded} aria-controls="teacher-planning-conversation" onClick={() => setPlanningOpen(!planningExpanded)}>{t(planningExpanded ? "teacher:review_ui.hide_conversation" : "teacher:review_ui.show_conversation")}</Button></Actions>}
+    {(!plan || revising) && <CourseSection id="teacher-planning-conversation" hidden={Boolean(proposalView) && !planningExpanded}><SetupConversation messages={messages} draft={messageDraft} showConversation={!plan || revising} scopeKey={session.id} contextKey={`${session.revision}:${JSON.stringify(session.selection)}`} page={messagePage} busy={locked} generating={preparing} hasSelection={Boolean(session.selection) && selectionReady && !selectionDirty} canPropose={enabled(session.allowed_actions, "propose_plan")} onPage={setMessagePage} onRecordingChange={setRecordingMessage}
         onDiagnostic={enabled(session.allowed_actions, "start_diagnostic") ? () => setDiagnosticOpen(true) : undefined} diagnosticDisabled={Boolean(draftAnswer) || draftConflict}
         footer={<SelectionPanel presentation="composer" initial={session.selection} busy={locked || preparing || recordingMessage || messageDraft.saving} onDirtyChange={setSelectionDirty} onReadyChange={setSelectionReady} onSave={async selection => { const result = await execute(`sessions/${session.id}`, { expected_session_revision: session.revision, selection }, "PATCH"); if (!result) throw new Error("Teacher selection was not confirmed"); }} />}
         onSend={() => { if (locked || preparing || recordingMessage || selectionDirty || !selectionReady) return; const text = messageDraft.text; void messageDraft.save().then(async saved => { if (!saved) return; const result = await execute(`sessions/${session.id}/messages`, { expected_session_revision: session.revision, expected_draft_revision: saved.setup_draft_revision, text, generate_reply: true }); const receipt = setupDraftReceiptSchema.safeParse(result); if (result) messageDraft.sent(text, receipt.success ? receipt.data : null); }); }}
         onPropose={async () => { if (locked || preparing || recordingMessage || selectionDirty || !selectionReady || messageDraft.text.trim()) return false; const saved = await messageDraft.save(); if (!saved) return false; return Boolean(await execute(`sessions/${session.id}/plan-proposals`, { expected_session_revision: session.revision, organization: session.requested_organization, day_count: session.requested_day_count })); }}
-      /></Panel>}
+      /></CourseSection>}
     {!plan && assessmentView}
     {plan && <Workspace>
-      <Panel><StudyJourney key={plan.id} outline={plan.outline} sectionStates={session.section_states} selectedUnitId={unitId} expanded={outlineExpanded} onExpandedChange={setOutlineExpanded} busy={locked || Boolean(draftAnswer) || draftConflict || recordingMessage}
+      <CourseIndex><StudyJourney key={plan.id} outline={plan.outline} sectionStates={session.section_states} selectedUnitId={unitId} expanded={outlineExpanded} onExpandedChange={setOutlineExpanded} busy={locked || Boolean(draftAnswer) || draftConflict || recordingMessage}
         onSelectUnit={(sectionId, nextUnitId) => { void selectUnit(sectionId, nextUnitId); }}
-        onStartFinal={sectionId => { void startAttempt("sections", sectionId); }} /></Panel>
-      <Stack sx={{ gap: 3, minWidth: 0 }}>
+        onStartFinal={sectionId => { void startAttempt("sections", sectionId); }} /></CourseIndex>
+      <CourseReading>
         {continuation && !studyOpen && <TeacherLoading loading={Boolean(unitId && !attemptId && materialPlanId && material.isLoading && !material.data)}><StudyContinuation view={continuation} paused={!active} preparationState={preparationState} headingRef={continuationHeading}
           jobReadError={lessonJob.isError ? { busy: lessonJob.isFetching, onRetry: lessonJob.refetch } : undefined}
           busy={busy || reinforcementNavigation.pending || recordingMessage || material.isFetching || attempt.isFetching || question.isFetching}
           onSelectUnit={(sectionId, nextUnitId) => { void selectUnit(sectionId, nextUnitId); }} onPrepare={id => { void prepareLesson(id); }} onOpen={focusStudy} onContinue={focusStudy}
           onInspectJob={id => { setJobSelection({ jobId: id, followResult: false, unitId }); }} onRefresh={() => { void material.refetch(); }} /></TeacherLoading>}
-        {unitId && !attemptId && materialPlanId && (material.isError || lesson?.kind === "material") && <Panel>
+        {unitId && !attemptId && materialPlanId && (material.isError || lesson?.kind === "material") && <CourseSection>
           <QueryErrorAlert retryVariant="outlined" isError={material.isError} isFetching={material.isFetching} onRetry={material.refetch} />
           <TeacherLoading loading={material.isLoading && !material.data}>
             {lesson?.kind === "material" && <Stack sx={{ gap: 3 }}>
@@ -672,9 +672,9 @@ function SessionWorkspace({ session, busy, fetching, command }: WorkspaceProps) 
               </Stack>
             </Stack>}
           </TeacherLoading>
-        </Panel>}
+        </CourseSection>}
         {assessmentView}
-      </Stack>
+      </CourseReading>
     </Workspace>}
   </SessionPage>;
 }

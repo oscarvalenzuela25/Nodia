@@ -41,8 +41,8 @@ export function hasOpenUpdateDraft(doc: Document, edited: Set<Element>): boolean
   for (const element of edited) {
     if (!element.isConnected) edited.delete(element);
   }
-  // The chat composer can hold a pending recording or files without a native input event.
+  // Custom controls and the chat composer can hold work without a native input event.
   return edited.size > 0 || Boolean(doc.querySelector(
-    "dialog[open], [role='dialog'][aria-modal='true'], [data-page-layout='conversation']",
+    "dialog[open], [role='dialog'][aria-modal='true'], [data-page-layout='conversation'], [data-pwa-update-draft]",
   ));
 }

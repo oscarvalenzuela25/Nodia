@@ -1,8 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Alert, Box, Button, Checkbox, LinearProgress, Stack, Typography } from "@mui/material";
 import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
-import ChecklistOutlinedIcon from "@mui/icons-material/ChecklistOutlined";
 import { visuallyHidden } from "@mui/utils";
 import { Skeleton } from "boneyard-js/react";
 import { useId, useLayoutEffect, useRef, useState } from "react";
@@ -17,15 +15,18 @@ import type { ShoppingListScope } from "./infrastructure/useServices";
 import { formatListQuantity } from "./listDraft";
 import { mergeListMark } from "./listMarks";
 import {
-  CheckControl, ChecklistDrawer, ChecklistProgress, ChecklistTitleIcon, CheckRow,
-  DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle, TouchIconButton,
-} from "./styles";
+  CheckControl, CheckItemText, ChecklistDrawer, CheckRow, DrawerContent, DrawerHeader, DrawerTitle,
+} from "./listChecklistStyles";
+import { TouchIconButton } from "./styles";
 
 interface ChecklistProps {
   scope: ShoppingListScope;
   selected: ShoppingListSummary;
   onClose: () => void;
 }
+
+type RestoreChecklistFocus = (target: HTMLElement | null, afterRead?: HTMLInputElement | null) => void;
+type ChecklistRead = { detail: ShoppingListDetail } | { failedAt: number };
 
 export default function ListChecklist({ scope, selected, onClose }: ChecklistProps) {
   const { t } = useTranslation(["business", "core"]);
@@ -34,32 +35,63 @@ export default function ListChecklist({ scope, selected, onClose }: ChecklistPro
   const active = useHasListScope(scope);
   const detail = useShoppingListDetail(scope, selected.id, true);
   const [accessLost, setAccessLost] = useState(false);
+  const [confirmedReads, setConfirmedReads] = useState(0);
+  const readGeneration = useRef(0);
   const closeButton = useRef<HTMLButtonElement | null>(null);
+  const readError = useRef<HTMLDivElement | null>(null);
+  const readFocusTarget = useRef<HTMLElement | null>(null);
+  const restoreReadFocus = useRef<RestoreChecklistFocus | undefined>(undefined);
   const focusTicket = useRef(0);
   const visibleDetail = !accessLost && !isShoppingListScopeError(detail.error) ? detail.data : undefined;
   const items = visibleDetail?.items;
   const marked = items?.filter(item => item.checked).length ?? 0;
+  const hasReadError = detail.isError || accessLost;
+  const title = visibleDetail?.name ?? selected.name;
+  const readRetryButton = () => readError.current?.querySelector<HTMLButtonElement>("button:enabled") ?? null;
 
-  const refresh = async () => {
+  const refresh = async (): Promise<ChecklistRead> => {
     const result = await detail.refetch({ cancelRefetch: false });
-    if (result.isError) return undefined;
+    if (result.isError || !result.data) return { failedAt: readGeneration.current };
     setAccessLost(false);
-    return result.data;
+    readGeneration.current += 1;
+    setConfirmedReads(readGeneration.current);
+    return { detail: result.data };
   };
 
-  const captureFocus = (row: HTMLLIElement | null) => {
+  const captureFocus = (region: HTMLElement | null) => {
     const origin = document.activeElement;
-    if (!origin || !row?.contains(origin)) return undefined;
+    if (!origin || !region?.contains(origin)) return undefined;
     const ticket = ++focusTicket.current;
-    return (target: HTMLElement | null) => {
+    return (target: HTMLElement | null, afterRead?: HTMLInputElement | null) => {
       requestAnimationFrame(() => {
         const current = document.activeElement;
         if (!closeButton.current || ticket !== focusTicket.current ||
             (current !== origin && current !== document.body && current !== closeButton.current.closest("[role=dialog]"))) return;
-        (target?.isConnected ? target : closeButton.current).focus();
+        if (target?.isConnected && !target.matches(":disabled")) {
+          target.focus();
+          return;
+        }
+        const retryButton = readRetryButton();
+        if (retryButton && afterRead) readFocusTarget.current = afterRead;
+        (retryButton ?? closeButton.current).focus();
       });
     };
   };
+
+  const retryRead = async () => {
+    restoreReadFocus.current = captureFocus(readError.current);
+    if ("failedAt" in await refresh()) {
+      restoreReadFocus.current?.(readRetryButton());
+      restoreReadFocus.current = undefined;
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (detail.isFetching || hasReadError || !restoreReadFocus.current) return;
+    restoreReadFocus.current(readFocusTarget.current ?? closeButton.current);
+    restoreReadFocus.current = undefined;
+    readFocusTarget.current = null;
+  }, [confirmedReads, detail.isFetching, hasReadError]);
 
   return <ChecklistDrawer
     anchor="right"
@@ -74,63 +106,58 @@ export default function ListChecklist({ scope, selected, onClose }: ChecklistPro
   >
     <DrawerHeader>
       <DrawerTitle>
-        <ChecklistTitleIcon aria-hidden="true"><ChecklistOutlinedIcon /></ChecklistTitleIcon>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Box sx={{ minWidth: 0 }}>
           <Typography variant="caption" color="text.secondary">{t("business:market_lists.checklist")}</Typography>
-          <Typography id={titleId} component="h2" variant="h5" sx={theme => ({
-            fontWeight: 700,
-            [theme.breakpoints.down("sm")]: { fontSize: theme.typography.h6.fontSize },
-          })}>
-            {visibleDetail?.name ?? selected.name}
-          </Typography>
+          <h2 id={titleId} title={title}>{title}</h2>
         </Box>
         <TouchIconButton ref={closeButton} aria-label={t("core:close")} onClick={onClose} autoFocus>
           <CloseOutlinedIcon />
         </TouchIconButton>
       </DrawerTitle>
-      {items && items.length > 0 && <ChecklistProgress>
-        <Typography id={progressId} variant="body2" sx={{ fontWeight: 600 }} role="status">
-          {t("business:market_lists.marked", { marked, count: items.length })}
-        </Typography>
+      {items && items.length > 0 && <Box sx={{ display: "grid", gap: 0.75 }}>
+        <Box sx={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 0.5 }}>
+          <Typography id={progressId} variant="body2" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }} role="status">
+            {t("business:market_lists.marked", { marked, count: items.length })}
+          </Typography>
+          <Typography variant="caption" color="text.secondary">{t("business:market_lists.auto_save")}</Typography>
+        </Box>
         <LinearProgress
           variant="determinate"
           value={100 * marked / items.length}
           color={marked === items.length ? "success" : "primary"}
           aria-label={t("business:market_lists.checked_progress")}
           aria-describedby={progressId}
-          sx={{ height: 6, borderRadius: 99 }}
+          sx={{ height: 4 }}
         />
-      </ChecklistProgress>}
+      </Box>}
     </DrawerHeader>
     <DrawerContent aria-busy={detail.isFetching}>
-      <QueryErrorAlert isError={detail.isError || accessLost} isFetching={detail.isFetching} onRetry={refresh} />
+      {hasReadError && <div ref={readError} data-checklist-read-error>
+        <QueryErrorAlert isError isFetching={detail.isFetching} onRetry={retryRead} />
+      </div>}
       <Skeleton loading={detail.isLoading} fallback={<Stack aria-hidden="true" sx={{ gap: 1 }}>
-        {[0, 1, 2].map(index => <Box key={index} sx={{ height: 58, borderRadius: 1.5, bgcolor: "action.hover" }} />)}
+        {[0, 1, 2].map(index => <Box key={index} sx={{ height: 48, bgcolor: "action.hover" }} />)}
       </Stack>}>
         {items && (items.length > 0 ? (
-            <Stack component="ul" sx={{ p: 0, m: 0, gap: 1, listStyle: "none" }}>
+            <Box component="ul" sx={{ p: 0, m: 0, listStyle: "none" }}>
               {items.map(item => <ChecklistItem
                 key={item.id}
                 scope={scope}
                 listId={selected.id}
                 item={item}
                 querying={!active || detail.isFetching}
+                confirmedReads={confirmedReads}
+                hasReadError={hasReadError}
                 refresh={refresh}
                 pauseAccess={() => setAccessLost(true)}
                 captureFocus={captureFocus}
               />)}
-            </Stack>
-          ) : <Typography color="text.secondary" sx={{ py: 3, textAlign: "center" }}>
+            </Box>
+          ) : <Typography color="text.secondary" sx={{ py: 2 }}>
             {t("business:market_lists.empty_items")}
           </Typography>)}
       </Skeleton>
     </DrawerContent>
-    {items && items.length > 0 && <DrawerFooter>
-      <Stack direction="row" sx={{ alignItems: "center", gap: 1 }}>
-        <CheckCircleOutlineOutlinedIcon fontSize="small" />
-        <Typography variant="body2">{t("business:market_lists.auto_save")}</Typography>
-      </Stack>
-    </DrawerFooter>}
   </ChecklistDrawer>;
 }
 
@@ -139,12 +166,14 @@ type ChecklistItemProps = {
   listId: string;
   item: ShoppingListItem;
   querying: boolean;
-  refresh: () => Promise<ShoppingListDetail | undefined>;
+  confirmedReads: number;
+  hasReadError: boolean;
+  refresh: () => Promise<ChecklistRead>;
   pauseAccess: () => void;
-  captureFocus: (row: HTMLLIElement | null) => ((target: HTMLElement | null) => void) | undefined;
+  captureFocus: (row: HTMLLIElement | null) => RestoreChecklistFocus | undefined;
 };
 
-function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, captureFocus }: ChecklistItemProps) {
+function ChecklistItem({ scope, listId, item, querying, confirmedReads, hasReadError, refresh, pauseAccess, captureFocus }: ChecklistItemProps) {
   const { t, i18n } = useTranslation(["business", "core"]);
   const rowId = useId();
   const nameId = `${rowId}-name`;
@@ -157,10 +186,12 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
   const rowElement = useRef<HTMLLIElement | null>(null);
   const checkbox = useRef<HTMLInputElement | null>(null);
   const retryButton = useRef<HTMLButtonElement | null>(null);
-  const restoreFocus = useRef<((target: HTMLElement | null) => void) | undefined>(undefined);
+  const restoreFocus = useRef<RestoreChecklistFocus | undefined>(undefined);
   const [settled, setSettled] = useState(0);
   const [recovering, setRecovering] = useState(false);
-  const [retry, setRetry] = useState<{ checked: boolean; needsRead: boolean }>();
+  const [retryIntent, setRetry] = useState<{ checked: boolean; failedReadAt?: number }>();
+  const waitingForRead = retryIntent?.failedReadAt !== undefined && confirmedReads <= retryIntent.failedReadAt;
+  const retry = retryIntent && (waitingForRead || retryIntent.checked !== item.checked) ? retryIntent : undefined;
   const mark = useMutation({
     retry: false,
     mutationFn: (payload: { checked: boolean; check_version: number }) =>
@@ -170,10 +201,14 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
   const recheck = async (wanted: boolean) => {
     setRecovering(true);
     try {
-      const current = await refresh();
+      const read = await refresh();
       if (canUseResult()) {
-        const row = current?.items.find(entry => entry.id === item.id);
-        setRetry(current ? (row && row.checked !== wanted ? { checked: wanted, needsRead: false } : undefined) : { checked: wanted, needsRead: true });
+        if ("failedAt" in read) {
+          setRetry({ checked: wanted, failedReadAt: read.failedAt });
+        } else {
+          const row = read.detail.items.find(entry => entry.id === item.id);
+          setRetry(row && row.checked !== wanted ? { checked: wanted } : undefined);
+        }
       }
     } finally {
       if (canUseResult()) setRecovering(false);
@@ -185,7 +220,7 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
     inFlight.current = true;
     restoreFocus.current = captureFocus(rowElement.current);
     try {
-      if (retry?.needsRead) {
+      if (retry && waitingForRead) {
         await recheck(retry.checked);
         return;
       }
@@ -209,7 +244,7 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
       } else if (status === 409 || status === 404 || isUncertainListWrite(error)) {
         await recheck(checked);
       } else {
-        setRetry({ checked, needsRead: false });
+        setRetry({ checked });
       }
     } finally {
       inFlight.current = false;
@@ -220,9 +255,11 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
   const busy = mark.isPending || recovering;
   useLayoutEffect(() => {
     if (busy || querying || inFlight.current || !restoreFocus.current) return;
-    restoreFocus.current(checkbox.current?.disabled ? retryButton.current : checkbox.current);
+    // The failed read can reach the row before the query observer publishes the shared alert.
+    if (waitingForRead && !hasReadError) return;
+    restoreFocus.current(checkbox.current?.disabled ? retryButton.current : checkbox.current, checkbox.current);
     restoreFocus.current = undefined;
-  }, [busy, querying, settled]);
+  }, [busy, querying, settled, waitingForRead, hasReadError]);
   useLayoutEffect(() => () => { restoreFocus.current?.(null); }, []);
 
   return <CheckRow ref={rowElement}>
@@ -231,7 +268,7 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
       control={<Checkbox
         checked={item.checked}
         color="success"
-        disabled={busy || querying || Boolean(retry?.needsRead)}
+        disabled={busy || querying || waitingForRead}
         onChange={(_, checked) => { void save(checked); }}
         slotProps={{ input: {
           ref: checkbox,
@@ -240,7 +277,7 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
         } }}
         sx={{ minWidth: 44, minHeight: 44, flexShrink: 0 }}
       />}
-      label={<Box component="span" sx={{ minWidth: 0, flex: 1, display: "grid", gridTemplateColumns: "minmax(0, 1fr) auto", alignItems: "center", gap: 1 }}>
+      label={<CheckItemText>
         <Box component="span" sx={{ display: "grid", minWidth: 0 }}>
           <Typography id={nameId} component="span" variant="body2" sx={{ fontWeight: 600, textDecoration: item.checked ? "line-through" : "none" }}>
             {item.name}
@@ -249,21 +286,23 @@ function ChecklistItem({ scope, listId, item, querying, refresh, pauseAccess, ca
             {t("business:market_lists.unavailable")}
           </Typography>}
         </Box>
-        <Typography component="span" variant="body2" aria-hidden="true" sx={{ bgcolor: "action.hover", px: 1, py: 0.5, borderRadius: 1, fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>
+        <Typography component="span" variant="body2" aria-hidden="true" className="checklist-quantity" sx={{ color: "text.secondary" }}>
           × {quantity}
         </Typography>
         <Box component="span" id={quantityId} sx={visuallyHidden}>
           {t("business:market_lists.checked_quantity", { quantity })}
         </Box>
-      </Box>}
+      </CheckItemText>}
     />
     {busy && <Typography variant="caption" role="status" sx={{ display: "block", mt: 0.5, px: 1, color: "text.secondary" }}>
       {t(recovering ? "business:market_lists.reconciling_check" : "business:market_lists.saving_check")}
     </Typography>}
-    {retry && !busy && <Alert severity="warning" sx={{ mt: 0.5, flexWrap: "wrap", "& .MuiAlert-message": { flex: "1 1 140px" } }} action={
-      <Button ref={retryButton} color="inherit" variant="outlined" size="small" disabled={querying} onClick={() => void save(retry.checked)}>
-        {t("core:retry")}
-      </Button>
-    }>{t(retry.needsRead ? "business:market_lists.check_needs_read" : "business:market_lists.check_retry")}</Alert>}
+    {retry && !busy && <Alert severity="warning" sx={{ mb: 1, flexWrap: "wrap", "& .MuiAlert-message": { flex: "1 1 140px" } }}
+      action={waitingForRead && hasReadError ? undefined : (
+        <Button ref={retryButton} color="inherit" variant="outlined" size="small" disabled={querying} onClick={() => void save(retry.checked)}
+          sx={{ minHeight: 44 }}>
+          {t("core:retry")}
+        </Button>
+      )}>{t(waitingForRead ? "business:market_lists.check_needs_read" : "business:market_lists.check_retry")}</Alert>}
   </CheckRow>;
 }

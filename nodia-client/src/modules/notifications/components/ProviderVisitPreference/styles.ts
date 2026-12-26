@@ -2,10 +2,17 @@ import { Paper } from "@mui/material";
 import { styled } from "@mui/material/styles";
 
 export const PreferencePanel = styled(Paper)(({ theme }) => ({
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  ...(theme.editorial ? {
+    borderBlock: `1px solid ${theme.palette.divider}`,
+    borderRadius: 0,
+    background: "transparent",
+    padding: theme.spacing(1.25, 0),
+  } : {
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
+    padding: theme.spacing(1.5, 2),
+  }),
   boxShadow: "none",
-  padding: theme.spacing(1.5, 2),
   display: "flex",
   alignItems: "center",
   justifyContent: "space-between",

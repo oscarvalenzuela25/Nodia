@@ -19,14 +19,15 @@ export interface QuantityStepperProps {
   onDecrement: () => void;
   incrementDisabled?: boolean;
   decrementDisabled?: boolean;
+  stockErrorId?: string;
 }
 
-export default function QuantityStepper({ name, quantity, inputValue, disabled, onInputChange, onIncrement, onDecrement, incrementDisabled = false, decrementDisabled = false }: QuantityStepperProps) {
+export default function QuantityStepper({ name, quantity, inputValue, disabled, onInputChange, onIncrement, onDecrement, incrementDisabled = false, decrementDisabled = false, stockErrorId }: QuantityStepperProps) {
   const { t } = useTranslation("business");
   const id = useId();
   const descriptionId = `${id}-product`;
   const raw = inputValue ?? String(quantity);
-  const invalid = quantityFromInput(raw) === null;
+  const invalid = Boolean(stockErrorId) || quantityFromInput(raw) === null;
   const invalidQuantity = quantityThousandths(quantity) === null;
   const blocked = disabled || invalidQuantity;
   return <Stepper role="group" aria-label={t("business:pos.quantity_for", { name })}>
@@ -35,7 +36,7 @@ export default function QuantityStepper({ name, quantity, inputValue, disabled, 
     <ControlRow sx={{ "--pos-quantity-chars": Math.min(14, Math.max(2, raw.length)) }}>
       <StepButton type="button" variant="outlined" color="inherit" aria-label={t("business:pos.decrease_quantity", { name })} disabled={blocked || decrementDisabled || quantity === 0} onClick={onDecrement}><RemoveRounded /></StepButton>
       <InputArea><TextInput id={id} type="text" inputMode="decimal" value={raw} disabled={blocked} error={invalid}
-        aria-describedby={descriptionId} onFocus={(event) => event.currentTarget.select()}
+        aria-describedby={stockErrorId ? `${descriptionId} ${stockErrorId}` : descriptionId} onFocus={(event) => event.currentTarget.select()}
         onChange={(event) => {
           const next = event.target.value;
           onInputChange(next === "." ? "0." : next === "," ? "0," : next);

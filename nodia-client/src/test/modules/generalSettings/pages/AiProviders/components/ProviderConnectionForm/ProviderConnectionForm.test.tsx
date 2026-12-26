@@ -117,4 +117,27 @@ describe("ProviderConnectionForm", () => {
     expect(input).toHaveValue("Secondary edited");
     expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
   });
+
+  it("can cancel while the provider catalog is still loading without writing", async () => {
+    let finishCatalog!: (items: typeof catalog[]) => void;
+    const close = vi.fn();
+    const user = userEvent.setup();
+    vi.mocked(services.getAiProviderCatalog).mockReturnValue(new Promise((resolve) => { finishCatalog = resolve; }));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(<QueryClientProvider client={queryClient}>
+      <ProviderConnectionForm onClose={close} />
+    </QueryClientProvider>);
+    try {
+      await waitFor(() => expect(services.getAiProviderCatalog).toHaveBeenCalledOnce());
+      expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+      await user.click(screen.getByRole("button", { name: "Cancelar" }));
+      expect(close).toHaveBeenCalledOnce();
+      expect(services.createAiProvider).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      await queryClient.cancelQueries();
+      queryClient.clear();
+      finishCatalog?.([]);
+    }
+  });
 });

@@ -1,10 +1,31 @@
 import { Box, FormControlLabel, Switch } from "@mui/material";
-import { styled, alpha } from "@mui/material/styles";
+import { styled } from "@mui/material/styles";
 
 export const FormContainer = styled("form")(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(2.5),
+  display: "grid",
+  gap: theme.spacing(3),
+  minWidth: 0,
+}));
+
+export const InvoiceSection = styled("fieldset")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(1.5),
+  minWidth: 0,
+  padding: 0,
+  margin: 0,
+  border: 0,
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  paddingBlockEnd: theme.spacing(2.5),
+}));
+
+export const InvoiceSectionTitle = styled("legend")(({ theme }) => ({
+  marginBlockEnd: theme.spacing(1.25),
+  padding: 0,
+  color: theme.palette.text.primary,
+  fontFamily: "var(--nodia-editorial-display, inherit)",
+  fontSize: "1.25rem",
+  fontWeight: 600,
+  lineHeight: 1.2,
 }));
 
 export const SwitchWrapper = styled(Box)(({ theme }) => {
@@ -50,47 +71,31 @@ export const StyledSwitch = styled(Switch)(({ theme }) => ({
   },
 }));
 
-export const FileDropzoneBox = styled(Box)(({ theme }) => {
-  const isDark = theme.palette.mode === "dark";
+export const FileDropzoneBox = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(1),
+  minWidth: 0,
+  padding: theme.spacing(1.5),
+  border: `1px dashed ${theme.palette.divider}`,
+}));
 
-  return {
-    padding: theme.spacing(2.5, 2),
-    borderRadius: 12,
-    border: `2px dashed ${theme.palette.divider}`,
-    backgroundColor: isDark ? "rgba(255, 255, 255, 0.02)" : "#fafafa",
-    textAlign: "center",
-    cursor: "pointer",
-    transition: "border-color 0.2s, background-color 0.2s",
-    "&:focus-within": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
-    "&:hover": {
-      borderColor: theme.palette.primary.main,
-      backgroundColor: isDark
-        ? alpha(theme.palette.primary.main, 0.04)
-        : alpha(theme.palette.primary.main, 0.02),
-    },
-  };
-});
-
-export const SelectedFileContainer = styled(Box)(({ theme }) => {
-  const isDark = theme.palette.mode === "dark";
-
-  return {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    padding: theme.spacing(1.5, 2),
-    borderRadius: 12,
-    border: `1px solid ${theme.palette.divider}`,
-    backgroundColor: isDark ? "rgba(255, 255, 255, 0.03)" : "rgba(0, 0, 0, 0.02)",
-    gap: theme.spacing(1.5),
-  };
-});
+export const SelectedFileContainer = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "auto minmax(0, 1fr) auto",
+  alignItems: "center",
+  minWidth: 0,
+  gap: theme.spacing(1),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  paddingBlockStart: theme.spacing(1),
+}));
 
 export const ModalActionsContainer = styled(Box)(({ theme }) => ({
-  [theme.breakpoints.down("sm")]: { flexDirection: "column-reverse", alignItems: "stretch", "& button": { width: "100%", minHeight: 44 } },
+  [theme.breakpoints.down("sm")]: { flexDirection: "column-reverse", alignItems: "stretch", "& button": { width: "100%" } },
   display: "flex",
   alignItems: "center",
   justifyContent: "flex-end",
-  gap: theme.spacing(2),
+  gap: theme.spacing(1),
   width: "100%",
+  "& button": { minHeight: 44 },
 }));

@@ -1,7 +1,8 @@
 import type { FC, ReactNode } from "react";
-import { useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Box } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import TuneOutlinedIcon from "@mui/icons-material/TuneOutlined";
 import BaseModal from "../BaseModal";
 import {
@@ -37,10 +38,29 @@ const Filter: FC<Props> = ({
   onOpen,
 }) => {
   const { t } = useTranslation("core");
+  const { editorial } = useTheme();
   const [isOpen, setIsOpen] = useState<boolean>(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const restoreAfterQuery = useRef(false);
+  const dialogExited = useRef(true);
+  const badgeId = useId();
+
+  // MUI cannot restore focus to the trigger while the filter query disables it.
+  const restoreTriggerFocus = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!restoreAfterQuery.current || !dialogExited.current || !trigger || trigger.disabled) return;
+    restoreAfterQuery.current = false;
+    if (trigger.ownerDocument.activeElement === trigger.ownerDocument.body) trigger.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!disabled && !isOpen) restoreTriggerFocus();
+  }, [disabled, isOpen, restoreTriggerFocus]);
 
   const handleOpen = () => {
     if (!disabled) {
+      dialogExited.current = false;
+      restoreAfterQuery.current = false;
       onOpen?.();
       setIsOpen(true);
     }
@@ -49,12 +69,14 @@ const Filter: FC<Props> = ({
 
   const handleApply = () => {
     if (disabled || applyDisabled) return;
+    restoreAfterQuery.current = true;
     onFilter();
     handleClose();
   };
 
   const handleClear = () => {
     if (disabled) return;
+    restoreAfterQuery.current = true;
     onClear();
     handleClose();
   };
@@ -64,20 +86,20 @@ const Filter: FC<Props> = ({
   const modalActions = (
     <FilterActionsContainer>
       <Button
-        variant="outlined"
-        color="error"
+        variant={editorial ? "text" : "outlined"}
+        color={editorial ? "inherit" : "error"}
         onClick={handleClear}
         disabled={disabled}
-        sx={{ borderRadius: 2 }}
+        sx={editorial ? undefined : { borderRadius: 2 }}
       >
         {t("clear_filters", "Limpiar filtros")}
       </Button>
       <FilterRightActions>
         <Button
-          variant="contained"
-          color="error"
+          variant={editorial ? "outlined" : "contained"}
+          color={editorial ? "inherit" : "error"}
           onClick={handleClose}
-          sx={(theme) => ({
+          sx={editorial ? undefined : (theme) => ({
             color: theme.palette.error.contrastText,
             borderRadius: 2,
           })}
@@ -89,7 +111,7 @@ const Filter: FC<Props> = ({
           color="primary"
           onClick={handleApply}
           disabled={disabled || applyDisabled}
-          sx={(theme) => ({
+          sx={editorial ? undefined : (theme) => ({
             color: theme.palette.primary.contrastText,
             borderRadius: 2,
           })}
@@ -103,19 +125,27 @@ const Filter: FC<Props> = ({
   return (
     <>
       <FilterTrigger
+        ref={triggerRef}
         onClick={handleOpen}
         disabled={disabled}
         hasActiveFilters={hasActiveFilters}
         aria-label={triggerLabel ?? t("open_filters")}
+        aria-haspopup="dialog"
+        aria-expanded={isOpen}
+        aria-describedby={hasActiveFilters ? badgeId : undefined}
       >
         <TuneOutlinedIcon fontSize="small" />
         <span>{triggerLabel ?? t("filter", "Filtro")}</span>
-        {hasActiveFilters && <FilterBadge>{activeCount}</FilterBadge>}
+        {hasActiveFilters && <FilterBadge id={badgeId}>{activeCount}</FilterBadge>}
       </FilterTrigger>
 
       <BaseModal
         open={isOpen}
         onClose={handleClose}
+        onExited={() => {
+          dialogExited.current = true;
+          if (restoreAfterQuery.current) requestAnimationFrame(restoreTriggerFocus);
+        }}
         title={title ?? t("filtering_by", "Filtrando por")}
         subtitle={subtitle}
         size="sm"

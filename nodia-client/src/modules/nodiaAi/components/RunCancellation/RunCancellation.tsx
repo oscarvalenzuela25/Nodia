@@ -21,7 +21,11 @@ export default function RunCancellation({ conversationId, run, authorized, readO
     return <Tooltip title={notice ? `${label}. ${notice}` : label}><span>
       <IconButton type="button" aria-label={label} disabled={!control.enabled || control.busy || waiting || finished}
         onClick={() => void (checking ? control.recover() : control.phase === "retry_ready" ? control.retry() : control.request())}
-        sx={{ width: 44, height: 44, borderRadius: 3, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.dark" }, "&.Mui-disabled": { bgcolor: "action.disabledBackground" } }}>
+        sx={theme => ({ width: 44, height: 44, borderRadius: theme.editorial ? 0 : 3,
+          bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.dark" },
+          "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 3 },
+          "&.Mui-disabled": { bgcolor: "action.disabledBackground" },
+        })}>
         {control.busy ? <CircularProgress size={20} color="inherit" /> : checking ? <RefreshOutlined /> : <StopRounded />}
       </IconButton>
       {notice && <Box component="span" role="status" aria-live="polite" sx={visuallyHidden}>{notice}</Box>}

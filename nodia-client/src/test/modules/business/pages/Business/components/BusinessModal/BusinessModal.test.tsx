@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import BusinessModal from "../../../../../../../modules/business/pages/Business/components/BusinessModal";
@@ -39,5 +39,52 @@ describe("BusinessModal optional description", () => {
     await user.clear(screen.getByLabelText("Descripción"));
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: "biz-1", translates: [{ key: "description", es: "", en: "" }] }));
+  });
+
+  it("keeps activity out of the list editor and preserves the original value", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<BusinessModal
+      open
+      editActivity={false}
+      initialData={{ id: "biz-1", is_active: false, name: "Negocio", translates: [] }}
+      onClose={vi.fn()}
+      onSubmit={onSubmit}
+    />);
+
+    expect(screen.queryByRole("checkbox", { name: "Activo" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: "biz-1", is_active: false }));
+  });
+
+  it("blocks dismissal and duplicate submission while saving and returns keyboard focus for a retry", async () => {
+    const user = userEvent.setup();
+    let finish!: () => void;
+    const result = new Promise<void>((resolve) => { finish = resolve; });
+    const onSubmit = vi.fn(() => result);
+    const onClose = vi.fn();
+    render(<BusinessModal open onClose={onClose} onSubmit={onSubmit} />);
+
+    const name = screen.getByRole("textbox", { name: /Nombre del negocio/ });
+    const save = screen.getByRole("button", { name: "Guardar" });
+    await user.type(name, "Negocio de prueba");
+    save.focus();
+    await user.keyboard("{Enter}");
+
+    expect(save).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cerrar" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeDisabled();
+    const dialog = screen.getByRole("dialog");
+    dialog.focus();
+    await user.keyboard("{Escape}");
+    const form = name.closest("form");
+    if (!form) throw new Error("Expected business editor form");
+    fireEvent.submit(form);
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    finish();
+    await waitFor(() => expect(save).toHaveFocus());
+    expect(name).toHaveValue("Negocio de prueba");
   });
 });

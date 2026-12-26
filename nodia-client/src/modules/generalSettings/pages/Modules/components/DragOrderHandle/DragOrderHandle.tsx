@@ -1,5 +1,6 @@
 import DragIndicatorOutlinedIcon from "@mui/icons-material/DragIndicatorOutlined";
 import { useTranslation } from "react-i18next";
+import { getOrderHandleId } from "./identity";
 import { HandleButton } from "./styles";
 import type { DragHandleBindings, DragOrderItem } from "./types";
 
@@ -10,14 +11,24 @@ type Props = {
   bindings: DragHandleBindings;
 };
 
-export default function DragOrderHandle({ item, disabled, dragging, bindings }: Props) {
+export default function DragOrderHandle({
+  item,
+  disabled,
+  dragging,
+  bindings,
+}: Props) {
   const { t } = useTranslation("modules");
   return (
-    <HandleButton {...bindings} disabled={disabled}
+    <HandleButton
+      {...bindings}
+      disabled={disabled}
+      id={getOrderHandleId(item.kind, item.id)}
+      data-order-handle=""
+      data-dragging={dragging || undefined}
       aria-label={t("ordering.drag_handle", { name: item.label })}
       aria-description={t("ordering.drag_hint")}
-      sx={dragging ? { cursor: "grabbing", color: "primary.main" } : undefined}>
-      <DragIndicatorOutlinedIcon />
+    >
+      <DragIndicatorOutlinedIcon aria-hidden />
     </HandleButton>
   );
 }

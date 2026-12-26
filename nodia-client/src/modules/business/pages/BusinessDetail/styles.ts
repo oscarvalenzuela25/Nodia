@@ -10,87 +10,6 @@ export const DetailContainer = styled(Box)(({ theme }) => ({
   margin: "0 auto",
 }));
 
-export const HeaderCard = styled(Card)(({ theme }) => ({
-  borderRadius: 16,
-  border: `1px solid ${theme.palette.divider}`,
-  boxShadow: "none",
-  backgroundColor: theme.palette.background.paper,
-  backgroundImage: "none",
-  overflow: "hidden",
-}));
-
-export const HeaderTopSection = styled(Box)(({ theme }) => ({
-  backgroundImage: `linear-gradient(110deg, ${alpha(theme.palette.primary.main, 0.07)}, transparent 65%)`,
-  padding: theme.spacing(2),
-  [theme.breakpoints.up("sm")]: {
-    padding: theme.spacing(3.5, 3.5, 2.5),
-  },
-  display: "flex",
-  alignItems: "flex-start",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: theme.spacing(2.5),
-}));
-
-export const BusinessAvatarBox = styled(Box)(({ theme }) => ({
-  width: 54,
-  height: 54,
-  borderRadius: 12,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  backgroundColor: alpha(theme.palette.primary.main, 0.15),
-  color: theme.palette.primary.main,
-  border: `1px solid ${alpha(theme.palette.primary.main, 0.20)}`,
-  flexShrink: 0,
-}));
-
-export const HeaderInfoContainer = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "flex-start",
-  gap: theme.spacing(2),
-  flex: 1,
-  minWidth: 0,
-  overflowWrap: "anywhere",
-  [theme.breakpoints.down("sm")]: { gap: theme.spacing(1.5), width: "100%" },
-}));
-
-export const HeaderTitleRow = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  gap: theme.spacing(1.5),
-}));
-
-export const HeaderMetaRow = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  flexWrap: "wrap",
-  gap: theme.spacing(1.5),
-  marginTop: theme.spacing(0.75),
-}));
-
-export const HeaderActions = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  gap: theme.spacing(1.5),
-  flexWrap: "wrap",
-  [theme.breakpoints.down("sm")]: {
-    width: "100%",
-    flexDirection: "column",
-    "& button": {
-      width: "100%",
-      minHeight: 44,
-    },
-  },
-}));
-
-export const TabsWrapper = styled(Box)(({ theme }) => ({
-  borderTop: `1px solid ${theme.palette.divider}`,
-  paddingInline: theme.spacing(2, 0.5),
-  [theme.breakpoints.down("sm")]: { padding: theme.spacing(2) },
-  backgroundColor: alpha(theme.palette.primary.main, 0.035),
-}));
-
 export const StyledTabs = styled(MuiTabs)(({ theme }) => ({
   minHeight: 48,
   "& .MuiTabs-indicator": {
@@ -126,27 +45,6 @@ export const StyledTab = styled(MuiTab)(({ theme }) => ({
 export const MarketTabs = styled(StyledTabs)(({ theme }) => ({
   paddingInline: theme.spacing(2),
   borderTop: `1px solid ${theme.palette.divider}`,
-}));
-
-export const StatusPill = styled(Box, {
-  shouldForwardProp: (prop) => prop !== "active",
-})<{ active: boolean }>(({ theme, active }) => ({
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 6,
-  padding: "3px 10px",
-  borderRadius: 16,
-  fontSize: "0.75rem",
-  fontWeight: 600,
-  backgroundColor: active
-    ? alpha(theme.palette.success.main, 0.15)
-    : alpha(theme.palette.error.main, 0.15),
-  color: theme.palette.text.primary,
-  border: `1px solid ${
-    active
-      ? alpha(theme.palette.success.main, 0.3)
-      : alpha(theme.palette.error.main, 0.3)
-  }`,
 }));
 
 export const StatusDot = styled("span", {

@@ -5,6 +5,13 @@ export const FormContainer = styled("form")(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2.5),
+  minWidth: 0,
+}));
+export const ImageField = styled("div")(({ theme }) => ({
+  ...(theme.editorial && {
+    paddingTop: theme.spacing(2),
+    borderTop: `1px solid ${theme.palette.divider}`,
+  }),
 }));
 
 export const SwitchWrapper = styled(Box)(({ theme }) => {
@@ -49,5 +56,3 @@ export const StyledSwitch = styled(Switch)(({ theme }) => ({
     backgroundColor: theme.palette.success.main,
   },
 }));
-
-export { ModalActionsContainer } from "../../../../styles";

@@ -1,10 +1,9 @@
-import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
   Button,
   Checkbox,
-  Chip,
   FormControlLabel,
   IconButton,
   LinearProgress,
@@ -54,13 +53,24 @@ import {
   Legend,
   CalendarViewControls,
   PeriodNavigation,
+  CalendarTitle,
+  CalendarGrid,
+  CalendarLoading,
 } from "./styles";
+
+export type RentalCalendarView = {
+  date: string;
+  mode: "month" | "week" | "agenda";
+  agendaPeriod?: "month" | "week";
+};
 
 export type RentalCalendarProps = {
   property: RentalProperty;
   onOpenReservation: (id: string) => void;
   onOpenTurnover: (id: string) => void;
-  onManageBlocks: () => void;
+  onManageBlocks: (trigger?: HTMLElement) => void;
+  blocksExpanded?: boolean;
+  blocksRegionId?: string;
   onCreateReservation?: (stay: {
     check_in_on: string;
     check_out_on: string;
@@ -68,27 +78,54 @@ export type RentalCalendarProps = {
   onQuickPayment?: (id: string) => void;
   selectedReservationId?: string;
   onSelectReservation?: (id: string | undefined) => void;
+  initialCalendarView?: RentalCalendarView;
+  onCalendarViewChange?: (view: RentalCalendarView) => void;
 };
 const plugins = [dayGridPlugin, interactionPlugin];
 const locales = [esLocale];
+
+function calendarPeriod({ mode, agendaPeriod }: RentalCalendarView) {
+  return mode === "agenda" ? agendaPeriod ?? "week" : mode;
+}
+
+function calendarWindow(view: RentalCalendarView) {
+  return calendarPeriod(view) === "month"
+    ? initialCalendarWindow(view.date)
+    : calendarWeekWindow(view.date);
+}
+
 export default function RentalCalendar({
   property,
   onOpenReservation,
   onOpenTurnover,
   onManageBlocks,
+  blocksExpanded,
+  blocksRegionId,
   onCreateReservation,
   onQuickPayment,
   selectedReservationId,
   onSelectReservation,
+  initialCalendarView,
+  onCalendarViewChange,
 }: RentalCalendarProps) {
   const { t, i18n } = useTranslation();
   const agendaId = useId();
+  const periodId = useId();
+  const wrapperRef = useRef<HTMLElement>(null);
+  const periodHeading = useRef<HTMLHeadingElement>(null);
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down("sm"));
   const today = todayInZone(property.timezone);
-  const [date, setDate] = useState(() => today);
-  const [mode, setMode] = useState<"month" | "week" | "agenda">("month");
-  const [range, commitRange] = useState(() => initialCalendarWindow(today));
+  const [view, setView] = useState<RentalCalendarView>(
+    () => initialCalendarView ?? { date: today, mode: "month" },
+  );
+  const { date, mode } = view;
+  const monthly = calendarPeriod(view) === "month";
+  const updateView = (next: RentalCalendarView) => {
+    setView(next);
+    onCalendarViewChange?.(next);
+  };
+  const [range, commitRange] = useState(() => calendarWindow(view));
   const rangeRef = useRef(range);
   const setRange = useCallback((next: typeof range) => {
     if (rangeRef.current.from === next.from && rangeRef.current.to === next.to)
@@ -101,10 +138,15 @@ export default function RentalCalendar({
     ? selectedReservationId
     : internalSelection;
   const setSelected = onSelectReservation ?? setInternalSelection;
-  const [lastSelection, setLastSelection] = useState<string>();
-  const selectReservation = (id: string) => {
-    setLastSelection(id);
+  const selectionOrigin = useRef<HTMLElement>(null);
+  const selectionToRestore = useRef<string | undefined>(undefined);
+  const selectReservation = (id: string, trigger: HTMLElement) => {
+    selectionOrigin.current = trigger;
     setSelected(id);
+  };
+  const closePreview = () => {
+    selectionToRestore.current = selected;
+    setSelected(undefined);
   };
   const [nonOccupying, setNonOccupying] = useState(false);
   const controller = useCalendarController();
@@ -124,34 +166,53 @@ export default function RentalCalendar({
   const busy = useRentalBusy(property.id) || query.isFetching;
   const data = query.data;
   const list = mode === "agenda" || mobile;
+  const loadingHeight = list ? 160 : monthly ? 500 : 170;
+  const canCreate = Boolean(onCreateReservation && !busy && !query.isError && property.is_active);
+  const createOn = (checkIn: string, checkOut = addCivilDays(checkIn, 1)) => {
+    if (canCreate) onCreateReservation?.({ check_in_on: checkIn, check_out_on: checkOut });
+  };
+  useEffect(() => {
+    const id = selectionToRestore.current;
+    if (selected || !id || busy) return;
+    selectionToRestore.current = undefined;
+    const origin = selectionOrigin.current;
+    selectionOrigin.current = null;
+    const doc = wrapperRef.current?.ownerDocument;
+    if (doc?.activeElement && doc.activeElement !== doc.body) return;
+    const equivalent = Array.from(
+      wrapperRef.current?.querySelectorAll<HTMLElement>("[data-rental-preview-trigger]") ?? [],
+    ).find((element) => element.dataset.rentalPreviewTrigger === id);
+    const trigger = origin?.isConnected && origin.dataset.rentalPreviewTrigger === id
+      ? origin
+      : equivalent;
+    (trigger ?? periodHeading.current)?.focus();
+  }, [selected, busy]);
   const navigate = (offset: number) => {
     if (list) {
       const [year, month] = date.split("-").map(Number);
       const next =
-        mode === "month"
+        monthly
           ? new Date(Date.UTC(year, month - 1 + offset, 1))
               .toISOString()
               .slice(0, 10)
           : addCivilDays(range.from, offset * 7);
-      setDate(next);
-      setRange(
-        mode === "month"
-          ? initialCalendarWindow(next)
-          : calendarWeekWindow(next),
-      );
+      const nextView = { ...view, date: next };
+      updateView(nextView);
+      setRange(calendarWindow(nextView));
     } else {
       if (offset < 0) controller.prev();
       else controller.next();
       const next = controller.getDate();
-      if (next) setDate(next.toISOString().slice(0, 10));
+      if (next) updateView({ date: next.toISOString().slice(0, 10), mode });
     }
   };
   const changeMode = (next: typeof mode) => {
     if (next === mode) return;
-    setMode(next);
-    setRange(
-      next === "month" ? initialCalendarWindow(date) : calendarWeekWindow(date),
-    );
+    const nextView: RentalCalendarView = next === "agenda"
+      ? { date, mode: next, agendaPeriod: calendarPeriod(view) }
+      : { date, mode: next };
+    updateView(nextView);
+    setRange(calendarWindow(nextView));
   };
   const monthTitle = new Intl.DateTimeFormat(i18n.language, {
     month: "long",
@@ -172,19 +233,19 @@ export default function RentalCalendar({
     dateFormatter.format(new Date(day + "T12:00:00Z"));
   const events = useMemo(
     () => data && !list
-      ? calendarEvents(data, property.timezone, t, theme.palette)
+      ? calendarEvents(data, property.timezone, t, theme.palette, selected)
       : [],
-    [data, list, property.timezone, t, theme.palette],
+    [data, list, property.timezone, selected, t, theme.palette],
   );
   const agenda = useMemo(
     () => (data && list ? calendarAgenda(data, property.timezone) : []),
     [data, list, property.timezone],
   );
   return (
-    <Wrapper>
+    <Wrapper ref={wrapperRef}>
       <CalendarLayout>
         {(!mobile || !selected) && (
-          <CalendarPanel>
+          <CalendarPanel aria-busy={query.isFetching || undefined}>
             <Toolbar>
               <PeriodNavigation>
                 <IconButton
@@ -195,9 +256,9 @@ export default function RentalCalendar({
                 >
                   <ChevronLeft />
                 </IconButton>
-                <Typography component="h2" variant="h6" aria-live="polite">
+                <CalendarTitle id={periodId} ref={periodHeading} tabIndex={-1} aria-live="polite">
                   {mode === "month" ? monthTitle : visibleDates}
-                </Typography>
+                </CalendarTitle>
                 <IconButton
                   sx={{ minWidth: 44, minHeight: 44 }}
                   aria-label={t("rental:next_window")}
@@ -212,13 +273,9 @@ export default function RentalCalendar({
                   variant="outlined"
                   disabled={busy}
                   onClick={() => {
-                    setDate(today);
-                    if (list)
-                      setRange(
-                        mode === "month"
-                          ? initialCalendarWindow(today)
-                          : calendarWeekWindow(today),
-                      );
+                    const todayView = { ...view, date: today };
+                    updateView(todayView);
+                    if (list) setRange(calendarWindow(todayView));
                     else controller.gotoDate(today);
                   }}
                 >
@@ -226,7 +283,7 @@ export default function RentalCalendar({
                 </Button>
                 <ToggleButtonGroup
                   exclusive
-                  value={mobile && mode === "agenda" ? "week" : mode}
+                  value={mode}
                   size="small"
                   aria-label={t("rental:calendar_view")}
                   onChange={(_, next: typeof mode | null) => {
@@ -239,11 +296,9 @@ export default function RentalCalendar({
                   <ToggleButton value="week" disabled={busy}>
                     {t("rental:calendar_week")}
                   </ToggleButton>
-                  {!mobile && (
-                    <ToggleButton value="agenda" disabled={busy}>
-                      {t("rental:show_agenda")}
-                    </ToggleButton>
-                  )}
+                  <ToggleButton value="agenda" disabled={busy}>
+                    {t("rental:show_agenda")}
+                  </ToggleButton>
                 </ToggleButtonGroup>
               </CalendarViewControls>
             </Toolbar>
@@ -252,6 +307,27 @@ export default function RentalCalendar({
                 {visibleDates}
               </Typography>
             )}
+            <Toolbar>
+              <FormControlLabel
+                label={t("rental:include_non_occupying")}
+                control={
+                  <Checkbox
+                    disabled={busy}
+                    checked={nonOccupying}
+                    onChange={(_, checked) => setNonOccupying(checked)}
+                  />
+                }
+              />
+              <Button
+                variant="outlined"
+                disabled={busy}
+                aria-expanded={blocksExpanded}
+                aria-controls={blocksExpanded ? blocksRegionId : undefined}
+                onClick={(event) => onManageBlocks(event.currentTarget)}
+              >
+                {t("rental:manage_blocks")}
+              </Button>
+            </Toolbar>
             {query.isFetching && !query.isLoading && (
               <LinearProgress
                 aria-label={t("rental:calendar_refreshing")}
@@ -270,8 +346,8 @@ export default function RentalCalendar({
                   </Button>
                 }
               >
-                {t(mode === "month" ? "rental:calendar_window_error" : "rental:load_error")}
-                {mode === "month" && (
+                {t(monthly ? "rental:calendar_window_error" : "rental:load_error")}
+                {monthly && (
                   <Button
                     disabled={query.isFetching}
                     onClick={() => changeMode("week")}
@@ -281,7 +357,10 @@ export default function RentalCalendar({
                 )}
               </Alert>
             )}
-            <Skeleton loading={query.isLoading}>
+            <Skeleton
+              loading={query.isLoading}
+              fallback={<CalendarLoading aria-hidden="true" sx={{ minHeight: loadingHeight }} />}
+            >
               <Box sx={{ minWidth: 0 }}>
                 {data && !query.isError &&
                   (list ? agenda.length === 0 : events.length === 0) && (
@@ -290,159 +369,161 @@ export default function RentalCalendar({
                     </Alert>
                   )}
                 {!list && (
-                  <EventCalendarViews
-                    key={mode}
-                    controller={controller}
-                    plugins={plugins}
-                    initialDate={date}
-                    initialView={
-                      mode === "week" ? "dayGridWeek" : "dayGridMonth"
-                    }
-                    timeZone="UTC"
-                    now={today + "T12:00:00Z"}
-                    firstDay={1}
-                    locales={locales}
-                    locale={i18n.language.startsWith("es") ? "es" : "en"}
-                    eventDidMount={(info) => {
-                      info.el.title = [
-                        info.event.title,
-                        info.event.extendedProps.description,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ");
-                    }}
-                    height="auto"
-                    fixedWeekCount={false}
-                    dayMaxEvents={4}
-                    events={events}
-                    editable={false}
-                    eventInteractive={!busy}
-                    selectable={!busy && !query.isError && property.is_active}
-                    datesSet={datesSet}
-                    dateClick={(info) => {
-                      if (!busy && !query.isError && property.is_active)
-                        onCreateReservation?.({
-                          check_in_on: info.dateStr,
-                          check_out_on: addCivilDays(info.dateStr, 1),
-                        });
-                    }}
-                    select={(info) => {
-                      if (!busy && !query.isError && property.is_active)
-                        onCreateReservation?.({
-                          check_in_on: info.startStr,
-                          check_out_on: info.endStr,
-                        });
-                    }}
-                    eventClick={(info) => {
-                      if (busy) return;
-                      const [kind, id] = info.event.id.split(":");
-                      if (kind === "reservation") selectReservation(id);
-                      else if (kind === "turnover") onOpenTurnover(id);
-                      else onManageBlocks();
-                    }}
-                  />
+                  <CalendarGrid role="region" aria-labelledby={periodId} tabIndex={0}>
+                    <EventCalendarViews
+                      key={mode}
+                      controller={controller}
+                      plugins={plugins}
+                      initialDate={date}
+                      initialView={
+                        mode === "week" ? "dayGridWeek" : "dayGridMonth"
+                      }
+                      timeZone="UTC"
+                      now={today + "T12:00:00Z"}
+                      firstDay={1}
+                      locales={locales}
+                      locale={i18n.language.startsWith("es") ? "es" : "en"}
+                      eventDidMount={(info) => {
+                        info.el.title = [
+                          info.event.title,
+                          info.event.extendedProps.description,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ");
+                        if (info.event.id.startsWith("reservation:"))
+                          info.el.dataset.rentalPreviewTrigger = info.event.id.slice("reservation:".length);
+                      }}
+                      height="auto"
+                      fixedWeekCount={false}
+                      dayMaxEvents={4}
+                      events={events}
+                      editable={false}
+                      eventInteractive={!busy}
+                      selectable={canCreate}
+                      navLinks={canCreate}
+                      navLinkHint={t("rental:calendar_create_on", { date: "$0" })}
+                      navLinkDayClick={(day) => createOn(day.toISOString().slice(0, 10))}
+                      datesSet={datesSet}
+                      dateClick={(info) => createOn(info.dateStr)}
+                      select={(info) => createOn(info.startStr, info.endStr)}
+                      eventClick={(info) => {
+                        if (busy) return;
+                        const [kind, id] = info.event.id.split(":");
+                        if (kind === "reservation") selectReservation(id, info.el);
+                        else if (kind === "turnover") onOpenTurnover(id);
+                        else onManageBlocks(info.el);
+                      }}
+                    />
+                  </CalendarGrid>
                 )}
-                {list && (
+                {list && agenda.length > 0 && (
                   <Agenda>
-                    {query.isLoading && <Box sx={{ minHeight: 160 }} />}
                     {agenda.map((entry) => {
                       if (entry.kind === "reservation") {
                         const row = entry.row;
                         const datesId = `${agendaId}-${row.id}`;
                         return (
-                          <AgendaCard
-                            key={row.id}
-                            disabled={busy}
-                            autoFocus={mobile && row.id === lastSelection}
-                            onClick={() => selectReservation(row.id)}
-                            aria-describedby={datesId}
-                            aria-label={
-                              row.guest_name +
-                              " · " +
-                              t("rental:status_" + row.status)
-                            }
-                          >
-                            <Box>
+                          <li key={row.id}>
+                            <AgendaCard
+                              disabled={busy}
+                              data-rental-preview-trigger={row.id}
+                              onClick={(event) => selectReservation(row.id, event.currentTarget)}
+                              aria-pressed={selected === row.id}
+                              aria-describedby={datesId}
+                              aria-label={
+                                row.guest_name +
+                                " · " +
+                                t("rental:status_" + row.status)
+                              }
+                            >
+                              <Box component="span">
+                                <Typography
+                                  component="span"
+                                  variant="subtitle1"
+                                  sx={{ fontWeight: 700 }}
+                                >
+                                  {row.guest_name}
+                                </Typography>
+                                <Typography
+                                  id={datesId}
+                                  component="span"
+                                  variant="body2"
+                                  sx={{ display: "block", color: "text.secondary" }}
+                                >
+                                  <Box
+                                    component="time"
+                                    dateTime={`${row.check_in_on}T${row.check_in_time}`}
+                                    sx={{ display: "inline-block" }}
+                                  >
+                                    {displayDate(row.check_in_on)} {row.check_in_time}
+                                  </Box>
+                                  {" – "}
+                                  <Box
+                                    component="time"
+                                    dateTime={`${row.check_out_on}T${row.check_out_time}`}
+                                    sx={{ display: "inline-block" }}
+                                  >
+                                    {displayDate(row.check_out_on)} {row.check_out_time}
+                                  </Box>
+                                </Typography>
+                              </Box>
                               <Typography
-                                component="span"
-                                variant="subtitle1"
-                                sx={{ fontWeight: 700 }}
-                              >
-                                {row.guest_name}
-                              </Typography>
-                              <Typography
-                                id={datesId}
                                 component="span"
                                 variant="body2"
-                                sx={{ display: "block", color: "text.secondary" }}
+                                color="text.secondary"
                               >
-                                <Box
-                                  component="time"
-                                  dateTime={`${row.check_in_on}T${row.check_in_time}`}
-                                  sx={{ display: "inline-block" }}
-                                >
-                                  {displayDate(row.check_in_on)} {row.check_in_time}
-                                </Box>
-                                {" → "}
-                                <Box
-                                  component="time"
-                                  dateTime={`${row.check_out_on}T${row.check_out_time}`}
-                                  sx={{ display: "inline-block" }}
-                                >
-                                  {displayDate(row.check_out_on)} {row.check_out_time}
-                                </Box>
+                                {t("rental:status_" + row.status)}
+                                {!row.is_active && ` · ${t("rental:inactive")}`}
                               </Typography>
-                            </Box>
-                            <Chip
-                              component="span"
-                              size="small"
-                              label={
-                                t("rental:status_" + row.status) +
-                                (!row.is_active ? " · " + t("rental:inactive") : "")
-                              }
-                            />
-                          </AgendaCard>
+                            </AgendaCard>
+                          </li>
                         );
                       }
                       if (entry.kind === "block") {
                         const block = entry.row;
                         return (
-                          <AgendaCard
-                            key={"b" + block.id}
-                            disabled={busy}
-                            onClick={onManageBlocks}
-                          >
-                            <Box>
-                              <Typography component="span" sx={{ display: "block" }}>
-                                {t("rental:block")}: {block.reason}
-                              </Typography>
-                              <Typography component="span" variant="body2">
-                                {formatRentalInstant(
-                                  block.starts_at,
-                                  property.timezone,
-                                  i18n.language,
-                                )}{" "}
-                                →{" "}
-                                {formatRentalInstant(
-                                  block.ends_at,
-                                  property.timezone,
-                                  i18n.language,
-                                )}
-                              </Typography>
-                            </Box>
-                          </AgendaCard>
+                          <li key={`block:${block.id}`}>
+                            <AgendaCard
+                              disabled={busy}
+                              onClick={(event) => onManageBlocks(event.currentTarget)}
+                            >
+                              <Box component="span">
+                                <Typography component="span" sx={{ display: "block", fontWeight: 700 }}>
+                                  {t("rental:block")}: {block.reason}
+                                </Typography>
+                                <Typography component="span" variant="body2" color="text.secondary">
+                                  {formatRentalInstant(
+                                    block.starts_at,
+                                    property.timezone,
+                                    i18n.language,
+                                  )}{" "}
+                                  –{" "}
+                                  {formatRentalInstant(
+                                    block.ends_at,
+                                    property.timezone,
+                                    i18n.language,
+                                  )}
+                                </Typography>
+                              </Box>
+                            </AgendaCard>
+                          </li>
                         );
                       }
                       const row = entry.row;
                       return (
-                        <AgendaCard
-                          key={"t" + row.id}
-                          disabled={busy}
-                          onClick={() => onOpenTurnover(row.id)}
-                        >
-                          {t("rental:preparation")} · {entry.guestName ?? `#${row.id}`} ·{" "}
-                          {t("rental:cleaning_" + row.cleaning_status)}
-                        </AgendaCard>
+                        <li key={`turnover:${row.id}`}>
+                          <AgendaCard
+                            disabled={busy}
+                            onClick={() => onOpenTurnover(row.id)}
+                          >
+                            <Typography component="span" sx={{ fontWeight: 700 }}>
+                              {t("rental:preparation")} · {entry.guestName ?? `#${row.id}`}
+                            </Typography>
+                            <Typography component="span" variant="body2" color="text.secondary">
+                              {t("rental:cleaning_" + row.cleaning_status)}
+                            </Typography>
+                          </AgendaCard>
+                        </li>
                       );
                     })}
                   </Agenda>
@@ -452,34 +533,26 @@ export default function RentalCalendar({
             <Legend>
               {["confirmed", "in_progress", "draft", "cancelled"].map(
                 (status) => (
-                  <Chip
+                  <Typography
+                    component="li"
                     key={status}
-                    size="small"
-                    variant="outlined"
-                    label={t("rental:status_" + status)}
-                  />
+                    variant="body2"
+                    data-status={status}
+                  >
+                    {t("rental:status_" + status)}
+                  </Typography>
                 ),
               )}
-              <Chip size="small" variant="outlined" label={t("rental:block")} />
+              <Typography component="li" variant="body2" data-status="block">
+                {t("rental:block")}
+              </Typography>
+              <Typography component="li" variant="body2" data-status="preparation">
+                {t("rental:preparation")}
+              </Typography>
             </Legend>
             <Typography variant="caption" color="text.secondary">
               {t("rental:calendar_legend")}
             </Typography>
-            <Toolbar>
-              <FormControlLabel
-                label={t("rental:include_non_occupying")}
-                control={
-                  <Checkbox
-                    disabled={busy}
-                    checked={nonOccupying}
-                    onChange={(_, checked) => setNonOccupying(checked)}
-                  />
-                }
-              />
-              <Button disabled={busy} onClick={onManageBlocks}>
-                {t("rental:manage_blocks")}
-              </Button>
-            </Toolbar>
           </CalendarPanel>
         )}
         <ContextPanel>
@@ -488,7 +561,7 @@ export default function RentalCalendar({
               key={selected}
               property={property}
               id={selected}
-              onClose={() => setSelected(undefined)}
+              onClose={closePreview}
               onOpen={onOpenReservation}
               onPayment={onQuickPayment}
               onTurnover={onOpenTurnover}
@@ -498,14 +571,14 @@ export default function RentalCalendar({
               <Typography variant="overline" color="text.secondary">
                 {t("rental:calendar_context")}
               </Typography>
-              <Typography variant="h5">
+              <CalendarTitle as="h3">
                 {new Intl.DateTimeFormat(i18n.language, {
                   weekday: "long",
                   day: "numeric",
                   month: "long",
                   timeZone: "UTC",
                 }).format(new Date(today + "T12:00:00Z"))}
-              </Typography>
+              </CalendarTitle>
               <Typography color="text.secondary">
                 {t("rental:calendar_select_hint")}
               </Typography>
@@ -521,7 +594,8 @@ export default function RentalCalendar({
                     <Button
                       key={row.id}
                       disabled={busy}
-                      onClick={() => selectReservation(row.id)}
+                      data-rental-preview-trigger={row.id}
+                      onClick={(event) => selectReservation(row.id, event.currentTarget)}
                     >
                       {t(
                         row.check_in_on === today
@@ -535,13 +609,8 @@ export default function RentalCalendar({
                 <Button
                   fullWidth
                   variant="contained"
-                  disabled={busy || !property.is_active}
-                  onClick={() =>
-                    onCreateReservation({
-                      check_in_on: today,
-                      check_out_on: addCivilDays(today, 1),
-                    })
-                  }
+                  disabled={!canCreate}
+                  onClick={() => createOn(today)}
                 >
                   {t("rental:new_reservation_today")}
                 </Button>

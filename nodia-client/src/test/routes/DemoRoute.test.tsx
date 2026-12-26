@@ -16,6 +16,7 @@ import useAuthStore from "../../store/authStore";
 // Keep the lazy routes' first transformation outside the navigation assertions.
 import "../../components/DemoRoutePreview";
 import "../../modules/home/pages/Home";
+import "../../modules/home/pages/Home/DemoHome";
 
 vi.mock("../../layouts/BaseLayout", () => ({
   default: ({ children }: { children: ReactNode }) => <><Topbar onDrawerToggle={() => undefined} /><main>{children}</main></>,
@@ -235,7 +236,7 @@ describe("public demo route boundary", () => {
     vi.stubEnv("VITE_DEMO_MODE", demoMode);
     openRoute("/news");
     await waitFor(() => expect(memory.state.location.pathname).toBe("/404"));
-    expect(await screen.findByText("404", { exact: true })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "404 - No encontrado" })).toBeVisible();
     expect(transport).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,8 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Link, MemoryRouter, Route, Routes } from "react-router";
+import { Link, MemoryRouter, Route, Routes, useNavigate, type NavigateFunction } from "react-router";
 import type { ReactElement } from "react";
 import BusinessDetail from "../../../../../modules/business/pages/BusinessDetail/BusinessDetail";
 import * as businessServices from "../../../../../modules/business/infrastructure/services";
@@ -118,8 +118,11 @@ const createTestQueryClient = () =>
     },
   });
 
+const queryClients: QueryClient[] = [];
+
 const renderWithClient = (ui: ReactElement, initialEntry = "/business/biz-123") => {
   const queryClient = createTestQueryClient();
+  queryClients.push(queryClient);
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
       <QueryClientProvider client={queryClient}>
@@ -134,6 +137,15 @@ const renderWithClient = (ui: ReactElement, initialEntry = "/business/biz-123") 
 };
 
 describe("BusinessDetail Page", () => {
+  afterEach(async () => {
+    cleanup();
+    for (const client of queryClients.splice(0)) {
+      await client.cancelQueries();
+      client.clear();
+    }
+    useAuthStore.getState().logout();
+  });
+
   beforeEach(() => {
     useGeneralSettingsStore.getState().clearContext();
     useAuthStore.getState().login({
@@ -200,13 +212,15 @@ describe("BusinessDetail Page", () => {
     expect(sectionTabs.compareDocumentPosition(expand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(expand).toHaveAttribute("aria-expanded", "false");
     const header = document.getElementById(expand.getAttribute("aria-controls")!)!;
-    const displayedName = within(header).getByText("Panadería Central");
-    const active = within(header).getByText(i18n.t("business:status_active"));
-    expect(header).toHaveAttribute("aria-hidden", "true");
-    await userEvent.click(expand);
+    expect(header).not.toBeVisible();
+    const user = userEvent.setup();
+    expand.focus();
+    await user.keyboard("{Enter}");
     expect(title).toHaveAccessibleName("Panadería Central");
-    expect(displayedName).toBeVisible();
-    expect(displayedName.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title).not.toHaveStyle({ width: "1px", height: "1px" });
+    const active = screen.getByText(i18n.t("business:status_active"), { exact: true });
+    expect(title.compareDocumentPosition(active) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(expand).toHaveFocus();
 
     // Owner and badge
     expect(screen.getByText(/Oscar Valenzuela/i)).toBeInTheDocument();
@@ -223,6 +237,12 @@ describe("BusinessDetail Page", () => {
     expect(
       screen.getByRole("button", { name: /Agregar colaborador/i })
     ).toBeInTheDocument();
+    const panel = screen.getByRole("tabpanel", { name: /Overview|Resumen/i });
+    expect(screen.getByTestId("tab-overview")).toHaveAttribute("aria-controls", panel.id);
+    await user.keyboard("{Enter}");
+    expect(title).toHaveStyle({ width: "1px", height: "1px" });
+    expect(expand).toHaveFocus();
+    expect(screen.queryByRole("button", { name: "Actualizar" })).not.toBeInTheDocument();
 
     // Default tab: Resumen general KPIs
     await waitFor(() => {
@@ -240,6 +260,27 @@ describe("BusinessDetail Page", () => {
     expect(screen.queryByRole("tab", { name: /Reportes|Reports/i })).not.toBeInTheDocument();
     expect(screen.getByTestId("tab-sales")).toBeInTheDocument();
   });
+
+  it("does not replay a quick invoice entry when returning through browser history", async () => {
+    let go: NavigateFunction;
+    function HistoryControl() {
+      go = useNavigate();
+      return null;
+    }
+    const user = userEvent.setup();
+    renderWithClient(<><BusinessDetail /><HistoryControl /></>);
+    const summary = await screen.findByRole("tabpanel", { name: /Overview|Resumen/i });
+    const register = await within(summary).findByRole("button", { name: /Registrar (Nueva )?Factura|Emitir Nueva Factura/i });
+    await user.click(register);
+    expect(await screen.findByRole("dialog", { name: /Registrar Nueva Factura/i })).toBeVisible();
+
+    await act(async () => { await go(-1); });
+    expect(await screen.findByRole("tabpanel", { name: /Overview|Resumen/i })).toBeVisible();
+    await act(async () => { await go(1); });
+    expect(await screen.findByRole("tabpanel", { name: /Facturas/i })).toBeVisible();
+    expect(screen.queryByRole("dialog", { name: /Registrar Nueva Factura/i })).not.toBeInTheDocument();
+    expect(businessServices.createInvoice).not.toHaveBeenCalled();
+  }, 12_000);
 
   it("can return to the business list when loading the business fails", async () => {
     vi.mocked(businessServices.getBusinessById).mockRejectedValue(new Error("Business unavailable"));
@@ -439,7 +480,7 @@ describe("BusinessDetail Page", () => {
     expect(await screen.findByRole("button", { name: /Registrar Factura/i })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Market" })).toHaveAttribute("aria-selected", "true");
     const market = within(screen.getByRole("tablist", { name: "Market" }));
-    expect(market.getByRole("tab", { name: /^Facturas \d+$/i })).toHaveAttribute("aria-selected", "true");
+    expect(await market.findByRole("tab", { name: /^Facturas \d+$/i })).toHaveAttribute("aria-selected", "true");
   });
   it("prevents collaborators from editing the business or assigning collaborators", async () => {
     vi.mocked(businessServices.getBusinessById).mockResolvedValue({ ...mockBusiness, owner_id: "another-user", user_role: "collaborator" });

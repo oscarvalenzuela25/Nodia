@@ -1,5 +1,5 @@
 import type { FC, ChangeEvent } from "react";
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,7 +9,6 @@ import {
   Button,
   Checkbox,
   FormControlLabel,
-  Divider,
   Typography,
 } from "@mui/material";
 
@@ -23,6 +22,9 @@ import {
   StyledFormControlLabel,
   StyledSwitch,
   ModalActionsContainer,
+  ProviderEditorFields,
+  ProviderEditorSection,
+  ProviderEditorHeading,
 } from "./styles";
 
 const fieldMappingSchema = z.object({
@@ -97,12 +99,14 @@ export const ProviderModal: FC<Props> = ({
   demo = false,
 }) => {
   const { t } = useTranslation(["business", "core"]);
+  const formId = useId();
+  const mappingTitle = useId();
 
   const {
     control,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting: isFormSubmitting },
   } = useForm<ProviderFormValues>({
     resolver: zodResolver(providerSchema),
     defaultValues: {
@@ -118,6 +122,7 @@ export const ProviderModal: FC<Props> = ({
       is_active: true,
     },
   });
+  const pending = isSubmitting || isFormSubmitting;
 
   const useOcr = useWatch({ control, name: "use_ocr" });
 
@@ -201,23 +206,15 @@ export const ProviderModal: FC<Props> = ({
     <ModalActionsContainer>
       <Button
         variant="contained"
-        color="error"
-        onClick={onClose}
-        disabled={isSubmitting}
-        sx={{ borderRadius: 2, px: 2.5 }}
-      >
-        {t("core:cancel")}
-      </Button>
-      <Button
-        variant="contained"
-        color="primary"
         type="submit"
-        form="provider-form"
-        disabled={isSubmitting}
+        form={formId}
+        loading={pending}
         data-testid="save-provider-btn"
-        sx={{ borderRadius: 2, px: 2.5 }}
       >
         {t("core:save")}
+      </Button>
+      <Button variant="outlined" onClick={onClose} disabled={pending}>
+        {t("core:cancel")}
       </Button>
     </ModalActionsContainer>
   );
@@ -226,6 +223,7 @@ export const ProviderModal: FC<Props> = ({
     <BaseModal
       open={open}
       onClose={onClose}
+      closeDisabled={pending}
       title={
         initialData
           ? t("business:edit_provider_modal_title")
@@ -235,64 +233,91 @@ export const ProviderModal: FC<Props> = ({
       actions={modalActions}
     >
       <FormContainer
-        id="provider-form"
-        onSubmit={handleSubmit(onFormSubmit)}
+        id={formId}
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!pending) void handleSubmit(onFormSubmit)(event);
+        }}
       >
-        {/* Name input */}
-        <Controller
-          name="name"
-          control={control}
-          render={({ field }) => (
-            <TextInput
-              id="provider-name"
-              name={field.name}
-              label={t("business:provider_name")}
-              placeholder="Ej: Distribuidora Los Andes"
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              error={!!errors.name}
-              helperText={
-                errors.name?.message ? t(errors.name.message) : undefined
-              }
-              required
-              disabled={isSubmitting}
-              data-testid="provider-name-input"
-            />
-          )}
-        />
+        <ProviderEditorFields>
+          <Controller
+            name="name"
+            control={control}
+            render={({ field }) => (
+              <TextInput
+                id="provider-name"
+                name={field.name}
+                label={t("business:provider_name")}
+                value={field.value}
+                inputElementRef={field.ref}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                error={!!errors.name}
+                helperText={
+                  errors.name?.message ? t(errors.name.message) : undefined
+                }
+                required
+                disabled={pending}
+                autoFocus
+                data-testid="provider-name-input"
+              />
+            )}
+          />
 
-        {/* Tax input */}
-        <Controller
-          name="tax"
-          control={control}
-          render={({ field }) => (
-            <TextInput
-              id="provider-tax"
-              name={field.name}
-              type="number"
-              label={t("business:provider_tax")}
-              placeholder="19"
-              value={field.value !== undefined ? String(field.value) : ""}
-              onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-                const val = e.target.value;
-                field.onChange(val === "" ? "" : Number(val));
-              }}
-              onBlur={field.onBlur}
-              error={!!errors.tax}
-              helperText={
-                errors.tax?.message
-                  ? t(errors.tax.message)
-                  : t("business:provider_tax_helper")
-              }
-              required
-              disabled={isSubmitting}
-              data-testid="provider-tax-input"
-            />
-          )}
-        />
+          <Controller
+            name="tax"
+            control={control}
+            render={({ field }) => (
+              <TextInput
+                id="provider-tax"
+                name={field.name}
+                type="number"
+                inputMode="numeric"
+                inputElementRef={field.ref}
+                label={t("business:provider_tax")}
+                placeholder="19"
+                value={field.value !== undefined ? String(field.value) : ""}
+                onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+                  const val = e.target.value;
+                  field.onChange(val === "" ? "" : Number(val));
+                }}
+                onBlur={field.onBlur}
+                error={!!errors.tax}
+                helperText={
+                  errors.tax?.message
+                    ? t(errors.tax.message)
+                    : t("business:provider_tax_helper")
+                }
+                required
+                disabled={pending}
+                data-testid="provider-tax-input"
+              />
+            )}
+          />
+        </ProviderEditorFields>
 
-        {!demo && <><Controller
+        <SwitchWrapper>
+          <Controller
+            name="is_active"
+            control={control}
+            render={({ field }) => (
+              <StyledFormControlLabel
+                labelPlacement="start"
+                label={t("business:active_label")}
+                control={<StyledSwitch
+                  checked={field.value}
+                  onChange={(_, checked) => field.onChange(checked)}
+                  name={field.name}
+                  disabled={pending}
+                  data-testid="provider-active-switch"
+                />}
+              />
+            )}
+          />
+        </SwitchWrapper>
+
+        {!demo && <ProviderEditorSection><Controller
           name="visit_alarm_time"
           control={control}
           render={({ field, fieldState }) => (
@@ -305,28 +330,25 @@ export const ProviderModal: FC<Props> = ({
                   ? t(fieldState.error.message)
                   : t("business:provider_visit_alarm_time_help")
               }
-              disabled={isSubmitting}
+              disabled={pending}
             />
           )}
         />
 
         <Box>
           <Controller name="use_ocr" control={control} render={({ field }) => <FormControlLabel
-            control={<Checkbox name={field.name} checked={field.value} onChange={(_, checked) => field.onChange(checked)} onBlur={field.onBlur} disabled={isSubmitting} data-testid="provider-use-ocr-checkbox" />}
+            control={<Checkbox name={field.name} checked={field.value} onChange={(_, checked) => field.onChange(checked)} onBlur={field.onBlur} disabled={pending} data-testid="provider-use-ocr-checkbox" />}
             label={t("business:provider_use_ocr_label")} sx={{ m: 0, minHeight: 44 }} />} />
           <Typography variant="body2" color="text.secondary">{t("business:provider_use_ocr_help")}</Typography>
         </Box>
-        </>}
+        </ProviderEditorSection>}
 
-        {!demo && useOcr && <><Divider sx={{ my: 0.5 }} />
-
-        {/* Invoice Columns Mapping Section */}
-        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        {!demo && useOcr && <ProviderEditorSection aria-labelledby={mappingTitle}>
           <Box>
-            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+            <ProviderEditorHeading id={mappingTitle} variant="h3">
               {t("business:invoice_columns_mapping_title")}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
+            </ProviderEditorHeading>
+            <Typography variant="body2" color="text.secondary">
               {t("business:invoice_columns_mapping_desc")}
             </Typography>
           </Box>
@@ -346,7 +368,7 @@ export const ProviderModal: FC<Props> = ({
                   value={field.value ?? ""}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
-                  disabled={isSubmitting}
+                  disabled={pending}
                   data-testid="provider-field-code-input"
                 />
               )}
@@ -368,7 +390,7 @@ export const ProviderModal: FC<Props> = ({
                       value={field.value ?? ""}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
-                      disabled={isSubmitting}
+                      disabled={pending}
                       multiline
                       minRows={3}
                       data-testid="provider-field-code-instructions-input"
@@ -394,7 +416,7 @@ export const ProviderModal: FC<Props> = ({
                   value={field.value ?? ""}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
-                  disabled={isSubmitting}
+                  disabled={pending}
                   data-testid="provider-field-cost-price-input"
                 />
               )}
@@ -416,7 +438,7 @@ export const ProviderModal: FC<Props> = ({
                       value={field.value ?? ""}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
-                      disabled={isSubmitting}
+                      disabled={pending}
                       multiline
                       minRows={3}
                       data-testid="provider-field-cost-price-instructions-input"
@@ -444,7 +466,7 @@ export const ProviderModal: FC<Props> = ({
                   value={field.value ?? ""}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
-                  disabled={isSubmitting}
+                  disabled={pending}
                   data-testid="provider-field-cost-price-tax-input"
                 />
               )}
@@ -466,7 +488,7 @@ export const ProviderModal: FC<Props> = ({
                       value={field.value ?? ""}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
-                      disabled={isSubmitting}
+                      disabled={pending}
                       multiline
                       minRows={3}
                       data-testid="provider-field-cost-price-tax-instructions-input"
@@ -492,7 +514,7 @@ export const ProviderModal: FC<Props> = ({
                   value={field.value ?? ""}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
-                  disabled={isSubmitting}
+                  disabled={pending}
                   data-testid="provider-field-packages-input"
                 />
               )}
@@ -514,7 +536,7 @@ export const ProviderModal: FC<Props> = ({
                       value={field.value ?? ""}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
-                      disabled={isSubmitting}
+                      disabled={pending}
                       multiline
                       minRows={3}
                       data-testid="provider-field-packages-instructions-input"
@@ -544,7 +566,7 @@ export const ProviderModal: FC<Props> = ({
                   value={field.value ?? ""}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
-                  disabled={isSubmitting}
+                  disabled={pending}
                   data-testid="provider-field-units-per-package-input"
                 />
               )}
@@ -566,7 +588,7 @@ export const ProviderModal: FC<Props> = ({
                       value={field.value ?? ""}
                       onChange={field.onChange}
                       onBlur={field.onBlur}
-                      disabled={isSubmitting}
+                      disabled={pending}
                       multiline
                       minRows={3}
                       data-testid="provider-field-units-per-package-instructions-input"
@@ -576,34 +598,7 @@ export const ProviderModal: FC<Props> = ({
               </Box>
             )}
           </Box>
-        </Box>
-
-        <Divider sx={{ my: 0.5 }} />
-
-        </>}
-
-        {/* is_active Switch at bottom, matching Core pattern */}
-        <SwitchWrapper>
-          <Controller
-            name="is_active"
-            control={control}
-            render={({ field }) => (
-              <StyledFormControlLabel
-                control={
-                  <StyledSwitch
-                    checked={field.value}
-                    onChange={(e) => field.onChange(e.target.checked)}
-                    name="is_active"
-                    disabled={isSubmitting}
-                    data-testid="provider-active-switch"
-                  />
-                }
-                label={t("business:active_label")}
-                labelPlacement="start"
-              />
-            )}
-          />
-        </SwitchWrapper>
+        </ProviderEditorSection>}
       </FormContainer>
     </BaseModal>
   );

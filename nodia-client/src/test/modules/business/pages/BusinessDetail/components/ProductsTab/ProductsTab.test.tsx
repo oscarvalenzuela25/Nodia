@@ -698,6 +698,19 @@ describe("ProductsTab Component", () => {
     });
   });
 
+  it("returns editorial activity confirmation focus to the named row action on Escape", async () => {
+    renderWithClient(<ProductsTab businessId="biz-123" editorial />);
+    const trigger = await screen.findByTestId("product-actions-btn-prod-1");
+    expect(trigger).toHaveAccessibleName(`Acciones de ${mockProducts[0].name}`);
+    await user.click(trigger);
+    await user.click(await screen.findByTestId("menu-item-toggle-product"));
+    expect(screen.getByRole("dialog")).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(businessServices.updateProduct).not.toHaveBeenCalled();
+  });
+
   it("edits catalog OCR preferences with the product version and keeps both draft inputs after a failed save", async () => {
     let product: ProductEntity = {
       ...mockProducts[0],
@@ -972,9 +985,9 @@ describe("ProductsTab Component", () => {
     await user.click(priceChangeSelect);
 
     const options = within(await screen.findByRole("listbox"));
-    expect(options.getAllByRole("menuitem")).toHaveLength(2);
-    expect(options.getByRole("menuitem", { name: "Bajó de precio" })).toBeInTheDocument();
-    const optionIncreased = options.getByRole("menuitem", { name: "Subió de precio" });
+    expect(options.getAllByRole("option")).toHaveLength(2);
+    expect(options.getByRole("option", { name: "Bajó de precio" })).toBeInTheDocument();
+    const optionIncreased = options.getByRole("option", { name: "Subió de precio" });
     await user.click(optionIncreased);
 
     // Close select dropdown
@@ -1017,6 +1030,8 @@ describe("ProductsTab Component", () => {
     await user.click(await within(card).findByRole("button", { name: /histórico/i }));
     expect(await screen.findByRole("article", { name: /Histórico.*Antiguo/ })).toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: /Acciones de/ }));
+    expect(screen.getAllByRole("menuitem", { name: "Ver historial" })).toHaveLength(1);
+    expect(screen.getAllByRole("menuitem", { name: "Actualizar otro producto" })).toHaveLength(1);
     const edit = screen.getByRole("menuitem", { name: "Actualizar" });
     expect(edit).toHaveAccessibleDescription(menuHelp.edit);
     await user.click(edit);

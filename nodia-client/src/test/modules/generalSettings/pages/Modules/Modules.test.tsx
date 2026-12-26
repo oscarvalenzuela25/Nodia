@@ -297,7 +297,7 @@ describe("Modules Page", () => {
     });
 
     const searchGroupInput = screen.getByPlaceholderText(
-      /Buscar por nombre o identificador de grupo/i,
+      /Buscar por clave de grupo/i,
     );
 
     await user.type(searchGroupInput, "admin");
@@ -379,7 +379,7 @@ describe("Modules Page", () => {
       .getAllByText("administration")[0]
       .closest("tr")!;
     const actionBtn = within(adminGroupRow).getByRole("button", {
-      name: "Acciones",
+      name: "Acciones de Administración",
     });
     await user.click(actionBtn);
 
@@ -495,7 +495,7 @@ describe("Modules Page", () => {
 
     const usersRow = screen.getByText("users").closest("tr")!;
     const actionBtn = within(usersRow).getByRole("button", {
-      name: "Acciones",
+      name: "Acciones de Usuarios",
     });
     await user.click(actionBtn);
 
@@ -559,7 +559,7 @@ describe("Modules Page", () => {
 
     expect(screen.getByText("Filtros de módulos")).toBeInTheDocument();
 
-    const groupFilterInput = screen.getByText(/Seleccionar grupo.../i);
+    const groupFilterInput = screen.getByRole("button", { name: "Grupo" });
     await user.click(groupFilterInput);
 
     await waitFor(() => {
@@ -568,6 +568,25 @@ describe("Modules Page", () => {
       ).toBeInTheDocument();
       expect(screen.getByText("Reportes (reports)")).toBeInTheDocument();
     });
+  });
+
+  it("discards a group draft after cancelling filters", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<Modules />);
+    await screen.findByText("users");
+
+    const filter = screen.getByRole("button", { name: /Abrir filtros/i });
+    await user.click(filter);
+    await user.click(screen.getByRole("button", { name: "Grupo" }));
+    await user.click(await screen.findByText("Administración (administration)"));
+    await user.keyboard("{Escape}");
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancelar" }));
+    await user.click(filter);
+    const reopened = within(screen.getByRole("dialog"));
+    expect(reopened.queryByText("Administración (administration)")).not.toBeInTheDocument();
+    expect(services.getModules).not.toHaveBeenCalledWith(expect.objectContaining({
+      q: expect.objectContaining({ module_group_id_in: expect.anything() }),
+    }));
   });
 
   it("filters groups by active, inactive and all, preserving search and resetting the page", async () => {
@@ -599,7 +618,7 @@ describe("Modules Page", () => {
       }),
     );
     await user.type(
-      screen.getByPlaceholderText(/Buscar por nombre o identificador de grupo/),
+      screen.getByPlaceholderText(/Buscar por clave de grupo/),
       "report",
     );
     await waitFor(() =>
@@ -630,7 +649,7 @@ describe("Modules Page", () => {
       kind === "module"
         ? (await screen.findByText("users")).closest("tr")!
         : (await screen.findAllByText("administration"))[0].closest("tr")!;
-    await user.click(within(row).getByRole("button", { name: "Acciones" }));
+    await user.click(within(row).getByRole("button", { name: /^Acciones de / }));
     await user.click(screen.getByRole("menuitem", { name: "Eliminar" }));
     expect(services.deleteModule).not.toHaveBeenCalled();
     expect(services.deleteModuleGroup).not.toHaveBeenCalled();

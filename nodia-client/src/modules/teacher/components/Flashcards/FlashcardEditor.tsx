@@ -52,6 +52,7 @@ export function FlashcardEditor({
 }: FlashcardEditorProps) {
   const { t } = useTranslation();
   const source = card?.source ?? initialValues?.source;
+  const formId = useId();
   const uploadErrorId = useId();
   const legacyId = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -135,8 +136,13 @@ export function FlashcardEditor({
     ? "teacher:flashcards.review_card" : "teacher:flashcards.new_card");
   const saveLabel = t(mode === "edit" ? "teacher:flashcards.save_changes" : "teacher:flashcards.save_card");
 
-  return <CalendarDrawer title={title} busy={blocked} onClose={onClose}>
-    <Stack component="form" noValidate onSubmit={submit} spacing={2}>
+  return <CalendarDrawer title={title} busy={blocked} onClose={onClose}
+    actions={<FlashcardActions sx={{ justifyContent: "flex-end" }}>
+      <Button type="button" variant="outlined" disabled={blocked} onClick={onClose}>{t("core:cancel")}</Button>
+      {uncertain ? <Button type="button" variant="contained" disabled={blocked || !onRetry} onClick={onRetry}>{t("core:retry")}</Button>
+        : <Button form={formId} type="submit" variant="contained" disabled={blocked || !deckAvailable}>{saveLabel}</Button>}
+    </FlashcardActions>}>
+    <Stack id={formId} component="form" noValidate onSubmit={submit} spacing={2}>
       {status}
       {source?.anchor && <Box sx={{ borderInlineStart: 3, borderColor: "primary.main", paddingInlineStart: 1.5, py: 0.5 }}>
         <Typography component="p" variant="subtitle2">{source.label}</Typography>
@@ -222,11 +228,6 @@ export function FlashcardEditor({
           </Button>}>{t("teacher:flashcards.image_load_error")}</Alert>}
       </Stack>
       {uncertain && <Alert severity="warning">{t("teacher:flashcards.create_uncertain")}</Alert>}
-      <FlashcardActions sx={{ justifyContent: "flex-end" }}>
-        <Button type="button" variant="outlined" disabled={blocked} onClick={onClose}>{t("core:cancel")}</Button>
-        {uncertain ? <Button type="button" variant="contained" disabled={blocked || !onRetry} onClick={onRetry}>{t("core:retry")}</Button>
-          : <Button type="submit" variant="contained" disabled={blocked || !deckAvailable}>{saveLabel}</Button>}
-      </FlashcardActions>
     </Stack>
   </CalendarDrawer>;
 }

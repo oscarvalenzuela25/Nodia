@@ -1,4 +1,4 @@
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { ZodError } from "zod";
@@ -15,10 +15,13 @@ import {
   useFinanceMutation,
   useFinanceOptions,
   useFinanceDelete,
+  useFinanceOverview,
 } from "../../../../modules/finances/infrastructure/useServices";
 import * as services from "../../../../modules/finances/infrastructure/services";
 import type {
   FinanceCategory,
+  FinanceActive,
+  FinanceOverviewData,
   FinancePage,
 } from "../../../../modules/finances/types";
 
@@ -67,12 +70,41 @@ beforeEach(() => {
   vi.mocked(services.getFinanceList).mockResolvedValue(page);
   vi.mocked(services.saveFinanceRecord).mockResolvedValue(record);
 });
-afterEach(() => {
-  for (const client of clients.splice(0)) client.clear();
+afterEach(async () => {
+  cleanup();
+  for (const client of clients.splice(0)) {
+    await client.cancelQueries();
+    client.clear();
+  }
   useAuthStore.getState().logout();
 });
 
 describe("finance queries", () => {
+  it("keeps the previous aggregate out of the view while a different filter loads", async () => {
+    const { wrapper } = setup();
+    const data: FinanceOverviewData = {
+      scope: {
+        active: "active",
+        movement_filters: { q: {}, category_ids: [], category_group_ids: [], obligation_id: null },
+        obligation_balances: { active: "active", repayments: "all_confirmed_history", includes_inactive_repayments: true, ignores_movement_filters: true },
+      },
+      totals: { income_amount: "10000", expense_amount: "3000", net_amount: "7000", movement_count: 2, pending_count: 0, cancelled_count: 0 },
+      counts: { categories: 1, category_groups: 0, loans: 0, debts: 0 },
+      obligations: { loan_remaining_amount: "0", debt_remaining_amount: "0" },
+    };
+    vi.mocked(services.getFinanceOverview).mockResolvedValueOnce(data).mockImplementationOnce(
+      () => new Promise(() => undefined),
+    );
+    const hook = renderHook(({ active }: { active: FinanceActive }) => useFinanceOverview({ active }), {
+      wrapper,
+      initialProps: { active: "active" },
+    });
+    await waitFor(() => expect(hook.result.current.data?.totals.net_amount).toBe("7000"));
+    hook.rerender({ active: "inactive" });
+    expect(hook.result.current.data).toBeUndefined();
+    expect(hook.result.current.isLoading).toBe(true);
+  });
+
   it("never carries cached data across recipient changes and sends the new explicit scope", async () => {
     const { wrapper: Base } = setup();
     let changeOwner!: (id: string) => void;
@@ -290,6 +322,29 @@ describe("finance mutations", () => {
 });
 
 describe("finance deletion and recovery", () => {
+  it("shows the rejected deletion at the dialog's requested notification position", async () => {
+    const { wrapper } = setup();
+    const error = new AxiosError("Conflict", "ERR_BAD_RESPONSE");
+    error.response = {
+      data: { message: "finance:obligation_has_payments" },
+      status: 409,
+      statusText: "Conflict",
+      headers: {},
+      config: { headers: {} as never },
+    };
+    vi.mocked(services.deleteFinanceRecord).mockRejectedValueOnce(error);
+    const hook = renderHook(() => useFinanceDelete("obligations", undefined, "top-center"), { wrapper });
+
+    await act(async () => {
+      await expect(hook.result.current.mutateAsync("1")).rejects.toBe(error);
+    });
+
+    expect(sileo.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      position: "top-center",
+      description: expect.stringContaining("pagos"),
+    }));
+  });
+
   it("deletes once with exact identity and invalidates only the actor’s finance scope", async () => {
     const { client, wrapper } = setup();
     const invalidate = vi.spyOn(client, "invalidateQueries");

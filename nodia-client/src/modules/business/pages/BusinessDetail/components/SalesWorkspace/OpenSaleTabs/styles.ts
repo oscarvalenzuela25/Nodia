@@ -11,8 +11,9 @@ export const TabStrip = styled(Box)(({ theme }) => ({
 export const SaleTab = styled(Box, { shouldForwardProp: (prop) => prop !== "selected" })<{ selected: boolean }>(({ theme, selected }) => ({
   display: "grid", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0,
   "--sale-close-size": "44px",
-  border: `1px solid ${selected ? theme.palette.primary.main : theme.palette.divider}`, borderRadius: theme.spacing(1.5),
-  backgroundColor: selected ? alpha(theme.palette.primary.main, .12) : theme.palette.background.paper,
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  borderInlineStart: `2px solid ${selected ? theme.palette.primary.main : "transparent"}`,
+  backgroundColor: selected ? alpha(theme.palette.primary.main, .08) : "transparent",
 }));
 export const SaleButton = styled(Button)(({ theme }) => ({
   gridArea: "1 / 1", minHeight: 52, minWidth: 0, textTransform: "none", borderRadius: "inherit",

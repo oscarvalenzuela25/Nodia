@@ -779,7 +779,7 @@ export default function EditorWorkbench({
     <>
       <InspectorHeading>
         <PanelTitle id={inspectorTitleId}>{t("structure.title")}</PanelTitle>
-        <Button onClick={closeInspector}>{t("close")}</Button>
+        {(!desktop || !showToolbar) && <Button onClick={closeInspector}>{t("close")}</Button>}
       </InspectorHeading>
       {codeInSidebar && !presenting ? codePanel : (
         <EditorInspector document={document} customTypes={types} selection={selection} readOnly={navigationModal} filterRef={structureFilter}
@@ -924,7 +924,8 @@ export default function EditorWorkbench({
               onToggleConnector={() => changeOptions({ ...options, connector: options.connector === "orthogonal" ? "curved" : "orthogonal" })}
               onMove={(changes) => execute([{ type: "entities.move", positions: changes.map(({ entity, x, y }) => ({ ...entity, x, y })) }])}
               onResize={({ entity, width, height }) => resize(entity, width, height)}
-              gridHost={gridHost} cornerControls={sidebarToggle} editorTools={editorTools} shortcutsEnabled={!blockingOverlay}
+              gridHost={gridHost} cornerControls={sidebarToggle} editorTools={editorTools} presenting={presenting}
+              shortcutsEnabled={!blockingOverlay}
               options={canvasOptions} />
             {dbml && !codeInSidebar && !presenting && codePanel}
           </EditorSurfaces>

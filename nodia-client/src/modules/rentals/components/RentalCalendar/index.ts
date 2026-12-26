@@ -1,2 +1,2 @@
 export { default } from "./RentalCalendar";
-export type { RentalCalendarProps } from "./RentalCalendar";
+export type { RentalCalendarProps, RentalCalendarView } from "./RentalCalendar";

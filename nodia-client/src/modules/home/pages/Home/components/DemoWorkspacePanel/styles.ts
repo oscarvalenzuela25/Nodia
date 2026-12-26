@@ -1,37 +1,47 @@
-import { alpha, styled } from "@mui/material/styles";
+import { styled } from "@mui/material/styles";
 
 export const WorkspacePanel = styled("section")(({ theme }) => ({
   minWidth: 0,
   display: "grid",
-  gap: theme.spacing(2),
-  padding: theme.spacing(2),
-  marginBottom: theme.spacing(3),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(2),
-  backgroundColor: theme.palette.background.paper,
-  backgroundImage: `linear-gradient(120deg, ${alpha(theme.palette.primary.main, 0.045)}, transparent 65%)`,
+  position: "relative",
+  containerType: "inline-size",
+  gap: theme.spacing(1.5),
+  paddingBlockStart: theme.spacing(1.5),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
   overflowWrap: "anywhere",
-  [theme.breakpoints.up("sm")]: { padding: theme.spacing(3) },
+  "& > .MuiLinearProgress-root": {
+    position: "absolute",
+    insetBlockStart: -1,
+    insetInline: 0,
+  },
+  "& .MuiButton-root": { minHeight: 44, whiteSpace: "normal" },
 }));
 
-export const WorkspaceHeader = styled("header")(({ theme }) => ({
-  display: "flex",
-  alignItems: "start",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: theme.spacing(1.5, 2),
-  "& h2": { fontWeight: 650 },
+export const WorkspaceTitle = styled("h2")(({ theme }) => ({
+  fontFamily: "var(--nodia-editorial-display)",
+  fontSize: "1.625rem",
+  fontWeight: 600,
+  lineHeight: 1.15,
+  margin: theme.spacing(0, 0, 0.5),
 }));
 
-export const WorkspaceActions = styled("div")(({ theme }) => ({
+export const SavedShortcut = styled("div")(({ theme }) => ({
   minWidth: 0,
   display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
   flexWrap: "wrap",
-  gap: theme.spacing(0.75, 1),
-  "& .MuiButton-root": { minHeight: 44 },
-  [theme.breakpoints.down("sm")]: {
-    width: "100%",
-    "& .MuiButton-root": { width: "100%" },
+  columnGap: theme.spacing(1),
+  minHeight: 44,
+  "& .MuiButton-root": {
+    paddingInline: 0,
+    textAlign: "start",
+    justifyContent: "start",
+  },
+  "& .MuiButton-root:hover": {
+    textDecoration: "underline",
+    textUnderlineOffset: "0.18em",
+    backgroundColor: "transparent",
   },
 }));
 
@@ -39,9 +49,18 @@ export const ShortcutForm = styled("form")(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   alignItems: "end",
-  gap: theme.spacing(1.5, 2),
-  "& .MuiButton-root": { minHeight: 44 },
+  gap: theme.spacing(1, 2),
   [theme.breakpoints.up("sm")]: {
-    gridTemplateColumns: "minmax(0, 420px) minmax(0, max-content)",
+    "& > .MuiButton-root": { justifySelf: "start" },
+    "@container (min-width: 28rem)": {
+      gridTemplateColumns: "minmax(0, 1fr) 13rem",
+      "& > .MuiButton-root": { justifySelf: "stretch" },
+    },
   },
+}));
+
+export const WorkspaceFooter = styled("footer")(({ theme }) => ({
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  paddingBlockStart: theme.spacing(0.5),
+  "& .MuiButton-root": { paddingInline: 0 },
 }));

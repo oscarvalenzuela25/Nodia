@@ -4,7 +4,7 @@ import axios from "axios";
 import { sileo } from "sileo";
 import BusinessWorkflow from "../../../../../../components/BusinessWorkflow";
 import type { FC, ChangeEvent, DragEvent } from "react";
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -21,6 +21,7 @@ import {
   TableRow,
   Tooltip,
   Typography,
+  useTheme,
 } from "@mui/material";
 import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
@@ -51,6 +52,8 @@ import type {
   BulkUpdateProductItemPayload,
 } from "../../../../../../infrastructure/types";
 import { DropzoneBox, ValidBadge, ErrorBadge } from "../../../../styles";
+import { ProductCatalogHeading, ProductCatalogTableScroll } from "../../catalogStyles";
+import { EditorialDropzone, EditorialErrorDot } from "./styles";
 import {
   type ProvisionalRow,
   validateRow,
@@ -66,25 +69,33 @@ interface Props {
   onSuccess: () => void;
 }
 
+type ImportRow = ProvisionalRow & { draftId: number };
+
 const ProductBulkImportEditor: FC<Props> = ({
   businessId,
   onCancel,
   onSuccess,
 }) => {
   const { t, i18n } = useTranslation(["business", "core", "product"]);
+  const { editorial } = useTheme();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const fileGeneration = useRef(0);
+  const rowSequence = useRef(0);
+  const rowEditTrigger = useRef<HTMLButtonElement | null>(null);
+  const tableHeading = useId();
+  const fileHelp = useId();
   const submitting = useRef(false);
   const unknownCreation = useRef(false);
   const [creationUnknown, setCreationUnknown] = useState(false);
 
-  const [rows, setRows] = useState<ProvisionalRow[]>([]);
+  const [rows, setRows] = useState<ImportRow[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editFormData, setEditFormData] = useState<Partial<ProvisionalRow>>({});
   const [editStock, setEditStock] = useState("");
   const [editPricingError, setEditPricingError] = useState<ProductPricingField | null>(null);
+  const [editErrors, setEditErrors] = useState<string[]>([]);
   const [editTaxRate, setEditTaxRate] = useState<number>(19);
 
   // Prevent browser default behavior of opening dropped files in tab
@@ -131,7 +142,7 @@ const ProductBulkImportEditor: FC<Props> = ({
     reader.onload = (event) => {
       if (generation !== fileGeneration.current) return;
       try {
-        const parsedRows = parseCSV(String(event.target?.result ?? ""));
+        const parsedRows = parseCSV(String(event.target?.result ?? "")).map(row => ({ ...row, draftId: ++rowSequence.current }));
         setRows(parsedRows); setFileName(file.name);
       } catch {
         sileo.error({ title: t("business:pos.invalid_field") });
@@ -147,7 +158,7 @@ const ProductBulkImportEditor: FC<Props> = ({
     processFile(file);
   };
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragOver = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     if (!isBusy) {
@@ -155,7 +166,7 @@ const ProductBulkImportEditor: FC<Props> = ({
     }
   };
 
-  const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragEnter = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     if (!isBusy) {
@@ -163,13 +174,13 @@ const ProductBulkImportEditor: FC<Props> = ({
     }
   };
 
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragLeave = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
@@ -185,11 +196,13 @@ const ProductBulkImportEditor: FC<Props> = ({
     setRows((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  const handleOpenEdit = (index: number) => {
+  const handleOpenEdit = (index: number, trigger: HTMLButtonElement) => {
     if (isBusy || submitting.current || unknownCreation.current) return;
     const row = rows[index];
+    if (editorial) rowEditTrigger.current = trigger;
     setEditingIndex(index);
     setEditPricingError(null);
+    setEditErrors([]);
     setEditFormData({ ...row, track_stock: row.track_stock ?? (row.id ? undefined : true) });
     setEditStock(row.stock === undefined ? (!row.id && row.track_stock !== false ? "0" : "") : String(row.stock));
     if (row.cost_price > 0 && row.cost_price_tax > row.cost_price) {
@@ -226,8 +239,12 @@ const ProductBulkImportEditor: FC<Props> = ({
       ? parseStockQuantity(editStock) ?? Number.NaN
       : undefined;
     const { errors, isValid } = validateRow({ ...editFormData, stock, sale_price: roundedSale ?? Number.NaN });
-    if (!isValid) { sileo.error({ title: t("business:pos.invalid_field"), description: errors.join("; ") }); return; }
-    const updatedRow: ProvisionalRow = {
+    if (!isValid) {
+      if (editorial) setEditErrors(errors);
+      sileo.error({ title: t("business:pos.invalid_field"), description: errors.join("; ") });
+      return;
+    }
+    const updatedRow: ImportRow = {
       ...rows[editingIndex],
       ...editFormData,
       code: editFormData.code === undefined ? undefined : editFormData.code?.trim() || null,
@@ -301,25 +318,31 @@ const ProductBulkImportEditor: FC<Props> = ({
     } finally { submitting.current = false; }
   };
 
+  const dropzoneText = fileName ? t("business:dropzone_selected", { filename: fileName }) : t("business:dropzone_prompt");
+  const Dropzone = editorial ? EditorialDropzone : DropzoneBox;
+  const TableScroll = editorial ? ProductCatalogTableScroll : TableContainer;
+  const controlSx = editorial ? undefined : { borderRadius: 2 };
+
   return (
     <BusinessWorkflow>
       {/* Header with back button & Download template */}
       <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
-        <Button startIcon={<ArrowBackIcon />} onClick={onCancel} sx={{ borderRadius: 2 }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={onCancel} disabled={editorial && isBusy} sx={controlSx}>
           {t("business:back_to_catalog")}
         </Button>
+        {editorial && <ProductCatalogHeading>{t("business:add_bulk_products")}</ProductCatalogHeading>}
         <Button
           variant="outlined"
           startIcon={<FileDownloadOutlinedIcon />}
           onClick={handleDownloadTemplate}
-          sx={{ borderRadius: 2 }}
+          sx={controlSx}
         >
           {t("business:download_template_btn")}
         </Button>
       </Box>
 
       {/* Instructions Alert Box */}
-      <Alert severity="info" sx={{ borderRadius: 2 }}>
+      <Alert severity="info" sx={controlSx}>
         <Typography variant="subtitle2" sx={{ fontWeight: 700, mb: 0.5 }}>
           {t("business:bulk_instructions_title")}
         </Typography>
@@ -343,36 +366,38 @@ const ProductBulkImportEditor: FC<Props> = ({
         accept=".csv,text/csv"
         style={{ display: "none" }}
       />
-      <DropzoneBox
+      <Dropzone
+        {...(editorial ? {
+          type: "button" as const, disabled: isBusy || creationUnknown,
+          "data-dragging": isDragging, "aria-describedby": fileHelp,
+        } : {})}
         onClick={() => fileInputRef.current?.click()}
         onDragOver={handleDragOver}
         onDragEnter={handleDragEnter}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        sx={{
-          ...(isDragging && {
+        sx={!editorial && isDragging ? {
             borderColor: "primary.main",
             borderStyle: "solid",
             backgroundColor: (theme) =>
               theme.palette.mode === "dark" ? "rgba(33, 150, 243, 0.08)" : "rgba(25, 118, 210, 0.06)",
-          }),
-        }}
+        } : undefined}
         data-testid="csv-dropzone"
       >
         <CloudUploadOutlinedIcon sx={{ fontSize: 44, color: "primary.main", mb: 1 }} />
-        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-          {fileName ? t("business:dropzone_selected", { filename: fileName }) : t("business:dropzone_prompt")}
+        <Typography variant="subtitle1" component={editorial ? "span" : "div"} sx={{ display: "block", fontWeight: 600 }}>
+          {dropzoneText}
         </Typography>
-        <Typography variant="caption" color="text.secondary">
+        <Typography id={editorial ? fileHelp : undefined} variant="caption" color="text.secondary" aria-hidden={editorial || undefined}>
           {t("business:bulk_csv_format_hint")}
         </Typography>
-      </DropzoneBox>
+      </Dropzone>
 
       {/* Provisional Table */}
       {rows.length > 0 && (
         <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
           <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
-            <Typography variant="h6" sx={{ fontWeight: 600 }}>
+            <Typography variant="h6" id={editorial ? tableHeading : undefined} component={editorial ? "h3" : "div"} sx={{ fontWeight: 600 }}>
               {t("business:provisional_table_title", { count: rows.length })}
             </Typography>
 
@@ -386,7 +411,7 @@ const ProductBulkImportEditor: FC<Props> = ({
                 variant="contained"
                 disabled={hasErrors || rows.length === 0 || isBusy || creationUnknown}
                 onClick={handleSubmitAll}
-                sx={{ borderRadius: 2 }}
+                sx={controlSx}
                 data-testid="submit-bulk-products"
               >
                 {t("business:save_bulk_btn")}
@@ -394,8 +419,12 @@ const ProductBulkImportEditor: FC<Props> = ({
             </Box>
           </Box>
 
-          <TableContainer component={Paper} sx={{ borderRadius: 2, border: (theme) => `1px solid ${theme.palette.divider}` }}>
-            <Table size="small">
+          <TableScroll {...(editorial ? {
+            tabIndex: 0, role: "region", "aria-labelledby": tableHeading,
+          } : {
+            component: Paper, sx: { borderRadius: 2, border: 1, borderColor: "divider" },
+          })}>
+            <Table size="small" aria-labelledby={editorial ? tableHeading : undefined}>
               <TableHead>
                 <TableRow>
                   <TableCell width={50} align="center">{t("business:product_status")}</TableCell>
@@ -413,7 +442,7 @@ const ProductBulkImportEditor: FC<Props> = ({
               <TableBody>
                 {rows.map((row, idx) => (
                   <TableRow
-                    key={`${row.code}-${idx}`}
+                    key={row.draftId}
                     sx={{
                       backgroundColor: !row.isValid
                         ? (theme) => (theme.palette.mode === "dark" ? "rgba(244, 67, 54, 0.08)" : "rgba(244, 67, 54, 0.04)")
@@ -421,7 +450,15 @@ const ProductBulkImportEditor: FC<Props> = ({
                     }}
                   >
                     <TableCell align="center">
-                      {row.isValid ? (
+                      {editorial ? (
+                        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
+                          {!row.isValid && <EditorialErrorDot aria-hidden="true" />}
+                          <Typography component="span" variant="caption" color={row.isValid ? "text.secondary" : "error.main"}
+                            data-testid={row.isValid ? "row-status-valid" : "row-status-error"}>
+                            {row.isValid ? t("business:row_valid_tooltip") : t("business:row_error_tooltip", { errors: row.errors.join(", ") })}
+                          </Typography>
+                        </Box>
+                      ) : row.isValid ? (
                         <Tooltip title={t("business:row_valid_tooltip")}>
                           <ValidBadge data-testid="row-status-valid" />
                         </Tooltip>
@@ -447,12 +484,18 @@ const ProductBulkImportEditor: FC<Props> = ({
                     </TableCell>
                     <TableCell align="right">
                       <Tooltip title={t("business:edit_row_tooltip")}>
-                        <IconButton size="small" disabled={isBusy || creationUnknown} onClick={() => handleOpenEdit(idx)} data-testid={`edit-row-${idx}`}>
+                        <IconButton size="small" disabled={isBusy || creationUnknown}
+                          aria-label={editorial ? t("business:edit_row_tooltip") + " · " + row.name : undefined}
+                          sx={editorial ? { width: 44, height: 44 } : undefined}
+                          onClick={event => handleOpenEdit(idx, event.currentTarget)} data-testid={`edit-row-${idx}`}>
                           <EditOutlinedIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title={t("business:remove_row_tooltip")}>
-                        <IconButton size="small" color="error" disabled={isBusy || creationUnknown} onClick={() => handleRemoveRow(idx)} data-testid={`delete-row-${idx}`}>
+                        <IconButton size="small" color="error" disabled={isBusy || creationUnknown}
+                          aria-label={editorial ? t("business:remove_row_tooltip") + " · " + row.name : undefined}
+                          sx={editorial ? { width: 44, height: 44 } : undefined}
+                          onClick={() => handleRemoveRow(idx)} data-testid={`delete-row-${idx}`}>
                           <DeleteOutlinedIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
@@ -461,7 +504,7 @@ const ProductBulkImportEditor: FC<Props> = ({
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>
+          </TableScroll>
         </Box>
       )}
 
@@ -469,15 +512,22 @@ const ProductBulkImportEditor: FC<Props> = ({
       <BaseModal
         open={editingIndex !== null}
         onClose={() => setEditingIndex(null)}
+        onExited={editorial ? () => {
+          const target = rowEditTrigger.current;
+          rowEditTrigger.current = null;
+          if (target?.isConnected && !target.disabled && target.ownerDocument.activeElement === target.ownerDocument.body) {
+            target.focus({ preventScroll: true });
+          }
+        } : undefined}
         title={t("business:edit_provisional_product")}
         size="md"
         actions={
           <ModalActionsContainer>
             <Button
-              variant="contained"
-              color="error"
+              variant={editorial ? "outlined" : "contained"}
+              color={editorial ? "inherit" : "error"}
               onClick={() => setEditingIndex(null)}
-              sx={{ borderRadius: 2, px: 2.5 }}
+              sx={editorial ? undefined : { borderRadius: 2, px: 2.5 }}
             >
               {t("core:cancel")}
             </Button>
@@ -486,7 +536,7 @@ const ProductBulkImportEditor: FC<Props> = ({
               color="primary"
               disabled={isBusy || Boolean(editPricingError) || !validProductTaxRate(editTaxRate)}
               onClick={handleSaveEdit}
-              sx={{ borderRadius: 2, px: 2.5 }}
+              sx={editorial ? undefined : { borderRadius: 2, px: 2.5 }}
             >
               {t("business:save_changes")}
             </Button>
@@ -500,6 +550,9 @@ const ProductBulkImportEditor: FC<Props> = ({
           }}
         >
           {Boolean(editPricingError) && <Alert severity="error">{t("business:product_price_calculation_invalid")}</Alert>}
+          {editorial && editErrors.length > 0 && <Alert severity="error">
+            {t("business:row_error_tooltip", { errors: editErrors.join(", ") })}
+          </Alert>}
           {/* is_active Switch at top, matching Core pattern */}
           <SwitchWrapper>
             <StyledFormControlLabel

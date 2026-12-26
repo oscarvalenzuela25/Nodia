@@ -225,10 +225,10 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
           </>}>
           <Stack component="form" id={formId} spacing={2} onSubmit={commitAddition}>
             {editorError && <Alert severity="error">{t(`technologies.${editorError}`)}</Alert>}
-            <TextInput label={t("technologies.name")} value={editor.name} required
+            <TextInput label={t("technologies.name")} value={editor.name} required autoFocus={!editor.fixedName}
               disabled={Boolean(editor.fixedName) || selectionLocked}
               onChange={(event) => setEditor({ ...editor, name: event.target.value })} />
-            <TextInput label={t("review_source")} value={editor.source} required disabled={selectionLocked}
+            <TextInput label={t("review_source")} value={editor.source} required autoFocus={Boolean(editor.fixedName)} disabled={selectionLocked}
               onChange={(event) => setEditor({ ...editor, source: event.target.value })} />
             <TextInput label={t("technologies.detail")} value={editor.detail} required disabled={selectionLocked} multiline minRows={3}
               onChange={(event) => setEditor({ ...editor, detail: event.target.value })} />

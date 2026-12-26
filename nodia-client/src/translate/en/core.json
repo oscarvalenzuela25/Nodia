@@ -1,4 +1,8 @@
 {
+  "translation_disclosure": "Translations",
+  "translation_disclosure_for": "Translations for {{field}}",
+  "show_translations": "Show translations",
+  "hide_translations": "Hide translations",
   "connection_offline_title": "No internet connection",
   "connection_offline_description": "You can keep editing. Save your changes when the connection returns.",
   "connection_offline_save": "The request was not sent. Try again once you are connected.",
@@ -77,6 +81,7 @@
   "deselect_loaded": "Deselect loaded results",
   "clear_search": "Clear search",
   "clear_selection": "Clear selection",
+  "remove_selection_option": "Remove selection: {{label}}",
   "open_filters": "Open filters",
   "open_date_calendar": "Choose date: {{label}}",
   "close_date_calendar": "Close",

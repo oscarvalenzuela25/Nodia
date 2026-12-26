@@ -43,7 +43,9 @@ export const EditorPane = styled("section")(({ theme }) => ({
 }));
 
 export const PreviewPane = styled(EditorPane)(({ theme }) => ({
-  backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.065 : 0.035),
+  ...(!theme.editorial && {
+    backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.065 : 0.035),
+  }),
   [theme.breakpoints.up("md")]: {
     borderInlineStart: `1px solid ${theme.palette.divider}`,
   },

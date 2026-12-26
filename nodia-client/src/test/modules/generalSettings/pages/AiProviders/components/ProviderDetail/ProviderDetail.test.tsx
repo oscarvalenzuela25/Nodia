@@ -604,7 +604,34 @@ describe("ProviderDetail Component", () => {
     expect(
       screen.getByRole("button", { name: "Actualizar modelos" }),
     ).toBeDisabled();
+    const syncReason = screen.getByRole("group", { name: "Actualizar modelos" });
+    expect(syncReason).toHaveAttribute("tabindex", "0");
+    expect(syncReason).toHaveAccessibleDescription();
     expect(aiServices.getGeminiEngines).not.toHaveBeenCalled();
+  });
+  it("shows only the exact connection alert when two connections share a provider", async () => {
+    const first = mockHealthData.providers[0];
+    const incident = {
+      provider: "gemini",
+      type: "warning",
+      severity: "warning",
+      message: "Synthetic incident",
+      actionType: "check_status",
+      actionLabel: "Check",
+    } as const;
+    vi.mocked(aiServices.getAiProvidersHealth).mockResolvedValue({
+      ...mockHealthData,
+      providers: [first, { ...first, id: "prov-2", name: "Second connection" }],
+      alerts: [
+        { ...incident, id: "exact", providerId: "prov-1", title: "This connection incident" },
+        { ...incident, id: "other", providerId: "prov-2", title: "Other connection incident" },
+        { ...incident, id: "ambiguous", title: "Ambiguous historical incident" },
+      ],
+    });
+    renderWithClient(<ProviderDetail providerId="prov-1" onBack={vi.fn()} />);
+    expect(await screen.findByText("This connection incident")).toBeVisible();
+    expect(screen.queryByText("Other connection incident")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ambiguous historical incident")).not.toBeInTheDocument();
   });
   it("does not show an available adapter without authentication as a connected session", async () => {
     const user = userEvent.setup();
@@ -991,7 +1018,7 @@ describe("ProviderDetail Component", () => {
     ).toBeInTheDocument();
     expect(
       screen
-        .getByText(/^Modelos \(/)
+        .getByRole("heading", { name: "Modelos" })
         .compareDocumentPosition(
           screen.getByRole("heading", { name: "API keys" }),
         ) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1303,7 +1330,7 @@ describe("ProviderDetail Component", () => {
         name: /Agentic/,
       });
       await waitFor(() => expect(web).toBeEnabled());
-      expect(screen.getByRole("tablist")).toHaveAttribute(
+      expect(screen.getByRole("tablist", { name: "Modos de conexión" })).toHaveAttribute(
         "aria-orientation",
         "vertical",
       );
@@ -1313,6 +1340,10 @@ describe("ProviderDetail Component", () => {
         expect(
           screen.getByRole("tab", { name: /Agentic/ }),
         ).toHaveAttribute("aria-selected", "true"),
+      );
+      expect(screen.getByRole("tabpanel", { name: /Agentic/ })).toHaveAttribute(
+        "aria-labelledby",
+        web.id,
       );
       expect(aiServices.getSelectableModels).toHaveBeenLastCalledWith({
         provider_id: "prov-1",

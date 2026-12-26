@@ -11,6 +11,8 @@ import {
   useRentalMutation,
 } from "../../infrastructure/useServices";
 import RentalIntentReview from "../RentalIntentReview";
+import { formatRentalAmount } from "../../utils/money";
+import { LedgerIntent } from "../PaymentModal/styles";
 import { FormContainer } from "./styles";
 const schema = z.object({
   reason: z
@@ -33,7 +35,7 @@ function VoidForm({
   onClose,
   onSaved,
 }: PaymentVoidProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lock = useRef(false);
   const mutation = useRentalMutation(property.id);
   const globalBusy = useRentalBusy(property.id);
@@ -75,6 +77,8 @@ function VoidForm({
   return (
     <ConfirmDialog
       open={open}
+      autoFocusCancel
+      closeOnEscape
       onClose={() => {
         if (!busy && !mutation.isUncertain) onClose();
       }}
@@ -84,6 +88,12 @@ function VoidForm({
       isLoading={busy || mutation.isUncertain}
       confirmDisabled={payment.status !== "confirmed"}
     >
+      <LedgerIntent>
+        <dt>{t(`rental:${payment.type}`)}</dt>
+        <dd>{formatRentalAmount(payment.amount, i18n.language)}</dd>
+        <dt>{t("rental:reference")}</dt>
+        <dd>{payment.reference ?? t("rental:not_recorded")}</dd>
+      </LedgerIntent>
       <RentalIntentReview mutation={mutation} onResolved={completed} />
       <FormContainer onSubmit={(event) => void handleSubmit(submit)(event)}>
         <Controller

@@ -1,4 +1,5 @@
 {
+  "status_not_configured": "Sin asignar",
   "agentic_login": {
     "title": "Iniciar sesión Gemini Agentic",
     "manage": "Autenticar sesión Agentic",
@@ -63,6 +64,8 @@
     "recent": "Reciente"
   },
   "cards": {
+    "instance_id": "Instancia #{{id}}",
+    "key_count_unknown": "Sin recuento verificado",
     "mode_api": "Modo: API key",
     "tag_multimodal": "Extracción & Multi-modal",
     "tag_multi_key": "Multi-Key Pool",
@@ -205,6 +208,12 @@
     "close": "Cerrar"
   },
   "modal_sync_models": {
+    "historical_selection": "El modelo principal guardado {{model}} no aparece en este catálogo. Elige un reemplazo exacto antes de guardar.",
+    "historical_ocr_selection": "El modelo OCR guardado {{model}} no aparece en este catálogo. Elige un modelo disponible o quita explícitamente la asignación de OCR.",
+    "historical_ocr_required": "Resuelve la asignación de OCR que ya no está disponible antes de guardar.",
+    "clear_historical_ocr": "Quitar la asignación de OCR guardada",
+    "effort_required": "Elige el razonamiento de cada familia seleccionada antes de guardar.",
+    "resolve_preferences": "Resuelve los conflictos de preferencias guardadas antes de guardar.",
     "choose_reasoning": "Seleccionar razonamiento...",
     "no_models_available": "El proveedor no devolvió modelos disponibles.",
     "no_allowed_models_available": "El catálogo del proveedor no incluye los modelos permitidos para esta conexión.",
@@ -212,8 +221,8 @@
     "subtitle": "Consulta los modelos en tiempo real del proveedor y selecciona cuáles activar para el sistema.",
     "provider_badge_agentic": "Agentic",
     "provider_badge_api": "API Key Oficial",
-    "status_operational": "Operativo",
-    "status_not_operational": "No Operativo",
+    "status_operational": "Descubrimiento habilitado",
+    "status_not_operational": "Descubrimiento bloqueado",
     "fetching_models": "Consultando modelos disponibles en el proveedor...",
     "fetch_error_title": "No se pudieron obtener los modelos",
     "fetch_error_desc": "Verifica la clave API o la sesión Agentic de esta conexión.",
@@ -295,6 +304,8 @@
     "saving": "Guardando..."
   },
   "detail": {
+    "mode_tabs": "Modos de conexión",
+    "sync_wait": "Espera a que termine la comprobación o actualización de esta conexión.",
     "back_to_providers": "Volver a Proveedores",
     "provider": "Proveedor",
     "default_provider": "Proveedor Predeterminado",
@@ -479,6 +490,8 @@
     "dual_status_title": "Estado de Motores de Inferencia"
   },
   "connection": {
+    "title_selector": "Vista de conexiones",
+    "catalog_unavailable": "Este proveedor ya no está disponible para nuevas conexiones.",
     "create_title": "Añadir conexión de IA",
     "edit_title": "Configurar conexión de IA",
     "catalog": "Proveedor",
@@ -518,7 +531,13 @@
     "page_previous": "Página anterior",
     "page_next": "Página siguiente",
     "select_named": "Seleccionar clave: {{label}}",
-    "deselected": "API key deseleccionada"
+    "deselected": "API key deseleccionada",
+    "list_region": "Listado de claves API",
+    "refreshing": "Actualizando claves API",
+    "inactive": "Inactiva",
+    "delete_named": "Eliminar clave: {{label}}",
+    "label_error": "Introduce una etiqueta de 1 a 100 caracteres.",
+    "secret_error": "Introduce una API key de 1 a 8192 caracteres."
   },
   "loading": {
     "title": "Cargando conexiones y comprobando su estado…"
@@ -550,6 +569,8 @@
     "cancel": "Cancelar conexión",
     "close": "Cerrar",
     "quota_window": "Ventana {{window}}: {{percent}} % utilizado",
+    "quota_window_unknown": "Ventana {{window}}: uso sin informar",
+    "quota_unknown": "Cuota de uso sin informar",
     "window_unknown": "sin duración informada",
     "minutes": "{{count}} minutos",
     "states": {
